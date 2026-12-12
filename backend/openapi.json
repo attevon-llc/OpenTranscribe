@@ -3932,6 +3932,40 @@
         "title": "CollectionOnSelection",
         "type": "object"
       },
+      "CollectionPage": {
+        "description": "One keyset page of ``GET /collections``, in id order.\n\nPass ``next_cursor`` back as ``cursor`` for the next page; ``None`` means this was the last.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionWithCount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "next_cursor"
+        ],
+        "title": "CollectionPage",
+        "type": "object"
+      },
       "CollectionResponse": {
         "properties": {
           "can_change_visibility": {
@@ -5412,6 +5446,7 @@
         "type": "object"
       },
       "ConversationList": {
+        "description": "One keyset page of the sidebar; pass ``next_cursor`` back as ``cursor`` for the next.",
         "properties": {
           "conversations": {
             "items": {
@@ -5424,20 +5459,22 @@
             "title": "Limit",
             "type": "integer"
           },
-          "offset": {
-            "title": "Offset",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "conversations",
-          "total",
           "limit",
-          "offset"
+          "next_cursor"
         ],
         "title": "ConversationList",
         "type": "object"
@@ -13562,6 +13599,17 @@
             ],
             "title": "My Permission"
           },
+          "next_segment_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Segment Cursor"
+          },
           "preview_url": {
             "anyOf": [
               {
@@ -13701,17 +13749,6 @@
               }
             ],
             "title": "Segment Limit"
-          },
-          "segment_offset": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Segment Offset"
           },
           "source_kind": {
             "anyOf": [
@@ -14844,6 +14881,7 @@
         "type": "object"
       },
       "MessageList": {
+        "description": "One keyset page of a thread, oldest first; ``next_cursor`` continues it.",
         "properties": {
           "limit": {
             "title": "Limit",
@@ -14856,20 +14894,22 @@
             "title": "Messages",
             "type": "array"
           },
-          "offset": {
-            "title": "Offset",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "messages",
-          "total",
           "limit",
-          "offset"
+          "next_cursor"
         ],
         "title": "MessageList",
         "type": "object"
@@ -16544,7 +16584,7 @@
         "type": "object"
       },
       "PaginatedMediaFileResponse": {
-        "description": "Paginated response for media file listings.",
+        "description": "One keyset page of a media file listing (``GET /files``, ``GET /collections/{id}/media``).\n\nPass ``next_cursor`` back as ``cursor`` for the next page; ``None`` means this was the last.\n``total`` (files matching the filters) is counted on the first page only and is ``None`` on\nevery later page, so the gallery's \"loaded / total\" chip keeps the first page's figure.",
         "properties": {
           "has_more": {
             "title": "Has More",
@@ -16557,36 +16597,45 @@
             "title": "Items",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
           },
-          "page_size": {
-            "title": "Page Size",
-            "type": "integer"
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           },
           "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "total_pages": {
-            "title": "Total Pages",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
           }
         },
         "required": [
           "items",
           "total",
-          "page",
-          "page_size",
-          "total_pages",
+          "limit",
+          "next_cursor",
           "has_more"
         ],
         "title": "PaginatedMediaFileResponse",
         "type": "object"
       },
       "PaginatedTaskResponse": {
-        "description": "Paginated response for task listings.",
+        "description": "One keyset page of the task list; pass ``next_cursor`` back as ``cursor`` for the next.",
         "properties": {
           "has_more": {
             "title": "Has More",
@@ -16599,29 +16648,26 @@
             "title": "Items",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
           },
-          "page_size": {
-            "title": "Page Size",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "total_pages": {
-            "title": "Total Pages",
-            "type": "integer"
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "items",
-          "total",
-          "page",
-          "page_size",
-          "total_pages",
+          "limit",
+          "next_cursor",
           "has_more"
         ],
         "title": "PaginatedTaskResponse",
@@ -23764,6 +23810,40 @@
         "title": "ShareCreate",
         "type": "object"
       },
+      "SharePage": {
+        "description": "One keyset page of a collection's shares, newest first; ``next_cursor`` continues it.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "next_cursor"
+        ],
+        "title": "SharePage",
+        "type": "object"
+      },
       "ShareUpdate": {
         "properties": {
           "permission": {
@@ -23920,7 +24000,7 @@
         "type": "object"
       },
       "SharedPromptLibrary": {
-        "description": "Response for the shared prompt browsing endpoint",
+        "description": "One keyset page of the shared prompt library; ``next_cursor`` continues it.",
         "properties": {
           "available_tags": {
             "default": [],
@@ -23934,13 +24014,20 @@
             "title": "Has Next",
             "type": "boolean"
           },
-          "has_prev": {
-            "title": "Has Prev",
-            "type": "boolean"
-          },
-          "page": {
-            "title": "Page",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           },
           "prompts": {
             "items": {
@@ -23948,23 +24035,13 @@
             },
             "title": "Prompts",
             "type": "array"
-          },
-          "size": {
-            "title": "Size",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
           }
         },
         "required": [
           "prompts",
-          "total",
-          "page",
-          "size",
-          "has_next",
-          "has_prev"
+          "limit",
+          "next_cursor",
+          "has_next"
         ],
         "title": "SharedPromptLibrary",
         "type": "object"
@@ -26092,19 +26169,26 @@
         "type": "object"
       },
       "SummaryPromptList": {
-        "description": "Schema for paginated summary prompt lists",
+        "description": "One keyset page of summary prompts; pass ``next_cursor`` back as ``cursor`` for the next.",
         "properties": {
           "has_next": {
             "title": "Has Next",
             "type": "boolean"
           },
-          "has_prev": {
-            "title": "Has Prev",
-            "type": "boolean"
-          },
-          "page": {
-            "title": "Page",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           },
           "prompts": {
             "items": {
@@ -26112,23 +26196,13 @@
             },
             "title": "Prompts",
             "type": "array"
-          },
-          "size": {
-            "title": "Size",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
           }
         },
         "required": [
           "prompts",
-          "total",
-          "page",
-          "size",
-          "has_next",
-          "has_prev"
+          "limit",
+          "next_cursor",
+          "has_next"
         ],
         "title": "SummaryPromptList",
         "type": "object"
@@ -28715,7 +28789,7 @@
         "type": "object"
       },
       "TranscriptSegmentsPage": {
-        "description": "One page of transcript segments, as served by ``GET /files/{uuid}/segments``.\n\nMirrors the transcript half of ``MediaFileDetail``: the flat segment list plus the\ngrouping that references it. ``grouped_segments`` is always present (empty when the\ntranscript is withheld) so the SPA can concatenate pages without a null guard.\n\nAttributes:\n    transcript_segments: This page's segments, in order.\n    grouped_segments: Display grouping for this page, with **global**\n        ``start_segment_index`` values.\n    total_segments: Total segment count for the file, across all pages.\n    redaction_pending: True when the transcript is withheld because redaction\n        detection has not finished.\n    redaction_status: Redaction pipeline status, when withheld.",
+        "description": "One page of transcript segments, as served by ``GET /files/{uuid}/segments``.\n\nMirrors the transcript half of ``MediaFileDetail``: the flat segment list plus the\ngrouping that references it. ``grouped_segments`` is always present (empty when the\ntranscript is withheld) so the SPA can concatenate pages without a null guard.\n\nAttributes:\n    transcript_segments: This page's segments, in order.\n    grouped_segments: Display grouping for this page, with **global**\n        ``start_segment_index`` values.\n    total_segments: Total segment count for the file, across all pages.\n    next_segment_cursor: Pass back as ``segment_cursor`` for the next page; ``None``\n        on the last page (keyset paging, never an offset).\n    redaction_pending: True when the transcript is withheld because redaction\n        detection has not finished.\n    redaction_status: Redaction pipeline status, when withheld.",
         "properties": {
           "grouped_segments": {
             "default": [],
@@ -28724,6 +28798,17 @@
             },
             "title": "Grouped Segments",
             "type": "array"
+          },
+          "next_segment_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Segment Cursor"
           },
           "redaction_pending": {
             "default": false,
@@ -29254,7 +29339,7 @@
         "type": "object"
       },
       "TrashPage": {
-        "description": "A page of the caller's trash, newest deletion first.",
+        "description": "A keyset page of the caller's trash, newest deletion first.\n\nPass ``next_cursor`` back as ``cursor`` for the next page (``None``: this was the last).",
         "properties": {
           "items": {
             "items": {
@@ -29263,28 +29348,30 @@
             "title": "Items",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
           },
-          "page_size": {
-            "title": "Page Size",
-            "type": "integer"
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           },
           "retention_days": {
             "title": "Retention Days",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
             "type": "integer"
           }
         },
         "required": [
           "items",
-          "total",
-          "page",
-          "page_size",
+          "limit",
+          "next_cursor",
           "retention_days"
         ],
         "title": "TrashPage",
@@ -32224,7 +32311,7 @@
         "type": "object"
       },
       "WatchSourceFilesList": {
-        "description": "Server-paginated list of tracked files for one source.",
+        "description": "One keyset page of a source's tracked files, newest first.\n\nPass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last). The counts\nby status are ``GET /watch-sources/{uuid}/files/stats``.",
         "properties": {
           "files": {
             "default": [],
@@ -32234,20 +32321,21 @@
             "title": "Files",
             "type": "array"
           },
-          "page": {
-            "default": 1,
-            "title": "Page",
-            "type": "integer"
-          },
-          "page_size": {
+          "limit": {
             "default": 50,
-            "title": "Page Size",
+            "title": "Limit",
             "type": "integer"
           },
-          "total": {
-            "default": 0,
-            "title": "Total",
-            "type": "integer"
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "title": "WatchSourceFilesList",
@@ -43785,14 +43873,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -44141,14 +44236,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -44656,14 +44758,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Skip",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -44684,11 +44793,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CollectionWithCount"
-                  },
-                  "title": "Response List Collections Api Collections Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/CollectionPage"
                 }
               }
             },
@@ -45109,7 +45214,7 @@
         ]
       },
       "get": {
-        "description": "Get media files in a collection with filtering, sorting, and pagination.",
+        "description": "Get media files in a collection with filtering, sorting and keyset paging.",
         "operationId": "get_collection_media_api_collections__collection_uuid__media_get",
         "parameters": [
           {
@@ -45122,29 +45227,34 @@
             }
           },
           {
-            "description": "Page number (1-indexed)",
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "page",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 1,
-              "description": "Page number (1-indexed)",
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
             "description": "Items per page",
             "in": "query",
-            "name": "page_size",
+            "name": "limit",
             "required": false,
             "schema": {
               "default": 20,
               "description": "Items per page",
               "maximum": 100,
               "minimum": 1,
-              "title": "Page Size",
+              "title": "Limit",
               "type": "integer"
             }
           },
@@ -45516,14 +45626,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Skip",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -45544,11 +45661,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Share"
-                  },
-                  "title": "Response List Collection Shares Api Collections  Collection Uuid  Shares Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/SharePage"
                 }
               }
             },
@@ -46786,33 +46899,38 @@
     },
     "/api/files": {
       "get": {
-        "description": "List media files for the current user with optional filters and pagination.\n\nUse ownership param to control scope:\n- 'mine': Only files owned by current user (default, preserves existing behavior)\n- 'shared': Only files accessible via shared collections\n- 'all': Both owned and shared files",
+        "description": "List media files for the current user with optional filters, one keyset page at a time.\n\nUse ownership param to control scope:\n- 'mine': Only files owned by current user (default, preserves existing behavior)\n- 'shared': Only files accessible via shared collections\n- 'all': Both owned and shared files",
         "operationId": "list_media_files_api_files_get",
         "parameters": [
           {
-            "description": "Page number (1-indexed)",
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "page",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 1,
-              "description": "Page number (1-indexed)",
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
             "description": "Items per page",
             "in": "query",
-            "name": "page_size",
+            "name": "limit",
             "required": false,
             "schema": {
               "default": 20,
               "description": "Items per page",
               "maximum": 100,
               "minimum": 1,
-              "title": "Page Size",
+              "title": "Limit",
               "type": "integer"
             }
           },
@@ -47968,25 +48086,32 @@
         "operationId": "list_trash_api_files_trash_get",
         "parameters": [
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "page",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
             "in": "query",
-            "name": "page_size",
+            "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
               "maximum": 200,
               "minimum": 1,
-              "title": "Page Size",
+              "title": "Limit",
               "type": "integer"
             }
           }
@@ -48205,7 +48330,7 @@
         ]
       },
       "get": {
-        "description": "Get a specific media file with transcript details.\n\nFor large transcripts, use segment_limit and segment_offset for pagination.\nDefault returns first 500 segments. Use segment_limit=0 to get all segments.",
+        "description": "Get a specific media file with transcript details.\n\nReturns the first ``segment_limit`` segments (default 500, ``0`` for all) and\n``next_segment_cursor``; later pages come from ``GET /files/{uuid}/segments``.",
         "operationId": "get_media_file_api_files__file_uuid__get",
         "parameters": [
           {
@@ -48236,19 +48361,6 @@
               "default": 500,
               "description": "Maximum number of transcript segments to return. Use 0 for all segments.",
               "title": "Segment Limit"
-            }
-          },
-          {
-            "description": "Offset for transcript segment pagination",
-            "in": "query",
-            "name": "segment_offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "description": "Offset for transcript segment pagination",
-              "minimum": 0,
-              "title": "Segment Offset",
-              "type": "integer"
             }
           },
           {
@@ -50104,16 +50216,21 @@
             }
           },
           {
-            "description": "Offset for pagination",
+            "description": "Opaque cursor from the previous page's next_segment_cursor",
             "in": "query",
-            "name": "segment_offset",
+            "name": "segment_cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Offset for pagination",
-              "minimum": 0,
-              "title": "Segment Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous page's next_segment_cursor",
+              "title": "Segment Cursor"
             }
           },
           {
@@ -56929,18 +57046,25 @@
     },
     "/api/prompts": {
       "get": {
-        "description": "Retrieve summary prompts with filtering and pagination.\n\nThis endpoint allows users to fetch both system-provided prompts and their own\ncustom prompts for AI summarization. Results can be filtered by content type\nand paginated for efficient retrieval.\n\nArgs:\n    db: Database session dependency\n    current_user: Current authenticated user\n    skip: Number of prompts to skip for pagination (default: 0)\n    limit: Maximum number of prompts to return (default: 100, max: 1000)\n    content_type: Optional filter by content type (any of\n                 ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)\n    include_system: Whether to include system-provided default prompts\n    include_user: Whether to include user's custom prompts\n\nReturns:\n    SummaryPromptList: Paginated list of prompts with metadata\n\nRaises:\n    HTTPException: If database query fails",
+        "description": "Retrieve summary prompts with filtering and pagination.\n\nThis endpoint allows users to fetch both system-provided prompts and their own\ncustom prompts for AI summarization. Results can be filtered by content type\nand paginated for efficient retrieval.\n\nArgs:\n    db: Database session dependency\n    current_user: Current authenticated user\n    cursor: The previous page's ``next_cursor`` (keyset paging; omit for the first page)\n    limit: Maximum number of prompts to return (default: 100, max: 1000)\n    content_type: Optional filter by content type (any of\n                 ``SELECTABLE_CONTENT_TYPES`` or ``speaker_identification``)\n    include_system: Whether to include system-provided default prompts\n    include_user: Whether to include user's custom prompts\n\nReturns:\n    SummaryPromptList: One keyset page of prompts and the cursor after it\n\nRaises:\n    HTTPException: If database query fails",
         "operationId": "get_prompts_api_prompts_get",
         "parameters": [
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Skip",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -57212,7 +57336,7 @@
     },
     "/api/prompts/shared/library": {
       "get": {
-        "description": "Browse shared prompts with filtering and pagination.",
+        "description": "Browse shared prompts with filtering, one keyset page at a time.",
         "operationId": "get_shared_prompt_library_api_prompts_shared_library_get",
         "parameters": [
           {
@@ -57280,14 +57404,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Skip",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -59886,18 +60017,25 @@
     },
     "/api/speaker-clusters": {
       "get": {
-        "description": "List speaker clusters with pagination and filtering.",
+        "description": "List speaker clusters, one keyset page at a time, with filtering.",
         "operationId": "list_clusters_api_speaker_clusters_get",
         "parameters": [
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "page",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -60166,18 +60304,25 @@
     },
     "/api/speaker-clusters/unverified/inbox": {
       "get": {
-        "description": "Get paginated list of unverified speakers for the inbox.",
+        "description": "One keyset page of the unverified speakers for the inbox.",
         "operationId": "get_unverified_inbox_api_speaker_clusters_unverified_inbox_get",
         "parameters": [
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "page",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -61587,16 +61732,21 @@
             }
           },
           {
-            "description": "Full list without file_uuid: rows to skip",
+            "description": "Full list without file_uuid: the previous page's X-Next-Cursor response header (absent on the last page)",
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Full list without file_uuid: rows to skip",
-              "minimum": 0,
-              "title": "Skip",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Full list without file_uuid: the previous page's X-Next-Cursor response header (absent on the last page)",
+              "title": "Cursor"
             }
           },
           {
@@ -61655,7 +61805,15 @@
                 "schema": {}
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "X-Next-Cursor": {
+                "description": "Full list only: pass back as `cursor` for the next page",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -63909,7 +64067,7 @@
     },
     "/api/tasks": {
       "get": {
-        "description": "List tasks for the current user with server-side filtering and pagination.\n\nScoped to the caller's own files in the ACTIVE tenant (an org's files never\nappear in personal scope, nor another org's in org context).",
+        "description": "List tasks for the current user with server-side filtering, one keyset page at a time.\n\nScoped to the caller's own files in the ACTIVE tenant (an org's files never\nappear in personal scope, nor another org's in org context).",
         "operationId": "list_tasks_api_tasks_get",
         "parameters": [
           {
@@ -63993,25 +64151,32 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "page",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
             "in": "query",
-            "name": "page_size",
+            "name": "limit",
             "required": false,
             "schema": {
               "default": 25,
               "maximum": 100,
               "minimum": 1,
-              "title": "Page Size",
+              "title": "Limit",
               "type": "integer"
             }
           }
@@ -67850,7 +68015,7 @@
     },
     "/api/watch-sources/{source_uuid}/files": {
       "get": {
-        "description": "Paginated per-file import history for one watch source (owner or admin).\n\nConsumed by the settings page's history table and by scripts auditing what a\nsource did or did not import. ``?status=`` filters on the raw tracking status\n(``imported``, ``pending``, ``importing``, ``downloading``, ``error``,\n``waiting_for_parts``, or a ``skipped*`` variant carrying ``skip_reason``);\n``?q=`` is a case-insensitive substring match on the filename, for a source\ntracking more files than anyone can page through looking for one.\n\nRows are the tracking records, not gallery files: ``media_file_uuid`` is null for\nanything skipped, errored or still in flight, and stays populated for an imported\nrow. Newest first.",
+        "description": "Keyset-paged per-file import history for one watch source (owner or admin).\n\nConsumed by the settings page's history table and by scripts auditing what a\nsource did or did not import. ``?status=`` filters on the raw tracking status\n(``imported``, ``pending``, ``importing``, ``downloading``, ``error``,\n``waiting_for_parts``, or a ``skipped*`` variant carrying ``skip_reason``);\n``?q=`` is a case-insensitive substring match on the filename, for a source\ntracking more files than anyone can page through looking for one.\n\nRows are the tracking records, not gallery files: ``media_file_uuid`` is null for\nanything skipped, errored or still in flight, and stays populated for an imported\nrow. Newest first.",
         "operationId": "list_source_files_api_watch_sources__source_uuid__files_get",
         "parameters": [
           {
@@ -67863,25 +68028,32 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "page",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
             "in": "query",
-            "name": "page_size",
+            "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
               "maximum": 200,
               "minimum": 1,
-              "title": "Page Size",
+              "title": "Limit",
               "type": "integer"
             }
           },

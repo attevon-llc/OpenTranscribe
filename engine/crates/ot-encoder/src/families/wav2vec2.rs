@@ -1,61 +1,56 @@
 //! wav2vec2 sequence classification and CTC on the device: the `nn` kernels, the reused Whisper
 //! areas and cuBLASLt products (the CTC head is in the word aligner).
 //!
-//! One clip at a time, in the order of the host reference ([`crate::reference::wav2vec2`]) with
-//! FP16 storage between operations and FP32 accumulation inside every product and norm:
+//! Clips are batched. [`plan`] puts each clip of a call in the smallest length bucket that holds
+//! it and cuts a bucket's clips into passes of 1, 2, 4, 8 or 16; a pass runs its clips together,
+//! padded to the bucket with every stage over `clips · frames` rows ([`pass`] has the stages and
+//! the argument that the padding changes no clip). Each pass shape is recorded once as a CUDA
+//! graph ([`graphs`]), so a call costs one launch per pass, not one per kernel per clip. A clip's
+//! output is the same in any batch and any bucket, byte for byte: every product runs the one
+//! algorithm of its key at any row count, and the kernels that see a whole item take each
+//! clip's own length.
 //!
-//! 1. the clip normalised on the host (`f64` statistics) and uploaded as FP16;
-//! 2. per feature convolution `nconv_im2col1d`, a product (no bias), `nconv_groupnorm_time` after
-//!    the first, `wgelu_erf`;
-//! 3. `wenc_layernorm` over the last convolution's channels and the projection product;
-//! 4. `nconv_grouped` (the positional convolution, weight norm folded at export), `wgelu_erf`,
-//!    `wenc_add_layernorm` with the encoder norm;
-//! 5. per post-LN layer: the fused QKV product, `wattn_enc_flash_f16` (heads of 64, scale 1/8,
-//!    every key valid), the output product, `wenc_add_layernorm`, the MLP products with
-//!    `wgelu_erf`, `wenc_add_layernorm`;
-//! 6. the projector product, `npool_mean` over the frames into FP32, then the classifier (2 × 256
-//!    multiply-adds) and the softmax on the host from that one downloaded row, where a launch and
-//!    a degenerate two-column product would cost more than the arithmetic. A CTC head instead
-//!    runs `lm_head` as one product over every frame (`[frames, vocab]`, FP16) and downloads it.
-//!
-//! **First convolution.** Its im2col operand has `k · c_in` = 10 columns, rows of 20 bytes, below
-//! cuBLASLt's 16-byte alignment for FP16 operands (cudakit guide section 5). The weight is
-//! padded with zero taps to a multiple of 8 at upload and the clip with as many zero samples at
-//! its end: the frame count is unchanged (`floor((n + p - (k + p)) / s) + 1`) and the extra taps
-//! add exact zeros, so the output is the unpadded convolution's.
-//!
-//! The pass runs eagerly on the runtime's stream; scratch is sized once for the manifest's
-//! longest clip ([`crate::audio::MAX_CLIP_SECONDS`], about 0.2 GB at 20 s) and serialised by a
-//! mutex, as the backend trait requires (`Send + Sync`, one stream).
+//! The clips are normalised on the host (`f64` statistics) before they are padded. Scratch is
+//! sized once for the largest pass ([`plan::PASS_SAMPLES`] samples, about 0.46 GB for the 20 s
+//! model), and a mutex serialises passes, as the backend trait requires (`Send + Sync`, one
+//! stream).
+
+#[expect(
+    unsafe_code,
+    reason = "the pass graphs' capture; its SAFETY note states the buffer contract"
+)]
+mod graphs;
+mod pass;
+pub mod plan;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
-use cudakit::{Library, Matmul, MatmulCache, Operands, Output as MatmulOutput};
+use cudakit::{Graph, Library, Matmul, Operands, Output as MatmulOutput};
 use half::f16;
 use ot_nn::kernels::NnRuntime;
-use ot_nn::kernels::conv::{ChannelAffine, ConvKernels};
+use ot_nn::kernels::attn::LenFlashAttention;
+use ot_nn::kernels::conv::ConvKernels;
 use ot_nn::kernels::pool::PoolKernels;
-use ot_nn::reference::conv::{ChannelNorm, Conv1d, GroupedConv};
-use ot_whisper::kernels::attn::EncoderAttention;
+use ot_whisper::cuda::invariant::InvariantPlans;
+use ot_whisper::cuda::rows::{RowSets, Site};
 use ot_whisper::kernels::enc::{EncoderGlue, Gelu, Norm};
-use ot_whisper::reference::attn::EncAttention;
 
-use crate::audio::{AudioBatch, AudioDims, normalize};
+use self::plan::PassKey;
+use crate::audio::{AudioBatch, AudioDims};
 use crate::backend::{AudioBackend, Output};
 use crate::device::addmm_f16;
 use crate::error::EncoderError;
+use crate::graph::GraphSlots;
 use crate::head::{Activation, Head};
 use crate::heads::classify;
-use crate::layout::{self, part, w2v};
+use crate::layout::{self, w2v};
 use crate::manifest::Manifest;
 use crate::reference::ops::linear as host_linear;
-use crate::reference::wav2vec2::GROUP_NORM_EPS;
 use crate::weights::TensorSource;
 
-/// Warps per block of the fused attention, as the Whisper encoder (46,080 bytes of shared
-/// memory).
+/// Warps per block of the length-masked attention, as the text encoders.
 const ATTN_WARPS: usize = 4;
 
 /// Columns of an FP16 product operand that keep its rows on a 16-byte boundary.
@@ -113,8 +108,23 @@ pub fn scratch_lens(manifest: &Manifest, audio: &AudioDims, samples: usize) -> [
     [wave, wide, mid, frames * d]
 }
 
+/// Element counts of the scratch of the largest pass of a model with these `buckets`:
+/// [`scratch_lens`] of each bucket times each class that fits, the largest of each buffer.
+#[must_use]
+pub fn pass_scratch(manifest: &Manifest, audio: &AudioDims, buckets: &[usize]) -> [usize; 4] {
+    plan::keys(buckets).into_iter().fold([0; 4], |most, key| {
+        let one = scratch_lens(manifest, audio, key.bucket);
+        std::array::from_fn(|i| most[i].max(key.class * one[i]))
+    })
+}
+
+/// The buckets of `manifest`'s audio model.
+fn buckets_of(manifest: &Manifest, audio: &AudioDims) -> Vec<usize> {
+    plan::buckets(audio.sampling_rate as usize, manifest.max_seq_length)
+}
+
 /// Device bytes [`DeviceWav2vec2::new`] allocates for `manifest`: every weight in FP16 (the first
-/// convolution at [`padded_kernel`] taps) and the scratch of the manifest's longest clip. What
+/// convolution at [`padded_kernel`] taps) and the scratch of the largest pass ([`pass_scratch`]). What
 /// the driver and libraries add (the context, the kernel modules, cuBLASLt's workspace) is not
 /// in it: it is the part the model's own shapes decide.
 ///
@@ -134,7 +144,7 @@ pub fn device_bytes(manifest: &Manifest) -> Result<u64, EncoderError> {
             _ => shape.iter().product(),
         })
         .sum();
-    let [wave, wide, mid, x] = scratch_lens(manifest, audio, manifest.max_seq_length);
+    let [wave, wide, mid, x] = pass_scratch(manifest, audio, &buckets_of(manifest, audio));
     let halves = [wave, wide, mid, mid, x, x]
         .map(|n| n.max(1))
         .iter()
@@ -143,11 +153,12 @@ pub fn device_bytes(manifest: &Manifest) -> Result<u64, EncoderError> {
         Head::MeanClassify { proj, .. } => *proj,
         _ => 0,
     };
-    let bytes = 2 * (weights + halves) + 4 + 4 * proj.max(1);
+    let top = plan::CLASSES[plan::CLASSES.len() - 1];
+    let bytes = 2 * (weights + halves) + 2 * 4 * top + 4 * top * proj.max(1);
     Ok(bytes as u64)
 }
 
-/// The scratch of one pass.
+/// The scratch of every pass, allocated once for the largest.
 #[derive(Debug)]
 struct Scratch {
     wave: CudaSlice<u16>,
@@ -156,8 +167,19 @@ struct Scratch {
     b: CudaSlice<u16>,
     p: CudaSlice<u16>,
     q: CudaSlice<u16>,
+    /// Valid frames of each clip after the first convolution (the group norm's lengths).
+    conv_lens: CudaSlice<u32>,
+    /// Valid frames of each clip after the feature encoder.
     lens: CudaSlice<u32>,
     pooled: CudaSlice<f32>,
+}
+
+/// What one pass at a time uses: the scratch and the graphs recorded against it. The graphs are
+/// declared first so they drop before the buffers they reference.
+#[derive(Debug)]
+struct State {
+    graphs: GraphSlots<Graph>,
+    scratch: Scratch,
 }
 
 /// The loaded kernels.
@@ -165,7 +187,7 @@ struct Scratch {
 struct Kernels {
     glue: EncoderGlue,
     gelu: Gelu,
-    attn: EncoderAttention,
+    attn: LenFlashAttention,
     conv: ConvKernels,
     pool: PoolKernels,
 }
@@ -187,13 +209,15 @@ enum DeviceHead {
 /// A wav2vec2 classifier or CTC model on one GPU.
 #[derive(Debug)]
 pub struct DeviceWav2vec2 {
+    // Declared first, so the graphs and the scratch drop before everything they reference.
+    state: Mutex<State>,
     manifest: Manifest,
     audio: AudioDims,
     head: DeviceHead,
+    buckets: Vec<usize>,
     weights: HashMap<String, CudaSlice<u16>>,
-    plans: MatmulCache,
+    plans: InvariantPlans,
     kernels: Kernels,
-    scratch: Mutex<Scratch>,
     // declared last so the buffers above drop before the context
     runtime: NnRuntime,
 }
@@ -215,19 +239,30 @@ impl DeviceWav2vec2 {
     }
 
     /// Uploads `src` as FP16 to `runtime`'s device, loads the kernels, prepares cuBLASLt and
-    /// allocates the scratch of the manifest's longest clip.
+    /// allocates the scratch of the largest pass.
     ///
     /// # Errors
     ///
     /// [`EncoderError::Weights`] for a model that is not a wav2vec2 classifier or CTC model, or a
-    /// tensor that cannot be read; [`EncoderError::Device`] when an area is not built for this device (the
-    /// fused attention needs sm_80) or the driver fails.
+    /// tensor that cannot be read; [`EncoderError::Shape`] for heads that are not 64 wide;
+    /// [`EncoderError::Device`] when an area is not built for this device (the fused attention
+    /// needs sm_80) or the driver fails.
     pub fn new(runtime: NnRuntime, src: &dyn TensorSource) -> Result<Self, EncoderError> {
         let manifest = src.manifest().clone();
         let audio = manifest
             .audio
             .clone()
             .ok_or_else(|| EncoderError::Shape("not an audio model".into()))?;
+        let dims = &manifest.dims;
+        if dims.num_heads == 0 || dims.hidden_size / dims.num_heads != pass::HEAD_DIM {
+            return Err(EncoderError::Shape(format!(
+                "attention heads of {} (width {} in {} heads), the kernel takes {}",
+                dims.hidden_size.checked_div(dims.num_heads).unwrap_or(0),
+                dims.hidden_size,
+                dims.num_heads,
+                pass::HEAD_DIM
+            )));
+        }
         let head = match manifest.head.clone() {
             Head::MeanClassify {
                 proj,
@@ -264,11 +299,13 @@ impl DeviceWav2vec2 {
         let kernels = Kernels {
             glue: EncoderGlue::load(&runtime).map_err(device)?,
             gelu: Gelu::load(&runtime).map_err(device)?,
-            attn: EncoderAttention::load(&runtime, ATTN_WARPS).map_err(device)?,
+            attn: LenFlashAttention::load(&runtime, ATTN_WARPS).map_err(device)?,
             conv: ConvKernels::load(&runtime).map_err(device)?,
             pool: PoolKernels::load(&runtime).map_err(device)?,
         };
-        let [wave, wide, mid, x] = scratch_lens(&manifest, &audio, manifest.max_seq_length);
+        let buckets = buckets_of(&manifest, &audio);
+        let [wave, wide, mid, x] = pass_scratch(&manifest, &audio, &buckets);
+        let top = plan::CLASSES[plan::CLASSES.len() - 1];
         let alloc = |n: usize| stream.alloc_zeros::<u16>(n.max(1)).map_err(device);
         let scratch = Scratch {
             wave: alloc(wave)?,
@@ -277,18 +314,28 @@ impl DeviceWav2vec2 {
             b: alloc(mid)?,
             p: alloc(x)?,
             q: alloc(x)?,
-            lens: stream.alloc_zeros::<u32>(1).map_err(device)?,
-            pooled: stream.alloc_zeros::<f32>(proj.max(1)).map_err(device)?,
+            conv_lens: stream.alloc_zeros::<u32>(top).map_err(device)?,
+            lens: stream.alloc_zeros::<u32>(top).map_err(device)?,
+            pooled: stream
+                .alloc_zeros::<f32>((top * proj).max(1))
+                .map_err(device)?,
         };
         stream.synchronize().map_err(device)?;
+        // One algorithm per product key, accepted at every row count of every pass shape: a clip's
+        // rows are summed in the same order whatever it is batched with.
+        let rows = RowSets::single(Site::Encoder, plan::product_rows(&audio, &buckets));
         Ok(Self {
+            state: Mutex::new(State {
+                graphs: GraphSlots::default(),
+                scratch,
+            }),
             manifest,
             audio,
             head,
+            buckets,
             weights,
-            plans: MatmulCache::new(None),
+            plans: InvariantPlans::new(rows, None, None),
             kernels,
-            scratch: Mutex::new(scratch),
             runtime,
         })
     }
@@ -301,7 +348,7 @@ impl DeviceWav2vec2 {
     }
 
     /// `y = round(x · wᵀ + b)` over `rows` rows, FP16, the bias in the cuBLASLt epilogue (as
-    /// `ot_whisper::cuda::gemm`).
+    /// `ot_whisper::cuda::gemm`), the algorithm the product key's, whatever `rows` is.
     fn linear(
         &self,
         rows: usize,
@@ -316,7 +363,7 @@ impl DeviceWav2vec2 {
             Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(MatmulOutput::F16);
         addmm_f16(
             gpu,
-            |gpu, spec| self.plans.plan(gpu, spec),
+            |gpu, spec| self.plans.plan(gpu, Site::Encoder, spec),
             spec,
             (x, w, b),
             y,
@@ -339,274 +386,48 @@ impl DeviceWav2vec2 {
         }
     }
 
-    /// Steps 1-3: the clip into `s.p` as `[frames][d]`; returns the frame count.
-    fn front(&self, s: &mut Scratch, clip: &[f32]) -> Result<usize, EncoderError> {
-        let stream = self.runtime.gpu().stream();
-        let k = &self.kernels;
-        let first = self
-            .audio
-            .conv
-            .first()
-            .ok_or_else(|| EncoderError::Shape("no convolution".into()))?;
-        let k0 = padded_kernel(first.kernel);
-        let mut wave: Vec<u16> = if self.audio.normalize {
-            normalize(clip)
-        } else {
-            clip.to_vec()
-        }
-        .iter()
-        .map(|v| f16::from_f32(*v).to_bits())
-        .collect();
-        wave.resize(clip.len() + k0 - first.kernel, 0);
-        stream
-            .memcpy_htod(&wave, &mut s.wave.slice_mut(..wave.len()))
-            .map_err(device)?;
-        let (mut frames, mut c_in) = (wave.len(), 1);
-        let mut in_a = false; // where the current activation lives: `b` (false) or `a`
-        for (i, layer) in self.audio.conv.iter().enumerate() {
-            let shape = Conv1d {
-                batch: 1,
-                c_in,
-                frames_in: frames,
-                k: if i == 0 { k0 } else { layer.kernel },
-                stride: layer.stride,
-                pad: 0,
-            };
-            let out_frames = shape.frames_out();
-            let cols_len = out_frames * shape.k * c_in;
-            let out_len = out_frames * layer.channels;
-            let w = self.get(&w2v::conv_w(i))?;
-            let mut cols = s.wide.slice_mut(..cols_len);
-            if i == 0 {
-                let src = s.wave.slice(..wave.len());
-                k.conv
-                    .im2col1d(stream, &src, &mut cols, shape)
-                    .map_err(device)?;
-                let mut raw = s.a.slice_mut(..out_len);
-                self.linear(out_frames, &cols.as_view(), (&w, None), &mut raw)?;
-                let affine = self.pair(w2v::CONV_NORM_W, w2v::CONV_NORM_B)?;
-                let norm = ChannelNorm {
-                    batch: 1,
-                    channels: layer.channels,
-                    frames: out_frames,
-                    eps: GROUP_NORM_EPS,
-                };
-                let ch = ChannelAffine {
-                    w: &affine.0,
-                    b: &affine.1,
-                };
-                let mut out = s.b.slice_mut(..out_len);
-                k.conv
-                    .groupnorm_time(stream, (&raw.as_view(), ch), &mut out, norm)
-                    .map_err(device)?;
-                k.gelu.launch(stream, &mut out).map_err(device)?;
-                in_a = false;
-            } else {
-                let (cur, next) = if in_a {
-                    (&s.a, &mut s.b)
-                } else {
-                    (&s.b, &mut s.a)
-                };
-                let src = cur.slice(..frames * c_in);
-                k.conv
-                    .im2col1d(stream, &src, &mut cols, shape)
-                    .map_err(device)?;
-                let mut out = next.slice_mut(..out_len);
-                self.linear(out_frames, &cols.as_view(), (&w, None), &mut out)?;
-                k.gelu.launch(stream, &mut out).map_err(device)?;
-                in_a = !in_a;
-            }
-            (frames, c_in) = (out_frames, layer.channels);
-        }
-        let d = self.manifest.dims.hidden_size;
-        let (cur, next) = if in_a {
-            (&s.a, &mut s.b)
-        } else {
-            (&s.b, &mut s.a)
-        };
-        let src = cur.slice(..frames * c_in);
-        let mut normed = next.slice_mut(..frames * c_in);
-        let ln = self.pair(w2v::PROJ_LN_W, w2v::PROJ_LN_B)?;
-        k.glue
-            .layernorm(stream, &src, self.norm(&ln), &mut normed)
-            .map_err(device)?;
-        let proj = self.pair(w2v::PROJ_W, w2v::PROJ_B)?;
-        let mut x = s.p.slice_mut(..frames * d);
-        self.linear(frames, &normed.as_view(), (&proj.0, Some(&proj.1)), &mut x)?;
-        Ok(frames)
-    }
-
-    /// Step 4: positions added and the encoder norm, leaving the layers' input in `s.q`.
-    fn positions(&self, s: &mut Scratch, frames: usize) -> Result<(), EncoderError> {
-        let stream = self.runtime.gpu().stream();
-        let d = self.manifest.dims.hidden_size;
-        let (w, b) = self.pair(w2v::POS_CONV_W, w2v::POS_CONV_B)?;
-        let shape = GroupedConv {
-            batch: 1,
-            channels: d,
-            groups: self.audio.pos_conv_groups,
-            frames_in: frames,
-            k: self.audio.pos_conv_kernel,
-            pad: self.audio.pos_conv_kernel / 2,
-        };
-        if shape.frames_out() != frames {
-            return Err(EncoderError::Shape(format!(
-                "the positional convolution gives {} frames for {frames}",
-                shape.frames_out()
-            )));
-        }
-        let mut x = s.p.slice_mut(..frames * d);
-        let mut pos = s.q.slice_mut(..frames * d);
-        self.kernels
-            .conv
-            .grouped(stream, (&x.as_view(), &w, &b), &mut pos, shape)
-            .map_err(device)?;
-        self.kernels.gelu.launch(stream, &mut pos).map_err(device)?;
-        let ln = self.pair(w2v::ENC_LN_W, w2v::ENC_LN_B)?;
-        self.kernels
-            .glue
-            .add_layernorm(stream, &mut x, &mut pos, self.norm(&ln))
-            .map_err(device)
-    }
-
-    /// Step 5, one post-LN layer: its input in `s.q` on entry and its output there on exit.
-    fn layer(&self, s: &mut Scratch, frames: usize, i: usize) -> Result<(), EncoderError> {
-        let stream = self.runtime.gpu().stream();
-        let dims = &self.manifest.dims;
-        let (d, rows) = (dims.hidden_size, frames);
-        let p_ = |name: &str| layout::layer(i, name);
-        let mut h = s.q.slice_mut(..rows * d);
-        let mut t = s.p.slice_mut(..rows * d);
-        let mut qkv = s.wide.slice_mut(..rows * 3 * d);
-        let w = self.pair(&p_(part::QKV_W), &p_(part::QKV_B))?;
-        self.linear(rows, &h.as_view(), (&w.0, Some(&w.1)), &mut qkv)?;
-        let mut att = s.a.slice_mut(..rows * d);
-        let shape = EncAttention {
-            batch: 1,
-            frames,
-            d,
-        };
-        self.kernels
-            .attn
-            .launch(stream, &qkv.as_view(), &mut att, shape)
-            .map_err(device)?;
-        let w = self.pair(&p_(part::OUT_W), &p_(part::OUT_B))?;
-        self.linear(rows, &att.as_view(), (&w.0, Some(&w.1)), &mut t)?;
-        let ln = self.pair(&p_(part::ATTN_LN_W), &p_(part::ATTN_LN_B))?;
-        // h = h + attn; t = LN(h): the post-LN residual, its result in `t`
-        self.kernels
-            .glue
-            .add_layernorm(stream, &mut h, &mut t, self.norm(&ln))
-            .map_err(device)?;
-        let mut hidden = s.wide.slice_mut(..rows * dims.intermediate_size);
-        let w = self.pair(&p_(part::FC1_W), &p_(part::FC1_B))?;
-        self.linear(rows, &t.as_view(), (&w.0, Some(&w.1)), &mut hidden)?;
-        self.kernels
-            .gelu
-            .launch(stream, &mut hidden)
-            .map_err(device)?;
-        let w = self.pair(&p_(part::FC2_W), &p_(part::FC2_B))?;
-        self.linear(rows, &hidden.as_view(), (&w.0, Some(&w.1)), &mut h)?;
-        let ln = self.pair(&p_(part::MLP_LN_W), &p_(part::MLP_LN_B))?;
-        // t = t + mlp; h = LN(t): the layer's output back in `q`
-        self.kernels
-            .glue
-            .add_layernorm(stream, &mut t, &mut h, self.norm(&ln))
-            .map_err(device)
-    }
-
-    /// Step 6 on the device: the projector and the mean over frames, downloaded.
-    fn pooled(
-        &self,
-        s: &mut Scratch,
-        frames: usize,
-        proj: usize,
-    ) -> Result<Vec<f32>, EncoderError> {
-        let stream = self.runtime.gpu().stream();
-        let d = self.manifest.dims.hidden_size;
-        let h = s.q.slice(..frames * d);
-        let mut projected = s.a.slice_mut(..frames * proj);
-        let w = self.pair(layout::HEAD_POOL_W, layout::HEAD_POOL_B)?;
-        self.linear(frames, &h, (&w.0, Some(&w.1)), &mut projected)?;
-        let len = u32::try_from(frames).map_err(device)?;
-        stream
-            .memcpy_htod(&[len], &mut s.lens.slice_mut(..1))
-            .map_err(device)?;
-        let mut pooled = s.pooled.slice_mut(..proj);
-        self.kernels
-            .pool
-            .mean(
-                stream,
-                (&projected.as_view(), &s.lens.slice(..1)),
-                &mut pooled,
-                (frames, proj),
-            )
-            .map_err(device)?;
-        stream.clone_dtoh(&pooled).map_err(device)
-    }
-
-    /// The CTC head on the device: `lm_head` over every frame, downloaded and widened,
-    /// `[frames][vocab]`.
-    fn frame_logits(
-        &self,
-        s: &mut Scratch,
-        frames: usize,
-        vocab: usize,
-    ) -> Result<Vec<f32>, EncoderError> {
-        let d = self.manifest.dims.hidden_size;
-        let h = s.q.slice(..frames * d);
-        let mut logits = s.a.slice_mut(..frames * vocab);
-        let w = self.pair(layout::HEAD_CLS_W, layout::HEAD_CLS_B)?;
-        self.linear(frames, &h, (&w.0, Some(&w.1)), &mut logits)?;
-        let bits = self
-            .runtime
-            .gpu()
-            .stream()
-            .clone_dtoh(&logits)
-            .map_err(device)?;
-        Ok(bits
-            .into_iter()
-            .map(|b| f16::from_bits(b).to_f32())
-            .collect())
-    }
-
-    /// Steps 1-5 of one clip under the scratch lock, then `head` over the hidden state left in
-    /// `s.q` and its frame count.
-    fn with_encoded<T>(
-        &self,
-        clip: &[f32],
-        head: impl FnOnce(&mut Scratch, usize) -> Result<T, EncoderError>,
-    ) -> Result<T, EncoderError> {
+    /// The pass of `key` over `clips` (at most `key.class`, in order): what the head gives each,
+    /// the pooled projector output `[proj]` of a classifier or the logits of the clip's frames
+    /// `[frames][vocab]` of a CTC model.
+    fn run_pass(&self, key: PassKey, clips: &[&[f32]]) -> Result<Vec<Vec<f32>>, EncoderError> {
+        let packed = plan::pack(&self.audio, key, clips);
         let mut guard = self
-            .scratch
+            .state
             .lock()
             .map_err(|_| EncoderError::Device("scratch lock poisoned".into()))?;
-        let s = &mut *guard;
-        let frames = self.front(s, clip)?;
-        if frames != self.audio.frames(clip.len()) {
-            return Err(EncoderError::Shape(format!(
-                "{frames} frames on the device, {} expected",
-                self.audio.frames(clip.len())
-            )));
+        let st = &mut *guard;
+        self.execute(st, key, &packed)?;
+        let stream = self.runtime.gpu().stream();
+        let frames = self.audio.frames(key.bucket);
+        match &self.head {
+            DeviceHead::Classify { proj, .. } => {
+                let pooled = stream
+                    .clone_dtoh(&st.scratch.pooled.slice(..key.class * proj))
+                    .map_err(device)?;
+                Ok(pooled
+                    .chunks_exact(*proj)
+                    .take(clips.len())
+                    .map(<[f32]>::to_vec)
+                    .collect())
+            }
+            DeviceHead::Ctc { vocab } => {
+                let bits = stream
+                    .clone_dtoh(&st.scratch.a.slice(..key.class * frames * vocab))
+                    .map_err(device)?;
+                Ok(packed
+                    .frames
+                    .iter()
+                    .zip(bits.chunks_exact(frames * vocab))
+                    .take(clips.len())
+                    .map(|(&valid, item)| {
+                        item[..valid as usize * vocab]
+                            .iter()
+                            .map(|b| f16::from_bits(*b).to_f32())
+                            .collect()
+                    })
+                    .collect())
+            }
         }
-        self.positions(s, frames)?;
-        for i in 0..self.manifest.dims.num_layers {
-            self.layer(s, frames, i)?;
-        }
-        head(s, frames)
-    }
-
-    /// The pooled projector output `[proj]` of one clip: the device pass up to the head.
-    ///
-    /// # Errors
-    ///
-    /// [`EncoderError::Shape`] for a CTC model; [`EncoderError::Device`] when a launch or copy
-    /// fails.
-    pub fn pool_clip(&self, clip: &[f32]) -> Result<Vec<f32>, EncoderError> {
-        let DeviceHead::Classify { proj, .. } = &self.head else {
-            return Err(EncoderError::Shape("pooling a CTC model".into()));
-        };
-        self.with_encoded(clip, |s, frames| self.pooled(s, frames, *proj))
     }
 }
 
@@ -617,6 +438,16 @@ impl AudioBackend for DeviceWav2vec2 {
 
     fn run(&self, batch: &AudioBatch) -> Result<Output, EncoderError> {
         batch.check(&self.manifest)?;
+        let lengths: Vec<usize> = (0..batch.rows()).map(|r| batch.clip(r).len()).collect();
+        let passes = plan::passes(&lengths, &self.buckets)
+            .ok_or_else(|| EncoderError::Shape("a clip longer than the largest bucket".into()))?;
+        let mut per_clip: Vec<Vec<f32>> = vec![Vec::new(); batch.rows()];
+        for pass in passes {
+            let clips: Vec<&[f32]> = pass.rows.iter().map(|&row| batch.clip(row)).collect();
+            for (row, out) in pass.rows.iter().zip(self.run_pass(pass.key, &clips)?) {
+                per_clip[*row] = out;
+            }
+        }
         match &self.head {
             DeviceHead::Classify {
                 labels,
@@ -625,10 +456,9 @@ impl AudioBackend for DeviceWav2vec2 {
                 classifier,
             } => {
                 let mut logits = Vec::with_capacity(batch.rows() * labels.len());
-                for row in 0..batch.rows() {
-                    let pooled = self.pool_clip(batch.clip(row))?;
+                for pooled in &per_clip {
                     logits.extend(host_linear(
-                        &pooled,
+                        pooled,
                         *proj,
                         &classifier.0,
                         Some(&classifier.1),
@@ -641,18 +471,10 @@ impl AudioBackend for DeviceWav2vec2 {
                     scores,
                 })
             }
-            DeviceHead::Ctc { vocab } => {
-                let mut logits = Vec::new();
-                for row in 0..batch.rows() {
-                    logits.extend(self.with_encoded(batch.clip(row), |s, frames| {
-                        self.frame_logits(s, frames, *vocab)
-                    })?);
-                }
-                Ok(Output::Frames {
-                    vocab: *vocab,
-                    logits,
-                })
-            }
+            DeviceHead::Ctc { vocab } => Ok(Output::Frames {
+                vocab: *vocab,
+                logits: per_clip.concat(),
+            }),
         }
     }
 }
@@ -661,7 +483,7 @@ impl AudioBackend for DeviceWav2vec2 {
 mod tests {
     use super::*;
     use crate::audio::ConvLayer;
-    use ot_nn::reference::conv::im2col1d;
+    use ot_nn::reference::conv::{Conv1d, im2col1d};
 
     #[test]
     fn zero_taps_and_zero_samples_leave_the_first_convolution_unchanged() {
@@ -757,5 +579,40 @@ mod tests {
         assert_eq!(mid, 63_999 * 512);
         let bytes = 2 * (wave + wide + 2 * mid + 2 * x);
         assert!((150e6..250e6).contains(&(bytes as f64)), "{bytes}");
+    }
+
+    #[test]
+    fn the_largest_pass_holds_two_clips_of_the_longest_bucket() {
+        let layer = |channels, kernel, stride| ConvLayer {
+            channels,
+            kernel,
+            stride,
+        };
+        let audio = AudioDims {
+            conv: vec![
+                layer(512, 10, 5),
+                layer(512, 3, 2),
+                layer(512, 3, 2),
+                layer(512, 3, 2),
+                layer(512, 3, 2),
+                layer(512, 2, 2),
+                layer(512, 2, 2),
+            ],
+            pos_conv_kernel: 128,
+            pos_conv_groups: 16,
+            sampling_rate: 16_000,
+            normalize: true,
+        };
+        let manifest = base_manifest(audio.clone());
+        let buckets = buckets_of(&manifest, &audio);
+        let [wave, wide, mid, x] = pass_scratch(&manifest, &audio, &buckets);
+        let one = scratch_lens(&manifest, &audio, 320_000);
+        // two 20 s clips are the budget, and no other shape needs more of any buffer
+        assert_eq!([wave, wide, mid, x], one.map(|n| 2 * n));
+        // 16 clips of 1 s, 8 of 4 s: smaller than two of 20 s in every buffer
+        let eight = scratch_lens(&manifest, &audio, 64_000);
+        assert!(8 * eight[1] < wide && 8 * eight[2] < mid);
+        let bytes = device_bytes(&manifest).unwrap_or(0);
+        assert!((600e6..800e6).contains(&(bytes as f64)), "{bytes}");
     }
 }

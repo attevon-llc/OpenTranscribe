@@ -113,7 +113,8 @@ impl ConvKernels {
     }
 
     /// Group norm with one group per channel over time: `x` and `out` `[batch · frames,
-    /// channels]`.
+    /// channels]`. `lens` holds each item's valid frames (at most `frames`): the statistics take
+    /// no frame past it and the output there is zero.
     ///
     /// # Errors
     ///
@@ -121,7 +122,7 @@ impl ConvKernels {
     pub fn groupnorm_time(
         &self,
         stream: &CudaStream,
-        (x, affine): (&CudaView<'_, u16>, ChannelAffine<'_>),
+        (x, affine, lens): (&CudaView<'_, u16>, ChannelAffine<'_>, &CudaView<'_, u32>),
         out: &mut CudaViewMut<'_, u16>,
         shape: ChannelNorm,
     ) -> Result<(), Error> {
@@ -136,6 +137,7 @@ impl ConvKernels {
         check_len("groupnorm output", len, out.len())?;
         check_len("groupnorm weight", channels, affine.w.len())?;
         check_len("groupnorm bias", channels, affine.b.len())?;
+        check_len("groupnorm lengths", batch, lens.len())?;
         if frames == 0 {
             return Err(Error::BufferLength {
                 context: "groupnorm frames",
@@ -146,7 +148,8 @@ impl ConvKernels {
         if len == 0 {
             return Ok(());
         }
-        let lens = [x.len() as u64, channels as u64, out.len() as u64];
+        let lens_len = lens.len() as u64;
+        let lens64 = [x.len() as u64, channels as u64, out.len() as u64];
         let (channels32, frames32) = (u32_of("channels", channels)?, u32_of("frames", frames)?);
         let grid = LaunchConfig {
             grid_dim: (
@@ -160,20 +163,23 @@ impl ConvKernels {
         let mut launch = stream.launch_builder(&self.groupnorm);
         launch
             .arg(x)
-            .arg(&lens[0])
+            .arg(&lens64[0])
             .arg(affine.w)
-            .arg(&lens[1])
+            .arg(&lens64[1])
             .arg(affine.b)
-            .arg(&lens[1])
+            .arg(&lens64[1])
+            .arg(lens)
+            .arg(&lens_len)
             .arg(out)
-            .arg(&lens[2])
+            .arg(&lens64[2])
             .arg(&channels32)
             .arg(&frames32)
             .arg(&eps);
-        // SAFETY: `nconv_groupnorm_time(x: &[u16], w: &[u16], b: &[u16], out:
+        // SAFETY: `nconv_groupnorm_time(x: &[u16], w: &[u16], b: &[u16], lens: &[u32], out:
         // DisjointSlice<u16>, channels: u32, frames: u32, eps: f32)`, each slice as pointer and
         // u64 length; `x` and `out` are `batch · frames` rows of `channels`, `w` and `b` one
-        // value per channel; grid (channel tiles of 32, items), NORM_THREADS threads (8 warps,
+        // value per channel, `lens` one value per item (the kernel clamps it to `frames`); grid
+        // (channel tiles of 32, items), NORM_THREADS threads (8 warps,
         // within the kernel's 32).
         unsafe { launch.launch(grid) }?;
         Ok(())
@@ -181,7 +187,8 @@ impl ConvKernels {
 
     /// The grouped convolution with bias: `x` `[batch · frames_in, channels]`, `w`
     /// `[channels, k · cg]` tap-major (weight norm folded), `b` `[channels]`, `out`
-    /// `[batch · frames_out, channels]`.
+    /// `[batch · frames_out, channels]`. `lens` holds each item's valid input frames (at most
+    /// `frames_in`): the frames past it read as zero.
     ///
     /// # Errors
     ///
@@ -190,7 +197,12 @@ impl ConvKernels {
     pub fn grouped(
         &self,
         stream: &CudaStream,
-        (x, w, b): (&CudaView<'_, u16>, &CudaView<'_, u16>, &CudaView<'_, u16>),
+        (x, w, b, lens): (
+            &CudaView<'_, u16>,
+            &CudaView<'_, u16>,
+            &CudaView<'_, u16>,
+            &CudaView<'_, u32>,
+        ),
         out: &mut CudaViewMut<'_, u16>,
         shape: GroupedConv,
     ) -> Result<(), Error> {
@@ -229,6 +241,7 @@ impl ConvKernels {
             w.len(),
         )?;
         check_len("grouped bias", channels, b.len())?;
+        check_len("grouped lengths", batch, lens.len())?;
         check_len(
             "grouped output",
             element_count("grouped", &[batch, frames_out, channels])?,
@@ -237,7 +250,8 @@ impl ConvKernels {
         if out.is_empty() {
             return Ok(());
         }
-        let lens = [
+        let lens_len = lens.len() as u64;
+        let lens64 = [
             x.len() as u64,
             w.len() as u64,
             b.len() as u64,
@@ -263,19 +277,22 @@ impl ConvKernels {
         let mut launch = stream.launch_builder(&self.grouped);
         launch
             .arg(x)
-            .arg(&lens[0])
+            .arg(&lens64[0])
             .arg(w)
-            .arg(&lens[1])
+            .arg(&lens64[1])
             .arg(b)
-            .arg(&lens[2])
+            .arg(&lens64[2])
+            .arg(lens)
+            .arg(&lens_len)
             .arg(out)
-            .arg(&lens[3]);
+            .arg(&lens64[3]);
         for value in &args {
             launch.arg(value);
         }
-        // SAFETY: `nconv_grouped(x: &[u16], w: &[u16], b: &[u16], out: DisjointSlice<u16>,
-        // channels: u32, groups: u32, frames_in: u32, frames_out: u32, k: u32, pad: u32)`, each
-        // slice as pointer and u64 length; all four match the shape, `cg <= 64` fits the
+        // SAFETY: `nconv_grouped(x: &[u16], w: &[u16], b: &[u16], lens: &[u32], out:
+        // DisjointSlice<u16>, channels: u32, groups: u32, frames_in: u32, frames_out: u32,
+        // k: u32, pad: u32)`, each slice as pointer and u64 length; all five match the shape
+        // (`lens` one value per item, clamped by the kernel to `frames_in`), `cg <= 64` fits the
         // kernel's shared tiles, `frames_out` is at most `frames_in + 2 · pad - k + 1` so every
         // tap it reads is padding or inside `x`; grid (frame tiles of 64, groups, items) with
         // the kernel's 256 threads.

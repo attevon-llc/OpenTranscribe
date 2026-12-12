@@ -288,12 +288,21 @@ project's built PTX, through `ot_nn::kernels::NnKernels::Whisper` (one compiled 
 |---|---|---|
 | `nembed` | sm75 | `nembed_ln`: word + token type + position rows summed in FP32 and layer-normalised (BERT, XLM-R position ids, DeBERTa-v2's masked rows); `nembed_ln_f32`: the same over FP32 tables and rows (the FP32 mode) |
 | `nattn` | sm75 (traps), sm80 | `nattn_flash_lens_h64`, `nattn_flash_lens_h32`: `wattn`'s flash attention with a per-item key length and the scale as a parameter; `nattn_flash_relbias_h64`: the same at width 64 with MPNet's relative position bias (a `[heads][32]` table, T5-style buckets computed in-kernel); `nattn_deberta_rel`: DeBERTa-v2's c2p and p2c gather-add, mask and row softmax between the unfused path's strided-batched cuBLAS GEMMs (`ot_nn::kernels::deberta::DebertaUnfused`); `nattn_deberta_rel_f32`: the same with FP32 probabilities, between FP32 products (the FP32 mode) |
-| `nconv` | sm75 | `nconv_im2col1d` (any kernel, stride, padding), `nconv_groupnorm_time` (`GroupNorm(C, C)` over time), `nconv_grouped` (wav2vec2's grouped positional convolution) |
-| `npool` | sm75 | `npool_mean` (masked), `npool_cls_tanh`, `npool_l2norm` |
+| `nconv` | sm75 | `nconv_im2col1d` (any kernel, stride, padding), `nconv_groupnorm_time` (`GroupNorm(C, C)` over each item's first `lens[g]` frames, zeros past them; each thread sums its frames in blocks of 16, see below), `nconv_grouped` (wav2vec2's grouped positional convolution; input frames past `lens[g]` read as zero, so a clip padded in a batch gets the output of the clip alone) |
+| `npool` | sm75 | `npool_mean` (masked; summed in blocks of 16), `npool_cls_tanh`, `npool_l2norm` |
 | `nhead` | sm75 | `nhead_sigmoid`, `nhead_softmax` (rows of at most 64 logits) |
 | `nlstm` | sm75 | `nlstm_recurrence`: one cooperative, persistent launch per LSTM direction, hidden width a launch parameter (GLiNER's BiLSTM, 384), per-item lengths as `pack_padded_sequence`; `W_hh` staged in shared memory while it fits, read from global memory past that. `ot_nn::kernels::lstm::BiLstm` runs the layer: the input projection as one cuBLASLt plan for both directions, then the two recurrences, together on a side stream when both grids fit the device |
 | `nspan` | sm75 | `nspan_first_subtoken`: rows of the encoder output picked by an index table (GLiNER's first sub-token per word and `<<ENT>>` row per label; zeros for -1); `nspan_markerv0`: `SpanMarkerV0`'s first `out_project` layer per span as `relu(A[s] + B[s + k] + bias)`, where `A` and `B` are the layer's two input halves applied once per word by cuBLASLt (the layer is linear in `[start ‖ end]`); `nspan_first_subtoken_f32`: the gather from the FP32 mode's encoder output, rounded once to FP16 |
 | `nf32` | sm75 | The FP32 mode's layer glue in place of `wenc_add_layernorm` and `wgelu_erf`: `nf32_add_layernorm` (`x += dx`, then `dx = LayerNorm(x)`, FP32 statistics in two passes) and `nf32_gelu_erf` (libdevice `erff`). GLiNER-PII's DeBERTa backbone runs in this mode by default (`ot_encoder::program::Precision::Fp32`): FP32 weights, activations and cuBLAS/cuBLASLt products (TF32 off), which keeps its span probabilities within the plan's 2e-3 of gliner's FP32 model |
+
+A long FP32 sum one thread makes over its own terms (a 20 s clip's first feature layer gives
+`nconv_groupnorm_time` about 8,000 per thread) goes through `blocked::BlockedSum`: 16 terms into a
+block sum, 16 block sums into a group sum, the group sums into the total, as OpenProcessor's
+`04_kernel_lessons.md` ("What the blocked sums taught") measured. It keeps one thread per output, so
+batch-invariant bits stay, and it needs no barrier. `blocked.rs` has no device intrinsics, so
+`ot-nn/tests/kernel_numerics` includes the same file and its host emulations add in the device's
+order; a hand value (2^24 followed by ones, which a sequential sum loses) and a float64 oracle of
+the first-conv group norm at 63,999 frames pin it.
 
 Each kernel has a host reference in `ot-nn/src/reference/`, checked against PyTorch CPU outputs
 (`scripts/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);

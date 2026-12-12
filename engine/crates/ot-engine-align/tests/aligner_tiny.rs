@@ -6,10 +6,16 @@
 //! be aligned keeps its words' times; long segments are cut.
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
 
+use ot_encoder::audio::AudioBatch;
+use ot_encoder::export::{ExportOptions, export_encoder};
+use ot_encoder::manifest::{Manifest, WeightDtype};
+use ot_encoder::reference::wav2vec2::HostWav2vec2;
+use ot_encoder::{AudioBackend, EncoderError, Output};
 use ot_engine_align::{
-    AlignDevice, AlignError, AlignProvenance, AlignReport, AlignSegment, AlignWord, device_bytes,
-    load_aligner,
+    AlignDevice, AlignError, AlignProvenance, AlignReport, AlignSegment, AlignWord, Aligner,
+    device_bytes, load_aligner,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -39,7 +45,7 @@ fn provenance() -> AlignProvenance {
     }
 }
 
-fn aligner(max_chunk_s: f64) -> Result<ot_engine_align::Aligner, Box<dyn std::error::Error>> {
+fn aligner(max_chunk_s: f64) -> Result<Aligner, Box<dyn std::error::Error>> {
     Ok(load_aligner(
         &tiny_dir(),
         &provenance(),
@@ -159,4 +165,80 @@ fn a_chunk_that_cannot_hold_its_words_keeps_them() -> TestResult {
 fn a_chunk_limit_outside_the_encoder_is_refused() {
     assert!(aligner(0.0).is_err());
     assert!(aligner(21.0).is_err());
+}
+
+/// Counts the clips of every call the aligner makes, around the host model.
+struct Counting {
+    inner: HostWav2vec2,
+    calls: Arc<Mutex<Vec<usize>>>,
+}
+
+impl AudioBackend for Counting {
+    fn manifest(&self) -> &Manifest {
+        self.inner.manifest()
+    }
+
+    fn run(&self, batch: &AudioBatch) -> Result<Output, EncoderError> {
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(batch.rows());
+        self.inner.run(batch)
+    }
+}
+
+#[test]
+fn the_chunks_go_to_the_model_together_and_are_retimed_as_alone() -> TestResult {
+    let pcm = pcm()?;
+    let segments = || {
+        vec![
+            AlignSegment {
+                start_s: 0.5,
+                end_s: 3.0,
+                words: vec![
+                    word(" Hello,", 0.5, 1.0),
+                    word(" hola", 1.0, 2.0),
+                    word(" 42", 2.0, 3.0),
+                ],
+            },
+            AlignSegment {
+                start_s: 3.5,
+                end_s: 9.5,
+                words: (0..6)
+                    .map(|i| word(" hole", 3.5 + f64::from(i), 4.4 + f64::from(i)))
+                    .collect(),
+            },
+        ]
+    };
+    let exported = export_encoder(
+        &tiny_dir(),
+        &ExportOptions {
+            dtype: WeightDtype::F32,
+            repository: Some(provenance().repository),
+            revision: Some(provenance().revision),
+            license: provenance().license,
+        },
+    )?;
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let counting = Counting {
+        inner: HostWav2vec2::new(&exported)?,
+        calls: Arc::clone(&calls),
+    };
+    let mut together = segments();
+    let report = Aligner::new(Box::new(counting), 2.5)?.align(&pcm, &mut together)?;
+    // four chunks in one call
+    assert_eq!(*calls.lock().unwrap(), vec![4]);
+    assert_eq!((report.chunks, report.aligned), (4, 4));
+    // each chunk of the same segments, aligned by itself, gets the same times
+    let mut alone = segments();
+    for seg in &mut alone {
+        let mut one = vec![seg.clone()];
+        aligner(2.5)?.align(&pcm, &mut one)?;
+        *seg = one.remove(0);
+    }
+    let mut whole = segments();
+    aligner(2.5)?.align(&pcm, &mut whole)?;
+    assert_eq!(together, alone);
+    assert_eq!(together, whole);
+    Ok(())
 }

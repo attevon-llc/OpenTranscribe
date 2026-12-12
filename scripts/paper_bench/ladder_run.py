@@ -9,6 +9,7 @@ at it from its next load, the slot's from the engine's next start), then proves 
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
@@ -17,7 +18,7 @@ from pathlib import Path
 from paper_bench import plan, run
 from paper_bench.ladder_systems import LadderLeg
 from paper_bench.steps import Step
-from paper_bench.systems import ACCURACY_SETS, AccuracyLeg
+from paper_bench.systems import ACCURACY_SETS, AccuracyLeg, main_checkout
 
 SCORE_KINDS = ('asr', 'diar_rttm', 'diar_words')
 ENGINE_SERVICE = 'ot-engine'
@@ -60,6 +61,41 @@ def pending(
 
 def _paper(*args: str) -> tuple[str, ...]:
     return (sys.executable, str(plan.SCRIPTS / 'paper_benchmark.py'), *args)
+
+
+def models_root(override: Path | None) -> Path:
+    """The MAIN engine models root: where the model sets and their INT8 copies are provisioned.
+
+    ``override``, else ``ENGINE_SHARED_MODELS_DIR`` (what a fresh stack mounts read-only), else
+    ``$MODEL_CACHE_DIR/engine``, else ``<main checkout>/models/engine``. Never a stack's own
+    ``.fresh/<name>/engine/models``.
+    """
+    if override:
+        return override
+    shared = os.environ.get('ENGINE_SHARED_MODELS_DIR')
+    if shared:
+        return Path(shared)
+    cache = os.environ.get('MODEL_CACHE_DIR')
+    return (Path(cache) if cache else main_checkout() / 'models') / 'engine'
+
+
+def missing_int8(root: Path, legs: Sequence[LadderLeg]) -> list[str]:
+    """Engine ids of the INT8 legs' models with no non-empty ``<revision>-i8`` export under ``root``.
+
+    A leg's stack reads the model sets from ``root`` through a read-only mount, so an INT8 export
+    cannot be written during a leg: it is made once beforehand
+    (``download-models.sh --int8``), and a leg that needs a missing one cannot start.
+    """
+    wanted = dict.fromkeys(leg.model.engine_id for leg in legs if leg.precision == 'int8')
+    return [
+        engine_id
+        for engine_id in wanted
+        if not any(
+            any(export.iterdir())
+            for export in (root / 'whisper-native' / engine_id).glob('*-i8')
+            if export.is_dir()
+        )
+    ]
 
 
 def setup_steps(leg: LadderLeg, worktree: Path) -> list[Step]:

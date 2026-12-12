@@ -135,3 +135,48 @@ def test_set_precision_fails_when_the_int8_copy_is_still_being_written(monkeypat
 def test_check_precision_passes_only_when_it_is_in_force(monkeypatch, served, pending, code):
     monkeypatch.setattr(admin, "model_precision", lambda model: (served, pending))
     assert cli.main(["check-precision", "--model", "tiny", "--precision", "int8"]) == code
+
+
+def test_a_real_run_refuses_to_start_a_stack_when_an_int8_export_is_missing(capsys, tmp_path):
+    args = [
+        "ladder",
+        "run",
+        "--docs-root",
+        str(tmp_path / "docs"),
+        "--models-dir",
+        str(tmp_path),
+        "--models",
+        "tiny",
+        "--precisions",
+        "int8",
+        "--diar-modes",
+        "cuda",
+    ]
+    assert cli.main(args) == 2
+    err = capsys.readouterr().err
+    assert "whisper-tiny" in err and "download-models.sh --int8" in err
+    assert not (tmp_path / "docs").exists(), "nothing ran"
+
+
+def test_a_dry_run_names_the_missing_int8_exports_and_still_prints_the_steps(capsys, tmp_path):
+    args = [
+        "ladder",
+        "run",
+        "--dry-run",
+        "--docs-root",
+        str(tmp_path / "docs"),
+        "--models-dir",
+        str(tmp_path),
+        "--models",
+        "tiny",
+        "--precisions",
+        "int8",
+        "--diar-modes",
+        "cuda",
+        "--freeze-tag",
+        "paper/v080-sut-x",
+    ]
+    assert cli.main(args) == 0
+    captured = capsys.readouterr()
+    assert "whisper-tiny" in captured.out + captured.err
+    assert "== leg 1/1: L-whisper-tiny-int8-cuda" in captured.out

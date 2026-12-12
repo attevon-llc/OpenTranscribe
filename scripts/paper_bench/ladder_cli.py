@@ -102,6 +102,17 @@ def _cmd_run(args: argparse.Namespace, options: Callable[[argparse.Namespace], r
     todo = ladder_run.pending(legs, args.docs_root, ladder_run.datasets_of(sets), force=args.force)[
         : args.limit or None
     ]
+    gone = ladder_run.missing_int8(ladder_run.models_root(args.models_dir), todo)
+    if gone:
+        print(
+            f'ladder run: no INT8 export of {", ".join(gone)} under '
+            f'{ladder_run.models_root(args.models_dir)}; make them once, before the ladder, with '
+            f'`OT_ENGINE_INT8_MODELS=all ./scripts/download-models.sh --int8 all` '
+            '(a stack reads that tree read-only and cannot write them)',
+            file=sys.stderr,
+        )
+        if not args.dry_run:
+            return EXIT_USAGE
     window = args.window_id or (
         'dry-run' if args.dry_run else datetime.now(UTC).strftime('%Y%m%dT%H%M')
     )
@@ -185,6 +196,11 @@ def register(
     _selection_flags(p)
     add_run_flags(p)
     p.add_argument('--limit', type=int, help='run at most this many legs')
+    p.add_argument(
+        '--models-dir',
+        type=Path,
+        help='the main engine models root holding the INT8 exports (default: the main cache)',
+    )
     p.add_argument('--force', action='store_true', help='run legs that already have results too')
     p.set_defaults(func=lambda a: _cmd_run(a, options))
     p = inner.add_parser('report', help='rankings, card-size view and charts from the results')

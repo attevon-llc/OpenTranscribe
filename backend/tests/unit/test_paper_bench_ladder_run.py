@@ -113,3 +113,54 @@ def test_a_fast_diarization_leg_starts_its_stack_with_the_overlay(fixture_models
     assert "--with-fast-diarization" in text
     plain = _dry_lines(_leg(fixture_models, "tiny-fp16-cuda"))
     assert "--with-fast-diarization" not in plain
+
+
+# ---- the INT8 copies are made once, up front, in the main models root ------------------------
+
+
+def _int8_legs(fixture_models, *ids):
+    models, _ = fixture_models
+    return [
+        leg
+        for leg in ladder_systems.build_legs(models)
+        if leg.precision == "int8" and leg.model.engine_id in ids
+    ]
+
+
+def test_an_int8_leg_needs_its_int8_export_in_the_models_root_before_it_starts(
+    fixture_models, tmp_path
+):
+    legs = _int8_legs(fixture_models, "whisper-tiny", "whisper-base")
+    assert {leg.model.engine_id for leg in legs} == {"whisper-tiny", "whisper-base"}
+    export = tmp_path / "whisper-native" / "whisper-tiny" / "abc123-i8"
+    export.mkdir(parents=True)
+    (export / "model.safetensors").write_bytes(b"x")
+    missing = ladder_run.missing_int8(tmp_path, legs)
+    assert missing == ["whisper-base"]
+
+
+def test_an_empty_export_directory_or_only_the_fp16_export_does_not_count(fixture_models, tmp_path):
+    legs = _int8_legs(fixture_models, "whisper-tiny")
+    fp16 = tmp_path / "whisper-native" / "whisper-tiny" / "abc123"
+    fp16.mkdir(parents=True)
+    (fp16 / "model.safetensors").write_bytes(b"x")
+    (tmp_path / "whisper-native" / "whisper-tiny" / "abc123-i8").mkdir()
+    assert ladder_run.missing_int8(tmp_path, legs) == ["whisper-tiny"]
+
+
+def test_fp16_and_parakeet_legs_never_need_an_int8_export(fixture_models, tmp_path):
+    models, _ = fixture_models
+    legs = [leg for leg in ladder_systems.build_legs(models) if leg.precision == "fp16"]
+    assert legs
+    assert ladder_run.missing_int8(tmp_path, legs) == []
+
+
+def test_the_models_root_is_the_main_cache_never_a_stack_directory(monkeypatch, tmp_path):
+    monkeypatch.delenv("ENGINE_SHARED_MODELS_DIR", raising=False)
+    monkeypatch.delenv("MODEL_CACHE_DIR", raising=False)
+    assert ladder_run.models_root(None).parts[-2:] == ("models", "engine")
+    monkeypatch.setenv("MODEL_CACHE_DIR", str(tmp_path))
+    assert ladder_run.models_root(None) == tmp_path / "engine"
+    monkeypatch.setenv("ENGINE_SHARED_MODELS_DIR", str(tmp_path / "shared"))
+    assert ladder_run.models_root(None) == tmp_path / "shared"
+    assert ladder_run.models_root(tmp_path / "x") == tmp_path / "x"

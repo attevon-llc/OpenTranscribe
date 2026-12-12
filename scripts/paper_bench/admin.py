@@ -48,6 +48,28 @@ def reset_forced_alignment() -> None:
     _call('DELETE', f'/api/admin/engine-settings/{SETTING}')
 
 
+def set_model_precision(model_id: str, precision: str) -> str:
+    """Ask the engine to serve an installed Whisper model at ``precision``; returns the job status.
+
+    ``POST /api/admin/local-models/precision`` (the model library's own route). ``exporting`` means
+    the INT8 copy was not on disk and is being written: provision it first
+    (``scripts/download-models.sh --int8``), the ladder never waits for an export.
+    """
+    resp = _call(
+        'POST', '/api/admin/local-models/precision', {'model_id': model_id, 'precision': precision}
+    )
+    return str(resp.json().get('status'))
+
+
+def model_precision(model_id: str) -> tuple[str | None, bool]:
+    """``(precision served, change still pending a restart)`` of a model of the library."""
+    entries = _call('GET', '/api/admin/local-models').json().get('models', [])
+    for entry in entries:
+        if entry.get('id') == model_id:
+            return entry.get('precision'), bool(entry.get('precision_pending'))
+    raise AdminError(f'{model_id!r} is not in the local model library')
+
+
 def api_url() -> str:
     """The backend URL of the stack ``COMPOSE_PROJECT_NAME`` names (the port it publishes)."""
     from bench_parallel import backend_api

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -27,6 +27,7 @@ from paper_bench.systems import (
     GPU_INDEX,
     REPO,
     SYSTEMS,
+    AccuracyLeg,
     SystemSpec,
     main_checkout,
 )
@@ -346,6 +347,7 @@ def _assemble_step(
                     **shared.get('env_effective', {}),
                     **_alignment_facts(opts, spec, align),
                 },
+                **spec.run_facts,
             },
             'identity': identity,
             'gpu': {
@@ -372,7 +374,22 @@ def _assemble_step(
 def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print) -> int:
     """One accuracy leg: every set of the leg once, scored. Returns the process exit code."""
     leg = ACCURACY_LEGS[leg_id]
-    spec = SYSTEMS[leg.system]
+    return run_accuracy(leg_id, leg, SYSTEMS[leg.system], opts, out)
+
+
+def run_accuracy(
+    leg_id: str,
+    leg: AccuracyLeg,
+    spec: SystemSpec,
+    opts: Options,
+    out: Callable[[str], None] = print,
+    setup: Sequence[Step] = (),
+) -> int:
+    """Run ``leg`` on ``spec``: ``setup`` steps after the stack is up, then every set, scored.
+
+    ``accuracy_leg`` is the paper's registered legs; the model ladder calls this directly with a
+    generated system and the steps that choose its precision.
+    """
     align_on, align_off = plan.alignment_steps(spec, _alignment(opts, spec))
     leg_id = _leg_name(leg_id, align_on)
     main = main_checkout()
@@ -404,6 +421,7 @@ def accuracy_leg(leg_id: str, opts: Options, out: Callable[[str], None] = print)
         preflight_step(opts, hostcheck.SHARED, shared),
         *plan.stack_up_steps(spec, worktree, opts.gpu),
         *identity_steps(spec, shared),
+        *setup,
         *align_on,
     ]
     for group in groups:

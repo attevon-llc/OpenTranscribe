@@ -5,6 +5,15 @@
   import { lockScroll, unlockScroll } from '$lib/scrollLock';
   import type { DetailedFileStatus, UserFileStatusSummary, UserTask } from '$lib/types/fileStatus';
   import axiosInstance from '$lib/axios';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
   import { user } from '$stores/auth';
   import { websocketStore } from '$stores/websocket';
@@ -65,9 +74,9 @@
   let filteredTasks: UserTask[] = [];
 
   // Task pagination state
-  let taskPage = 1;
+  let taskPages: CursorPages = firstPage();
   const taskPageSize = 25;
-  let taskTotalPages = 0;
+  let taskNextCursor: string | null = null;
   let filtersReady = false;
 
   // WebSocket subscription
@@ -103,7 +112,7 @@
   let fetchedFilterKey: string | null = null;
   function refetchOnFilterChange(filterKey: string) {
     if (!filtersReady || filterKey === fetchedFilterKey) return;
-    taskPage = 1;
+    taskPages = firstPage();
     void fetchTasks(true);
   }
 
@@ -165,8 +174,9 @@
       if (taskDateTo) {
         params.append('date_to', taskDateTo);
       }
-      params.append('page', taskPage.toString());
-      params.append('page_size', taskPageSize.toString());
+      const cursor = currentCursor(taskPages);
+      if (cursor) params.append('cursor', cursor);
+      params.append('limit', taskPageSize.toString());
 
       const response = await axiosInstance.get(`/tasks?${params.toString()}`);
       const data = response.data;
@@ -174,11 +184,11 @@
       // Handle paginated response
       if (data.items) {
         tasks = data.items;
-        taskTotalPages = data.total_pages;
+        taskNextCursor = data.next_cursor ?? null;
       } else {
         // Fallback for non-paginated response
         tasks = Array.isArray(data) ? data : [];
-        taskTotalPages = 1;
+        taskNextCursor = null;
       }
       filteredTasks = tasks;
       filtersReady = true;
@@ -449,10 +459,14 @@
       {tasksError}
       {taskFilter}
       {taskTypeFilter}
-      {taskPage}
-      {taskTotalPages}
+      taskPage={pageNumber(taskPages)}
+      taskHasPrevious={hasPrevious(taskPages)}
+      taskHasNext={taskNextCursor !== null}
       on:viewDetails={(e) => fetchDetailedStatus(e.detail)}
-      on:pageChange={(e) => { taskPage = e.detail; void fetchTasks(true); }}
+      on:prevPage={() => { taskPages = previousPage(taskPages); void fetchTasks(true); }}
+      on:nextPage={() => {
+        if (taskNextCursor) { taskPages = nextPage(taskPages, taskNextCursor); void fetchTasks(true); }
+      }}
     />
   </div>
 

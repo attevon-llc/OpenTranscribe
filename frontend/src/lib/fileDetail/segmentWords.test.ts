@@ -70,24 +70,30 @@ describe('notRealigned', () => {
 describe('fetchWordTimings', () => {
   beforeEach(() => axiosGet.mockReset());
 
-  it('requests include=words and follows pages until the total is covered', async () => {
+  it('requests include=words and follows next_segment_cursor to the last page', async () => {
     axiosGet
       .mockResolvedValueOnce({
         data: {
           total_segments: 3,
           transcript_segments: [worded('a', 'hello world'), worded('b', 'hello world')],
+          next_segment_cursor: 'c2',
         },
       })
       .mockResolvedValueOnce({
-        data: { total_segments: 3, transcript_segments: [worded('c', 'hello world')] },
+        data: {
+          total_segments: 3,
+          transcript_segments: [worded('c', 'hello world')],
+          next_segment_cursor: null,
+        },
       });
     const timings = await fetchWordTimings({ fileId: 'f1', showOriginal: false });
     expect(timings.size).toBe(3);
     expect(axiosGet).toHaveBeenCalledTimes(2);
-    expect(axiosGet.mock.calls[1]?.[1].params.segment_offset).toBe(2);
+    expect(axiosGet.mock.calls[1]?.[1].params.segment_cursor).toBe('c2');
     const first = axiosGet.mock.calls[0];
     expect(first?.[0]).toBe('/files/f1/segments');
-    expect(first?.[1].params).toMatchObject({ include: 'words', segment_offset: 0 });
+    expect(first?.[1].params).toMatchObject({ include: 'words' });
+    expect(first?.[1].params).not.toHaveProperty('segment_cursor');
   });
 
   it('asks for the unmasked transcript when the reader shows the original', async () => {

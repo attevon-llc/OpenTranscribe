@@ -31,6 +31,8 @@ from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task as TaskModel
@@ -122,22 +124,27 @@ def list_task_page(
     base: Query[Any],
     *,
     filters: TaskListFilters,
-    page: int,
+    cursor: str | None,
     page_size: int,
-) -> tuple[list[Row[Any]], int]:
-    """Return one page of ``(file, current task)`` rows and the filtered total.
+) -> tuple[list[Row[Any]], str | None]:
+    """Return one keyset page of ``(file, current task)`` rows and the cursor after it.
 
     Args:
         db: Session (used only to build the lateral subquery's query).
         base: A ``Query`` over ``MediaFile`` already restricted to the caller's visible files
             (tenant, ownership and quarantine are the endpoint's decisions, not this module's).
         filters: The narrowing query parameters.
-        page: 1-based page number.
+        cursor: The previous page's ``next_cursor`` (``None`` for the first page).
         page_size: Rows per page.
 
     Returns:
-        ``(rows, total)``. Rows are ordered newest first by the task's creation time (the file's
-        upload time when it has no task), then by file id so equal timestamps page stably.
+        ``(rows, next_cursor)``. Rows are ordered newest first by the task's creation time (the
+        file's upload time when it has no task), then by file id so the order is total. A task
+        started between two page requests moves its file to the top without shifting the page
+        after the cursor, which ``OFFSET`` did (a row repeated or skipped).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a task-list cursor (the API answers 422).
     """
     latest = (
         select(
@@ -176,14 +183,18 @@ def list_task_page(
     ):
         query = query.filter(clause)
 
-    total = query.order_by(None).with_entities(func.count(MediaFile.id)).scalar() or 0
-    rows = (
-        query.order_by(created_at.desc(), MediaFile.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
+    # The sort key is a lateral column, so no index can hold it: the page is a top-N sort over
+    # the caller's visible files, the same rows the old count already read.
+    keyset = Keyset(
+        [created_at.label("effective_created_at"), MediaFile.id],
+        ["desc", "desc"],
+        ["first", None],
     )
-    return rows, int(total)
+    values = keyset.parse(cursor)
+    if values is not None:
+        query = query.filter(keyset.predicate(values))
+    rows = query.order_by(*keyset.order_by()).limit(page_size + 1).all()
+    return split_page(rows, page_size, keyset)
 
 
 def visible_files_query(

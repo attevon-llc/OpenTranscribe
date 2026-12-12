@@ -50,7 +50,9 @@ def get_file_segments(
     segment_limit: int = Query(
         500, ge=1, le=MAX_SEGMENT_PAGE_SIZE, description="Number of segments to return"
     ),
-    segment_offset: int = Query(0, ge=0, description="Offset for pagination"),
+    segment_cursor: str | None = Query(
+        None, description="Opaque cursor from the previous page's next_segment_cursor"
+    ),
     redact: bool = Query(True, description="Apply content redaction (owner/admin may disable)"),
     include: list[Literal["words"]] = Query(
         default=[],
@@ -91,10 +93,9 @@ def get_file_segments(
             "redaction_status": str(db_file.redaction_status) if db_file.redaction_status else None,
         }
 
-    # 2 queries: count + paginated select with joinedload (vs 8+ in full detail)
-    transcript_segments, total_segments = page_transcript_segments(
-        db, file_id, segment_limit, segment_offset
-    )
+    # count (+ the rows before the cursor) + the keyset page (vs 8+ in full detail)
+    page = page_transcript_segments(db, file_id, segment_limit, segment_cursor)
+    transcript_segments = page.rows
 
     processed_ids: set[int] = set()
     unique_speakers = []
@@ -121,7 +122,8 @@ def get_file_segments(
     return {
         "transcript_segments": formatted_segments,
         "grouped_segments": _build_grouped_segments(
-            formatted_segments, index_offset=segment_offset
+            formatted_segments, index_offset=page.start_index
         ),
-        "total_segments": total_segments,
+        "total_segments": page.total,
+        "next_segment_cursor": page.next_cursor,
     }

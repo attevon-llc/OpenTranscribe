@@ -58,9 +58,7 @@ def _token(api: str, email: str, password: str) -> str:
 
 def _first_file_id(api: str, token: str) -> str | None:
     try:
-        data = _get_json(
-            f'{api}/api/files?page_size=1', headers={'Authorization': f'Bearer {token}'}
-        )
+        data = _get_json(f'{api}/api/files?limit=1', headers={'Authorization': f'Bearer {token}'})
     except (OSError, ValueError):  # URLError/HTTPError are OSErrors; warming is best effort
         return None
     items = data if isinstance(data, list) else data.get('items') or data.get('files') or []

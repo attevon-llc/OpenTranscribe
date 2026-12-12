@@ -351,18 +351,23 @@ class MediaFileDetail(MediaFile):
     total_segments: int | None = None  # Total number of transcript segments
     total_speaker_segments: int | None = None  # Total after merging adjacent same-speaker segments
     segment_limit: int | None = None  # Max segments returned (None = all)
-    segment_offset: int | None = None  # Offset for pagination
+    # The page after this one, for GET /files/{uuid}/segments?segment_cursor= (None: last page).
+    next_segment_cursor: str | None = None
 
 
 class PaginatedMediaFileResponse(BaseModel):
-    """Paginated response for media file listings."""
+    """One keyset page of a media file listing (``GET /files``, ``GET /collections/{id}/media``).
+
+    Pass ``next_cursor`` back as ``cursor`` for the next page; ``None`` means this was the last.
+    ``total`` (files matching the filters) is counted on the first page only and is ``None`` on
+    every later page, so the gallery's "loaded / total" chip keeps the first page's figure.
+    """
 
     items: list[MediaFile]
-    total: int  # Total files matching filters
-    page: int  # Current page (1-indexed)
-    page_size: int  # Items per page
-    total_pages: int  # Total pages
-    has_more: bool  # Convenience for infinite scroll
+    total: int | None
+    limit: int
+    next_cursor: str | None
+    has_more: bool
 
 
 class CommentBase(BaseModel):
@@ -472,13 +477,11 @@ class Task(TaskBase):
 
 
 class PaginatedTaskResponse(BaseModel):
-    """Paginated response for task listings."""
+    """One keyset page of the task list; pass ``next_cursor`` back as ``cursor`` for the next."""
 
     items: list[Task]
-    total: int
-    page: int
-    page_size: int
-    total_pages: int
+    limit: int
+    next_cursor: str | None
     has_more: bool
 
 

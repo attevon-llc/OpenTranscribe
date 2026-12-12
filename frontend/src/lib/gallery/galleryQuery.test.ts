@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { buildGalleryQuery, type GalleryQueryState } from './galleryQuery';
 
 const base: GalleryQueryState = {
-  page: 2,
+  cursor: 'c2',
   pageSize: 100,
   sortBy: 'upload_time',
   sortOrder: 'desc',
@@ -41,9 +41,18 @@ describe('buildGalleryQuery', () => {
       hiddenMode: 'only',
     });
     expect(query.toString()).toBe(
-      'page=2&page_size=100&sort_by=upload_time&sort_order=desc&search=board&tag=a&tag=b' +
+      'cursor=c2&limit=100&sort_by=upload_time&sort_order=desc&search=board&tag=a&tag=b' +
         '&speaker=S1&from_date=2026-01-01T00%3A00%3A00.000Z&min_duration=60&file_type=audio' +
         '&status=completed&ownership=mine&owner=o1&hidden=only'
     );
+  });
+});
+
+describe('buildGalleryQuery paging', () => {
+  it('sends no cursor for the first page and never a page number', () => {
+    const query = buildGalleryQuery({ ...base, cursor: null });
+    expect(query.has('cursor')).toBe(false);
+    expect(query.has('page')).toBe(false);
+    expect(query.get('limit')).toBe('100');
   });
 });

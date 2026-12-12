@@ -38,6 +38,8 @@ interface SegmentLike {
 export interface SegmentBearingFile {
   transcript_segments?: SegmentLike[];
   grouped_segments?: GroupedTranscriptSegment[];
+  /** Cursor of the transcript page after the loaded ones; `null` once everything is loaded. */
+  next_segment_cursor?: string | null;
   [key: string]: unknown;
 }
 
@@ -58,6 +60,8 @@ export interface SpeakerRename {
 export interface SegmentPage {
   transcript_segments?: SegmentLike[];
   grouped_segments?: GroupedTranscriptSegment[];
+  /** Pass back as `segment_cursor` for the next page; `null` on the last (keyset paging). */
+  next_segment_cursor?: string | null;
 }
 
 /** Return a replacement segment, or `null` to leave it untouched. */
@@ -216,5 +220,8 @@ export function appendSegmentPage<T extends SegmentBearingFile>(file: T, page: S
     ...file,
     transcript_segments: [...existingSegments, ...added],
     grouped_segments: mergeGroupPages(file.grouped_segments || [], page?.grouped_segments || []),
+    // The cursor travels with the segments it continues, so the next page is always "after the
+    // last loaded segment" whatever was inserted or removed meanwhile.
+    next_segment_cursor: page?.next_segment_cursor ?? null,
   };
 }

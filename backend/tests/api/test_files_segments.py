@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import status
+from fixtures.keyset_walk import walk_pages
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
@@ -68,17 +69,63 @@ def test_segments_include_grouping(client, user_token_headers, normal_user, db_s
 
 
 def test_segments_group_indices_are_global(client, user_token_headers, normal_user, db_session):
-    """``start_segment_index`` must account for ``segment_offset`` — the reading
+    """``start_segment_index`` counts the segments before the cursor — the reading
     progress bar divides it by the total count, so page-local indices go backwards."""
     media_file = _make_file(db_session, normal_user)
     _add_segments(db_session, media_file, n=5)
+    url = f"/api/files/{media_file.uuid}/segments"
+    first = client.get(url, headers=user_token_headers, params={"segment_limit": 3}).json()
+    assert first["next_segment_cursor"]
+    response = client.get(
+        url,
+        headers=user_token_headers,
+        params={"segment_limit": 2, "segment_cursor": first["next_segment_cursor"]},
+    )
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert [g["start_segment_index"] for g in body["grouped_segments"]] == [3, 4]
+    assert body["next_segment_cursor"] is None
+
+
+def test_a_segment_split_between_two_pages_neither_repeats_nor_skips_a_segment(
+    client, user_token_headers, normal_user, db_session
+):
+    """A segment inserted before the cursor (an edit splitting one) used to push the last
+    segment of page 1 onto page 2 with ``segment_offset``; the cursor continues after it."""
+    media_file = _make_file(db_session, normal_user)
+    _add_segments(db_session, media_file, n=6)
+    url = f"/api/files/{media_file.uuid}/segments"
+    expected = [
+        s["uuid"] for s in client.get(url, headers=user_token_headers).json()["transcript_segments"]
+    ]
+
+    def fetch(cursor: str | None) -> tuple[list[str], str | None]:
+        params: dict = {"segment_limit": 2, **({"segment_cursor": cursor} if cursor else {})}
+        body = client.get(url, headers=user_token_headers, params=params).json()
+        return [s["uuid"] for s in body["transcript_segments"]], body["next_segment_cursor"]
+
+    def split_the_first() -> None:
+        db_session.add(
+            TranscriptSegment(
+                media_file_id=media_file.id, start_time=0.5, end_time=0.8, text="split off"
+            )
+        )
+        db_session.commit()
+
+    seen = walk_pages(fetch, between=split_the_first)
+
+    assert seen == expected
+
+
+def test_a_foreign_segment_cursor_is_422(client, user_token_headers, normal_user, db_session):
+    media_file = _make_file(db_session, normal_user)
     response = client.get(
         f"/api/files/{media_file.uuid}/segments",
         headers=user_token_headers,
-        params={"segment_limit": 2, "segment_offset": 3},
+        params={"segment_cursor": "garbage"},
     )
-    assert response.status_code == status.HTTP_200_OK
-    assert [g["start_segment_index"] for g in response.json()["grouped_segments"]] == [3, 4]
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert response.json() == {"detail": {"code": "invalid_cursor"}}
 
 
 def test_segments_empty_has_grouping_key(client, user_token_headers, normal_user, db_session):
@@ -124,12 +171,13 @@ def test_segments_pagination(client, user_token_headers, normal_user, db_session
     response = client.get(
         f"/api/files/{media_file.uuid}/segments",
         headers=user_token_headers,
-        params={"segment_limit": 2, "segment_offset": 0},
+        params={"segment_limit": 2},
     )
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
     assert body["total_segments"] == 5
     assert len(body["transcript_segments"]) == 2
+    assert body["next_segment_cursor"]
 
 
 def test_segments_limit_zero_422(client, user_token_headers, normal_user, db_session):
@@ -139,16 +187,6 @@ def test_segments_limit_zero_422(client, user_token_headers, normal_user, db_ses
         f"/api/files/{media_file.uuid}/segments",
         headers=user_token_headers,
         params={"segment_limit": 0},
-    )
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-
-
-def test_segments_negative_offset_422(client, user_token_headers, normal_user, db_session):
-    media_file = _make_file(db_session, normal_user)
-    response = client.get(
-        f"/api/files/{media_file.uuid}/segments",
-        headers=user_token_headers,
-        params={"segment_offset": -1},
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 

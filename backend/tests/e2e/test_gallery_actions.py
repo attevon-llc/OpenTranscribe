@@ -640,14 +640,14 @@ class TestBulkActions:
     def _active_pipeline_statuses(self, backend_url: str) -> list[str]:
         """Which active-pipeline states the user's library currently holds, per the API.
 
-        ``page_size`` is capped at 100 by the endpoint (measured: 200 is a 422), and the
+        ``limit`` is capped at 100 by the endpoint (measured: 200 is a 422), and the
         payload is ``{"items": [...], "total": N, ...}`` — NOT a bare list and not
         ``files``. Both were got wrong on the first attempt at this, and either mistake
         yields an empty list, i.e. a confident wrong expectation.
         """
         resp = requests.get(
             f"{backend_url}/api/files",
-            params={"page": 1, "page_size": 100},
+            params={"limit": 100},
             headers={"Authorization": f"Bearer {self.token}"},
             timeout=30,
         )

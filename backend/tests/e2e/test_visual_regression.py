@@ -754,7 +754,7 @@ def _skip_unless_library_is_seeded(surface: str, backend_url: str, token: str) -
     response = requests.get(
         f"{backend_url}/api/files",
         headers={"Authorization": f"Bearer {token}"},
-        params={"page_size": 100},
+        params={"limit": 100},
         timeout=30,
     )
     response.raise_for_status()

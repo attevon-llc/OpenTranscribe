@@ -73,11 +73,11 @@ def test_list_files_empty_shape(client, user_token_headers):
     response = client.get("/api/files", headers=user_token_headers)
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
-    for key in ("items", "total", "page", "page_size", "total_pages", "has_more"):
+    for key in ("items", "total", "limit", "next_cursor", "has_more"):
         assert key in body, f"missing pagination key {key!r}"
     assert isinstance(body["items"], list)
-    assert body["page"] == 1
-    assert body["page_size"] == 20
+    assert body["limit"] == 20
+    assert (body["next_cursor"], body["has_more"]) == (None, False)
 
 
 def test_list_files_returns_owned_file(client, user_token_headers, normal_user, db_session):
@@ -102,26 +102,22 @@ def test_list_files_excludes_other_users_file(
     assert str(media_file.uuid) not in uuids
 
 
-def test_list_files_pagination_params(client, user_token_headers):
-    """Custom page/page_size are echoed back in the envelope."""
-    response = client.get(
-        "/api/files", headers=user_token_headers, params={"page": 2, "page_size": 5}
-    )
+def test_list_files_limit_is_echoed_back(client, user_token_headers):
+    """A custom ``limit`` is echoed back in the envelope."""
+    response = client.get("/api/files", headers=user_token_headers, params={"limit": 5})
     assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["page"] == 2
-    assert body["page_size"] == 5
+    assert response.json()["limit"] == 5
 
 
-def test_list_files_page_size_over_max_is_422(client, user_token_headers):
-    """page_size has an upper bound of 100 (le=100)."""
-    response = client.get("/api/files", headers=user_token_headers, params={"page_size": 500})
+def test_list_files_limit_over_max_is_422(client, user_token_headers):
+    """``limit`` has an upper bound of 100 (le=100)."""
+    response = client.get("/api/files", headers=user_token_headers, params={"limit": 500})
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 
-def test_list_files_page_zero_is_422(client, user_token_headers):
-    """page is 1-indexed (ge=1)."""
-    response = client.get("/api/files", headers=user_token_headers, params={"page": 0})
+def test_list_files_limit_zero_is_422(client, user_token_headers):
+    """``limit`` is at least 1 (ge=1)."""
+    response = client.get("/api/files", headers=user_token_headers, params={"limit": 0})
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
 

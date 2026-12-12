@@ -33,7 +33,7 @@ def _file(db_session, owner, organization_id: int | None = None, **extra) -> Med
 
 
 def _listed(client, headers, **params) -> set[str]:
-    response = client.get("/api/files", headers=headers, params={"page_size": 100, **params})
+    response = client.get("/api/files", headers=headers, params={"limit": 100, **params})
     assert response.status_code == 200, response.text
     return {item["uuid"] for item in response.json()["items"]}
 

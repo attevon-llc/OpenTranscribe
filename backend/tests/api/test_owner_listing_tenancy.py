@@ -166,7 +166,7 @@ def test_task_listing_and_lookup_follow_the_active_tenant(
     w.db.commit()
 
     with _acting_as(w.alice, _acting_org(w, relation)):
-        listed = client.get("/api/tasks", params={"page_size": 100})
+        listed = client.get("/api/tasks", params={"limit": 100})
         assert listed.status_code == 200, listed.text
         file_uuids = {item["media_file_id"] for item in listed.json()["items"]}
         assert (str(media_file.uuid) in file_uuids) is visible

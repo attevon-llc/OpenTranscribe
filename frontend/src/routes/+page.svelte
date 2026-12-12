@@ -150,9 +150,9 @@
   }
 
   // Build query parameters for API calls ($lib/gallery/galleryQuery owns the mapping)
-  function buildQueryParams(page: number = 1): URLSearchParams {
+  function buildQueryParams(cursor: string | null = null): URLSearchParams {
     return buildGalleryQuery({
-      page, pageSize: $galleryState.pageSize, sortBy, sortOrder, searchQuery, selectedTags,
+      cursor, pageSize: $galleryState.pageSize, sortBy, sortOrder, searchQuery, selectedTags,
       selectedSpeakers, dateRange, durationRange, selectedFileTypes, selectedStatuses,
       ownershipFilter, selectedOwners, hiddenMode: $galleryState.filterHiddenMode,
       held: $galleryState.filterHeld,
@@ -170,11 +170,11 @@
     error = null;
 
     try {
-      const page = await fetchFilesPage(selectedCollectionId, buildQueryParams(1));
+      const page = await fetchFilesPage(selectedCollectionId, buildQueryParams(null));
       files = page.items;
       galleryStore.setFiles(page.items);
       const len = page.items.length;
-      const meta = pageMeta(page, { page: 1, pageSize: len, total: len, totalPages: 1, hasMore: false });
+      const meta = pageMeta(page, { page: 1, pageSize: len, total: len, hasMore: false, nextCursor: null });
       if (meta) galleryStore.appendFiles(page.items, meta);
 
       updateFileMap();
@@ -202,13 +202,13 @@
 
     try {
       const nextPage = $galleryState.currentPage + 1;
-      const page = await fetchFilesPage(selectedCollectionId, buildQueryParams(nextPage));
+      const page = await fetchFilesPage(selectedCollectionId, buildQueryParams($galleryState.nextCursor));
       // Deduplicate: only add files not already loaded (prevents duplicate key errors)
       files = [...files, ...page.items.filter((f) => !fileMap.has(f.uuid))];
       galleryStore.setFiles(files);
       const meta = pageMeta(
         page,
-        { page: nextPage, pageSize: page.items.length, total: files.length, totalPages: nextPage, hasMore: false },
+        { page: nextPage, pageSize: page.items.length, total: null, hasMore: false, nextCursor: null },
         false
       );
       if (meta) galleryStore.appendFiles(page.items, meta);

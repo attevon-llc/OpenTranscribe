@@ -109,7 +109,7 @@ function completeFileResponse(overrides: Record<string, unknown> = {}) {
       total_segments: 1,
       total_speaker_segments: 1,
       segment_limit: 500,
-      segment_offset: 0,
+      next_segment_cursor: null,
       my_permission: null,
       collections: [],
       ...overrides,

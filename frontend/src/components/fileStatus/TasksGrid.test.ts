@@ -133,3 +133,27 @@ describe('TasksGrid — task type label', () => {
     expect(rows[1]?.textContent).toMatch(/transcription/i);
   });
 });
+
+describe('TasksGrid keyset pager', () => {
+  it('offers Next only when the server handed out a cursor, and asks the page for it', async () => {
+    const { fireEvent } = await import('@testing-library/svelte');
+    const next = vi.fn();
+    const { getByTestId } = render(TasksGrid, {
+      events: { nextPage: next },
+      props: {
+        tasks: [task()],
+        filteredTasks: [task()],
+        tasksLoading: false,
+        tasksError: null,
+        taskFilter: 'all',
+        taskTypeFilter: 'all',
+        taskPage: 1,
+        taskHasPrevious: false,
+        taskHasNext: true,
+      },
+    });
+    expect((getByTestId('cursor-pager-previous') as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(getByTestId('cursor-pager-next'));
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+});

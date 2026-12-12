@@ -32,7 +32,8 @@
 
   let files: PickerFile[] = [];
   let query = '';
-  let page = 1;
+  /** Keyset cursor of the next page; `null` before the first load and after the last page. */
+  let cursor: string | null = null;
   let hasMore = true;
   let loading = false;
   let sentinel: HTMLDivElement;
@@ -46,8 +47,8 @@
     loading = true;
     try {
       const params: Record<string, unknown> = {
-        page: reset ? 1 : page,
-        page_size: PAGE_SIZE,
+        limit: PAGE_SIZE,
+        ...(!reset && cursor ? { cursor } : {}),
         status: 'completed',
         // Without this the backend defaults to 'mine' — the #385 shape recurring
         // here: a recording shared with the caller (but not owned by them) simply
@@ -59,8 +60,8 @@
       const { data } = await axiosInstance.get('/files', { params });
       const items: PickerFile[] = data?.items ?? (Array.isArray(data) ? data : []);
       files = reset ? items : [...files, ...items];
-      hasMore = data?.has_more ?? items.length === PAGE_SIZE;
-      page = (reset ? 1 : page) + 1;
+      cursor = data?.next_cursor ?? null;
+      hasMore = cursor !== null;
     } catch {
       hasMore = false;
     } finally {
@@ -76,7 +77,7 @@
   }
 
   async function handleSearch(): Promise<void> {
-    page = 1;
+    cursor = null;
     hasMore = true;
     await load(true);
   }

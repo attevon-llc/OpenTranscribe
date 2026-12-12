@@ -1,25 +1,26 @@
 /**
- * One page of the gallery's file list, normalised across the shapes the two endpoints return:
- * `GET /files` (paginated `{items,...}`, or a legacy flat array) and
- * `GET /collections/{id}/media` (paginated, or a flat array while it had no pagination).
+ * One keyset page of the gallery's file list from `GET /files` or `GET /collections/{id}/media`
+ * (both `{items, total, limit, next_cursor, has_more}`; a legacy flat array is still read).
  */
 import axiosInstance from '$lib/axios';
 import type { MediaFile } from '$lib/types/media';
 
 export interface PageMeta {
+  /** How many pages are loaded (1 after the first fetch); a client counter, not a server field. */
   page: number;
   pageSize: number;
-  total: number;
-  totalPages: number;
+  /** Files matching the filters: the first page carries it, a later page `null` (keep the old). */
+  total: number | null;
   hasMore: boolean;
+  /** Cursor of the page after the loaded ones; `null` once the last page is loaded. */
+  nextCursor: string | null;
 }
 
 interface RawPage {
   items?: MediaFile[];
-  page?: number;
-  page_size?: number;
-  total?: number;
-  total_pages?: number;
+  total?: number | null;
+  limit?: number;
+  next_cursor?: string | null;
   has_more?: boolean;
 }
 
@@ -39,7 +40,6 @@ export async function fetchFilesPage(
 ): Promise<FilesPage> {
   if (collectionId !== null) {
     const { data } = await axiosInstance.get(`/collections/${collectionId}/media`, { params });
-    // The collections endpoint may not paginate yet; handle both formats.
     return {
       items: data.items || data,
       raw: data.items ? data : null,
@@ -55,29 +55,20 @@ export async function fetchFilesPage(
 
 /**
  * The pagination to record for a loaded page, or null when the body carried none.
- * `fallback` fills the fields a collection page may omit; a flat `/files` array is one whole page
- * (recorded only when `recordFlat`: appending a next page leaves the totals alone).
+ * `fallback` supplies the client-side page counter and fills a field a body omits; a flat array
+ * (no paging fields) is one whole page, recorded only when `recordFlat`.
  */
 export function pageMeta(page: FilesPage, fallback: PageMeta, recordFlat = true): PageMeta | null {
   const r = page.raw;
-  if (page.source === 'collection') {
-    if (!r) return null;
-    return {
-      page: r.page || fallback.page,
-      pageSize: r.page_size || fallback.pageSize,
-      total: r.total || fallback.total,
-      totalPages: r.total_pages || fallback.totalPages,
-      hasMore: r.has_more || false,
-    };
-  }
   if (r) {
     return {
-      page: r.page as number,
-      pageSize: r.page_size as number,
-      total: r.total as number,
-      totalPages: r.total_pages as number,
-      hasMore: r.has_more as boolean,
+      page: fallback.page,
+      pageSize: r.limit || fallback.pageSize,
+      total: r.total ?? null,
+      hasMore: Boolean(r.next_cursor),
+      nextCursor: r.next_cursor ?? null,
     };
   }
-  return page.empty || !recordFlat ? null : { ...fallback, hasMore: false };
+  if (page.empty || !recordFlat || page.source === 'collection') return null;
+  return { ...fallback, hasMore: false, nextCursor: null };
 }

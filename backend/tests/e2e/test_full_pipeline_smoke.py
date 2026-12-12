@@ -241,7 +241,7 @@ def transcribed_file(
         while time.time() < redaction_deadline:
             segments_resp = api_session.get(
                 f"{backend_url}/api/files/{file_uuid}/segments",
-                params={"page_size": 500},
+                params={"segment_limit": 500},
                 timeout=30,
             )
             assert segments_resp.ok, (

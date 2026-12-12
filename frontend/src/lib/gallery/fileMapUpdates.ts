@@ -216,41 +216,32 @@ export interface PageTotals {
   currentPage: number;
   pageSize: number;
   totalFiles: number;
-  totalPages: number;
+  nextCursor: string | null;
   hasMoreFiles: boolean;
 }
 
-/** Totals after one file arrived: on page 1 it was prepended, elsewhere it only raises the count. */
+/**
+ * Totals after one file arrived. Only the count changes: the next page is "the files after the
+ * last loaded one" (keyset), so a new file never shifts it and whether more exist is unchanged.
+ */
 export function totalsAfterAdd(s: PageTotals) {
-  const total = s.totalFiles + 1;
-  return s.currentPage === 1
-    ? {
-        page: s.currentPage,
-        pageSize: s.pageSize,
-        total,
-        totalPages: s.totalPages,
-        hasMore: s.hasMoreFiles,
-      }
-    : // A new file means there might be more.
-      {
-        page: s.currentPage,
-        pageSize: s.pageSize,
-        total,
-        totalPages: Math.ceil(total / s.pageSize),
-        hasMore: true,
-      };
-}
-
-/** Totals after `removed` files left the list. */
-export function totalsAfterRemove(s: PageTotals, removed: number) {
-  const total = Math.max(0, s.totalFiles - removed);
-  const totalPages = Math.ceil(total / s.pageSize);
   return {
     page: s.currentPage,
     pageSize: s.pageSize,
-    total,
-    totalPages,
-    hasMore: s.currentPage < totalPages,
+    total: s.totalFiles + 1,
+    hasMore: s.hasMoreFiles,
+    nextCursor: s.nextCursor,
+  };
+}
+
+/** Totals after `removed` files left the list; the next page's cursor is unaffected. */
+export function totalsAfterRemove(s: PageTotals, removed: number) {
+  return {
+    page: s.currentPage,
+    pageSize: s.pageSize,
+    total: Math.max(0, s.totalFiles - removed),
+    hasMore: s.hasMoreFiles,
+    nextCursor: s.nextCursor,
   };
 }
 

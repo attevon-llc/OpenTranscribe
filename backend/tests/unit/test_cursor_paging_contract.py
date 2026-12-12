@@ -21,11 +21,18 @@ from app.main import handle_invalid_cursor
 
 pytestmark = pytest.mark.unit
 
+#: ``per_page`` alone is a page size (the speaker-cluster routes kept the name); with ``page``
+#: it was page-number paging, which ``page`` itself already catches.
 OFFSET_PARAMS = {"page", "page_size", "offset", "skip", "per_page", "segment_offset"}
 
-#: (path, the cursor parameter, the response field that carries the next cursor).
-CURSOR_ROUTES: list[tuple[str, str, str]] = [
+#: (path, the cursor parameter, the response field that carries the next cursor; ``None``
+#: for a route whose 200 is untyped or whose cursor travels in a header).
+CURSOR_ROUTES: list[tuple[str, str, str | None]] = [
+    ("/api/files", "cursor", "next_cursor"),
     ("/api/files/trash", "cursor", "next_cursor"),
+    ("/api/files/{file_uuid}/segments", "segment_cursor", "next_segment_cursor"),
+    ("/api/collections/{collection_uuid}/media", "cursor", "next_cursor"),
+    ("/api/tasks", "cursor", "next_cursor"),
 ]
 
 
@@ -53,9 +60,17 @@ def test_the_list_takes_a_cursor_and_no_page_number(spec, path, cursor, field):
     operation = _get(spec, path)
     params = {p["name"] for p in operation.get("parameters", [])}
     assert cursor in params
-    assert "limit" in params or cursor != "cursor"
-    assert not params & OFFSET_PARAMS, f"{path} still pages by {params & OFFSET_PARAMS}"
-    assert field in _response_fields(spec, operation)
+    assert any(p.endswith("limit") or p == "per_page" for p in params), f"{path}: no page size"
+    assert not params & OFFSET_PARAMS - {"per_page"}, f"{path} still pages by offset"
+    if field is not None:
+        assert field in _response_fields(spec, operation)
+
+
+def test_the_file_detail_hands_out_the_next_segment_cursor_and_takes_no_offset(spec):
+    operation = _get(spec, "/api/files/{file_uuid}")
+    params = {p["name"] for p in operation.get("parameters", [])}
+    assert "segment_offset" not in params
+    assert "next_segment_cursor" in _response_fields(spec, operation)
 
 
 def test_a_cursor_the_server_did_not_mint_is_a_422_with_a_stable_code():

@@ -1,8 +1,8 @@
 """Gallery paging: stable order, no second count for a short page, flat statements (#1337).
 
-G3: rows with equal sort keys need an ``id`` tie-breaker or paging repeats and skips rows.
-G2: a short page already tells the total, so the count (every filter and scope run twice) is
-skipped. G10: the privacy view reads the page's file scopes in one statement.
+G3: rows with equal sort keys need an ``id`` tie-breaker or paging repeats and skips rows; the
+pages are keyset (cursor) pages. G2: a short first page already tells the total, so the count
+(every filter and scope run twice) is skipped, and a later page never counts. G10: the privacy view reads the page's file scopes in one statement.
 Each claim has a control: the full-page path still counts, and the responses really hold
 both sizes' rows.
 """
@@ -33,13 +33,18 @@ def test_paging_rows_with_equal_sort_keys_neither_repeats_nor_skips(
     expected = {str(f.uuid) for f in files}
 
     seen: list[str] = []
-    for page in (1, 2, 3, 4):
-        body = _page(client, gov, page=page, page_size=4, sort_by=sort_by, sort_order=sort_order)
+    cursor = None
+    for _ in range(5):
+        params = {"limit": 4, "sort_by": sort_by, "sort_order": sort_order}
+        body = _page(client, gov, **params, **({"cursor": cursor} if cursor else {}))
         seen.extend(item["uuid"] for item in body["items"])
+        cursor = body["next_cursor"]
+        if cursor is None:
+            break
 
+    assert cursor is None, "the walk never reached the last page"
     assert len(seen) == len(set(seen)), "a row was served on two pages"
     assert set(seen) == expected, "a row was served on no page"
-    assert body["total"] == 13
 
 
 def test_every_sort_orders_by_id_last(client, gov):
@@ -65,25 +70,28 @@ def test_a_short_page_skips_the_count_and_a_full_page_still_counts(client, gov):
         gov.file(gov.alice)
 
     with count_statements(gov.db.connection()) as short_log:
-        short = _page(client, gov, page_size=10)
+        short = _page(client, gov, limit=10)
     with count_statements(gov.db.connection()) as full_log:
-        full = _page(client, gov, page_size=3)
+        full = _page(client, gov, limit=2)
 
     assert (short["total"], len(short["items"])) == (3, 3)
     assert short_log.matching(r"count\(media_file\.id\)") == [], short_log.describe()
-    assert (full["total"], len(full["items"])) == (3, 3)
+    assert (full["total"], len(full["items"])) == (3, 2)
     assert full_log.matching(r"count\(media_file\.id\)"), "control: a full page must count"
 
 
-def test_an_empty_later_page_reports_the_real_total(client, gov):
+def test_a_later_page_runs_no_count_and_the_last_one_ends_the_walk(client, gov):
     for _ in range(3):
         gov.file(gov.alice)
+    first = _page(client, gov, limit=2)
+    assert (first["total"], first["has_more"]) == (3, True)
 
-    body = _page(client, gov, page=3, page_size=2)
+    with count_statements(gov.db.connection()) as later_log:
+        last = _page(client, gov, limit=2, cursor=first["next_cursor"])
 
-    assert body["items"] == []
-    assert body["total"] == 3
-    assert body["has_more"] is False
+    assert len(last["items"]) == 1
+    assert (last["total"], last["has_more"], last["next_cursor"]) == (None, False, None)
+    assert later_log.matching(r"count\(media_file\.id\)") == [], later_log.describe()
 
 
 def test_statements_per_page_do_not_grow_with_the_files_on_it(client, gov):
@@ -96,10 +104,10 @@ def test_statements_per_page_do_not_grow_with_the_files_on_it(client, gov):
 
     _seed(2)
     with count_statements(gov.db.connection()) as small:
-        small_body = _page(client, gov, page_size=50)
+        small_body = _page(client, gov, limit=50)
     _seed(10)
     with count_statements(gov.db.connection()) as large:
-        large_body = _page(client, gov, page_size=50)
+        large_body = _page(client, gov, limit=50)
 
     assert (len(small_body["items"]), len(large_body["items"])) == (2, 12)
     assert large.count == small.count, f"{small.describe()}\n---\n{large.describe()}"

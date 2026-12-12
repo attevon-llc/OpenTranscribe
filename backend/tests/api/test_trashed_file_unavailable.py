@@ -125,7 +125,7 @@ def test_speaker_detail_is_404_once_its_file_is_trashed(
 
 
 def _gallery_uuids(client, headers) -> set[str]:
-    response = client.get("/api/files", headers=headers, params={"page_size": 100})
+    response = client.get("/api/files", headers=headers, params={"limit": 100})
     assert response.status_code == status.HTTP_200_OK, response.text
     return {item["uuid"] for item in response.json()["items"]}
 

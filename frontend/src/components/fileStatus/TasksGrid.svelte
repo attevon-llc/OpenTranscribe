@@ -4,7 +4,7 @@
   import type { UserTask } from '$lib/types/fileStatus';
   import { createEventDispatcher } from 'svelte';
   import { t } from '$stores/locale';
-  import SearchPagination from '$components/search/SearchPagination.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
   import { taskProgressPercent } from '$lib/utils/formatting';
   import Badge from '$components/ui/Badge.svelte';
   import { badgeVariantForStatus } from '$lib/fileStatus/statusVariant';
@@ -18,9 +18,11 @@
   export let taskFilter = 'all';
   export let taskTypeFilter = 'all';
   export let taskPage = 1;
-  export let taskTotalPages = 0;
+  /** Keyset paging: is there a page before / after this one (no page count exists). */
+  export let taskHasPrevious = false;
+  export let taskHasNext = false;
 
-  const dispatch = createEventDispatcher<{ viewDetails: string; pageChange: number }>();
+  const dispatch = createEventDispatcher<{ viewDetails: string; prevPage: void; nextPage: void }>();
 </script>
 
 {#if tasksLoading && tasks.length === 0}
@@ -126,13 +128,14 @@
         {/each}
       </tbody>
     </table>
-    {#if taskTotalPages > 1}
-      <SearchPagination
-        page={taskPage}
-        totalPages={taskTotalPages}
-        on:pageChange={(e) => dispatch('pageChange', e.detail)}
-      />
-    {/if}
+    <CursorPager
+      page={taskPage}
+      hasPrevious={taskHasPrevious}
+      hasNext={taskHasNext}
+      loading={tasksLoading}
+      onprevious={() => dispatch('prevPage')}
+      onnext={() => dispatch('nextPage')}
+    />
   </div>
 {/if}
 

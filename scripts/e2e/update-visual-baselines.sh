@@ -649,24 +649,23 @@ headers = {"Authorization": f"Bearer {token}"}
 def read_library() -> list[dict] | None:
     """Every file the account owns across ALL pages, or None if the listing is unreadable."""
     items: list[dict] = []
-    page, total_pages = 1, 1
-    while page <= total_pages:
+    cursor = None
+    for _ in range(10000):
         try:
             resp = requests.get(
                 f"{backend}/api/files",
                 headers=headers,
-                params={"page": page, "page_size": 100},
+                params={"limit": 100, **({"cursor": cursor} if cursor else {})},
                 timeout=30,
             )
             body = resp.json()
             batch = body["items"]
-            total_pages = int(body["total_pages"])
+            cursor = body["next_cursor"]
         except (requests.RequestException, ValueError, KeyError, TypeError):
             return None
         items.extend(batch)
-        if not batch:
+        if not cursor:
             break
-        page += 1
     return items
 
 

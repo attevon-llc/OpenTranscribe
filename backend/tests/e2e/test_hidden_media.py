@@ -27,7 +27,7 @@ def _listed(backend_url: str, token: str, file_uuid: str, hidden: str) -> bool:
     resp = requests.get(
         f"{backend_url}/api/files",
         headers={"Authorization": f"Bearer {token}"},
-        params={"page_size": "100", "ownership": "all", "hidden": hidden},
+        params={"limit": "100", "ownership": "all", "hidden": hidden},
         timeout=30,
     )
     assert resp.status_code == 200, resp.text[:300]

@@ -46,6 +46,8 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
+from app.db.keyset import InvalidCursorError
+from app.db.keyset import decode_id_cursor
 from app.models.user import User
 from app.schemas.privacy_consent import ConsentRecordOut
 from app.schemas.privacy_consent import MyConsentSummaryOut
@@ -60,8 +62,6 @@ from app.services.privacy import consent_admin
 from app.services.privacy import consent_service
 from app.services.privacy import notices
 from app.services.privacy import profile_access_log
-from app.services.privacy.id_cursor import InvalidCursorError
-from app.services.privacy.id_cursor import decode_cursor
 from app.services.privacy.notices import NoticeRef
 from app.services.privacy.profile_authority import require_manageable_profile
 from app.services.request_context import RequestContext
@@ -169,7 +169,7 @@ LimitQuery = Annotated[int | None, Query(ge=1, le=100)]
 
 def _cursor(value: str | None) -> int | None:
     try:
-        return decode_cursor(value)
+        return decode_id_cursor(value)
     except InvalidCursorError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail={"code": "invalid_cursor"}

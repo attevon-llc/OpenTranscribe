@@ -49,8 +49,8 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
   `mark_expired`, `due_expiry_batch`, `stale_running_batch`.
 - `profile_privacy_queries.py` — `stale_profiles_batch` (skips profiles named on a held file),
   `profile_ids_linked_speakers`.
-- `id_cursor.py` — the opaque keyset cursor (`encode_cursor`, `decode_cursor`, `clamp_limit`,
-  `next_cursor`); lists page newest first, never `OFFSET`.
+- The lists' opaque keyset cursor is `app/db/keyset.py` (`decode_id_cursor`, `next_id_cursor`,
+  `clamp_limit`); lists page newest first, never `OFFSET`.
 - Every function above has a plan test in `tests/unit/test_privacy_rights_query_plans.py`.
 
 ## Profile lifecycle, retention and the access log (#1132, L2)

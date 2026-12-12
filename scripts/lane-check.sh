@@ -39,6 +39,7 @@ HOOK_GUARDS=(
     "svelte-unused=guard-svelte-unused"
     "nuia=guard-nuia"
     "api-boundary=guard-api-boundary"
+    "sql-layer=guard-sql-layer"
     "raw-env=guard-raw-env"
     "ruff-ratchet=guard-ruff-ratchet"
     "docstrings=guard-docstrings"

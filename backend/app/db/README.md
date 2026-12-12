@@ -209,6 +209,31 @@ alembic current
 alembic downgrade -1
 ```
 
+## SQL layer (ratchet: `scripts/guards/check_sql_layer.py`)
+
+The **repository layer** is `app/db/**`, every `*_queries.py`, `*_query.py`, `queries.py` and
+`repository.py` module, and every `repository/` package. `app/models/**` is exempt
+from the `text` rule only (`server_default=text(...)`, `postgresql_where=text(...)`).
+
+Outside the layer the guard counts, per file and rule (`path (rule)` in
+`scripts/guards/baselines/sql_layer.txt`):
+
+- `orm_query`: `.query(` and `session.get(Model, pk)`;
+- `core_builder`: `sqlalchemy.select/insert/update/delete`;
+- `text`: `sqlalchemy.text` and `.exec_driver_sql(`;
+- `execute`: `.execute/.scalars/.scalar/.stream(arg)`, legal when the argument is a call into a
+  repository module (`db.execute(user_queries.find(db))`).
+
+Everywhere, including inside the layer: `connection` (`create_engine`, driver `connect`,
+`.driver_connection` outside `db/base.py`, `migration_connection.py`, `migrations.py`,
+`probe_engine.py`) and `offset` (`.offset(n)` or `OFFSET :x` in a string; `OFFSET 0` is the planner
+fence and is fine). Page by keyset, never OFFSET.
+
+The baseline only shrinks. A site leaves it by moving the statement into a layer module and calling
+it; renaming a file to `*_queries.py` without moving its SQL does not count as a fix. After
+moving sites run `python3 scripts/guards/check_sql_layer.py --tighten` and commit the baseline.
+Never add a line to hide a new site. Handlers in `app/api` are held to the same rule.
+
 ## Best Practices
 
 ### During Development

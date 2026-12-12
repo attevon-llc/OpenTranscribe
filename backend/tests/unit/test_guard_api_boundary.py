@@ -1,4 +1,4 @@
-"""Tests for ``scripts/guards/check_api_boundary.py`` (framework and ORM leaking across layers)."""
+"""Tests for ``scripts/guards/check_api_boundary.py`` (framework details leaking across layers)."""
 
 from __future__ import annotations
 
@@ -74,15 +74,8 @@ def test_lazy_import_and_bare_raise_are_counted(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_planted_orm_call_in_api_fails(tmp_path: Path) -> None:
+def test_orm_call_is_left_to_the_sql_layer_guard(tmp_path: Path) -> None:
     root = _tree(tmp_path, {"backend/app/api/endpoints/x.py": ORM})
-    assert _run(root, tmp_path / "b.txt") == 1
-    assert guard.scan(root) == {"orm_call_in_api::backend/app/api/endpoints/x.py": 1}
-
-
-@pytest.mark.unit
-def test_orm_call_outside_api_is_not_counted(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/x.py": ORM})
     assert guard.scan(root) == {}
 
 
@@ -102,17 +95,19 @@ def test_http_layer_is_not_counted(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_growth_fails_and_shrink_is_loosened_until_tightened(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/api/a.py": ORM + "\n" + ORM.replace("f(", "g(")})
+    root = _tree(tmp_path, {"backend/app/services/a.py": PROBE + "\n" + PROBE.replace("f(", "g(")})
     baseline = tmp_path / "b.txt"
     _record(root, baseline)
     assert _run(root, baseline) == 0
 
-    (root / "backend/app/api/a.py").write_text(ORM, encoding="utf-8")
+    (root / "backend/app/services/a.py").write_text(PROBE, encoding="utf-8")
     assert _run(root, baseline) == 1  # loosened baseline
     assert _run(root, baseline, "--tighten") == 0
     assert baseline.read_text(encoding="utf-8").split("\t")[1] == "1"
 
-    (root / "backend/app/api/a.py").write_text(ORM + ORM.replace("f(", "g("), encoding="utf-8")
+    (root / "backend/app/services/a.py").write_text(
+        PROBE + PROBE.replace("f(", "g("), encoding="utf-8"
+    )
     assert _run(root, baseline) == 1  # grew past baseline
 
 

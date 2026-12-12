@@ -415,11 +415,17 @@ repos:
         stages: [pre-push]
         always_run: true
       - id: guard-api-boundary
-        name: fastapi, HTTPException and ORM calls stay in the API layer (baselined)
+        name: fastapi and HTTPException stay in the HTTP layer (baselined)
         entry: python3 scripts/guards/check_api_boundary.py
         language: system
         pass_filenames: false
         files: ^(backend/app/.*\.py|scripts/guards/.*)$
+      - id: guard-sql-layer
+        name: SQL, execution and connections stay in the repository layer; no OFFSET paging (baselined)
+        entry: python3 scripts/guards/check_sql_layer.py
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|scripts/guards/(check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/baselines/sql_layer\.txt)$
       - id: guard-raw-env
         name: environment reads go through the settings module (baselined)
         entry: python3 scripts/guards/check_raw_env.py

@@ -15,10 +15,8 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from app.core.enums import LLMErrorCode
-from app.db.base import engine as shared_engine
 from app.models.user_llm_settings import ERROR_CODES
 from app.models.user_llm_settings import UserLLMSettings
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
@@ -71,39 +69,37 @@ def test_detection_arm_returns_v491_or_later_on_current_schema(db_session):
 
 def test_upgrade_is_idempotent_keeps_rows_and_enforces_the_checks():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v491") as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text("INSERT INTO user_llm_settings (name) VALUES ('a'), ('b')"))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
+    with scratch_connection("ot_v491") as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text("INSERT INTO user_llm_settings (name) VALUES ('a'), ('b')"))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
 
-            rows = conn.execute(
-                text(
-                    "SELECT last_used_at, last_error_at, last_error_code, provider_options "
-                    "FROM user_llm_settings"
-                )
-            ).all()
-            assert [tuple(r) for r in rows] == [(None,) * 4, (None,) * 4]
-
-            for code in ERROR_CODES:
-                conn.execute(text("UPDATE user_llm_settings SET last_error_code = :c"), {"c": code})
-            conn.execute(
-                text("UPDATE user_llm_settings SET provider_options = CAST(:o AS jsonb)"),
-                {"o": '{"project_id": "p", "region": "global"}'},
+        rows = conn.execute(
+            text(
+                "SELECT last_used_at, last_error_at, last_error_code, provider_options "
+                "FROM user_llm_settings"
             )
-            for bad in (
-                "UPDATE user_llm_settings SET last_error_code = 'the provider said hello'",
-                "UPDATE user_llm_settings SET provider_options = '[1]'::jsonb",
-                "UPDATE user_llm_settings SET provider_options = '\"x\"'::jsonb",
-            ):
-                with pytest.raises(Exception, match="ck_user_llm_settings"):
-                    with conn.begin_nested():
-                        conn.execute(text(bad))
+        ).all()
+        assert [tuple(r) for r in rows] == [(None,) * 4, (None,) * 4]
 
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            columns = {c["name"] for c in inspect(conn).get_columns("user_llm_settings")}
-            assert not set(_COLUMNS) & columns
-            assert conn.execute(text("SELECT count(*) FROM user_llm_settings")).scalar() == 2
+        for code in ERROR_CODES:
+            conn.execute(text("UPDATE user_llm_settings SET last_error_code = :c"), {"c": code})
+        conn.execute(
+            text("UPDATE user_llm_settings SET provider_options = CAST(:o AS jsonb)"),
+            {"o": '{"project_id": "p", "region": "global"}'},
+        )
+        for bad in (
+            "UPDATE user_llm_settings SET last_error_code = 'the provider said hello'",
+            "UPDATE user_llm_settings SET provider_options = '[1]'::jsonb",
+            "UPDATE user_llm_settings SET provider_options = '\"x\"'::jsonb",
+        ):
+            with pytest.raises(Exception, match="ck_user_llm_settings"):
+                with conn.begin_nested():
+                    conn.execute(text(bad))
+
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        columns = {c["name"] for c in inspect(conn).get_columns("user_llm_settings")}
+        assert not set(_COLUMNS) & columns
+        assert conn.execute(text("SELECT count(*) FROM user_llm_settings")).scalar() == 2

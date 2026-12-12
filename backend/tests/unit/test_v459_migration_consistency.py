@@ -1,9 +1,8 @@
 """v459 migration + detection-arm consistency (governance audit outbox, issue #1329).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v458_migration_consistency.py``), so no DDL touches the shared suite database;
-each such test takes the suite DDL lock EXCLUSIVE, which is what ``test_ddl_marker_discipline``
-looks for in a test that runs DDL without ``db_session``.
+(precedent: ``test_v458_migration_consistency.py``), so no DDL touches the shared suite database; it
+takes no lock, since its DDL runs only on the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -25,8 +24,6 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v459_add_audit_outbox"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -151,24 +148,22 @@ def test_an_event_uuid_is_stored_once(db_session):
 
 def test_the_upgrade_is_idempotent_and_the_downgrade_removes_the_table():
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch:
-            with scratch.begin() as conn:
-                conn.execute(text(module.UPGRADE_SQL))
-                conn.execute(text(module.UPGRADE_SQL))
-                constraints = {
-                    r[0]
-                    for r in conn.execute(
-                        text(
-                            "SELECT conname FROM pg_constraint "
-                            "WHERE conrelid = 'audit_outbox'::regclass"
-                        )
+    with _scratch_database() as scratch:
+        with scratch.begin() as conn:
+            conn.execute(text(module.UPGRADE_SQL))
+            conn.execute(text(module.UPGRADE_SQL))
+            constraints = {
+                r[0]
+                for r in conn.execute(
+                    text(
+                        "SELECT conname FROM pg_constraint "
+                        "WHERE conrelid = 'audit_outbox'::regclass"
                     )
-                }
-                assert {"ck_audit_outbox_status", "ck_audit_outbox_sent_at"} <= constraints
-                _insert(conn)
-            with scratch.begin() as conn:
-                conn.execute(text(module.DOWNGRADE_SQL))
-                conn.execute(text(module.DOWNGRADE_SQL))
-                assert "audit_outbox" not in inspect(conn).get_table_names()
+                )
+            }
+            assert {"ck_audit_outbox_status", "ck_audit_outbox_sent_at"} <= constraints
+            _insert(conn)
+        with scratch.begin() as conn:
+            conn.execute(text(module.DOWNGRADE_SQL))
+            conn.execute(text(module.DOWNGRADE_SQL))
+            assert "audit_outbox" not in inspect(conn).get_table_names()

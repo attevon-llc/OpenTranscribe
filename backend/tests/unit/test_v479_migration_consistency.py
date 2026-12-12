@@ -1,8 +1,8 @@
 """v479 migration + detection-arm consistency (voiceprint upgrade tables, Wave E).
 
 The first three tests are static. The rest run the revision's real ``upgrade()`` / ``downgrade()``
-in a PRIVATE scratch database (precedent: ``test_v478_migration_consistency.py``) and take the
-suite DDL lock EXCLUSIVE; they need Postgres.
+in a PRIVATE scratch database (precedent: ``test_v478_migration_consistency.py``) and need no lock,
+since their DDL runs only on the scratch database's own connections; they need Postgres.
 """
 
 from __future__ import annotations
@@ -18,10 +18,8 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
 from app.models import speaker as speaker_model
 from app.models import voiceprint_upgrade as model
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
@@ -156,57 +154,53 @@ def _rejects(conn, fn, *args, **kwargs) -> None:
 
 def test_the_checks_the_cascades_and_the_repeatable_downgrade():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v479") as conn:
-            conn.execute(text(_PREREQUISITES))
-            _apply(conn, module.upgrade)
-            _apply(conn, module.upgrade)  # idempotent
+    with scratch_connection("ot_v479") as conn:
+        conn.execute(text(_PREREQUISITES))
+        _apply(conn, module.upgrade)
+        _apply(conn, module.upgrade)  # idempotent
 
-            # The profile column defaults existing rows and is constrained.
-            assert (
-                conn.execute(text("SELECT voice_state FROM speaker_profile")).scalar_one() == "ok"
-            )
-            with pytest.raises(IntegrityError), conn.begin_nested():
-                conn.execute(text("UPDATE speaker_profile SET voice_state = 'gone'"))
+        # The profile column defaults existing rows and is constrained.
+        assert conn.execute(text("SELECT voice_state FROM speaker_profile")).scalar_one() == "ok"
+        with pytest.raises(IntegrityError), conn.begin_nested():
+            conn.execute(text("UPDATE speaker_profile SET voice_state = 'gone'"))
 
-            # Run: CHECKs and the one-open-run index.
-            run_id = _run(conn)
-            _rejects(conn, _run)  # a second open run
-            _rejects(conn, _run, state="paused")
-            _run(conn, state="complete")  # closed runs do not count
-            _run(conn, state="failed")
-            _rejects(conn, _run, state="nope")
-            _rejects(conn, _run, state="complete", kind="v9")
-            _rejects(conn, _run, state="complete", throttle=4)
-            _rejects(conn, _run, state="complete", throttle=101)
+        # Run: CHECKs and the one-open-run index.
+        run_id = _run(conn)
+        _rejects(conn, _run)  # a second open run
+        _rejects(conn, _run, state="paused")
+        _run(conn, state="complete")  # closed runs do not count
+        _run(conn, state="failed")
+        _rejects(conn, _run, state="nope")
+        _rejects(conn, _run, state="complete", kind="v9")
+        _rejects(conn, _run, state="complete", throttle=4)
+        _rejects(conn, _run, state="complete", throttle=101)
 
-            # Item: phase, status, file_order, uniqueness, cascades.
-            _item(conn, run_id)
-            _rejects(conn, _item, run_id)  # one per (run, speaker)
-            _rejects(conn, _item, run_id, speaker=2, phase=4)
-            _rejects(conn, _item, run_id, speaker=2, status="almost")
-            _rejects(conn, _item, run_id, speaker=2, order=1)  # file_order = -media_file_id
+        # Item: phase, status, file_order, uniqueness, cascades.
+        _item(conn, run_id)
+        _rejects(conn, _item, run_id)  # one per (run, speaker)
+        _rejects(conn, _item, run_id, speaker=2, phase=4)
+        _rejects(conn, _item, run_id, speaker=2, status="almost")
+        _rejects(conn, _item, run_id, speaker=2, order=1)  # file_order = -media_file_id
 
-            # Review: reasons, resolutions, at most one OPEN review per speaker and reason.
-            _review(conn)
-            _rejects(conn, _review)
-            _review(conn, reason="outlier")
-            _review(conn, resolution="kept", resolved="2026-01-01")
-            _review(conn, resolution="kept", resolved="2026-01-02")  # resolved rows may repeat
-            _rejects(conn, _review, reason="made_up")
-            _rejects(conn, _review, speaker=2, resolution="deleted", resolved="2026-01-01")
+        # Review: reasons, resolutions, at most one OPEN review per speaker and reason.
+        _review(conn)
+        _rejects(conn, _review)
+        _review(conn, reason="outlier")
+        _review(conn, resolution="kept", resolved="2026-01-01")
+        _review(conn, resolution="kept", resolved="2026-01-02")  # resolved rows may repeat
+        _rejects(conn, _review, reason="made_up")
+        _rejects(conn, _review, speaker=2, resolution="deleted", resolved="2026-01-01")
 
-            conn.execute(text("DELETE FROM speaker WHERE id = 1"))
-            for table in ("voiceprint_upgrade_item", "speaker_identity_review"):
-                assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0
-            conn.execute(text('DELETE FROM "user" WHERE id = 2'))  # not the owner: rows stay
-            assert conn.execute(text("SELECT count(*) FROM voiceprint_upgrade_run")).scalar() == 3
+        conn.execute(text("DELETE FROM speaker WHERE id = 1"))
+        for table in ("voiceprint_upgrade_item", "speaker_identity_review"):
+            assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0
+        conn.execute(text('DELETE FROM "user" WHERE id = 2'))  # not the owner: rows stay
+        assert conn.execute(text("SELECT count(*) FROM voiceprint_upgrade_run")).scalar() == 3
 
-            _apply(conn, module.downgrade)
-            _apply(conn, module.downgrade)
-            tables = inspect(conn).get_table_names()
-            assert not {"voiceprint_upgrade_run", "voiceprint_upgrade_item"} & set(tables)
-            assert "speaker_identity_review" not in tables
-            columns = {c["name"] for c in inspect(conn).get_columns("speaker_profile")}
-            assert "voice_state" not in columns
+        _apply(conn, module.downgrade)
+        _apply(conn, module.downgrade)
+        tables = inspect(conn).get_table_names()
+        assert not {"voiceprint_upgrade_run", "voiceprint_upgrade_item"} & set(tables)
+        assert "speaker_identity_review" not in tables
+        columns = {c["name"] for c in inspect(conn).get_columns("speaker_profile")}
+        assert "voice_state" not in columns

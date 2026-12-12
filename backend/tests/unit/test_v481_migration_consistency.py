@@ -17,10 +17,8 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
 from app.models import model_licence_acceptance as model
 from app.services.local_models import licence_acceptance as service
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
@@ -99,25 +97,23 @@ def _rejects(conn, **over) -> None:
 
 def test_the_checks_the_unique_line_and_the_repeatable_downgrade():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v481") as conn:
-            _apply(conn, module.upgrade)
-            _apply(conn, module.upgrade)  # idempotent
-            _insert(conn)
-            _rejects(conn)  # the same line twice
-            _rejects(conn, line="c" * 64, sha="not-hex")
-            _rejects(conn, line="c" * 64, method="telepathy")
-            _rejects(conn, line="c" * 64, kind="app_user")  # an app user needs a uuid
-            _rejects(
-                conn, line="c" * 64, user="00000000-0000-0000-0000-000000000001"
-            )  # an os user has none
-            _insert(
-                conn,
-                line="d" * 64,
-                kind="app_user",
-                user="00000000-0000-0000-0000-000000000001",
-            )
-            _apply(conn, module.downgrade)
-            _apply(conn, module.downgrade)
-            assert "model_licence_acceptance" not in inspect(conn).get_table_names()
+    with scratch_connection("ot_v481") as conn:
+        _apply(conn, module.upgrade)
+        _apply(conn, module.upgrade)  # idempotent
+        _insert(conn)
+        _rejects(conn)  # the same line twice
+        _rejects(conn, line="c" * 64, sha="not-hex")
+        _rejects(conn, line="c" * 64, method="telepathy")
+        _rejects(conn, line="c" * 64, kind="app_user")  # an app user needs a uuid
+        _rejects(
+            conn, line="c" * 64, user="00000000-0000-0000-0000-000000000001"
+        )  # an os user has none
+        _insert(
+            conn,
+            line="d" * 64,
+            kind="app_user",
+            user="00000000-0000-0000-0000-000000000001",
+        )
+        _apply(conn, module.downgrade)
+        _apply(conn, module.downgrade)
+        assert "model_licence_acceptance" not in inspect(conn).get_table_names()

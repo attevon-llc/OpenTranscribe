@@ -1,7 +1,8 @@
 """v493 migration + detection-arm consistency (note-template columns on ``summary_prompt``, #562).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v470_migration_consistency.py``); each takes the suite DDL lock EXCLUSIVE.
+(precedent: ``test_v470_migration_consistency.py``); it takes no lock, since its DDL runs only on
+the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -13,8 +14,6 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
@@ -52,24 +51,20 @@ def test_the_orm_mirrors_the_columns_and_their_checks(db_session):
 
 def test_upgrade_is_idempotent_and_stamps_the_digest_python_would_compute():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v493") as conn:
-            conn.execute(text(_BASE_SQL))
-            for body in _TEXTS:
-                conn.execute(
-                    text("INSERT INTO summary_prompt (prompt_text) VALUES (:t)"), {"t": body}
-                )
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
+    with scratch_connection("ot_v493") as conn:
+        conn.execute(text(_BASE_SQL))
+        for body in _TEXTS:
+            conn.execute(text("INSERT INTO summary_prompt (prompt_text) VALUES (:t)"), {"t": body})
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
 
-            rows = conn.execute(
-                text("SELECT prompt_text, prompt_text_sha256, envelope_version FROM summary_prompt")
-            ).all()
-            assert sorted(r[0] for r in rows) == sorted(_TEXTS)
-            for body, digest, version in rows:
-                assert digest == hashlib.sha256(body.encode("utf-8")).hexdigest()
-                assert version is None
+        rows = conn.execute(
+            text("SELECT prompt_text, prompt_text_sha256, envelope_version FROM summary_prompt")
+        ).all()
+        assert sorted(r[0] for r in rows) == sorted(_TEXTS)
+        for body, digest, version in rows:
+            assert digest == hashlib.sha256(body.encode("utf-8")).hexdigest()
+            assert version is None
 
 
 def test_the_orm_digest_matches_the_one_the_migration_writes():
@@ -85,34 +80,30 @@ def test_the_orm_digest_matches_the_one_the_migration_writes():
 
 def test_the_checks_refuse_a_malformed_digest_and_a_zero_version():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v493") as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text("INSERT INTO summary_prompt (prompt_text) VALUES ('a')"))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text("UPDATE summary_prompt SET envelope_version = 1"))
-            for bad_digest in ("", "ABC", "g" * 64, "a" * 63, "A" * 64):
-                with pytest.raises(IntegrityError), conn.begin_nested():
-                    conn.execute(
-                        text("UPDATE summary_prompt SET prompt_text_sha256 = :v"), {"v": bad_digest}
-                    )
+    with scratch_connection("ot_v493") as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text("INSERT INTO summary_prompt (prompt_text) VALUES ('a')"))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text("UPDATE summary_prompt SET envelope_version = 1"))
+        for bad_digest in ("", "ABC", "g" * 64, "a" * 63, "A" * 64):
             with pytest.raises(IntegrityError), conn.begin_nested():
-                conn.execute(text("UPDATE summary_prompt SET envelope_version = 0"))
+                conn.execute(
+                    text("UPDATE summary_prompt SET prompt_text_sha256 = :v"), {"v": bad_digest}
+                )
+        with pytest.raises(IntegrityError), conn.begin_nested():
+            conn.execute(text("UPDATE summary_prompt SET envelope_version = 0"))
 
 
 def test_the_downgrade_drops_columns_and_checks_and_is_repeatable():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v493") as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
+    with scratch_connection("ot_v493") as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
 
-            cols = {c["name"] for c in inspect(conn).get_columns("summary_prompt")}
-            assert not cols & {"envelope_version", "prompt_text_sha256"}
-            assert not conn.execute(
-                text("SELECT 1 FROM pg_constraint WHERE conname LIKE 'ck_summary_prompt_%'")
-            ).first()
+        cols = {c["name"] for c in inspect(conn).get_columns("summary_prompt")}
+        assert not cols & {"envelope_version", "prompt_text_sha256"}
+        assert not conn.execute(
+            text("SELECT 1 FROM pg_constraint WHERE conname LIKE 'ck_summary_prompt_%'")
+        ).first()

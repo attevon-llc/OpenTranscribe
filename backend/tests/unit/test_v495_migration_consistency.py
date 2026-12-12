@@ -14,9 +14,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.schema import DefaultClause
 
-from app.db.base import engine as shared_engine
 from app.models.user_llm_settings import UserLLMSettings
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
@@ -57,28 +55,24 @@ def test_detection_arm_returns_v495_or_later_on_current_schema(db_session):
 
 def test_upgrade_is_idempotent_and_every_existing_connection_stays_enabled():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v495") as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
+    with scratch_connection("ot_v495") as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
 
-            assert conn.execute(
-                text("SELECT is_enabled FROM user_llm_settings")
-            ).scalars().all() == [
-                True,
-                True,
-            ]
-            conn.execute(text("INSERT INTO user_llm_settings (user_id, name) VALUES (2, 'c')"))
-            assert (
-                conn.execute(
-                    text("SELECT is_enabled FROM user_llm_settings WHERE name = 'c'")
-                ).scalar_one()
-                is True
-            )
+        assert conn.execute(text("SELECT is_enabled FROM user_llm_settings")).scalars().all() == [
+            True,
+            True,
+        ]
+        conn.execute(text("INSERT INTO user_llm_settings (user_id, name) VALUES (2, 'c')"))
+        assert (
+            conn.execute(
+                text("SELECT is_enabled FROM user_llm_settings WHERE name = 'c'")
+            ).scalar_one()
+            is True
+        )
 
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            columns = {c["name"] for c in inspect(conn).get_columns("user_llm_settings")}
-            assert "is_enabled" not in columns
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        columns = {c["name"] for c in inspect(conn).get_columns("user_llm_settings")}
+        assert "is_enabled" not in columns

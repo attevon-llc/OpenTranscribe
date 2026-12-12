@@ -1,8 +1,9 @@
 """v477 migration + detection-arm consistency (tenant-move runs, issue #978 SM-C).
 
 The first test is static. The rest run the revision's real ``upgrade()`` / ``downgrade()`` in a
-PRIVATE scratch database (precedent: ``test_v476_migration_consistency.py``) and take the suite
-DDL lock EXCLUSIVE; they need Postgres and run in the wave, never in a lane.
+PRIVATE scratch database (precedent: ``test_v476_migration_consistency.py``) and need no lock, since
+their DDL runs only on the scratch database's own connections; they need Postgres and run in the
+wave, never in a lane.
 """
 
 from __future__ import annotations
@@ -17,9 +18,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
 from app.models import search_index_run as model
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
@@ -101,72 +100,66 @@ def test_detection_arm_returns_v477_or_later_on_current_schema(db_session):
 
 def test_one_open_move_per_tenant_and_the_checks():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v477") as conn:
-            _scratch_at_v476(conn)
-            conn.execute(text("INSERT INTO organization DEFAULT VALUES"))
-            _apply(conn, module.upgrade)
-            _insert(conn, state="swapped", org=1)
-            with pytest.raises(IntegrityError, match="uq_search_index_run_open_move_org"):
-                with conn.begin_nested():
-                    _insert(conn, state="swapped", org=1)
-            _insert(conn, state="swapped", org=None)
-            with pytest.raises(IntegrityError, match="uq_search_index_run_open_move_personal"):
-                with conn.begin_nested():
-                    _insert(conn, state="swapped", org=None)
-            _insert(conn, state="retired", org=1)
-            with pytest.raises(IntegrityError, match="ck_search_index_run_move_source"):
-                with conn.begin_nested():
-                    _insert(conn, source=None, state="failed", org=1)
-            with pytest.raises(IntegrityError, match="ck_search_index_run_state"):
-                with conn.begin_nested():
-                    _insert(conn, state="paused", org=1)
+    with scratch_connection("ot_v477") as conn:
+        _scratch_at_v476(conn)
+        conn.execute(text("INSERT INTO organization DEFAULT VALUES"))
+        _apply(conn, module.upgrade)
+        _insert(conn, state="swapped", org=1)
+        with pytest.raises(IntegrityError, match="uq_search_index_run_open_move_org"):
+            with conn.begin_nested():
+                _insert(conn, state="swapped", org=1)
+        _insert(conn, state="swapped", org=None)
+        with pytest.raises(IntegrityError, match="uq_search_index_run_open_move_personal"):
+            with conn.begin_nested():
+                _insert(conn, state="swapped", org=None)
+        _insert(conn, state="retired", org=1)
+        with pytest.raises(IntegrityError, match="ck_search_index_run_move_source"):
+            with conn.begin_nested():
+                _insert(conn, source=None, state="failed", org=1)
+        with pytest.raises(IntegrityError, match="ck_search_index_run_state"):
+            with conn.begin_nested():
+                _insert(conn, state="paused", org=1)
 
 
 def test_a_rebuild_in_its_window_holds_the_slot_and_a_move_in_its_window_does_not():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v477") as conn:
-            _scratch_at_v476(conn)
-            _apply(conn, module.upgrade)
-            _insert(conn, kind="rebuild", state="swapped", source=None, target=None)
-            with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
-                with conn.begin_nested():
-                    _insert(conn, kind="tenant_move", state="building", org=3)
-            conn.execute(text("UPDATE search_index_run SET state = 'retired'"))
-            _insert(conn, kind="tenant_move", state="swapped", org=3)
-            _insert(conn, kind="tenant_move", state="building", org=4)
-            with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
-                with conn.begin_nested():
-                    _insert(conn, kind="rebuild", state="building", source=None, target=None)
+    with scratch_connection("ot_v477") as conn:
+        _scratch_at_v476(conn)
+        _apply(conn, module.upgrade)
+        _insert(conn, kind="rebuild", state="swapped", source=None, target=None)
+        with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
+            with conn.begin_nested():
+                _insert(conn, kind="tenant_move", state="building", org=3)
+        conn.execute(text("UPDATE search_index_run SET state = 'retired'"))
+        _insert(conn, kind="tenant_move", state="swapped", org=3)
+        _insert(conn, kind="tenant_move", state="building", org=4)
+        with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
+            with conn.begin_nested():
+                _insert(conn, kind="rebuild", state="building", source=None, target=None)
 
 
 def test_the_downgrade_ends_open_moves_restores_the_old_rule_and_is_repeatable():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v477") as conn:
-            _scratch_at_v476(conn)
-            _apply(conn, module.upgrade)
-            _insert(conn, kind="tenant_move", state="swapped", org=3)
-            _insert(conn, kind="tenant_move", state="rolling_back", org=4)
-            _apply(conn, module.downgrade)
-            _apply(conn, module.downgrade)
-            states = {r[0] for r in conn.execute(text("SELECT state FROM search_index_run"))}
-            assert states == {"failed"}
-            names = {i["name"] for i in inspect(conn).get_indexes("search_index_run")}
-            assert (
-                not {
-                    "uq_search_index_run_open_move_org",
-                    "uq_search_index_run_open_move_personal",
-                    "ix_search_index_run_tenant_created",
-                    "ix_search_index_run_swapped_moves",
-                }
-                & names
-            )
-            _insert(conn, kind="rebuild", state="swapped", source=None, target=None)
-            with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
-                with conn.begin_nested():
-                    _insert(conn, kind="tenant_move", state="swapped", org=5)
+    with scratch_connection("ot_v477") as conn:
+        _scratch_at_v476(conn)
+        _apply(conn, module.upgrade)
+        _insert(conn, kind="tenant_move", state="swapped", org=3)
+        _insert(conn, kind="tenant_move", state="rolling_back", org=4)
+        _apply(conn, module.downgrade)
+        _apply(conn, module.downgrade)
+        states = {r[0] for r in conn.execute(text("SELECT state FROM search_index_run"))}
+        assert states == {"failed"}
+        names = {i["name"] for i in inspect(conn).get_indexes("search_index_run")}
+        assert (
+            not {
+                "uq_search_index_run_open_move_org",
+                "uq_search_index_run_open_move_personal",
+                "ix_search_index_run_tenant_created",
+                "ix_search_index_run_swapped_moves",
+            }
+            & names
+        )
+        _insert(conn, kind="rebuild", state="swapped", source=None, target=None)
+        with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
+            with conn.begin_nested():
+                _insert(conn, kind="tenant_move", state="swapped", org=5)

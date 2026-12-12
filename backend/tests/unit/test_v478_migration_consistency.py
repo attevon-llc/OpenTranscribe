@@ -1,8 +1,8 @@
 """v478 migration + detection-arm consistency (pipeline stage records, issue #1171).
 
-The first two tests are static. The rest run the revision's real ``upgrade()`` / ``downgrade()``
-in a PRIVATE scratch database (precedent: ``test_v477_migration_consistency.py``) and take the
-suite DDL lock EXCLUSIVE; they need Postgres.
+The first two tests are static. The rest run the revision's real ``upgrade()`` / ``downgrade()`` in
+a PRIVATE scratch database (precedent: ``test_v477_migration_consistency.py``) and need no lock,
+since their DDL runs only on the scratch database's own connections; they need Postgres.
 """
 
 from __future__ import annotations
@@ -17,9 +17,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
 from app.models import pipeline_stage_record as model
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
@@ -101,27 +99,25 @@ def test_detection_arm_returns_v478_or_later_on_current_schema(db_session):
 
 def test_the_checks_the_cascade_and_the_repeatable_downgrade():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v478") as conn:
-            conn.execute(text(_PREREQUISITES))
-            _apply(conn, module.upgrade)
-            _apply(conn, module.upgrade)  # idempotent
-            _insert(conn, device="gpu", audio=12.5, extra='{"a": 1}')
-            for bad in (
-                {"source": "other"},
-                {"outcome": "skipped"},
-                {"device": "tpu"},
-                {"duration": -1},
-                {"audio": 0},
-                {"extra": "[1]"},
-                {"file": 99},
-            ):
-                with pytest.raises(IntegrityError):
-                    with conn.begin_nested():
-                        _insert(conn, **bad)
-            conn.execute(text("DELETE FROM media_file WHERE id = 1"))
-            assert conn.execute(text("SELECT count(*) FROM pipeline_stage_record")).scalar() == 0
-            _apply(conn, module.downgrade)
-            _apply(conn, module.downgrade)
-            assert "pipeline_stage_record" not in inspect(conn).get_table_names()
+    with scratch_connection("ot_v478") as conn:
+        conn.execute(text(_PREREQUISITES))
+        _apply(conn, module.upgrade)
+        _apply(conn, module.upgrade)  # idempotent
+        _insert(conn, device="gpu", audio=12.5, extra='{"a": 1}')
+        for bad in (
+            {"source": "other"},
+            {"outcome": "skipped"},
+            {"device": "tpu"},
+            {"duration": -1},
+            {"audio": 0},
+            {"extra": "[1]"},
+            {"file": 99},
+        ):
+            with pytest.raises(IntegrityError):
+                with conn.begin_nested():
+                    _insert(conn, **bad)
+        conn.execute(text("DELETE FROM media_file WHERE id = 1"))
+        assert conn.execute(text("SELECT count(*) FROM pipeline_stage_record")).scalar() == 0
+        _apply(conn, module.downgrade)
+        _apply(conn, module.downgrade)
+        assert "pipeline_stage_record" not in inspect(conn).get_table_names()

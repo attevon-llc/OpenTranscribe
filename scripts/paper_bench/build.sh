@@ -40,6 +40,7 @@ stats="$repo/docs/benchmark-results/v080/paper/stats.json"
 if ((analysis)); then
     "$py" "$repo/scripts/paper_benchmark.py" stats --out "$stats"
     "$py" "$repo/scripts/paper_benchmark.py" numbers --stats "$stats" --out "$paper/numbers.tex"
+    "$py" "$repo/scripts/paper_benchmark.py" tables --stats "$stats" --out-dir "$paper/tables"
     "$py" "$repo/scripts/paper_benchmark.py" figures --stats "$stats" --out-dir "$paper/figures"
 fi
 

@@ -296,9 +296,33 @@ the commands with exit codes, digests of every output, telemetry) beside the agg
 ```bash
 $PY scripts/paper_benchmark.py stats       # -> docs/benchmark-results/v080/paper/stats.json (ot-paper-stats/v1)
 $PY scripts/paper_benchmark.py numbers --stats docs/benchmark-results/v080/paper/stats.json
+$PY scripts/paper_benchmark.py tables --stats docs/benchmark-results/v080/paper/stats.json   # -> docs/whitepaper/tables/*.tex
 $PY scripts/paper_benchmark.py figures --stats docs/benchmark-results/v080/paper/stats.json
-PAPER_PYTHON=$PY scripts/paper_bench/build.sh   # all three, then latexmk; refuses while a \todo is left
+PAPER_PYTHON=$PY scripts/paper_bench/build.sh   # all four, then latexmk; refuses while a \todo is left
 ```
+
+### Generated tables: slot to file (for task #110)
+
+`tables` writes one booktabs `tabular` per table into `docs/whitepaper/tables/` (`tables.py`; values
+and rounding are the `numbers.tex` helpers, so a cell equals its macro). A leg or window that has not run
+becomes `\todo{not run: ...}` inside the table, so `build.sh` keeps refusing until every one ran.
+Only AMI/ICSI inputs pass: a score file of another dataset makes `tables` exit 1. To wire a slot, replace
+its `\todo{...}` in `opentranscribe_engine.tex` by `\input{tables/<file>}` (wrap in `center` where the
+slot sat in one).
+
+| Slot in the .tex | Generated file | Source in `stats.json` (leg or window) |
+|---|---|---|
+| Section "Results: accuracy", table WER, cpWER, WSER, word start per system and set | `table_accuracy_asr.tex` | `accuracy.asr`; legs A-B, A-C, A-A, A-Bfp16 |
+| same section, DER (collar 0.25 and 0) and JER, word-turn and segment references | `table_accuracy_diar.tex` | `accuracy.diar_words`, `accuracy.diar_rttm`; same legs |
+| Table of H2 equivalence tests, C minus B | `table_h2.tex` | `comparisons` pair `C-B`; legs A-B, A-C |
+| F3 slot table (`tabular` of F3-1 to F3-7) | `table_f3.tex` | F3-1: `speed.per_system` (W1, W2). F3-2 to F3-7 stay `\todo` (see below) |
+| H1 speedup ratios with one-sided bounds | `table_h1.tex` | `speed.pairs` (W1, W2); figure `figures/speed.pdf` is separate |
+| H3 peak VRAM and H5 identity rates | `table_h3_h5.tex` | `memory`, `identity` (W1, W2) |
+
+Not generated yet (no aggregator reads them; `table_f3.tex` leaves their cells as open `\todo`): F3-2
+files per hour and F3-3 and F3-4 stage seconds per audio hour (the per-file `stage_s` and `wall_s` are in
+the run files but not in `stats.json`; W1, W6), F3-5 (W3), F3-6 (W4) and F3-7 (W5) from the aux
+reports, and the H7 stage times. `figures/accuracy.pdf` is already produced by `figures`.
 
 `build.sh` uses TeX Live 2026 (`/usr/local/texlive/2026/bin/x86_64-linux/latexmk`, present). While
 the draft still has `\todo` slots it refuses by design; a layout check of the draft is

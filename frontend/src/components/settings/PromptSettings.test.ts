@@ -9,7 +9,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { SummaryPrompt } from '$lib/api/prompts';
 
 const api = vi.hoisted(() => ({
-  getPrompts: vi.fn(),
+  getAllPrompts: vi.fn(),
   getActivePrompt: vi.fn(),
   setActivePrompt: vi.fn(),
   createPrompt: vi.fn(),
@@ -73,7 +73,7 @@ const THEIRS = prompt({
 });
 
 function serve(prompts: SummaryPrompt[], activeId: string | null) {
-  api.getPrompts.mockResolvedValue({ prompts });
+  api.getAllPrompts.mockResolvedValue(prompts);
   api.getActivePrompt.mockResolvedValue({
     active_prompt_id: activeId,
     active_prompt: prompts.find((x) => x.uuid === activeId) ?? null,
@@ -82,7 +82,7 @@ function serve(prompts: SummaryPrompt[], activeId: string | null) {
 
 async function mount(props: Record<string, unknown> = {}) {
   const view = render(PromptSettings, { props });
-  await waitFor(() => expect(api.getPrompts).toHaveBeenCalled());
+  await waitFor(() => expect(api.getAllPrompts).toHaveBeenCalled());
   await waitFor(() =>
     expect(view.container.querySelector('.prompt-settings .saved-configs-section')).not.toBeNull()
   );

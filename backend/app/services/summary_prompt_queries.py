@@ -16,9 +16,10 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app import models
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from app.utils.pagination import paginate
 
 ACTIVE_PROMPT_SETTING_KEY = "active_summary_prompt_id"
 
@@ -166,18 +167,40 @@ def default_system_prompt(db: Session) -> models.SummaryPrompt | None:
     return None
 
 
+#: System prompts first, then by name; ``id`` makes it total (two users may name a prompt
+#: alike). All three keys are NOT NULL. A user's prompt list is small (tens of rows), read by
+#: ``idx_summary_prompt_user_id`` / ``idx_summary_prompt_is_system_default`` and sorted in memory.
+PROMPT_KEYSET = Keyset(
+    [models.SummaryPrompt.is_system_default, models.SummaryPrompt.name, models.SummaryPrompt.id],
+    ["desc", "asc", "asc"],
+)
+
+
+def _keyset_page(
+    query: Any, keyset: Keyset, cursor: str | None, limit: int
+) -> tuple[list[models.SummaryPrompt], str | None]:
+    values = keyset.parse(cursor)
+    if values is not None:
+        query = query.filter(keyset.predicate(values))
+    rows = query.order_by(*keyset.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, keyset)
+
+
 def list_prompts_page(
-    db: Session, conditions: Sequence[ColumnExpressionArgument[bool]], skip: int, limit: int
-) -> tuple[list[models.SummaryPrompt], int]:
-    """One page of prompts matching all ``conditions``: system prompts first, then by name."""
+    db: Session,
+    conditions: Sequence[ColumnExpressionArgument[bool]],
+    cursor: str | None,
+    limit: int,
+) -> tuple[list[models.SummaryPrompt], str | None]:
+    """One keyset page of prompts matching all ``conditions``: system prompts first, by name.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a prompt-list cursor (the API answers 422).
+    """
     query = db.query(models.SummaryPrompt)
     if conditions:
         query = query.filter(and_(*conditions))
-    return paginate(
-        query.order_by(models.SummaryPrompt.is_system_default.desc(), models.SummaryPrompt.name),
-        skip,
-        limit,
-    )
+    return _keyset_page(query, PROMPT_KEYSET, cursor, limit)
 
 
 def prompts_for_content_type(
@@ -221,6 +244,19 @@ def users_by_id(db: Session, user_ids: set[int]) -> dict[int, models.User]:
     return {u.id: u for u in db.query(models.User).filter(models.User.id.in_(user_ids)).all()}
 
 
+#: The shared library's three sorts, each made total by ``id``. ``shared_at`` is nullable
+#: (a prompt shared before v365 has none): NULLs first, PostgreSQL's DESC default.
+LIBRARY_KEYSETS = {
+    "popular": Keyset(
+        [models.SummaryPrompt.usage_count, models.SummaryPrompt.id], ["desc", "desc"]
+    ),
+    "name": Keyset([models.SummaryPrompt.name, models.SummaryPrompt.id]),
+    "newest": Keyset(
+        [models.SummaryPrompt.shared_at, models.SummaryPrompt.id], ["desc", "desc"], ["first", None]
+    ),
+}
+
+
 def shared_library_page(
     db: Session,
     visible: ColumnExpressionArgument[bool],
@@ -229,10 +265,16 @@ def shared_library_page(
     tags: str | None,
     search: str | None,
     sort_by: str,
-    skip: int,
+    cursor: str | None,
     limit: int,
-) -> tuple[list[models.SummaryPrompt], int]:
-    """One filtered, sorted page of the shared-prompt library restricted to ``visible``."""
+) -> tuple[list[models.SummaryPrompt], str | None]:
+    """One filtered, sorted keyset page of the shared-prompt library restricted to ``visible``.
+
+    ``sort_by`` is ``popular``, ``name`` or anything else for newest first.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a cursor of this sort (the API answers 422).
+    """
     query = db.query(models.SummaryPrompt).filter(visible, models.SummaryPrompt.is_active.is_(True))
     if content_type:
         query = query.filter(models.SummaryPrompt.content_type == content_type)
@@ -249,13 +291,8 @@ def shared_library_page(
                 models.SummaryPrompt.description.ilike(pattern),
             )
         )
-    if sort_by == "popular":
-        query = query.order_by(models.SummaryPrompt.usage_count.desc())
-    elif sort_by == "name":
-        query = query.order_by(models.SummaryPrompt.name)
-    else:
-        query = query.order_by(models.SummaryPrompt.shared_at.desc())
-    return paginate(query, skip, limit)
+    keyset = LIBRARY_KEYSETS.get(sort_by, LIBRARY_KEYSETS["newest"])
+    return _keyset_page(query, keyset, cursor, limit)
 
 
 def shared_library_tags(db: Session, visible: ColumnExpressionArgument[bool]) -> list[str]:

@@ -46,7 +46,7 @@ backend/app/services/speaker_label_queries.py	3	uncovered at guard landing 2026-
 backend/app/services/speaker_list_queries.py	12	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/speaker_matching/match_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/speaker_profile_queries.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/summary_prompt_queries.py	16	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
+backend/app/services/summary_prompt_queries.py	14	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/support_access_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/system_setting_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/takedown_notice_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

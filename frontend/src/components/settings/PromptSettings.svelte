@@ -105,12 +105,12 @@
     try {
       // Load prompts and active prompt in parallel
       const [promptsResponse, activeResponse] = await Promise.all([
-        PromptsApi.getPrompts({ include_system: true, include_user: true, limit: 100 }),
+        PromptsApi.getAllPrompts({ include_system: true, include_user: true }),
         PromptsApi.getActivePrompt(),
       ]);
 
       // Separate own prompts from shared prompts (shared are non-owner, non-system)
-      const split = splitLoadedPrompts(promptsResponse.prompts || []);
+      const split = splitLoadedPrompts(promptsResponse);
       allPrompts = split.own;
       sharedPrompts = split.shared;
 

@@ -126,14 +126,12 @@ class SummaryPromptWithCollections(SummaryPrompt):
 
 
 class SummaryPromptList(BaseModel):
-    """Schema for paginated summary prompt lists"""
+    """One keyset page of summary prompts; pass ``next_cursor`` back as ``cursor`` for the next."""
 
     prompts: list[SummaryPromptWithCollections]
-    total: int
-    page: int
-    size: int
+    limit: int
+    next_cursor: str | None
     has_next: bool
-    has_prev: bool
 
 
 # User Settings Schemas
@@ -189,14 +187,12 @@ class SummaryPromptShare(BaseModel):
 
 
 class SharedPromptLibrary(BaseModel):
-    """Response for the shared prompt browsing endpoint"""
+    """One keyset page of the shared prompt library; ``next_cursor`` continues it."""
 
     prompts: list[SummaryPrompt]
-    total: int
-    page: int
-    size: int
+    limit: int
+    next_cursor: str | None
     has_next: bool
-    has_prev: bool
     available_tags: list[str] = []
 
 

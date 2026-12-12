@@ -41,6 +41,10 @@ from app.api.rate_limit import get_auth_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.db.base import get_db
+from app.db.keyset import InvalidCursorError
+from app.db.keyset import clamp_limit
+from app.db.keyset import decode_id_cursor
+from app.db.keyset import next_id_cursor
 from app.models.privacy_export import PrivacyExport
 from app.schemas.privacy_rights import AdminDsrCreate
 from app.schemas.privacy_rights import AdminExportCreate
@@ -61,10 +65,6 @@ from app.services.privacy import rights_audit
 from app.services.privacy.dsr_service import DsrError
 from app.services.privacy.export import service as export_service
 from app.services.privacy.export.service import ExportError
-from app.services.privacy.id_cursor import InvalidCursorError
-from app.services.privacy.id_cursor import clamp_limit
-from app.services.privacy.id_cursor import decode_cursor
-from app.services.privacy.id_cursor import next_cursor
 from app.services.reauth import can_reauthenticate
 from app.services.reauth import verify_reauth
 from app.services.support_access_service import coded_error
@@ -87,7 +87,7 @@ def _not_found() -> NoReturn:
 
 def _after(cursor: str | None) -> int | None:
     try:
-        return decode_cursor(cursor)
+        return decode_id_cursor(cursor)
     except InvalidCursorError as error:
         raise coded_error(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_cursor", "Invalid cursor."
@@ -171,7 +171,7 @@ def list_my_exports(
     size = clamp_limit(limit)
     rows = export_queries.page_for_owner(db, int(ctx.user.id), _after(cursor), size)
     return ExportPage(
-        items=export_outs(db, rows), next_cursor=next_cursor([int(r.id) for r in rows], size)
+        items=export_outs(db, rows), next_cursor=next_id_cursor([int(r.id) for r in rows], size)
     )
 
 
@@ -283,7 +283,7 @@ def list_my_requests(
     size = clamp_limit(limit)
     rows = dsr_queries.requests_for_subject_page(db, int(ctx.user.id), _after(cursor), size)
     return DsrPage(
-        items=dsr_outs(db, rows), next_cursor=next_cursor([int(r.id) for r in rows], size)
+        items=dsr_outs(db, rows), next_cursor=next_id_cursor([int(r.id) for r in rows], size)
     )
 
 
@@ -344,7 +344,7 @@ def _list_requests(
             limit=size,
         )
     return DsrPage(
-        items=dsr_outs(db, rows), next_cursor=next_cursor([int(r.id) for r in rows], size)
+        items=dsr_outs(db, rows), next_cursor=next_id_cursor([int(r.id) for r in rows], size)
     )
 
 

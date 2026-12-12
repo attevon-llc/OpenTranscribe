@@ -9,7 +9,7 @@ Five other minting paths (OIDC, SAML, PKI, proxy, MFA enrollment,
 
 The fix is a shared post-condition, ``session_ceiling.enforce_session_ceiling``: "keep
 the newest N active sessions, revoke the rest" — expressed as one
-``UPDATE ... WHERE id IN (SELECT ... OFFSET :limit)`` statement, applied both at
+``UPDATE ... WHERE id IN (SELECT ... newest_rank > :limit)`` statement, applied both at
 login (``login.py``) and inside the universal choke point
 (``token_service.create_refresh_token``, called by every minting path).
 
@@ -33,6 +33,7 @@ from app.auth.token_service import TokenService
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.services.auth_config_service import AuthConfigService
+from tests.query_budget import count_statements
 
 pytestmark = pytest.mark.xdist_group("auth_config_behaviour")
 
@@ -172,6 +173,36 @@ def test_batch_limit_bounds_a_single_call(db_session, normal_user):
     db_session.commit()
     assert len(revoked_second) == 50
     assert _active_count(db_session, normal_user) == 5
+
+
+def test_batched_eviction_revokes_each_surplus_session_exactly_once(db_session, normal_user):
+    """25 active, keep 5, batches of 10: 10 + 10 + 0 revoked, never the same row twice.
+
+    The rank filter replaced ``OFFSET``; this walks it the way the periodic sweep does and
+    checks the survivors are the five newest and the cost does not grow with the backlog.
+    """
+    now = datetime.now(UTC)
+    rows = [
+        _seed_session(db_session, normal_user, created_at=now - timedelta(minutes=i))
+        for i in range(25)
+    ]
+    newest_five = {str(r.jti) for r in rows[:5]}
+
+    batches: list[list[str]] = []
+    with count_statements(db_session.connection()) as big:
+        batches.append(enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=10))
+    for _ in range(2):
+        batches.append(enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=10))
+    db_session.commit()
+
+    assert [len(b) for b in batches] == [10, 10, 0]
+    revoked = [jti for batch in batches for jti in batch]
+    assert len(revoked) == len(set(revoked)) == 20
+    assert _active_jtis(db_session, normal_user) == newest_five
+
+    with count_statements(db_session.connection()) as small:
+        enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=10)
+    assert big.count == small.count == 1
 
 
 # ── 5. rotation must not evict other sessions ──────────────────────────────────────

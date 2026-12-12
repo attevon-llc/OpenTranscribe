@@ -470,7 +470,7 @@ ACCOUNT_INACTIVITY_MAX_DISABLES_PER_RUN = 500
 
 # FedRAMP AC-10 concurrent-session ceiling (issue #632). `session_ceiling.
 # enforce_session_ceiling` revokes every active session beyond the newest N in one
-# UPDATE ... OFFSET :limit statement; this bounds the per-call blast radius against a
+# UPDATE ... WHERE newest_rank > :limit statement; this bounds the per-call blast radius against a
 # large pre-existing backlog (a user who accumulated hundreds of sessions before the
 # ceiling became a real invariant). Applied both on the per-login path (login.py) and
 # the periodic sweep (session_cap_service.py), the latter with its own, larger cap

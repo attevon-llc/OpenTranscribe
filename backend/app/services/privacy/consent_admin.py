@@ -13,6 +13,8 @@ from typing import Any
 
 from app.core import constants
 from app.core import privacy_defaults as d
+from app.db.keyset import clamp_limit
+from app.db.keyset import next_id_cursor
 from app.schemas.privacy_consent import ConsentRecordOut
 from app.schemas.privacy_consent import ConsentStateCounts
 from app.schemas.privacy_consent import MyConsentSummaryOut
@@ -20,8 +22,6 @@ from app.schemas.privacy_consent import ProfileConsentOut
 from app.schemas.privacy_consent import ProfileConsentPage
 from app.schemas.privacy_consent import ProfileConsentRow
 from app.services.privacy import consent_record_queries as queries
-from app.services.privacy.id_cursor import clamp_limit
-from app.services.privacy.id_cursor import next_cursor
 from app.services.privacy.notices import effective_notices
 from app.services.privacy.settings_registry import read_privacy_settings
 
@@ -74,7 +74,7 @@ def profile_consent_view(
         notice_outdated=outdated,
         current_record=record_out(current, viewer_id) if current is not None else None,
         records=[record_out(r, viewer_id) for r in page],
-        next_cursor=next_cursor([int(r.id) for r in page], size),
+        next_cursor=next_id_cursor([int(r.id) for r in page], size),
     )
 
 
@@ -95,7 +95,9 @@ def _page_of(rows: list[Row[Any]], in_force: dict[str, str], size: int) -> Profi
         )
         for r in rows
     ]
-    return ProfileConsentPage(items=items, next_cursor=next_cursor([int(r.id) for r in rows], size))
+    return ProfileConsentPage(
+        items=items, next_cursor=next_id_cursor([int(r.id) for r in rows], size)
+    )
 
 
 def consent_page(

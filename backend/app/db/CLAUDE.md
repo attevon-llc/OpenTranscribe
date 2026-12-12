@@ -28,7 +28,7 @@ There is no SQL bootstrap file: the legacy `database/init_db.sql` was removed in
 - `base.py` — `engine`, `SessionLocal`, `Base`, `get_db()`, `build_libpq_options()`.
   `session_utils.py` — `session_scope()` (the contextmanager tasks use),
   `get_refreshed_object`.
-- `README.md` — longer prose on the layering, and the **SQL layer** rules (what may hold SQL outside `app/db`, how to leave `baselines/sql_layer.txt`).
+- `keyset.py` — the one keyset (seek) paging helper, never `OFFSET`; `README.md` — layering prose, the keyset section and the **SQL layer** rules (what may hold SQL outside `app/db`, how to leave `baselines/sql_layer.txt`).
 
 ## Adding a schema change
 

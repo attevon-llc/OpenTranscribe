@@ -221,8 +221,12 @@ The `test` stage runs the dev gate against its own isolated `--fresh` stack, nev
 live data, so its verdict does not depend on what a long-lived database happens to hold. It may run
 beside `build` then `scan`. Closing a release (git, docker, scratch, records, milestone) has a
 mechanical half in `scripts/release-tidy.sh`, which lists by default and acts only with `--yes`,
-delegating every deletion to `git branch -d`, `./opentr.sh fresh-destroy` (`rel-*` stacks only) and
-`./opentr.sh test-cleanup`.
+delegating every deletion to `git branch -d`, `./opentr.sh fresh-destroy` (`rel-*` stacks only),
+`./opentr.sh test-cleanup` and `cargo clean --target-dir` (worktree build output). It also removes old
+rehearsal run folders (the newest per kind stays) and a stale full-copy engine model cache, and refuses
+both while a rehearsal is running. The runs folder defaults to `<main checkout>/.test-runs`
+(`OT_TEST_RUNS_DIR` overrides it), on the same filesystem as `models/` so the rehearsal's model cache
+hard-links the pinned weights instead of copying them.
 
 ## Cutting a patch release
 

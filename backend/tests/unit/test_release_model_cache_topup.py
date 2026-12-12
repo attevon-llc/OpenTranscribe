@@ -152,13 +152,11 @@ def test_topup_never_writes_to_the_live_cache(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_topped_up_engine_is_a_real_copy_not_a_hardlink(tmp_path: Path) -> None:
-    """MC_NO_HARDLINK_SUBDIRS must still hold on the top-up path.
+def test_topped_up_small_engine_files_are_real_copies(tmp_path: Path) -> None:
+    """The engine's small files stay real copies on the top-up path too.
 
-    `engine`'s files are rewritten IN PLACE by `ot-engine` (the verify marker, the tune file,
-    the CUDA kernel cache) — a hardlink would let that rewrite reach back into this host's
-    live engine weights. The repair path is a new way into the same copy, so it needs the
-    same guarantee.
+    Only >= 1 MiB files are hard-linked (see test_release_engine_cache_links.py); these
+    fixtures are tiny, so every one must be its own inode.
     """
     live = tmp_path / "live"
     shared = tmp_path / "shared"

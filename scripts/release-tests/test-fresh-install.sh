@@ -448,8 +448,8 @@ phase_03_pin_local_image() {
         mc_topup_from_live "$(mc_live_cache_dir)" "$shared_cache" \
             huggingface nltk_data engine
         gr_log "seeding model cache from shared cache …"
-        # Hardlinks for the big trees; a real copy for engine (the engine rewrites files
-        # under it in place). See lib/model-cache.sh.
+        # Hardlinks for the big trees and the engine's pinned weights; the engine's writable
+        # files are real copies. See lib/model-cache.sh.
         mc_seed_cache "$shared_cache" "$model_cache_dir" \
             huggingface nltk_data engine
         echo "shared-warm:$shared_cache" > "$TEST_ROOT/model-cache-source.txt"
@@ -554,7 +554,7 @@ _assert_model_cache_repaired() {
         "first offender: $stray — opentranscribe.sh's fix_model_cache_permissions left it"
     gr_warn "repairing the model cache so the rest of the run still measures something"
     docker run --rm -v "$cache:/m" busybox sh -c \
-        "chown -R 1000:999 /m && chmod -R u+w /m" >/dev/null 2>&1 \
+        "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 \
         || gr_warn "repair chown failed too — model downloads will probably fail"
 }
 

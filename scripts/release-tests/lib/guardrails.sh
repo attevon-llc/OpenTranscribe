@@ -17,6 +17,8 @@
 set -euo pipefail
 # shellcheck source=test-runs-dir.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-runs-dir.sh"
+# shellcheck source=protected-paths.sh
+source "$(dirname "${BASH_SOURCE[0]}")/protected-paths.sh"
 
 # ─── Styling ────────────────────────────────────────────────────────────────
 if [[ -t 1 ]]; then
@@ -189,11 +191,9 @@ gr_check_project_name() {
 gr_check_test_root() {
     local resolved
     resolved="$(gr_realpath "$TEST_ROOT")"
-    for protected in "${GR_PROTECTED_PATHS[@]}"; do
-        if gr_path_inside "$resolved" "$protected"; then
-            gr_die "TEST_ROOT '$resolved' resolves under protected path '$protected' — refusing to run"
-        fi
-    done
+    if protected="$(gr_inside_protected "$resolved")"; then
+        gr_die "TEST_ROOT '$resolved' resolves under protected path '$protected' — refusing to run"
+    fi
     # Also refuse to place test root directly under / or /home without an explicit escape hatch
     case "$resolved" in
         "$OT_TEST_RUNS_DIR"/*) ;;
@@ -546,11 +546,9 @@ gr_cleanup() {
         local resolved
         resolved="$(gr_realpath "$TEST_ROOT")"
         local ok=0
-        for protected in "${GR_PROTECTED_PATHS[@]}"; do
-            if gr_path_inside "$resolved" "$protected"; then
-                gr_die "cleanup refused: TEST_ROOT '$resolved' resolves under protected path '$protected'"
-            fi
-        done
+        if protected="$(gr_inside_protected "$resolved")"; then
+            gr_die "cleanup refused: TEST_ROOT '$resolved' resolves under protected path '$protected'"
+        fi
         case "$resolved" in
             "$OT_TEST_RUNS_DIR"/*|/tmp/ot-reltest-*)
                 ok=1 ;;
@@ -1102,12 +1100,10 @@ gr_assert_not_repo_cwd() {
     local resolved
     resolved="$(gr_realpath "$dir")"
     local protected
-    for protected in "${GR_PROTECTED_PATHS[@]}"; do
-        if gr_path_inside "$resolved" "$protected"; then
-            gr_die "gr_assert_not_repo_cwd: refusing to run a staged opentr.sh from
+    if protected="$(gr_inside_protected "$resolved")"; then
+        gr_die "gr_assert_not_repo_cwd: refusing to run a staged opentr.sh from
                '$resolved' — resolves under protected path '$protected'"
-        fi
-    done
+    fi
     if ! gr_path_inside "$resolved" "${TEST_ROOT:-/nonexistent-test-root}"; then
         gr_die "gr_assert_not_repo_cwd: refusing to run a staged opentr.sh from
            '$resolved' — it must be inside TEST_ROOT ('${TEST_ROOT:-<unset>}')"

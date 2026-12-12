@@ -78,13 +78,23 @@ pub struct ChannelNorm {
 /// The mean and `1 / sqrt(var + eps)` (biased variance) of channel `c` of item `g`, in `f64`.
 #[must_use]
 pub fn channel_stats(x: &[f32], shape: ChannelNorm, g: usize, c: usize) -> (f64, f64) {
-    let ChannelNorm {
-        channels, frames, ..
-    } = shape;
-    let at = |t: usize| f64::from(x[(g * frames + t) * channels + c]);
-    let n = frames as f64;
-    let mean = (0..frames).map(at).sum::<f64>() / n;
-    let var = (0..frames).map(|t| (at(t) - mean).powi(2)).sum::<f64>() / n;
+    channel_stats_over(x, shape, g, c, shape.frames)
+}
+
+/// [`channel_stats`] over the first `valid` frames of the item only (the rest is padding).
+#[must_use]
+pub fn channel_stats_over(
+    x: &[f32],
+    shape: ChannelNorm,
+    g: usize,
+    c: usize,
+    valid: usize,
+) -> (f64, f64) {
+    let ChannelNorm { channels, .. } = shape;
+    let at = |t: usize| f64::from(x[(g * shape.frames + t) * channels + c]);
+    let n = valid.max(1) as f64;
+    let mean = (0..valid).map(at).sum::<f64>() / n;
+    let var = (0..valid).map(|t| (at(t) - mean).powi(2)).sum::<f64>() / n;
     (mean, 1.0 / (var + f64::from(shape.eps)).sqrt())
 }
 
@@ -92,21 +102,33 @@ pub fn channel_stats(x: &[f32], shape: ChannelNorm, g: usize, c: usize) -> (f64,
 /// rounded once to FP16.
 #[must_use]
 pub fn groupnorm_time(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm) -> Vec<f32> {
-    groupnorm_time_map(x, w, b, shape, round_f16)
+    groupnorm_time_masked(x, w, b, shape, &vec![shape.frames; shape.batch])
+}
+
+/// [`groupnorm_time`] over the first `lens[g]` frames of item `g` (clamped to the item's
+/// frames): the statistics take no frame past it and the output there is zero.
+#[must_use]
+pub fn groupnorm_time_masked(
+    x: &[f32],
+    w: &[f32],
+    b: &[f32],
+    shape: ChannelNorm,
+    lens: &[usize],
+) -> Vec<f32> {
+    groupnorm_time_map((x, w, b), shape, lens, round_f16)
 }
 
 /// [`groupnorm_time`] rounded to FP32 only: `nn.GroupNorm(channels, channels)` of the FP32
 /// model (the wav2vec2 host reference in `ot-encoder`).
 #[must_use]
 pub fn groupnorm_time_f32(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm) -> Vec<f32> {
-    groupnorm_time_map(x, w, b, shape, |v| v)
+    groupnorm_time_map((x, w, b), shape, &vec![shape.frames; shape.batch], |v| v)
 }
 
 fn groupnorm_time_map(
-    x: &[f32],
-    w: &[f32],
-    b: &[f32],
+    (x, w, b): (&[f32], &[f32], &[f32]),
     shape: ChannelNorm,
+    lens: &[usize],
     round: impl Fn(f32) -> f32,
 ) -> Vec<f32> {
     let ChannelNorm {
@@ -116,10 +138,11 @@ fn groupnorm_time_map(
         ..
     } = shape;
     let mut out = vec![0.0f32; x.len()];
-    for g in 0..batch {
+    for (g, len) in lens.iter().enumerate().take(batch) {
+        let valid = (*len).min(frames);
         for c in 0..channels {
-            let (mean, rstd) = channel_stats(x, shape, g, c);
-            for t in 0..frames {
+            let (mean, rstd) = channel_stats_over(x, shape, g, c, valid);
+            for t in 0..valid {
                 let at = (g * frames + t) * channels + c;
                 let v = (f64::from(x[at]) - mean) * rstd * f64::from(w[c]) + f64::from(b[c]);
                 out[at] = round(v as f32);
@@ -166,13 +189,13 @@ impl GroupedConv {
     }
 }
 
-/// The `f64` value and the error scale `Σ|x·w| + |b|` of output `(g, t, o)`.
+/// The `f64` value and the error scale `Σ|x·w| + |b|` of output `(g, t, o)`, input frames at or
+/// past `valid` read as zero.
 fn grouped_term(
-    x: &[f32],
-    w: &[f32],
-    b: &[f32],
+    (x, w, b): (&[f32], &[f32], &[f32]),
     shape: GroupedConv,
     (g, t, o): (usize, usize, usize),
+    valid: usize,
 ) -> (f64, f64) {
     let GroupedConv {
         channels,
@@ -181,11 +204,12 @@ fn grouped_term(
         pad,
         ..
     } = shape;
+    let valid = valid.min(frames_in);
     let cg = shape.group_channels();
     let grp = o / cg;
     let (mut sum, mut scale) = (f64::from(b[o]), f64::from(b[o]).abs());
     for j in 0..k {
-        let Some(src) = (t + j).checked_sub(pad).filter(|s| *s < frames_in) else {
+        let Some(src) = (t + j).checked_sub(pad).filter(|s| *s < valid) else {
             continue;
         };
         let xs = &x[(g * frames_in + src) * channels + grp * cg..][..cg];
@@ -203,35 +227,63 @@ fn grouped_term(
 /// `[batch · frames_out, channels]`.
 #[must_use]
 pub fn grouped(x: &[f32], w: &[f32], b: &[f32], shape: GroupedConv) -> Vec<f32> {
-    grouped_map(x, w, b, shape, |sum, _| round_f16(sum as f32))
+    grouped_masked(x, w, b, shape, &vec![shape.frames_in; shape.batch])
+}
+
+/// [`grouped`] with input frames at or past `lens[g]` of item `g` read as zero.
+#[must_use]
+pub fn grouped_masked(
+    x: &[f32],
+    w: &[f32],
+    b: &[f32],
+    shape: GroupedConv,
+    lens: &[usize],
+) -> Vec<f32> {
+    grouped_map((x, w, b), shape, lens, |sum, _| round_f16(sum as f32))
 }
 
 /// [`grouped`] rounded to FP32 only: the grouped `nn.Conv1d` of the FP32 model (the wav2vec2
 /// host reference in `ot-encoder`).
 #[must_use]
 pub fn grouped_f32(x: &[f32], w: &[f32], b: &[f32], shape: GroupedConv) -> Vec<f32> {
-    grouped_map(x, w, b, shape, |sum, _| sum as f32)
+    grouped_map(
+        (x, w, b),
+        shape,
+        &vec![shape.frames_in; shape.batch],
+        |sum, _| sum as f32,
+    )
 }
 
 /// The error scale `Σ|x·w| + |b|` of every output of [`grouped`].
 #[must_use]
 pub fn grouped_scale(x: &[f32], w: &[f32], b: &[f32], shape: GroupedConv) -> Vec<f64> {
-    grouped_map(x, w, b, shape, |_, scale| scale)
+    grouped_scale_masked(x, w, b, shape, &vec![shape.frames_in; shape.batch])
 }
 
-fn grouped_map<T>(
+/// [`grouped_scale`] of [`grouped_masked`].
+#[must_use]
+pub fn grouped_scale_masked(
     x: &[f32],
     w: &[f32],
     b: &[f32],
     shape: GroupedConv,
+    lens: &[usize],
+) -> Vec<f64> {
+    grouped_map((x, w, b), shape, lens, |_, scale| scale)
+}
+
+fn grouped_map<T>(
+    (x, w, b): (&[f32], &[f32], &[f32]),
+    shape: GroupedConv,
+    lens: &[usize],
     pick: impl Fn(f64, f64) -> T,
 ) -> Vec<T> {
     let frames_out = shape.frames_out();
     let mut out = Vec::with_capacity(shape.batch * frames_out * shape.channels);
-    for g in 0..shape.batch {
+    for (g, len) in lens.iter().enumerate().take(shape.batch) {
         for t in 0..frames_out {
             for o in 0..shape.channels {
-                let (sum, scale) = grouped_term(x, w, b, shape, (g, t, o));
+                let (sum, scale) = grouped_term((x, w, b), shape, (g, t, o), *len);
                 out.push(pick(sum, scale));
             }
         }

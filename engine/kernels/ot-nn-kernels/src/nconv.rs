@@ -62,15 +62,19 @@ pub const NORM_CHANNELS: usize = 32;
 pub const NORM_MAX_WARPS: usize = 32;
 
 /// Group norm with one group per channel, `GroupNorm(C, C)` (wav2vec2's first feature layer):
-/// each channel of each item is normalised over time with FP32 statistics (mean, then biased
-/// variance, CUDA's `rsqrtf`), then `· w[c] + b[c]`, rounded once to FP16.
+/// each channel of each item is normalised over its first `lens[g]` frames (clamped to `frames`;
+/// an item of length 0 gives zeros) with FP32 statistics (mean, then biased variance, CUDA's
+/// `rsqrtf`), then `· w[c] + b[c]`, rounded once to FP16. Frames at or past `lens[g]` are padding
+/// of a shorter clip in a batch: they take no part in the statistics and are written as zeros,
+/// which the next convolutions read as the silence a shorter clip's end is.
 ///
 /// `x` and `out` are `[batch · frames, channels]`. Grid `(ceil(channels / 32), batch)`; lane `l`
 /// of every warp owns channel `32 · blockIdx.x + l`, and the warps stride over time, so each warp
 /// reads 32 adjacent channels of one frame. Each thread adds its frames in blocks ([`BlockedSum`]:
 /// a 20 s clip's first layer gives it about 8,000 terms, past what a sequential FP32 sum keeps
 /// exact), and the per-warp partial sums meet in shared memory and are added in warp order, the
-/// same for every thread.
+/// same for every thread. Nothing depends on `frames` but where an item starts, so a clip's
+/// output is the same in any batch.
 #[kernel]
 #[expect(
     clippy::too_many_arguments,
@@ -80,6 +84,7 @@ pub fn nconv_groupnorm_time(
     x: &[u16],
     w: &[u16],
     b: &[u16],
+    lens: &[u32],
     mut out: DisjointSlice<u16>,
     channels: u32,
     frames: u32,
@@ -94,6 +99,7 @@ pub fn nconv_groupnorm_time(
     let warps = thread::blockDim_x() as usize / 32;
     let c = thread::blockIdx_x() as usize * NORM_CHANNELS + lane;
     let g = thread::blockIdx_y() as usize;
+    let valid = (lens[g] as usize).min(frames);
     let live = c < channels;
     let at = |t: usize| (g * frames + t) * channels + c;
 
@@ -119,28 +125,33 @@ pub fn nconv_groupnorm_time(
         }};
     }
 
+    let count = valid.max(1) as f32;
     let mut sum = BlockedSum::new();
     let mut t = warp;
-    while live && t < frames {
+    while live && t < valid {
         sum.add(f32_of(x[at(t)]));
         t += warps;
     }
-    let mean = combine!(sum.finish()) / frames as f32;
+    let mean = combine!(sum.finish()) / count;
     let mut var = BlockedSum::new();
     let mut t = warp;
-    while live && t < frames {
+    while live && t < valid {
         let v = f32_of(x[at(t)]) - mean;
         var.add(v * v);
         t += warps;
     }
-    let rstd = rsqrt(combine!(var.finish()) / frames as f32 + eps);
+    let rstd = rsqrt(combine!(var.finish()) / count + eps);
     if !live {
         return;
     }
     let (scale, shift) = (f32_of(w[c]), f32_of(b[c]));
     let mut t = warp;
     while t < frames {
-        let value = (f32_of(x[at(t)]) - mean) * rstd * scale + shift;
+        let value = if t < valid {
+            (f32_of(x[at(t)]) - mean) * rstd * scale + shift
+        } else {
+            0.0
+        };
         // SAFETY: the launcher checks `out` holds `batch · frames` rows of `channels`; element
         // `(g, t, c)` belongs to this thread alone.
         unsafe { *out.as_mut_ptr().add(at(t)) = f16_of(value) };
@@ -167,6 +178,10 @@ const GROUPED_PER_THREAD: usize = GROUPED_FRAMES * GROUPED_MAX_CHANNELS / GROUPE
 /// `out[(g, t)][o] = round(b[o] + Σ_j Σ_c w[o][j · cg + c] · x[g][t + j - pad][grp · cg + c])`,
 /// `grp = o / cg`, `cg = channels / groups`, zero outside the input.
 ///
+/// `lens[g]` is item `g`'s valid input frames (clamped to `frames_in`): input frames at or past
+/// it read as zero, as the end of a clip does, so a clip padded in a batch gets the output of the
+/// clip alone; output frames from there on are the padding's own and are not used.
+///
 /// `x` is `[batch · frames_in, channels]`, `out` `[batch · frames_out, channels]`; `w` is the
 /// weight with weight norm folded at load, `[channels][k · cg]` tap-major. `frames_out` is the
 /// host's: `frames_in + 2 · pad - k + 1`, less the one frame `Wav2Vec2SamePadLayer` drops for an
@@ -184,6 +199,7 @@ pub fn nconv_grouped(
     x: &[u16],
     w: &[u16],
     b: &[u16],
+    lens: &[u32],
     mut out: DisjointSlice<u16>,
     channels: u32,
     groups: u32,
@@ -214,6 +230,7 @@ pub fn nconv_grouped(
     let t0 = thread::blockIdx_x() as usize * GROUPED_FRAMES;
     let grp = thread::blockIdx_y() as usize;
     let g = thread::blockIdx_z() as usize;
+    let valid = (lens[g] as usize).min(frames_in);
     let tid = thread::threadIdx_x() as usize;
     let threads = thread::blockDim_x() as usize;
     let mut acc = [0f32; GROUPED_PER_THREAD];
@@ -226,7 +243,7 @@ pub fn nconv_grouped(
         while i < ROWS * cg {
             let (r, c) = (i / cg, i % cg);
             let at = t0 + j0 + r;
-            let value = if at >= pad && at - pad < frames_in {
+            let value = if at >= pad && at - pad < valid {
                 x[(g * frames_in + at - pad) * channels + grp * cg + c]
             } else {
                 0

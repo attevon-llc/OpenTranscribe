@@ -8,13 +8,15 @@ use ot_whisper::parity::{Scale, ToleranceFile};
 use crate::kernels::NnRuntime;
 use crate::kernels::conv::{ChannelAffine, ConvKernels};
 use crate::reference::conv::{
-    ChannelNorm, Conv1d, GroupedConv, grouped, grouped_scale, groupnorm_time, im2col1d,
+    ChannelNorm, Conv1d, GroupedConv, grouped_masked, grouped_scale_masked, groupnorm_time_masked,
+    im2col1d,
 };
 use crate::reference::scale;
 
 /// conv0 over two 4 s clips, conv1 (k 3, s 2) and conv5 (k 2, s 2) over 512 channels; the
-/// group norm after conv0 over the same clips' 12,799 frames; the positional convolution over
-/// 200 frames (wider than the kernel; the host reference costs 0.9 GMAC).
+/// group norm after conv0 over the same clips' 12,799 frames, whole and with the second clip
+/// shorter (the padding of a batch); the positional convolution over 100 frames (wider than the
+/// kernel), whole and with the second item shorter.
 ///
 /// # Errors
 ///
@@ -22,8 +24,12 @@ use crate::reference::scale;
 pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
     let kernels = ConvKernels::load(runtime)?;
     let mut rows = im2col_rows(runtime, &kernels, tolerances)?;
-    rows.push(groupnorm_row(runtime, &kernels, tolerances)?);
-    rows.push(grouped_row(runtime, &kernels, tolerances)?);
+    for lens in [[12_799, 12_799], [12_799, 7_001]] {
+        rows.push(groupnorm_row(runtime, &kernels, tolerances, lens)?);
+    }
+    for lens in [[100, 100], [100, 61]] {
+        rows.push(grouped_row(runtime, &kernels, tolerances, lens)?);
+    }
     Ok(rows)
 }
 
@@ -98,11 +104,12 @@ fn im2col_rows(
     Ok(rows)
 }
 
-/// The group norm after conv0.
+/// The group norm after conv0 over items of `lens` valid frames each.
 fn groupnorm_row(
     runtime: &NnRuntime,
     kernels: &ConvKernels,
     tolerances: &ToleranceFile,
+    lens: [usize; 2],
 ) -> Result<LegRow, LegError> {
     let stream = runtime.stream();
     let norm = ChannelNorm {
@@ -123,6 +130,7 @@ fn groupnorm_row(
     );
     let mut out = stream.alloc_zeros::<u16>(x.len())?;
     let (w_view, b_view) = (w_dev.as_view(), b_dev.as_view());
+    let lens_dev = stream.clone_htod(&lens.map(|l| l as u32))?;
     kernels.groupnorm_time(
         stream,
         (
@@ -131,36 +139,41 @@ fn groupnorm_row(
                 w: &w_view,
                 b: &b_view,
             },
+            &lens_dev.as_view(),
         ),
         &mut out.as_view_mut(),
         norm,
     )?;
-    let element_scale = scale::groupnorm_time(&x, &w, &b, norm);
+    let element_scale = scale::groupnorm_time_masked(&x, &w, &b, norm, &lens);
     judge_f16(
         "nconv_groupnorm_time",
-        format!("{norm:?}"),
-        (&stream.clone_dtoh(&out)?, &groupnorm_time(&x, &w, &b, norm)),
+        format!("{norm:?} lens {lens:?}"),
+        (
+            &stream.clone_dtoh(&out)?,
+            &groupnorm_time_masked(&x, &w, &b, norm, &lens),
+        ),
         Scale::PerElement(&element_scale),
         tolerances,
     )
 }
 
-/// The positional convolution.
+/// The positional convolution over items of `lens` valid frames each.
 fn grouped_row(
     runtime: &NnRuntime,
     kernels: &ConvKernels,
     tolerances: &ToleranceFile,
+    lens: [usize; 2],
 ) -> Result<LegRow, LegError> {
     let stream = runtime.stream();
     let conv = GroupedConv {
-        batch: 1,
+        batch: 2,
         channels: 768,
         groups: 16,
-        frames_in: 200,
+        frames_in: 100,
         k: 128,
         pad: 64,
     };
-    let x = fp16_values(conv.frames_in * conv.channels, 83, 1.0, 0.0);
+    let x = fp16_values(conv.batch * conv.frames_in * conv.channels, 83, 1.0, 0.0);
     let w = fp16_values(
         conv.channels * conv.k * conv.group_channels(),
         84,
@@ -174,17 +187,26 @@ fn grouped_row(
         upload(stream, &b)?,
     );
     let mut out = stream.alloc_zeros::<u16>(conv.batch * conv.frames_out() * conv.channels)?;
+    let lens_dev = stream.clone_htod(&lens.map(|l| l as u32))?;
     kernels.grouped(
         stream,
-        (&x_dev.as_view(), &w_dev.as_view(), &b_dev.as_view()),
+        (
+            &x_dev.as_view(),
+            &w_dev.as_view(),
+            &b_dev.as_view(),
+            &lens_dev.as_view(),
+        ),
         &mut out.as_view_mut(),
         conv,
     )?;
-    let element_scale = grouped_scale(&x, &w, &b, conv);
+    let element_scale = grouped_scale_masked(&x, &w, &b, conv, &lens);
     judge_f16(
         "nconv_grouped",
-        format!("{conv:?}"),
-        (&stream.clone_dtoh(&out)?, &grouped(&x, &w, &b, conv)),
+        format!("{conv:?} lens {lens:?}"),
+        (
+            &stream.clone_dtoh(&out)?,
+            &grouped_masked(&x, &w, &b, conv, &lens),
+        ),
         Scale::PerElement(&element_scale),
         tolerances,
     )

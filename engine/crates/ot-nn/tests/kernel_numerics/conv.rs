@@ -2,7 +2,10 @@
 //! im2col's stride off by one, the group norm's statistics taken over channels (a layer norm)
 //! instead of over time.
 
-use ot_nn::reference::conv::{ChannelNorm, Conv1d, channel_stats, groupnorm_time, im2col1d};
+use ot_nn::reference::conv::{
+    ChannelNorm, Conv1d, GroupedConv, channel_stats, grouped_masked, grouped_scale_masked,
+    groupnorm_time, groupnorm_time_masked, im2col1d,
+};
 use ot_nn::reference::scale;
 use ot_whisper::parity::Scale;
 use ot_whisper::reference::enc::round_f16;
@@ -94,9 +97,15 @@ fn emulate_stats(values: &[f32], eps: f32) -> (f32, f32) {
     (mean, 1.0 / (var + eps).sqrt())
 }
 
-/// The kernel's group norm: FP32 sums ([`emulate_stats`]), output rounded once. With
-/// [`Axis::Channels`] the statistics run over each frame's channels.
-fn emulate_groupnorm(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm, axis: Axis) -> Vec<f32> {
+/// The kernel's group norm over the first `lens[g]` frames of item `g`: FP32 sums
+/// ([`emulate_stats`]), output rounded once, zeros past `lens[g]`. With [`Axis::Channels`] the
+/// statistics run over each frame's channels instead (every frame valid).
+fn emulate_groupnorm(
+    (x, w, b): (&[f32], &[f32], &[f32]),
+    shape: ChannelNorm,
+    axis: Axis,
+    lens: &[usize],
+) -> Vec<f32> {
     let ChannelNorm {
         batch,
         channels,
@@ -109,10 +118,11 @@ fn emulate_groupnorm(x: &[f32], w: &[f32], b: &[f32], shape: ChannelNorm, axis: 
     for g in 0..batch {
         match axis {
             Axis::Time => {
+                let valid = lens[g].min(frames);
                 for c in 0..channels {
-                    let column: Vec<f32> = (0..frames).map(|t| x[at(g, t, c)]).collect();
+                    let column: Vec<f32> = (0..valid).map(|t| x[at(g, t, c)]).collect();
                     let (mean, rstd) = stats(&column);
-                    for t in 0..frames {
+                    for t in 0..valid {
                         out[at(g, t, c)] = round_f16((x[at(g, t, c)] - mean) * rstd * w[c] + b[c]);
                     }
                 }
@@ -154,11 +164,21 @@ fn group_norm_over_time_passes_and_over_channels_fails() {
     let judged = |got: &[f32]| compare_halves(got, &want, Scale::PerElement(&element_scale));
     passes(
         "nconv_groupnorm_time",
-        &judged(&emulate_groupnorm(&x, &w, &b, shape, Axis::Time)),
+        &judged(&emulate_groupnorm(
+            (&x, &w, &b),
+            shape,
+            Axis::Time,
+            &[shape.frames; 2],
+        )),
     );
     fails_by_margin(
         "nconv_groupnorm_time",
-        &judged(&emulate_groupnorm(&x, &w, &b, shape, Axis::Channels)),
+        &judged(&emulate_groupnorm(
+            (&x, &w, &b),
+            shape,
+            Axis::Channels,
+            &[shape.frames; 2],
+        )),
         "statistics over channels instead of time",
     );
 }
@@ -237,5 +257,121 @@ fn the_first_conv_group_norm_at_20_seconds_is_closer_to_float64_than_a_sequentia
     assert!(
         blocked * 2.0 <= sequential,
         "blocked {blocked:.2e} is not under half of the sequential sum's {sequential:.2e}"
+    );
+}
+
+#[test]
+fn group_norm_of_a_padded_clip_is_the_clip_alone_and_counting_the_padding_fails() {
+    // Item 1 is a 380-frame clip padded to 600 with a loud tail: the statistics must stop at 380
+    // and the tail must come out as zeros.
+    let shape = ChannelNorm {
+        batch: 2,
+        channels: 40,
+        frames: 600,
+        eps: 1e-5,
+    };
+    let lens = [600, 380];
+    let mut x = values(shape.batch * shape.frames * shape.channels, 16, 1.0, 0.3);
+    for t in lens[1]..shape.frames {
+        for c in 0..shape.channels {
+            x[(shape.frames + t) * shape.channels + c] = round_f16(25.0 - c as f32 / 4.0);
+        }
+    }
+    let (w, b) = (values(40, 17, 0.3, 1.0), values(40, 18, 0.2, 0.0));
+    let want = groupnorm_time_masked(&x, &w, &b, shape, &lens);
+    let element_scale = scale::groupnorm_time_masked(&x, &w, &b, shape, &lens);
+    let judged = |got: &[f32]| compare_halves(got, &want, Scale::PerElement(&element_scale));
+    passes(
+        "nconv_groupnorm_time",
+        &judged(&emulate_groupnorm((&x, &w, &b), shape, Axis::Time, &lens)),
+    );
+    fails_by_margin(
+        "nconv_groupnorm_time",
+        &judged(&emulate_groupnorm(
+            (&x, &w, &b),
+            shape,
+            Axis::Time,
+            &[shape.frames; 2],
+        )),
+        "the padded frames counted in the statistics",
+    );
+    // The clip's own bytes do not depend on the padding behind it.
+    let alone = ChannelNorm {
+        frames: lens[1],
+        batch: 1,
+        ..shape
+    };
+    let clip: Vec<f32> = x[shape.frames * shape.channels..][..lens[1] * shape.channels].to_vec();
+    let solo = emulate_groupnorm((&clip, &w, &b), alone, Axis::Time, &[lens[1]]);
+    let padded = emulate_groupnorm((&x, &w, &b), shape, Axis::Time, &lens);
+    assert_eq!(
+        solo[..],
+        padded[shape.frames * shape.channels..][..lens[1] * shape.channels]
+    );
+}
+
+/// The kernel's grouped convolution: taps in order, each over the group's channels, FP32, the
+/// bias added last, rounded once; input frames at or past `lens[g]` read as zero.
+fn emulate_grouped(
+    x: &[f32],
+    w: &[f32],
+    b: &[f32],
+    shape: GroupedConv,
+    lens: &[usize],
+) -> Vec<f32> {
+    let cg = shape.group_channels();
+    let mut out = Vec::new();
+    for g in 0..shape.batch {
+        let valid = lens[g].min(shape.frames_in);
+        for t in 0..shape.frames_out() {
+            for o in 0..shape.channels {
+                let grp = o / cg;
+                let mut sum = 0.0f32;
+                for j in 0..shape.k {
+                    let Some(src) = (t + j).checked_sub(shape.pad).filter(|s| *s < valid) else {
+                        continue;
+                    };
+                    for c in 0..cg {
+                        sum += x[(g * shape.frames_in + src) * shape.channels + grp * cg + c]
+                            * w[(o * shape.k + j) * cg + c];
+                    }
+                }
+                out.push(round_f16(sum + b[o]));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn positional_conv_of_a_padded_clip_reads_zeros_and_reading_the_padding_fails() {
+    let shape = GroupedConv {
+        batch: 2,
+        channels: 128,
+        groups: 4,
+        frames_in: 60,
+        k: 16,
+        pad: 8,
+    };
+    let lens = [60, 33];
+    let x = values(shape.batch * shape.frames_in * shape.channels, 19, 1.0, 0.0);
+    let w = values(
+        shape.channels * shape.k * shape.group_channels(),
+        20,
+        0.1,
+        0.0,
+    );
+    let b = values(shape.channels, 22, 0.2, 0.0);
+    let want = grouped_masked(&x, &w, &b, shape, &lens);
+    let element_scale = grouped_scale_masked(&x, &w, &b, shape, &lens);
+    let judged = |got: &[f32]| compare_halves(got, &want, Scale::PerElement(&element_scale));
+    passes(
+        "nconv_grouped",
+        &judged(&emulate_grouped(&x, &w, &b, shape, &lens)),
+    );
+    fails_by_margin(
+        "nconv_grouped",
+        &judged(&emulate_grouped(&x, &w, &b, shape, &[shape.frames_in; 2])),
+        "the padded frames read as input",
     );
 }

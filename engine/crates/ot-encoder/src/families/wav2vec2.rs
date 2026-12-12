@@ -202,6 +202,10 @@ fn device(e: impl std::fmt::Display) -> EncoderError {
     EncoderError::Device(e.to_string())
 }
 
+fn u32_of(n: usize) -> Result<u32, EncoderError> {
+    u32::try_from(n).map_err(device)
+}
+
 impl DeviceWav2vec2 {
     /// Opens visible device `ordinal` (`CUDA_VISIBLE_DEVICES` decides which host card) and
     /// loads `src` on it, as [`Self::new`].
@@ -339,6 +343,15 @@ impl DeviceWav2vec2 {
         }
     }
 
+    /// The one-item length buffer the masked kernels read, set to `frames`.
+    fn set_len(&self, lens: &mut CudaSlice<u32>, frames: usize) -> Result<(), EncoderError> {
+        self.runtime
+            .gpu()
+            .stream()
+            .memcpy_htod(&[u32_of(frames)?], &mut lens.slice_mut(..1))
+            .map_err(device)
+    }
+
     /// Steps 1-3: the clip into `s.p` as `[frames][d]`; returns the frame count.
     fn front(&self, s: &mut Scratch, clip: &[f32]) -> Result<usize, EncoderError> {
         let stream = self.runtime.gpu().stream();
@@ -396,8 +409,14 @@ impl DeviceWav2vec2 {
                     b: &affine.1,
                 };
                 let mut out = s.b.slice_mut(..out_len);
+                self.set_len(&mut s.lens, out_frames)?;
                 k.conv
-                    .groupnorm_time(stream, (&raw.as_view(), ch), &mut out, norm)
+                    .groupnorm_time(
+                        stream,
+                        (&raw.as_view(), ch, &s.lens.slice(..1)),
+                        &mut out,
+                        norm,
+                    )
                     .map_err(device)?;
                 k.gelu.launch(stream, &mut out).map_err(device)?;
                 in_a = false;
@@ -457,9 +476,15 @@ impl DeviceWav2vec2 {
         }
         let mut x = s.p.slice_mut(..frames * d);
         let mut pos = s.q.slice_mut(..frames * d);
+        self.set_len(&mut s.lens, frames)?;
         self.kernels
             .conv
-            .grouped(stream, (&x.as_view(), &w, &b), &mut pos, shape)
+            .grouped(
+                stream,
+                (&x.as_view(), &w, &b, &s.lens.slice(..1)),
+                &mut pos,
+                shape,
+            )
             .map_err(device)?;
         self.kernels.gelu.launch(stream, &mut pos).map_err(device)?;
         let ln = self.pair(w2v::ENC_LN_W, w2v::ENC_LN_B)?;
@@ -528,10 +553,7 @@ impl DeviceWav2vec2 {
         let mut projected = s.a.slice_mut(..frames * proj);
         let w = self.pair(layout::HEAD_POOL_W, layout::HEAD_POOL_B)?;
         self.linear(frames, &h, (&w.0, Some(&w.1)), &mut projected)?;
-        let len = u32::try_from(frames).map_err(device)?;
-        stream
-            .memcpy_htod(&[len], &mut s.lens.slice_mut(..1))
-            .map_err(device)?;
+        self.set_len(&mut s.lens, frames)?;
         let mut pooled = s.pooled.slice_mut(..proj);
         self.kernels
             .pool

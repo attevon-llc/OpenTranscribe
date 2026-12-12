@@ -70,6 +70,8 @@ vi.mock('$lib/api/asrSettings', async () =>
 );
 
 vi.mock('$lib/api/tags', async () => (await import('$testMocks/fileUploaderMocks')).tagsApiMock());
+const mockListCollections = vi.hoisted(() => vi.fn());
+vi.mock('$lib/api/collections', () => ({ CollectionsApi: { list: mockListCollections } }));
 
 import FileUploader from './FileUploader.svelte';
 import { apiCache } from '$lib/apiCache';
@@ -87,6 +89,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   mockAxios.get.mockResolvedValue({ data: [] });
+  mockListCollections.mockResolvedValue([]);
   mockAxios.post.mockResolvedValue({ data: {} });
   mockGetAudioExtractionSettings.mockResolvedValue({
     auto_extract_enabled: true,
@@ -281,9 +284,7 @@ describe('the review-with-defaults happy path', () => {
   });
 
   it('passes the selected tags/collections through to addFile', async () => {
-    mockAxios.get.mockResolvedValue({
-      data: [{ uuid: 'col-1', name: 'Meetings' }],
-    });
+    mockListCollections.mockResolvedValue([{ uuid: 'col-1', name: 'Meetings' }]);
     const { container } = render(FileUploader);
     await reachReviewStep(container, file({ size: 1024 }));
 

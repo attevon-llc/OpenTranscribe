@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
+  import { CollectionsApi } from '$lib/api/collections';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import { getErrorMessage, getErrorStatus, getErrorCode } from '$lib/utils/apiError';
@@ -55,10 +56,10 @@
   // Fetch all available collections
   async function fetchAllCollections() {
     try {
-      const response = await axiosInstance.get('/collections');
+      const all = await CollectionsApi.list('mine');
 
       // Ensure all collections have valid IDs
-      const validCollections = (response.data || []).filter((collection: Collection) =>
+      const validCollections = all.filter((collection: Collection) =>
         collection && typeof collection === 'object' &&
         collection.uuid !== undefined && collection.uuid !== null &&
         collection.name !== undefined && collection.name !== null

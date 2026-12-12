@@ -26,10 +26,12 @@ beforeEach(() => {
 describe('SharingApi', () => {
   it('lists shares for a collection', async () => {
     const shares = [{ uuid: SHARE_UUID, target_type: 'user', permission: 'viewer' }];
-    mockInstance.get.mockResolvedValue({ data: shares });
+    mockInstance.get.mockResolvedValue({ data: { items: shares, limit: 100, next_cursor: null } });
 
     const result = await SharingApi.fetchCollectionShares(COLLECTION_UUID);
-    expect(mockInstance.get).toHaveBeenCalledWith(`/collections/${COLLECTION_UUID}/shares`);
+    expect(mockInstance.get).toHaveBeenCalledWith(`/collections/${COLLECTION_UUID}/shares`, {
+      params: { cursor: undefined },
+    });
     expect(result).toEqual(shares);
   });
 

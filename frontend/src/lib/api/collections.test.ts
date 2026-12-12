@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mockInstance = vi.hoisted(() => ({ patch: vi.fn() }));
+const mockInstance = vi.hoisted(() => ({ patch: vi.fn(), get: vi.fn() }));
 
 vi.mock('../axios', () => ({ default: mockInstance }));
 
@@ -36,5 +36,27 @@ describe('CollectionsApi.setVisibility', () => {
     await expect(CollectionsApi.setVisibility(UUID, 'organization')).rejects.toEqual({
       response: { status: 403 },
     });
+  });
+});
+
+describe('CollectionsApi.list', () => {
+  it('walks every keyset page of GET /collections, keeping the order', async () => {
+    mockInstance.get
+      .mockResolvedValueOnce({ data: { items: [{ uuid: 'a' }], limit: 1000, next_cursor: 'c2' } })
+      .mockResolvedValueOnce({ data: { items: [{ uuid: 'b' }], limit: 1000, next_cursor: null } });
+
+    const all = await CollectionsApi.list('mine');
+
+    expect(all.map((c) => c.uuid)).toEqual(['a', 'b']);
+    expect(mockInstance.get.mock.calls.map(([, o]) => o.params)).toEqual([
+      { ownership: 'mine', limit: 1000, cursor: undefined },
+      { ownership: 'mine', limit: 1000, cursor: 'c2' },
+    ]);
+  });
+
+  it('defaults to own and shared collections', async () => {
+    mockInstance.get.mockResolvedValue({ data: { items: [], limit: 1000, next_cursor: null } });
+    await CollectionsApi.list();
+    expect(mockInstance.get.mock.calls[0]?.[1].params.ownership).toBe('all');
   });
 });

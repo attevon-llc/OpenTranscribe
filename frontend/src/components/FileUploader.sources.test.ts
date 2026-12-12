@@ -54,6 +54,8 @@ vi.mock('$lib/api/asrSettings', async () =>
   (await import('$testMocks/fileUploaderMocks')).asrActiveModelMock()
 );
 vi.mock('$lib/api/tags', async () => (await import('$testMocks/fileUploaderMocks')).tagsApiMock());
+const mockListCollections = vi.hoisted(() => vi.fn());
+vi.mock('$lib/api/collections', () => ({ CollectionsApi: { list: mockListCollections } }));
 
 import FileUploader from './FileUploader.svelte';
 import { selectFile, sizedFile } from '$testMocks/fileUploaderMocks';
@@ -120,6 +122,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   mockAxios.get.mockResolvedValue({ data: [] });
+  mockListCollections.mockResolvedValue([]);
   mockAxios.post.mockResolvedValue({ data: { uuid: 'new-file', title: 'Talk' } });
   settings();
   recordingStore.update((s) => ({ ...s, recordedBlob: null, recordingSupported: true }));

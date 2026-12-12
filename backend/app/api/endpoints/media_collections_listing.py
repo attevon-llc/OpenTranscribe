@@ -22,10 +22,13 @@ from app.api.endpoints.media_collections_access import _get_prompt_info
 from app.api.endpoints.media_collections_access import _tenant_pred
 from app.core.exceptions import ResourceNotFoundError
 from app.db.base import get_db
+from app.db.keyset import decode_id_cursor
+from app.db.keyset import next_id_cursor
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.user import User
 from app.schemas.collection import CollectionOnSelection
+from app.schemas.collection import CollectionPage
 from app.schemas.collection import CollectionWithCount
 from app.schemas.content_hold import HoldSummary
 from app.schemas.sharing import SharedCollectionInfo
@@ -196,10 +199,13 @@ def _ownership_page(
     org_pred: ColumnElement[bool],
     *,
     include_quarantined: bool,
-    skip: int,
+    after_id: int | None,
     limit: int,
 ) -> tuple[list[int], dict[int, int], dict[int, str], dict[int, UserBrief | None]]:
     """One page of ``list_collections``: (ids, member counts, my permission, shared_by).
+
+    The ids are the page's ``limit`` collections after ``after_id`` in id order plus, when
+    another page exists, one more (the caller cuts it off and mints the cursor from it).
 
     Every id set is the caller's accessible collections, narrowed by ``org_pred`` (the
     request's tenant gate, ``_tenant_pred``).
@@ -212,7 +218,7 @@ def _ownership_page(
             user_id=user_id,
             organization_id=ctx.org_id,
             tenant_pred=org_pred,
-            skip=skip,
+            after_id=after_id,
             limit=limit,
         )
         counts_dict = visible_media_counts(
@@ -231,7 +237,9 @@ def _ownership_page(
         shared_by_dict = {}
 
         if collection_ids:
-            collection_ids = page_matching_ids(db, collection_ids, org_pred, skip=skip, limit=limit)
+            collection_ids = page_matching_ids(
+                db, collection_ids, org_pred, after_id=after_id, limit=limit
+            )
             counts_dict = visible_media_counts(
                 db, collection_ids, include_quarantined=include_quarantined
             )
@@ -247,7 +255,9 @@ def _ownership_page(
         shared_by_dict = {}
 
         if all_ids:
-            collection_ids = page_matching_ids(db, all_ids, org_pred, skip=skip, limit=limit)
+            collection_ids = page_matching_ids(
+                db, all_ids, org_pred, after_id=after_id, limit=limit
+            )
             counts_dict = visible_media_counts(
                 db, collection_ids, include_quarantined=include_quarantined
             )
@@ -269,12 +279,12 @@ def list_collections(
         pattern="^(mine|shared|all)$",
         description="Filter: 'mine' (owned), 'shared' (shared with me), 'all' (both)",
     ),
-    skip: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> list[CollectionWithCount]:
+) -> CollectionPage:
     """Get collections for the current user with media count.
 
     Use ownership param to filter:
@@ -303,16 +313,23 @@ def list_collections(
         ctx,
         org_pred,
         include_quarantined=include_quarantined,
-        skip=skip,
+        after_id=decode_id_cursor(cursor),
         limit=limit,
     )
+    next_cursor = (
+        next_id_cursor(collection_ids[:limit], limit) if len(collection_ids) > limit else None
+    )
+    collection_ids = collection_ids[:limit]
 
     if not collection_ids:
-        return []
+        return CollectionPage(items=[], limit=limit, next_cursor=None)
 
     # Fetch full collection objects with user and prompt relationships
     # (org_pred re-applied as defense-in-depth against un-gated id sources)
-    collections_objs = collections_for_listing(db, collection_ids, org_pred)
+    # Sorted into the cursor's order (id); the row fetch does not keep it.
+    collections_objs = sorted(
+        collections_for_listing(db, collection_ids, org_pred), key=lambda c: c.id
+    )
 
     held_by_collection = collection_hold_summaries(
         db, collection_ids, reveal_uuids=ctx.is_org_admin
@@ -341,7 +358,7 @@ def list_collections(
 
         collections.append(collection_with_count)
 
-    return collections
+    return CollectionPage(items=collections, limit=limit, next_cursor=next_cursor)
 
 
 def _populate_shared_by(

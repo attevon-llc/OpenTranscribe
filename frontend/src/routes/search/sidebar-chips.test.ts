@@ -78,7 +78,10 @@ beforeEach(() => {
     if (url === '/search/models/neural') {
       return Promise.resolve({ data: { neural_enabled: false, active_model_id: null } });
     }
-    if (url.startsWith('/tags') || url.startsWith('/speakers') || url.startsWith('/collections')) {
+    if (url.startsWith('/collections')) {
+      return Promise.resolve({ data: { items: [], limit: 1000, next_cursor: null } });
+    }
+    if (url.startsWith('/tags') || url.startsWith('/speakers')) {
       return Promise.resolve({ data: [] });
     }
     return Promise.resolve({ data: {} });

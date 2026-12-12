@@ -1,18 +1,26 @@
 import axiosInstance from '$lib/axios';
+import { fetchAllPages } from '$lib/paging/fetchAllPages';
 import type { Collection, CollectionVisibility } from '$lib/types/collection';
 
 /**
- * Collection operations that have their own route. The list/create/edit calls still live in
- * `CollectionsPanel.svelte`; visibility is here because it has a single owner-only endpoint
+ * Collection operations that have their own route, and the one way to list collections (every
+ * page). Create/edit still live in `CollectionsPanel.svelte`; visibility is here because it has a single owner-only endpoint
  * (`PATCH /collections/{uuid}/visibility`, issue #1275) and `PUT` deliberately does not accept it.
  */
+export type CollectionOwnership = 'mine' | 'shared' | 'all';
+
 export class CollectionsApi {
-  /** Every collection the caller may see in the active tenant (own and shared), up to 1,000. */
-  static async list(): Promise<Collection[]> {
-    const response = await axiosInstance.get('/collections', {
-      params: { ownership: 'all', limit: 1000 },
+  /**
+   * Every collection the caller may see in the active tenant, walking the keyset pages of
+   * `GET /collections` (`ownership` defaults to own and shared, as the pickers want).
+   */
+  static async list(ownership: CollectionOwnership = 'all'): Promise<Collection[]> {
+    return fetchAllPages(async (cursor) => {
+      const response = await axiosInstance.get('/collections', {
+        params: { ownership, limit: 1000, cursor: cursor ?? undefined },
+      });
+      return response.data;
     });
-    return response.data;
   }
 
   /**

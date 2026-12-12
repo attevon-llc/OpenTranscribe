@@ -41,9 +41,9 @@ from app.models.collection import Collection
 from app.models.user import User
 from app.schemas.collection import Collection as CollectionSchema
 from app.schemas.collection import CollectionCreate
+from app.schemas.collection import CollectionPage
 from app.schemas.collection import CollectionUpdate
 from app.schemas.collection import CollectionVisibilityUpdate
-from app.schemas.collection import CollectionWithCount
 from app.schemas.media import CollectionResponse
 from app.schemas.media import MediaFile as MediaFileSchema
 from app.services import audit_outbox
@@ -75,7 +75,7 @@ router = APIRouter()
 router.include_router(media_collections_listing.router)
 # Registered here rather than on a sub-router: an empty path cannot be included with an
 # empty prefix.
-router.get("", response_model=list[CollectionWithCount])(list_collections)
+router.get("", response_model=CollectionPage)(list_collections)
 
 
 @router.post(

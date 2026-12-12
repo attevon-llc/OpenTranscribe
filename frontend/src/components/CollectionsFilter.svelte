@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Collection } from '$lib/types/collection';
   import { onMount } from 'svelte';
-  import axiosInstance from '$lib/axios';
+  import { CollectionsApi } from '$lib/api/collections';
   import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
   import { latestOnly } from '$lib/utils/latestOnly';
   import { t } from '$stores/locale';
@@ -29,9 +29,9 @@
     apiCache.getOrFetch(
       cacheKey.collections(),
       async (): Promise<Collection[]> => {
-        const response = await axiosInstance.get('/collections', { params: { ownership: 'all' } });
+        const all = await CollectionsApi.list('all');
         // Sort collections by media_count descending (most used first)
-        return (response.data || []).sort((a: Collection, b: Collection) => {
+        return all.sort((a: Collection, b: Collection) => {
           return (b.media_count || 0) - (a.media_count || 0);
         });
       },

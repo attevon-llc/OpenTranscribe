@@ -81,6 +81,17 @@ class CollectionWithCount(Collection):
     share_count: int = 0  # Number of shares on this collection
 
 
+class CollectionPage(BaseModel):
+    """One keyset page of ``GET /collections``, in id order.
+
+    Pass ``next_cursor`` back as ``cursor`` for the next page; ``None`` means this was the last.
+    """
+
+    items: list[CollectionWithCount]
+    limit: int
+    next_cursor: str | None
+
+
 class CollectionMemberAdd(BaseModel):
     media_file_ids: list[UUID]  # Changed from int to UUID
 

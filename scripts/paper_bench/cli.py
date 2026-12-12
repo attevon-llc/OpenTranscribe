@@ -22,6 +22,7 @@ from paper_bench import (
     plan,
     run,
     schedule,
+    tables,
 )
 from paper_bench.systems import REPO, TIMING_LEGS
 
@@ -185,6 +186,17 @@ def _cmd_numbers(args: argparse.Namespace) -> int:
     doc = json.loads(args.stats.read_text(encoding='utf-8'))
     args.out.write_text(numbers.tex_numbers(doc), encoding='utf-8')
     print(f'wrote {args.out}')
+    return 0
+
+
+def _cmd_tables(args: argparse.Namespace) -> int:
+    doc = json.loads(args.stats.read_text(encoding='utf-8'))
+    try:
+        written = tables.write_tables(doc, args.out_dir, args.results_root)
+    except tables.TablesError as exc:
+        print(f'refused: {exc}', file=sys.stderr)
+        return 1
+    print('wrote ' + ', '.join(str(p) for p in written))
     return 0
 
 
@@ -357,6 +369,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--stats', type=Path, required=True)
     p.add_argument('--out', type=Path, default=REPO / 'docs' / 'whitepaper' / 'numbers.tex')
     p.set_defaults(func=_cmd_numbers)
+    p = sub.add_parser('tables', help='LaTeX result tables (booktabs) from a stats file')
+    p.add_argument('--stats', type=Path, required=True)
+    p.add_argument(
+        '--results-root',
+        type=Path,
+        default=REPO / 'docs' / 'benchmark-results' / 'v080' / 'paper',
+        help='score files under it must all be AMI/ICSI',
+    )
+    p.add_argument('--out-dir', type=Path, default=REPO / 'docs' / 'whitepaper' / 'tables')
+    p.set_defaults(func=_cmd_tables)
     p = sub.add_parser('figures', help='figure PDFs from a stats file')
     p.add_argument('--stats', type=Path, required=True)
     p.add_argument('--out-dir', type=Path, default=REPO / 'docs' / 'whitepaper' / 'figures')

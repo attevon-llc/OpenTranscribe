@@ -81,9 +81,8 @@ def test_the_model_checks_and_indexes_exist_in_the_database(db_session):
     assert {"uq_erasure_ledger_open_grace_subject", "ix_erasure_ledger_due_grace"} <= indexes
 
 
-@pytest.mark.ddl_exclusive
-def test_the_upgrade_is_idempotent(db_session):
-    conn = db_session.connection()
+def test_the_upgrade_is_idempotent(ddl_session):
+    conn = ddl_session.connection()
     count = text("SELECT count(*) FROM pg_constraint WHERE conrelid = 'erasure_ledger'::regclass")
     before = conn.execute(count).scalar_one()
     conn.execute(text(_module().UPGRADE_SQL))
@@ -91,19 +90,18 @@ def test_the_upgrade_is_idempotent(db_session):
     assert conn.execute(count).scalar_one() == before
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_refuses_while_a_request_is_open(db_session, normal_user):
+def test_the_downgrade_refuses_while_a_request_is_open(ddl_session, ddl_normal_user):
     from datetime import UTC
     from datetime import datetime
 
     from app.models.erasure import ErasureLedgerEntry
 
     now = datetime.now(UTC)
-    db_session.add(
+    ddl_session.add(
         ErasureLedgerEntry(
             subject_type="user",
-            subject_user_id=normal_user.id,
-            subject_user_uuid=normal_user.uuid,
+            subject_user_id=ddl_normal_user.id,
+            subject_user_uuid=ddl_normal_user.uuid,
             status="deferred",
             deferred_reason="grace_period",
             actor_kind="data_subject",
@@ -113,8 +111,8 @@ def test_the_downgrade_refuses_while_a_request_is_open(db_session, normal_user):
             counters={},
         )
     )
-    db_session.commit()
-    nested = db_session.begin_nested()
+    ddl_session.commit()
+    nested = ddl_session.begin_nested()
     with pytest.raises(DBAPIError, match="self-service erasure requests are still open"):
-        db_session.connection().execute(text(_module().DOWNGRADE_SQL))
+        ddl_session.connection().execute(text(_module().DOWNGRADE_SQL))
     nested.rollback()

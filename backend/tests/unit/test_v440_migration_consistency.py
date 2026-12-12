@@ -12,7 +12,6 @@ from datetime import datetime
 from datetime import timedelta
 from pathlib import Path
 
-import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
@@ -54,10 +53,9 @@ def test_the_column_exists_and_is_nullable_timestamptz(db_session):
     assert column["type"].timezone is True
 
 
-@pytest.mark.ddl_exclusive
-def test_upgrade_is_idempotent_and_downgrade_removes_the_column(db_session):
+def test_upgrade_is_idempotent_and_downgrade_removes_the_column(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))  # already present: must not raise
         assert _has_column(conn)
@@ -67,7 +65,7 @@ def test_upgrade_is_idempotent_and_downgrade_removes_the_column(db_session):
         conn.execute(text(module.UPGRADE_SQL))
         assert _has_column(conn)
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v440_or_later_on_current_schema(db_session):
@@ -77,17 +75,16 @@ def test_detection_arm_returns_v440_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker_column(db_session):
+def test_detection_stamps_lower_without_the_marker_column(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(f'ALTER TABLE "user" DROP COLUMN {COLUMN}'))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None
     order = _chain_order()

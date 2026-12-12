@@ -114,19 +114,17 @@ def test_erasure_receipt_is_insert_only(db_session, normal_user):
         )
 
 
-@pytest.mark.ddl_exclusive
-def test_truncate_is_refused_on_receipt_and_legal_acceptance(db_session, normal_user):
-    conn = db_session.connection()
-    seed_audit_rows(conn, normal_user.id)
+def test_truncate_is_refused_on_receipt_and_legal_acceptance(ddl_session, ddl_normal_user):
+    conn = ddl_session.connection()
+    seed_audit_rows(conn, ddl_normal_user.id)
     for table in ("erasure_receipt", "legal_acceptance"):
         with assert_refused(conn):
             conn.execute(text(f"TRUNCATE {table} CASCADE"))
 
 
-@pytest.mark.ddl_exclusive
-def test_upgrade_is_idempotent_and_downgrade_restores_v453(db_session):
+def test_upgrade_is_idempotent_and_downgrade_restores_v453(ddl_session):
     m = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(m.UPGRADE_SQL))
         conn.execute(text(m.UPGRADE_SQL))
@@ -143,7 +141,7 @@ def test_upgrade_is_idempotent_and_downgrade_restores_v453(db_session):
             text("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_audit_guard_erasure_receipt'")
         ).scalar()
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v457_or_later_on_current_schema(db_session):
@@ -153,17 +151,16 @@ def test_detection_arm_returns_v457_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_widened_guard(db_session):
+def test_detection_stamps_lower_without_the_widened_guard(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
     m = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(m.DOWNGRADE_SQL))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
     order = _chain_order()
     assert detected is not None and order.index(detected) < order.index(REVISION)

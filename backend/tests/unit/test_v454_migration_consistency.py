@@ -88,14 +88,15 @@ def test_the_check_refuses_an_invalid_state(db_session, normal_user):
         db_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_upgrade_is_idempotent_and_existing_rows_default_to_unspecified(db_session, normal_user):
+def test_upgrade_is_idempotent_and_existing_rows_default_to_unspecified(
+    ddl_session, ddl_normal_user
+):
     from tests.fixtures.speaker_cleanup_seams import make_file
 
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
-        row = make_file(db_session, normal_user)
+        row = make_file(ddl_session, ddl_normal_user)
         conn.execute(text(module.UPGRADE_SQL))
         conn.execute(text(module.UPGRADE_SQL))
         state = conn.execute(
@@ -103,11 +104,10 @@ def test_upgrade_is_idempotent_and_existing_rows_default_to_unspecified(db_sessi
         ).scalar()
         assert state == "unspecified"
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_downgrade_refuses_while_a_file_is_declined(db_session, normal_user, monkeypatch):
+def test_downgrade_refuses_while_a_file_is_declined(ddl_session, ddl_normal_user, monkeypatch):
     from alembic.operations import Operations
     from alembic.runtime.migration import MigrationContext
 
@@ -115,9 +115,9 @@ def test_downgrade_refuses_while_a_file_is_declined(db_session, normal_user, mon
 
     module = _module()
     monkeypatch.delenv("OT_ALLOW_CONSENT_DOWNGRADE", raising=False)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
-        row = make_file(db_session, normal_user)
+        row = make_file(ddl_session, ddl_normal_user)
         conn.execute(
             text("UPDATE media_file SET voiceprint_consent = 'declined' WHERE id = :i"),
             {"i": row.id},
@@ -128,15 +128,14 @@ def test_downgrade_refuses_while_a_file_is_declined(db_session, normal_user, mon
         # The refusal changed nothing.
         assert "voiceprint_consent" in {c["name"] for c in inspect(conn).get_columns("media_file")}
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
 def test_downgrade_runs_without_declined_files_or_with_the_override(
-    db_session, normal_user, monkeypatch
+    ddl_session, ddl_normal_user, monkeypatch
 ):
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))  # idempotent
@@ -145,7 +144,7 @@ def test_downgrade_runs_without_declined_files_or_with_the_override(
         }
         conn.execute(text(module.UPGRADE_SQL))
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v454_or_later_on_current_schema(db_session):
@@ -155,16 +154,15 @@ def test_detection_arm_returns_v454_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker_index(db_session):
+def test_detection_stamps_lower_without_the_marker_index(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX ix_media_file_voiceprint_declined"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
     order = _chain_order()
     assert detected is not None and order.index(detected) < order.index(REVISION)

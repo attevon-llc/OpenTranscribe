@@ -125,6 +125,15 @@ class ChatConversation(Base):
     """One chat thread: its pinned transcript scope, settings and message list."""
 
     __tablename__ = "chat_conversation"
+    # The sidebar's keyset order; built CONCURRENTLY by ``app/db/list_indexes.py``.
+    __table_args__ = (
+        Index(
+            "ix_chat_conversation_user_recency",
+            "user_id",
+            func.coalesce(text("last_message_at"), text("created_at")),
+            "id",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     uuid: Mapped[uuid_pkg.UUID] = mapped_column(

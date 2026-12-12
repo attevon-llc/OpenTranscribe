@@ -246,6 +246,8 @@ class WatchSourceFile(Base):
         Index("ix_watch_source_file_source_imohash", "watch_source_id", "imohash"),
         Index("ix_watch_source_file_part_group", "part_group", "watch_source_id"),
         Index("ix_watch_source_file_status", "status"),
+        # ``GET /watch-sources/{uuid}/files`` keyset order; built by ``app/db/list_indexes.py``.
+        Index("ix_watch_source_file_source_created", "watch_source_id", "created_at", "id"),
     )
 
     def __repr__(self) -> str:

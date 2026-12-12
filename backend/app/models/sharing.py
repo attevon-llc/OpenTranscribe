@@ -78,6 +78,8 @@ class CollectionShare(Base):
             "target_type IN ('user', 'group')",
             name="_collection_share_target_type_check",
         ),
+        # ``GET /collections/{uuid}/shares`` keyset order; built by ``app/db/list_indexes.py``.
+        Index("ix_collection_share_collection_created", "collection_id", "created_at", "id"),
         Index(
             "_collection_share_user_uc",
             "collection_id",

@@ -9,13 +9,17 @@ stored beside the facts that make it readable.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 RUN_SCHEMA = 'ot-paper-run/v1'
 SYSTEM_IDS = ('A', 'B', 'B-fp16', 'C', 'C-pk')
+#: Systems of the model ladder (``ladder_systems.py``) are generated, one per model, precision and
+#: diarization mode, so their ids are a family rather than a list.
+LADDER_ID = re.compile(r'^L-[A-Za-z0-9][A-Za-z0-9.\-]*$')
 PASS_KINDS = ('accuracy', 'warmup', 'timed')
 
 
@@ -40,7 +44,7 @@ class PassInfo(_Strict):
 class SystemInfo(_Strict):
     """The system under test: id, code commit, images and effective environment."""
 
-    id: Literal['A', 'B', 'B-fp16', 'C', 'C-pk']
+    id: str
     code_commit: str = Field(min_length=7)
     freeze_tag: str | None = None
     images: dict[str, str] = Field(default_factory=dict)
@@ -48,6 +52,13 @@ class SystemInfo(_Strict):
     env_effective: dict[str, str] = Field(default_factory=dict)
     models: list[dict[str, Any]] = Field(default_factory=list)
     precision: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator('id')
+    @classmethod
+    def _known_system(cls, value: str) -> str:
+        if value not in SYSTEM_IDS and not LADDER_ID.match(value):
+            raise ValueError(f'unknown system id {value!r}')
+        return value
 
 
 class GpuInfo(_Strict):

@@ -62,6 +62,7 @@ mod real {
 
     use super::super::select::{Selected, model_name, select};
     use super::super::{Recogniser, SileroFile, VadPool};
+    use crate::cpu::VadThreads;
     use crate::gpu_glue::CardLedger;
     use crate::models::export::served_dir;
     use crate::models::precision::StartedAt;
@@ -161,18 +162,20 @@ mod real {
         }
     }
 
-    /// Silero from `[vad]`, scanning on the engine's one CPU pool: its threads carry the `[cpu]`
-    /// profile's niceness, so a scan takes the profile's priority and shares the budget.
-    pub(crate) fn vad_source(cfg: &EngineConfig, pool: &Arc<Compute>) -> SileroFile {
+    /// Silero from `[vad]`, scanning on the VAD's own pools (`crate::cpu::VadThreads`): their
+    /// threads keep the niceness the process started with, so a loaded host or a niced budget
+    /// does not starve the scan every transcription waits for.
+    pub(crate) fn vad_source(cfg: &EngineConfig, threads: &VadThreads) -> SileroFile {
         SileroFile {
             model: PathBuf::from(&cfg.vad.model),
-            compute: Arc::clone(pool),
+            compute: Arc::clone(&threads.encode),
+            driver: Arc::clone(&threads.driver),
         }
     }
 
     fn vad(ctx: &RouteCtx<'_>) -> Result<VadPool, String> {
         VadPool::new(
-            Box::new(vad_source(&ctx.settings.config, ctx.cpu_pool)),
+            Box::new(vad_source(&ctx.settings.config, ctx.vad_threads)),
             VAD_IDLE,
         )
         .map(|pool| pool.timed(Arc::clone(ctx.metrics)))
@@ -362,14 +365,18 @@ mod tests {
     }
 
     #[test]
-    fn the_vad_scans_on_the_engines_pool() -> Result<(), Box<dyn std::error::Error>> {
-        let pool = Arc::new(Compute::new(2)?);
+    fn the_vad_scans_on_its_own_pools() -> Result<(), Box<dyn std::error::Error>> {
         let empty = tempfile::NamedTempFile::new()?.into_temp_path();
         let cfg = ot_engine_config::check_file(&empty)?.config;
-        let source = vad_source(&cfg, &pool);
+        let threads = crate::cpu::CpuBudget::for_this_host(&cfg.cpu).vad_threads()?;
+        let source = vad_source(&cfg, &threads);
         assert!(
-            Arc::ptr_eq(&source.compute, &pool),
-            "the VAD encodes on the engine's pool, not on a thread or pool of its own"
+            Arc::ptr_eq(&source.compute, &threads.encode),
+            "the VAD encodes on its encoder pool"
+        );
+        assert!(
+            Arc::ptr_eq(&source.driver, &threads.driver),
+            "the VAD's recurrence runs on its driver pool"
         );
         assert_eq!(source.model, std::path::PathBuf::from(&cfg.vad.model));
         Ok(())

@@ -320,3 +320,30 @@ fn producing_in_order_stops_consuming_at_the_first_error() -> Result<(), CpuErro
     assert_eq!(consumed, (0..7).collect::<Vec<_>>());
     Ok(())
 }
+
+#[test]
+fn run_executes_on_a_pool_thread_and_returns_its_result() -> Result<(), CpuError> {
+    let caller = std::thread::current().id();
+    let driver = Compute::new(1)?;
+    let encoder = Compute::new(2)?;
+    let (on, sum) = driver.run(|| {
+        // A recurrence fed by another pool, the shape Silero's scan takes.
+        let mut sum = 0;
+        encoder.produce_in_order(
+            8,
+            |i| i,
+            |i| {
+                sum += i;
+                Ok::<_, CpuError>(())
+            },
+        )?;
+        Ok::<_, CpuError>((std::thread::current(), sum))
+    })?;
+    assert_ne!(on.id(), caller, "ran on the calling thread");
+    assert!(
+        on.name().unwrap_or_default().starts_with("ot-cpu-"),
+        "{on:?}"
+    );
+    assert_eq!(sum, 28);
+    Ok(())
+}

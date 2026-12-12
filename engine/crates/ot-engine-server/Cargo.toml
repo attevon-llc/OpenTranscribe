@@ -43,8 +43,10 @@ chrono.workspace = true
 clap.workspace = true
 reqwest.workspace = true
 safetensors.workspace = true
-# The CPU budget's niceness (src/cpu.rs): https://docs.rs/rustix/1.1.6/rustix/process/fn.setpriority_process.html
-rustix = { workspace = true, features = ["process"] }
+# The CPU budget's niceness and the VAD threads' affinity (src/cpu.rs):
+# https://docs.rs/rustix/1.1.6/rustix/process/fn.setpriority_process.html ;
+# https://docs.rs/rustix/1.1.6/rustix/thread/fn.sched_getaffinity.html
+rustix = { workspace = true, features = ["process", "thread"] }
 sha2.workspace = true
 toml.workspace = true
 toml_edit.workspace = true

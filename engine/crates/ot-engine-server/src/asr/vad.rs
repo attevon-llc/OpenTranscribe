@@ -34,13 +34,17 @@ const GROW_WAIT: Duration = Duration::from_millis(250);
 /// the backstop for a decoder that stays alive and silent.
 const GROW_STALL: Duration = Duration::from_secs(300);
 
-/// A finished scan and the wall time it took.
+/// A finished scan, the wall time it took and what it cost.
 #[derive(Debug)]
 pub struct Scanned {
     /// The speech probabilities of the whole recording.
     pub frames: VadFrames,
     /// Seconds from the first block to the last.
     pub wall: Duration,
+    /// Seconds the scan spent computing: its pushes, without the waits for the decoder.
+    pub busy: Duration,
+    /// CPU time of every thread that worked on it; far below `busy` means it waited for a CPU.
+    pub cpu: Duration,
 }
 
 /// A scan running on the blocking pool.
@@ -120,13 +124,15 @@ impl VadPool {
         self
     }
 
-    fn observe(&self, started: Instant) {
+    fn observe(&self, scanned: &Scanned) {
         if let Some(m) = &self.metrics {
             m.stage_seconds
                 .get_or_create(&StageLabels {
                     stage: StageName::Vad,
                 })
-                .observe(started.elapsed().as_secs_f64());
+                .observe(scanned.wall.as_secs_f64());
+            m.vad_busy_seconds.observe(scanned.busy.as_secs_f64());
+            m.vad_cpu_seconds.observe(scanned.cpu.as_secs_f64());
         }
     }
 
@@ -177,7 +183,7 @@ impl VadPool {
         &self,
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
-    ) -> Result<VadFrames, EngineError> {
+    ) -> Result<Scanned, EngineError> {
         self.run(pcm, cancel, false)
     }
 
@@ -194,7 +200,7 @@ impl VadPool {
         &self,
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
-    ) -> Result<VadFrames, EngineError> {
+    ) -> Result<Scanned, EngineError> {
         self.run(pcm, cancel, true)
     }
 
@@ -203,16 +209,20 @@ impl VadPool {
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
         growing: bool,
-    ) -> Result<VadFrames, EngineError> {
+    ) -> Result<Scanned, EngineError> {
         let started = Instant::now();
         let model = self.take().map_err(vad_error)?;
         let mut scan = VadScan::new(model, DEFAULT_BLOCK_FRAMES);
         let mut last_block = Instant::now();
+        let mut busy = Duration::ZERO;
         while !scan.is_finished() {
             if cancel.is_cancelled() {
                 return Err(EngineError::Cancelled);
             }
-            if scan.advance(pcm).map_err(vad_error)? > 0 {
+            let pushed = Instant::now();
+            let added = scan.advance(pcm).map_err(vad_error)?;
+            busy += pushed.elapsed();
+            if added > 0 {
                 last_block = Instant::now();
                 continue;
             }
@@ -237,10 +247,17 @@ impl VadPool {
                 }
             }
         }
+        let cpu = scan.take_cpu_time();
         let (frames, model) = scan.into_parts();
         self.give_back(model);
-        self.observe(started);
-        Ok(frames)
+        let scanned = Scanned {
+            frames,
+            wall: started.elapsed(),
+            busy,
+            cpu,
+        };
+        self.observe(&scanned);
+        Ok(scanned)
     }
 
     /// The hook that starts a growing scan of a job's spool when the ingest creates it, and the
@@ -250,14 +267,7 @@ impl VadPool {
         let (tx, rx) = oneshot::channel();
         let pool = Arc::clone(self);
         let tap: PcmTap = Box::new(move |pcm| {
-            let task = tokio::task::spawn_blocking(move || {
-                let started = Instant::now();
-                let frames = pool.scan_growing(&*pcm, &cancel)?;
-                Ok(Scanned {
-                    frames,
-                    wall: started.elapsed(),
-                })
-            });
+            let task = tokio::task::spawn_blocking(move || pool.scan_growing(&*pcm, &cancel));
             // A job that already failed has dropped the receiver; the scan ends on its own when
             // the writer is dropped.
             let _ = tx.send(task);
@@ -313,14 +323,18 @@ impl Drop for LeasedVad {
 pub struct SileroFile {
     /// The `.onnx` file (checked against its pinned sha256 at every load).
     pub model: std::path::PathBuf,
-    /// The pool each scan's encoder passes run on (the engine's one CPU pool).
+    /// The pool each scan's encoder passes run on (the VAD's encoder pool).
     pub compute: Arc<ot_cpu::Compute>,
+    /// The pool whose thread runs each push's recurrence (the VAD's driver pool).
+    pub driver: Arc<ot_cpu::Compute>,
 }
 
 impl VadSource for SileroFile {
     fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
         Ok(Box::new(
-            ot_engine_vad::silero::SileroV6::load(&self.model)?.on_pool(Arc::clone(&self.compute)),
+            ot_engine_vad::silero::SileroV6::load(&self.model)?
+                .on_pool(Arc::clone(&self.compute))
+                .driven_by(Arc::clone(&self.driver)),
         ))
     }
 }
@@ -358,6 +372,62 @@ mod tests {
         let pcm = FakePcm::complete(vec![0.0; 16_000]);
         pool.scan(&pcm, &CancellationToken::new())?;
         assert_eq!(vad_count(&metrics)?, 1);
+        Ok(())
+    }
+
+    /// A scripted model that reports 7 ms of CPU per push.
+    struct Costly(ScriptedVad, Duration);
+
+    impl VadModel for Costly {
+        fn push(&mut self, pcm: &[f32]) -> Result<&[f32], VadError> {
+            self.1 += Duration::from_millis(7);
+            self.0.push(pcm)
+        }
+
+        fn reset(&mut self) {
+            self.0.reset();
+        }
+
+        fn take_cpu_time(&mut self) -> Duration {
+            std::mem::take(&mut self.1)
+        }
+    }
+
+    struct CostlySource;
+
+    impl VadSource for CostlySource {
+        fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
+            Ok(Box::new(Costly(
+                ScriptedVad::new(vec![0.9; 64]),
+                Duration::ZERO,
+            )))
+        }
+    }
+
+    fn series(metrics: &EngineMetrics, name: &str) -> Result<f64, Box<dyn std::error::Error>> {
+        let text = metrics.render()?;
+        let line = text
+            .lines()
+            .find(|l| l.starts_with(name))
+            .ok_or_else(|| format!("no {name}"))?;
+        Ok(line.rsplit(' ').next().ok_or("no value")?.parse()?)
+    }
+
+    #[test]
+    fn a_batch_scan_reports_its_busy_and_cpu_seconds() -> Result<(), Box<dyn std::error::Error>> {
+        // One second of audio: 31 whole frames in one push, then the padded tail in another.
+        let metrics = Arc::new(EngineMetrics::default());
+        let pool = VadPool::new(Box::new(CostlySource), 1)?.timed(Arc::clone(&metrics));
+        let pcm = FakePcm::complete(vec![0.0; 16_000]);
+        let scanned = pool.scan(&pcm, &CancellationToken::new())?;
+        assert_eq!(scanned.cpu, Duration::from_millis(14), "two pushes of 7 ms");
+        assert!(scanned.busy <= scanned.wall);
+        assert_eq!(series(&metrics, "ot_engine_vad_cpu_seconds_count")?, 1.0);
+        assert_eq!(series(&metrics, "ot_engine_vad_busy_seconds_count")?, 1.0);
+        assert!((series(&metrics, "ot_engine_vad_cpu_seconds_sum")? - 0.014).abs() < 1e-9);
+        // The model went back with its count taken: the next scan reports only its own.
+        let again = pool.scan(&pcm, &CancellationToken::new())?;
+        assert_eq!(again.cpu, Duration::from_millis(14));
         Ok(())
     }
 
@@ -457,9 +527,9 @@ mod tests {
         let growing = tokio::task::spawn_blocking(move || p.scan_growing(&*r, &c));
         let rest: Vec<Vec<i16>> = blocks[1..].to_vec();
         let spool = write_slowly(writer, rest).await?;
-        let grown = growing.await??;
+        let grown = growing.await??.frames;
 
-        let whole = pool.scan(&spool, &cancel)?;
+        let whole = pool.scan(&spool, &cancel)?.frames;
         assert!(whole.probs().len() > 100);
         assert_eq!(bits(&grown), bits(&whole));
         assert_eq!(grown.audio_samples(), whole.audio_samples());

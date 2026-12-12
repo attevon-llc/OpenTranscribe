@@ -2939,6 +2939,7 @@ dependencies = [
  "rayon",
  "rten-gemm",
  "rten-tensor",
+ "rustix",
  "thiserror 2.0.21",
 ]
 
@@ -3333,6 +3334,7 @@ dependencies = [
  "ot-engine-audio",
  "ot-engine-vad",
  "prost",
+ "realfft",
  "rten-simd",
  "serde",
  "serde_json",

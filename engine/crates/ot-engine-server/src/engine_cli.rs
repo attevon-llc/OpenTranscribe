@@ -111,8 +111,13 @@ fn settings(
 }
 
 /// The runtime under the CPU budget, on a thread already at the budget's niceness (both before
-/// any other thread starts, so every thread inherits the niceness).
+/// any other thread starts, so every thread inherits the niceness). The VAD's own threads are
+/// built first, so they keep the niceness the process started with (`ot_engine_server::cpu`).
 fn runtime(budget: &CpuBudget) -> Result<tokio::runtime::Runtime, ExitCode> {
+    ot_engine_server::cpu::reserve_vad_threads(budget).map_err(|e| {
+        let _ = writeln!(std::io::stderr(), "cannot start the VAD threads: {e}");
+        ExitCode::FAILURE
+    })?;
     let nice = budget.lower_priority().map_err(|e| {
         let _ = writeln!(std::io::stderr(), "cannot lower the priority: {e}");
         ExitCode::FAILURE

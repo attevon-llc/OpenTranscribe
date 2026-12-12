@@ -127,6 +127,21 @@ async fn listeners(settings: &Settings) -> Result<(TcpListener, TcpListener), Se
     ))
 }
 
+/// The VAD's pools, built before the process lowered its priority when the CLI started it (else
+/// now, at this thread's niceness), with their niceness and affinity exported.
+fn vad_threads(
+    settings: &Settings,
+    metrics: &EngineMetrics,
+) -> Result<crate::cpu::VadThreads, ot_cpu::CpuError> {
+    let threads = match crate::cpu::take_vad_threads() {
+        Some(t) => t,
+        None => settings.cpu.vad_threads()?,
+    };
+    metrics.vad_thread_nice.set(i64::from(threads.nice));
+    metrics.vad_thread_cpus.set(i64::from(threads.cpus));
+    Ok(threads)
+}
+
 /// Binds both listeners and runs the registrations.
 ///
 /// # Errors
@@ -158,6 +173,7 @@ pub async fn bind(
         transfer: TransferMeter::new(Arc::clone(&metrics)),
         secret: &secret,
         cpu_pool: &cpu_pool,
+        vad_threads: &vad_threads(&settings, &metrics)?,
     };
     register(&ctx, &mut components).map_err(ServeError::Register)?;
     crate::jobs::install(&ctx, &mut components).map_err(ServeError::Register)?;

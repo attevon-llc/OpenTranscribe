@@ -2,29 +2,18 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import time
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
-_GUARD = _REPO / "scripts" / "guards" / "check_sql_layer.py"
+from tests.unit._guard_harness import REPO
+from tests.unit._guard_harness import load_guard
+from tests.unit._guard_harness import make_tree
+from tests.unit._guard_harness import record_baseline
+from tests.unit._guard_harness import run_guard
 
-
-def _load() -> ModuleType:
-    sys.path.insert(0, str(_GUARD.parent))
-    spec = importlib.util.spec_from_file_location("check_sql_layer_under_test", _GUARD)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-guard = _load()
+guard = load_guard("check_sql_layer")
 
 TEXT = "from sqlalchemy import text\n\n\ndef f(db):\n    return text('select 1')\n"
 OFFSET_CALL = "from sqlalchemy import select\n\n\ndef f(n):\n    return select(1).offset(n)\n"
@@ -33,24 +22,6 @@ OFFSET_CALL = "from sqlalchemy import select\n\n\ndef f(n):\n    return select(1
 def _count(source: str, rel: str) -> dict[str, int]:
     counts: dict[str, int] = guard.count_rules(source, rel)
     return counts
-
-
-def _tree(tmp_path: Path, files: dict[str, str]) -> Path:
-    for rel, text in files.items():
-        path = tmp_path / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    return tmp_path
-
-
-def _run(root: Path, baseline: Path, *extra: str) -> int:
-    code: int = guard.main(["--root", str(root), "--baseline", str(baseline), *extra])
-    return code
-
-
-def _record(root: Path, baseline: Path) -> None:
-    reason = "pre-existing SQL outside the repository layer, planted by the test"
-    assert _run(root, baseline, "--write-baseline", "--reason", reason) == 0
 
 
 @pytest.mark.unit
@@ -153,49 +124,53 @@ def test_driver_connection_attribute_counts() -> None:
 
 @pytest.mark.unit
 def test_clean_tree_passes_with_an_empty_baseline(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/ok.py": "x = 1\n"})
-    assert _run(root, tmp_path / "b.txt") == 0
+    root = make_tree(tmp_path, {"backend/app/services/ok.py": "x = 1\n"})
+    assert run_guard(guard, root, tmp_path / "b.txt") == 0
 
 
 @pytest.mark.unit
 def test_a_new_site_fails_and_the_key_is_path_and_rule(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/x.py": TEXT})
+    root = make_tree(tmp_path, {"backend/app/services/x.py": TEXT})
     assert guard.scan(root) == {"backend/app/services/x.py (text)": 1}
-    assert _run(root, tmp_path / "b.txt") == 1
+    assert run_guard(guard, root, tmp_path / "b.txt") == 1
 
 
 @pytest.mark.unit
 def test_shrink_fails_until_tightened_and_growth_fails(tmp_path: Path) -> None:
     two = TEXT + "\n\ndef g(db):\n    return text('select 2')\n"
-    root = _tree(tmp_path, {"backend/app/services/x.py": two})
+    root = make_tree(tmp_path, {"backend/app/services/x.py": two})
     baseline = tmp_path / "b.txt"
-    _record(root, baseline)
-    assert _run(root, baseline) == 0
+    record_baseline(
+        guard, root, baseline, "pre-existing SQL outside the repository layer, planted by the test"
+    )
+    assert run_guard(guard, root, baseline) == 0
 
     (root / "backend/app/services/x.py").write_text(TEXT, encoding="utf-8")
-    assert _run(root, baseline) == 1  # loosened baseline
-    assert _run(root, baseline, "--tighten") == 0
+    assert run_guard(guard, root, baseline) == 1  # loosened baseline
+    assert run_guard(guard, root, baseline, "--tighten") == 0
     assert baseline.read_text(encoding="utf-8").split("\t")[1] == "1"
 
     (root / "backend/app/services/x.py").write_text(two, encoding="utf-8")
-    assert _run(root, baseline) == 1  # grew past the baseline
+    assert run_guard(guard, root, baseline) == 1  # grew past the baseline
 
 
 @pytest.mark.unit
 def test_stale_entry_fails_and_tighten_removes_it(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/x.py": TEXT})
+    root = make_tree(tmp_path, {"backend/app/services/x.py": TEXT})
     baseline = tmp_path / "b.txt"
-    _record(root, baseline)
+    record_baseline(
+        guard, root, baseline, "pre-existing SQL outside the repository layer, planted by the test"
+    )
     (root / "backend/app/services/x.py").write_text("x = 1\n", encoding="utf-8")
-    assert _run(root, baseline) == 1
-    assert _run(root, baseline, "--tighten") == 0
+    assert run_guard(guard, root, baseline) == 1
+    assert run_guard(guard, root, baseline, "--tighten") == 0
     assert baseline.read_text(encoding="utf-8") == ""
 
 
 @pytest.mark.unit
 def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/broken.py": "def (:\n"})
-    assert _run(root, tmp_path / "b.txt") == 2
+    root = make_tree(tmp_path, {"backend/app/services/broken.py": "def (:\n"})
+    assert run_guard(guard, root, tmp_path / "b.txt") == 2
 
 
 # One module per site kind the six rules look for; each must pass the text prefilter.
@@ -243,11 +218,11 @@ def test_prefilter_drops_a_module_without_any_database_word() -> None:
 
 @pytest.mark.unit
 def test_prefilter_never_hides_a_site_of_the_real_tree() -> None:
-    paths = sorted((_REPO / "backend" / "app").rglob("*.py"))
+    paths = sorted((REPO / "backend" / "app").rglob("*.py"))
     hidden = []
     for path in paths:
         source = path.read_text(encoding="utf-8")
-        rel = path.relative_to(_REPO).as_posix()
+        rel = path.relative_to(REPO).as_posix()
         if not guard.may_hold_site(source) and _count(source, rel):
             hidden.append(rel)
     assert len(paths) > 100
@@ -257,7 +232,7 @@ def test_prefilter_never_hides_a_site_of_the_real_tree() -> None:
 @pytest.mark.unit
 def test_real_repo_matches_committed_baseline() -> None:
     start = time.process_time()
-    assert guard.main(["--root", str(_REPO)]) == 0
+    assert guard.main(["--root", str(REPO)]) == 0
     # Measured 2026-12-12 on a loaded host (load 40-90): 8.4-9.5 s CPU, was 15.8-16.3 s before the
     # prefilter and the single-pass walk. The budget sits between the two so a regression to a
     # full parse fails it.

@@ -2,28 +2,17 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
-_GUARD = _REPO / "scripts" / "guards" / "check_api_boundary.py"
+from tests.unit._guard_harness import REPO
+from tests.unit._guard_harness import load_guard
+from tests.unit._guard_harness import make_tree
+from tests.unit._guard_harness import record_baseline
+from tests.unit._guard_harness import run_guard
 
-
-def _load() -> ModuleType:
-    sys.path.insert(0, str(_GUARD.parent))
-    spec = importlib.util.spec_from_file_location("check_api_boundary_under_test", _GUARD)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-guard = _load()
+guard = load_guard("check_api_boundary")
 
 PROBE = (
     "from fastapi import HTTPException\n\n\ndef f():\n    raise HTTPException(status_code=400)\n"
@@ -31,38 +20,21 @@ PROBE = (
 ORM = "def f(db):\n    return db.query(1).all()\n"
 
 
-def _tree(tmp_path: Path, files: dict[str, str]) -> Path:
-    for rel, text in files.items():
-        path = tmp_path / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    return tmp_path
-
-
-def _run(root: Path, baseline: Path, *extra: str) -> int:
-    code: int = guard.main(["--root", str(root), "--baseline", str(baseline), *extra])
-    return code
-
-
-def _record(root: Path, baseline: Path) -> None:
-    assert _run(root, baseline, "--write-baseline", "--reason", "layering: removal planned") == 0
-
-
 @pytest.mark.unit
 def test_clean_tree_passes_with_empty_baseline(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/ok.py": "x = 1\n"})
-    assert _run(root, tmp_path / "b.txt") == 0
+    root = make_tree(tmp_path, {"backend/app/services/ok.py": "x = 1\n"})
+    assert run_guard(guard, root, tmp_path / "b.txt") == 0
 
 
 @pytest.mark.unit
 def test_planted_import_and_raise_outside_api_fail(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/_probe.py": PROBE})
+    root = make_tree(tmp_path, {"backend/app/services/_probe.py": PROBE})
     counts = guard.scan(root)
     assert counts == {
         "fastapi_import::backend/app/services/_probe.py": 1,
         "http_exception_raise::backend/app/services/_probe.py": 1,
     }
-    assert _run(root, tmp_path / "b.txt") == 1
+    assert run_guard(guard, root, tmp_path / "b.txt") == 1
 
 
 @pytest.mark.unit
@@ -75,13 +47,13 @@ def test_lazy_import_and_bare_raise_are_counted(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_orm_call_is_left_to_the_sql_layer_guard(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/api/endpoints/x.py": ORM})
+    root = make_tree(tmp_path, {"backend/app/api/endpoints/x.py": ORM})
     assert guard.scan(root) == {}
 
 
 @pytest.mark.unit
 def test_http_layer_is_not_counted(tmp_path: Path) -> None:
-    root = _tree(
+    root = make_tree(
         tmp_path,
         {
             "backend/app/api/endpoints/x.py": PROBE,
@@ -95,39 +67,41 @@ def test_http_layer_is_not_counted(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_growth_fails_and_shrink_is_loosened_until_tightened(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/a.py": PROBE + "\n" + PROBE.replace("f(", "g(")})
+    root = make_tree(
+        tmp_path, {"backend/app/services/a.py": PROBE + "\n" + PROBE.replace("f(", "g(")}
+    )
     baseline = tmp_path / "b.txt"
-    _record(root, baseline)
-    assert _run(root, baseline) == 0
+    record_baseline(guard, root, baseline, "layering: removal planned")
+    assert run_guard(guard, root, baseline) == 0
 
     (root / "backend/app/services/a.py").write_text(PROBE, encoding="utf-8")
-    assert _run(root, baseline) == 1  # loosened baseline
-    assert _run(root, baseline, "--tighten") == 0
+    assert run_guard(guard, root, baseline) == 1  # loosened baseline
+    assert run_guard(guard, root, baseline, "--tighten") == 0
     assert baseline.read_text(encoding="utf-8").split("\t")[1] == "1"
 
     (root / "backend/app/services/a.py").write_text(
         PROBE + PROBE.replace("f(", "g("), encoding="utf-8"
     )
-    assert _run(root, baseline) == 1  # grew past baseline
+    assert run_guard(guard, root, baseline) == 1  # grew past baseline
 
 
 @pytest.mark.unit
 def test_stale_entry_fails_and_tighten_removes_it(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/_probe.py": PROBE})
+    root = make_tree(tmp_path, {"backend/app/services/_probe.py": PROBE})
     baseline = tmp_path / "b.txt"
-    _record(root, baseline)
+    record_baseline(guard, root, baseline, "layering: removal planned")
     (root / "backend/app/services/_probe.py").write_text("x = 1\n", encoding="utf-8")
-    assert _run(root, baseline) == 1
-    assert _run(root, baseline, "--tighten") == 0
+    assert run_guard(guard, root, baseline) == 1
+    assert run_guard(guard, root, baseline, "--tighten") == 0
     assert baseline.read_text(encoding="utf-8") == ""
 
 
 @pytest.mark.unit
 def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
-    root = _tree(tmp_path, {"backend/app/services/broken.py": "def (:\n"})
-    assert _run(root, tmp_path / "b.txt") == 2
+    root = make_tree(tmp_path, {"backend/app/services/broken.py": "def (:\n"})
+    assert run_guard(guard, root, tmp_path / "b.txt") == 2
 
 
 @pytest.mark.unit
 def test_real_repo_passes_with_committed_baseline() -> None:
-    assert guard.main(["--root", str(_REPO)]) == 0
+    assert guard.main(["--root", str(REPO)]) == 0

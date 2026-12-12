@@ -11,7 +11,7 @@ estimate says which of the four it used, so a total is never read as more certai
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from paper_bench.ladder_systems import LadderLeg
 
@@ -41,14 +41,13 @@ class LegEstimate:
 
 @dataclass(frozen=True, slots=True)
 class LadderEstimate:
-    """The estimate of the runnable legs, and the ids of the legs that cannot run yet."""
+    """The estimate of every leg."""
 
     legs: list[LegEstimate]
-    blocked: list[str] = field(default_factory=list)
 
     @property
     def total_s(self) -> float:
-        """Estimated seconds of every runnable leg run one after the other."""
+        """Estimated seconds of every leg run one after the other."""
         return sum(e.total_s for e in self.legs)
 
 
@@ -85,8 +84,5 @@ def estimate_ladder(
     recorded: Mapping[str, float],
     table: Mapping[str, float],
 ) -> LadderEstimate:
-    """The estimate of every runnable leg; blocked legs are named, not counted."""
-    return LadderEstimate(
-        [estimate_leg(leg, audio_s, recorded, table) for leg in legs if leg.blocked is None],
-        [leg.id for leg in legs if leg.blocked],
-    )
+    """The estimate of every leg."""
+    return LadderEstimate([estimate_leg(leg, audio_s, recorded, table) for leg in legs])

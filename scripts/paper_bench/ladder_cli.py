@@ -1,6 +1,6 @@
 """``paper_benchmark.py ladder plan|run|report`` and the two precision calls the legs make.
 
-``plan`` prints every leg the manifest gives, its state (done, pending, blocked) and the time it
+``plan`` prints every leg the manifest gives, its state (done, pending) and the time it
 should take; ``run`` runs the pending legs one at a time (``--dry-run`` prints every step of every
 leg and runs none); ``report`` writes the rankings and charts from the committed results.
 """
@@ -51,12 +51,6 @@ def _sets(args: argparse.Namespace) -> list[str]:
     return _csv(args.set) or list(ACCURACY_SETS)
 
 
-def _state(leg: ladder_systems.LadderLeg, done: set[str]) -> str:
-    if leg.blocked:
-        return 'blocked'
-    return 'done' if leg.id in done else 'pending'
-
-
 def _cmd_plan(args: argparse.Namespace) -> int:
     try:
         legs = _legs(args)
@@ -74,13 +68,9 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     by_id = {e.leg_id: e for e in estimate.legs}
     print(f'ladder: {len(legs)} legs, {audio_s / 3600:.2f} h of audio per leg ({", ".join(sets)})')
     for leg in legs:
-        state = _state(leg, done)
-        est = by_id.get(leg.id)
-        cost = (
-            f'{est.total_s / 60:6.1f} min  ASR {est.asr_rtfx:5.0f}x ({est.source})'
-            if est
-            else '   -'
-        )
+        state = 'done' if leg.id in done else 'pending'
+        est = by_id[leg.id]
+        cost = f'{est.total_s / 60:6.1f} min  ASR {est.asr_rtfx:5.0f}x ({est.source})'
         print(f'  {state:<8} {leg.id:<48} {cost}')
     for item in unsupported:
         print(f'  not runnable  {item.set_name}: {item.reason}')
@@ -88,8 +78,7 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     hours = sum(e.total_s for e in todo) / 3600
     print(
         f'legs {len(legs)}: runnable {len(estimate.legs)}, done {len(done)}, '
-        f'pending {len(todo)}, blocked {len(estimate.blocked)}, not runnable per job '
-        f'{len(unsupported)}'
+        f'pending {len(todo)}, not runnable per job {len(unsupported)}'
     )
     print(
         f'estimated GPU time of the pending legs: {hours:.1f} h (all runnable legs: '
@@ -110,10 +99,9 @@ def _cmd_run(args: argparse.Namespace, options: Callable[[argparse.Namespace], r
         print(f'ladder run: {exc}', file=sys.stderr)
         return EXIT_USAGE
     sets = _sets(args)
-    runnable = [leg for leg in legs if leg.blocked is None]
-    todo = ladder_run.pending(
-        runnable, args.docs_root, ladder_run.datasets_of(sets), force=args.force
-    )[: args.limit or None]
+    todo = ladder_run.pending(legs, args.docs_root, ladder_run.datasets_of(sets), force=args.force)[
+        : args.limit or None
+    ]
     window = args.window_id or (
         'dry-run' if args.dry_run else datetime.now(UTC).strftime('%Y%m%dT%H%M')
     )

@@ -107,9 +107,9 @@ def test_the_dry_run_of_a_parakeet_leg_has_no_precision_steps(fixture_models):
     assert "--asr-family parakeet --asr-runtime scriptrs" in text
 
 
-def test_a_blocked_leg_is_refused_not_run(fixture_models):
-    leg = _leg(fixture_models, "tiny-fp16-cuda-fast")
-    lines: list[str] = []
-    options = run.Options(dry_run=True, window_id="d")
-    assert ladder_run.run_leg(leg, options, lines.append) == 2
-    assert "operator file" in "\n".join(lines)
+def test_a_fast_diarization_leg_starts_its_stack_with_the_overlay(fixture_models):
+    text = _dry_lines(_leg(fixture_models, "tiny-fp16-cuda-fast"))
+    assert "./opentr.sh start dev --fresh ladder --port-offset 730" in text.replace("'", "")
+    assert "--with-fast-diarization" in text
+    plain = _dry_lines(_leg(fixture_models, "tiny-fp16-cuda"))
+    assert "--with-fast-diarization" not in plain

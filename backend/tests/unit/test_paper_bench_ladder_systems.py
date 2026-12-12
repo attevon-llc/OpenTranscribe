@@ -166,14 +166,15 @@ def test_a_leg_records_what_it_is_in_its_run_file_facts(fixture_models):
     assert leg.spec.run_facts["models"][0]["catalog_id"] == "tiny"
 
 
-def test_only_the_default_diarization_mode_is_runnable_until_the_stack_can_pass_the_other(
+def test_the_fast_diarization_legs_start_the_stack_with_its_overlay_and_the_others_with_none(
     fixture_models,
 ):
     models, _ = fixture_models
     legs = ladder_systems.build_legs(models)
     fast = [leg for leg in legs if leg.diar_mode == "cuda-fast"]
-    assert fast and all(leg.blocked and "operator file" in leg.blocked for leg in fast)
-    assert all(leg.blocked is None for leg in legs if leg.diar_mode == "cuda")
+    assert fast and all(leg.spec.start_flags == ("--with-fast-diarization",) for leg in fast)
+    assert all(leg.spec.start_flags == () for leg in legs if leg.diar_mode == "cuda")
+    assert {leg.spec.worktree for leg in legs} == {"paper-v080"}
 
 
 def test_the_selection_narrows_by_model_precision_and_mode(fixture_models):
@@ -269,11 +270,9 @@ def test_the_cited_anchor_is_used_for_the_default_model_it_was_measured_on():
     )
 
 
-def test_the_total_counts_runnable_legs_only_and_names_the_blocked_ones(fixture_models):
+def test_the_total_is_the_sum_of_every_leg_and_names_none_blocked(fixture_models):
     models, _ = fixture_models
     legs = ladder_systems.build_legs(models)
     plan = ladder_estimate.estimate_ladder(legs, 3600.0, recorded={}, table={})
-    runnable = [leg for leg in legs if leg.blocked is None]
-    assert len(plan.legs) == len(runnable)
+    assert [e.leg_id for e in plan.legs] == [leg.id for leg in legs]
     assert plan.total_s == pytest.approx(sum(e.total_s for e in plan.legs))
-    assert plan.blocked == [leg.id for leg in legs if leg.blocked]

@@ -117,10 +117,7 @@ def setup_steps(leg: LadderLeg, worktree: Path) -> list[Step]:
 
 
 def run_leg(leg: LadderLeg, opts: run.Options, out: Callable[[str], None] = print) -> int:
-    """Run one leg (or print its steps with ``opts.dry_run``); a blocked leg exits 2."""
-    if leg.blocked:
-        out(f'{leg.id}: blocked: {leg.blocked}')
-        return 2
+    """Run one leg, or print its steps with ``opts.dry_run``."""
     accuracy = AccuracyLeg(leg.id, opts.sets or ACCURACY_SETS)
     return run.run_accuracy(
         leg.id,

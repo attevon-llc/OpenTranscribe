@@ -21,11 +21,11 @@ pytestmark = pytest.mark.unit
 def test_the_plan_counts_every_leg_names_the_blocked_and_totals_the_gpu_hours(capsys, tmp_path):
     assert cli.main(["ladder", "plan", "--docs-root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "legs 78: runnable 39, done 0, pending 39, blocked 39, not runnable per job 2" in out
+    assert "legs 78: runnable 78, done 0, pending 78, not runnable per job 2" in out
     assert "estimated GPU time of the pending legs:" in out
     assert "L-whisper-large-v3-turbo-fp16-cuda" in out and "224x (anchor)" in out
     assert "nemotron-3_5-asr-streaming-0_6b" in out
-    assert "blocked  L-whisper-tiny-fp16-cuda-fast" in out
+    assert "pending  L-whisper-tiny-fp16-cuda-fast" in out
 
 
 def test_the_plan_narrows_by_model_and_precision_and_refuses_an_unknown_model(capsys, tmp_path):
@@ -40,7 +40,7 @@ def test_the_plan_narrows_by_model_and_precision_and_refuses_an_unknown_model(ca
         "int8",
     ]
     assert cli.main(args) == 0
-    assert "legs 2: runnable 1" in capsys.readouterr().out
+    assert "legs 2: runnable 2" in capsys.readouterr().out
     assert cli.main(["ladder", "plan", "--models", "no-such-model"]) == 2
     assert "no-such-model" in capsys.readouterr().err
 
@@ -107,7 +107,10 @@ def test_a_leg_already_scored_is_not_run_again(capsys, tmp_path):
         "paper/v080-sut-x",
     ]
     assert cli.main(args) == 0
-    assert "ladder run: 0 of 2 legs to run" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "ladder run: 1 of 2 legs to run" in out
+    assert "== leg 1/1: L-whisper-tiny-fp16-cuda-fast" in out
+    assert "== leg 1/1: L-whisper-tiny-fp16-cuda\n" not in out
 
 
 def test_the_report_of_an_empty_results_directory_is_refused(capsys, tmp_path):

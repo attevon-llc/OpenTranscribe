@@ -17,18 +17,13 @@ from paper_bench.ladder_models import LadderError, LadderModel
 from paper_bench.systems import SystemSpec
 
 DIAR_MODES = ('cuda', 'cuda-fast')
-DEFAULT_DIAR_MODE = DIAR_MODES[0]
 #: One fresh stack serves every leg in turn (the ladder never runs two stacks at once).
 FRESH_NAME = 'ladder'
 PORT_OFFSET = 730
 WORKTREE = 'paper-v080'
-#: ``models.speakrs-community1.mode`` is a model table, which the engine's environment layer
-#: rejects (``ot-engine-config`` ``env.rs``), so only an operator file sets it, and no stack
-#: overlay mounts one per run.
-FAST_MODE_BLOCKED = (
-    'diarization mode cuda-fast is set only in the engine operator file '
-    '([models.speakrs-community1] mode = "cuda-fast"); no stack overlay passes one per run yet'
-)
+#: ``opentr.sh start`` flag that runs speakrs in cuda-fast mode (an operator file, because the engine
+#: refuses a model table from the environment); the default mode needs no flag.
+DIAR_MODE_FLAGS = {'cuda': (), 'cuda-fast': ('--with-fast-diarization',)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,8 +35,6 @@ class LadderLeg:
     precision: str
     diar_mode: str
     spec: SystemSpec
-    #: Why the leg cannot run yet, else ``None``.
-    blocked: str | None = None
 
     @property
     def sets_precision(self) -> bool:
@@ -62,6 +55,7 @@ def _spec(model: LadderModel, precision: str, diar_mode: str) -> SystemSpec:
         WORKTREE,
         FRESH_NAME,
         PORT_OFFSET,
+        start_flags=DIAR_MODE_FLAGS[diar_mode],
         bench_flags=(
             '--asr-family',
             model.family,
@@ -96,7 +90,6 @@ def build_legs(
             precision,
             mode,
             _spec(model, precision, mode),
-            None if mode == DEFAULT_DIAR_MODE else FAST_MODE_BLOCKED,
         )
         for model in models
         for precision in model.precisions

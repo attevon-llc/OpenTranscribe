@@ -33,6 +33,13 @@ logger = logging.getLogger(__name__)
 #: Tables the app role may read but never write.
 _READ_ONLY_TABLES = ("alembic_version",)
 
+#: ``(name, value)`` session settings the request path's role is meant to run with. A role's
+#: ``ALTER ROLE ... SET`` applies at login, not on ``SET ROLE``
+#: (https://www.postgresql.org/docs/17/sql-alterrole.html), so the plan tests
+#: (``tests/app_plan.py``) apply these with ``set_config`` to explain a statement the way a
+#: request runs it. Empty: no setting is pinned yet.
+APP_ROLE_SETTINGS: tuple[tuple[str, str], ...] = ()
+
 
 def _quote(conn: Connection, name: str) -> str:
     return conn.dialect.identifier_preparer.quote(name)

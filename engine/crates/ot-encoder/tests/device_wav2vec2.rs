@@ -11,6 +11,10 @@
 //!     cargo test --locked -p ot-encoder --features kernels --test device_wav2vec2 -- --ignored --nocapture
 //! ```
 //!
+//! Batching has its own byte-for-byte tests, one per head ([`a_batched_gender_clip_has_the_bytes_of_the_clip_alone`],
+//! [`a_batched_ctc_clip_has_the_bytes_of_the_clip_alone`]): the same two environment variables,
+//! the same command, `-- --ignored`.
+//!
 //! The CTC model of the English alignment set (`facebook/wav2vec2-base-960h`, `wav2vec2_refs.py
 //! real-ctc`) has its own test here, set by `OT_ENCODER_W2V_CTC_DIR`: the device's frame logits
 //! against the host reference on the same FP16 weights and against `transformers`.
@@ -22,6 +26,7 @@ use ot_encoder::export::{ExportOptions, export_encoder};
 use ot_encoder::families::wav2vec2::DeviceWav2vec2;
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::reference::wav2vec2::HostWav2vec2;
+use ot_encoder::weights::TensorSource;
 use ot_encoder::{AudioBackend, Output};
 use ot_nn::kernels::NnRuntime;
 use ot_whisper::parity::compare_f32;
@@ -205,5 +210,127 @@ fn device_ctc_model_matches_the_host_reference_and_pytorch() -> TestResult {
         mismatch <= CTC_ARGMAX_MISMATCH,
         "argmax mismatch {mismatch}"
     );
+    Ok(())
+}
+
+/// Crops of `source` (one oracle clip) of the given lengths in samples, each cut at a different
+/// offset so no two share their samples; the cycled source stands in where it is too short.
+fn crops(source: &[f32], lengths: &[usize]) -> Vec<Vec<f32>> {
+    lengths
+        .iter()
+        .enumerate()
+        .map(|(i, &len)| {
+            source
+                .iter()
+                .copied()
+                .cycle()
+                .skip(i * 997)
+                .take(len)
+                .collect()
+        })
+        .collect()
+}
+
+/// Clip lengths that make several passes: three clips of one 3 s bucket (a pass of 2 and a pass
+/// of 1), two of the 8 s bucket (a pass of 2), one of the 1 s bucket and one of the 20 s bucket.
+const BATCH_LENGTHS: [usize; 7] = [40_000, 47_000, 33_000, 100_000, 128_000, 9_000, 310_000];
+
+fn bits(values: &[f32]) -> Vec<u32> {
+    values.iter().map(|v| v.to_bits()).collect()
+}
+
+#[test]
+#[ignore = "needs a GPU, --features kernels and OT_ENCODER_W2V_DIR (wav2vec2_refs.py real)"]
+fn a_batched_gender_clip_has_the_bytes_of_the_clip_alone() -> TestResult {
+    let dir =
+        PathBuf::from(std::env::var_os("OT_ENCODER_W2V_DIR").ok_or("set OT_ENCODER_W2V_DIR")?);
+    let inputs: RealInputs =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
+    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let clips = crops(&oracle.f32("c0.samples")?.1, &BATCH_LENGTHS);
+    let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let options = ExportOptions {
+        dtype: WeightDtype::F16,
+        repository: None,
+        revision: None,
+        license: "Apache-2.0".into(),
+    };
+    let exported = export_encoder(&inputs.snapshot, &options)?;
+    let device = DeviceWav2vec2::new(NnRuntime::open(0, cudakit::Options::default())?, &exported)?;
+    let together = device.run(&AudioBatch::new(&refs))?;
+    let (together_logits, together_scores) = scores(&together)?;
+    for (row, clip) in refs.iter().enumerate() {
+        let alone = device.run(&AudioBatch::new(&[clip]))?;
+        let (logits, probs) = scores(&alone)?;
+        assert_eq!(
+            bits(logits),
+            bits(&together_logits[row * 2..row * 2 + 2]),
+            "clip {row} ({} samples): logits differ in a batch",
+            clip.len()
+        );
+        assert_eq!(
+            bits(probs),
+            bits(&together_scores[row * 2..row * 2 + 2]),
+            "clip {row}: scores differ in a batch"
+        );
+    }
+    // A second batch in another order replays the recorded graphs and still agrees.
+    let order = [6, 5, 4, 3, 2, 1, 0];
+    let shuffled: Vec<&[f32]> = order.iter().map(|&i| refs[i]).collect();
+    let again = device.run(&AudioBatch::new(&shuffled))?;
+    let (again_logits, _) = scores(&again)?;
+    for (slot, &row) in order.iter().enumerate() {
+        assert_eq!(
+            bits(&again_logits[slot * 2..slot * 2 + 2]),
+            bits(&together_logits[row * 2..row * 2 + 2]),
+            "clip {row}: logits differ after reordering"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs a GPU, --features kernels and OT_ENCODER_W2V_CTC_DIR (wav2vec2_refs.py real-ctc)"]
+fn a_batched_ctc_clip_has_the_bytes_of_the_clip_alone() -> TestResult {
+    let dir = PathBuf::from(
+        std::env::var_os("OT_ENCODER_W2V_CTC_DIR").ok_or("set OT_ENCODER_W2V_CTC_DIR")?,
+    );
+    let inputs: RealInputs =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("inputs.json"))?)?;
+    let oracle = MappedSafetensors::open(&dir.join("activations.safetensors"))?;
+    let clips = crops(&oracle.f32("c0.samples")?.1, &BATCH_LENGTHS);
+    let refs: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let options = ExportOptions {
+        dtype: WeightDtype::F16,
+        repository: Some("facebook/wav2vec2-base-960h".into()),
+        revision: Some("22aad52d435eb6dbaf354bdad9b0da84ce7d6156".into()),
+        license: "Apache-2.0".into(),
+    };
+    let exported = export_encoder(&inputs.snapshot, &options)?;
+    let audio = exported
+        .manifest()
+        .audio
+        .clone()
+        .ok_or("the CTC model has no front end")?;
+    let device = DeviceWav2vec2::new(NnRuntime::open(0, cudakit::Options::default())?, &exported)?;
+    let Output::Frames { vocab, logits } = device.run(&AudioBatch::new(&refs))? else {
+        return Err("a CTC model must return frame logits".into());
+    };
+    let mut start = 0;
+    for (row, clip) in refs.iter().enumerate() {
+        let frames = audio.frames(clip.len());
+        let Output::Frames { logits: alone, .. } = device.run(&AudioBatch::new(&[clip]))? else {
+            return Err("a CTC model must return frame logits".into());
+        };
+        assert_eq!(alone.len(), frames * vocab, "clip {row}: frame count");
+        assert_eq!(
+            bits(&alone),
+            bits(&logits[start..start + frames * vocab]),
+            "clip {row} ({} samples): frame logits differ in a batch",
+            clip.len()
+        );
+        start += frames * vocab;
+    }
+    assert_eq!(start, logits.len());
     Ok(())
 }

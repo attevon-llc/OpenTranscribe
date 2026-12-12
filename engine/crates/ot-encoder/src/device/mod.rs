@@ -28,7 +28,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use cudakit::cudarc::driver::{CudaView, CudaViewMut};
-use cudakit::{Gpu, Library, MatmulPlan, Options, Scale};
+use cudakit::{Gpu, Library, Matmul, MatmulPlan, Options, Scale};
 use ot_nn::kernels::NnRuntime;
 use ot_nn::kernels::attn::LenFlashAttention;
 use ot_nn::kernels::deberta::DebertaUnfused;
@@ -36,6 +36,7 @@ use ot_nn::kernels::embed::EmbedNorm;
 use ot_nn::kernels::fp32::Fp32Glue;
 use ot_nn::kernels::head::HeadKernels;
 use ot_nn::kernels::pool::PoolKernels;
+use ot_whisper::cuda::gemm::with_bias;
 use ot_whisper::cuda::tune::TunedPlans;
 use ot_whisper::kernels::enc::{EncoderGlue, Gelu};
 use ot_whisper::tune::{TuneKey, TuneTable};
@@ -66,27 +67,41 @@ pub(crate) type F16Operands<'v, 'a> = (
     Option<&'v CudaView<'a, u16>>,
 );
 
-/// `y = round(x · wᵀ + b)` in FP16 under `plan`: the bias written into `y` first and the product
-/// accumulated onto it with β = 1 (PyTorch's `addmm` rounding, as `ot_whisper::cuda::gemm`), or
-/// the product alone when there is no bias. `outputs` is `y`'s row width. The one copy of this
-/// rule for every encoder device path (the BERT-family programs' `Op::Linear`, wav2vec2).
+/// `y = round(x · wᵀ + b)` in FP16: `spec` (rows, widths, FP16 operands and output, and the
+/// activation epilogue when the layer has one) with the bias in the cuBLASLt epilogue
+/// ([`with_bias`]), or the product alone when there is no bias. `plan_for` resolves the plan of
+/// a spec (the device's [`TunedPlans`], or a [`MatmulCache`]). The one copy of this rule for
+/// every encoder device path (the BERT-family programs' `Op::Linear`, wav2vec2).
+///
+/// The bias add and the one FP16 rounding are those of the `addmm` form this replaced (the FP16
+/// bias written into `y`, then β = 1); `ot_whisper::cuda::gemm` has the numerics note.
 ///
 /// # Errors
 ///
-/// [`EncoderError::Device`] when the fill or the product fails.
-pub(crate) fn addmm_f16(
-    (gpu, glue): (&Gpu, &EncoderGlue),
-    plan: &MatmulPlan,
+/// [`EncoderError::Device`] when the plan or the product fails, [`EncoderError::Shape`] for an
+/// epilogue with no bias form.
+pub(crate) fn addmm_f16<P>(
+    gpu: &Gpu,
+    plan_for: P,
+    spec: Matmul,
     (x, w, bias): F16Operands<'_, '_>,
     y: &mut CudaViewMut<'_, u16>,
-    outputs: usize,
-) -> Result<(), EncoderError> {
+) -> Result<(), EncoderError>
+where
+    P: FnOnce(&Gpu, Matmul) -> Result<Arc<MatmulPlan>, cudakit::Error>,
+{
     match bias {
         Some(bias) => {
-            glue.fill_bias(gpu.stream(), y, bias, outputs)?;
-            gpu.matmul(plan, Scale::ACCUMULATE, x, w, y)?;
+            let epilogue = with_bias(spec.epilogue).ok_or_else(|| {
+                EncoderError::Shape(format!("no bias form of the {:?} epilogue", spec.epilogue))
+            })?;
+            let plan = plan_for(gpu, spec.with_epilogue(epilogue))?;
+            gpu.matmul_bias(&plan, Scale::OVERWRITE, x, w, bias, y)?;
         }
-        None => gpu.matmul(plan, Scale::OVERWRITE, x, w, y)?,
+        None => {
+            let plan = plan_for(gpu, spec)?;
+            gpu.matmul(&plan, Scale::OVERWRITE, x, w, y)?;
+        }
     }
     Ok(())
 }

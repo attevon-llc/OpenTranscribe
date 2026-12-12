@@ -300,8 +300,8 @@ impl DeviceWav2vec2 {
             .ok_or_else(|| EncoderError::Shape(format!("no tensor `{name}`")))
     }
 
-    /// `y = round(x · wᵀ + b)` over `rows` rows, FP16, the bias written first and accumulated
-    /// onto with β = 1 (PyTorch's `addmm`, as `ot_whisper::cuda::gemm`).
+    /// `y = round(x · wᵀ + b)` over `rows` rows, FP16, the bias in the cuBLASLt epilogue (as
+    /// `ot_whisper::cuda::gemm`).
     fn linear(
         &self,
         rows: usize,
@@ -314,8 +314,13 @@ impl DeviceWav2vec2 {
             ot_whisper::cuda::gemm::shape(rows, x.len(), w.len(), y.len()).map_err(device)?;
         let spec =
             Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(MatmulOutput::F16);
-        let plan = self.plans.plan(gpu, spec).map_err(device)?;
-        addmm_f16((gpu, &self.kernels.glue), &plan, (x, w, b), y, outputs)
+        addmm_f16(
+            gpu,
+            |gpu, spec| self.plans.plan(gpu, spec),
+            spec,
+            (x, w, b),
+            y,
+        )
     }
 
     fn pair(

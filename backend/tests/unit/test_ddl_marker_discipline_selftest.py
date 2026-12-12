@@ -497,3 +497,40 @@ def test_a_marker_with_no_ddl_anywhere_is_still_over_marked() -> None:
             ddl_session.execute(text("SELECT 1"))
     """)
     assert found.over_marked == ["planted.py::test_read"] and found.marked_in_clone == []
+
+
+# --- DDL in a seeded copy (``seed_session``) ---------------------------------------------------
+
+
+_SEED_DDL = """
+    import pytest
+
+    @pytest.mark.ddl_exclusive
+    def test_plan_with_a_dropped_index(seed_session, seed_handle):
+        conn = seed_session.connection()
+        conn.execute(text("DROP INDEX ix_speaker_machine_identity_media_file"))
+"""
+
+
+def test_the_marker_on_seeded_copy_ddl_is_flagged() -> None:
+    """MUST FIRE. ``seed_session`` is the module's own copy of its seed, like ``ddl_session``."""
+    found = _findings(_SEED_DDL)
+    assert found.marked_in_clone == ["planted.py::test_plan_with_a_dropped_index"]
+    assert found.over_marked == [] and found.unmarked == [] and found.unprotected == []
+
+
+def test_seeded_copy_ddl_without_the_marker_is_clean() -> None:
+    """MUST STAY CLEAN. DDL on the seeded copy is neither unmarked nor unprotected."""
+    assert _findings(_SEED_DDL.replace("    @pytest.mark.ddl_exclusive\n", "")) == (
+        discipline.Findings([], [], [], [])
+    )
+
+
+def test_ddl_on_db_session_beside_a_seeded_copy_still_needs_the_marker() -> None:
+    """MUST FIRE. Holding a seeded copy does not move DDL sent on the shared connection."""
+    found = _findings("""
+        def test_mixed(seed_session, db_session):
+            seed_session.execute(text("SELECT 1"))
+            db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+    """)
+    assert found.unmarked == ["planted.py::test_mixed"]

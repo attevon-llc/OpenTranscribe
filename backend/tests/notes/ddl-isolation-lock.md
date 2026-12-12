@@ -8,8 +8,11 @@ A test whose DDL and assertions use only the connection it is handed takes `ddl_
 `ddl_engine`; `ddl_normal_user` / `ddl_admin_user` are the user fixtures there) and carries **no**
 `ddl_exclusive`. `fixtures/db_template.py` gives each module, per xdist worker, its own database:
 
-- **Template** `ot_tpl_<key16>`, keyed on `alembic/versions/**`, `alembic/env.py`, `app/db/*.py`,
-  `app/startup/migrate.py`, the fixture file, the server version and the extension versions. Built
+- **Template** `ot_tpl_<key16>`, keyed on `alembic/versions/**`, `alembic/env.py`, `app/db/**/*.py` (the `schema_detect/`
+  subpackage included), `app/startup/migrate.py`, the fixture file, every `app` module outside
+  `app/db` that a revision imports (one level deep: import a constant from where it is defined),
+  the server version and the extension versions. A catalog fingerprint was weighed and not used:
+  it can only be read after a build, and the key must decide before one. Built
   once per key by `python -m app.startup.migrate --no-seed` (so it has the post-upgrade concurrent
   indexes and the role reconcile that bare `alembic upgrade head` skips), under a session advisory
   lock in the `postgres` database, then frozen `IS_TEMPLATE true ALLOW_CONNECTIONS false`. Templates
@@ -25,7 +28,9 @@ A test whose DDL and assertions use only the connection it is handed takes `ddl_
   (true for the dev, `--fresh`, throwaway and CI servers); otherwise `ddl_template` fails with the
   `ALTER ROLE ... CREATEDB` fix line, never a skip.
 
-`unit/test_ddl_marker_discipline.py` checks a fourth direction: DDL on `ddl_session`/`ddl_engine`
+`unit/test_ddl_marker_discipline.py` sees class-level markers (decorator or `pytestmark`) and
+autouse fixtures, module or class level, that run DDL, as well as the module-level kinds.
+It checks a fourth direction: DDL on `ddl_session`/`ddl_engine`
 with the marker fails (`test_ddl_in_a_clone_does_not_carry_the_marker`). The marker below is for
 what cannot move: a test reaching app code that opens `SessionLocal()`, `session_scope()` or the
 global `engine` on the shared database.
@@ -50,9 +55,11 @@ directions by AST: DDL without the marker fails, and the marker without DDL fail
 discriminates *executed* DDL from DDL merely mentioned in a string, because three suites
 assert on a migration's own source text and one passes `"'; DROP TABLE media_file; --"` as an
 injection payload. `CREATE TEMP TABLE` is exempt (session-private `pg_temp_*` schema).
-A test that opens its **own** connection cannot be reached by the marker — it must call
-`tests/db_locks.py`'s `acquire_ddl_lock_exclusive[_raw]()` itself, as
-`unit/test_uuid7_migration_guard.py` does for the raw v368 guard block.
+A test that opens its **own** connection cannot be reached by the marker: DDL on a private
+database it created (`scratch_connection`, a module's `_scratch_database()`, or a helper wrapping
+one) takes no lock at all and the guard recognises it, and any other own-connection DDL must call
+`tests/db_locks.py`'s `acquire_ddl_lock_exclusive()` itself. `unit/test_uuid7_migration_guard.py`
+runs its raw v368 block on `ddl_engine`.
 **App-opened connections are covered too.** `pytest_configure` installs
 `db_locks.install_connection_lock_hook()`: class-level SQLAlchemy `ConnectionEvents` on
 `Engine`, so every connection the process opens (`SessionLocal()`, Core connections, the
@@ -78,3 +85,13 @@ queueing, not execution. **A two-pass split (running `ddl_exclusive` tests in a 
 pytest process) was measured and rejected**: the second process re-pays interpreter startup,
 import, and collection, costing +20.3 s to +48.6 s to remove a barrier worth at most 12.9 s —
 a net loss. Don't re-propose it without new evidence the collection cost can be shared.
+
+## What still carries the marker (DB-T2)
+
+One test: `unit/test_app_connection_ddl_lock.py::test_app_code_in_a_ddl_exclusive_test_does_not_wait_on_its_own_lock`.
+It tests the lock itself: it takes the EXCLUSIVE lock on `db_session`, then opens `SessionLocal()`
+(the global engine, on the shared database) and asserts that session does not wait on it. A clone
+cannot stand in, because the lock and the app engine are the shared database's. Everything else
+moved to `ddl_session`/`ddl_engine` (module clone) or to a private scratch database that takes no
+lock. The one explicit `acquire_ddl_lock_exclusive` left is `integration/test_schema_catalog_postgres.py`,
+whose `conn` is in a throwaway server's own database (the integration phase has no xdist drain).

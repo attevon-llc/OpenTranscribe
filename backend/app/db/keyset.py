@@ -63,6 +63,7 @@ from sqlalchemy import bindparam
 from sqlalchemy import false
 from sqlalchemy import or_
 from sqlalchemy import tuple_
+from sqlalchemy.orm import QueryableAttribute
 
 Direction = Literal["asc", "desc"]
 NullsPosition = Literal["first", "last"]
@@ -150,7 +151,7 @@ class Keyset:
     Args:
         columns: The sort keys in order, the last one unique. Each needs a ``key`` (a mapped
             attribute, a ``Column`` or a labelled expression) because a row's values are read
-            back by that name.
+            back by that name; a mapped attribute is stored as its column expression.
         directions: ``"asc"`` or ``"desc"`` per key (default all ascending).
         nulls: per key ``None`` for a NOT NULL key, or ``"first"``/``"last"`` for a nullable one
             (default all ``None``).
@@ -163,7 +164,7 @@ class Keyset:
 
     def __init__(
         self,
-        columns: Sequence[ColumnElement[Any]],
+        columns: Sequence[ColumnElement[Any] | QueryableAttribute[Any]],
         directions: Sequence[Direction] | None = None,
         nulls: Sequence[NullsPosition | None] | None = None,
     ) -> None:
@@ -177,10 +178,15 @@ class Keyset:
             raise ValueError("a direction is 'asc' or 'desc'")
         if any(n not in (None, "first", "last") for n in null_positions):
             raise ValueError("nulls is None, 'first' or 'last'")
+        # The name is the mapped attribute's (what a loaded entity carries), read before a
+        # mapped attribute is reduced to the column expression it stands for.
         names = tuple(getattr(column, "key", None) for column in columns)
         if not all(isinstance(n, str) and n.isidentifier() for n in names):
             raise ValueError("every key column needs a name (label expressions)")
-        object.__setattr__(self, "columns", tuple(columns))
+        expressions = tuple(
+            c.expression if isinstance(c, QueryableAttribute) else c for c in columns
+        )
+        object.__setattr__(self, "columns", expressions)
         object.__setattr__(self, "directions", dirs)
         object.__setattr__(self, "nulls", null_positions)
         object.__setattr__(self, "names", names)

@@ -274,3 +274,13 @@ def test_split_page_reads_expression_keys_through_the_values_callable():
     rows = [type("R", (), {"b": i, "score": 10 - i})() for i in range(1, 4)]
     _, cursor = ks.split_page(rows, 2, keyset, values=lambda r: (r.score, r.b))
     assert cursor is not None and ks.decode_cursor(cursor) == (8, 2)
+
+
+def test_a_mapped_attribute_keeps_its_name_and_compiles_to_its_column():
+    from app.models.media import MediaFile
+
+    keyset = Keyset([MediaFile.deleted_at, MediaFile.id], ["desc", "desc"])
+    assert keyset.names == ("deleted_at", "id")
+    stmt = ks.after(select(MediaFile.id), keyset, (datetime(2026, 1, 1, tzinfo=UTC), 7))
+    where = str(stmt.compile(dialect=postgresql.dialect())).split("WHERE ", 1)[1]
+    assert where == "(media_file.deleted_at, media_file.id) < (%(ks_deleted_at_1)s, %(ks_id_1)s)"

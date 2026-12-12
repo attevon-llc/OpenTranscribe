@@ -7,53 +7,21 @@ takes no lock, since its DDL runs only on the scratch database's own connections
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
-from pathlib import Path
-from types import ModuleType
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy import inspect
 from sqlalchemy import text
-from sqlalchemy.engine import Engine
-from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
-from app.core.config import settings
+from tests.unit._migration_scratch import load_revision
+from tests.unit._migration_scratch import revision_path
+from tests.unit._migration_scratch import scratch_database
 
 REVISION = "v461_add_privacy_purge_pending"
 TABLE = "privacy_purge_pending"
-_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-@contextmanager
-def _scratch_database() -> Iterator[Engine]:
-    """An empty database of our own on the test server."""
-    name = f"ot_v461_{uuid.uuid4().hex[:10]}_test"
-    url = make_url(settings.DATABASE_URL)
-    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    scratch = create_engine(url.set(database=name))
-    with admin.connect() as conn:
-        conn.execute(text(f'CREATE DATABASE "{name}"'))
-    try:
-        yield scratch
-    finally:
-        scratch.dispose()
-        with admin.connect() as conn:
-            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-        admin.dispose()
+_PATH = revision_path(REVISION)
 
 
 def _insert(conn, *, task_id: str | None = None, scope: str = "{}", ids: str = "[]") -> None:
@@ -133,8 +101,8 @@ def test_one_row_per_purge(db_session):
 
 
 def test_the_upgrade_is_idempotent_and_the_downgrade_removes_the_table():
-    module = _revision_module()
-    with _scratch_database() as scratch:
+    module = load_revision(REVISION)
+    with scratch_database("v461") as scratch:
         with scratch.begin() as conn:
             conn.execute(text(module.UPGRADE_SQL))
             conn.execute(text(module.UPGRADE_SQL))

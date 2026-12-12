@@ -2,6 +2,36 @@
 
 Moved intact from `backend/tests/CLAUDE.md`.
 
+## DDL tests run in a clone; the lock remains for the rest
+
+A test whose DDL and assertions use only the connection it is handed takes `ddl_session` (or
+`ddl_engine`; `ddl_normal_user` / `ddl_admin_user` are the user fixtures there) and carries **no**
+`ddl_exclusive`. `fixtures/db_template.py` gives each module, per xdist worker, its own database:
+
+- **Template** `ot_tpl_<key16>`, keyed on `alembic/versions/**`, `alembic/env.py`, `app/db/*.py`,
+  `app/startup/migrate.py`, the fixture file, the server version and the extension versions. Built
+  once per key by `python -m app.startup.migrate --no-seed` (so it has the post-upgrade concurrent
+  indexes and the role reconcile that bare `alembic upgrade head` skips), under a session advisory
+  lock in the `postgres` database, then frozen `IS_TEMPLATE true ALLOW_CONNECTIONS false`. Templates
+  of other keys are dropped after 7 days. A key change costs one rebuild, on the first run after it.
+- **Clone** `ot_t_<worker>_<pid>_<n>_<hex8>`: `CREATE DATABASE ... TEMPLATE ... STRATEGY WAL_LOG`
+  when the module's first clone test starts, dropped `WITH (FORCE)` in a `finally` after its last.
+  Its `COMMENT` records when it was made; `./opentr.sh test-cleanup` sweeps one a killed worker left
+  once it is an hour old and idle (Tier A, `scripts/lib/test_artifact_sweep.py`).
+- **No lock.** An advisory lock is local to its database (PostgreSQL 17, `pg_locks`), and DDL in the
+  clone locks nothing in the shared database, so the clone's engines are exempt from the connection
+  hook below (`db_locks.register_private_engine`).
+- **Needs CREATE DATABASE.** The role in `MIGRATION_DATABASE_URL` must be superuser or `CREATEDB`
+  (true for the dev, `--fresh`, throwaway and CI servers); otherwise `ddl_template` fails with the
+  `ALTER ROLE ... CREATEDB` fix line, never a skip.
+
+`unit/test_ddl_marker_discipline.py` checks a fourth direction: DDL on `ddl_session`/`ddl_engine`
+with the marker fails (`test_ddl_in_a_clone_does_not_carry_the_marker`). The marker below is for
+what cannot move: a test reaching app code that opens `SessionLocal()`, `session_scope()` or the
+global `engine` on the shared database.
+
+## The lock (`ddl_exclusive`)
+
 **DDL tests need more than `xdist_group`, and the marker goes on the TEST, never the module.**
 `DROP TABLE`/`ALTER TABLE ... DROP CONSTRAINT` takes `ACCESS EXCLUSIVE`, and when the dropped
 object is a foreign key Postgres needs that lock on the *referenced* table too (removing the

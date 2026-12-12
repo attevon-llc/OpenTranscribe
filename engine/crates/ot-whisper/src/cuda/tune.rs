@@ -16,9 +16,20 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use cudakit::{Gpu, Matmul, MatmulCache, MatmulPlan, Tuning};
+use cudakit::{Gpu, Matmul, MatmulAlgo, MatmulCache, MatmulPlan, Tuning};
 
+use super::gemm::without_bias;
 use crate::tune::{Origin, TuneError, TuneTable};
+
+/// The tune file's algorithm of `spec`, else that of the product with its bias out of the
+/// epilogue: the algorithm it ran with when its bias was written into the output first, so the
+/// bits stay the ones the file's tuning produced (see `super::gemm`).
+fn stored_algo(table: &TuneTable, spec: &Matmul) -> Option<MatmulAlgo> {
+    table.get(&format!("{spec:?}")).or_else(|| {
+        let before = spec.with_epilogue(without_bias(spec.epilogue)?);
+        table.get(&format!("{before:?}"))
+    })
+}
 
 /// Plans of one model on one GPU, with or without a tune file.
 #[derive(Debug)]
@@ -71,7 +82,7 @@ impl TunedPlans {
             .map(|t| t.lock().unwrap_or_else(PoisonError::into_inner));
         let stored = table
             .as_ref()
-            .and_then(|t| t.get(&format!("{spec:?}")))
+            .and_then(|t| stored_algo(t, &spec))
             .and_then(|algo| gpu.matmul_plan_with(spec, algo).ok());
         let plan = match stored {
             Some(plan) => plan,
@@ -124,5 +135,41 @@ impl TunedPlans {
             Some(t) => t.lock().unwrap_or_else(PoisonError::into_inner).save(),
             None => Ok(false),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cudakit::{Epilogue, Matmul, MatmulAlgo, Operands, Output};
+
+    use super::stored_algo;
+    use crate::tune::{TuneKey, TuneTable};
+
+    fn table(dir: &std::path::Path) -> TuneTable {
+        TuneTable::open(
+            dir,
+            TuneKey {
+                device: "d".to_owned(),
+                cublaslt_version: 1,
+                model: "m".to_owned(),
+            },
+        )
+    }
+
+    #[test]
+    fn a_bias_product_inherits_the_algorithm_it_ran_with_before_the_epilogue() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut table = table(dir.path());
+        let plain = Matmul::linear(40, 768, 768, Operands::F16)
+            .with_output(Output::F16)
+            .with_epilogue(Epilogue::Relu);
+        let with = plain.with_epilogue(Epilogue::ReluBias);
+        table.record(format!("{plain:?}"), MatmulAlgo([2; 8]));
+        assert_eq!(stored_algo(&table, &with), Some(MatmulAlgo([2; 8])));
+        table.record(format!("{with:?}"), MatmulAlgo([7; 8]));
+        assert_eq!(stored_algo(&table, &with), Some(MatmulAlgo([7; 8])));
+        // A product with no bias has nothing to inherit from.
+        let none = Matmul::linear(40, 768, 768, Operands::F16).with_output(Output::F16);
+        assert_eq!(stored_algo(&table, &none), None);
     }
 }

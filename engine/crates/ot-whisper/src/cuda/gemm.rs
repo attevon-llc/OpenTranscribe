@@ -5,18 +5,68 @@
 //! row count. The lane runs every shape eagerly before it captures, so no plan is tuned inside a
 //! capture.
 //!
-//! **Bias.** `wenc_fill_bias` writes the bias into the output and the product
-//! accumulates onto it with β = 1, as PyTorch's `addmm`: the FP32 accumulator gets the FP16 bias
-//! and is rounded once (mimizuku `model.rs:545-625`). cuBLASLt's bias epilogue adds the same FP16
-//! bias to the same accumulator, so the two agree mathematically; until a kernel leg has shown
-//! them bit-equal on the device, the `addmm` form the host reference mirrors is the one used.
+//! **Bias.** The bias is cuBLASLt's `CUBLASLT_EPILOGUE_BIAS` (GPU speed plan W3), not a fill
+//! kernel and a β = 1 accumulate. Docs, cuBLAS 13.x, <https://docs.nvidia.com/cuda/cublas/>:
+//! `cublasLtEpilogue_t` ("Bias vector length must match matrix D rows, and it must be packed
+//! ... added before applying the final postprocessing"), `CUBLASLT_MATMUL_DESC_BIAS_DATA_TYPE`
+//! (unset, the bias has the type of D; cudakit sets it to D's type, FP16 here, which the
+//! `cublasLtMatmul()` table lists for FP32 compute with FP16 A, B and C) and the
+//! `cublasLtMatmul()` note "for best performance when using the bias vector, specify zero beta
+//! and set pointer mode to `CUBLASLT_POINTER_MODE_HOST`", which is what [`Scale::OVERWRITE`] is.
+//!
+//! **Numerics.** The old form wrote the FP16 bias into `y` and accumulated onto it (`addmm`):
+//! `round16(1.0 * acc + 1.0 * c)` in FP32. The epilogue computes `round16(1.0 * acc + bias)`
+//! from the same FP16 bias value in the same FP32 accumulator and rounds once, so the add and
+//! the rounding point are the same. What can differ is the algorithm's own order of the add
+//! (a split-K or stream-K kernel may fold `beta * C` and a bias at different points of its
+//! reduction), which is why [`super::invariant::ProductKey`] carries the epilogue and a
+//! product's pinned algorithm carries over from its entry without one when cuBLASLt accepts it
+//! with the epilogue. Whether the bytes are equal is a device question, answered by
+//! `tests/fusion_gpu.rs` (`bias_epilogue_matches_fill_and_accumulate`).
 
 use cudakit::cudarc::driver::{CudaView, CudaViewMut};
-use cudakit::{Matmul, Operands, Output, Scale};
+use cudakit::{Epilogue, Matmul, Operands, Output, Scale};
 
 use super::DeviceError;
 use super::model::DeviceModel;
 use super::rows::Site;
+
+/// The FP16 product of a linear layer over `rows` rows: FP16 operands and output, with the bias
+/// in the epilogue when the layer has one.
+#[must_use]
+pub fn f16_product(rows: usize, outputs: usize, inputs: usize, bias: bool) -> Matmul {
+    let spec = Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(Output::F16);
+    if bias {
+        spec.with_epilogue(Epilogue::Bias)
+    } else {
+        spec
+    }
+}
+
+/// `epilogue` with the bias added to it: the epilogue of an FP16 linear layer that has a bias
+/// and, for the encoders' ReLU layers, the activation after it. `None` for an epilogue the
+/// engine has no bias form for.
+#[must_use]
+pub fn with_bias(epilogue: Epilogue) -> Option<Epilogue> {
+    match epilogue {
+        Epilogue::None | Epilogue::Bias => Some(Epilogue::Bias),
+        Epilogue::Relu | Epilogue::ReluBias => Some(Epilogue::ReluBias),
+        Epilogue::Gelu | Epilogue::GeluBias => Some(Epilogue::GeluBias),
+        _ => None,
+    }
+}
+
+/// `epilogue` without its bias, the epilogue a product had when its bias was written into `y`
+/// beforehand; `None` when `epilogue` adds no bias.
+#[must_use]
+pub fn without_bias(epilogue: Epilogue) -> Option<Epilogue> {
+    match epilogue {
+        Epilogue::Bias => Some(Epilogue::None),
+        Epilogue::ReluBias => Some(Epilogue::Relu),
+        Epilogue::GeluBias => Some(Epilogue::Gelu),
+        _ => None,
+    }
+}
 
 /// One linear layer: FP16 weight `[outputs][inputs]` and an optional FP16 bias `[outputs]`.
 #[derive(Debug, Clone, Copy)]
@@ -50,13 +100,10 @@ impl DeviceModel<'_> {
     ) -> Result<(), DeviceError> {
         let gpu = self.runtime.gpu();
         let (outputs, inputs) = shape(rows, x.len(), layer.w.len(), y.len())?;
-        let spec = Matmul::linear(rows, outputs, inputs, Operands::F16).with_output(Output::F16);
+        let spec = f16_product(rows, outputs, inputs, layer.b.is_some());
         let plan = self.plans.plan(gpu, site, spec)?;
         match layer.b {
-            Some(bias) => {
-                self.glue.fill_bias(gpu.stream(), y, bias, outputs)?;
-                gpu.matmul(&plan, Scale::ACCUMULATE, x, layer.w, y)?;
-            }
+            Some(bias) => gpu.matmul_bias(&plan, Scale::OVERWRITE, x, layer.w, bias, y)?,
             None => gpu.matmul(&plan, Scale::OVERWRITE, x, layer.w, y)?,
         }
         Ok(())
@@ -208,7 +255,38 @@ pub fn shape(rows: usize, x: usize, w: usize, y: usize) -> Result<(usize, usize)
 
 #[cfg(test)]
 mod tests {
-    use super::shape;
+    use cudakit::{Epilogue, Operands, Output};
+
+    use super::{f16_product, shape, with_bias, without_bias};
+
+    #[test]
+    fn a_layers_bias_is_the_epilogue_of_its_product() {
+        let with = f16_product(3, 3840, 1280, true);
+        let without = f16_product(3, 3840, 1280, false);
+        assert_eq!(with.epilogue, Epilogue::Bias);
+        assert_eq!(without.epilogue, Epilogue::None);
+        assert_eq!((with.m, with.n, with.k), (3, 3840, 1280));
+        assert_eq!((with.operands, with.output), (Operands::F16, Output::F16));
+        assert_eq!(with.with_epilogue(Epilogue::None), without);
+    }
+
+    #[test]
+    fn a_bias_joins_the_activation_it_precedes() {
+        assert_eq!(with_bias(Epilogue::None), Some(Epilogue::Bias));
+        assert_eq!(with_bias(Epilogue::Bias), Some(Epilogue::Bias));
+        assert_eq!(with_bias(Epilogue::Relu), Some(Epilogue::ReluBias));
+        assert_eq!(with_bias(Epilogue::ReluBias), Some(Epilogue::ReluBias));
+        assert_eq!(with_bias(Epilogue::Gelu), Some(Epilogue::GeluBias));
+    }
+
+    #[test]
+    fn dropping_the_bias_inverts_adding_it() {
+        for e in [Epilogue::None, Epilogue::Relu, Epilogue::Gelu] {
+            assert_eq!(with_bias(e).and_then(without_bias), Some(e));
+        }
+        assert_eq!(without_bias(Epilogue::Relu), None);
+        assert_eq!(without_bias(Epilogue::None), None);
+    }
 
     #[test]
     fn a_products_shape_follows_from_its_buffers() {

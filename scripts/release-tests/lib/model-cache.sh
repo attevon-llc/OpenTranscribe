@@ -2,38 +2,94 @@
 # model-cache.sh — seeding the release-test model cache.
 #
 # The big trees (huggingface, nltk_data) are hardlinked from the source cache: cheap, no data
-# duplication, safe because nothing rewrites them in place. Trees a consumer rewrites in place
-# (MC_NO_HARDLINK_SUBDIRS) are real copies.
+# duplication, safe because nothing rewrites them in place. The engine tree is split: its pinned
+# weights are hardlinked, the files the engine writes (MC_ENGINE_WRITABLE) are real copies.
 #
 # Depends on guardrails.sh for gr_log/gr_ok/gr_warn/gr_die; source it first.
 
-# Cache subdirectories that must be a REAL COPY: the consumer is ALLOWED to rewrite the files
-# in place, and a hardlink would let that rewrite reach back through the shared cache to a
-# live source it must never touch.
-#
-# engine: `ot-engine` writes under `${MODEL_CACHE_DIR}/engine` in place (the `models verify`
-# marker engine-provision.json, the speakrs tune file, the CUDA kernel cache). Unlike
-# HuggingFace's content-addressed blob store, those files are the same path every time, so a
-# rewrite is a rewrite of whatever the path is linked to — and test-upgrade.sh's shared cache is
-# mounted directly as MODEL_CACHE_DIR for the stacks under test and seeded by HARDLINK from this
-# host's own live cache. A hardlinked engine subtree would let a rehearsal corrupt the live
-# host's engine weights, silently.
-MC_NO_HARDLINK_SUBDIRS=("engine")
+# Source of the main-checkout rule (ot_main_checkout_root), shared with test-runs-dir.sh.
+# shellcheck source=main-checkout.sh
+source "$(dirname "${BASH_SOURCE[0]}")/main-checkout.sh"
 
-mc_is_no_hardlink_subdir() {
+# Cache subdirectories seeded in two parts (see mc_seed_split_subdir): the big IMMUTABLE weight files are
+# hard-linked, everything the consumer may write is a real copy. Without the hard links a
+# rehearsal duplicated the whole engine tree (78 GB measured 2026-12-12).
+#
+# Why hard-linking the weights is safe (read from engine/crates/ot-engine-server/src/models/):
+#   * a weight file is only ever created as `<name>.partial` and then `rename`d over its name
+#     (pull.rs `fetch` -> `rename`, convert.rs `write_pinned` -> `rename`, export.rs
+#     `convert` into `*.partial` then `remove_dir_all` + `rename`): a new inode every time, never a
+#     write into the old one. A rename or unlink in the cache's own directory cannot reach the
+#     inode `models/` still links to. (`order_metadata` in nemo.rs does overwrite in place, but on
+#     the just-written `.partial`, never on a pinned weight.)
+#   * the in-place writers are all small or JIT files: `licences/acceptances.jsonl` (O_APPEND,
+#     acceptance.rs `append`), the `engine-provision.json` and `model-precision.json` markers
+#     (tmp+rename, but copied anyway), `tune/` (speakrs tune file and `.tune.lock`, written by the
+#     speakrs library) and `cuda-cache/` (the driver's JIT cache, CUDA_CACHE_PATH).
+# Those names are MC_ENGINE_WRITABLE and are always REAL copies. Any other file below
+# MC_LINK_MIN_BYTES is copied too, so a writable file this list does not know about cannot reach
+# `models/`: only a >= 1 MiB file outside the list is linked, and nothing in the engine rewrites one.
+MC_SPLIT_SUBDIRS=("engine")
+MC_ENGINE_WRITABLE=(engine-provision.json model-precision.json licences tune cuda-cache)
+MC_LINK_MIN_BYTES=1048576
+
+mc_is_split_subdir() {
     local candidate="$1" sub
-    for sub in "${MC_NO_HARDLINK_SUBDIRS[@]}"; do
+    for sub in "${MC_SPLIT_SUBDIRS[@]}"; do
         [[ "$candidate" == "$sub" ]] && return 0
     done
     return 1
 }
 
+# mc_require_same_fs SRC DST
+#
+# Hard links cannot cross filesystems, and rsync --link-dest then silently COPIES instead, which
+# is how a 78 GB duplicate appears. Refuse, unless MC_ALLOW_CROSS_FS_COPY=1 asks for the copy.
+# DST need not exist: its nearest existing ancestor is compared.
+mc_require_same_fs() {
+    local src="$1" dst="$2" anc="$2" a b
+    while [[ ! -e "$anc" && "$anc" != "/" ]]; do
+        anc="$(dirname "$anc")"
+    done
+    a="$(stat -c %d "$src" 2>/dev/null)" || return 0
+    b="$(stat -c %d "$anc" 2>/dev/null)" || return 0
+    [[ "$a" == "$b" ]] && return 0
+    [[ "${MC_ALLOW_CROSS_FS_COPY:-}" == "1" ]] && return 0
+    gr_die "model cache: $src and $dst are on different filesystems, so the weights cannot be hard-linked and would be copied in full. Put OT_TEST_RUNS_DIR (default <main checkout>/.test-runs) on the filesystem that holds models/, or set MC_ALLOW_CROSS_FS_COPY=1 to accept the copy."
+}
+
+# Seed an engine-shaped subdirectory: link the big immutable files, copy the rest.
+mc_seed_split_subdir() {
+    local src="$1" dst="$2" name
+    local excl=()
+    for name in "${MC_ENGINE_WRITABLE[@]}"; do
+        excl+=("--exclude=/$name")
+    done
+    if command -v rsync >/dev/null 2>&1; then
+        {
+            rsync -a --copy-links "${excl[@]}" --min-size="$MC_LINK_MIN_BYTES" --link-dest="$src/" "$src/" "$dst/" &&
+                rsync -a --copy-links "${excl[@]}" --max-size="$((MC_LINK_MIN_BYTES - 1))" "$src/" "$dst/"
+        } 2>/dev/null || {
+            gr_warn "could not link-seed $src; falling back to a full copy"
+            cp -rL "$src/." "$dst/" 2>/dev/null || gr_warn "could not seed $src — it will download on first start"
+            return 0
+        }
+    else
+        cp -rL "$src/." "$dst/" 2>/dev/null || gr_warn "could not seed $src — it will download on first start"
+        return 0
+    fi
+    for name in "${MC_ENGINE_WRITABLE[@]}"; do
+        [[ -e "$src/$name" ]] || continue
+        rm -rf "${dst:?}/$name"
+        cp -rL "$src/$name" "$dst/$name" 2>/dev/null || gr_warn "could not copy $name into $dst"
+    done
+}
+
 # Seed one cache subdirectory from a source tree.
 #
-# Hardlinks (cheap, no disk cost) for ordinary trees; a real copy for the ones whose consumer
-# can rewrite files in place (MC_NO_HARDLINK_SUBDIRS). Falls back to a plain copy
-# if rsync is unavailable or fails, because a slow correct seed beats a fast
-# broken one.
+# Hard links (cheap, no disk cost) for ordinary trees; the engine tree is split (see
+# MC_ENGINE_WRITABLE above). Falls back to a plain copy if rsync is unavailable or fails, because
+# a slow correct seed beats a fast broken one.
 mc_seed_subdir() {
     local src_root="$1" dst_root="$2" sub="$3"
     local src="$src_root/$sub" dst="$dst_root/$sub"
@@ -55,18 +111,10 @@ mc_seed_subdir() {
         return 0
     fi
     mkdir -p "$dst"
+    mc_require_same_fs "$src" "$dst"
 
-    if mc_is_no_hardlink_subdir "$sub"; then
-        # Real copy — see MC_NO_HARDLINK_SUBDIRS (a consumer that can rewrite in place, e.g.
-        # engine). --copy-links so a symlink in the source cannot smuggle a link into the copy.
-        if command -v rsync >/dev/null 2>&1; then
-            rsync -a --copy-links "$src/" "$dst/" 2>/dev/null ||
-                cp -rL "$src/." "$dst/" 2>/dev/null ||
-                gr_warn "could not seed $sub — it will download on first start"
-        else
-            cp -rL "$src/." "$dst/" 2>/dev/null ||
-                gr_warn "could not seed $sub — it will download on first start"
-        fi
+    if mc_is_split_subdir "$sub"; then
+        mc_seed_split_subdir "$src" "$dst"
     else
         if command -v rsync >/dev/null 2>&1; then
             rsync -a --link-dest="$src/" "$src/" "$dst/" 2>/dev/null ||
@@ -78,6 +126,18 @@ mc_seed_subdir() {
         fi
     fi
     return 0
+}
+
+# mc_scoped_chown_script ROOT MODE
+#
+# The shell snippet (run as root in a busybox container) that makes the cache usable by the
+# container account WITHOUT touching a shared inode: directories (always this cache's own) and
+# files with a single link. A multiply-linked file is the same inode as one in `models/`, and a
+# chown/chmod of it would change the live stack's file. MODE is a chmod mode (`755`, `u+w`).
+mc_scoped_chown_script() {
+    local root="${1:?root}" mode="${2:?mode}"
+    printf 'find %s \( -type d -o -type f -links 1 \) -exec chown 1000:999 {} + -exec chmod %s {} +' \
+        "$root" "$mode"
 }
 
 # Seed a whole cache: every subdirectory present in the source.
@@ -115,12 +175,7 @@ mc_live_cache_dir() {
         printf '%s\n' "$MC_LIVE_CACHE_DIR"
         return 0
     fi
-    local root="${REPO_ROOT:-.}" common=""
-    common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
-    if [[ "$common" == */.git ]]; then
-        root="${common%/.git}"
-    fi
-    printf '%s\n' "$root/models"
+    printf '%s\n' "$(ot_main_checkout_root "${REPO_ROOT:-.}")/models"
 }
 
 # mc_cold_seed_usable DIR
@@ -226,7 +281,7 @@ mc_topup_from_live() {
 # and a cache outside any test root survives --cleanup.
 #
 # First use (no `.seeded-from-live` sentinel): seed it from the live cache — hardlinks for the
-# big trees, a REAL copy of engine, which the engine rewrites in place (MC_NO_HARDLINK_SUBDIRS).
+# big trees, and for engine's pinned weights; its writable files are REAL copies (MC_ENGINE_WRITABLE).
 # Every later use: top it up (the sentinel means "seeded", not "seeded completely"; see
 # mc_topup_from_live). Then require verified engine models: the TO stack serves nothing
 # without them, and the upgrade would only find out after its transcription wait.

@@ -389,7 +389,7 @@ phase_03_pin_and_layer_overlays() {
     mc_require_engine_models "$model_cache_dir"
 
     docker run --rm -v "$model_cache_dir:/m" busybox sh -c \
-        "chown -R 1000:999 /m && chmod -R u+w /m" >/dev/null 2>&1 || \
+        "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 || \
         gr_warn "could not chown $model_cache_dir to 1000:999 (model downloads may fail)"
 
     local env_file="$target/.env"

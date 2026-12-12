@@ -77,8 +77,11 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   against a version that defines it and never reads it.
 
   **Seed model caches through `lib/model-cache.sh`.** `mc_seed_cache` hardlinks the big trees
-  (free, nothing rewrites them) and real-copies the ones a consumer rewrites in place
-  (`MC_NO_HARDLINK_SUBDIRS`: `engine`). `.seeded-from-live` means "seeded", not "seeded
+  (free, nothing rewrites them) and the engine's pinned weights (written only as `.partial` then
+  renamed); the files the engine writes in place (`MC_ENGINE_WRITABLE`) and every file under 1 MiB
+  are real copies. The cache must be on the same filesystem as `models/` (default runs folder:
+  `<main checkout>/.test-runs`), or seeding refuses. Chown/chmod of a cache goes through
+  `mc_scoped_chown_script`, which skips multiply-linked files (they are the live `models/` inodes). `.seeded-from-live` means "seeded", not "seeded
   completely", so `mc_topup_from_live` fills what a cache from an older revision lacks. (The
   NLTK library is gone, so hardlinked `nltk_data` is harmless: the engine reads `punkt_tab` as
   plain data.)

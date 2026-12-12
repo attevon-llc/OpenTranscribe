@@ -92,7 +92,28 @@ pub trait GenderClassifier: Send + Sync + 'static {
     /// [`GenderError::Inference`] when this clip fails (the policy skips it),
     /// [`GenderError::DeviceFault`] when nothing further can run.
     fn classify(&self, clip: &[f32]) -> Result<Probabilities, GenderError>;
+
+    /// The probability of each label for every clip, in order; one result per clip, so a clip
+    /// that fails is its own [`GenderError::Inference`] and the others still answer. A model that
+    /// runs clips together overrides this; the default is [`Self::classify`] on each, stopping at
+    /// a device fault or a cancel (the clips after it get that error without being run).
+    fn classify_many(&self, clips: &[&[f32]]) -> Vec<Result<Probabilities, GenderError>> {
+        let mut out: Vec<Result<Probabilities, GenderError>> = Vec::with_capacity(clips.len());
+        for clip in clips {
+            let answer = match out.last() {
+                Some(Err(e @ (GenderError::DeviceFault(_) | GenderError::Cancelled))) => {
+                    Err(e.clone())
+                }
+                _ => self.classify(clip),
+            };
+            out.push(answer);
+        }
+        out
+    }
 }
+
+/// Clips sent to the model in one call: the encoder's largest pass.
+const CLASSIFY_BATCH: usize = 16;
 
 /// How much of a speaker the model sees.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -227,7 +248,8 @@ impl SpeakerGender {
     ///
     /// # Errors
     ///
-    /// [`GenderError::Cancelled`] when `cancel` fires between clips, and
+    /// [`GenderError::Cancelled`] when `cancel` fires between calls to the model (batches of up to
+    /// 16 clips), and
     /// [`GenderError::DeviceFault`] when the model reports it.
     pub fn classify_groups(
         &self,
@@ -235,34 +257,34 @@ impl SpeakerGender {
         groups: &[Vec<(f64, f64)>],
         cancel: &CancellationToken,
     ) -> Result<Vec<Option<Gender>>, GenderError> {
-        groups
-            .iter()
-            .map(|spans| self.classify_one(audio, spans, cancel))
-            .collect()
-    }
-
-    fn classify_one(
-        &self,
-        audio: &[f32],
-        spans: &[(f64, f64)],
-        cancel: &CancellationToken,
-    ) -> Result<Option<Gender>, GenderError> {
-        let mut clips: Vec<Probabilities> = Vec::new();
-        for (start_s, end_s) in select_windows(spans, self.policy) {
+        let mut windows: Vec<(usize, &[f32])> = Vec::new();
+        for (group, spans) in groups.iter().enumerate() {
+            for (start_s, end_s) in select_windows(spans, self.policy) {
+                let (start, end) = (sample(start_s, audio.len()), sample(end_s, audio.len()));
+                if end.saturating_sub(start) >= MIN_SAMPLES {
+                    windows.push((group, &audio[start..end]));
+                }
+            }
+        }
+        let mut clips: Vec<Vec<Probabilities>> = vec![Vec::new(); groups.len()];
+        for batch in windows.chunks(CLASSIFY_BATCH) {
             if cancel.is_cancelled() {
                 return Err(GenderError::Cancelled);
             }
-            let (start, end) = (sample(start_s, audio.len()), sample(end_s, audio.len()));
-            if end.saturating_sub(start) < MIN_SAMPLES {
-                continue;
-            }
-            match self.classifier.classify(&audio[start..end]) {
-                Ok(probs) => clips.push(probs),
-                Err(e @ (GenderError::DeviceFault(_) | GenderError::Cancelled)) => return Err(e),
-                Err(e) => tracing::warn!(error = %e, "a gender clip failed; the rest still vote"),
+            let shown: Vec<&[f32]> = batch.iter().map(|(_, clip)| *clip).collect();
+            for ((group, _), answer) in batch.iter().zip(self.classifier.classify_many(&shown)) {
+                match answer {
+                    Ok(probs) => clips[*group].push(probs),
+                    Err(e @ (GenderError::DeviceFault(_) | GenderError::Cancelled)) => {
+                        return Err(e);
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "a gender clip failed; the rest still vote");
+                    }
+                }
             }
         }
-        Ok(vote(&clips))
+        Ok(clips.iter().map(|probs| vote(probs)).collect())
     }
 }
 

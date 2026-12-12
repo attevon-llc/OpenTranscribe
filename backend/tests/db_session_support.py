@@ -1,8 +1,9 @@
 """What a DB-backed test is handed: a savepoint session, and the users it creates first.
 
-Shared by ``conftest.py``'s ``db_session`` (the shared test database) and
-``fixtures/db_template.py``'s ``ddl_session`` (a per-module clone), so both isolate a test
-the same way and a user fixture means the same row in either database.
+Shared by ``conftest.py``'s ``db_session`` (the shared test database),
+``fixtures/db_template.py``'s ``ddl_session`` and ``fixtures/seed_cache.py``'s ``seed_session``
+(per-module clones), so all isolate a test the same way and a user fixture means the same row in
+any of them.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
+    from sqlalchemy.engine import Engine
 
     from app.models.user import User
 
@@ -42,6 +44,24 @@ def savepoint_session(connection: Connection) -> Iterator[Session]:
     finally:
         event.remove(session, "after_transaction_end", restart_savepoint)
         session.close()
+
+
+@contextmanager
+def rolled_back_session(engine: Engine) -> Iterator[Session]:
+    """``savepoint_session`` on a new connection of ``engine`` whose transaction is rolled back.
+
+    For a database private to the module (a DDL clone, a seeded clone): no advisory lock, and
+    nothing the test writes outlives it.
+    """
+    connection = engine.connect()
+    transaction = connection.begin()
+    try:
+        with savepoint_session(connection) as session:
+            yield session
+    finally:
+        if transaction.is_active:
+            transaction.rollback()
+        connection.close()
 
 
 def add_user(session: Session, *, kind: str) -> User:

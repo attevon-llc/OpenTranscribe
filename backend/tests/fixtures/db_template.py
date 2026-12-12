@@ -50,7 +50,7 @@ from sqlalchemy.pool import NullPool
 
 from tests.db_locks import register_private_engine
 from tests.db_session_support import add_user
-from tests.db_session_support import savepoint_session
+from tests.db_session_support import rolled_back_session
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
@@ -368,15 +368,8 @@ def ddl_engine(ddl_template: str) -> Iterator[Engine]:
 @pytest.fixture
 def ddl_session(ddl_engine: Engine) -> Iterator[Session]:
     """``db_session`` on the clone: same savepoint isolation, and no DDL isolation lock."""
-    connection = ddl_engine.connect()
-    transaction = connection.begin()
-    try:
-        with savepoint_session(connection) as session:
-            yield session
-    finally:
-        if transaction.is_active:
-            transaction.rollback()
-        connection.close()
+    with rolled_back_session(ddl_engine) as session:
+        yield session
 
 
 @pytest.fixture

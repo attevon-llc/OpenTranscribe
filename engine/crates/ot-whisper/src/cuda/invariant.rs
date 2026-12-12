@@ -150,7 +150,8 @@ pub struct InvariantPlans {
     state: Mutex<State>,
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+/// `m`'s guard, a poisoned lock's included: the guarded maps hold only finished entries.
+pub(super) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -290,6 +291,12 @@ impl InvariantPlans {
             table.record(name, algo);
         }
         Ok(algo)
+    }
+
+    /// The row counts the algorithm of a `site` product is accepted at.
+    #[must_use]
+    pub fn rows(&self) -> &RowSets {
+        &self.rows
     }
 
     /// Plans built so far.

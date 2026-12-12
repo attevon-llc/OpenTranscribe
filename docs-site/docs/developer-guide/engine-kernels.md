@@ -252,7 +252,7 @@ The native Whisper runtime's kernels (the native Whisper design notes) are one c
 
 | Area | Tiers | Kernels | Lane |
 |---|---|---|---|
-| `wenc` | sm75 | `wenc_im2col1`, `wenc_im2col2` (tap-major), `wenc_add_pos`, `wenc_layernorm`, `wenc_add_layernorm`, `wenc_fill_bias` (the reference form of the bias: the linear layers add it in cuBLASLt's `BIAS` epilogue, and this kernel remains as the oracle of that epilogue's device test), `wenc_xkv_pack`; `wenc_q8_rows`, `wenc_q8_dequant` (the INT8 passes of the W8A8 encoder, `src/wenc/q8.rs`) | LN-B1, QZ-W |
+| `wenc` | sm75 | `wenc_im2col1`, `wenc_im2col2` (tap-major), `wenc_add_pos`, `wenc_layernorm`, `wenc_add_layernorm`, `wenc_fill_bias` (the reference form of the bias: a linear layer adds it in cuBLASLt's `BIAS` epilogue when a device probe at its first use shows that bit for bit equal to this kernel plus a β = 1 product, and through this kernel otherwise; turbo's decoder qkv product keeps it on an RTX 3080 Ti; `ot-whisper` `cuda/bias_form.rs`), `wenc_xkv_pack`; `wenc_q8_rows`, `wenc_q8_dequant` (the INT8 passes of the W8A8 encoder, `src/wenc/q8.rs`) | LN-B1, QZ-W |
 | `wgelu` | sm75 | `wgelu_erf`: PyTorch's FP32 expression with libdevice's `__nv_erff`, in its own area because a libdevice call changes how cuda-oxide links an area | LN-B1 |
 | `wattn` | sm75 (traps), sm80 | `wattn_enc_flash_f16`: fused encoder attention on `mma.sync` and `cp.async`; the host drops the trapping sm75 variant (loading it is a typed error), and on a Turing card the encoder runs the unfused attention instead (`ot-whisper/src/cuda/unfused.rs`: cuBLAS score and value products) | LN-B1 |
 | `wdec`, `wsearch`, `walign`, `wmel` | sm75 | decoder step, search, alignment and log-mel kernels | LN-B2..B4 |

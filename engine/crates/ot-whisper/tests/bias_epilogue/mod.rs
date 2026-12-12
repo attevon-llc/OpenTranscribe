@@ -9,13 +9,15 @@
 //! - `bias_epilogue_matches_fill_and_accumulate`: for every encoder and decoder product of
 //!   turbo, at the batch sizes of the plan (the encoder at 1, 8 and 16 windows, 16 being the
 //!   largest batch class; the decoder at 1, 8, 32 and 40 rows), `DeviceModel::linear` against
-//!   fill + accumulate under the same algorithm, bit for bit.
+//!   the form it replaced, fill + accumulate under the bare product's own plan, bit for bit,
+//!   naming the form each product runs in (`ot_whisper::cuda::bias_form`).
 //! - `a_pinned_algorithm_carries_over_to_the_bias_epilogue`: with a tune volume, the algorithm a
 //!   product ran with before (no epilogue) is the one its epilogue key takes, which is what keeps
 //!   the bits the model had. A product whose pinned algorithm cuBLASLt refuses with the epilogue
 //!   is named: it changed algorithm, and the wave judges that one by tokens and WER.
-//! - `the_bias_epilogue_adds_no_launch`: the captured graph of a biased product has as many
-//!   nodes as the bare product, one fewer than the fill and accumulate form.
+//! - `the_bias_epilogue_adds_no_launch`: the captured graph of a biased product in the epilogue
+//!   form has as many nodes as the bare product, one fewer than the fill and accumulate form; a
+//!   product kept in the fill form has that form's.
 
 #![expect(
     unsafe_code,
@@ -27,6 +29,7 @@ use std::collections::BTreeMap;
 use cudakit::cudarc::driver::sys::cuGraphGetNodes;
 use cudakit::{MatmulAlgo, Scale};
 use ot_whisper::cuda::DeviceError;
+use ot_whisper::cuda::bias_form::BiasForm;
 use ot_whisper::cuda::gemm::{Layer, f16_product};
 use ot_whisper::cuda::rows::Site;
 
@@ -69,19 +72,11 @@ fn bias_epilogue_matches_fill_and_accumulate() -> ProbeResult {
                 layer,
                 &mut got.as_view_mut(),
             )?;
-            // The old form, under the algorithm the epilogue product runs with.
-            let algo = model
-                .product_plan(case.site, f16_product(rows, n, k, true))?
-                .algo();
-            let what = || format!("{} [{n}x{k}] at {rows} rows", case.label);
-            let Ok(plain) = gpu.matmul_plan_with(f16_product(rows, n, k, false), algo) else {
-                report.equal(
-                    || format!("{}: the bare product refused its algorithm", what()),
-                    &false,
-                    &true,
-                );
-                continue;
-            };
+            // The old form: the bias filled in, then the bare product's own plan with β = 1.
+            let plain = model.product_plan(case.site, f16_product(rows, n, k, false))?;
+            let form = model.bias_form(case.site, n, k);
+            let what = || format!("{} [{n}x{k}] at {rows} rows ({form:?})", case.label);
+            eprintln!("BI-PROBE bias form {}", what());
             let mut want = stream.alloc_zeros::<u16>(rows * n)?;
             model
                 .glue()
@@ -189,6 +184,7 @@ fn the_bias_epilogue_adds_no_launch() -> ProbeResult {
             .algo();
         let bare = gpu.matmul_plan_with(f16_product(rows, n, k, false), algo)?;
         stream.synchronize()?;
+        let form = model.bias_form(case.site, n, k);
         let fused = nodes(gpu, || {
             model.linear((case.site, rows), &x.as_view(), layer, &mut y.as_view_mut())
         })?;
@@ -204,18 +200,23 @@ fn the_bias_epilogue_adds_no_launch() -> ProbeResult {
             Ok(())
         })?;
         eprintln!(
-            "BI-PROBE launches {} [{n}x{k}] at {rows} rows: epilogue {fused}, bare {alone}, fill + accumulate {filled}",
+            "BI-PROBE launches {} [{n}x{k}] at {rows} rows ({form:?}): linear {fused}, bare {alone}, fill + accumulate {filled}",
             case.label
         );
+        let want = match form {
+            Some(BiasForm::Epilogue) => alone,
+            Some(BiasForm::Fill) => filled,
+            None => 0,
+        };
         report.equal(
             || {
                 format!(
-                    "{}: epilogue {fused} nodes, bare product {alone}",
+                    "{} ({form:?}): linear {fused} nodes, its form {want}",
                     case.label
                 )
             },
             &fused,
-            &alone,
+            &want,
         );
         report.equal(
             || {

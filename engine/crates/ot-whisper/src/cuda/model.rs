@@ -1,12 +1,14 @@
 //! [`DeviceModel`]: one model on one GPU, what the encoder and the decode lane share.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use cudakit::cudarc::driver::CudaView;
 use cudakit::{Library, Matmul, MatmulPlan};
 
 use super::DeviceError;
-use super::invariant::InvariantPlans;
+use super::bias_form::BiasForm;
+use super::invariant::{InvariantPlans, ProductKey};
 use super::rows::{RowSets, Site};
 use super::weights::DeviceWeights;
 use crate::kernels::WhisperRuntime;
@@ -31,6 +33,8 @@ pub struct DeviceModel<'r> {
     #[cfg(feature = "int8")]
     pub(super) q8: Option<crate::kernels::q8::Q8Glue>,
     pub(super) observer: Arc<dyn ModelObserver>,
+    /// The form of each biased product key met so far ([`super::bias_form`]).
+    pub(super) bias_forms: Mutex<HashMap<ProductKey, BiasForm>>,
 }
 
 /// How a [`DeviceModel`] is set up beyond its weights.
@@ -122,6 +126,7 @@ impl<'r> DeviceModel<'r> {
             #[cfg(feature = "int8")]
             q8,
             observer: options.observer,
+            bias_forms: Mutex::default(),
             runtime,
         };
         runtime.stream().synchronize()?;

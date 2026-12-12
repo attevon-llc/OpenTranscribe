@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Layer-boundary ratchet: web-framework and ORM details must stay in ``backend/app/api``.
+"""Layer-boundary ratchet: web-framework details must stay in the HTTP layer.
 
-Three per-file counters, each of which may only go down (baseline key ``counter::path``):
+Two per-file counters, each of which may only go down (baseline key ``counter::path``):
 
 * ``fastapi_import``: ``fastapi`` / ``starlette`` imports outside the HTTP layer.
 * ``http_exception_raise``: ``raise HTTPException(...)`` outside the HTTP layer.
-* ``orm_call_in_api``: ``.query(``, ``.execute(``, ``select(``, ``text(`` calls inside ``app/api``.
+
+SQL in handlers is policed by ``check_sql_layer.py`` (every module outside the repository
+layer, ``app/api`` included).
 
 The HTTP layer is ``app/api``, ``app/middleware``, ``app/startup`` (the lifespan's startup jobs,
 split out of ``app/main.py``) and ``app/main.py``. Every import and call is
@@ -30,11 +32,7 @@ import _baseline
 APP_DIR = 'backend/app'
 HTTP_LAYER_DIRS = ('backend/app/api/', 'backend/app/middleware/', 'backend/app/startup/')
 HTTP_LAYER_FILES = ('backend/app/main.py',)
-API_DIR = 'backend/app/api/'
 FRAMEWORK_ROOTS = frozenset({'fastapi', 'starlette'})
-ORM_METHODS = frozenset({'query', 'execute'})
-ORM_FUNCTIONS = frozenset({'select', 'text'})
-ORM_MODULES = frozenset({'sa', 'sqlalchemy'})
 DEFAULT_BASELINE = Path(__file__).resolve().parent / 'baselines' / 'api_boundary.txt'
 
 
@@ -49,27 +47,11 @@ def _is_http_exception(node: ast.expr) -> bool:
     return isinstance(target, ast.Attribute) and target.attr == 'HTTPException'
 
 
-def _is_orm_call(call: ast.Call) -> bool:
-    func = call.func
-    if isinstance(func, ast.Name):
-        return func.id in ORM_FUNCTIONS
-    if isinstance(func, ast.Attribute):
-        if func.attr in ORM_METHODS:
-            return True
-        return (
-            func.attr in ORM_FUNCTIONS
-            and isinstance(func.value, ast.Name)
-            and func.value.id in ORM_MODULES
-        )
-    return False
-
-
 def count_source(source: str, rel: str) -> dict[str, int]:
     """Counters for one file's ``source``; ``rel`` is its repo-relative posix path."""
     tree = ast.parse(source, filename=rel)
     outside = not _in_http_layer(rel)
-    in_api = rel.startswith(API_DIR)
-    counts = {'fastapi_import': 0, 'http_exception_raise': 0, 'orm_call_in_api': 0}
+    counts = {'fastapi_import': 0, 'http_exception_raise': 0}
     for node in ast.walk(tree):
         if outside and isinstance(node, ast.Import):
             counts['fastapi_import'] += sum(
@@ -78,11 +60,13 @@ def count_source(source: str, rel: str) -> dict[str, int]:
         elif outside and isinstance(node, ast.ImportFrom):
             if node.level == 0 and (node.module or '').split('.')[0] in FRAMEWORK_ROOTS:
                 counts['fastapi_import'] += 1
-        elif outside and isinstance(node, ast.Raise):
-            if node.exc is not None and _is_http_exception(node.exc):
-                counts['http_exception_raise'] += 1
-        elif in_api and isinstance(node, ast.Call) and _is_orm_call(node):
-            counts['orm_call_in_api'] += 1
+        elif (
+            outside
+            and isinstance(node, ast.Raise)
+            and node.exc is not None
+            and _is_http_exception(node.exc)
+        ):
+            counts['http_exception_raise'] += 1
     return counts
 
 

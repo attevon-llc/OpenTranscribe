@@ -1,0 +1,202 @@
+"""Tests for ``scripts/guards/check_sql_layer.py`` (SQL, execution and connections stay in the layer)."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+_REPO = Path(__file__).resolve().parents[3]
+_GUARD = _REPO / "scripts" / "guards" / "check_sql_layer.py"
+
+
+def _load() -> ModuleType:
+    sys.path.insert(0, str(_GUARD.parent))
+    spec = importlib.util.spec_from_file_location("check_sql_layer_under_test", _GUARD)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+guard = _load()
+
+TEXT = "from sqlalchemy import text\n\n\ndef f(db):\n    return text('select 1')\n"
+OFFSET_CALL = "from sqlalchemy import select\n\n\ndef f(n):\n    return select(1).offset(n)\n"
+
+
+def _count(source: str, rel: str) -> dict[str, int]:
+    counts: dict[str, int] = guard.count_rules(source, rel)
+    return counts
+
+
+def _tree(tmp_path: Path, files: dict[str, str]) -> Path:
+    for rel, text in files.items():
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def _run(root: Path, baseline: Path, *extra: str) -> int:
+    code: int = guard.main(["--root", str(root), "--baseline", str(baseline), *extra])
+    return code
+
+
+def _record(root: Path, baseline: Path) -> None:
+    reason = "pre-existing SQL outside the repository layer, planted by the test"
+    assert _run(root, baseline, "--write-baseline", "--reason", reason) == 0
+
+
+@pytest.mark.unit
+def test_text_outside_the_layer_is_one_finding_and_inside_is_none() -> None:
+    assert _count(TEXT, "backend/app/services/x.py") == {"text": 1}
+    assert _count(TEXT, "backend/app/services/x_queries.py") == {}
+
+
+@pytest.mark.unit
+def test_models_may_use_text_for_schema_expressions_only() -> None:
+    assert _count(TEXT, "backend/app/models/m.py") == {}
+    offset = "Q = 'SELECT 1 OFFSET :n'\n"
+    assert _count(offset, "backend/app/models/m.py") == {"offset": 1}
+
+
+@pytest.mark.unit
+def test_a_text_function_that_is_not_sqlalchemy_is_not_counted() -> None:
+    src = "from PIL import ImageDraw\n\n\ndef f(d):\n    ImageDraw.text(d, 'x')\n"
+    assert _count(src, "backend/app/services/x.py") == {}
+
+
+@pytest.mark.unit
+def test_exec_driver_sql_counts_as_text() -> None:
+    src = "from sqlalchemy import Connection\n\n\ndef f(c):\n    c.exec_driver_sql('select 1')\n"
+    assert _count(src, "backend/app/services/x.py") == {"text": 1}
+
+
+@pytest.mark.unit
+def test_offset_call_counts_in_the_layer_but_offset_zero_does_not() -> None:
+    assert _count(OFFSET_CALL, "backend/app/services/x_queries.py") == {"offset": 1}
+    zero = OFFSET_CALL.replace("offset(n)", "offset(0)")
+    assert _count(zero, "backend/app/services/x_queries.py") == {}
+
+
+@pytest.mark.unit
+def test_offset_in_a_sql_string_counts_and_prose_does_not() -> None:
+    sql = "Q = 'SELECT id FROM t LIMIT 5 OFFSET :limit'\n"
+    assert _count(sql, "backend/app/services/x_queries.py") == {"offset": 1}
+    fence = "Q = 'SELECT id FROM t OFFSET 0'\n"
+    assert _count(fence, "backend/app/services/x_queries.py") == {}
+    prose = "MSG = 'offset 5 chars into the buffer'\n"
+    assert _count(prose, "backend/app/services/x.py") == {}
+    doc = '"""Pages with OFFSET :n are banned."""\n'
+    assert _count(doc, "backend/app/services/x.py") == {}
+
+
+@pytest.mark.unit
+def test_orm_query_outside_the_layer_counts_and_a_call_into_a_repository_does_not() -> None:
+    orm = "from sqlalchemy.orm import Session\n\n\ndef f(db):\n    return db.query(1).all()\n"
+    assert _count(orm, "backend/app/tasks/t.py") == {"orm_query": 1}
+    via_repo = (
+        "from sqlalchemy.orm import Session\n"
+        "from app.services.user_queries import find_users\n\n\n"
+        "def f(db):\n    return db.execute(find_users(db))\n"
+    )
+    assert _count(via_repo, "backend/app/tasks/t.py") == {}
+    raw = via_repo.replace("find_users(db)", "build(db)").replace(
+        "from app.services.user_queries import find_users", "from app.x import build"
+    )
+    assert _count(raw, "backend/app/tasks/t.py") == {"execute": 1}
+
+
+@pytest.mark.unit
+def test_session_get_of_a_model_counts_but_dict_get_does_not() -> None:
+    model = (
+        "from sqlalchemy.orm import Session\nfrom app.models.user import User\n\n\n"
+        "def f(db):\n    return db.get(User, 1)\n"
+    )
+    assert _count(model, "backend/app/auth/a.py") == {"orm_query": 1}
+    plain = "from sqlalchemy.orm import Session\n\n\ndef f(d):\n    return d.get('k', 1)\n"
+    assert _count(plain, "backend/app/auth/a.py") == {}
+
+
+@pytest.mark.unit
+def test_query_in_a_module_that_imports_no_database_is_not_counted() -> None:
+    assert _count("def f(r):\n    return r.query('x')\n", "backend/app/utils/u.py") == {}
+
+
+@pytest.mark.unit
+def test_core_builder_counts_outside_the_layer_only() -> None:
+    src = "from sqlalchemy import select\n\n\ndef f(m):\n    return select(m)\n"
+    assert _count(src, "backend/app/services/x.py") == {"core_builder": 1}
+    assert _count(src, "backend/app/services/x_queries.py") == {}
+    assert _count(src, "backend/app/services/repository/x.py") == {}
+
+
+@pytest.mark.unit
+def test_create_engine_outside_the_engine_modules_counts_everywhere() -> None:
+    src = "from sqlalchemy import create_engine\n\n\ndef f(u):\n    return create_engine(u)\n"
+    assert _count(src, "backend/app/services/s.py") == {"connection": 1}
+    assert _count(src, "backend/app/db/roles.py") == {"connection": 1}
+    assert _count(src, "backend/app/db/base.py") == {}
+
+
+@pytest.mark.unit
+def test_driver_connection_attribute_counts() -> None:
+    src = "def f(conn):\n    return conn.connection.driver_connection\n"
+    assert _count(src, "backend/app/services/s.py") == {"connection": 1}
+
+
+@pytest.mark.unit
+def test_clean_tree_passes_with_an_empty_baseline(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"backend/app/services/ok.py": "x = 1\n"})
+    assert _run(root, tmp_path / "b.txt") == 0
+
+
+@pytest.mark.unit
+def test_a_new_site_fails_and_the_key_is_path_and_rule(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"backend/app/services/x.py": TEXT})
+    assert guard.scan(root) == {"backend/app/services/x.py (text)": 1}
+    assert _run(root, tmp_path / "b.txt") == 1
+
+
+@pytest.mark.unit
+def test_shrink_fails_until_tightened_and_growth_fails(tmp_path: Path) -> None:
+    two = TEXT + "\n\ndef g(db):\n    return text('select 2')\n"
+    root = _tree(tmp_path, {"backend/app/services/x.py": two})
+    baseline = tmp_path / "b.txt"
+    _record(root, baseline)
+    assert _run(root, baseline) == 0
+
+    (root / "backend/app/services/x.py").write_text(TEXT, encoding="utf-8")
+    assert _run(root, baseline) == 1  # loosened baseline
+    assert _run(root, baseline, "--tighten") == 0
+    assert baseline.read_text(encoding="utf-8").split("\t")[1] == "1"
+
+    (root / "backend/app/services/x.py").write_text(two, encoding="utf-8")
+    assert _run(root, baseline) == 1  # grew past the baseline
+
+
+@pytest.mark.unit
+def test_stale_entry_fails_and_tighten_removes_it(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"backend/app/services/x.py": TEXT})
+    baseline = tmp_path / "b.txt"
+    _record(root, baseline)
+    (root / "backend/app/services/x.py").write_text("x = 1\n", encoding="utf-8")
+    assert _run(root, baseline) == 1
+    assert _run(root, baseline, "--tighten") == 0
+    assert baseline.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.unit
+def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"backend/app/services/broken.py": "def (:\n"})
+    assert _run(root, tmp_path / "b.txt") == 2
+
+
+@pytest.mark.unit
+def test_real_repo_matches_committed_baseline() -> None:
+    assert guard.main(["--root", str(_REPO)]) == 0

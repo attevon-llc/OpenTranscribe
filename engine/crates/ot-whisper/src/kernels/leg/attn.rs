@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use cudakit::Library;
+
 use super::{LegError, LegRow, fp16_values, judge_f16, upload};
 use crate::cuda::unfused::{Planner, UnfusedAttention};
 use crate::kernels::WhisperRuntime;
@@ -101,6 +103,9 @@ pub fn unfused_rows(
 ) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let gpu = runtime.gpu();
+    // The products are cuBLASLt's, which a runtime loads only when asked; the production path
+    // asks in `DeviceModel::with_options` before it plans any product.
+    gpu.prepare(Library::CublasLt)?;
     let glue = EncoderGlue::load(runtime)?;
     let plan = |spec| gpu.matmul_plan(spec).map(Arc::new);
     let cases = [

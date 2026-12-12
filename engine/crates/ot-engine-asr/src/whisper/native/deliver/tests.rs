@@ -22,36 +22,54 @@ const MAX_ALIGNMENT_ROWS: usize = 449;
 const WAIT: Duration = Duration::from_secs(10);
 
 /// Builds an empty result for every window but `panic_at`, where it panics; records the windows
-/// it builds and the jobs it is told to forget.
+/// it builds and the jobs it is told to forget. Windows below `hold_below` are held, as an open
+/// job's are, and come out with the first window at or past it.
 #[derive(Default)]
 struct Fake {
     panic_at: u32,
+    hold_below: u32,
+    held: Vec<u32>,
     built: Arc<Mutex<Vec<(u64, u32)>>>,
     forgotten: Arc<Mutex<Vec<u64>>>,
 }
 
+fn empty(index: u32) -> Result<WindowResult, AsrError> {
+    Ok(WindowResult {
+        index,
+        segments: finish_segments(Vec::new(), 0, 1.0)?,
+        language: None,
+        mean_token_confidence: 0.0,
+        stats: WindowStats::default(),
+        alignatt: None,
+    })
+}
+
 impl Build for Fake {
-    fn result(&mut self, job: &Arc<JobPlan>, d: Delivered<Tag>) -> Result<WindowResult, AsrError> {
+    fn result(
+        &mut self,
+        job: &Arc<JobPlan>,
+        d: Delivered<Tag>,
+    ) -> Vec<(u32, Result<WindowResult, AsrError>)> {
         self.built
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push((job.id, d.index));
+        if d.index < self.hold_below {
+            self.held.push(d.index);
+            return Vec::new();
+        }
         assert!(d.index != self.panic_at, "a result builder that panics");
-        Ok(WindowResult {
-            index: d.index,
-            segments: finish_segments(Vec::new(), 0, 1.0)?,
-            language: None,
-            mean_token_confidence: 0.0,
-            stats: WindowStats::default(),
-            alignatt: None,
-        })
+        let mut out: Vec<_> = self.held.drain(..).map(|i| (i, empty(i))).collect();
+        out.push((d.index, empty(d.index)));
+        out
     }
 
-    fn forget(&mut self, job: u64) {
+    fn forget(&mut self, job: u64) -> Vec<u32> {
         self.forgotten
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(job);
+        std::mem::take(&mut self.held)
     }
 }
 
@@ -140,6 +158,50 @@ fn a_panic_while_one_result_is_built_fails_that_window_only() {
         *forgotten,
         [1, 1, 2],
         "the panicked job's timeline is dropped, then each job's at its last window"
+    );
+}
+
+#[test]
+fn held_windows_come_out_in_order_and_a_panic_fails_them_with_its_own() {
+    let (_, on_fault) = faults();
+    let fake = Fake {
+        panic_at: u32::MAX,
+        hold_below: 2,
+        ..Fake::default()
+    };
+    let mut deliverer = Deliverer::start(fake, on_fault).unwrap_or_else(|e| panic!("{e}"));
+    let (job, _, mut stream) = job_with_stream(1, Class::Bulk, 3);
+    deliverer
+        .send(finished(&job))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(
+        outcomes(&mut stream, 3),
+        [(0, Ok(())), (1, Ok(())), (2, Ok(()))],
+        "the held windows, then the one that brought them out"
+    );
+    drop(deliverer);
+
+    let (_, on_fault) = faults();
+    let fake = Fake {
+        panic_at: 1,
+        hold_below: 1,
+        ..Fake::default()
+    };
+    let mut deliverer = Deliverer::start(fake, on_fault).unwrap_or_else(|e| panic!("{e}"));
+    let (job, _, mut stream) = job_with_stream(2, Class::Bulk, 2);
+    deliverer
+        .send(finished(&job))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let got = outcomes(&mut stream, 2);
+    assert_eq!(
+        got.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
+        [0, 1],
+        "the held window answers too: {got:?}"
+    );
+    assert!(
+        got.iter()
+            .all(|(_, r)| r.as_ref().is_err_and(|e| e.contains("panicked"))),
+        "{got:?}"
     );
 }
 

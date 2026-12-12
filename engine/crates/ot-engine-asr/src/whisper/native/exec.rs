@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::ops::Range;
 use std::sync::mpsc::SyncSender;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use ot_engine_core::{Class, FairnessKey};
@@ -32,6 +32,7 @@ use tokio_util::sync::CancellationToken;
 use super::alignatt::AlignAttJob;
 use super::deliver::Deliverer;
 use super::feed::Feed;
+use super::layout::Layout;
 use super::open::OpenJobs;
 use super::resident::Resident;
 use super::text::{Prompt, WhisperText};
@@ -54,12 +55,9 @@ pub enum Kind {
 pub struct JobPlan {
     /// Unique per submission.
     pub id: u64,
-    /// Each window's `(offset, duration)` on the speech timeline, seconds.
-    pub windows: Vec<(f64, f64)>,
-    /// Every speech chunk of the file, `[start, end)` samples, in order.
-    pub chunks: Vec<[u64; 2]>,
-    /// Duration of the file, seconds.
-    pub audio_len_s: f64,
+    /// The windows on the speech timeline and the file they cut: all of it for a job submitted
+    /// whole, growing until the seal for an open job.
+    pub layout: Mutex<Layout>,
     /// The decoder prompt.
     pub prompt: Prompt,
     /// The search.
@@ -76,7 +74,8 @@ pub struct JobPlan {
     pub normaliser: WordNormaliser,
     /// Where results go.
     pub sink: WindowSink,
-    /// The job's cancellation.
+    /// The job's cancellation: a child of the job context's, so abandoning an open job stops
+    /// only its windows.
     pub cancel: CancellationToken,
     /// Admission class of the job.
     pub class: Class,
@@ -97,7 +96,6 @@ impl std::fmt::Debug for JobPlan {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("JobPlan")
             .field("id", &self.id)
-            .field("windows", &self.windows.len())
             .field("language", &self.language)
             .field("streamed", &self.source.is_some())
             .finish_non_exhaustive()
@@ -105,8 +103,14 @@ impl std::fmt::Debug for JobPlan {
 }
 
 impl JobPlan {
+    /// The job's layout, locked.
+    pub fn layout(&self) -> MutexGuard<'_, Layout> {
+        self.layout.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The index of the job's last window; `u32::MAX` while an open job is not sealed.
     pub(super) fn last_index(&self) -> u32 {
-        u32::try_from(self.windows.len().saturating_sub(1)).unwrap_or(u32::MAX)
+        self.layout().last_index()
     }
 }
 
@@ -392,7 +396,7 @@ impl<D: LaneDevice, L: LaneDevice, F: Featurize> Exec<D, L, F> {
         h2d_bytes: u64,
         queued: Duration,
     ) {
-        let duration = job.windows.get(index as usize).map_or(0.0, |w| w.1);
+        let duration = job.layout().window(index).1;
         let window = LaneWindow {
             input,
             prompt: job.prompt.tokens.clone(),

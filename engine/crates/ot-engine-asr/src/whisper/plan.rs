@@ -290,21 +290,29 @@ pub fn collect_windows(chunks: &[Range<u64>]) -> Vec<WindowSpec> {
 /// Each window's place on the speech timeline (the concatenated speech faster-whisper decodes):
 /// `(offset, duration)` in seconds, `collect_chunks`' `chunk_metadata`.
 #[must_use]
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "sample counts of one recording are far below 2^52"
-)]
 pub fn speech_offsets(windows: &[WindowSpec]) -> Vec<(f64, f64)> {
     let mut total = 0u64;
     windows
         .iter()
         .map(|w| {
             let samples = w.samples();
-            let out = (total as f64 / 16_000.0, samples as f64 / 16_000.0);
+            let out = speech_place(total, samples);
             total += samples;
             out
         })
         .collect()
+}
+
+/// The `(offset, duration)` in seconds of a window of `samples` samples after `before` samples
+/// of speech: one division each, so a job that places its windows as they come (the native
+/// backend's open job) gets the bits [`speech_offsets`] gives.
+#[must_use]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "sample counts of one recording are far below 2^52"
+)]
+pub fn speech_place(before: u64, samples: u64) -> (f64, f64) {
+    (before as f64 / 16_000.0, samples as f64 / 16_000.0)
 }
 
 /// The batched pipeline's planner, following the scan as it grows. A window's composition depends

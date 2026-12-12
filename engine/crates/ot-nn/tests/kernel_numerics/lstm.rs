@@ -23,7 +23,7 @@ enum Defect {
 }
 
 /// One recurrent sum as the kernel adds it.
-fn kernel_dot(h: &[f32], w: &[f32]) -> f32 {
+pub(crate) fn kernel_dot(h: &[f32], w: &[f32]) -> f32 {
     let groups = h.len() / 4;
     let mut lanes = [0.0f32; 16];
     for (lane, acc) in lanes.iter_mut().enumerate() {
@@ -44,7 +44,7 @@ fn kernel_dot(h: &[f32], w: &[f32]) -> f32 {
     lanes[0]
 }
 
-fn sigmoid(x: f32) -> f32 {
+pub(crate) fn sigmoid(x: f32) -> f32 {
     1.0 / (1.0 + (-x).exp())
 }
 

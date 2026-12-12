@@ -4,8 +4,10 @@
 //!
 //! Both ASR families read the same probability stream: Whisper's planner applies
 //! faster-whisper's own window rules to it, Parakeet's planner cuts slices at silences, and
-//! live sessions read it through the shared [`endpoint`] module. Everything here runs on
-//! the CPU, on a blocking pool.
+//! live sessions read it through the shared [`endpoint`] module. The scan runs on the CPU, on a
+//! blocking pool, or with `[vad] device = "cuda"` on the card ([`silero::SileroCuda`]: the STFT
+//! stays on the CPU, the encoder and the recurrence run on the device, the same probabilities to
+//! within FP32 rounding).
 //!
 //! # The VAD implementation decision (superseded)
 //!

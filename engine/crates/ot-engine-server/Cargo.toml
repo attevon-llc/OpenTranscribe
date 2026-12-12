@@ -93,7 +93,7 @@ cpu = ["diar-backend", "ot-engine-diar/cpu", "gender", "whisper-cpu"]
 # Internal: a diarization backend is compiled in (every `cpu` and `cuda*` feature turns it on).
 diar-backend = []
 # What every CUDA image carries beside its family's speakrs tiers.
-cuda-image = ["diar-backend", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels", "ot-engine-diar/stream-priority", "voiceprint-device"]
+cuda-image = ["diar-backend", "parakeet", "native-whisper", "int8-whisper", "gender", "ot-engine-diar/kernels", "ot-engine-diar/stream-priority", "voiceprint-device", "vad-device"]
 # One feature per card family (the image legs in scripts/lib/component-platforms.sh); `cuda` is every tier.
 cuda-rtx20 = ["ot-engine-diar/cuda-rtx20", "cuda-image"]
 cuda-rtx30 = ["ot-engine-diar/cuda-rtx30", "cuda-image"]
@@ -101,7 +101,7 @@ cuda-rtx40 = ["ot-engine-diar/cuda-rtx40", "cuda-image"]
 cuda-sm90 = ["ot-engine-diar/cuda-sm90", "cuda-image"]
 cuda-rtx50 = ["ot-engine-diar/cuda-rtx50", "cuda-image"]
 cuda = ["ot-engine-diar/cuda", "cuda-image"]
-# The VAD has no feature: it is native and in every image. Parakeet comes
+# The VAD's CPU scan is native and in every image; its card scan is `vad-device`. Parakeet comes
 # with the CUDA images.
 parakeet = ["ot-engine-asr/parakeet", "dep:scriptrs"]
 # The INT8 Whisper encoder (`native.weights = "i8"`): ot-whisper's `int8`, which needs cudakit's
@@ -111,7 +111,10 @@ int8-whisper = ["native-whisper", "ot-whisper/int8"]
 test-fakes = ["ot-engine-asr/test-fakes", "ot-engine-vad/test-fakes"]
 # The engine's own kernels and `ot-engine client topk-bench`, and the native
 # Whisper backend and the text encoders, whose kernels are embedded the same way.
-kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper", "ot-engine-text/kernels", "voiceprint-device"]
+kernels = ["ot-engine-gpu/kernels", "gender", "ot-engine-diar/kernels", "native-whisper", "ot-engine-text/kernels", "voiceprint-device", "vad-device"]
+# The batch VAD scan on the card (`[vad] device = "cuda"`): ot-engine-vad's embedded
+# `nlstm_recurrence_head` kernel; without it the setting is refused at start.
+vad-device = ["ot-engine-vad/kernels"]
 # The live voiceprint index's device copy (`[live.voiceprint] device_index_above_profiles`,
 # src/live_voiceprint_device.rs): ot-engine-gpu's device index on cuBLASLt and the top-k kernels.
 voiceprint-device = ["ot-engine-gpu/index"]

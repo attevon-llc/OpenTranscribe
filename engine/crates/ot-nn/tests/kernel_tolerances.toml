@@ -153,6 +153,28 @@ max_differing_fraction = 3.7e-3
 [kernels.nlstm_recurrence]
 class = "recurrence"
 
+# One item's recurrence with Silero VAD's speech head fused in, FP32 probabilities out
+# (`nlstm_recurrence_head`), against the f64 reference at width 128. Provisional until the E-1 leg
+# runs (pending the GPU wave): the host emulation as written measures max_abs 8.9e-8 over 600
+# steps from a warm state and 1.2e-7 over 2,000 from zero (kernel_numerics), but the device's
+# libdevice `exp` and `tanh` differ from the host's by ulps that the recurrence can carry, so the
+# limit is 1e-5, a tenth of the VAD's 1e-4 bar. The head read from `nlstm_recurrence`'s FP16
+# output fails it 15 times over (max_abs 1.5e-4), a missing ReLU or an ignored initial state by
+# four orders of magnitude. Set it to twice the leg's measurement once the leg has run.
+[classes.head_probability]
+max_abs = 1e-5
+
+[kernels.nlstm_recurrence_head]
+class = "head_probability"
+
+# The same steps as chained launches carrying the state (K3), against one launch: every FP32
+# probability and state word bit-equal (`exact` is an FP16 class, so FP32 data takes this one).
+[classes.bit_equal_f32]
+max_differing_fraction = 0.0
+
+[kernels.nlstm_recurrence_head_chained]
+class = "bit_equal_f32"
+
 # The whole layer (not an entry): the input projection plan with FP16 operands and FP32
 # accumulation over 768 inputs, then both recurrences, against the f64 layer. Measured on the
 # 3080 Ti at gliner-pii-base's shape (input 768, hidden 384, lengths 100 and 63): differing 5.6e-3

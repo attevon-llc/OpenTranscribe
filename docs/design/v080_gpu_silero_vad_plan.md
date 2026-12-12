@@ -1,9 +1,19 @@
 # GPU Silero VAD (serving plan item C13): design, blocked on one kernel change
 
-Date: 2026-12-12. Status: design only. The CPU-side changes it builds on are merged in the same
-branch (`perf/gpu-vad`): the STFT as a real FFT, the VAD's own normal-priority threads, and the
-per-scan busy and CPU seconds. Nothing here is built yet, because it needs a change to the `nlstm`
-kernel and only one kernel-writing lane runs at a time (`gpu-fusion-plan`, section 8).
+Date: 2026-12-12. Status: **built, GPU validation pending** (branch `perf/gpu-silero`). K1 and K3
+are one new entry, `nlstm_recurrence_head` (`engine/kernels/ot-nn-kernels/src/nlstm/head.rs`),
+built and checked byte for byte; `nlstm_recurrence` is untouched (its SASS is identical on every
+cubin architecture). The host side is `ot_engine_vad::silero::SileroCuda` behind `[vad] device`,
+default `"cpu"`. P1 to P5 (section 6) have not run: the probe P1 is
+`ot-engine-vad`'s `silero::probe` test, P2 is `ot-nn-bench lstm-head`. The CPU-side changes it
+builds on (the STFT as a real FFT, the VAD's own normal-priority threads, the per-scan busy and
+CPU seconds) were merged first (`perf/gpu-vad`).
+
+As built, three details differ from the text below: the bias `b_ih + b_hh` is added by the
+input-gate product's epilogue, so the new entry takes no gate bias and adds `(x·W_ihᵀ + b) +
+h·W_hhᵀ`, the CPU port's order; live sessions keep scanning on the CPU (a 30 ms push is cheaper
+there than a device round trip), only batch scans use the card; and K1 and K3 are one entry
+point, for one item and the forward direction.
 
 ## 1. Why this design
 

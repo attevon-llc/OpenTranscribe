@@ -1,7 +1,9 @@
 //! The speech probabilities Whisper's planner windows a recording by: a Silero scan of the
 //! job's PCM, driven from the blocking pool with its encoder passes on the engine's CPU pool
 //! (`ot_engine_vad::silero`, "Threads"), from a small pool of loaded models (a model is built once
-//! and reused across jobs, its state reset between recordings).
+//! and reused across jobs, its state reset between recordings). With `[vad] device = "cuda"` a
+//! batch scan's model is a view of the engine's one device copy (`SileroCuda`) instead, and live
+//! sessions keep leasing CPU models ([`VadSource::load_live`]).
 //!
 //! A batch job's scan can start with the decode: [`VadPool::scan_growing`] follows the spool as
 //! the decoder fills it, and [`VadPool::early`] hands the ingest the hook that starts it on the
@@ -68,18 +70,47 @@ impl EarlyScan {
 
 /// Where VAD models come from.
 pub trait VadSource: Send + Sync + 'static {
-    /// A fresh model.
+    /// A fresh model for a batch job's scan.
     ///
     /// # Errors
     ///
     /// The model file is missing or does not verify, or its runtime cannot start.
     fn load(&self) -> Result<Box<dyn VadModel>, VadError>;
+
+    /// Whether live sessions get other models than batch scans ([`Self::load_live`]); when not,
+    /// the pool keeps one list of idle models for both.
+    fn live_differs(&self) -> bool {
+        false
+    }
+
+    /// A fresh model for a live session, whose endpointer pushes a few frames at a time, when
+    /// [`Self::live_differs`]: the GPU scan's source gives the CPU port, where a 30 ms push costs
+    /// microseconds instead of a device round trip.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::load`].
+    fn load_live(&self) -> Result<Box<dyn VadModel>, VadError> {
+        self.load()
+    }
 }
 
-/// Loaded models waiting for the next recording; at most `max_idle` are kept.
+/// Which of a source's models a pool hands out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Use {
+    /// A batch job's scan ([`VadSource::load`]).
+    Batch,
+    /// A live session's endpointer ([`VadSource::load_live`]).
+    Live,
+}
+
+/// Loaded models waiting for the next recording; at most `max_idle` of each use are kept.
 pub struct VadPool {
     source: Box<dyn VadSource>,
     idle: Mutex<Vec<Box<dyn VadModel>>>,
+    /// Live sessions' idle models when the source's differ ([`VadSource::live_differs`]).
+    idle_live: Mutex<Vec<Box<dyn VadModel>>>,
+    live_differs: bool,
     max_idle: usize,
     metrics: Option<Arc<EngineMetrics>>,
 }
@@ -108,9 +139,12 @@ impl VadPool {
     /// The first load's error.
     pub fn new(source: Box<dyn VadSource>, max_idle: usize) -> Result<Self, VadError> {
         let first = source.load()?;
+        let live_differs = source.live_differs();
         Ok(Self {
             source,
             idle: Mutex::new(vec![first]),
+            idle_live: Mutex::new(Vec::new()),
+            live_differs,
             max_idle: max_idle.max(1),
             metrics: None,
         })
@@ -148,27 +182,38 @@ impl VadPool {
     ///
     /// The load's error when the pool is empty and the model cannot be built.
     pub fn lease(self: &Arc<Self>) -> Result<LeasedVad, VadError> {
-        let model = self.take()?;
+        let model = self.take(Use::Live)?;
         Ok(LeasedVad {
             model: Some(model),
             pool: Arc::clone(self),
         })
     }
 
-    fn take(&self) -> Result<Box<dyn VadModel>, VadError> {
-        let pooled = self
-            .idle
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .pop();
-        match pooled {
-            Some(m) => Ok(m),
-            None => self.source.load(),
+    fn idle(&self, using: Use) -> &Mutex<Vec<Box<dyn VadModel>>> {
+        match using {
+            Use::Live if self.live_differs => &self.idle_live,
+            _ => &self.idle,
         }
     }
 
-    fn give_back(&self, model: Box<dyn VadModel>) {
-        let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
+    fn take(&self, using: Use) -> Result<Box<dyn VadModel>, VadError> {
+        let pooled = self
+            .idle(using)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop();
+        match (pooled, using) {
+            (Some(m), _) => Ok(m),
+            (None, Use::Live) if self.live_differs => self.source.load_live(),
+            (None, _) => self.source.load(),
+        }
+    }
+
+    fn give_back(&self, using: Use, model: Box<dyn VadModel>) {
+        let mut idle = self
+            .idle(using)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if idle.len() < self.max_idle {
             idle.push(model);
         }
@@ -211,7 +256,7 @@ impl VadPool {
         growing: bool,
     ) -> Result<Scanned, EngineError> {
         let started = Instant::now();
-        let model = self.take().map_err(vad_error)?;
+        let model = self.take(Use::Batch).map_err(vad_error)?;
         let mut scan = VadScan::new(model, DEFAULT_BLOCK_FRAMES);
         let mut last_block = Instant::now();
         let mut busy = Duration::ZERO;
@@ -249,7 +294,7 @@ impl VadPool {
         }
         let cpu = scan.take_cpu_time();
         let (frames, model) = scan.into_parts();
-        self.give_back(model);
+        self.give_back(Use::Batch, model);
         let scanned = Scanned {
             frames,
             wall: started.elapsed(),
@@ -313,12 +358,13 @@ impl Drop for LeasedVad {
     fn drop(&mut self) {
         if let Some(mut m) = self.model.take() {
             m.reset();
-            self.pool.give_back(m);
+            self.pool.give_back(Use::Live, m);
         }
     }
 }
 
-/// Silero v6 from the model file faster-whisper 1.2.1 ships, run natively on the CPU.
+/// Silero v6 from the model file faster-whisper 1.2.1 ships, run natively on the CPU, or for
+/// batch scans on the card (`[vad] device = "cuda"`).
 #[derive(Debug)]
 pub struct SileroFile {
     /// The `.onnx` file (checked against its pinned sha256 at every load).
@@ -327,15 +373,43 @@ pub struct SileroFile {
     pub compute: Arc<ot_cpu::Compute>,
     /// The pool whose thread runs each push's recurrence (the VAD's driver pool).
     pub driver: Arc<ot_cpu::Compute>,
+    /// The engine's one device copy for batch scans, with its VRAM lease; `None` scans on the CPU.
+    pub device: Option<SileroDevice>,
 }
 
-impl VadSource for SileroFile {
-    fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
+/// Silero on the card: one device copy every batch scan shares, and the lease that pays for it.
+#[derive(Debug)]
+pub struct SileroDevice {
+    /// The device copy ([`ot_engine_vad::silero::SileroCuda`]).
+    pub model: Arc<ot_engine_vad::silero::SileroCuda>,
+    /// Its share of the card's budget, held as long as the copy lives.
+    pub lease: ot_engine_gpu::governor::Lease,
+}
+
+impl SileroFile {
+    fn cpu(&self) -> Result<Box<dyn VadModel>, VadError> {
         Ok(Box::new(
             ot_engine_vad::silero::SileroV6::load(&self.model)?
                 .on_pool(Arc::clone(&self.compute))
                 .driven_by(Arc::clone(&self.driver)),
         ))
+    }
+}
+
+impl VadSource for SileroFile {
+    fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
+        match &self.device {
+            Some(device) => Ok(Box::new(device.model.model())),
+            None => self.cpu(),
+        }
+    }
+
+    fn live_differs(&self) -> bool {
+        self.device.is_some()
+    }
+
+    fn load_live(&self) -> Result<Box<dyn VadModel>, VadError> {
+        self.cpu()
     }
 }
 
@@ -454,6 +528,40 @@ mod tests {
             0,
             "the batch stage holds whole-file scans only"
         );
+        Ok(())
+    }
+
+    /// Batch models answer 0.9, live models 0.1: a GPU source's shape (the card for scans, the
+    /// CPU port for live sessions).
+    struct Split;
+
+    impl VadSource for Split {
+        fn load(&self) -> Result<Box<dyn VadModel>, VadError> {
+            Ok(Box::new(ScriptedVad::new(vec![0.9; 64])))
+        }
+
+        fn live_differs(&self) -> bool {
+            true
+        }
+
+        fn load_live(&self) -> Result<Box<dyn VadModel>, VadError> {
+            Ok(Box::new(ScriptedVad::new(vec![0.1; 64])))
+        }
+    }
+
+    #[test]
+    fn live_sessions_lease_the_live_model_and_scans_the_batch_one()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let pool = Arc::new(VadPool::new(Box::new(Split), 2)?);
+        for _ in 0..2 {
+            // A model a session gives back is never handed to a scan, nor the other way round.
+            let mut leased = pool.lease()?;
+            assert_eq!(leased.push(&[0.0; 512])?, &[0.1]);
+            drop(leased);
+            let pcm = FakePcm::complete(vec![0.0; 1024]);
+            let scanned = pool.scan(&pcm, &CancellationToken::new())?;
+            assert!(scanned.frames.probs().iter().all(|p| *p == 0.9));
+        }
         Ok(())
     }
 

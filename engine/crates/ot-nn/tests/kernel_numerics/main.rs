@@ -22,6 +22,7 @@ mod blocked;
 mod conv;
 mod fp32;
 mod lstm;
+mod lstm_head;
 mod pool;
 mod relattn;
 mod span;

@@ -116,7 +116,7 @@ def test_an_empty_stats_document_is_all_markers_with_booktabs_rules():
 
 def test_a_stats_pool_outside_ami_icsi_is_refused(tmp_path: Path):
     doc = _doc()
-    doc["accuracy"]["asr"]["karpathy"] = doc["accuracy"]["asr"]["ami"]
+    doc["accuracy"]["asr"]["localclip"] = doc["accuracy"]["asr"]["ami"]
     with pytest.raises(tables.TablesError, match="not AMI/ICSI"):
         tables.write_tables(doc, tmp_path / "out")
     assert not (tmp_path / "out").exists()
@@ -129,8 +129,8 @@ def test_a_non_ami_icsi_score_file_is_refused_and_ami_icsi_pass(tmp_path: Path):
     (leg / "scores_C_test_icsi_diar_words.json").write_text("{}")
     written = tables.write_tables(_doc(), tmp_path / "out", tmp_path)
     assert {p.name for p in written} == set(tables.TABLES)
-    (leg / "scores_C_full_karpathy_asr.json").write_text("{}")
-    with pytest.raises(tables.TablesError, match="karpathy"):
+    (leg / "scores_C_full_localclip_asr.json").write_text("{}")
+    with pytest.raises(tables.TablesError, match="localclip"):
         tables.write_tables(_doc(), tmp_path / "out2", tmp_path)
 
 

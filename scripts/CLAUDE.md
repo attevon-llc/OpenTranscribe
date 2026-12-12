@@ -392,7 +392,9 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   `run_benchmark.py` (via `./opentr.sh bench`) is the maintained orchestrator.
 
 - `release-tidy.sh` (issue #1370) — dry-run by default, `--yes` acts; every deletion is delegated
-  (`git branch -d` for merged branches, `./opentr.sh fresh-list --names` + `fresh-destroy` for `rel-*`
-  stacks only, `test-cleanup --project P`, and `cleanup-test-data.py --planes tmp` for registered
-  `/tmp` shapes incl. `ot-redcheck.*`). A failing `fresh-list --names` aborts with exit 1 rather than
-  listing nothing.
+  (`git branch -d`, `fresh-destroy` for `rel-*` only, `test-cleanup --project P`, `cleanup-test-data.py
+  --planes tmp`, `cargo clean --target-dir` for worktree build output). It also removes old
+  `ot-reltest-<kind>-*` runs (newest per kind kept) and a stale full-copy engine cache; both refuse while
+  a rehearsal runs (compose project `opentranscribe` exact or `ot-reltest-*`, the release-test label, a
+  held `.stack-owners/*.lock`; never a name prefix). Run it at every wave end. A failing `fresh-list
+  --names` aborts with exit 1 rather than listing nothing.

@@ -31,6 +31,13 @@ Use it from a plan module::
 - **Speakers.** ``SPEAKERS_PER_FILE`` per file (``SPEAKER_00``..``SPEAKER_09``); speaker 0 of
   every seventh file is linked to one of its owner's profiles (``PROFILES_BIG`` per heavy
   owner, ``PROFILES_SMALL`` per light owner).
+- **Identities.** Every profile-linked speaker carries its profile's name as ``display_name``
+  and is verified; speaker 2 of every ``SUGGESTED_EVERY``-th file (an organization file:
+  ``rn % 20 = 1``) holds an unverified, medium-confidence suggestion (``Suggested 0``..
+  ``Suggested 99``, per owner; a light owner's are ``Suggested 0``..``Suggested 9``).
+- **Clusters.** ``CLUSTERS_BIG`` per heavy owner, ``CLUSTERS_SMALL`` per light owner, in the
+  owner's main tenant; speaker 1 of every file is a member (``speaker.cluster_id`` set, so ten
+  members a heavy cluster), every tenth cluster labelled, every fiftieth promoted to a profile.
 - **Segments.** ``SEGMENTS_PER_FILE`` for each heavy owner's first ``SEGMENTED_FILES_PER_BIG``
   files (2,000 files in all), round-robin over that file's speakers.
 - **Collections.** Per owner and tenant: ``BIG_ORG_COLLECTIONS`` organization collections for
@@ -44,7 +51,9 @@ Use it from a plan module::
 - **Tags.** ``ORG_TAGS`` per organization, ``PERSONAL_TAGS`` per owner with personal files; two
   tags per file, from the file's own tenant.
 - **Chat.** ``CHAT_MESSAGES`` messages: ten per conversation, 200 conversations per heavy owner
-  and two per light owner, each in the owner's main tenant.
+  and two per light owner, each in the owner's main tenant. Each assistant message names two
+  of its owner's first 200 files in ``chat_message_source`` (the first cited); one source row
+  in a hundred has lost its file (``media_file_id`` NULL, as a destroy leaves it).
 - **Sessions and MFA.** ``refresh_token`` rows the way rotation leaves them: thousands per heavy
   owner, a few live, half revoked but not yet expired, half expired and not yet swept;
   ``user_mfa`` for every third account.
@@ -81,6 +90,10 @@ SMALL_COLLECTIONS = 2
 GROUPS_PER_ORG = 10
 ORG_TAGS = 50
 PERSONAL_TAGS = 10
+SUGGESTED_EVERY = 20
+SUGGESTED_NAMES = 100
+CLUSTERS_BIG = 2_000
+CLUSTERS_SMALL = 4
 CHAT_CONVERSATIONS_BIG = 200
 CHAT_CONVERSATIONS_SMALL = 2
 CHAT_MESSAGES_PER_CONVERSATION = 10
@@ -261,6 +274,73 @@ def _speakers(conn: Connection, owners: list[tuple[int, int | None, int]], big: 
     )
 
 
+def _identities(conn: Connection) -> None:
+    _exec(
+        conn,
+        "UPDATE speaker s SET display_name = p.name, verified = true "
+        "FROM speaker_profile p WHERE s.profile_id = p.id",
+    )
+    _exec(
+        conn,
+        f"WITH f AS ({_RANKED_FILES}) "
+        "UPDATE speaker s SET suggested_name = 'Suggested ' || ((f.rn / :every) % :names), "
+        "confidence = 0.6, verified = false "
+        "FROM f WHERE s.media_file_id = f.id AND s.name = 'SPEAKER_02' AND f.rn % :every = 1",
+        every=SUGGESTED_EVERY,
+        names=SUGGESTED_NAMES,
+    )
+
+
+def _clusters(conn: Connection, owners: list[tuple[int, int | None, int]], big: set[int]) -> None:
+    _exec(
+        conn,
+        "INSERT INTO speaker_cluster (uuid, user_id, organization_id, label, member_count, "
+        "quality_score, created_at, updated_at) "
+        "SELECT gen_random_uuid(), o.uid, o.org, "
+        "CASE WHEN k % 10 = 0 THEN 'lib cluster ' || k END, 0, 0.5 + (k % 50) / 100.0, "
+        "CAST(:base AS timestamptz) + k * interval '1 minute', "
+        "CAST(:base AS timestamptz) + k * interval '1 minute' "
+        "FROM unnest(CAST(:uids AS integer[]), CAST(:orgs AS integer[]), "
+        "CAST(:counts AS integer[])) AS o(uid, org, cnt) "
+        "CROSS JOIN LATERAL generate_series(1, o.cnt) AS k ORDER BY k, o.uid",
+        uids=[o[0] for o in owners],
+        orgs=[o[1] for o in owners],
+        counts=[CLUSTERS_BIG if o[0] in big else CLUSTERS_SMALL for o in owners],
+        base=BASE_TIME,
+    )
+    _exec(
+        conn,
+        "WITH c AS (SELECT id, user_id, row_number() OVER (PARTITION BY user_id ORDER BY id) AS k "
+        "FROM speaker_cluster), "
+        "p AS (SELECT id, user_id, row_number() OVER (PARTITION BY user_id ORDER BY id) AS k "
+        "FROM speaker_profile) "
+        "UPDATE speaker_cluster sc SET promoted_to_profile_id = p.id FROM c JOIN p "
+        "ON p.user_id = c.user_id AND p.k = c.k / 50 WHERE sc.id = c.id AND c.k % 50 = 0",
+    )
+    _exec(
+        conn,
+        f"WITH f AS ({_RANKED_FILES}), "
+        "c AS (SELECT id, user_id, row_number() OVER (PARTITION BY user_id ORDER BY id) - 1 AS k, "
+        "count(*) OVER (PARTITION BY user_id) AS cnt FROM speaker_cluster) "
+        "INSERT INTO speaker_cluster_member (uuid, cluster_id, speaker_id, confidence, created_at) "
+        "SELECT gen_random_uuid(), c.id, sp.id, 0.8, CAST(:base AS timestamptz) "
+        "FROM f JOIN c ON c.user_id = f.user_id AND c.k = f.rn % c.cnt "
+        "JOIN speaker sp ON sp.media_file_id = f.id AND sp.name = 'SPEAKER_01' "
+        "ORDER BY c.id, sp.id",
+        base=BASE_TIME,
+    )
+    _exec(
+        conn,
+        "UPDATE speaker s SET cluster_id = m.cluster_id FROM speaker_cluster_member m "
+        "WHERE m.speaker_id = s.id",
+    )
+    _exec(
+        conn,
+        "UPDATE speaker_cluster c SET member_count = m.n FROM (SELECT cluster_id, count(*) AS n "
+        "FROM speaker_cluster_member GROUP BY cluster_id) m WHERE m.cluster_id = c.id",
+    )
+
+
 def _collections(
     conn: Connection, owners: list[tuple[int, int | None, int]], big: set[int]
 ) -> None:
@@ -438,6 +518,20 @@ def _chat(conn: Connection, owners: list[tuple[int, int | None, int]], big: set[
         "WHERE c.title LIKE 'lib chat %' ORDER BY c.id, m",
         last=CHAT_MESSAGES_PER_CONVERSATION - 1,
     )
+    _exec(
+        conn,
+        f"WITH f AS ({_RANKED_FILES}), "
+        "m AS (SELECT cm.id AS mid, c.user_id, "
+        "row_number() OVER (PARTITION BY c.user_id ORDER BY cm.id) AS n "
+        "FROM chat_message cm JOIN chat_conversation c ON c.id = cm.conversation_id "
+        "WHERE cm.role = 'assistant') "
+        "INSERT INTO chat_message_source (message_id, media_file_id, cited) "
+        "SELECT m.mid, CASE WHEN (2 * m.n + j) % 100 = 0 THEN NULL ELSE f.id END, j = 0 "
+        "FROM m CROSS JOIN generate_series(0, 1) AS j "
+        "JOIN f ON f.user_id = m.user_id AND f.rn = 1 + (2 * m.n + j) % :files "
+        "ORDER BY m.mid, j",
+        files=SMALL_FILES,
+    )
 
 
 def _sessions(conn: Connection, ids: dict[str, int], big: set[int]) -> None:
@@ -493,6 +587,8 @@ def _library(conn: Connection) -> dict[str, Any]:
     big = {ids["big-a"], ids["big-b"]}
     _media_files(conn, owners)
     _speakers(conn, owners, big)
+    _identities(conn)
+    _clusters(conn, owners, big)
     _collections(conn, owners, big)
     extra = _groups_and_shares(conn, ids, org_a, org_b)
     _tags(conn, owners, org_a, org_b)
@@ -544,6 +640,23 @@ def _library(conn: Connection) -> dict[str, Any]:
             "AND NOT EXISTS (SELECT 1 FROM collection_share s WHERE s.collection_id = c.id)",
             o=big_a,
             org=org_a,
+        ),
+        # big_a's first promoted cluster (labelled too: every fiftieth is every tenth).
+        "cluster_a": _one(
+            conn,
+            "SELECT min(id) FROM speaker_cluster WHERE user_id = :o "
+            "AND promoted_to_profile_id IS NOT NULL",
+            o=big_a,
+        ),
+        "conversation_a": _one(
+            conn, "SELECT min(id) FROM chat_conversation WHERE user_id = :o", o=big_a
+        ),
+        # A segmented file of big_a that answers cite (its first file).
+        "sourced_file_a": _one(
+            conn,
+            "SELECT min(s.media_file_id) FROM chat_message_source s "
+            "JOIN media_file f ON f.id = s.media_file_id WHERE f.user_id = :o",
+            o=big_a,
         ),
         "personal_file_big_a": _one(
             conn,

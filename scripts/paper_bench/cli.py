@@ -16,6 +16,7 @@ from paper_bench import (
     collect,
     figures,
     hostcheck,
+    ladder_cli,
     legs,
     manifest,
     numbers,
@@ -400,6 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument('--metrics', type=Path, required=True)
     p.set_defaults(func=_cmd_cleanup_uploads)
+    ladder_cli.register(sub, _add_run_flags, _options)
     return ap
 
 

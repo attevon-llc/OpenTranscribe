@@ -8,6 +8,10 @@
 #                         present (never in lite or --cpu, which leave DOCKER_RUNTIME empty).
 #   --with-engine-sweep   docker-compose.engine-sweep.yml: mounts engine/config/operator.sweep.toml
 #                         (SWEEP-ONLY values, NOT MEASURED). Never automatic.
+#   --with-fast-diarization      docker-compose.engine-fast-diarization.yml: speakrs in its cuda-fast mode through a
+#                         one-key operator file (engine/config/operator.fast-diarization.toml). Opt-in; the
+#                         default mode is unchanged. `serve` takes one operator file, so it cannot be
+#                         combined with --with-engine-sweep.
 #
 #   ./opentr.sh engine [--fresh <name>] [--dry-run] <ot-engine args...>
 #       runs `ot-engine <args>` in the engine container of that deployment (the engine publishes
@@ -129,6 +133,14 @@ engine_configure() {
     COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-sweep.yml"
     echo "   ⚠️  --with-engine-sweep: serve reads engine/config/operator.sweep.toml — SWEEP-ONLY, NOT MEASURED"
   fi
+  if [ -n "${WITH_FAST_DIARIZATION_FLAG:-}" ]; then
+    if [ -n "${WITH_ENGINE_SWEEP_FLAG:-}" ]; then
+      echo "❌ --with-fast-diarization and --with-engine-sweep each name the engine's one operator file; pick one." >&2
+      exit 2
+    fi
+    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-fast-diarization.yml"
+    echo "   ⚙️  --with-fast-diarization: speakrs runs in cuda-fast mode (engine/config/operator.fast-diarization.toml)"
+  fi
   if [ -z "${DRY_RUN_FLAG:-}" ]; then
     engine_ensure_secret "$secret"
     live_keys_ensure "$live_key" >/dev/null || exit 1
@@ -245,6 +257,7 @@ engine_prepare_models_dir() {
 
 engine_usage() {
   echo "  --with-engine-sweep  - Mount engine/config/operator.sweep.toml into the engine (SWEEP-ONLY, not measured)."
+  echo "  --with-fast-diarization     - Run speakrs in its cuda-fast mode (opt-in; the default stays cuda; not with --with-engine-sweep)."
   echo "  engine-tune [--fresh <name>] [--dry-run] [--show-command]  - Write speakrs' CUDA tune file on this card (stop the engine first;"
   echo "                         --dry-run measures without writing, --show-command prints the docker command only)."
   echo "  engine [--fresh <name>] [--dry-run] <args>  - Run ot-engine <args> in the engine container (config print,"

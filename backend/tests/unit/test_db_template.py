@@ -132,6 +132,62 @@ def test_schema_key_follows_the_server_and_ignores_bytecode(tmp_path: Path) -> N
     assert tpl.schema_key("server_version_num=170013;", root) != first
 
 
+def test_schema_key_follows_a_module_in_an_app_db_subpackage(tmp_path: Path) -> None:
+    """``app/db/schema_detect/`` decides what the migrate step stamps; ``app/db/*.py`` missed it."""
+    root = _tree(tmp_path)
+    ladder = root / "app" / "db" / "schema_detect" / "ladder.py"
+    ladder.parent.mkdir()
+    ladder.write_text("RUNGS = 1\n")
+    first = tpl.schema_key("server_version_num=170012;", root)
+    ladder.write_text("RUNGS = 2\n")
+    assert tpl.schema_key("server_version_num=170012;", root) != first
+
+
+def _revision_importing(root: Path, line: str) -> None:
+    (root / "alembic" / "versions" / "v900_probe.py").write_text(f"{line}\n")
+
+
+def test_schema_key_follows_an_app_module_a_revision_imports_from_outside_app_db(
+    tmp_path: Path,
+) -> None:
+    """A constant a revision reads from ``app.core`` shapes its DDL, so the key must move with it."""
+    root = _tree(tmp_path)
+    constants = root / "app" / "core" / "constants.py"
+    constants.parent.mkdir(parents=True)
+    constants.write_text("LIMIT = 1\n")
+    _revision_importing(root, "from app.core.constants import LIMIT")
+    first = tpl.schema_key("server_version_num=170012;", root)
+    constants.write_text("LIMIT = 2\n")
+    assert tpl.schema_key("server_version_num=170012;", root) != first
+
+
+def test_schema_key_follows_a_submodule_imported_by_name(tmp_path: Path) -> None:
+    """``from app.core import enums`` names a module, not an attribute of the package."""
+    root = _tree(tmp_path)
+    enums = root / "app" / "core" / "enums.py"
+    enums.parent.mkdir(parents=True)
+    (enums.parent / "__init__.py").write_text("")
+    enums.write_text("A = 1\n")
+    _revision_importing(root, "from app.core import enums")
+    first = tpl.schema_key("server_version_num=170012;", root)
+    enums.write_text("A = 2\n")
+    assert tpl.schema_key("server_version_num=170012;", root) != first
+
+
+def test_schema_key_ignores_an_app_module_no_revision_imports(tmp_path: Path) -> None:
+    """The control: the key is not the whole of ``app/``, so an unrelated edit costs no rebuild."""
+    root = _tree(tmp_path)
+    constants = root / "app" / "core" / "constants.py"
+    unrelated = root / "app" / "core" / "unrelated.py"
+    constants.parent.mkdir(parents=True)
+    constants.write_text("LIMIT = 1\n")
+    unrelated.write_text("X = 1\n")
+    _revision_importing(root, "from app.core.constants import LIMIT")
+    first = tpl.schema_key("server_version_num=170012;", root)
+    unrelated.write_text("X = 2\n")
+    assert tpl.schema_key("server_version_num=170012;", root) == first
+
+
 def test_schema_key_covers_the_real_inputs() -> None:
     """Every KEY_GLOBS pattern matches a real file, so none of them is silently dead."""
     dead = [pat for pat in tpl.KEY_GLOBS if not any(p.is_file() for p in _BACKEND.glob(pat))]

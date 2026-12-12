@@ -1,8 +1,8 @@
 """v480 migration + detection-arm consistency (live sessions, issue #69).
 
 The first tests are static. The last runs the revision's real ``upgrade()`` / ``downgrade()`` in a
-PRIVATE scratch database (precedent: ``test_v479_migration_consistency.py``) and takes the suite
-DDL lock EXCLUSIVE; it needs Postgres.
+PRIVATE scratch database (precedent: ``test_v479_migration_consistency.py``) and need no lock, since
+their DDL runs only on the scratch database's own connections; it needs Postgres.
 """
 
 from __future__ import annotations
@@ -16,10 +16,8 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
 from app.models import live_session as model
 from app.models.media import MediaFile
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import assert_foreign_keys_lead_an_index
@@ -123,44 +121,42 @@ def _session(conn, **values) -> None:
 
 def test_the_checks_the_cascades_and_the_repeatable_downgrade():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v480") as conn:
-            conn.execute(text(_PREREQUISITES))
-            _apply(conn, module.upgrade)
-            _apply(conn, module.upgrade)  # idempotent
+    with scratch_connection("ot_v480") as conn:
+        conn.execute(text(_PREREQUISITES))
+        _apply(conn, module.upgrade)
+        _apply(conn, module.upgrade)  # idempotent
 
-            assert conn.execute(text("SELECT live FROM media_file WHERE id = 1")).scalar() is False
+        assert conn.execute(text("SELECT live FROM media_file WHERE id = 1")).scalar() is False
 
-            _session(conn)
-            _rejects(conn, _session)  # one session per file
-            _rejects(conn, _session, file=2, state="nope")
-            _rejects(conn, _session, file=2, engine="made_up")
-            _rejects(conn, _session, file=2, seq=-1)
-            for state in model.STATES:
-                conn.execute(text("DELETE FROM live_session"))
-                _session(conn, state=state)
+        _session(conn)
+        _rejects(conn, _session)  # one session per file
+        _rejects(conn, _session, file=2, state="nope")
+        _rejects(conn, _session, file=2, engine="made_up")
+        _rejects(conn, _session, file=2, seq=-1)
+        for state in model.STATES:
+            conn.execute(text("DELETE FROM live_session"))
+            _session(conn, state=state)
 
+        conn.execute(
+            text(
+                "INSERT INTO live_session_checkpoint (live_session_id, seq, payload) "
+                "SELECT id, 1, '{}'::jsonb FROM live_session"
+            )
+        )
+        with pytest.raises(IntegrityError), conn.begin_nested():
             conn.execute(
                 text(
                     "INSERT INTO live_session_checkpoint (live_session_id, seq, payload) "
                     "SELECT id, 1, '{}'::jsonb FROM live_session"
                 )
             )
-            with pytest.raises(IntegrityError), conn.begin_nested():
-                conn.execute(
-                    text(
-                        "INSERT INTO live_session_checkpoint (live_session_id, seq, payload) "
-                        "SELECT id, 1, '{}'::jsonb FROM live_session"
-                    )
-                )
 
-            conn.execute(text("DELETE FROM media_file WHERE id = 1"))
-            for table in ("live_session", "live_session_checkpoint"):
-                assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0
+        conn.execute(text("DELETE FROM media_file WHERE id = 1"))
+        for table in ("live_session", "live_session_checkpoint"):
+            assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0
 
-            _apply(conn, module.downgrade)
-            _apply(conn, module.downgrade)
-            tables = set(inspect(conn).get_table_names())
-            assert not {"live_session", "live_session_checkpoint"} & tables
-            assert "live" not in {c["name"] for c in inspect(conn).get_columns("media_file")}
+        _apply(conn, module.downgrade)
+        _apply(conn, module.downgrade)
+        tables = set(inspect(conn).get_table_names())
+        assert not {"live_session", "live_session_checkpoint"} & tables
+        assert "live" not in {c["name"] for c in inspect(conn).get_columns("media_file")}

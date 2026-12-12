@@ -25,6 +25,7 @@ the real path is proven by ``unit/test_ddl_clone_isolation.py``.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import itertools
 import json
@@ -65,7 +66,7 @@ _BACKEND_DIR = Path(__file__).resolve().parents[2]
 KEY_GLOBS = (
     "alembic/versions/**/*",
     "alembic/env.py",
-    "app/db/*.py",
+    "app/db/**/*.py",
     "app/startup/migrate.py",
     "tests/fixtures/db_template.py",
 )
@@ -111,14 +112,56 @@ class ConnectionAdmin:
         return [tuple(row) for row in result] if result.returns_rows else []
 
 
+def _module_files(backend_dir: Path, module: str) -> set[Path]:
+    """The file of ``module`` and the ``__init__`` of each package above it, as far as they exist."""
+    parts = module.split(".")
+    found: set[Path] = set()
+    for depth in range(1, len(parts) + 1):
+        base = backend_dir.joinpath(*parts[:depth])
+        if (base / "__init__.py").is_file():
+            found.add(base / "__init__.py")
+        elif depth == len(parts) and base.with_suffix(".py").is_file():
+            found.add(base.with_suffix(".py"))
+    return found
+
+
+def revision_app_imports(backend_dir: Path) -> set[Path]:
+    """The ``app`` modules outside ``app/db`` that the revisions import (a constant they read).
+
+    Only the revisions: ``app/db`` is already in the key, and the rest of ``app`` does not decide
+    the schema. The scan is one level deep, so a constant a revision's own import re-exports from
+    a third module is not followed; a revision that does that should import it from its source.
+    ``from app.core import enums`` is read as the module ``app.core.enums`` as well as the package.
+    """
+    found: set[Path] = set()
+    for revision in backend_dir.glob("alembic/versions/**/*.py"):
+        try:
+            tree = ast.parse(revision.read_bytes())
+        except SyntaxError:  # the migrate step fails on it, with a better message
+            continue
+        for node in ast.walk(tree):
+            modules: list[str] = []
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                modules = [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+            for module in modules:
+                if module.split(".")[0] == "app" and not module.startswith("app.db"):
+                    found |= _module_files(backend_dir, module)
+    return found
+
+
 def schema_key(server_facts: str, backend_dir: Path = _BACKEND_DIR) -> str:
-    """sha256 over every ``KEY_GLOBS`` file (sorted path + content hash) and ``server_facts``."""
+    """sha256 over every key file (sorted path + content hash) and ``server_facts``.
+
+    The key files are the ``KEY_GLOBS`` and the ``app`` modules the revisions import.
+    """
     files = {
         path
         for pattern in KEY_GLOBS
         for path in backend_dir.glob(pattern)
         if path.is_file() and "__pycache__" not in path.parts
-    }
+    } | revision_app_imports(backend_dir)
     digest = hashlib.sha256()
     for path in sorted(files):
         rel = path.relative_to(backend_dir).as_posix()

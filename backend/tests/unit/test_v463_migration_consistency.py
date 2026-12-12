@@ -2,8 +2,8 @@
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
 (precedent: ``test_v461_migration_consistency.py``) holding a minimal ``user`` and ``media_file``,
-so no DDL touches the shared suite database; each takes the suite DDL lock EXCLUSIVE, which is
-what ``test_ddl_marker_discipline`` looks for in a test that runs DDL without ``db_session``.
+so no DDL touches the shared suite database; it takes no lock, since its DDL runs only on the
+scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -25,8 +25,6 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v463_add_media_file_trash"
 COLUMNS = {"deleted_at", "deleted_by_user_id", "purge_after", "trash_origin"}
@@ -191,49 +189,45 @@ def test_a_half_trashed_row_is_refused(db_session, normal_user):
 
 def test_the_upgrade_is_idempotent_the_actor_fk_sets_null_and_the_downgrade_removes_it_all():
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch:
-            with scratch.begin() as conn:
-                conn.execute(text(module.UPGRADE_SQL))
-                conn.execute(text(module.UPGRADE_SQL))
-                assert _constraint_names(conn) >= CONSTRAINTS
-                validated: dict[str, bool] = {
-                    str(name): bool(ok)
-                    for name, ok in conn.execute(
-                        text(
-                            "SELECT conname, convalidated FROM pg_constraint "
-                            "WHERE conrelid = 'media_file'::regclass"
-                        )
-                    )
-                }
-                assert all(validated[c] for c in CONSTRAINTS), validated
-                owner = conn.execute(text('INSERT INTO "user" DEFAULT VALUES RETURNING id'))
-                owner_id = owner.scalar()
-                actor_id = conn.execute(
-                    text('INSERT INTO "user" DEFAULT VALUES RETURNING id')
-                ).scalar()
-                file_id = conn.execute(
-                    text("INSERT INTO media_file (user_id) VALUES (:o) RETURNING id"),
-                    {"o": owner_id},
-                ).scalar()
-                conn.execute(
-                    text(f"UPDATE media_file SET {_TRASHED} WHERE id = :i"),
-                    {"i": file_id, "u": actor_id},
-                )
-                # The trashed row outlives the account of whoever trashed it.
-                conn.execute(text('DELETE FROM "user" WHERE id = :a'), {"a": actor_id})
-                row = conn.execute(
+    with _scratch_database() as scratch:
+        with scratch.begin() as conn:
+            conn.execute(text(module.UPGRADE_SQL))
+            conn.execute(text(module.UPGRADE_SQL))
+            assert _constraint_names(conn) >= CONSTRAINTS
+            validated: dict[str, bool] = {
+                str(name): bool(ok)
+                for name, ok in conn.execute(
                     text(
-                        "SELECT deleted_at IS NOT NULL, deleted_by_user_id FROM media_file "
-                        "WHERE id = :i"
-                    ),
-                    {"i": file_id},
-                ).one()
-                assert tuple(row) == (True, None)
-            with scratch.begin() as conn:
-                conn.execute(text(module.DOWNGRADE_SQL))
-                conn.execute(text(module.DOWNGRADE_SQL))
-                live = {c["name"] for c in inspect(conn).get_columns("media_file")}
-                assert not (COLUMNS & live)
-                assert not (CONSTRAINTS & _constraint_names(conn))
+                        "SELECT conname, convalidated FROM pg_constraint "
+                        "WHERE conrelid = 'media_file'::regclass"
+                    )
+                )
+            }
+            assert all(validated[c] for c in CONSTRAINTS), validated
+            owner = conn.execute(text('INSERT INTO "user" DEFAULT VALUES RETURNING id'))
+            owner_id = owner.scalar()
+            actor_id = conn.execute(text('INSERT INTO "user" DEFAULT VALUES RETURNING id')).scalar()
+            file_id = conn.execute(
+                text("INSERT INTO media_file (user_id) VALUES (:o) RETURNING id"),
+                {"o": owner_id},
+            ).scalar()
+            conn.execute(
+                text(f"UPDATE media_file SET {_TRASHED} WHERE id = :i"),
+                {"i": file_id, "u": actor_id},
+            )
+            # The trashed row outlives the account of whoever trashed it.
+            conn.execute(text('DELETE FROM "user" WHERE id = :a'), {"a": actor_id})
+            row = conn.execute(
+                text(
+                    "SELECT deleted_at IS NOT NULL, deleted_by_user_id FROM media_file "
+                    "WHERE id = :i"
+                ),
+                {"i": file_id},
+            ).one()
+            assert tuple(row) == (True, None)
+        with scratch.begin() as conn:
+            conn.execute(text(module.DOWNGRADE_SQL))
+            conn.execute(text(module.DOWNGRADE_SQL))
+            live = {c["name"] for c in inspect(conn).get_columns("media_file")}
+            assert not (COLUMNS & live)
+            assert not (CONSTRAINTS & _constraint_names(conn))

@@ -1,9 +1,8 @@
 """v462 migration + detection-arm consistency (the speaker identity history, issue #1336).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v461_migration_consistency.py``), so no DDL touches the shared suite database;
-each takes the suite DDL lock EXCLUSIVE, which is what ``test_ddl_marker_discipline`` looks for in
-a test that runs DDL without ``db_session``.
+(precedent: ``test_v461_migration_consistency.py``), so no DDL touches the shared suite database; it
+takes no lock, since its DDL runs only on the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -23,8 +22,6 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.engine import make_url
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v462_add_speaker_identity_event"
 TABLE = "speaker_identity_event"
@@ -142,45 +139,43 @@ def test_the_live_table_matches_the_model(db_session):
 def test_the_upgrade_is_idempotent_and_the_downgrade_removes_the_table():
     module = _load(REVISION)
     guard_functions = _load("v453_audit_row_immutability").FUNCTIONS_SQL
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch:
-            with scratch.begin() as conn:
-                conn.execute(text(_PARENTS_SQL + guard_functions))
-                for _ in range(2):
-                    conn.execute(text(module.TABLE_SQL))
-                    conn.execute(text(module.GUARD_SQL))
-                constraints = {
-                    r[0]
-                    for r in conn.execute(
-                        text(
-                            "SELECT conname FROM pg_constraint "
-                            "WHERE conrelid = 'speaker_identity_event'::regclass"
-                        )
+    with _scratch_database() as scratch:
+        with scratch.begin() as conn:
+            conn.execute(text(_PARENTS_SQL + guard_functions))
+            for _ in range(2):
+                conn.execute(text(module.TABLE_SQL))
+                conn.execute(text(module.GUARD_SQL))
+            constraints = {
+                r[0]
+                for r in conn.execute(
+                    text(
+                        "SELECT conname FROM pg_constraint "
+                        "WHERE conrelid = 'speaker_identity_event'::regclass"
                     )
-                }
-                assert {
-                    "ck_speaker_identity_event_kind",
-                    "ck_speaker_identity_event_actor",
-                    "ck_speaker_identity_event_json",
-                } <= constraints
-                triggers = set(
-                    conn.execute(
-                        text(
-                            "SELECT tgname FROM pg_trigger "
-                            "WHERE tgrelid = 'speaker_identity_event'::regclass "
-                            "AND NOT tgisinternal"
-                        )
-                    ).scalars()
                 )
-                assert triggers == {
-                    "trg_speaker_identity_event_guard",
-                    "trg_audit_guard_truncate_speaker_identity_event",
-                }
-            with scratch.begin() as conn:
-                conn.execute(text(module.DOWNGRADE_SQL))
-                conn.execute(text(module.DOWNGRADE_SQL))
-                assert TABLE not in inspect(conn).get_table_names()
-                assert not conn.execute(
-                    text("SELECT to_regprocedure('speaker_identity_event_guard()')")
-                ).scalar()
+            }
+            assert {
+                "ck_speaker_identity_event_kind",
+                "ck_speaker_identity_event_actor",
+                "ck_speaker_identity_event_json",
+            } <= constraints
+            triggers = set(
+                conn.execute(
+                    text(
+                        "SELECT tgname FROM pg_trigger "
+                        "WHERE tgrelid = 'speaker_identity_event'::regclass "
+                        "AND NOT tgisinternal"
+                    )
+                ).scalars()
+            )
+            assert triggers == {
+                "trg_speaker_identity_event_guard",
+                "trg_audit_guard_truncate_speaker_identity_event",
+            }
+        with scratch.begin() as conn:
+            conn.execute(text(module.DOWNGRADE_SQL))
+            conn.execute(text(module.DOWNGRADE_SQL))
+            assert TABLE not in inspect(conn).get_table_names()
+            assert not conn.execute(
+                text("SELECT to_regprocedure('speaker_identity_event_guard()')")
+            ).scalar()

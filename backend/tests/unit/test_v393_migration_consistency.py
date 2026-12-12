@@ -20,12 +20,13 @@ import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
-import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-#: ``ddl_exclusive`` is applied PER TEST, never to the module: every EXCLUSIVE advisory
-#: lock drains all other xdist workers (issue #431).
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v393_add_overlap_timing_columns"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -160,8 +161,7 @@ def test_detection_arm_returns_v393_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker(db_session):
+def test_detection_stamps_lower_without_the_marker(ddl_session):
     """Drop the marker column and the ladder must stop matching v393.
 
     Asserted as a *band* — at or after v392, strictly before v393 — because an exact
@@ -170,13 +170,13 @@ def test_detection_stamps_lower_without_the_marker(db_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(f"ALTER TABLE file_pipeline_timing DROP COLUMN {_MARKER}"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
         # finally, not a trailing call: this mutates the SHARED dev schema.
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None, "the ladder matched no revision at all"
     order = _chain_order()
@@ -185,11 +185,10 @@ def test_detection_stamps_lower_without_the_marker(db_session):
     )
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
         conn.execute(text(module.UPGRADE_SQL))
@@ -202,14 +201,13 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
         ).scalar()
         assert count == len(_COLUMNS)
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(db_session):
+def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(ddl_session):
     """The downgrade is executed here, not merely read."""
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))  # idempotent both ways
@@ -222,4 +220,4 @@ def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(db_sess
         for column in _COLUMNS:
             assert column in live
     finally:
-        db_session.rollback()
+        ddl_session.rollback()

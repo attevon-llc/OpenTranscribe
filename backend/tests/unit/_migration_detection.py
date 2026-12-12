@@ -203,9 +203,9 @@ def assert_follows_with_single_head(revision: str, down_revision: str) -> None:
 def scratch_connection(prefix: str) -> Iterator[Connection]:
     """A transactional connection to a private throwaway database.
 
-    Lets a revision's real SQL run without touching the shared test database. This does
-    NOT take the DDL lock: the caller must hold ``acquire_ddl_lock_exclusive`` itself, in
-    the test body, where ``test_ddl_marker_discipline`` can see it.
+    Lets a revision's real SQL run without touching the shared test database. The DDL
+    runs on the database's own connections, which locks nothing any other worker uses, so
+    the test takes no DDL lock (``test_ddl_marker_discipline`` knows this helper).
     """
     from app.core.config import settings
 

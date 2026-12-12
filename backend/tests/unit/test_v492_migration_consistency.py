@@ -13,10 +13,8 @@ from sqlalchemy import Table
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from app.db.base import engine as shared_engine
 from app.db.llm_usage_indexes import LLM_CONFIG_TIME
 from app.models.usage_event import UsageEvent
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
@@ -69,27 +67,25 @@ def test_detection_arm_returns_v492_or_later_on_current_schema(db_session):
 
 def test_upgrade_is_idempotent_keeps_rows_and_sets_null_when_a_connection_goes():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v492") as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
+    with scratch_connection("ot_v492") as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
 
-            assert conn.execute(text("SELECT llm_config_id FROM usage_event")).scalars().all() == [
-                None,
-                None,
-            ]
-            conn.execute(text("UPDATE usage_event SET llm_config_id = 1 WHERE id = 1"))
-            with pytest.raises(Exception, match="fk_usage_event_llm_config"):
-                with conn.begin_nested():
-                    conn.execute(text("UPDATE usage_event SET llm_config_id = 99 WHERE id = 2"))
+        assert conn.execute(text("SELECT llm_config_id FROM usage_event")).scalars().all() == [
+            None,
+            None,
+        ]
+        conn.execute(text("UPDATE usage_event SET llm_config_id = 1 WHERE id = 1"))
+        with pytest.raises(Exception, match="fk_usage_event_llm_config"):
+            with conn.begin_nested():
+                conn.execute(text("UPDATE usage_event SET llm_config_id = 99 WHERE id = 2"))
 
-            conn.execute(text("DELETE FROM user_llm_settings WHERE id = 1"))
-            assert conn.execute(text("SELECT count(*) FROM usage_event")).scalar() == 2
-            assert conn.execute(text("SELECT count(llm_config_id) FROM usage_event")).scalar() == 0
+        conn.execute(text("DELETE FROM user_llm_settings WHERE id = 1"))
+        assert conn.execute(text("SELECT count(*) FROM usage_event")).scalar() == 2
+        assert conn.execute(text("SELECT count(llm_config_id) FROM usage_event")).scalar() == 0
 
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            columns = {c["name"] for c in inspect(conn).get_columns("usage_event")}
-            assert "llm_config_id" not in columns
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        columns = {c["name"] for c in inspect(conn).get_columns("usage_event")}
+        assert "llm_config_id" not in columns

@@ -55,11 +55,10 @@ def test_hit_rewrites_only_the_matching_citation(db_session, normal_user):
 # CREATE INDEX takes a SHARE lock on chat_message, which waits for every other worker's open
 # write to it and queues every later writer behind that wait. The DDL discipline scanner cannot
 # see a statement that comes from IndexSpec.create_sql(), so the test spells the DDL out.
-@pytest.mark.ddl_exclusive
-def test_probe_is_answered_by_the_gin_index(db_session):
+def test_probe_is_answered_by_the_gin_index(ddl_session):
     from app.db.chat_indexes import CITATIONS_GIN
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(
         text(
             "CREATE INDEX IF NOT EXISTS ix_chat_message_citations_gin "

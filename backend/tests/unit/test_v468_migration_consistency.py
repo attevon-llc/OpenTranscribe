@@ -2,8 +2,7 @@
 
 The backfill, idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch
 database (precedent: ``test_v467_migration_consistency.py``), so no DDL touches the shared suite
-database; each takes the suite DDL lock EXCLUSIVE, which is what ``test_ddl_marker_discipline``
-looks for in a test that runs DDL without ``db_session``.
+database; it takes no lock, since its DDL runs only on the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -23,8 +22,6 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.engine import make_url
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v468_add_organization_owner"
 _VERSIONS = Path(__file__).resolve().parents[2] / "alembic" / "versions"
@@ -127,75 +124,65 @@ def test_the_orm_mirrors_the_owner_column(db_session):
 
 def test_the_backfill_names_the_earliest_admin_and_the_upgrade_is_idempotent():
     module = _module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text("INSERT INTO organization (id) VALUES (1), (2), (3), (4)"))
-            # Org 1: a member joined first, then two admins; the earlier admin owns it.
-            _member(conn, 1, 1, "org:member", "2026-01-01")
-            _member(conn, 1, 3, "org:admin", "2026-03-01")
-            _member(conn, 1, 2, "org:admin", "2026-02-01")
-            # Org 2: same instant, the lower membership id wins.
-            _member(conn, 2, 5, "org:admin", "2026-02-01")
-            _member(conn, 2, 4, "org:admin", "2026-02-01")
-            # Org 3: members only. Org 4: no memberships at all.
-            _member(conn, 3, 1, "org:member", "2026-01-01")
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text("INSERT INTO organization (id) VALUES (1), (2), (3), (4)"))
+        # Org 1: a member joined first, then two admins; the earlier admin owns it.
+        _member(conn, 1, 1, "org:member", "2026-01-01")
+        _member(conn, 1, 3, "org:admin", "2026-03-01")
+        _member(conn, 1, 2, "org:admin", "2026-02-01")
+        # Org 2: same instant, the lower membership id wins.
+        _member(conn, 2, 5, "org:admin", "2026-02-01")
+        _member(conn, 2, 4, "org:admin", "2026-02-01")
+        # Org 3: members only. Org 4: no memberships at all.
+        _member(conn, 3, 1, "org:member", "2026-01-01")
 
-            conn.execute(text(module.UPGRADE_SQL))
-            first = _owners(conn)
-            conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        first = _owners(conn)
+        conn.execute(text(module.UPGRADE_SQL))
 
-            assert first == {1: 2, 2: 5, 3: None, 4: None}
-            assert _owners(conn) == first
+        assert first == {1: 2, 2: 5, 3: None, 4: None}
+        assert _owners(conn) == first
 
 
 def test_an_existing_owner_is_never_overwritten_by_the_backfill():
     module = _module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text("INSERT INTO organization (id) VALUES (1)"))
-            _member(conn, 1, 2, "org:admin", "2026-02-01")
-            _member(conn, 1, 3, "org:admin", "2026-03-01")
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text("UPDATE organization SET owner_user_id = 3"))
-            conn.execute(text(module.UPGRADE_SQL))
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text("INSERT INTO organization (id) VALUES (1)"))
+        _member(conn, 1, 2, "org:admin", "2026-02-01")
+        _member(conn, 1, 3, "org:admin", "2026-03-01")
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text("UPDATE organization SET owner_user_id = 3"))
+        conn.execute(text(module.UPGRADE_SQL))
 
-            assert _owners(conn) == {1: 3}
+        assert _owners(conn) == {1: 3}
 
 
 def test_deleting_the_owners_account_clears_ownership_and_keeps_the_organization():
     module = _module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text("INSERT INTO organization (id) VALUES (1)"))
-            _member(conn, 1, 2, "org:admin", "2026-02-01")
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text('DELETE FROM "user" WHERE id = 2'))
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text("INSERT INTO organization (id) VALUES (1)"))
+        _member(conn, 1, 2, "org:admin", "2026-02-01")
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text('DELETE FROM "user" WHERE id = 2'))
 
-            assert _owners(conn) == {1: None}
+        assert _owners(conn) == {1: None}
 
 
 def test_the_downgrade_drops_the_column_and_the_constraint_and_is_repeatable():
     module = _module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text("INSERT INTO organization (id) VALUES (1)"))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text("INSERT INTO organization (id) VALUES (1)"))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
 
-            assert "owner_user_id" not in {
-                c["name"] for c in inspect(conn).get_columns("organization")
-            }
-            assert not conn.execute(
-                text("SELECT 1 FROM pg_constraint WHERE conname = 'fk_organization_owner_user'")
-            ).first()
-            conn.execute(text(module.UPGRADE_SQL))
-            assert _owners(conn) == {1: None}
+        assert "owner_user_id" not in {c["name"] for c in inspect(conn).get_columns("organization")}
+        assert not conn.execute(
+            text("SELECT 1 FROM pg_constraint WHERE conname = 'fk_organization_owner_user'")
+        ).first()
+        conn.execute(text(module.UPGRADE_SQL))
+        assert _owners(conn) == {1: None}

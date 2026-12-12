@@ -1,0 +1,15 @@
+# OPT-IN -- loaded by `./opentr.sh start dev --with-fast-diarization`, never by a plain start and never by
+# anything automatic. It runs speakrs in its "cuda-fast" mode (a 2 s segmentation step) for the
+# model ladder's cuda-fast legs; the default mode stays "cuda".
+#
+# The engine reads the diarization mode from an operator file only (a model table cannot be set from
+# the environment), so this overlay does what docker-compose.engine-sweep.yml does for its own file:
+# it mounts engine/config/operator.fast-diarization.toml (one key, the mode) and points `serve` at it.
+# `serve` takes one operator file, so this overlay and the sweep overlay exclude each other
+# (opentr.sh refuses the pair).
+
+services:
+  ot-engine:
+    command: ["serve", "--operator-file", "/etc/ot-engine/operator.fast-diarization.toml"]
+    volumes:
+      - ./engine/config/operator.fast-diarization.toml:/etc/ot-engine/operator.fast-diarization.toml:ro

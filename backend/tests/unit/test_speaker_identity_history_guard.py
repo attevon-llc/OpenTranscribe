@@ -45,10 +45,20 @@ def _exists(conn, event_id: int) -> bool:
     )
 
 
+def _world_on(session, user):
+    speaker = make_speaker(session, user, make_file(session, user))
+    return session.connection(), speaker
+
+
 @pytest.fixture
 def world(db_session, normal_user):
-    speaker = make_speaker(db_session, normal_user, make_file(db_session, normal_user))
-    return db_session.connection(), speaker
+    return _world_on(db_session, normal_user)
+
+
+@pytest.fixture
+def ddl_world(ddl_session, ddl_normal_user):
+    """``world`` in the module's clone, for the test that truncates."""
+    return _world_on(ddl_session, ddl_normal_user)
 
 
 def test_an_update_of_a_recorded_value_is_refused(world):
@@ -109,12 +119,11 @@ def test_only_a_voiceprint_row_goes_and_only_under_the_purge_switch(world):
     assert (_exists(conn, machine), _exists(conn, person)) == (False, True)
 
 
-@pytest.mark.ddl_exclusive
-def test_truncate_is_refused(db_session, world):
-    # TRUNCATE takes ACCESS EXCLUSIVE before the guard trigger refuses it, so it needs the
-    # suite-wide lock; `world`'s connection is db_session's, which is what the marker covers.
-    conn, speaker = world
-    assert conn is db_session.connection()
+def test_truncate_is_refused(ddl_session, ddl_world):
+    # TRUNCATE takes ACCESS EXCLUSIVE before the guard trigger refuses it, so it runs in the
+    # module's clone, where that lock waits on nobody.
+    conn, speaker = ddl_world
+    assert conn is ddl_session.connection()
     _event(conn, speaker.id)
     with assert_refused(conn):
         conn.execute(text("TRUNCATE speaker_identity_event"))

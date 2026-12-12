@@ -1,9 +1,8 @@
 """v464 migration + detection-arm consistency (one open scheduled erasure per subject, #1105).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v461_migration_consistency.py``), so no DDL touches the shared suite database;
-each takes the suite DDL lock EXCLUSIVE, which is what ``test_ddl_marker_discipline`` looks for in
-a test that runs DDL without ``db_session``.
+(precedent: ``test_v461_migration_consistency.py``), so no DDL touches the shared suite database; it
+takes no lock, since its DDL runs only on the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -29,8 +28,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import InternalError
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v464_generalise_erasure_grace_index"
 NEW_INDEX = "uq_erasure_ledger_open_grace_subject"
@@ -191,49 +188,43 @@ def test_a_member_erasure_and_the_same_persons_own_request_can_both_be_open(
 )
 def test_one_open_request_per_subject(first, second, collides):
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            conn.execute(text(_LEDGER_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            _open(conn, *first)
-            if collides:
-                with pytest.raises(IntegrityError, match=NEW_INDEX), conn.begin_nested():
-                    _open(conn, *second)
-            else:
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        conn.execute(text(_LEDGER_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        _open(conn, *first)
+        if collides:
+            with pytest.raises(IntegrityError, match=NEW_INDEX), conn.begin_nested():
                 _open(conn, *second)
+        else:
+            _open(conn, *second)
 
 
 def test_the_upgrade_is_idempotent_and_the_downgrade_restores_the_v455_index():
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch:
-            with scratch.begin() as conn:
-                conn.execute(text(_LEDGER_SQL))
-                conn.execute(text(module.UPGRADE_SQL))
-                conn.execute(text(module.UPGRADE_SQL))
-                assert NEW_INDEX in _indexes(conn)
-                assert OLD_INDEX not in _indexes(conn)
-                _open(conn, "user", 1, None)
-            with scratch.begin() as conn:
-                conn.execute(text(module.DOWNGRADE_SQL))
-                conn.execute(text(module.DOWNGRADE_SQL))
-                assert OLD_INDEX in _indexes(conn)
-                assert NEW_INDEX not in _indexes(conn)
+    with _scratch_database() as scratch:
+        with scratch.begin() as conn:
+            conn.execute(text(_LEDGER_SQL))
+            conn.execute(text(module.UPGRADE_SQL))
+            conn.execute(text(module.UPGRADE_SQL))
+            assert NEW_INDEX in _indexes(conn)
+            assert OLD_INDEX not in _indexes(conn)
+            _open(conn, "user", 1, None)
+        with scratch.begin() as conn:
+            conn.execute(text(module.DOWNGRADE_SQL))
+            conn.execute(text(module.DOWNGRADE_SQL))
+            assert OLD_INDEX in _indexes(conn)
+            assert NEW_INDEX not in _indexes(conn)
 
 
 def test_the_downgrade_refuses_while_a_member_erasure_is_open():
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch:
-            with scratch.begin() as conn:
-                conn.execute(text(_LEDGER_SQL))
-                conn.execute(text(module.UPGRADE_SQL))
-                _open(conn, "org_member", 1, 7)
-            with (
-                pytest.raises(InternalError, match="Cannot downgrade v464"),
-                scratch.begin() as conn,
-            ):
-                conn.execute(text(module.DOWNGRADE_SQL))
+    with _scratch_database() as scratch:
+        with scratch.begin() as conn:
+            conn.execute(text(_LEDGER_SQL))
+            conn.execute(text(module.UPGRADE_SQL))
+            _open(conn, "org_member", 1, 7)
+        with (
+            pytest.raises(InternalError, match="Cannot downgrade v464"),
+            scratch.begin() as conn,
+        ):
+            conn.execute(text(module.DOWNGRADE_SQL))

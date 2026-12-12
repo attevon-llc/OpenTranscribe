@@ -1,7 +1,8 @@
 """v470 migration + detection-arm consistency (the language forced for one run, issue #1263).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v468_migration_consistency.py``); each takes the suite DDL lock EXCLUSIVE.
+(precedent: ``test_v468_migration_consistency.py``); it takes no lock, since its DDL runs only on
+the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -11,8 +12,6 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
@@ -49,44 +48,40 @@ def test_the_orm_mirrors_the_column_and_its_check(db_session):
 
 def test_upgrade_is_idempotent_keeps_rows_and_refuses_a_malformed_code():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v470") as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text("INSERT INTO media_file (filename) VALUES ('a'), ('b')"))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
+    with scratch_connection("ot_v470") as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text("INSERT INTO media_file (filename) VALUES ('a'), ('b')"))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
 
-            rows = conn.execute(text("SELECT requested_source_language FROM media_file")).all()
-            assert [tuple(r) for r in rows] == [(None,), (None,)]
-            for ok in ("fr", "auto", "haw"):
+        rows = conn.execute(text("SELECT requested_source_language FROM media_file")).all()
+        assert [tuple(r) for r in rows] == [(None,), (None,)]
+        for ok in ("fr", "auto", "haw"):
+            conn.execute(
+                text("UPDATE media_file SET requested_source_language = :v WHERE id = 1"),
+                {"v": ok},
+            )
+        for bad in ("", "FR", "english", "f"):
+            with pytest.raises(IntegrityError), conn.begin_nested():
                 conn.execute(
-                    text("UPDATE media_file SET requested_source_language = :v WHERE id = 1"),
-                    {"v": ok},
+                    text("UPDATE media_file SET requested_source_language = :v WHERE id = 2"),
+                    {"v": bad},
                 )
-            for bad in ("", "FR", "english", "f"):
-                with pytest.raises(IntegrityError), conn.begin_nested():
-                    conn.execute(
-                        text("UPDATE media_file SET requested_source_language = :v WHERE id = 2"),
-                        {"v": bad},
-                    )
 
 
 def test_the_downgrade_drops_column_and_constraint_and_is_repeatable():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v470") as conn:
-            conn.execute(text(_BASE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
+    with scratch_connection("ot_v470") as conn:
+        conn.execute(text(_BASE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
 
-            cols = {c["name"] for c in inspect(conn).get_columns("media_file")}
-            assert "requested_source_language" not in cols
-            assert not conn.execute(
-                text(
-                    "SELECT 1 FROM pg_constraint "
-                    "WHERE conname = 'ck_media_file_requested_source_language'"
-                )
-            ).first()
+        cols = {c["name"] for c in inspect(conn).get_columns("media_file")}
+        assert "requested_source_language" not in cols
+        assert not conn.execute(
+            text(
+                "SELECT 1 FROM pg_constraint "
+                "WHERE conname = 'ck_media_file_requested_source_language'"
+            )
+        ).first()

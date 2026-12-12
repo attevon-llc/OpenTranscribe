@@ -19,13 +19,10 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-#: `ddl_exclusive` is applied PER TEST below, never to the module. An EXCLUSIVE advisory-lock
-#: acquisition drains every other xdist worker, so spending one on a read-only schema
-#: assertion turns that assertion into a full-suite barrier — that is what made this group
-#: 414 s of a 511 s wall clock. Only the tests that actually execute ALTER/DROP/CREATE carry
-#: it; the lock's EXCLUSIVE mode already serialises them against each other across workers,
-#: so `xdist_group` is not needed on top (issue #389, #431).
-#: Both directions are enforced by `tests/unit/test_ddl_marker_discipline.py`.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v382_scim_tokens"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -80,28 +77,26 @@ def test_detection_arm_returns_v382_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, tables, REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_needs_the_table(db_session):
+def test_detection_needs_the_table(ddl_session):
     """Without ``scim_token`` the ladder must stamp lower so the DDL still runs."""
     from app.db.migrations import _detect_schema_version
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text("DROP TABLE IF EXISTS scim_token CASCADE"))
     tables = inspect(conn).get_table_names()
     assert _detect_schema_version(conn, tables) == "v381_approval_state"
-    db_session.rollback()
+    ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_needs_the_widened_check(db_session):
+def test_detection_needs_the_widened_check(ddl_session):
     """The table alone is not the revision — see this module's docstring."""
     from app.db.migrations import _detect_schema_version
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text("ALTER TABLE group_mapping DROP CONSTRAINT ck_group_mapping_source_valid"))
     tables = inspect(conn).get_table_names()
     assert _detect_schema_version(conn, tables) == "v381_approval_state"
-    db_session.rollback()
+    ddl_session.rollback()
 
 
 def test_the_table_has_the_documented_shape(db_session):

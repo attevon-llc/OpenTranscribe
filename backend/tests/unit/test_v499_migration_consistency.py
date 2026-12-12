@@ -1,7 +1,7 @@
 """v499 migration + detection-arm consistency (request log and export jobs, issue #1132).
 
-The scratch-database checks replay the revision's real SQL (on top of v498's) in a PRIVATE
-database; each takes the suite DDL lock EXCLUSIVE in its body.
+The scratch-database checks replay the revision's real SQL (on top of v498's) in a PRIVATE database;
+it takes no lock, since its DDL runs only on the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -16,8 +16,6 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import assert_foreign_keys_lead_an_index
@@ -125,85 +123,81 @@ def _dsr(conn, **fields) -> int:
 
 def test_upgrade_is_idempotent_and_the_log_survives_its_subject_without_their_words():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v499") as conn:
-            conn.execute(text(_scratch_sql()))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            user = conn.execute(text('INSERT INTO "user" DEFAULT VALUES RETURNING id')).scalar()
-            profile = conn.execute(
-                text("INSERT INTO speaker_profile DEFAULT VALUES RETURNING id")
-            ).scalar()
-            subject_uuid = uuid.uuid4()
-            mine = _dsr(
-                conn,
-                subject_user_id=user,
-                subject_user_uuid=subject_uuid,
-                message="please send my data",
-                subject_reference="ticket 9",
-            )
-            about_profile = _dsr(conn, kind="erasure", speaker_profile_id=profile)
-            conn.execute(text('DELETE FROM "user" WHERE id = :u'), {"u": user})
-            conn.execute(text("DELETE FROM speaker_profile WHERE id = :p"), {"p": profile})
-            row = conn.execute(
-                text(
-                    "SELECT subject_user_id, subject_user_uuid, message, subject_reference "
-                    "FROM data_subject_request WHERE id = :i"
-                ),
-                {"i": mine},
-            ).one()
-            assert (row.subject_user_id, row.message, row.subject_reference) == (None, None, None)
-            assert row.subject_user_uuid == subject_uuid
-            assert conn.execute(
-                text("SELECT subject_reference FROM data_subject_request WHERE id = :i"),
-                {"i": about_profile},
-            ).scalar() == (module.ERASED_PROFILE_REFERENCE)
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            tables = set(inspect(conn).get_table_names())
-            assert not tables & {"data_subject_request", "privacy_export"}
+    with scratch_connection("ot_v499") as conn:
+        conn.execute(text(_scratch_sql()))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        user = conn.execute(text('INSERT INTO "user" DEFAULT VALUES RETURNING id')).scalar()
+        profile = conn.execute(
+            text("INSERT INTO speaker_profile DEFAULT VALUES RETURNING id")
+        ).scalar()
+        subject_uuid = uuid.uuid4()
+        mine = _dsr(
+            conn,
+            subject_user_id=user,
+            subject_user_uuid=subject_uuid,
+            message="please send my data",
+            subject_reference="ticket 9",
+        )
+        about_profile = _dsr(conn, kind="erasure", speaker_profile_id=profile)
+        conn.execute(text('DELETE FROM "user" WHERE id = :u'), {"u": user})
+        conn.execute(text("DELETE FROM speaker_profile WHERE id = :p"), {"p": profile})
+        row = conn.execute(
+            text(
+                "SELECT subject_user_id, subject_user_uuid, message, subject_reference "
+                "FROM data_subject_request WHERE id = :i"
+            ),
+            {"i": mine},
+        ).one()
+        assert (row.subject_user_id, row.message, row.subject_reference) == (None, None, None)
+        assert row.subject_user_uuid == subject_uuid
+        assert conn.execute(
+            text("SELECT subject_reference FROM data_subject_request WHERE id = :i"),
+            {"i": about_profile},
+        ).scalar() == (module.ERASED_PROFILE_REFERENCE)
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        tables = set(inspect(conn).get_table_names())
+        assert not tables & {"data_subject_request", "privacy_export"}
 
 
 def test_the_checks_hold_the_request_and_export_invariants():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v499") as conn:
-            conn.execute(text(_scratch_sql()))
-            conn.execute(text(module.UPGRADE_SQL))
-            user = conn.execute(text('INSERT INTO "user" DEFAULT VALUES RETURNING id')).scalar()
-            for bad in (
-                {"subject_reference": None},  # no subject at all while open
-                {"subject_user_id": user, "subject_reference": "x"},  # an id without its uuid
-                {"subject_reference": "x", "kind": "gossip"},
-            ):
-                with pytest.raises(IntegrityError), conn.begin_nested():
-                    _dsr(conn, **bad)
-            rid = _dsr(conn, subject_reference="walk-in request")
-            for statement in (
-                "UPDATE data_subject_request SET status = 'completed'",  # closed, no completed_at
-                "UPDATE data_subject_request SET extended_due_at = now()",  # no reason
-            ):
-                with pytest.raises(IntegrityError), conn.begin_nested():
-                    conn.execute(text(statement))
-            conn.execute(
-                text(
-                    "UPDATE data_subject_request SET status = 'completed', completed_at = now(), "
-                    "outcome = 'fulfilled' WHERE id = :i"
-                ),
-                {"i": rid},
-            )
+    with scratch_connection("ot_v499") as conn:
+        conn.execute(text(_scratch_sql()))
+        conn.execute(text(module.UPGRADE_SQL))
+        user = conn.execute(text('INSERT INTO "user" DEFAULT VALUES RETURNING id')).scalar()
+        for bad in (
+            {"subject_reference": None},  # no subject at all while open
+            {"subject_user_id": user, "subject_reference": "x"},  # an id without its uuid
+            {"subject_reference": "x", "kind": "gossip"},
+        ):
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                _dsr(conn, **bad)
+        rid = _dsr(conn, subject_reference="walk-in request")
+        for statement in (
+            "UPDATE data_subject_request SET status = 'completed'",  # closed, no completed_at
+            "UPDATE data_subject_request SET extended_due_at = now()",  # no reason
+        ):
+            with pytest.raises(IntegrityError), conn.begin_nested():
+                conn.execute(text(statement))
+        conn.execute(
+            text(
+                "UPDATE data_subject_request SET status = 'completed', completed_at = now(), "
+                "outcome = 'fulfilled' WHERE id = :i"
+            ),
+            {"i": rid},
+        )
 
-            insert_export = text(
-                "INSERT INTO privacy_export (uuid, user_id, scope) VALUES (:u, :user, 'account')"
+        insert_export = text(
+            "INSERT INTO privacy_export (uuid, user_id, scope) VALUES (:u, :user, 'account')"
+        )
+        conn.execute(insert_export, {"u": uuid.uuid4(), "user": user})
+        with pytest.raises(IntegrityError), conn.begin_nested():
+            conn.execute(insert_export, {"u": uuid.uuid4(), "user": user})  # one active
+        conn.execute(text("UPDATE privacy_export SET status = 'failed'"))
+        conn.execute(insert_export, {"u": uuid.uuid4(), "user": user})
+        with pytest.raises(IntegrityError), conn.begin_nested():
+            conn.execute(
+                text("UPDATE privacy_export SET status = 'ready' WHERE status = 'pending'")
             )
-            conn.execute(insert_export, {"u": uuid.uuid4(), "user": user})
-            with pytest.raises(IntegrityError), conn.begin_nested():
-                conn.execute(insert_export, {"u": uuid.uuid4(), "user": user})  # one active
-            conn.execute(text("UPDATE privacy_export SET status = 'failed'"))
-            conn.execute(insert_export, {"u": uuid.uuid4(), "user": user})
-            with pytest.raises(IntegrityError), conn.begin_nested():
-                conn.execute(
-                    text("UPDATE privacy_export SET status = 'ready' WHERE status = 'pending'")
-                )

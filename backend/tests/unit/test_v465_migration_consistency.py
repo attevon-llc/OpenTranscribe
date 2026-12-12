@@ -1,9 +1,8 @@
 """v465 migration + detection-arm consistency (per-user hide of media files, #1102).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v464_migration_consistency.py``), so no DDL touches the shared suite database;
-each takes the suite DDL lock EXCLUSIVE, which is what ``test_ddl_marker_discipline`` looks for in
-a test that runs DDL without ``db_session``.
+(precedent: ``test_v464_migration_consistency.py``), so no DDL touches the shared suite database; it
+takes no lock, since its DDL runs only on the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -25,8 +24,6 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 
 REVISION = "v465_add_user_hidden_media"
 TABLE = "user_hidden_media"
@@ -135,37 +132,33 @@ def test_the_orm_mirrors_the_table_and_both_parents_cascade(db_session):
 
 def test_one_row_per_user_and_file_and_both_parents_cascade():
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch, scratch.begin() as conn:
-            conn.execute(text(_PARENTS_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
+    with _scratch_database() as scratch, scratch.begin() as conn:
+        conn.execute(text(_PARENTS_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        _hide(conn, 1, 10)
+        _hide(conn, 2, 10)
+        _hide(conn, 1, 11)
+        with pytest.raises(IntegrityError, match="pk_user_hidden_media"), conn.begin_nested():
             _hide(conn, 1, 10)
-            _hide(conn, 2, 10)
-            _hide(conn, 1, 11)
-            with pytest.raises(IntegrityError, match="pk_user_hidden_media"), conn.begin_nested():
-                _hide(conn, 1, 10)
 
-            conn.execute(text("DELETE FROM media_file WHERE id = 10"))
-            assert _rows(conn) == {(1, 11)}, "a purged file must take every user's hide rows"
-            conn.execute(text('DELETE FROM "user" WHERE id = 1'))
-            assert _rows(conn) == set(), "a deleted account must leave no hide rows"
+        conn.execute(text("DELETE FROM media_file WHERE id = 10"))
+        assert _rows(conn) == {(1, 11)}, "a purged file must take every user's hide rows"
+        conn.execute(text('DELETE FROM "user" WHERE id = 1'))
+        assert _rows(conn) == set(), "a deleted account must leave no hide rows"
 
 
 def test_the_upgrade_is_idempotent_and_the_downgrade_drops_only_the_table():
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database() as scratch:
-            with scratch.begin() as conn:
-                conn.execute(text(_PARENTS_SQL))
-                conn.execute(text(module.UPGRADE_SQL))
-                conn.execute(text(module.UPGRADE_SQL))
-                assert TABLE in inspect(conn).get_table_names()
-                _hide(conn, 1, 10)
-            with scratch.begin() as conn:
-                conn.execute(text(module.DOWNGRADE_SQL))
-                conn.execute(text(module.DOWNGRADE_SQL))
-                names = set(inspect(conn).get_table_names())
-                assert TABLE not in names
-                assert {"user", "media_file"} <= names
+    with _scratch_database() as scratch:
+        with scratch.begin() as conn:
+            conn.execute(text(_PARENTS_SQL))
+            conn.execute(text(module.UPGRADE_SQL))
+            conn.execute(text(module.UPGRADE_SQL))
+            assert TABLE in inspect(conn).get_table_names()
+            _hide(conn, 1, 10)
+        with scratch.begin() as conn:
+            conn.execute(text(module.DOWNGRADE_SQL))
+            conn.execute(text(module.DOWNGRADE_SQL))
+            names = set(inspect(conn).get_table_names())
+            assert TABLE not in names
+            assert {"user", "media_file"} <= names

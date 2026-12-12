@@ -1,8 +1,8 @@
 """v475 migration + detection-arm consistency (``search_index_run``, issue #1232 Lane A).
 
-The first two tests are static. The rest run the revision's real SQL in a PRIVATE scratch
-database (precedent: ``test_v474_migration_consistency.py``) and take the suite DDL lock
-EXCLUSIVE; they need Postgres and run in the wave, never in a lane.
+The first two tests are static. The rest run the revision's real SQL in a PRIVATE scratch database
+(precedent: ``test_v474_migration_consistency.py``) and need no lock, since their DDL runs only on
+the scratch database's own connections; they need Postgres and run in the wave, never in a lane.
 """
 
 from __future__ import annotations
@@ -15,9 +15,7 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.base import engine as shared_engine
 from app.models import search_index_run as model
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import load_revision_module
 from tests.unit._migration_detection import scratch_connection
@@ -72,31 +70,27 @@ def test_detection_arm_returns_v475_or_later_on_current_schema(db_session):
 
 def test_only_one_run_may_be_active_and_the_state_is_checked():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v475") as conn:
-            conn.execute(text(_USER_TABLE))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(_INSERT), {"state": "building"})
-            conn.execute(text(_INSERT), {"state": "retired"})
-            with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
-                with conn.begin_nested():
-                    conn.execute(text(_INSERT), {"state": "swapped"})
-            with pytest.raises(IntegrityError, match="ck_search_index_run_state"):
-                with conn.begin_nested():
-                    conn.execute(text(_INSERT), {"state": "paused"})
-            count = conn.execute(text("SELECT count(*) FROM search_index_run")).scalar_one()
-            assert count == 2
+    with scratch_connection("ot_v475") as conn:
+        conn.execute(text(_USER_TABLE))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(_INSERT), {"state": "building"})
+        conn.execute(text(_INSERT), {"state": "retired"})
+        with pytest.raises(IntegrityError, match="uq_search_index_run_one_active"):
+            with conn.begin_nested():
+                conn.execute(text(_INSERT), {"state": "swapped"})
+        with pytest.raises(IntegrityError, match="ck_search_index_run_state"):
+            with conn.begin_nested():
+                conn.execute(text(_INSERT), {"state": "paused"})
+        count = conn.execute(text("SELECT count(*) FROM search_index_run")).scalar_one()
+        assert count == 2
 
 
 def test_the_downgrade_drops_the_table_and_is_repeatable():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v475") as conn:
-            conn.execute(text(_USER_TABLE))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            assert "search_index_run" not in inspect(conn).get_table_names()
+    with scratch_connection("ot_v475") as conn:
+        conn.execute(text(_USER_TABLE))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        assert "search_index_run" not in inspect(conn).get_table_names()

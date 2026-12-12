@@ -94,10 +94,9 @@ def test_a_row_names_exactly_one_target(db_session, normal_user):
     db_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_downgrade_and_upgrade_are_idempotent(db_session):
+def test_downgrade_and_upgrade_are_idempotent(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))
@@ -107,7 +106,7 @@ def test_downgrade_and_upgrade_are_idempotent(db_session):
         conn.execute(text(module.UPGRADE_SQL))
         assert TABLE in inspect(conn).get_table_names()
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v438_or_later_on_current_schema(db_session):
@@ -117,17 +116,16 @@ def test_detection_arm_returns_v438_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker_table(db_session):
+def test_detection_stamps_lower_without_the_marker_table(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP TABLE speaker_correction_carryover"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None, "the ladder no longer recognizes the pre-v438 schema"
     order = _chain_order()

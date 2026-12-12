@@ -1,8 +1,9 @@
 """v473 migration + detection-arm consistency (service accounts and ``service_token``, #1393).
 
 The static half (chain, vendor neutrality, CHECK bodies rendered from the single sources, the
-downgrade refusal) needs no database. The DB half runs the revision's real SQL in a private
-scratch database (precedent: ``test_v472_migration_consistency.py``) under the suite DDL lock.
+downgrade refusal) needs no database. The DB half runs the revision's real SQL in a private scratch
+database (precedent: ``test_v472_migration_consistency.py``) with no lock, since the DDL runs only
+on the scratch database's own connections.
 """
 
 from __future__ import annotations
@@ -135,44 +136,34 @@ CREATE TABLE user_invitation (
 
 
 def test_upgrade_is_idempotent_and_the_checks_bite():
-    from app.db.base import engine as shared_engine
-    from tests.db_locks import acquire_ddl_lock_exclusive
     from tests.unit._migration_detection import scratch_connection
 
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v473") as conn:
-            conn.execute(text(_BASE))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            assert "service_token" in inspect(conn).get_table_names()
-            with pytest.raises(DBAPIError), conn.begin_nested():
-                conn.execute(
-                    text("INSERT INTO \"user\" (auth_type, role) VALUES ('service', 'admin')")
-                )
+    with scratch_connection("ot_v473") as conn:
+        conn.execute(text(_BASE))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        assert "service_token" in inspect(conn).get_table_names()
+        with pytest.raises(DBAPIError), conn.begin_nested():
+            conn.execute(text("INSERT INTO \"user\" (auth_type, role) VALUES ('service', 'admin')"))
 
 
 def test_the_downgrade_refuses_with_a_service_account_and_runs_without_one():
-    from app.db.base import engine as shared_engine
-    from tests.db_locks import acquire_ddl_lock_exclusive
     from tests.unit._migration_detection import scratch_connection
 
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v473") as conn:
-            conn.execute(text(_BASE))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(
-                text(
-                    'INSERT INTO "user" (auth_type, hashed_password) VALUES '
-                    "('service', '!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!')"
-                )
+    with scratch_connection("ot_v473") as conn:
+        conn.execute(text(_BASE))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(
+            text(
+                'INSERT INTO "user" (auth_type, hashed_password) VALUES '
+                "('service', '!EXTERNAL_AUTH_NO_LOCAL_PASSWORD!')"
             )
-            with pytest.raises(DBAPIError), conn.begin_nested():
-                conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text("DELETE FROM \"user\" WHERE auth_type = 'service'"))
+        )
+        with pytest.raises(DBAPIError), conn.begin_nested():
             conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            assert "service_token" not in inspect(conn).get_table_names()
+        conn.execute(text("DELETE FROM \"user\" WHERE auth_type = 'service'"))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        assert "service_token" not in inspect(conn).get_table_names()

@@ -499,6 +499,367 @@ def test_a_marker_with_no_ddl_anywhere_is_still_over_marked() -> None:
     assert found.over_marked == ["planted.py::test_read"] and found.marked_in_clone == []
 
 
+# --- scopes: class-level markers and fixtures defined inside a class ---------------------------
+
+_CLASS_DDL = """
+    import pytest
+
+    {marker}
+    class TestShared:
+        def test_drops(self, db_session):
+            db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+"""
+
+
+def test_a_class_level_decorator_marker_covers_its_tests() -> None:
+    """MUST STAY CLEAN. The marker on the class is the marker on every method."""
+    assert _findings(_CLASS_DDL.format(marker="@pytest.mark.ddl_exclusive")) == (
+        discipline.Findings([], [], [], [])
+    )
+
+
+def test_a_class_without_the_marker_still_needs_it() -> None:
+    """MUST FIRE. The control for the case above: the same class, unmarked."""
+    found = _findings(_CLASS_DDL.format(marker=""))
+    assert found.unmarked == ["planted.py::test_drops"]
+
+
+def test_a_class_level_pytestmark_covers_its_tests() -> None:
+    """MUST STAY CLEAN. ``pytestmark`` in a class body is the other spelling of the same marker."""
+    source = """
+        import pytest
+
+        class TestShared:
+            pytestmark = pytest.mark.ddl_exclusive
+
+            def test_drops(self, db_session):
+                db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+    """
+    assert _findings(source) == discipline.Findings([], [], [], [])
+
+
+def test_a_class_level_marker_on_clone_ddl_is_flagged() -> None:
+    """MUST FIRE. A class marker on tests that run in the clone drains everyone for nothing."""
+    source = """
+        import pytest
+
+        @pytest.mark.ddl_exclusive
+        class TestClone:
+            def test_drops(self, ddl_session):
+                ddl_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+    """
+    assert _findings(source).marked_in_clone == ["planted.py::test_drops"]
+
+
+def test_a_class_level_marker_on_a_read_is_over_marked() -> None:
+    """MUST FIRE. A class marker is still a barrier for each read-only test below it."""
+    source = """
+        import pytest
+
+        @pytest.mark.ddl_exclusive
+        class TestReads:
+            def test_reads(self, db_session):
+                db_session.execute(text("SELECT 1"))
+    """
+    assert _findings(source).over_marked == ["planted.py::test_reads"]
+
+
+def test_a_marker_on_a_sibling_class_does_not_cover_another_class() -> None:
+    """MUST FIRE. Scope is the enclosing class, not the module."""
+    source = """
+        import pytest
+
+        @pytest.mark.ddl_exclusive
+        class TestMarked:
+            def test_a(self, db_session):
+                db_session.connection().execute(text("DROP TABLE a"))
+
+        class TestPlain:
+            def test_b(self, db_session):
+                db_session.connection().execute(text("DROP TABLE b"))
+    """
+    assert _findings(source).unmarked == ["planted.py::test_b"]
+
+
+def test_a_class_autouse_fixture_that_runs_ddl_makes_every_test_in_it_a_ddl_test() -> None:
+    """MUST FIRE. The tests below request nothing, and still run the fixture's DROP TABLE."""
+    source = """
+        import pytest
+
+        class TestAuto:
+            @pytest.fixture(autouse=True)
+            def drop_it(self, db_session):
+                db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+
+            def test_reads(self, db_session):
+                db_session.execute(text("SELECT 1"))
+    """
+    assert _findings(source).unmarked == ["planted.py::test_reads"]
+
+
+def test_a_class_fixture_that_is_not_autouse_and_not_requested_is_not_a_ddl_test() -> None:
+    """MUST STAY CLEAN. The control: the same fixture, never requested."""
+    source = """
+        import pytest
+
+        class TestOptIn:
+            @pytest.fixture
+            def drop_it(self, db_session):
+                db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+
+            def test_reads(self, db_session):
+                db_session.execute(text("SELECT 1"))
+    """
+    assert _findings(source) == discipline.Findings([], [], [], [])
+
+
+def test_a_class_fixture_that_runs_ddl_marks_the_tests_that_request_it() -> None:
+    """MUST FIRE. A method fixture is visible to the tests of its own class."""
+    source = """
+        import pytest
+
+        class TestOptIn:
+            @pytest.fixture
+            def drop_it(self, db_session):
+                db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+
+            def test_uses(self, db_session, drop_it):
+                assert drop_it is None
+    """
+    assert _findings(source).unmarked == ["planted.py::test_uses"]
+
+
+def test_a_module_autouse_fixture_that_runs_ddl_makes_every_test_a_ddl_test() -> None:
+    """MUST FIRE. The module-level spelling of the same blind spot."""
+    source = """
+        import pytest
+
+        @pytest.fixture(autouse=True)
+        def drop_it(db_session):
+            db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+
+        def test_reads(db_session):
+            db_session.execute(text("SELECT 1"))
+    """
+    assert _findings(source).unmarked == ["planted.py::test_reads"]
+
+
+def test_a_marked_test_beside_a_ddl_autouse_fixture_is_clean() -> None:
+    """MUST STAY CLEAN. The marker is what the autouse DDL needs."""
+    source = """
+        import pytest
+
+        class TestAuto:
+            @pytest.fixture(autouse=True)
+            def drop_it(self, db_session):
+                db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+
+            @pytest.mark.ddl_exclusive
+            def test_reads(self, db_session):
+                db_session.execute(text("SELECT 1"))
+    """
+    assert _findings(source) == discipline.Findings([], [], [], [])
+
+
+# --- DDL in a private scratch database a helper opens -----------------------------------------
+
+_LOCAL_OPENER = """
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _scratch_database():
+        name = f"ot_x_{uuid.uuid4().hex[:10]}_test"
+        admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+        scratch = create_engine(url.set(database=name))
+        with admin.connect() as conn:
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            yield scratch
+        finally:
+            scratch.dispose()
+
+    @@TEST@@
+"""
+
+
+def test_ddl_in_a_scratch_database_a_local_helper_opens_needs_no_lock() -> None:
+    """MUST STAY CLEAN. The database is the helper's own, so the DDL locks nothing shared."""
+    found = _findings(
+        _LOCAL_OPENER.replace(
+            "@@TEST@@",
+            """
+    def test_upgrade():
+        with _scratch_database() as scratch, scratch.begin() as conn:
+            conn.execute(text("ALTER TABLE t ADD COLUMN x int"))
+""",
+        )
+    )
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_ddl_in_a_scratch_database_opened_with_a_tuple_target_needs_no_lock() -> None:
+    """MUST STAY CLEAN. ``as (scratch, url)`` binds the engine the same way."""
+    found = _findings(
+        _LOCAL_OPENER.replace(
+            "@@TEST@@",
+            """
+    def test_upgrade():
+        with _scratch_database() as (scratch, _url):
+            with scratch.begin() as conn:
+                conn.execute(text("CREATE TABLE t (n int)"))
+""",
+        )
+    )
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_ddl_in_the_shared_scratch_connection_helper_needs_no_lock() -> None:
+    """MUST STAY CLEAN. ``scratch_connection`` (``_migration_detection``) opens a private database."""
+    found = _findings("""
+        def test_upgrade():
+            with scratch_connection("ot_v1") as conn:
+                conn.execute(text("CREATE TABLE t (n int)"))
+                conn.execute(text(module.UPGRADE_SQL))
+    """)
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_ddl_beside_a_scratch_database_on_another_connection_is_detected() -> None:
+    """MUST FIRE. Only the connections the scratch helper hands out are private."""
+    found = _findings("""
+        def test_upgrade():
+            with scratch_connection("ot_v1") as conn:
+                conn.execute(text("CREATE TABLE t (n int)"))
+            with shared_engine.begin() as other:
+                other.execute(text("ALTER TABLE media_file ADD COLUMN x int"))
+    """)
+    assert found.unprotected == ["planted.py::test_upgrade"]
+
+
+def test_ddl_on_db_session_inside_a_scratch_block_still_needs_the_marker() -> None:
+    """MUST FIRE. Being lexically inside the ``with`` does not make ``db_session`` private."""
+    found = _findings("""
+        def test_upgrade(db_session):
+            with scratch_connection("ot_v1") as conn:
+                conn.execute(text("CREATE TABLE t (n int)"))
+                db_session.execute(text("DROP TABLE scim_token"))
+    """)
+    assert found.unmarked == ["planted.py::test_upgrade"]
+
+
+def test_an_unrelated_context_manager_is_not_a_private_database() -> None:
+    """MUST FIRE. The control: a ``with`` on something that never creates a database."""
+    found = _findings("""
+        def test_upgrade():
+            with some_engine_helper() as conn:
+                conn.execute(text("ALTER TABLE media_file ADD COLUMN x int"))
+    """)
+    assert found.unprotected == ["planted.py::test_upgrade"]
+
+
+def test_ddl_on_a_connection_a_helper_derives_from_the_scratch_engine_needs_no_lock() -> None:
+    """MUST STAY CLEAN. ``_autocommit(scratch)`` is a connection to the private database."""
+    found = _findings(
+        _LOCAL_OPENER.replace(
+            "@@TEST@@",
+            """
+    def test_drop():
+        with _scratch_database() as scratch:
+            with _autocommit(scratch) as conn:
+                conn.execute(text("DROP INDEX ix"))
+            with scratch.connect().execution_options(isolation_level="SERIALIZABLE") as other:
+                other.execute(text("CREATE TABLE t (n int)"))
+""",
+        )
+    )
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_revision_entry_point_under_a_context_on_the_scratch_connection_needs_no_lock() -> None:
+    """MUST STAY CLEAN. The migration context is configured on the private connection."""
+    found = _findings(
+        _LOCAL_OPENER.replace(
+            "@@TEST@@",
+            """
+    def test_downgrade():
+        with _scratch_database() as scratch:
+            with (
+                scratch.begin() as conn,
+                Operations.context(MigrationContext.configure(connection=conn)),
+            ):
+                module.downgrade()
+""",
+        )
+    )
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_revision_entry_point_under_a_context_on_the_shared_connection_is_detected() -> None:
+    """MUST FIRE. The control: the same call, with the context configured on a shared engine."""
+    found = _findings(
+        _LOCAL_OPENER.replace(
+            "@@TEST@@",
+            """
+    def test_downgrade():
+        with _scratch_database() as scratch:
+            with (
+                shared_engine.begin() as conn,
+                Operations.context(MigrationContext.configure(connection=conn)),
+            ):
+                module.downgrade()
+""",
+        )
+    )
+    assert found.unprotected == ["planted.py::test_downgrade"]
+
+
+def test_a_helper_that_wraps_the_scratch_helper_is_itself_a_private_database_opener() -> None:
+    """MUST STAY CLEAN. ``_world()`` opens ``scratch_connection`` and hands its connection on."""
+    found = _findings("""
+        @contextmanager
+        def _world():
+            with scratch_connection("ot_x") as conn:
+                yield conn
+
+        def test_guard():
+            with _world() as conn:
+                conn.execute(text("TRUNCATE guarded CASCADE"))
+    """)
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_context_helper_handed_the_scratch_engine_runs_entry_points_on_it() -> None:
+    """MUST STAY CLEAN. ``with _operations(scratch):`` installs ``op`` on the private database."""
+    found = _findings(
+        _LOCAL_OPENER.replace(
+            "@@TEST@@",
+            """
+    def test_upgrade():
+        with _scratch_database() as scratch:
+            with _operations(scratch):
+                module.upgrade()
+""",
+        )
+    )
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_context_helper_handed_the_shared_engine_is_detected() -> None:
+    """MUST FIRE. The control: the same helper over an engine that is not the scratch one."""
+    found = _findings(
+        _LOCAL_OPENER.replace(
+            "@@TEST@@",
+            """
+    def test_upgrade():
+        with _scratch_database() as scratch:
+            with _operations(shared_engine):
+                module.upgrade()
+""",
+        )
+    )
+    assert found.unprotected == ["planted.py::test_upgrade"]
+
+
 # --- DDL in a seeded copy (``seed_session``) ---------------------------------------------------
 
 

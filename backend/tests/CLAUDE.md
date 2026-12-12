@@ -365,7 +365,8 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
 - **A DDL test takes `ddl_session`, its module's clone of the migrated template database**
   (`fixtures/db_template.py`), and carries no marker. Only DDL that must hit the shared database
   (app code opening its own `SessionLocal()`) keeps `@pytest.mark.ddl_exclusive` on the TEST, never
-  the module (issue #389, #431). Detail: `notes/ddl-isolation-lock.md`.
+  the module (issue #389, #431). DDL on a private scratch database the test creates takes no lock
+  either (`scratch_connection`; the guard recognises it). Detail: `notes/ddl-isolation-lock.md`.
 - E2E runs from the repo root against `backend/tests/e2e/`, so `e2e/pytest.ini` becomes the
   rootdir config — pyproject `addopts` (`-n auto`, `-m 'not integration'`) do **not** apply.
 

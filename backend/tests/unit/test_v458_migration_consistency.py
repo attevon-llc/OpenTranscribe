@@ -1,12 +1,13 @@
 """v458 (speaker machine-identity partial index, issue #1328).
 
-``CREATE INDEX CONCURRENTLY`` waits for every transaction of every backend in the SAME
-database, and these tests deliberately hold transactions open. On the shared suite database that
-races every other xdist worker, so everything that builds the index, holds a transaction or runs
-``run_migrations()`` runs in a PRIVATE scratch database created per test (precedent:
-``test_v030_ldap_migration_contract.py``). Each such test also takes the suite DDL lock
-EXCLUSIVE on the shared database, which is what ``test_ddl_marker_discipline`` looks for in a
-test that runs DDL without ``db_session``.
+``CREATE INDEX CONCURRENTLY`` waits for every transaction of every backend in the SAME database, and
+these tests deliberately hold transactions open. On the shared suite database that races every other
+xdist worker, so everything that builds the index, holds a transaction or runs ``run_migrations()``
+runs in a PRIVATE scratch database created per test (precedent:
+``test_v030_ldap_migration_contract.py``). None of them needs the suite DDL lock: the DDL runs only
+on the scratch database's own connections. The planner test runs on the module's copy of a cached
+seed (``PLAN_SEED``, ``fixtures/seed_cache.py``), whose recipe rebuilds the index on the seeded
+table.
 """
 
 from __future__ import annotations
@@ -35,8 +36,6 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 
@@ -167,50 +166,43 @@ def test_the_spec_is_the_partial_concurrent_index_the_model_declares():
 
 
 def test_the_shared_builder_creates_the_partial_index_idempotently():
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
-            assert _build(scratch) == {INDEX: "built"}
-            with scratch.connect() as conn:
-                definition = _index_def(conn)
-                assert definition is not None
-                assert "(media_file_id)" in definition and "'voiceprint_link'" in definition
-            assert _build(scratch) == {INDEX: "exists"}
+    with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
+        assert _build(scratch) == {INDEX: "built"}
+        with scratch.connect() as conn:
+            definition = _index_def(conn)
+            assert definition is not None
+            assert "(media_file_id)" in definition and "'voiceprint_link'" in definition
+        assert _build(scratch) == {INDEX: "exists"}
 
 
 def test_an_invalid_leftover_is_dropped_and_rebuilt():
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
-            assert _build(scratch) == {INDEX: "built"}
-            with _autocommit(scratch) as conn:
-                # What a failed CONCURRENTLY build leaves behind (needs the owner role).
-                conn.execute(
-                    text(
-                        "UPDATE pg_index SET indisvalid = false "
-                        "WHERE indexrelid = CAST(:n AS regclass)"
-                    ),
-                    {"n": INDEX},
-                )
-                assert _valid(conn) is False
-            assert _build(scratch) == {INDEX: "built"}
-            with scratch.connect() as conn:
-                assert _valid(conn) is True
+    with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
+        assert _build(scratch) == {INDEX: "built"}
+        with _autocommit(scratch) as conn:
+            # What a failed CONCURRENTLY build leaves behind (needs the owner role).
+            conn.execute(
+                text(
+                    "UPDATE pg_index SET indisvalid = false WHERE indexrelid = CAST(:n AS regclass)"
+                ),
+                {"n": INDEX},
+            )
+            assert _valid(conn) is False
+        assert _build(scratch) == {INDEX: "built"}
+        with scratch.connect() as conn:
+            assert _valid(conn) is True
 
 
 def test_a_build_blocked_by_an_open_transaction_gives_up_without_raising():
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
-            with scratch.connect().execution_options(isolation_level="REPEATABLE READ") as blocker:
-                blocker.execute(text("SELECT count(*) FROM speaker"))
-                started = time.monotonic()
-                outcome = _build(scratch, lock_timeout_seconds=1)
-                waited = time.monotonic() - started
-                blocker.rollback()
-            assert outcome == {INDEX: "failed"}
-            assert waited < 30
-            assert _build(scratch) == {INDEX: "built"}
+    with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
+        with scratch.connect().execution_options(isolation_level="REPEATABLE READ") as blocker:
+            blocker.execute(text("SELECT count(*) FROM speaker"))
+            started = time.monotonic()
+            outcome = _build(scratch, lock_timeout_seconds=1)
+            waited = time.monotonic() - started
+            blocker.rollback()
+        assert outcome == {INDEX: "failed"}
+        assert waited < 30
+        assert _build(scratch) == {INDEX: "built"}
 
 
 def _seed(conn: Connection) -> dict[str, Any]:
@@ -291,18 +283,16 @@ def test_the_downgrade_drops_the_index_and_is_repeatable():
     from alembic.operations import Operations
 
     module = _revision_module()
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
-            assert _build(scratch) == {INDEX: "built"}
-            for _ in range(2):
-                with (
-                    scratch.begin() as conn,
-                    Operations.context(MigrationContext.configure(connection=conn)),
-                ):
-                    module.downgrade()
-                with scratch.connect() as conn:
-                    assert _index_def(conn) is None
+    with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
+        assert _build(scratch) == {INDEX: "built"}
+        for _ in range(2):
+            with (
+                scratch.begin() as conn,
+                Operations.context(MigrationContext.configure(connection=conn)),
+            ):
+                module.downgrade()
+            with scratch.connect() as conn:
+                assert _index_def(conn) is None
 
 
 # --- full-chain scratch database: the real startup path -------------------------------------
@@ -314,46 +304,44 @@ def test_run_migrations_builds_the_index_and_survives_a_held_transaction(monkeyp
     from app.db import migrations
     from tests.unit._migration_detection import assert_detected_at_or_after
 
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with _scratch_database(None) as (scratch, url):
-            monkeypatch.setenv("MIGRATION_DATABASE_URL", url)
-            monkeypatch.setattr(concurrent_indexes, "BUILD_LOCK_TIMEOUT_SECONDS", 2)
+    with _scratch_database(None) as (scratch, url):
+        monkeypatch.setenv("MIGRATION_DATABASE_URL", url)
+        monkeypatch.setattr(concurrent_indexes, "BUILD_LOCK_TIMEOUT_SECONDS", 2)
 
-            def start() -> None:
-                monkeypatch.setattr(migrations, "_concurrent_index_retry_done", False)
-                migrations.run_migrations()
+        def start() -> None:
+            monkeypatch.setattr(migrations, "_concurrent_index_retry_done", False)
+            migrations.run_migrations()
 
-            start()  # empty database: the whole chain, then the runner builds the index
-            with scratch.connect() as conn:
-                assert _valid(conn) is True
-                assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
+        start()  # empty database: the whole chain, then the runner builds the index
+        with scratch.connect() as conn:
+            assert _valid(conn) is True
+            assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
-            with _autocommit(scratch) as conn:
-                conn.execute(text(f"DROP INDEX {INDEX}"))
-                # Pending index: v458 runs no DDL, so a later revision's marker still places the
-                # database (v459's rung does not require the index); the runner builds it below.
-                assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
+        with _autocommit(scratch) as conn:
+            conn.execute(text(f"DROP INDEX {INDEX}"))
+            # Pending index: v458 runs no DDL, so a later revision's marker still places the
+            # database (v459's rung does not require the index); the runner builds it below.
+            assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
-            with scratch.connect().execution_options(isolation_level="REPEATABLE READ") as blocker:
-                blocker.execute(text("SELECT count(*) FROM speaker"))
-                started = time.monotonic()
-                # Own handler: Alembic's env.py reconfigures logging, which can drop caplog's.
-                records: list[logging.LogRecord] = []
-                handler = _Collect(records)
-                migrations.logger.addHandler(handler)
-                try:
-                    start()
-                finally:
-                    migrations.logger.removeHandler(handler)
-                assert time.monotonic() - started < 120, "startup waited on the held transaction"
-                blocker.rollback()
-            with scratch.connect() as conn:
-                # An abandoned build may leave an INVALID index (its cleanup waits on the same
-                # blocker); no VALID one may have been forced through.
-                assert _valid(conn) is not True
-            assert any("still pending" in r.getMessage() for r in records)
+        with scratch.connect().execution_options(isolation_level="REPEATABLE READ") as blocker:
+            blocker.execute(text("SELECT count(*) FROM speaker"))
+            started = time.monotonic()
+            # Own handler: Alembic's env.py reconfigures logging, which can drop caplog's.
+            records: list[logging.LogRecord] = []
+            handler = _Collect(records)
+            migrations.logger.addHandler(handler)
+            try:
+                start()
+            finally:
+                migrations.logger.removeHandler(handler)
+            assert time.monotonic() - started < 120, "startup waited on the held transaction"
+            blocker.rollback()
+        with scratch.connect() as conn:
+            # An abandoned build may leave an INVALID index (its cleanup waits on the same
+            # blocker); no VALID one may have been forced through.
+            assert _valid(conn) is not True
+        assert any("still pending" in r.getMessage() for r in records)
 
-            start()  # the blocker is gone: the next start drops the leftover and builds
-            with scratch.connect() as conn:
-                assert _valid(conn) is True
+        start()  # the blocker is gone: the next start drops the leftover and builds
+        with scratch.connect() as conn:
+            assert _valid(conn) is True

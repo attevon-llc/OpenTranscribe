@@ -23,6 +23,12 @@ Timing windows (exclusive lock, booked ahead; one command per window, W1..W13)::
     paper_benchmark.py list    # every leg id and every window with its sessions
     paper_benchmark.py run --leg M-1 | B-1 | <any session leg> [--window Wn]   # one leg on its own
 
+Model ladder (every speech model with diarization on AMI and ICSI; recipe: scripts/notes/model-ladder.md)::
+
+    paper_benchmark.py ladder plan                 # every leg, its state and the estimated GPU time
+    paper_benchmark.py ladder run [--dry-run]      # the legs without results, one stack at a time
+    paper_benchmark.py ladder report               # rankings, card-size view and charts
+
 Analysis (CPU only, no lock)::
 
     paper_benchmark.py stats      # docs/benchmark-results/v080/paper/stats.json

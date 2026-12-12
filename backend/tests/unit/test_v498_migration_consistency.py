@@ -1,8 +1,9 @@
 """v498 migration + detection-arm consistency (the voiceprint consent record, issue #1132).
 
 The idempotency and downgrade checks run the revision's real SQL in a PRIVATE scratch database
-(precedent: ``test_v493_migration_consistency.py``), so no DDL touches the shared suite database;
-each takes the suite DDL lock EXCLUSIVE. The guard's behaviour is ``test_consent_record_guard.py``.
+(precedent: ``test_v493_migration_consistency.py``), so no DDL touches the shared suite database; it
+takes no lock, since its DDL runs only on the scratch database's own connections. The guard's
+behaviour is ``test_consent_record_guard.py``.
 """
 
 from __future__ import annotations
@@ -14,8 +15,6 @@ from sqlalchemy import Table
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from app.db.base import engine as shared_engine
-from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.unit._migration_detection import assert_detected_at_or_after
 from tests.unit._migration_detection import assert_follows_with_single_head
 from tests.unit._migration_detection import assert_foreign_keys_lead_an_index
@@ -139,36 +138,34 @@ def test_the_live_schema_matches_the_models(db_session):
 
 def test_the_upgrade_is_idempotent_and_the_downgrade_removes_everything():
     module = load_revision_module(REVISION)
-    with shared_engine.connect() as lock_conn, lock_conn.begin():
-        acquire_ddl_lock_exclusive(lock_conn)
-        with scratch_connection("ot_v498") as conn:
-            conn.execute(text(scratch_parents_sql()))
-            conn.execute(text("INSERT INTO speaker_profile DEFAULT VALUES"))
-            conn.execute(text(module.UPGRADE_SQL))
-            conn.execute(text(module.UPGRADE_SQL))
-            assert conn.execute(text("SELECT consent_state FROM speaker_profile")).scalar() == (
-                "unspecified"
-            )
-            triggers = set(
-                conn.execute(
-                    text(
-                        "SELECT tgname FROM pg_trigger WHERE NOT tgisinternal "
-                        "AND tgrelid = 'voiceprint_consent_record'::regclass"
-                    )
-                ).scalars()
-            )
-            assert triggers == {
-                "trg_voiceprint_consent_record_guard",
-                "trg_audit_guard_truncate_voiceprint_consent_record",
-            }
-            conn.execute(text(module.DOWNGRADE_SQL))
-            conn.execute(text(module.DOWNGRADE_SQL))
-            assert "voiceprint_consent_record" not in inspect(conn).get_table_names()
-            cols = {c["name"] for c in inspect(conn).get_columns("speaker_profile")}
-            assert not cols & {"consent_state", "consent_record_id", "restricted_at"}
-            assert not conn.execute(
-                text("SELECT to_regprocedure('voiceprint_consent_record_guard()')")
-            ).scalar()
+    with scratch_connection("ot_v498") as conn:
+        conn.execute(text(scratch_parents_sql()))
+        conn.execute(text("INSERT INTO speaker_profile DEFAULT VALUES"))
+        conn.execute(text(module.UPGRADE_SQL))
+        conn.execute(text(module.UPGRADE_SQL))
+        assert conn.execute(text("SELECT consent_state FROM speaker_profile")).scalar() == (
+            "unspecified"
+        )
+        triggers = set(
+            conn.execute(
+                text(
+                    "SELECT tgname FROM pg_trigger WHERE NOT tgisinternal "
+                    "AND tgrelid = 'voiceprint_consent_record'::regclass"
+                )
+            ).scalars()
+        )
+        assert triggers == {
+            "trg_voiceprint_consent_record_guard",
+            "trg_audit_guard_truncate_voiceprint_consent_record",
+        }
+        conn.execute(text(module.DOWNGRADE_SQL))
+        conn.execute(text(module.DOWNGRADE_SQL))
+        assert "voiceprint_consent_record" not in inspect(conn).get_table_names()
+        cols = {c["name"] for c in inspect(conn).get_columns("speaker_profile")}
+        assert not cols & {"consent_state", "consent_record_id", "restricted_at"}
+        assert not conn.execute(
+            text("SELECT to_regprocedure('voiceprint_consent_record_guard()')")
+        ).scalar()
 
 
 def test_the_downgrade_refusal_counts_the_records():

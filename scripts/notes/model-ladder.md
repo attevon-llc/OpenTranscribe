@@ -28,8 +28,10 @@ system per model, precision and diarization mode, `ladder_run.py` runs each as a
 A leg id is `L-<engine id>-<precision>-<mode>`. The model is chosen per job like systems `C` and
 `C-pk` choose theirs: `--asr-family F --asr-runtime R --asr-model <catalog id>` (the catalog id is
 sent as the upload's `whisper_model`). A Whisper leg first sets its precision through the model
-library (`POST /api/admin/local-models/precision`), restarts the engine so the slot model picks it
-up, and checks it (`paper_benchmark.py set-precision` and `check-precision`). Every leg gets its own
+library (`POST /api/admin/local-models/precision`), restarts the engine with
+`./opentr.sh restart-backend --fresh ladder --only ot-engine` (compose `restart -t` with the CUDA stop
+grace, issue #782; the same path the crash tests use) so the slot model picks it up, and checks it
+(`paper_benchmark.py set-precision` and `check-precision`). Every leg gets its own
 fresh stack (`otfresh-ladder`, port offset 730, `paper-v080` worktree), so its peak VRAM is that
 model's alone.
 
@@ -37,16 +39,49 @@ Not run, and listed in `ladder plan` with the reason:
 
 - **Nemotron streaming 0.6B (both sets)**: the engine serves them to live sessions only. They have
   no descriptor and no per-job selection, so a batch benchmark cannot ask for them.
-- **`cuda-fast` legs** are generated (39 of 78) but marked `blocked`: the speakrs mode is a model
-  table, which the engine refuses from the environment, so only an operator file sets it, and no
-  stack overlay passes one per run. Unblocking needs a small compose overlay that mounts an
-  operator file (see `docker-compose.engine-sweep.yml` for the shape) and an `opentr.sh` flag.
+
+**`cuda-fast` legs** (diarization mode `cuda-fast`, speakrs' 2 s segmentation step) start their stack
+with `./opentr.sh start dev --fresh ladder ... --with-fast-diarization`. The engine reads the mode from an
+operator file only (a model table cannot come from the environment), so that flag loads
+`docker-compose.engine-fast-diarization.yml`, which mounts `engine/config/operator.fast-diarization.toml`
+(one key, `[models.speakrs-community1] mode = "cuda-fast"`) and points `serve` at it, as
+`--with-engine-sweep` does for its own file. It is opt-in, the default mode stays `cuda`, the flag is
+isolated by `--fresh` like the other `--with-*` overlays, and it cannot be combined with
+`--with-engine-sweep` (`serve` takes one operator file). **The stack scripts run from the `paper-v080`
+worktree, so the freeze tag must contain this overlay and flag**: cut it after this change merges.
+
+## INT8 exports and the shared model cache (read from the code)
+
+- `download-models.sh --int8` runs one-shot engine containers that mount the MAIN models root
+  (`$MODEL_CACHE_DIR/engine`, default `models/engine`) read-write and write the INT8 copy as a new
+  directory `whisper-native/<engine id>/<revision>-i8` (`models export-whisper`, `export.rs`:
+  `<fp16 dir>-i8`, built in a `.partial` directory and renamed into place). It never opens a weight
+  file of the FP16 export for writing, so the hardlinks the rehearsals make
+  (`scripts/release-tests/lib/model-cache.sh`, which links every file of 1 MiB or more and copies the
+  `MC_ENGINE_WRITABLE` ones) cannot change under it; `model-precision.json` is in that list, so a
+  rehearsal copy of the cache holds its own record. New `-i8` directories simply appear in `models/`.
+- A fresh ladder stack writes nowhere in that tree. Its engine models root is
+  `.fresh/<name>/engine/models`; `engine_link_shared_models` makes each set directory a symlink to
+  `/models/engine-shared/<dir>`, the read-only mount of the main cache (compose `:ro`, and
+  `fresh-deployments.md`: "nothing writes back"). The engine's own writes (`model-precision.json`, the
+  `models verify` marker, tune and CUDA caches, licences) land in the stack's own directory. An INT8
+  export asked for from inside a stack would go to `whisper-native/<id>/<rev>-i8` through that
+  read-only symlink and fail as `MODEL_STORE_NOT_WRITABLE` (`install.rs`, `NotWritable`); it cannot
+  reach the shared tree. One quirk: `engine_link_shared_models` also symlinks a `model-precision.json`
+  the main cache holds into the stack; the engine replaces that link by rename (temporary file in the
+  stack's own directory), so the shared file is never written, and every leg sets its precision
+  explicitly anyway.
+- So the INT8 copies are made once, up front, in the main models root, and every leg reads them
+  read-only. `ladder run` enforces it: before any stack starts it checks that each INT8 leg's model has
+  a non-empty `*-i8` export under the main models root (`--models-dir` overrides; the default is
+  `ENGINE_SHARED_MODELS_DIR`, else `$MODEL_CACHE_DIR/engine`, else `<main checkout>/models/engine`), and
+  stops with exit 2 and the command to run when one is missing. A dry run reports it and carries on.
 
 ## One-time preparation (owner-approved window; nothing here starts a stack)
 
 1. The `paper-v080` worktree at the freeze tag is created by the first run (`--freeze-tag <tag>`).
-2. Provision every model, FP16 and INT8, from the main checkout:
-   `OT_ENGINE_OPTIONAL_SETS=all ./scripts/download-models.sh --int8 all`. The models under their own
+2. Provision every model, FP16 and INT8, once, from the main checkout (this is the only writer of the
+   shared cache): `OT_ENGINE_OPTIONAL_SETS=all ./scripts/download-models.sh --int8 all`. The models under their own
    licence (CrisperWhisper, Parakeet TDT-CTC 110M) ask for acceptance; accept them in the model
    settings first, or those legs fail at the engine.
 3. AMI and ICSI audio and references on the NAS (`/mnt/nas/datasets/speech`); the run verifies the
@@ -82,8 +117,9 @@ estimate; `run --force` redoes a finished leg.
 
 ## Expected duration
 
-39 runnable legs (21 models; Whisper at two precisions). `ladder plan` prints the estimate: about
-**13 GPU hours** before anything is measured, with raw per-leg figures of 18 to 21 minutes. That
+78 legs (21 models; Whisper at two precisions; each at both diarization modes). `ladder plan` prints the estimate: about
+**26.8 GPU hours** before anything is measured (about 13.4 h for the 39 `cuda` legs alone, selected with
+`--diar-modes cuda`), with raw per-leg figures of 18 to 21 minutes. The `cuda-fast` legs are estimated at the `cuda` diarization speed, so they are a little long. That
 rests on an assumed 100x ASR speed for every model except Large V3 Turbo (224x FP16 and 252x INT8,
 measured 2026-12-08 with diarization off) and 15 minutes of stack start, engine restart, export and
 scoring per leg; diarization is added at the measured 475x. Small models will beat it and the large

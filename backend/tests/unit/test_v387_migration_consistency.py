@@ -33,11 +33,10 @@ from sqlalchemy.exc import IntegrityError
 
 from tests.fixtures.value_set_checks import value_set_check_names
 
-#: `ddl_exclusive` is applied PER TEST, never to the module — every EXCLUSIVE advisory
-#: lock drains all other xdist workers, so a read-only schema assertion carrying it costs
-#: a full-suite barrier for nothing (issue #431). Only the tests that execute
-#: ALTER/DROP carry it, and `tests/unit/test_ddl_marker_discipline.py` enforces both
-#: directions.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v387_actor_fks_and_tag_share_check"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -167,8 +166,7 @@ def test_detection_arm_returns_v387_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, tables, REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_tag_share_check(db_session):
+def test_detection_stamps_lower_without_the_tag_share_check(ddl_session):
     """Drop ``_tag_share_target_type_check`` and the ladder must stop matching v387.
 
     The half that proves the arm is wired to its probe rather than passing for an
@@ -179,11 +177,11 @@ def test_detection_stamps_lower_without_the_tag_share_check(db_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text("ALTER TABLE tag_share DROP CONSTRAINT _tag_share_target_type_check"))
     tables = inspect(conn).get_table_names()
     detected = _detect_schema_version(conn, tables)
-    db_session.rollback()
+    ddl_session.rollback()
 
     assert detected is not None, "the ladder matched no revision at all"
     order = _chain_order()
@@ -193,8 +191,7 @@ def test_detection_stamps_lower_without_the_tag_share_check(db_session):
     )
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_while_the_duplicate_role_check_survives(db_session):
+def test_detection_stamps_lower_while_the_duplicate_role_check_survives(ddl_session):
     """The third marker is an ABSENCE, so it needs its own arm — re-ADD the duplicate.
 
     A revision that REMOVES an object is fingerprinted by that object being gone (the
@@ -205,7 +202,7 @@ def test_detection_stamps_lower_while_the_duplicate_role_check_survives(db_sessi
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(
         text(
             'ALTER TABLE "user" ADD CONSTRAINT users_role_check '
@@ -219,7 +216,7 @@ def test_detection_stamps_lower_while_the_duplicate_role_check_survives(db_sessi
         tables = inspect(conn).get_table_names()
         detected = _detect_schema_version(conn, tables)
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None, "the ladder matched no revision at all"
     order = _chain_order()
@@ -432,8 +429,7 @@ def test_the_duplicate_role_check_is_gone(db_session):
         assert legacy not in names
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant in backend/alembic/CLAUDE.md, executed rather than asserted about.
 
     The startup runner stamps *untracked* databases by schema fingerprint, so a revision
@@ -443,7 +439,7 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
     v386 shipped one (``op.create_table``) past every source-text check in this directory.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
 
     conn.execute(text(module.UPGRADE_SQL))
     conn.execute(text(module.UPGRADE_SQL))
@@ -464,11 +460,10 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
         ).scalar()
         == 0
     )
-    db_session.rollback()
+    ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_upgrade_repairs_a_reverted_schema(db_session):
+def test_the_upgrade_repairs_a_reverted_schema(ddl_session):
     """Run ``downgrade()`` then ``upgrade()`` through alembic's own ``op``, twice down.
 
     Every other "downgrade mirrors the upgrade" test in this directory reads the
@@ -482,7 +477,7 @@ def test_the_upgrade_repairs_a_reverted_schema(db_session):
     ``upgrade()`` has to take the repair branch it skipped in the test above.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
 
     with _alembic_operations(conn):
         module.downgrade()
@@ -501,4 +496,4 @@ def test_the_upgrade_repairs_a_reverted_schema(db_session):
         module.upgrade()
 
     assert set(_delete_rules(conn).values()) == {SET_NULL}, "the pair does not round-trip"
-    db_session.rollback()
+    ddl_session.rollback()

@@ -25,12 +25,10 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-#: `ddl_exclusive` is applied PER TEST below, never to the module. An EXCLUSIVE advisory-lock
-#: acquisition drains every other xdist worker, so spending one on a read-only schema
-#: assertion turns that assertion into a full-suite barrier — that is what made this group
-#: 414 s of a 511 s wall clock. Only the three tests that execute CREATE/DROP carry it
-#: (issue #389, #431), and both directions are enforced by
-#: `tests/unit/test_ddl_marker_discipline.py`.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v386_add_tag_share"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -169,8 +167,7 @@ def test_detection_arm_returns_v386_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, tables, REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_table(db_session):
+def test_detection_stamps_lower_without_the_table(ddl_session):
     """Drop ``tag_share`` and the ladder must stop matching v386.
 
     The half that proves the arm is wired to its probe rather than passing for an
@@ -181,11 +178,11 @@ def test_detection_stamps_lower_without_the_table(db_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text("DROP TABLE IF EXISTS tag_share"))
     tables = inspect(conn).get_table_names()
     detected = _detect_schema_version(conn, tables)
-    db_session.rollback()
+    ddl_session.rollback()
 
     assert detected is not None, "the ladder matched no revision at all"
     order = _chain_order()
@@ -360,8 +357,7 @@ def test_deleting_the_recipient_removes_the_grant(db_session):
     db_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant in backend/alembic/CLAUDE.md, and the reason v386 was rewritten.
 
     ``op.create_table`` emits a bare ``CREATE TABLE``: re-run against a database that
@@ -370,7 +366,7 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
     would have caught it — the source-text checks the other suites use all passed.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
 
     conn.execute(text(module.UPGRADE_SQL))
     conn.execute(text(module.UPGRADE_SQL))
@@ -383,11 +379,10 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
     )
     indexes = {ix["name"] for ix in inspect(conn).get_indexes("tag_share")}
     assert set(_INDEXES) <= indexes
-    db_session.rollback()
+    ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_really_runs_and_the_upgrade_restores_it(db_session):
+def test_the_downgrade_really_runs_and_the_upgrade_restores_it(ddl_session):
     """Execute ``downgrade()`` and ``upgrade()``, rather than grepping their source.
 
     Every other "downgrade mirrors the upgrade" test in this directory reads the revision's
@@ -400,7 +395,7 @@ def test_the_downgrade_really_runs_and_the_upgrade_restores_it(db_session):
     every other xdist worker and one drain covers both claims.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
 
     with _alembic_operations(conn):
         module.downgrade()
@@ -418,4 +413,4 @@ def test_the_downgrade_really_runs_and_the_upgrade_restores_it(db_session):
         module.upgrade()
 
     assert inspect(conn).has_table("tag_share"), "the pair does not round-trip"
-    db_session.rollback()
+    ddl_session.rollback()

@@ -298,17 +298,16 @@ def test_detection_arm_returns_v430_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker(db_session):
+def test_detection_stamps_lower_without_the_marker(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX uq_speaker_profile_user_tenant_name"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None
     order = _chain_order()
@@ -506,10 +505,9 @@ def test_already_stamped_rows_are_never_restamped(db_session):
         db_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         owner = _user(conn)
         org = _org(conn, owner)
@@ -521,13 +519,12 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
 
         assert _org_of(conn, "speaker_profile", profile) == org
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_restores_the_old_shape_and_the_upgrade_reapplies(db_session):
+def test_the_downgrade_restores_the_old_shape_and_the_upgrade_reapplies(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         # A name reused across tenants cannot be represented in the old shape; clear
         # any inside the transaction so the full restore runs.
@@ -578,14 +575,13 @@ def test_the_downgrade_restores_the_old_shape_and_the_upgrade_reapplies(db_sessi
         }
         assert ("user_id", "name") not in uniques
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_leaves_the_per_tenant_shape_when_a_name_spans_tenants(db_session):
+def test_the_downgrade_leaves_the_per_tenant_shape_when_a_name_spans_tenants(ddl_session):
     """Partial downgrade, the v422 stance: nothing is deleted or renamed to fit."""
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         owner = _user(conn)
         org = _org(conn, owner)
@@ -606,4 +602,4 @@ def test_the_downgrade_leaves_the_per_tenant_shape_when_a_name_spans_tenants(db_
         }
         assert ("user_id", "name") not in uniques
     finally:
-        db_session.rollback()
+        ddl_session.rollback()

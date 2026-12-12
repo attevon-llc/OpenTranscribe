@@ -17,13 +17,10 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-#: `ddl_exclusive` is applied PER TEST below, never to the module. An EXCLUSIVE advisory-lock
-#: acquisition drains every other xdist worker, so spending one on a read-only schema
-#: assertion turns that assertion into a full-suite barrier — that is what made this group
-#: 414 s of a 511 s wall clock. Only the tests that actually execute ALTER/DROP/CREATE carry
-#: it; the lock's EXCLUSIVE mode already serialises them against each other across workers,
-#: so `xdist_group` is not needed on top (issue #389, #431).
-#: Both directions are enforced by `tests/unit/test_ddl_marker_discipline.py`.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v383_saml_auth_type"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -79,16 +76,15 @@ def test_detection_arm_returns_v383_or_later_on_current_schema(db_session):
         ("user", "saml_subject"),
     ],
 )
-@pytest.mark.ddl_exclusive
-def test_detection_needs_every_marker(db_session, table, column):
+def test_detection_needs_every_marker(ddl_session, table, column):
     """Dropping the marker column must stamp lower so the rest of the DDL still runs."""
     from app.db.migrations import _detect_schema_version
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text(f'ALTER TABLE "{table}" DROP COLUMN IF EXISTS {column}'))
     tables = inspect(conn).get_table_names()
     assert _detect_schema_version(conn, tables) != REVISION
-    db_session.rollback()
+    ddl_session.rollback()
 
 
 def test_saml_subject_column_exists_and_is_unique(db_session):

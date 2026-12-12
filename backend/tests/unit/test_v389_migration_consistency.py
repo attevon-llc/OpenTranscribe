@@ -27,8 +27,10 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-#: ``ddl_exclusive`` is applied PER TEST, never to the module (issue #431) —
-#: ``tests/unit/test_ddl_marker_discipline.py`` enforces both directions.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 REVISION = "v389_add_erasure_ledger"
 _REVISION_PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
@@ -239,8 +241,7 @@ def test_detection_arm_returns_v389_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_counters_check(db_session):
+def test_detection_stamps_lower_without_the_counters_check(ddl_session):
     """The arm keys on the CHECK, not merely on the table existing.
 
     A hand-made ``erasure_ledger`` without ``ck_erasure_ledger_counters_numeric`` is a
@@ -257,7 +258,7 @@ def test_detection_stamps_lower_without_the_counters_check(db_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(
             text("ALTER TABLE erasure_ledger DROP CONSTRAINT ck_erasure_ledger_counters_numeric")
@@ -266,7 +267,7 @@ def test_detection_stamps_lower_without_the_counters_check(db_session):
     finally:
         # finally, not a trailing call: this mutates the SHARED dev schema, so anything
         # raising in between must still undo it.
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None, "the ladder matched no revision at all"
     order = _chain_order()
@@ -277,11 +278,10 @@ def test_detection_stamps_lower_without_the_counters_check(db_session):
     )
 
 
-@pytest.mark.ddl_exclusive
-def test_rerunning_the_upgrade_is_a_no_op(db_session):
+def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
         conn.execute(text(module.UPGRADE_SQL))
@@ -314,18 +314,17 @@ def test_rerunning_the_upgrade_is_a_no_op(db_session):
             == 1
         )
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_drops_the_table_and_the_upgrade_restores_it(db_session):
+def test_the_downgrade_drops_the_table_and_the_upgrade_restores_it(ddl_session):
     """The downgrade is executed here, not merely read.
 
     Before issue #431 no downgrade in this chain had ever been run by a test, so
     "``downgrade()`` mirrors ``upgrade()``" was a claim about source text.
     """
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         # Downgrading v389 presupposes the later revisions whose tables reference the ledger are
         # already gone: v452 (erasure receipts) and v499 (a data subject request links the
@@ -340,7 +339,7 @@ def test_the_downgrade_drops_the_table_and_the_upgrade_restores_it(db_session):
         conn.execute(text(module.UPGRADE_SQL))
         assert "erasure_ledger" in inspect(conn).get_table_names()
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_the_orm_mirrors_the_live_columns(db_session):

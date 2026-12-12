@@ -59,10 +59,9 @@ def test_the_live_schema_has_no_column(db_session):
     assert _COLUMN not in _columns(db_session.connection())
 
 
-@pytest.mark.ddl_exclusive
-def test_the_upgrade_drops_the_column_and_the_token_and_is_idempotent(db_session):
+def test_the_upgrade_drops_the_column_and_the_token_and_is_idempotent(ddl_session):
     module = load_revision_module(REVISION)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         assert _COLUMN in _columns(conn)
@@ -77,19 +76,18 @@ def test_the_upgrade_drops_the_column_and_the_token_and_is_idempotent(db_session
         assert module.REMOVED_SETTING_KEY not in keys
         assert _KEPT_KEY in keys
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_restores_an_empty_nullable_column_twice(db_session):
+def test_the_downgrade_restores_an_empty_nullable_column_twice(ddl_session):
     module = load_revision_module(REVISION)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))
         assert _columns(conn)[_COLUMN] is True
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v486_or_later_on_current_schema(db_session):
@@ -97,13 +95,12 @@ def test_detection_arm_returns_v486_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
 @pytest.mark.parametrize("leftover", ["column", "token_row"])
-def test_detection_stamps_the_previous_revision_while_either_is_left(db_session, leftover):
+def test_detection_stamps_the_previous_revision_while_either_is_left(ddl_session, leftover):
     from app.db.migrations import _detect_schema_version
 
     module = load_revision_module(REVISION)
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         if leftover == "column":
             conn.execute(text(module.DOWNGRADE_SQL))
@@ -111,6 +108,6 @@ def test_detection_stamps_the_previous_revision_while_either_is_left(db_session,
             _put(conn, module.REMOVED_SETTING_KEY)
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected != REVISION

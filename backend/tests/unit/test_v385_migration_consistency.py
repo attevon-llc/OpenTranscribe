@@ -13,20 +13,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
 REVISION = "v385_drop_orphan_tables"
 ORPHAN_TABLES = ("upload_session", "speaker_audio_clip", "user_certificate_preferences")
 
-#: `ddl_exclusive` is applied PER TEST below, never to the module. An EXCLUSIVE advisory-lock
-#: acquisition drains every other xdist worker, so spending one on a read-only schema
-#: assertion turns that assertion into a full-suite barrier — that is what made this group
-#: 414 s of a 511 s wall clock. Only the tests that actually execute ALTER/DROP/CREATE carry
-#: it; the lock's EXCLUSIVE mode already serialises them against each other across workers,
-#: so `xdist_group` is not needed on top (issue #389, #431).
-#: Both directions are enforced by `tests/unit/test_ddl_marker_discipline.py`.
+#: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
+#: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
+#: so they carry no `ddl_exclusive`. The read-only tests use the shared `db_session`.
+#: `tests/unit/test_ddl_marker_discipline.py` enforces both directions.
 
 
 def test_v385_revision_chain():
@@ -121,8 +117,7 @@ def test_detection_recognizes_a_v385_database(db_session):
     assert_detected_at_or_after(conn, tables, REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_when_an_orphan_table_is_present(db_session):
+def test_detection_stamps_lower_when_an_orphan_table_is_present(ddl_session):
     """Re-create one orphan table and the fingerprint must stop matching v385.
 
     This is the half that proves the arm is actually wired to the probe rather
@@ -130,7 +125,7 @@ def test_detection_stamps_lower_when_an_orphan_table_is_present(db_session):
     """
     from app.db.migrations import _detect_schema_version
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text("CREATE TABLE IF NOT EXISTS upload_session (id INTEGER PRIMARY KEY)"))
 
     tables = inspect(conn).get_table_names()

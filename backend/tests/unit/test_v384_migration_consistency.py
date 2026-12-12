@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
@@ -64,16 +63,15 @@ def test_detection_arm_returns_v384_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, tables, REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_needs_the_marker_column(db_session):
+def test_detection_needs_the_marker_column(ddl_session):
     """Dropping the column must stamp lower so the DDL still runs on upgrade."""
     from app.db.migrations import _detect_schema_version
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     conn.execute(text("ALTER TABLE chat_message DROP COLUMN IF EXISTS reasoning_content"))
     tables = inspect(conn).get_table_names()
     assert _detect_schema_version(conn, tables) != REVISION
-    db_session.rollback()
+    ddl_session.rollback()
 
 
 def test_reasoning_content_column_exists_and_is_nullable(db_session):

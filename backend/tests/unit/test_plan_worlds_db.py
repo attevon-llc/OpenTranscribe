@@ -112,6 +112,35 @@ def test_sessions_are_mostly_spent_as_sign_ins_leave_them(seed_session, seed_han
     assert active == pw.ACTIVE_SESSIONS_BIG
 
 
+def test_every_file_has_its_transcription_task_in_the_state_its_status_implies(seed_session):
+    db = seed_session
+    by_state = dict(
+        db.execute(
+            text(
+                "SELECT m.status || '/' || t.status, count(*) FROM task t "
+                "JOIN media_file m ON m.id = t.media_file_id "
+                "WHERE t.task_type = 'transcription' AND m.storage_path LIKE 'plan-lib/%' "
+                "GROUP BY 1"
+            )
+        ).all()
+    )
+    files = _count(db, "SELECT count(*) FROM media_file WHERE storage_path LIKE 'plan-lib/%'")
+    summaries = _count(
+        db,
+        "SELECT count(*) FROM task t JOIN media_file m ON m.id = t.media_file_id "
+        "WHERE t.task_type = 'summarization' AND m.storage_path LIKE 'plan-lib/%'",
+    )
+    even_completed = _count(
+        db,
+        "SELECT count(*) FROM media_file WHERE storage_path LIKE 'plan-lib/%' "
+        "AND status = 'completed' AND id % 2 = 0",
+    )
+
+    assert set(by_state) == {"completed/completed", "processing/in_progress", "error/failed"}
+    assert sum(by_state.values()) == files
+    assert summaries == even_completed > 0
+
+
 def test_indexes_led_by_names_the_scope_indexes_and_refuses_a_column_with_none(seed_session):
     assert indexes_led_by(seed_session, "refresh_token", "user_id")
     with pytest.raises(AssertionError, match="no index"):

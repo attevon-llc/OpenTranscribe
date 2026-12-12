@@ -121,17 +121,43 @@ count grows with rows.
 Statement counts that must not grow with rows use `backend/tests/query_budget.py`:
 
 ```python
-from tests.query_budget import count_statements
+from tests.query_budget import count_at_two_sizes
 
-with count_statements(db_session.connection()) as small:
-    client.get("/api/tasks?page_size=100", headers=headers)
-# seed more rows, repeat as `large`
-assert large.count == small.count, large.describe()
+def call(size):
+    seed_tasks(db_session, user, size)
+    responses[size] = client.get("/api/tasks?page_size=100", headers=headers)
+
+def control(size):
+    assert len(responses[size].json()["items"]) == size
+
+count_at_two_sizes(call, db_session.connection(), budget=6, control=control)
 ```
 
-Assert equality between two sizes (for example 2 and 12 rows), not a magic ceiling, and always add a
-control that the response held both sizes' rows so an empty result cannot pass. For a rewrite,
-compile the statement and assert plan node types (`Anti Join` present, no `SubPlan`), never costs.
+It runs `call` at two sizes (2 and 12 rows by default), counts logical statements
+(`before_execute`) and cursor executions (`before_cursor_execute`) on each, and fails when either
+count differs between the sizes or passes `budget`. The control is mandatory: it asserts the
+response held each size's rows, so an empty result cannot pass. Keep the sizes below
+`insertmanyvalues_page_size` (the helper refuses otherwise), past which one insert becomes several
+cursor executions.
+
+Plan tests use `backend/tests/app_plan.py`:
+
+```python
+from app_plan import assert_index_used, assert_no_seq_scan, explain_last
+
+plan = explain_last(db_session, lambda: queries.access_row(db_session, file_uuid))
+assert_index_used(plan, "idx_media_file_uuid")
+assert_no_seq_scan(plan, "media_file")
+```
+
+`explain_last` captures every statement the call issued through SQLAlchemy's
+`before_cursor_execute` event and re-runs the last one as `EXPLAIN (FORMAT JSON)` with its own
+parameters, as the application role, inside a savepoint that is always rolled back. It refuses a
+plan with a JIT section or one that spilled to disk (`analyze=True`, `buffers=True` add
+`ANALYZE` and `BUFFERS`; `scanned`, `rows_read` and `buffers_touched` read them). By default it
+asserts the planner's own choice, so seed the table and `ANALYZE` it first; `forced=True` sets
+`enable_seqscan = off`, which proves only that an index can serve the query. Assert index and
+node names (`assert_no_sort`, `subplans`, `assert_scope_in_index_cond`), never costs.
 
 ## Adding a new hot path
 

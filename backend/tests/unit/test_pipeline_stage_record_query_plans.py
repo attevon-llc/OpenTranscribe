@@ -1,7 +1,7 @@
 """The stage-record queries use their indexes (issue #1171). Needs Postgres.
 
 Each repository call is captured, then EXPLAINed with ``enable_seqscan = off``
-(``tests/query_plan.py``): a plan that still reads ``pipeline_stage_record`` sequentially has no
+(``tests/app_plan.py``): a plan that still reads ``pipeline_stage_record`` sequentially has no
 usable index for that query. The table is seeded so the planner has more than one page to weigh.
 """
 
@@ -12,11 +12,14 @@ from datetime import UTC
 from datetime import datetime
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import assert_no_sort
+from app_plan import explain_last
 from sqlalchemy import text
 
 from app.models.media import MediaFile
 from app.services import pipeline_timing_queries as q
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -47,22 +50,25 @@ def seeded_file(db_session, normal_user):
 
 
 def test_the_waterfall_uses_the_file_started_index(db_session, seeded_file):
-    plan = plan_of(
+    plan = explain_last(
         db_session,
         lambda: q.stage_waterfall_page(
             db_session, seeded_file.id, after=(datetime.now(UTC), 1), limit=50
         ),
+        forced=True,
     )
 
-    assert "ix_pipeline_stage_record_file_started" in plan, plan
-    assert "Seq Scan on pipeline_stage_record" not in plan, plan
-    assert "Sort" not in plan, "the index already yields (started_at, id) order\n" + plan
+    assert_index_used(plan, "ix_pipeline_stage_record_file_started")
+    assert_no_seq_scan(plan, "pipeline_stage_record")
+    assert_no_sort(plan)
 
 
 def test_the_first_waterfall_page_uses_the_index_too(db_session, seeded_file):
-    plan = plan_of(
-        db_session, lambda: q.stage_waterfall_page(db_session, seeded_file.id, after=None, limit=50)
+    plan = explain_last(
+        db_session,
+        lambda: q.stage_waterfall_page(db_session, seeded_file.id, after=None, limit=50),
+        forced=True,
     )
 
-    assert "ix_pipeline_stage_record_file_started" in plan, plan
-    assert "Sort" not in plan, plan
+    assert_index_used(plan, "ix_pipeline_stage_record_file_started")
+    assert_no_sort(plan)

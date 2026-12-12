@@ -13,10 +13,11 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy.exc import IntegrityError
 
 from app.services.search import rebuild_run_queries as q
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -42,8 +43,8 @@ def test_no_sequential_scan(db_session, name):
         "list_runs": lambda: q.list_runs(db_session, before=None, limit=10),
         "update_run": lambda: q.update_run(db_session, row.uuid, total_batches=3),
     }
-    plan = plan_of(db_session, calls[name])
-    assert "Seq Scan on search_index_run" not in plan, plan
+    plan = explain_last(db_session, calls[name], forced=True)
+    assert_no_seq_scan(plan, "search_index_run")
 
 
 def test_the_record_round_trips_and_only_one_run_is_active(db_session):

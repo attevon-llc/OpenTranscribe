@@ -1,7 +1,7 @@
 """Every privacy-rights repository query uses an index (issue #1132, plan 7.1). Needs Postgres.
 
 Each call is captured as it runs, then EXPLAINed with ``enable_seqscan = off``
-(``tests/query_plan.py``): a plan that still reads one of the large tables sequentially has no
+(``tests/app_plan.py``): a plan that still reads one of the large tables sequentially has no
 usable index for that query. Run with ``scripts/run-backend-tests.sh --throwaway-db``.
 """
 
@@ -15,6 +15,8 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy import text
 
 from app.models.speaker import SpeakerProfile
@@ -25,7 +27,6 @@ from app.services.privacy import export_queries as export
 from app.services.privacy import profile_privacy_queries as profiles
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_user
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -146,15 +147,16 @@ _NAMES = [
 def test_no_sequential_scan(db_session, world, name):
     calls = _calls(db_session, world)
     assert set(calls) == set(_NAMES)
-    plan = plan_of(db_session, calls[name])
-    for table in _TABLES:
-        assert f"Seq Scan on {table}" not in plan, plan
+    plan = explain_last(db_session, calls[name], forced=True)
+    assert_no_seq_scan(plan, _TABLES)
 
 
 def test_the_retention_delete_uses_the_primary_key_and_sets_the_sweep_switch(db_session, world):
     assert RETENTION_SWEEP_SWITCH in consent._SWEEP_ON
-    plan = plan_of(db_session, lambda: consent.delete_expired_records(db_session, [1, 2]))
-    assert "Seq Scan on voiceprint_consent_record" not in plan, plan
+    plan = explain_last(
+        db_session, lambda: consent.delete_expired_records(db_session, [1, 2]), forced=True
+    )
+    assert_no_seq_scan(plan, "voiceprint_consent_record")
     assert (
         db_session.execute(
             text("SELECT current_setting('opentranscribe.consent_retention_sweep', true)")

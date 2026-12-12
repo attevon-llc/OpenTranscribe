@@ -394,6 +394,26 @@ class _DdlLockTestScope:
             end_test()
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--plan-coverage-out",
+        metavar="PATH",
+        default=None,
+        help="write every statement a plan test explained (tests/app_plan.py) to "
+        "PATH.<worker id or main>.json; a write that fails fails the session",
+    )
+
+
+def _register_plan_coverage(config: pytest.Config) -> None:
+    """``--plan-coverage-out``: fill ``app_plan.COVERAGE_SINK`` and write it at session end."""
+    out = config.getoption("--plan-coverage-out", default=None)
+    if not out or config.pluginmanager.has_plugin("ot-plan-coverage"):
+        return
+    import app_plan
+
+    config.pluginmanager.register(app_plan.enable_coverage(Path(out)), "ot-plan-coverage")
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """Restrict CUDA device visibility unless the selection may run gpu tests.
 
@@ -411,6 +431,7 @@ def pytest_configure(config: pytest.Config) -> None:
     """
     _register_live_test_run(config)
     _install_connection_lock_hook()
+    _register_plan_coverage(config)
     if not config.pluginmanager.has_plugin("ot-ddl-lock-test-scope"):
         config.pluginmanager.register(_DdlLockTestScope(), "ot-ddl-lock-test-scope")
     # PCI_BUS_ID makes pytest's/torch's device ordinals agree with `nvidia-smi`,

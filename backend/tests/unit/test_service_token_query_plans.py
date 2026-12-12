@@ -11,11 +11,12 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 
 from app.services import service_token_queries as q
 from tests.fixtures.service_tokens import make_service_account
 from tests.fixtures.service_tokens import make_token
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -48,6 +49,5 @@ def test_no_sequential_scan(db_session, name):
             db_session, [account.id]
         ),
     }
-    plan = plan_of(db_session, calls[name])
-    for table in _TABLES:
-        assert f"Seq Scan on {table}" not in plan, plan
+    plan = explain_last(db_session, calls[name], forced=True)
+    assert_no_seq_scan(plan, _TABLES)

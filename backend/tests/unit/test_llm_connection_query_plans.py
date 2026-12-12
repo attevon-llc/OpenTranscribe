@@ -1,7 +1,7 @@
 """Every per-task, health and per-connection usage query uses its named index (plan 14, 16.5).
 
 Each repository call is captured as it runs, then EXPLAINed with ``enable_seqscan = off``
-(``tests/query_plan.py``): a plan that still reads the table sequentially has no usable index for
+(``tests/app_plan.py``): a plan that still reads the table sequentially has no usable index for
 that query. Rows are seeded in bulk first so the statistics describe a populated table. Needs the
 migrated Postgres: wave suite.
 """
@@ -14,6 +14,9 @@ from datetime import datetime
 from datetime import timedelta
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy import text
 
 from app.core.enums import LLMTask
@@ -23,7 +26,6 @@ from app.services import llm_config_queries as config_queries
 from app.services import llm_connection_usage_queries as usage_queries
 from app.services import llm_task_queries as task_queries
 from tests.fixtures.tag_world import make_user
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -65,45 +67,46 @@ def world(db_session):
     return user, configs
 
 
-def _no_seq_scan(plan: str, *tables: str) -> None:
-    for table in tables:
-        assert f"Seq Scan on {table}" not in plan, plan
-
-
 def test_resolving_a_task_uses_the_unique_user_task_index(db_session, world):
     user, _ = world
-    plan = plan_of(
-        db_session, lambda: task_queries.find_assigned_config_id(db_session, user.id, LLMTask.CHAT)
+    plan = explain_last(
+        db_session,
+        lambda: task_queries.find_assigned_config_id(db_session, user.id, LLMTask.CHAT),
+        forced=True,
     )
-    assert "uq_llm_task_assignment_user_task" in plan, plan
+    assert_index_used(plan, "uq_llm_task_assignment_user_task")
 
 
 def test_listing_a_users_assignments_uses_the_unique_index_prefix(db_session, world):
     user, _ = world
-    plan = plan_of(db_session, lambda: task_queries.list_assignments(db_session, user.id))
-    _no_seq_scan(plan, "llm_task_assignment")
-    assert "uq_llm_task_assignment_user_task" in plan, plan
+    plan = explain_last(
+        db_session, lambda: task_queries.list_assignments(db_session, user.id), forced=True
+    )
+    assert_no_seq_scan(plan, "llm_task_assignment")
+    assert_index_used(plan, "uq_llm_task_assignment_user_task")
 
 
 def test_the_tasks_using_a_page_of_connections_is_one_indexed_query(db_session, world):
     user, configs = world
-    plan = plan_of(
+    plan = explain_last(
         db_session,
         lambda: task_queries.tasks_using_configs(db_session, user.id, [c.id for c in configs]),
+        forced=True,
     )
-    _no_seq_scan(plan, "llm_task_assignment")
-    assert "uq_llm_task_assignment_user_task" in plan, plan
+    assert_no_seq_scan(plan, "llm_task_assignment")
+    assert_index_used(plan, "uq_llm_task_assignment_user_task")
 
 
 def test_the_reverse_lookup_by_connection_uses_the_connection_index(db_session, world):
     user, configs = world
-    plan = plan_of(
+    plan = explain_last(
         db_session,
         lambda: task_queries.clear_assignments_of_others(
             db_session, configs[0].id, owner_id=user.id + 1
         ),
+        forced=True,
     )
-    assert "ix_llm_task_assignment_config" in plan, plan
+    assert_index_used(plan, "ix_llm_task_assignment_config")
 
 
 @pytest.mark.parametrize("stamp", ["used", "error"])
@@ -118,9 +121,9 @@ def test_a_health_stamp_is_a_primary_key_update(db_session, world, stamp):
             )
         )
     )
-    plan = plan_of(db_session, call)
-    assert "user_llm_settings_pkey" in plan, plan
-    _no_seq_scan(plan, "user_llm_settings")
+    plan = explain_last(db_session, call, forced=True)
+    assert_index_used(plan, "user_llm_settings_pkey")
+    assert_no_seq_scan(plan, "user_llm_settings")
 
 
 @pytest.mark.ddl_exclusive
@@ -133,11 +136,12 @@ def test_the_thirty_day_usage_sum_uses_the_partial_connection_time_index(db_sess
     )
     db_session.execute(text("ANALYZE usage_event"))
     since = datetime.now(UTC) - timedelta(days=30)
-    plan = plan_of(
+    plan = explain_last(
         db_session,
         lambda: usage_queries.usage_groups_by_config(
             db_session, [c.id for c in configs], user.id, since
         ),
+        forced=True,
     )
-    assert LLM_CONFIG_TIME.name in plan, plan
-    _no_seq_scan(plan, "usage_event")
+    assert_index_used(plan, LLM_CONFIG_TIME.name)
+    assert_no_seq_scan(plan, "usage_event")

@@ -5,12 +5,14 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from app_plan import assert_index_used
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.speaker_timeline_queries import turns_statement
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")
 
@@ -157,6 +159,8 @@ def test_timeline_query_uses_the_segment_index(db_session, normal_user):
     mf = _file(db_session, normal_user)
     a = _speaker(db_session, normal_user, mf, "SPEAKER_00")
     _seg(db_session, mf, 0.0, 1.0, "x", a)
-    plan = plan_of(db_session, lambda: db_session.execute(turns_statement(mf.id, limit=10)))
-    assert "Seq Scan on transcript_segment" not in plan, plan
-    assert "Index" in plan, plan
+    plan = explain_last(
+        db_session, lambda: db_session.execute(turns_statement(mf.id, limit=10)), forced=True
+    )
+    assert_no_seq_scan(plan, "transcript_segment")
+    assert_index_used(plan)

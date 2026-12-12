@@ -12,6 +12,8 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 
 from app.models.chat import ChatConversation
 from app.models.speaker import SpeakerProfile
@@ -20,7 +22,6 @@ from app.services.privacy import dsr_queries
 from app.services.privacy import export_collect_queries as q
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_user
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -95,6 +96,5 @@ _NAMES = [
 def test_no_sequential_scan(db_session, world, name):
     calls = _calls(db_session, world)
     assert set(calls) == set(_NAMES)
-    plan = plan_of(db_session, calls[name])
-    for table in _TABLES:
-        assert f"Seq Scan on {table}" not in plan, plan
+    plan = explain_last(db_session, calls[name], forced=True)
+    assert_no_seq_scan(plan, _TABLES)

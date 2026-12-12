@@ -13,6 +13,8 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from app_plan import assert_no_seq_scan
+from app_plan import explain_last
 from sqlalchemy.exc import IntegrityError
 
 from app.models.media import FileStatus
@@ -24,7 +26,6 @@ from app.services.search import space_queries as spaces
 from app.services.search import tenant_move_queries as q
 from tests.fixtures.governance_world import new_user
 from tests.fixtures.media_rows import add_media_file
-from tests.query_plan import plan_of
 
 pytestmark = pytest.mark.unit
 
@@ -97,9 +98,8 @@ def test_every_read_and_write_uses_an_index(world):
         "organization",
     )
     for name, call in calls.items():
-        plan = plan_of(db, call)
-        for table in tables:
-            assert f"Seq Scan on {table}" not in plan, f"{name}:\n{plan}"
+        plan = explain_last(db, call, forced=True)
+        assert_no_seq_scan(plan, tables)
 
 
 def test_a_tenants_files_are_paged_by_id_and_only_its_completed_ones_count(world):

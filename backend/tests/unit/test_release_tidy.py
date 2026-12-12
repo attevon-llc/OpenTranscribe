@@ -136,6 +136,19 @@ def test_yes_deletes_only_the_merged_branch(repo: Path, tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
+def test_master_and_main_survive_a_non_default_base(repo: Path, tmp_path: Path) -> None:
+    """With --base set to a staging branch, the trunk branches are merged into it too: keep them."""
+    _git(repo, "branch", "main")
+    _git(repo, "branch", "staging")
+    proc, _ = _run(repo, tmp_path, "--yes", "--base", "staging")
+
+    assert proc.returncode == 0, proc.stderr
+    left = _branches(repo)
+    assert {"master", "main", "staging", "release/0.6", "unmerged"} <= left
+    assert "merged-one" not in left
+
+
+@pytest.mark.unit
 def test_yes_destroys_only_rel_fresh_stacks(repo: Path, tmp_path: Path) -> None:
     proc, log = _run(repo, tmp_path, "--yes")
 

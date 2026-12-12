@@ -10,7 +10,7 @@
 # Shapes (the complete list):
 #   merged-branch   local branch fully merged into --base (default master): `git branch -d`,
 #                   which refuses an unmerged branch or one checked out in a worktree.
-#                   Never the base, release/*, or the current branch.
+#                   Never the base, master, main, release/*, or the current branch.
 #   fresh-stack     `rel-*` fresh deployments from `./opentr.sh fresh-list --names`:
 #                   `./opentr.sh fresh-destroy <name> --yes`.
 #   test-leftovers  per --project: `./opentr.sh test-cleanup --project P` (its own registered
@@ -91,7 +91,7 @@ echo "== merged-branch (into $BASE) =="
 if git rev-parse --verify --quiet "$BASE" >/dev/null; then
     current="$(git rev-parse --abbrev-ref HEAD)"
     while IFS= read -r b; do
-        case "$b" in "" | "$BASE" | "$current" | release/*) continue ;; esac
+        case "$b" in "" | "$BASE" | "$current" | master | main | release/*) continue ;; esac
         if $YES; then
             git branch -d "$b" || rc=1
         else

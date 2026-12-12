@@ -107,3 +107,40 @@ the error stays rounding-sized.
   AMI dev/test16 and ICSI s8, gated by `scripts/parity_gate.py` (`wn.*`, `diar.*`).
 - **P5, speed:** `scripts/stack-app-runs.py` plus `soak-monitor`, one file and four at once, on GPU
   1. Read `ot_engine_vad_busy_seconds`, `ot_engine_vad_cpu_seconds` and the job's `vad` stage.
+
+## 7. Recognition overlapping the scan (built, CPU side)
+
+Independent of the GPU path above, and exact. Job wall goes from VAD + ASR to about
+max(VAD, ASR) on the installed Whisper model.
+
+- **Where.** The scan plans the Whisper windows after every block (`VadScan::step`, one block of
+  2048 frames per call; `PlanFeed` in `ot-engine-server/src/asr/vad.rs`). The recogniser hands each
+  window to the backend as the planner gives it out (`recognise/stream.rs`) through an open job
+  (`AsrBackend::open`, `OpenJob::add`, then `OpenJob::seal` with the last windows).
+- **Native Whisper.** A window decodes as soon as it is added: its audio, the job's prompt and
+  search, and its own duration are all it needs. Its words reach the file's timeline through
+  every speech chunk of the file and the file's length, so the delivery thread times the window
+  (DTW, word timing, carried in decode order) and holds it until the seal places the file
+  (`whisper/native/layout.rs`, `segments.rs`, `deliver/build.rs`). Held windows keep their
+  words, not their alignment matrices. A request with `hallucination_silence_threshold` is still
+  submitted whole: the rule reads the file's length before the next window can be timed.
+- **Language identification (decision).** Detection reads its probes from the first only until
+  they fill 30 s (`detect_language`), so `LanguageIdentifier::probes_read` tells the recogniser
+  how many leading windows it needs, and detection runs as soon as those are final, on exactly
+  the probes it would read from the whole plan. Usually that is the first one or two windows.
+  The verify probes spread over the recording that can overturn a route to Parakeet, and the
+  Parakeet and on-demand planners, need the whole plan, so those routes wait for the scan as
+  before. Chosen over "LID waits for the scan" because the answer is the same by construction
+  and an undecided-language job would otherwise get no overlap at all.
+- **Failures.** A VAD error is the job's error whenever it happens: an error from recognition
+  while the scan runs drops the open job (its windows are abandoned) and the scan's own error, if
+  it fails, wins. Cancellation and a dropped job future abandon the open job the same way.
+  Windows are checked in order and handed over once; the seal carries the count, and a missing
+  result fails the job.
+- **Proof.** `recognise/stream_tests.rs`: with a scan of five slow blocks, the first window reaches
+  the model before the last block (the whole-scan path submits after it), and the windows, their
+  order and the transcript equal the whole-scan path. `tests/native_host.rs`: an open job fed one
+  window at a time equals one submission, byte for byte, on the CPU reference lane.
+- **Pending measurement (app level, GPU 1):** `scripts/stack-app-runs.py` at the host's normal
+  load, one file and four at once; read `ot_engine_vad_busy_seconds`, `ot_engine_vad_cpu_seconds`,
+  the `vad scan` log line and job wall time against the branch before this change.

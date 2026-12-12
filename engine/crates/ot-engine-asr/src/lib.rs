@@ -25,8 +25,9 @@ pub mod validate;
 pub mod whisper;
 
 pub use backend::{
-    AsrBackend, DeadlineElapsed, LanguageIdentifier, ModelHold, PcmSource, SinkClosed, Submission,
-    WindowFailure, WindowOutcome, WindowPlanner, WindowSink, WindowStream, window_channel,
+    AsrBackend, DeadlineElapsed, LanguageIdentifier, ModelHold, OpenJob, PcmSource, SinkClosed,
+    Submission, WindowFailure, WindowOutcome, WindowPlanner, WindowSink, WindowStream,
+    window_channel,
 };
 pub use calibration::{apply_offset, finish_segments};
 pub use descriptors::{

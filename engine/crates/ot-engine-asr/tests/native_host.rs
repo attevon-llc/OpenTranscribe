@@ -261,3 +261,138 @@ fn what_the_backend_cannot_serve_is_refused_before_queueing() -> Res {
     whisper.shutdown(Duration::from_secs(30))?;
     Ok(())
 }
+
+/// A job opened while its plan grows decodes each window as it comes, holds the results until
+/// the seal places the file, then answers every window exactly as one submission of them all.
+#[test]
+fn an_open_job_handed_its_windows_one_by_one_equals_one_submission() -> Res {
+    let dir = model()?;
+    let whisper = backend(dir.path())?;
+    let (pcm, chunks) = audio()?;
+    let all = windows(&chunks, 1);
+    assert!(all.len() >= 2, "{all:?}");
+    let want = run(&whisper, &pcm, all.clone())?;
+
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let (sink, mut stream) = window_channel(all.len());
+    let shared: Arc<dyn PcmRead> = pcm.clone();
+    let mut job = whisper
+        .open(&ctx, shared, &options(), sink)?
+        .ok_or("the native backend opens a batch job")?;
+    let (last, early) = all.split_last().ok_or("no window")?;
+    for w in early {
+        job.add(vec![w.clone()])?;
+    }
+    let held = stream.blocking_recv_until(std::time::Instant::now() + Duration::from_secs(1));
+    assert!(
+        held.is_err(),
+        "nothing reaches the file's timeline before the seal: {held:?}"
+    );
+    job.seal(vec![last.clone()])?;
+    let mut got = Vec::new();
+    while let Some(outcome) = stream.blocking_recv() {
+        got.push(outcome?);
+    }
+    let segs = |r: &[WindowResult]| r.iter().map(|w| w.segments.clone()).collect::<Vec<_>>();
+    assert_eq!(segs(&got), segs(&want), "every byte of every window");
+    let indices: Vec<u32> = got.iter().map(|w| w.index).collect();
+    assert_eq!(
+        indices,
+        (0..all.len() as u32).collect::<Vec<_>>(),
+        "in order"
+    );
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}
+
+/// An open job dropped before its seal (the job failed elsewhere, or its deadline passed) is
+/// abandoned: nothing more arrives and its stream ends; a seal without its last window, or a
+/// window out of order, is refused.
+#[test]
+fn an_open_job_dropped_unsealed_ends_its_stream_and_out_of_order_windows_are_refused() -> Res {
+    let dir = model()?;
+    let whisper = backend(dir.path())?;
+    let (pcm, chunks) = audio()?;
+    let all = windows(&chunks, 1);
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let shared: Arc<dyn PcmRead> = pcm.clone();
+
+    let (sink, mut stream) = window_channel(all.len());
+    let mut job = whisper
+        .open(&ctx, Arc::clone(&shared), &options(), sink)?
+        .ok_or("opened")?;
+    job.add(all[..1].to_vec())?;
+    drop(job);
+    let ended = stream.blocking_recv_until(std::time::Instant::now() + Duration::from_secs(30));
+    assert!(
+        matches!(ended, Ok(None)),
+        "the stream ends with no result: {ended:?}"
+    );
+    assert!(
+        !ctx.cancel.is_cancelled(),
+        "only the open job was abandoned"
+    );
+
+    let (sink, _stream) = window_channel(all.len());
+    let mut job = whisper
+        .open(&ctx, Arc::clone(&shared), &options(), sink)?
+        .ok_or("opened")?;
+    assert!(matches!(
+        job.add(all[1..2].to_vec()),
+        Err(AsrError::Unsupported(_))
+    ));
+    job.add(all[..1].to_vec())?;
+    assert!(matches!(
+        job.seal(Vec::new()),
+        Err(AsrError::Unsupported(_))
+    ));
+
+    let live = AsrOptions {
+        hallucination_silence_threshold: Some(2.0),
+        ..options()
+    };
+    let (sink, _stream) = window_channel(1);
+    assert!(
+        whisper.open(&ctx, shared, &live, sink)?.is_none(),
+        "the hallucination rule reads the file's length: submitted whole"
+    );
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}
+
+/// Detection reads its probes up to the one that fills 30 s, so the probes it reads of a
+/// growing plan answer as the whole plan does.
+#[test]
+fn detection_reads_the_probes_up_to_thirty_seconds() -> Res {
+    let dir = model()?;
+    let whisper = backend(dir.path())?;
+    let (pcm, chunks) = audio()?;
+    let short = windows(&chunks, 1)[0].clone();
+    assert!(short.samples() < 480_000, "{short:?}");
+    // A probe of exactly 30 s (a window's longest): the file's speech chunks over and over.
+    let mut spans = Vec::new();
+    let mut left = 480_000_u64;
+    for chunk in chunks.iter().cycle() {
+        let take = (chunk.end - chunk.start).min(left);
+        spans.push(chunk.start..chunk.start + take);
+        left -= take;
+        if left == 0 {
+            break;
+        }
+    }
+    let long = ot_engine_asr::WindowSpec { index: 0, spans };
+    assert_eq!(whisper.probes_read(std::slice::from_ref(&short)), None);
+    assert_eq!(whisper.probes_read(std::slice::from_ref(&long)), Some(1));
+    let both = vec![long, short];
+    assert_eq!(
+        whisper.probes_read(&both),
+        Some(1),
+        "the second is never read"
+    );
+    let (ctx, _permit) = job_ctx(CancellationToken::new())?;
+    let whole = whisper.detect(&ctx, PcmSource::Host(&*pcm), &both)?;
+    let first = whisper.detect(&ctx, PcmSource::Host(&*pcm), &both[..1])?;
+    assert_eq!(whole, first);
+    whisper.shutdown(Duration::from_secs(30))?;
+    Ok(())
+}

@@ -150,8 +150,13 @@ fn windows_planned_as_the_scan_grows_equal_the_whole_recordings_plan() -> Res {
             &rules(&case.params),
         ));
         for block in [1, 13, 100, 2048] {
-            let (got, _) = incremental(&f.probs, f.audio_samples, rules(&case.params), block);
+            let (got, early) = incremental(&f.probs, f.audio_samples, rules(&case.params), block);
             assert_eq!(got, whole, "case {k}, blocks of {block}");
+            // The native backend's open job takes its last window with the seal.
+            assert!(
+                got.is_empty() || early < got.len(),
+                "case {k}, blocks of {block}: the last window comes with the complete scan"
+            );
         }
     }
     let probs = meeting(37_500);
@@ -170,6 +175,10 @@ fn windows_planned_as_the_scan_grows_equal_the_whole_recordings_plan() -> Res {
         for block in [97, 512, 2048, 5000] {
             let (got, early) = incremental(&probs, audio, rules, block);
             assert_eq!(got, whole, "silence {min_silence_ms} ms, blocks of {block}");
+            assert!(
+                early < got.len(),
+                "the last window comes with the complete scan"
+            );
             assert!(
                 early * 4 >= whole.len() * 3,
                 "only {early} of {} windows before the scan ended (blocks of {block})",

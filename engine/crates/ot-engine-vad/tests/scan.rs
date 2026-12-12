@@ -39,6 +39,33 @@ fn scan_follows_the_watermark_in_bounded_blocks() -> Result<(), VadError> {
     Ok(())
 }
 
+/// A planner that follows the scan sees every block: `step` adds one block per call, and the tail
+/// only once no whole frame is left, so stepping gives the frames and model calls `advance` does.
+#[test]
+fn a_step_scans_one_block_and_the_tail_last() -> Result<(), VadError> {
+    let pcm = GrowingPcm::new((0..5000).map(|i| i as f32 / 5000.0).collect());
+    let script: Vec<f32> = (0..10).map(|i| i as f32 / 10.0).collect();
+    let mut scan = VadScan::new(ScriptedVad::new(script), 3);
+    pcm.grow_to(5000, true);
+    let mut steps = Vec::new();
+    loop {
+        let n = scan.step(&pcm)?;
+        if n == 0 {
+            break;
+        }
+        steps.push((n, scan.is_finished()));
+    }
+    assert_eq!(
+        steps,
+        [(3, false), (3, false), (3, false), (1, true)],
+        "9 whole frames in blocks of three, then the padded tail"
+    );
+    assert_eq!(scan.frames().audio_samples(), 5000);
+    let (_, model) = scan.into_parts();
+    assert_eq!(model.calls, [3, 3, 3, 1]);
+    Ok(())
+}
+
 #[test]
 fn a_whole_number_of_frames_gets_one_extra_zero_frame_like_faster_whisper() -> Result<(), VadError>
 {

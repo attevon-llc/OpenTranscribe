@@ -22,6 +22,8 @@
 //! - [`exec`]: the executor over the lanes.
 //! - `deliver`: finished windows turned into results off the device thread.
 //! - `open`: the jobs held in the executor's reorder buffer, let go of when they end early.
+//! - [`layout`]: a job's windows on the speech timeline, whole or growing until its seal.
+//! - `streamed`: a job opened while the VAD scan still plans it.
 //! - [`device`]: the CUDA or host lanes it drives, built on the device thread.
 //! - `resident`: the device thread and the link to it.
 //! - `proxy`: the runner thread's side of that link.
@@ -39,6 +41,7 @@ pub mod exec;
 mod feed;
 pub mod filters;
 mod launch;
+pub mod layout;
 mod loader;
 mod open;
 #[cfg(feature = "test-fakes")]
@@ -46,6 +49,7 @@ mod probe;
 mod proxy;
 mod resident;
 pub mod segments;
+mod streamed;
 pub mod text;
 
 use std::collections::VecDeque;
@@ -77,17 +81,19 @@ pub use probe::DeviceProbe;
 use device::WhisperDevice;
 use feed::Feed;
 use launch::{Launched, launch};
+use layout::Layout;
 use resident::{Device, DeviceLink, DeviceThread};
 
 use crate::PcmRead;
 use crate::backend::{
-    AsrBackend, LanguageIdentifier, ModelHold, PcmSource, Submission, WindowPlanner,
+    AsrBackend, LanguageIdentifier, ModelHold, OpenJob, PcmSource, Submission, WindowPlanner,
+    WindowSink,
 };
 use crate::descriptors::ModelDescriptor;
 use crate::error::AsrError;
 use crate::options::AsrOptions;
 use crate::types::{AsrCapabilities, Family, LanguageScore, Task, WindowSpec};
-use crate::whisper::plan::{SpeechRules, WhisperPlanner, speech_offsets};
+use crate::whisper::plan::{SpeechRules, WhisperPlanner};
 
 /// The file the exported model directory carries the tokenizer in.
 pub const TOKENIZER_FILE: &str = ot_whisper::export::TOKENIZER_FILE;
@@ -474,6 +480,19 @@ impl AsrBackend for NativeWhisper {
     ) -> Result<(), AsrError> {
         self.queue_job(ctx, JobAudio::Shared(pcm), opts, work)
     }
+
+    /// A batch job's windows as the scan plans them (`streamed`). A live update is one window
+    /// and is submitted; a job with the hallucination rule is too, because the rule reads the
+    /// file's length before the next window can be timed.
+    fn open(
+        &self,
+        ctx: &JobCtx,
+        pcm: Arc<dyn PcmRead>,
+        opts: &AsrOptions,
+        sink: WindowSink,
+    ) -> Result<Option<Box<dyn OpenJob>>, AsrError> {
+        streamed::open(self, ctx, pcm, opts, sink)
+    }
 }
 
 /// Where a job's windows are read from.
@@ -529,16 +548,7 @@ impl NativeWhisper {
             JobAudio::Now(read) => (*read, None),
             JobAudio::Shared(pcm) => (&**pcm, Some(Arc::clone(pcm))),
         };
-        opts.validate()?;
-        if ctx.cancel.is_cancelled() {
-            return Err(AsrError::Cancelled);
-        }
-        if opts.task == Task::Translate && !self.capabilities.translate {
-            return Err(AsrError::Unsupported(format!(
-                "translate: {} only transcribes",
-                self.descriptor.engine_id
-            )));
-        }
+        self.check(ctx, opts)?;
         let Submission { windows, sink } = work;
         if windows.is_empty() {
             return Ok(());
@@ -552,43 +562,8 @@ impl NativeWhisper {
                 "the native backend takes a job's windows in one submission, indexed from 0".into(),
             ));
         }
-        let language = self.language(opts)?;
-        let (prompt, alignatt) = self.decoder_input(&language, opts, windows.len())?;
-        let mut search = self.search(opts)?;
-        if alignatt.is_some() {
-            search.max_new_tokens = alignatt::max_new_tokens(prompt.tokens.len());
-        }
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a sample count is far below 2^52"
-        )]
-        let audio_len_s = read.watermark() as f64 / 16_000.0;
-        let job = Arc::new(JobPlan {
-            id: self.next_job.fetch_add(1, Ordering::Relaxed),
-            windows: speech_offsets(&windows),
-            chunks: windows
-                .iter()
-                .flat_map(|w| w.spans.iter().map(|s| [s.start, s.end]))
-                .collect(),
-            audio_len_s,
-            prompt,
-            search,
-            alignatt,
-            language: LanguageScore {
-                code: language,
-                probability: 1.0,
-            },
-            offset_ms: self.descriptor.timing_offset_ms,
-            hallucination_silence_s: opts.hallucination_silence_threshold.map(f64::from),
-            normaliser: self.descriptor.word_normaliser,
-            sink,
-            cancel: ctx.cancel.clone(),
-            class: ctx.class,
-            fairness: ctx.fairness,
-            backlog: Mutex::new(VecDeque::new()),
-            source: shared.clone(),
-            work: self.work()?,
-        });
+        let layout = Layout::whole(&windows, audio_len_s(read));
+        let job = self.plan_job(ctx, opts, (sink, shared.clone()), layout)?;
         let mut work = Vec::with_capacity(windows.len());
         for w in &windows {
             let audio = if shared.is_some() {
@@ -615,6 +590,68 @@ impl NativeWhisper {
         self.feed.submit(&job, work);
         Ok(())
     }
+
+    /// What every submission is checked for before its windows are looked at.
+    fn check(&self, ctx: &JobCtx, opts: &AsrOptions) -> Result<(), AsrError> {
+        opts.validate()?;
+        if ctx.cancel.is_cancelled() {
+            return Err(AsrError::Cancelled);
+        }
+        if opts.task == Task::Translate && !self.capabilities.translate {
+            return Err(AsrError::Unsupported(format!(
+                "translate: {} only transcribes",
+                self.descriptor.engine_id
+            )));
+        }
+        Ok(())
+    }
+
+    /// The plan a job's windows share: its language, prompt and search, where its results go
+    /// and the audio they are read from, laid out as `layout` says (the windows known so far).
+    fn plan_job(
+        &self,
+        ctx: &JobCtx,
+        opts: &AsrOptions,
+        (sink, source): (WindowSink, Option<Arc<dyn PcmRead>>),
+        layout: Layout,
+    ) -> Result<Arc<JobPlan>, AsrError> {
+        let language = self.language(opts)?;
+        let (prompt, alignatt) = self.decoder_input(&language, opts, layout.len())?;
+        let mut search = self.search(opts)?;
+        if alignatt.is_some() {
+            search.max_new_tokens = alignatt::max_new_tokens(prompt.tokens.len());
+        }
+        Ok(Arc::new(JobPlan {
+            id: self.next_job.fetch_add(1, Ordering::Relaxed),
+            layout: Mutex::new(layout),
+            prompt,
+            search,
+            alignatt,
+            language: LanguageScore {
+                code: language,
+                probability: 1.0,
+            },
+            offset_ms: self.descriptor.timing_offset_ms,
+            hallucination_silence_s: opts.hallucination_silence_threshold.map(f64::from),
+            normaliser: self.descriptor.word_normaliser,
+            sink,
+            cancel: ctx.cancel.child_token(),
+            class: ctx.class,
+            fairness: ctx.fairness,
+            backlog: Mutex::new(VecDeque::new()),
+            source,
+            work: self.work()?,
+        }))
+    }
+}
+
+/// Seconds of audio readable from `read` (the file's length once it is complete).
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a sample count is far below 2^52"
+)]
+fn audio_len_s(read: &dyn PcmRead) -> f64 {
+    read.watermark() as f64 / 16_000.0
 }
 
 impl NativeWhisper {
@@ -648,9 +685,7 @@ impl NativeWhisper {
                 break;
             }
             let p = read_spans(read, &w.spans)?;
-            frames += PadMode::FeaturesZero
-                .frames(p.len())
-                .map_or(p.len() / HOP, |f| f.out_frames);
+            frames += detect_frames(p.len());
             audio.push(p);
         }
         let (reply, answer) = mpsc::sync_channel(1);
@@ -683,4 +718,28 @@ impl LanguageIdentifier for NativeWhisper {
     ) -> Result<Vec<Vec<LanguageScore>>, AsrError> {
         Ok(vec![vec![self.detect_language(ctx, pcm, probes)?]])
     }
+
+    /// The probes up to the one that fills the detection's 30 s, as `detect_language` reads
+    /// them (a probe's samples are its spans'); none for an English-only model, which reads
+    /// nothing. `None` while the probes do not fill it.
+    fn probes_read(&self, probes: &[WindowSpec]) -> Option<usize> {
+        if !self.text.multilingual() {
+            return Some(0);
+        }
+        let mut frames = 0;
+        for (i, w) in probes.iter().enumerate() {
+            if frames >= DETECT_FRAMES {
+                return Some(i);
+            }
+            frames += detect_frames(usize::try_from(w.samples()).unwrap_or(usize::MAX));
+        }
+        (frames >= DETECT_FRAMES).then_some(probes.len())
+    }
+}
+
+/// Mel frames a probe of `samples` samples adds to the detection window.
+fn detect_frames(samples: usize) -> usize {
+    PadMode::FeaturesZero
+        .frames(samples)
+        .map_or(samples / HOP, |f| f.out_frames)
 }

@@ -30,13 +30,43 @@ use crate::whisper::{
 };
 
 /// The file-level state of the word timing of one job.
+///
+/// A window is timed in two steps. [`time`](Self::time) runs the alignment and the word timing
+/// on the speech timeline, which carries state from window to window in decode order;
+/// [`restore`](Self::restore) maps the words to the file through every speech chunk of the file
+/// and clamps them to its length. The second step needs the whole file
+/// ([`place`](Self::place)): a word can end past its window's speech and so map through the
+/// next window's first chunk. A job opened while its plan grows times each window as it is
+/// decoded and restores it once the job is sealed.
 #[derive(Debug)]
 pub struct FileTimeline {
-    map: SpeechTimestampsMap,
+    file: Option<PlacedFile>,
     last_speech: f64,
-    audio_len_s: f64,
     hallucination_silence_s: Option<f64>,
     normaliser: WordNormaliser,
+}
+
+/// The file's speech chunks and length.
+#[derive(Debug)]
+struct PlacedFile {
+    map: SpeechTimestampsMap,
+    audio_len_s: f64,
+}
+
+/// A window timed on the speech timeline, waiting for [`FileTimeline::restore`].
+#[derive(Debug)]
+pub struct TimedWindow {
+    subsegments: Vec<TimedSubsegment>,
+    avg_logprob: f32,
+    no_speech_prob: f32,
+}
+
+#[derive(Debug)]
+struct TimedSubsegment {
+    text: String,
+    start: f64,
+    end: f64,
+    words: Vec<TimedWord>,
 }
 
 /// What one decoded window brings.
@@ -66,17 +96,39 @@ impl FileTimeline {
     /// (`[start, end)` samples, in order).
     #[must_use]
     pub fn new(chunks: &[[u64; 2]], audio_len_s: f64) -> Self {
+        let mut timeline = Self::unplaced();
+        timeline.place(chunks, audio_len_s);
+        timeline
+    }
+
+    /// The timeline of a file not yet complete: windows can be timed, not restored.
+    #[must_use]
+    pub fn unplaced() -> Self {
         Self {
-            map: SpeechTimestampsMap::new(chunks),
+            file: None,
             last_speech: 0.0,
-            audio_len_s,
             hallucination_silence_s: None,
             normaliser: WordNormaliser::None,
         }
     }
 
+    /// The file is complete: `chunks` are all its speech chunks and it is `audio_len_s` long.
+    pub fn place(&mut self, chunks: &[[u64; 2]], audio_len_s: f64) {
+        self.file = Some(PlacedFile {
+            map: SpeechTimestampsMap::new(chunks),
+            audio_len_s,
+        });
+    }
+
+    /// Whether [`place`](Self::place) has been called.
+    #[must_use]
+    pub fn is_placed(&self) -> bool {
+        self.file.is_some()
+    }
+
     /// Drops a window's segment that `hallucination_silence_threshold` (seconds) says Whisper
     /// invented over silence ([`super::filters`]); `None`, the default, keeps every segment.
+    /// The rule reads the file's length, so such a timeline times a window only once placed.
     #[must_use]
     pub fn with_hallucination_silence(mut self, threshold_s: Option<f64>) -> Self {
         self.hallucination_silence_s = threshold_s;
@@ -90,21 +142,48 @@ impl FileTimeline {
         self
     }
 
-    /// The segments of the next window in decode order, before calibration.
+    /// The segments of the next window in decode order, before calibration: [`time`](Self::time)
+    /// then [`restore`](Self::restore).
     ///
     /// # Errors
     ///
-    /// [`AsrError::Backend`] when the matrix is not a DTW input or the tokenizer fails.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "int(offset * 100) as faster-whisper takes the seek; probabilities are f32"
-    )]
+    /// As [`time`](Self::time) and [`restore`](Self::restore).
     pub fn window(
         &mut self,
         text: &WhisperText,
         language: &str,
         w: &DecodedWindow<'_>,
     ) -> Result<Vec<Segment>, AsrError> {
+        let timed = self.time(text, language, w)?;
+        self.restore(timed)
+    }
+
+    /// The next window in decode order, timed on the speech timeline.
+    ///
+    /// # Errors
+    ///
+    /// [`AsrError::Backend`] when the matrix is not a DTW input or the tokenizer fails, or when
+    /// the hallucination rule is on and the file is not placed yet.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "int(offset * 100) as faster-whisper takes the seek; probabilities are f32"
+    )]
+    pub fn time(
+        &mut self,
+        text: &WhisperText,
+        language: &str,
+        w: &DecodedWindow<'_>,
+    ) -> Result<TimedWindow, AsrError> {
+        let content_s = match (self.hallucination_silence_s, &self.file) {
+            (None, _) => None,
+            (Some(_), Some(file)) => Some(file.audio_len_s),
+            (Some(_), None) => {
+                return Err(AsrError::Backend(
+                    "the hallucination rule needs the file's length before a window is timed"
+                        .into(),
+                ));
+            }
+        };
         let eot = text.manifest().tokens.eot;
         let text_tokens: Vec<u32> = w.tokens.iter().copied().filter(|t| *t < eot).collect();
         let untimed = carries_no_timing(w.alignment);
@@ -156,14 +235,14 @@ impl FileTimeline {
                 });
             }
             repair_word_times(&mut sub, w.offset_s, w.offset_s + w.duration_s);
-            if let Some(threshold) = self.hallucination_silence_s
+            if let (Some(threshold), Some(content_s)) = (self.hallucination_silence_s, content_s)
                 && drops_hallucination(
                     &sub,
                     &WindowFacts {
                         offset_s: w.offset_s,
                         duration_s: w.duration_s,
                         last_speech_s: previous_speech,
-                        content_s: self.audio_len_s,
+                        content_s,
                     },
                     threshold,
                 )
@@ -174,22 +253,52 @@ impl FileTimeline {
             if untimed {
                 self.last_speech = sub.end;
             }
-            let (start, end) = (round3(sub.start), round3(sub.end));
-            self.map.restore_words(&mut sub.words);
+            out.push(TimedSubsegment {
+                text: decoded,
+                start: round3(sub.start),
+                end: round3(sub.end),
+                words: sub.words,
+            });
+        }
+        Ok(TimedWindow {
+            subsegments: out,
+            avg_logprob: w.avg_logprob,
+            no_speech_prob: w.no_speech_prob,
+        })
+    }
+
+    /// A timed window's segments on the file's timeline.
+    ///
+    /// # Errors
+    ///
+    /// [`AsrError::Backend`] when the file is not placed yet.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "word probabilities are f32 on the wire"
+    )]
+    pub fn restore(&self, timed: TimedWindow) -> Result<Vec<Segment>, AsrError> {
+        let Some(file) = &self.file else {
+            return Err(AsrError::Backend(
+                "a window cannot reach the file's timeline before the file is placed".into(),
+            ));
+        };
+        let normaliser = self.normaliser;
+        let mut out = Vec::with_capacity(timed.subsegments.len());
+        for mut sub in timed.subsegments {
+            file.map.restore_words(&mut sub.words);
             let (start_s, end_s) = match (sub.words.first(), sub.words.last()) {
                 (Some(first), Some(last)) => (first.start, last.end),
                 _ => {
-                    let first = self.map.chunk_index(start, false);
-                    let last = self.map.chunk_index(end, true);
+                    let first = file.map.chunk_index(sub.start, false);
+                    let last = file.map.chunk_index(sub.end, true);
                     (
-                        self.map.original_time(start, first),
-                        self.map.original_time(end, last),
+                        file.map.original_time(sub.start, first),
+                        file.map.original_time(sub.end, last),
                     )
                 }
             };
-            let normaliser = self.normaliser;
             out.push(Segment {
-                text: normalise_text(normaliser, &decoded),
+                text: normalise_text(normaliser, &sub.text),
                 start_s,
                 end_s,
                 words: sub
@@ -202,11 +311,11 @@ impl FileTimeline {
                         probability: tw.probability as f32,
                     })
                     .collect(),
-                avg_logprob: Some(w.avg_logprob),
-                no_speech_prob: Some(w.no_speech_prob),
+                avg_logprob: Some(timed.avg_logprob),
+                no_speech_prob: Some(timed.no_speech_prob),
             });
         }
-        Ok(collect_segments(out, self.audio_len_s))
+        Ok(collect_segments(out, file.audio_len_s))
     }
 }
 

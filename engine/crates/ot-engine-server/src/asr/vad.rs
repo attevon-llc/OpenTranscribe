@@ -8,6 +8,10 @@
 //! blocking pool the moment the spool exists. The frames equal a scan of the finished spool bit
 //! for bit (`ot-engine-vad`'s `tests/scan.rs`), so the windows planned from them do too.
 //!
+//! The scan plans the job's Whisper windows as it goes ([`PlanFeed`]): after every block the
+//! planner gets the frames so far, and the windows it hands out go to the recogniser at once,
+//! so recognition starts on the first windows while the scan runs (`recognise::stream`).
+//!
 //! A batch job's whole scan (for a growing one, from the first block to the last) is timed into
 //! `ot_engine_stage_seconds{stage="vad"}`, each block a live session's endpointer pushes into
 //! `ot_engine_live_vad_seconds`: one series holding both mixed 20 s scans with 30 ms pushes and
@@ -16,11 +20,12 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use ot_engine_asr::{WindowPlanner, WindowSpec};
 use ot_engine_audio::spool::{PcmRead, Wait};
 use ot_engine_core::metrics::{EngineMetrics, StageLabels};
 use ot_engine_core::{EngineError, StageName};
 use ot_engine_vad::{DEFAULT_BLOCK_FRAMES, FRAME_SAMPLES, VadError, VadFrames, VadModel, VadScan};
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -50,19 +55,109 @@ pub struct Scanned {
 /// A scan running on the blocking pool.
 pub type ScanTask = JoinHandle<Result<Scanned, EngineError>>;
 
+/// What a scan hands the recogniser as it plans: the windows of each block, then the last ones.
+#[derive(Debug)]
+pub enum Planned {
+    /// Windows the frames so far made final.
+    Windows(Vec<WindowSpec>),
+    /// The windows not handed out before, once the scan is complete; nothing follows.
+    Last(Vec<WindowSpec>),
+}
+
+/// Messages a scan may queue ahead of the recogniser. A full queue never stops the scan: the
+/// windows it could not send go with the next message (`PlanFeed::follow`).
+const PLANNED_QUEUE: usize = 16;
+
+/// The window planner a scan feeds after every block, and where its windows go.
+pub struct PlanFeed {
+    planner: Box<dyn WindowPlanner>,
+    tx: mpsc::Sender<Planned>,
+    /// Windows planned and not yet sent: the queue was full.
+    unsent: Vec<WindowSpec>,
+}
+
+impl std::fmt::Debug for PlanFeed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PlanFeed")
+            .field("unsent", &self.unsent.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl PlanFeed {
+    /// A feed into `planner`, and the receiver of its windows.
+    #[must_use]
+    pub fn channel(planner: Box<dyn WindowPlanner>) -> (Self, mpsc::Receiver<Planned>) {
+        let (tx, rx) = mpsc::channel(PLANNED_QUEUE);
+        let feed = Self {
+            planner,
+            tx,
+            unsent: Vec::new(),
+        };
+        (feed, rx)
+    }
+
+    /// Plans from the frames so far. The planner's windows equal planning the finished scan at
+    /// once (`WindowPlanner`'s contract; `tests/whisper_plan.rs` for Whisper's): the complete
+    /// frames get the push and `finish` a whole plan gets, the earlier pushes only hand out
+    /// earlier what that plan holds.
+    fn follow(&mut self, frames: &VadFrames, pcm: &dyn PcmRead) {
+        let len = pcm.watermark();
+        let mut windows = self.planner.push(frames, len);
+        if frames.is_complete() {
+            windows.extend(self.planner.finish(len));
+        }
+        self.unsent.extend(windows);
+        if frames.is_complete() {
+            let last = Planned::Last(std::mem::take(&mut self.unsent));
+            if let Err(mpsc::error::TrySendError::Full(last)) = self.tx.try_send(last) {
+                // Not reached: the scan is the only sender and keeps a slot free for this.
+                let _ = self.tx.blocking_send(last);
+            }
+            return;
+        }
+        // One slot stays free for the last message, so the scan never waits for a recogniser
+        // that is not reading yet (the job is still decoding): the windows wait in `unsent`.
+        if self.unsent.is_empty() || self.tx.capacity() <= 1 {
+            return;
+        }
+        let windows = Planned::Windows(std::mem::take(&mut self.unsent));
+        if let Err(mpsc::error::TrySendError::Full(Planned::Windows(back))) =
+            self.tx.try_send(windows)
+        {
+            self.unsent = back;
+        }
+        // A closed channel: the job ended, nobody wants the windows.
+    }
+}
+
+/// A scan and the windows it plans, as the recogniser takes them.
+#[derive(Debug)]
+pub struct PlannedScan {
+    /// The scan; its frames, wall and cost when it finishes.
+    pub task: ScanTask,
+    /// Its windows, block by block.
+    pub windows: mpsc::Receiver<Planned>,
+}
+
 /// The scan a job's ingest starts when the decode starts; [`EarlyScan::started`] says whether it
 /// did.
 #[derive(Debug)]
 pub struct EarlyScan {
     rx: oneshot::Receiver<ScanTask>,
+    windows: mpsc::Receiver<Planned>,
 }
 
 impl EarlyScan {
-    /// The running scan, or `None` when the ingest never offered its spool (a fake, a source
-    /// that was already decoded).
+    /// The running scan and its windows, or `None` when the ingest never offered its spool (a
+    /// fake, a source that was already decoded).
     #[must_use]
-    pub fn started(mut self) -> Option<ScanTask> {
-        self.rx.try_recv().ok()
+    pub fn started(mut self) -> Option<PlannedScan> {
+        let task = self.rx.try_recv().ok()?;
+        Some(PlannedScan {
+            task,
+            windows: self.windows,
+        })
     }
 }
 
@@ -183,8 +278,9 @@ impl VadPool {
         &self,
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
+        feed: Option<PlanFeed>,
     ) -> Result<Scanned, EngineError> {
-        self.run(pcm, cancel, false)
+        self.run(pcm, cancel, false, feed)
     }
 
     /// Scans a recording while the decoder is still writing it, waiting (bounded, in slices) for
@@ -200,8 +296,9 @@ impl VadPool {
         &self,
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
+        feed: Option<PlanFeed>,
     ) -> Result<Scanned, EngineError> {
-        self.run(pcm, cancel, true)
+        self.run(pcm, cancel, true, feed)
     }
 
     fn run(
@@ -209,6 +306,7 @@ impl VadPool {
         pcm: &dyn PcmRead,
         cancel: &CancellationToken,
         growing: bool,
+        mut feed: Option<PlanFeed>,
     ) -> Result<Scanned, EngineError> {
         let started = Instant::now();
         let model = self.take().map_err(vad_error)?;
@@ -220,14 +318,14 @@ impl VadPool {
                 return Err(EngineError::Cancelled);
             }
             let pushed = Instant::now();
-            let added = scan.advance(pcm).map_err(vad_error)?;
+            let added = scan.step(pcm).map_err(vad_error)?;
             busy += pushed.elapsed();
             if added > 0 {
+                if let Some(feed) = feed.as_mut() {
+                    feed.follow(scan.frames(), pcm);
+                }
                 last_block = Instant::now();
                 continue;
-            }
-            if scan.is_finished() {
-                break;
             }
             if !growing {
                 return Err(EngineError::Internal(
@@ -260,19 +358,28 @@ impl VadPool {
         Ok(scanned)
     }
 
-    /// The hook that starts a growing scan of a job's spool when the ingest creates it, and the
-    /// handle to collect the running scan from afterwards.
+    /// The hook that starts a growing scan of a job's spool when the ingest creates it, planning
+    /// with `planner` as it goes, and the handle to collect the running scan from afterwards.
     #[must_use]
-    pub fn early(self: &Arc<Self>, cancel: CancellationToken) -> (PcmTap, EarlyScan) {
+    pub fn early(
+        self: &Arc<Self>,
+        cancel: CancellationToken,
+        planner: Box<dyn WindowPlanner>,
+    ) -> (PcmTap, EarlyScan) {
         let (tx, rx) = oneshot::channel();
+        let (feed, windows) = PlanFeed::channel(planner);
+        // The tap is `Sync`; a planner is only `Send`, so it rides in a mutex until the tap runs.
+        let feed = Mutex::new(feed);
         let pool = Arc::clone(self);
         let tap: PcmTap = Box::new(move |pcm| {
-            let task = tokio::task::spawn_blocking(move || pool.scan_growing(&*pcm, &cancel));
+            let feed = feed.into_inner().unwrap_or_else(PoisonError::into_inner);
+            let task =
+                tokio::task::spawn_blocking(move || pool.scan_growing(&*pcm, &cancel, Some(feed)));
             // A job that already failed has dropped the receiver; the scan ends on its own when
             // the writer is dropped.
             let _ = tx.send(task);
         });
-        (tap, EarlyScan { rx })
+        (tap, EarlyScan { rx, windows })
     }
 }
 
@@ -370,7 +477,7 @@ mod tests {
         let pool = VadPool::new(Box::new(Scripted), 1)?.timed(Arc::clone(&metrics));
         assert_eq!(vad_count(&metrics)?, 0);
         let pcm = FakePcm::complete(vec![0.0; 16_000]);
-        pool.scan(&pcm, &CancellationToken::new())?;
+        pool.scan(&pcm, &CancellationToken::new(), None)?;
         assert_eq!(vad_count(&metrics)?, 1);
         Ok(())
     }
@@ -419,14 +526,14 @@ mod tests {
         let metrics = Arc::new(EngineMetrics::default());
         let pool = VadPool::new(Box::new(CostlySource), 1)?.timed(Arc::clone(&metrics));
         let pcm = FakePcm::complete(vec![0.0; 16_000]);
-        let scanned = pool.scan(&pcm, &CancellationToken::new())?;
+        let scanned = pool.scan(&pcm, &CancellationToken::new(), None)?;
         assert_eq!(scanned.cpu, Duration::from_millis(14), "two pushes of 7 ms");
         assert!(scanned.busy <= scanned.wall);
         assert_eq!(series(&metrics, "ot_engine_vad_cpu_seconds_count")?, 1.0);
         assert_eq!(series(&metrics, "ot_engine_vad_busy_seconds_count")?, 1.0);
         assert!((series(&metrics, "ot_engine_vad_cpu_seconds_sum")? - 0.014).abs() < 1e-9);
         // The model went back with its count taken: the next scan reports only its own.
-        let again = pool.scan(&pcm, &CancellationToken::new())?;
+        let again = pool.scan(&pcm, &CancellationToken::new(), None)?;
         assert_eq!(again.cpu, Duration::from_millis(14));
         Ok(())
     }
@@ -516,7 +623,7 @@ mod tests {
         let blocks = blocks();
         writer.append(&blocks[0]).await?;
         let (p, r, c) = (Arc::clone(&pool), Arc::clone(&reader), cancel.clone());
-        let refused = tokio::task::spawn_blocking(move || p.scan(&*r, &c)).await?;
+        let refused = tokio::task::spawn_blocking(move || p.scan(&*r, &c, None)).await?;
         assert!(
             matches!(&refused, Err(EngineError::Internal(m)) if m.contains("still being written")),
             "{refused:?}"
@@ -524,12 +631,12 @@ mod tests {
 
         // The growing scan starts before the rest is written and waits for it.
         let (p, r, c) = (Arc::clone(&pool), Arc::clone(&reader), cancel.clone());
-        let growing = tokio::task::spawn_blocking(move || p.scan_growing(&*r, &c));
+        let growing = tokio::task::spawn_blocking(move || p.scan_growing(&*r, &c, None));
         let rest: Vec<Vec<i16>> = blocks[1..].to_vec();
         let spool = write_slowly(writer, rest).await?;
         let grown = growing.await??.frames;
 
-        let whole = pool.scan(&spool, &cancel)?.frames;
+        let whole = pool.scan(&spool, &cancel, None)?.frames;
         assert!(whole.probs().len() > 100);
         assert_eq!(bits(&grown), bits(&whole));
         assert_eq!(grown.audio_samples(), whole.audio_samples());
@@ -547,7 +654,7 @@ mod tests {
         let reader = Arc::new(idle.reader());
         let cancel = CancellationToken::new();
         let (p, c) = (Arc::clone(&pool), cancel.clone());
-        let scan = tokio::task::spawn_blocking(move || p.scan_growing(&*reader, &c));
+        let scan = tokio::task::spawn_blocking(move || p.scan_growing(&*reader, &c, None));
         tokio::time::sleep(Duration::from_millis(50)).await;
         cancel.cancel();
         let cancelled = tokio::time::timeout(Duration::from_secs(5), scan).await??;
@@ -558,7 +665,7 @@ mod tests {
 
         let reader = Arc::new(idle.reader());
         let (p, c) = (Arc::clone(&pool), CancellationToken::new());
-        let scan = tokio::task::spawn_blocking(move || p.scan_growing(&*reader, &c));
+        let scan = tokio::task::spawn_blocking(move || p.scan_growing(&*reader, &c, None));
         drop(idle);
         let dropped = tokio::time::timeout(Duration::from_secs(5), scan).await??;
         assert!(

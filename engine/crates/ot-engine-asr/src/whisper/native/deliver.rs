@@ -50,15 +50,19 @@ const BACKLOG: usize = 64;
 
 /// The host work that turns a finished window into its result, run on the delivery thread.
 pub(super) trait Build: Send + 'static {
-    /// The result of window `d` of `job`.
-    ///
-    /// # Errors
-    ///
-    /// The window's own failure, or why its result cannot be built.
-    fn result(&mut self, job: &Arc<JobPlan>, d: Delivered<Tag>) -> Result<WindowResult, AsrError>;
+    /// Takes window `d` of `job` and returns every result of the job now complete, by index, in
+    /// window order: this window's (its result, or its own failure, or why the result cannot be
+    /// built); or, while an open job is not sealed, nothing yet, the window held until a window
+    /// handed over after the seal (the job's last always is) brings it out.
+    fn result(
+        &mut self,
+        job: &Arc<JobPlan>,
+        d: Delivered<Tag>,
+    ) -> Vec<(u32, Result<WindowResult, AsrError>)>;
 
-    /// Drops what is kept for job `job` (its last window is out, or its state is unknown).
-    fn forget(&mut self, job: u64);
+    /// Drops what is kept for job `job` (its last window is out, or its state is unknown) and
+    /// returns the windows it held, which then have no result.
+    fn forget(&mut self, job: u64) -> Vec<u32>;
 }
 
 /// What the device thread hands the delivery thread, one window at a time ([`BACKLOG`]).
@@ -194,16 +198,18 @@ fn run(build: &mut impl Build, rx: &Receiver<Handed>) {
             Handed::Window(d) => {
                 let job = Arc::clone(&d.tag.job);
                 if job.cancel.is_cancelled() {
-                    // Nobody reads its results.
+                    // Nobody reads its results, nor those it held.
                     build.forget(job.id);
                     continue;
                 }
-                let outcome = outcome(build, &job, *d);
-                // The receiver is gone when the job ended; the result has no reader then.
-                let _ = job.sink.blocking_send(outcome);
+                for outcome in outcomes(build, &job, *d) {
+                    // The receiver is gone when the job ended; the result has no reader then.
+                    let _ = job.sink.blocking_send(outcome);
+                }
             }
             Handed::Ended(jobs) => {
                 for job in jobs {
+                    // Nobody reads the results of a job that ended.
                     build.forget(job);
                 }
             }
@@ -211,25 +217,33 @@ fn run(build: &mut impl Build, rx: &Receiver<Handed>) {
     }
 }
 
-/// Window `d`'s outcome. A panic while it is built fails this window only.
-fn outcome(build: &mut impl Build, job: &Arc<JobPlan>, d: Delivered<Tag>) -> WindowOutcome {
+/// The outcomes window `d` completes (`Build::result`). A panic while they are built fails
+/// this window, and every window of its job held so far, which would otherwise never answer.
+fn outcomes(build: &mut impl Build, job: &Arc<JobPlan>, d: Delivered<Tag>) -> Vec<WindowOutcome> {
     let index = d.index;
     let built = catch_unwind(AssertUnwindSafe(|| build.result(job, d)));
-    let result = built.unwrap_or_else(|panic| {
+    let ready = built.unwrap_or_else(|panic| {
         // The unwind may have left the job's timeline half updated: its next window starts
         // a fresh one.
-        build.forget(job.id);
+        let held = build.forget(job.id);
         let reason = format!(
             "building the window's result panicked: {}",
             panic_message(&*panic)
         );
         tracing::error!(job = job.id, window = index, "{reason}");
-        Err(AsrError::Backend(reason))
+        held.into_iter()
+            .chain(std::iter::once(index))
+            .map(|i| (i, Err(AsrError::Backend(reason.clone()))))
+            .collect()
     });
-    if index == job.last_index() {
+    let last = job.last_index();
+    if ready.iter().any(|&(i, _)| i == last) {
         build.forget(job.id);
     }
-    result.map_err(|error| WindowFailure { index, error })
+    ready
+        .into_iter()
+        .map(|(index, result)| result.map_err(|error| WindowFailure { index, error }))
+        .collect()
 }
 
 /// The text a panic was raised with, when it has one.

@@ -223,6 +223,52 @@ pub trait AsrBackend: Send + Sync {
     ) -> Result<(), AsrError> {
         self.submit(ctx, PcmSource::Host(&*pcm), opts, work)
     }
+
+    /// Opens a job whose windows are handed over while the VAD scan still plans them, so the
+    /// model starts on the first windows before the scan ends ([`OpenJob`]). Results arrive on
+    /// `sink` as for [`submit`](Self::submit), and every result equals the one a single
+    /// submission of all the windows gives. Never blocks and reads no audio.
+    ///
+    /// `None` (the default) when the backend takes a job's windows only in one submission, or
+    /// not for these options: the caller then submits them once the plan is complete.
+    ///
+    /// # Errors
+    ///
+    /// As [`submit`](Self::submit), for what can be told before any window is seen.
+    fn open(
+        &self,
+        ctx: &JobCtx,
+        pcm: Arc<dyn PcmRead>,
+        opts: &AsrOptions,
+        sink: WindowSink,
+    ) -> Result<Option<Box<dyn OpenJob>>, AsrError> {
+        let _ = (ctx, pcm, opts, sink);
+        Ok(None)
+    }
+}
+
+/// A job opened with [`AsrBackend::open`]: its windows in index order from 0, over any number
+/// of [`add`](Self::add) calls, the last ones with [`seal`](Self::seal), which says the
+/// recording is complete. The planner's push that sees the complete scan hands out the last
+/// windows; they go with the seal.
+///
+/// Dropping the job unsealed abandons it (the job failed elsewhere, or was cancelled): windows
+/// not yet decoded are dropped and no result is delivered for any window after that.
+pub trait OpenJob: Send {
+    /// Queues `windows`, the next ones in index order. Never blocks and reads no audio.
+    ///
+    /// # Errors
+    ///
+    /// As [`AsrBackend::submit`], and [`AsrError::Unsupported`] for a window out of order.
+    fn add(&mut self, windows: Vec<WindowSpec>) -> Result<(), AsrError>;
+
+    /// Queues the last `windows` and closes the job: the recording is complete and no window
+    /// follows. Never blocks and reads no audio.
+    ///
+    /// # Errors
+    ///
+    /// As [`add`](Self::add).
+    fn seal(self: Box<Self>, windows: Vec<WindowSpec>) -> Result<(), AsrError>;
 }
 
 /// Turns the VAD stream of one job into windows, as the stream grows.
@@ -253,4 +299,14 @@ pub trait LanguageIdentifier: Send + Sync {
         pcm: PcmSource<'_>,
         probes: &[WindowSpec],
     ) -> Result<Vec<Vec<LanguageScore>>, AsrError>;
+
+    /// How many of `probes`, from the first, [`detect`](Self::detect) reads: `Some(k)` when
+    /// detection over `probes[..k]` answers exactly as detection over any longer list that
+    /// starts with them, so a caller holding only the first windows of a growing plan can ask
+    /// before the plan is complete. `None` (the default) when it reads more than these, or
+    /// every probe.
+    fn probes_read(&self, probes: &[WindowSpec]) -> Option<usize> {
+        let _ = probes;
+        None
+    }
 }

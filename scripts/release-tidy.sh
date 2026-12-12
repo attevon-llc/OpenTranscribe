@@ -18,16 +18,40 @@
 #   scratch-trees  `/tmp/ot-redcheck.*` and the other registered test tmp shapes, through
 #                   scripts/cleanup-test-data.py --planes tmp (owner, shape and age guards;
 #                   --execute-unambiguous only with --yes). Needs no running stack.
+#   build-output   cargo target dirs: `<main>/.claude/worktrees/*/.claude/tmp/cargo-target/*`,
+#                  `<main>/.claude/worktrees/*/engine/target` and the main checkout's own
+#                  `engine/target`, each removed by `cargo clean --target-dir <dir>`; sizes listed.
+#                  Never models/, a venv or node_modules.
+#   rehearsal-runs old `ot-reltest-<kind>-<timestamp>` folders under OT_TEST_RUNS_DIR (default
+#                  `<main>/.test-runs`), the NEWEST per kind kept. The one place this script
+#                  removes files itself (rm -rf of a directory proven to lie inside the runs
+#                  folder); a worktree the run registered shows in the list below. Refused
+#                  while a rehearsal runs.
+#   rehearsal-engine-copy  the shared model cache's engine tree when it still holds full copies of
+#                  weights (a cache seeded before weights were hard-linked): removed with its
+#                  `.seeded-from-live` marker so the next rehearsal re-seeds by link. Never models/.
+# A rehearsal "runs" when a container carries compose project `opentranscribe` (exact) or
+# `ot-reltest-*`, or the label com.opentranscribe.release-test, or a `.stack-owners/*.lock` is
+# held. Never a name prefix: the always-running `opentranscribe-homepage` container is not one.
 # Listed only, never removed: git worktrees (remove by hand).
 #
-# OT_TIDY_OPENTR / OT_TIDY_CLEANUP_DATA override the opentr.sh and cleanup-test-data.py
-# commands (the unit test points them at fakes).
+# OT_TIDY_OPENTR / OT_TIDY_CLEANUP_DATA / OT_TIDY_DOCKER / OT_TIDY_CARGO override the opentr.sh,
+# cleanup-test-data.py, docker and cargo commands (the unit test points them at fakes).
 # Exit: 0 ok · 1 a delegated step failed · 2 misuse.
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT" || exit 2
 OPENTR="${OT_TIDY_OPENTR:-$REPO_ROOT/opentr.sh}"
+DOCKER="${OT_TIDY_DOCKER:-docker}"
+CARGO="${OT_TIDY_CARGO:-cargo}"
+# shellcheck source=release-tests/lib/main-checkout.sh
+source "$REPO_ROOT/scripts/release-tests/lib/main-checkout.sh"
+MAIN_ROOT="$(ot_main_checkout_root "$REPO_ROOT")"
+RUNS_DIR="${OT_TEST_RUNS_DIR:-$MAIN_ROOT/.test-runs}"
+RUNS_DIR="${RUNS_DIR%/}"
+SHARED_CACHE="${OT_SHARED_MODEL_CACHE:-$RUNS_DIR/.shared-model-cache}"
+LINK_MIN_BYTES=1048576
 
 YES=false
 BASE=master
@@ -117,6 +141,108 @@ if $YES; then
     "${cleanup_cmd[@]}" --planes tmp --execute-unambiguous || rc=1
 else
     "${cleanup_cmd[@]}" --planes tmp || rc=1
+fi
+
+# rehearsal_running: 0 when a rehearsal may be live. Fails closed (docker unreadable = running).
+# Containers by compose-project label (exact) and the harness label, never by name.
+rehearsal_running() {
+    local rows row project label lock
+    if ! rows="$("$DOCKER" ps --format '{{.Label "com.docker.compose.project"}}|{{.Label "com.opentranscribe.release-test"}}' 2>/dev/null)"; then
+        echo "  cannot list containers: assuming a rehearsal is running"
+        return 0
+    fi
+    while IFS= read -r row; do
+        [ -n "$row" ] || continue
+        project="${row%%|*}"
+        label="${row#*|}"
+        if [ "$project" = opentranscribe ] || [[ "$project" == ot-reltest-* ]] || [ -n "$label" ]; then
+            echo "  rehearsal container present (project='$project' release-test='$label')"
+            return 0
+        fi
+    done <<<"$rows"
+    for lock in "$RUNS_DIR"/.stack-owners/*.lock; do
+        [ -e "$lock" ] || continue
+        if ! flock -n "$lock" true 2>/dev/null; then
+            echo "  stack owner lock held: $lock"
+            return 0
+        fi
+    done
+    return 1
+}
+
+echo "== build-output =="
+targets=()
+for d in "$MAIN_ROOT"/.claude/worktrees/*/.claude/tmp/cargo-target/* \
+    "$MAIN_ROOT"/.claude/worktrees/*/engine/target "$MAIN_ROOT/engine/target"; do
+    [ -d "$d" ] && [ ! -L "$d" ] && targets+=("$d")
+done
+for d in "${targets[@]}"; do
+    size="$(du -sh "$d" 2>/dev/null | cut -f1)"
+    if $YES; then
+        manifest="${d%%/.claude/tmp/cargo-target/*}"
+        manifest="${manifest%/engine/target}/engine/Cargo.toml"
+        [ -f "$manifest" ] || manifest="$MAIN_ROOT/engine/Cargo.toml"
+        echo "  cleaning $d ($size)"
+        "$CARGO" clean --manifest-path "$manifest" --target-dir "$d" || rc=1
+    else
+        echo "  would cargo clean: $d ($size)"
+    fi
+done
+[ ${#targets[@]} -gt 0 ] || echo "  none"
+
+echo "== rehearsal-runs ($RUNS_DIR) =="
+if [ ! -d "$RUNS_DIR" ]; then
+    echo "  no runs folder; skipped"
+elif rehearsal_running; then
+    echo "  refused: a rehearsal may be running; nothing removed"
+else
+    runs_real="$(cd "$RUNS_DIR" && pwd -P)"
+    declare -A newest=()
+    runs=()
+    for d in "$runs_real"/ot-reltest-*; do
+        [ -d "$d" ] && [ ! -L "$d" ] && runs+=("$d")
+    done
+    for d in "${runs[@]}"; do # kind = name without its trailing -YYYYMMDD-HHMMSS
+        kind="$(basename "$d" | sed -E 's/-[0-9]{8}-[0-9]{6}$//')"
+        [ "$(basename "$d")" \> "${newest[$kind]:-}" ] && newest[$kind]="$(basename "$d")"
+    done
+    for d in "${runs[@]}"; do
+        name="$(basename "$d")"
+        kind="$(echo "$name" | sed -E 's/-[0-9]{8}-[0-9]{6}$//')"
+        [ "$name" = "${newest[$kind]}" ] && continue
+        size="$(du -sh "$d" 2>/dev/null | cut -f1)"
+        if $YES; then
+            case "$(cd "$d" && pwd -P)" in "$runs_real"/ot-reltest-*) ;; *) continue ;; esac
+            echo "  removing $d ($size)"
+            rm -rf -- "$d" || rc=1
+        else
+            echo "  would remove run: $d ($size)"
+        fi
+    done
+fi
+
+echo "== rehearsal-engine-copy ($SHARED_CACHE/engine) =="
+engine="$SHARED_CACHE/engine"
+if [ ! -d "$engine" ] || [ -L "$engine" ]; then
+    echo "  none"
+else
+    copied="$(find "$engine" -type f -links 1 -size +$((LINK_MIN_BYTES - 1))c -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
+    if [ "$copied" -le 0 ]; then
+        echo "  weights are hard-linked (nothing to reclaim)"
+    elif rehearsal_running; then
+        echo "  refused: a rehearsal may be running; $copied bytes of real-copied weights left"
+    elif $YES; then
+        engine_real="$(cd "$engine" && pwd -P)"
+        runs_root="$(cd "$RUNS_DIR" && pwd -P)"
+        case "$engine_real" in "$runs_root"/*/engine) ;; *)
+            echo "  refused: $engine_real is not inside $runs_root" >&2; exit 1
+            ;;
+        esac
+        echo "  removing $engine_real ($copied bytes of real-copied weights)"
+        rm -rf -- "$engine_real" && rm -f -- "$SHARED_CACHE/.seeded-from-live" || rc=1
+    else
+        echo "  would remove the real-copied engine tree: $engine ($copied bytes); the next rehearsal re-seeds by hard link"
+    fi
 fi
 
 echo "== listed only (remove by hand) =="

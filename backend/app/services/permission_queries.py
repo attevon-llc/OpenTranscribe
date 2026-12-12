@@ -25,6 +25,7 @@ from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy import select
+from sqlalchemy import union
 from sqlalchemy import union_all
 from sqlalchemy.orm import Session
 
@@ -169,18 +170,31 @@ def accessible_file_ids_subquery(user_id: int, organization_id: OrgScope) -> Sub
     return union_all(owned, shared, via_org_collection).subquery()
 
 
-def file_share_targets(db: Session, file_id: int) -> list[tuple[str, int | None, int | None]]:
-    """``(target_type, target_user_id, target_group_id)`` of each share reaching the file."""
-    rows = db.execute(
-        select(
-            CollectionShare.target_type,
-            CollectionShare.target_user_id,
-            CollectionShare.target_group_id,
+def users_with_file_access(db: Session, file_id: int) -> list[int]:
+    """The owner, every direct share target and every member of a share's group, for a file.
+
+    One statement, however many group shares reach the file. A missing file has no owner and
+    no collection membership, so it yields nothing.
+    """
+    via_collection = CollectionMember.collection_id == CollectionShare.collection_id
+    owner = select(MediaFile.user_id).where(MediaFile.id == file_id)
+    direct = (
+        select(CollectionShare.target_user_id)
+        .join(CollectionMember, via_collection)
+        .where(
+            CollectionMember.media_file_id == file_id,
+            CollectionShare.target_type == "user",
+            CollectionShare.target_user_id.is_not(None),
         )
-        .join(CollectionMember, CollectionMember.collection_id == CollectionShare.collection_id)
-        .where(CollectionMember.media_file_id == file_id)
     )
-    return [(str(t), u, g) for t, u, g in rows]
+    grouped = (
+        select(UserGroupMember.user_id)
+        .join(CollectionShare, CollectionShare.target_group_id == UserGroupMember.group_id)
+        .join(CollectionMember, via_collection)
+        .where(CollectionMember.media_file_id == file_id, CollectionShare.target_type == "group")
+    )
+    rows: Sequence[Any] = db.execute(union(owner, direct, grouped)).scalars().all()
+    return [int(uid) for uid in rows]
 
 
 # --- speaker profiles -----------------------------------------------------------------------

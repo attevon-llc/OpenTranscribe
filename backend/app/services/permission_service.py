@@ -189,18 +189,7 @@ class PermissionService:
         - Users with direct share on collections containing this file
         - Users in groups with share on collections containing this file
         """
-        owner = q.file_owner_and_org(db, file_id)
-        if owner is None:
-            return []
-
-        user_ids = {owner[0]}
-        for target_type, target_user_id, target_group_id in q.file_share_targets(db, file_id):
-            if target_type == "user" and target_user_id:
-                user_ids.add(target_user_id)
-            elif target_type == "group" and target_group_id:
-                user_ids |= q.group_member_user_ids(db, [target_group_id])
-
-        return list(user_ids)
+        return q.users_with_file_access(db, file_id)
 
     @staticmethod
     def get_accessible_profile_ids(

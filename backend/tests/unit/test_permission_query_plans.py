@@ -111,14 +111,69 @@ def test_the_pending_removal_check_reads_no_big_table(seed_session, seed_handle)
     _plan(db, lambda: pq.owner_pending_removal(db, h["big_a"]))
 
 
-def test_the_share_targets_of_a_file_are_read_through_its_membership(seed_session, seed_handle):
+def test_who_can_reach_a_file_is_read_through_its_membership(seed_session, seed_handle):
     db, h = seed_session, seed_handle
 
-    targets = pq.file_share_targets(db, h["shared_file_a"])
-    assert ("user", h["small_member_a"], None) in targets
-    plan = _plan(db, lambda: pq.file_share_targets(db, h["shared_file_a"]))
+    reach = pq.users_with_file_access(db, h["shared_file_a"])
+    assert sorted(reach) == sorted({h["big_a"], h["small_member_a"]})
+    assert pq.users_with_file_access(db, -1) == []
+    plan = _plan(db, lambda: pq.users_with_file_access(db, h["shared_file_a"]))
     _reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
+    assert_no_seq_scan(plan, "collection_member")
     assert scanned(plan) < POINT, render(plan)
+
+
+def test_who_can_reach_a_file_is_one_statement_however_many_groups_share_it(
+    seed_session, seed_handle
+):
+    """``get_users_with_file_access`` (chat cache revocation, notifications): it used to read
+    each group share's members with a query of its own."""
+    from app.services.permission_service import PermissionService
+
+    db, h = seed_session, seed_handle
+    file_id, owner, org = h["shared_file_a"], h["big_a"], h["org_a"]
+    collection = h["shared_collection_a"]
+    spare = _ids(
+        db,
+        "SELECT u.id FROM \"user\" u WHERE u.email LIKE 'plan-lib-dir-%' AND NOT EXISTS "
+        "(SELECT 1 FROM user_group_member m WHERE m.user_id = u.id) ORDER BY u.id LIMIT 14",
+    )
+    reach: set[int] = set()
+    added: dict[int, list[int]] = {}
+
+    def share_with_groups(size: int) -> None:
+        """``size`` new groups of one member each, every one sharing the file's collection."""
+        start = sum(map(len, added.values()))
+        members = spare[start : start + size]
+        added[size] = members
+        db.execute(
+            text(
+                "WITH g AS (INSERT INTO user_group (uuid, name, owner_id, organization_id) "
+                "SELECT gen_random_uuid(), 'reach-' || :size || '-' || n, :owner, :org "
+                "FROM generate_series(1, :size) AS n RETURNING id), "
+                "gm AS (SELECT id, row_number() OVER (ORDER BY id) AS n FROM g), "
+                "m AS (INSERT INTO user_group_member (uuid, group_id, user_id, role, source) "
+                "SELECT gen_random_uuid(), gm.id, u.uid, 'member', 'manual' FROM gm "
+                "JOIN unnest(CAST(:users AS integer[])) WITH ORDINALITY AS u(uid, n) "
+                "ON u.n = gm.n) "
+                "INSERT INTO collection_share (uuid, collection_id, shared_by_id, target_type, "
+                "target_group_id, permission) "
+                "SELECT gen_random_uuid(), :collection, :owner, 'group', gm.id, 'viewer' FROM gm"
+            ),
+            {"size": size, "owner": owner, "org": org, "users": members, "collection": collection},
+        )
+
+    def call(size: int) -> None:
+        share_with_groups(size)
+        reach.clear()
+        reach.update(PermissionService.get_users_with_file_access(db, file_id))
+
+    def control(size: int) -> None:
+        assert set(added[size]) <= reach, f"control: the {size} new group members not all reached"
+        assert len(added[size]) == size
+
+    assert len(spare) == 14
+    count_at_two_sizes(call, db.connection(), budget=2, control=control)
 
 
 def test_a_personal_callers_readable_files_are_index_driven(seed_session, seed_handle):

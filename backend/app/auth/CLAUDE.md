@@ -169,7 +169,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
 - `roles.py` — the authorization contract (read this first, it's about 35 lines).
 - `token_service.py` — JWT issue/verify, revocation (`revoke_token`, `revoke_all_user_tokens_in_transaction`, Redis JTI list,
   user epoch); mixes in `refresh_tokens.py` (create/verify/`rotate_refresh_token`, **session lifetime** `_session_within_lifetime`).
-  `session_ceiling.py`: `_session_lifetime_minutes`, `enforce_session_ceiling`; `revocation_error.py`: `RevocationError`.
+  `session_ceiling.py`: `_session_lifetime_minutes`, `enforce_session_ceiling`; `revocation_error.py`: `RevocationError`; every `refresh_token` statement: `refresh_token_queries.py` (plan-tested; live sessions via `idx_refresh_token_active`).
 - `mfa.py` (`MFAService`) · `lockout.py` (progressive, per-identifier; store `lockout_store.py`, admin `lockout_admin.py`) · `rate_limit.py`
   (slowapi, per-IP with trusted-proxy parsing) · `session.py` (`OIDCStateStore`,
   `InMemoryStore`, `get_redis_client` — **OIDC login state only, not sessions**) ·

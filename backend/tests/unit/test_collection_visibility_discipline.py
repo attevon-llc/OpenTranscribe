@@ -22,7 +22,11 @@ from pathlib import Path
 _APP_ROOT = Path(__file__).resolve().parents[2] / "app"
 
 #: Where the rule is implemented; it reads the table by definition.
-_EXCLUDED_FILES = {"services/collection_visibility.py", "services/permission_service.py"}
+_EXCLUDED_FILES = {
+    "services/collection_visibility.py",
+    "services/permission_service.py",
+    "services/permission_queries.py",
+}
 
 
 def _enclosing_function_names(tree: ast.AST) -> dict[int, str]:

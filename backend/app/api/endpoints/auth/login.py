@@ -33,6 +33,7 @@ from app.auth.audit_events import AuditOutcome
 from app.auth.lockout import canonical_identifier
 from app.auth.lockout import check_and_record_attempt
 from app.auth.lockout_admin import get_lockout_info
+from app.auth.refresh_token_queries import lock_active_sessions
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.session_ceiling import lock_user_for_session_mint
@@ -50,7 +51,6 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import Token
-from app.services.session_queries import lock_active_sessions
 from app.services.user_lookup import get_user_by_email_or_ldap_uid
 from app.services.user_lookup import get_user_by_uuid
 

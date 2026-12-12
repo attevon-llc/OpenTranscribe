@@ -159,6 +159,28 @@ asserts the planner's own choice, so seed the table and `ANALYZE` it first; `for
 `enable_seqscan = off`, which proves only that an index can serve the query. Assert index and
 node names (`assert_no_sort`, `subplans`, `assert_scope_in_index_cond`), never costs.
 
+Seed a plan test once, not per test. The module declares its world as data and its tests take
+`seed_session` (a rolled-back session on the module's own copy) and `seed_handle` (what the
+recipe returned):
+
+```python
+def _seed(conn):  # an AUTOCOMMIT connection to the database being built
+    ...  # INSERT ... SELECT FROM generate_series(...)
+    return {"user": user_id}  # JSON only: ids, strings, numbers
+
+
+PLAN_SEED = Seed(_seed, defer_foreign_keys=("speaker",))
+```
+
+`backend/tests/fixtures/seed_cache.py` builds `ot_seed_<key>` once: a copy of the migrated
+template, the recipe, `VACUUM (ANALYZE)` of every table that holds rows, then frozen as a
+template. Each module gets a `CREATE DATABASE ... TEMPLATE` copy, statistics included, and it is
+dropped when the module ends. The key covers the recipe's source file, the files named in
+`Seed.sources`, the schema, and the UTC date when `time_relative=True`. `defer_foreign_keys`
+drops the foreign keys touching those tables for the load and re-adds them validated, so every
+row is still checked (PostgreSQL, "Populating a Database"). A template older than seven days, or
+an older key of the same recipe, is evicted.
+
 ## Adding a new hot path
 
 1. Add the suspect endpoint to `USER_CALLS` or `ADMIN_ONLY` in `drive.py`.

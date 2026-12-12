@@ -5,7 +5,9 @@ these tests deliberately hold transactions open. On the shared suite database th
 xdist worker, so everything that builds the index, holds a transaction or runs ``run_migrations()``
 runs in a PRIVATE scratch database created per test (precedent:
 ``test_v030_ldap_migration_contract.py``). None of them needs the suite DDL lock: the DDL runs only
-on the scratch database's own connections.
+on the scratch database's own connections. The planner test runs on the module's copy of a cached
+seed (``PLAN_SEED``, ``fixtures/seed_cache.py``), whose recipe rebuilds the index on the seeded
+table.
 """
 
 from __future__ import annotations
@@ -19,14 +21,23 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
+from app_plan import assert_index_used
+from app_plan import explain_last
+from app_plan import index_scans
+from app_plan import render
 from sqlalchemy import create_engine
 from sqlalchemy import inspect
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
 from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from tests.db_session_support import add_user
+from tests.fixtures.seed_cache import Seed
 
 REVISION = "v458_speaker_machine_identity_index"
 INDEX = "ix_speaker_machine_identity_media_file"
@@ -194,52 +205,77 @@ def test_a_build_blocked_by_an_open_transaction_gives_up_without_raising():
         assert _build(scratch) == {INDEX: "built"}
 
 
-def test_the_planner_uses_the_partial_index_for_voiceprint_lookups():
-    """EXPLAIN on a seeded scratch table (its own index set, so shared contents cannot matter).
+def _seed(conn: Connection) -> dict[str, Any]:
+    """30,000 speakers over 3,000 files, 2% ``voiceprint`` and 2% ``voiceprint_link``.
 
-    ``enable_seqscan = off`` is set for the session: even on 30k rows the planner may prefer a
-    sequential scan for the ``IN`` list, and this test is about whether the index is USABLE for
-    each query shape, not about the cost model.
+    The migrated template already holds the index; it is dropped and rebuilt by the shared
+    builder on the populated table, so the build is part of what the plan test proves.
     """
-    with _scratch_database(MINIMAL_SPEAKER) as (scratch, _url):
-        with scratch.begin() as conn:
-            conn.execute(
-                text(
-                    "INSERT INTO speaker (media_file_id, identity_source) "
-                    "SELECT g % 3000, CASE WHEN g % 50 = 0 THEN 'voiceprint' "
-                    "WHEN g % 50 = 1 THEN 'voiceprint_link' ELSE 'human' END "
-                    "FROM generate_series(1, 30000) g"
-                )
-            )
-        assert _build(scratch) == {INDEX: "built"}
-        with scratch.begin() as conn:
-            conn.execute(text("ANALYZE speaker"))
-            conn.execute(text("SET LOCAL enable_seqscan = off"))
-            for shape in (
-                "identity_source IN ('voiceprint', 'voiceprint_link')",
-                "identity_source = 'voiceprint'",
-                "identity_source = 'voiceprint_link'",
-            ):
-                plan = "\n".join(
-                    r[0]
-                    for r in conn.execute(
-                        text(
-                            "EXPLAIN SELECT id FROM speaker "
-                            f"WHERE media_file_id IN (1, 2, 3) AND {shape}"
-                        )
-                    )
-                )
-                assert INDEX in plan, plan
-            plan = "\n".join(
-                r[0]
-                for r in conn.execute(
-                    text(
-                        "EXPLAIN SELECT id FROM speaker WHERE media_file_id IN (1, 2, 3) "
-                        "AND identity_source = 'human'"
-                    )
-                )
-            )
-            assert INDEX not in plan, "the index must not claim rows outside its predicate"
+    with Session(bind=conn) as session:
+        user_id = add_user(session, kind="user").id
+    files = [
+        row[0]
+        for row in conn.execute(
+            text(
+                "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, "
+                "content_type) SELECT gen_random_uuid(), :u, 'v458-' || n, "
+                "'v458/' || gen_random_uuid(), 1, 'audio/wav' FROM generate_series(1, 3000) n "
+                "RETURNING id"
+            ),
+            {"u": user_id},
+        )
+    ]
+    conn.execute(
+        text(
+            "INSERT INTO speaker (user_id, media_file_id, name, identity_source) "
+            "SELECT :u, (CAST(:files AS integer[]))[1 + g % 3000], 'S' || g, "
+            "CASE WHEN g % 50 = 0 THEN 'voiceprint' "
+            "WHEN g % 50 = 1 THEN 'voiceprint_link' ELSE 'human' END "
+            "FROM generate_series(1, 30000) g"
+        ),
+        {"u": user_id, "files": sorted(files)},
+    )
+    conn.execute(text(f"DROP INDEX IF EXISTS {INDEX}"))
+    from app.db import concurrent_indexes
+    from app.db.speaker_indexes import SPEAKER_INDEXES
+
+    built = concurrent_indexes.ensure_concurrently(conn, SPEAKER_INDEXES)
+    return {"files": sorted(files)[:3], "build": built}
+
+
+#: The planner test's world, built once into a cached template (``fixtures/seed_cache.py``).
+PLAN_SEED = Seed(_seed, sources=(add_user,))
+
+
+def test_the_planner_uses_the_partial_index_for_voiceprint_lookups(seed_session, seed_handle):
+    """EXPLAIN on the seeded copy (its own database, so shared contents cannot matter).
+
+    ``forced`` (``enable_seqscan = off``): even on 30k rows the planner may prefer a sequential
+    scan for the ``IN`` list, and this test is about whether the index is USABLE for each query
+    shape, not about the cost model.
+    """
+    assert seed_handle["build"] == {INDEX: "built"}
+    conn = seed_session.connection()
+    assert _valid(conn) is True
+    files = ", ".join(str(f) for f in seed_handle["files"])
+
+    def plan_of(shape: str) -> dict[str, Any]:
+        sql = f"SELECT id FROM speaker WHERE media_file_id IN ({files}) AND {shape}"
+        plan: dict[str, Any] = explain_last(
+            seed_session, lambda: seed_session.execute(text(sql)), forced=True
+        )
+        return plan
+
+    for shape in (
+        "identity_source IN ('voiceprint', 'voiceprint_link')",
+        "identity_source = 'voiceprint'",
+        "identity_source = 'voiceprint_link'",
+    ):
+        assert_index_used(plan_of(shape), INDEX)
+    human = plan_of("identity_source = 'human'")
+    assert INDEX not in [name for name, _ in index_scans(human)], (
+        "the index must not claim rows outside its predicate\n" + render(human)
+    )
 
 
 def test_the_downgrade_drops_the_index_and_is_repeatable():

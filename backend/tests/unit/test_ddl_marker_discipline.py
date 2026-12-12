@@ -24,9 +24,10 @@ unmarked), and a call to a revision's own ``upgrade()``/``downgrade()``.
 ``test_ddl_marker_discipline_selftest.py`` holds a must-fire and a must-stay-clean case for
 each: a detector that silently matches nothing is indistinguishable from a clean suite.
 
-DDL on ``ddl_session`` / ``ddl_engine`` (``fixtures/db_template.py``) runs in the module's own
-clone database, where it locks nothing any other worker uses, so it needs no marker, and a
-marker on it is the same pointless drain as one on a read: that is the fourth finding.
+DDL on ``ddl_session`` / ``ddl_engine`` (``fixtures/db_template.py``) or ``seed_session``
+(``fixtures/seed_cache.py``) runs in the module's own clone database, where it locks nothing
+any other worker uses, so it needs no marker, and a marker on it is the same pointless drain as
+one on a read: that is the fourth finding.
 """
 
 from __future__ import annotations
@@ -491,8 +492,10 @@ def _executes_ddl(
     )
 
 
-#: Fixtures that hand a test its module's clone database (``fixtures/db_template.py``).
-_CLONE_FIXTURES = frozenset({"ddl_session", "ddl_engine"})
+#: Fixtures that hand a test its module's clone database: a copy of the bare template
+#: (``fixtures/db_template.py``) or of the module's seed (``fixtures/seed_cache.py``).
+_CLONE_SESSIONS = frozenset({"ddl_session", "seed_session"})
+_CLONE_FIXTURES = _CLONE_SESSIONS | {"ddl_engine"}
 
 
 def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
@@ -500,10 +503,10 @@ def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
 
 
 def _calls_on_the_clone(fn: ast.AST) -> set[int]:
-    """``id()`` of the calls ``fn`` runs on its clone: through ``ddl_session``, a connection
-    taken from it (``conn = ddl_session.connection()``), or one opened on ``ddl_engine``
-    (``with ddl_engine.begin() as conn``)."""
-    sessions = {"ddl_session"}
+    """``id()`` of the calls ``fn`` runs on its clone: through ``ddl_session`` or
+    ``seed_session``, a connection taken from one (``conn = ddl_session.connection()``), or one
+    opened on ``ddl_engine`` (``with ddl_engine.begin() as conn``)."""
+    sessions = set(_CLONE_SESSIONS)
     engines = {"ddl_engine"}
 
     def opens_clone(expr: ast.AST) -> bool:

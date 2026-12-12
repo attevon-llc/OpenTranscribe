@@ -1,5 +1,4 @@
-backend/app/db/concurrent_indexes.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/db/migrations.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
+backend/app/db/concurrent_indexes.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/db/object_key_indexes.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/db/probe_engine.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/db/role_check.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

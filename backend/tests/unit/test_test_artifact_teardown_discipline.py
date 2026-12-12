@@ -107,12 +107,30 @@ def _argv(call: ast.Call) -> list[str]:
     return []
 
 
+#: String methods that look a literal UP in recorded text (``admin.sql.index('CREATE ...')``,
+#: ``s.startswith("CREATE DATABASE")``); the literal they are handed is never executed.
+_SEARCH_METHODS = frozenset({"startswith", "endswith", "index", "rindex", "find", "rfind", "count"})
+
+
+def _never_executes(call: ast.Call) -> bool:
+    """A call whose string arguments are searched for or raised, never run as a statement: a
+    string search method, or an exception constructor (``SomeError("needs CREATE DATABASE")``)."""
+    func = call.func
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+    if isinstance(func, ast.Attribute) and name in _SEARCH_METHODS:
+        return True
+    return name.endswith(("Error", "Exception", "Warning"))
+
+
 def _sql(call: ast.Call) -> str:
     """The string literals a call is handed, minus those it only looks FOR.
 
     ``any("CREATE DATABASE" in s for s in statements)`` searches recorded text; the literal on
-    the left of an ``in`` / ``not in`` is never executed, so it creates nothing.
+    the left of an ``in`` / ``not in`` is never executed, so it creates nothing. Nor is one
+    handed to a string search method or an exception constructor (``_never_executes``).
     """
+    if _never_executes(call):
+        return ""
     texts: list[str] = []
     for arg in [*call.args, *(k.value for k in call.keywords)]:
         searched_for = {
@@ -120,6 +138,12 @@ def _sql(call: ast.Call) -> str:
             for node in ast.walk(arg)
             if isinstance(node, ast.Compare)
             and all(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops)
+        }
+        searched_for |= {
+            id(lit)
+            for node in ast.walk(arg)
+            if isinstance(node, ast.Call) and _never_executes(node)
+            for lit in ast.walk(node)
         }
         for node in ast.walk(arg):
             if (
@@ -753,6 +777,18 @@ def test_x():
     "sql-text-searched-for-not-executed": """
 def test_x(admin):
     assert not any("CREATE DATABASE" in s for s in admin.statements)
+""",
+    "sql-text-searched-by-a-string-method": """
+def test_x(admin):
+    assert admin.sql.index('CREATE DATABASE "d"') > 0
+    assert any(s.startswith("CREATE DATABASE") for s in admin.sql)
+""",
+    "sql-text-in-an-error-message": """
+def _check(rows):
+    if not rows:
+        raise PermissionError("this fixture needs CREATE DATABASE rights")
+def test_x(rows):
+    _check(rows)
 """,
     "database-dropped-in-finally": """
 def test_x(conn):

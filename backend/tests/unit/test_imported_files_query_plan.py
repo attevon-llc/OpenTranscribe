@@ -2,33 +2,40 @@
 
 The filter is captured as the gallery builds it, then EXPLAINed with ``enable_seqscan = off``
 (``tests/app_plan.py``): a plan that still reads ``media_file`` sequentially has no usable
-index. The index is built CONCURRENTLY by the runner after the upgrade; here the same definition
-is created inside the test's transaction (rolled back). Needs the migrated Postgres.
+index. The index is built CONCURRENTLY by the runner after the upgrade (the migrated template
+already has it); the recipe creates the same definition if it is missing, so the plan is the one
+it would give. The world is built once into a cached template (``PLAN_SEED``,
+``fixtures/seed_cache.py``); each module runs on its own copy. Needs the migrated Postgres.
 """
 
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 import pytest
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import explain_last
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
+from sqlalchemy.orm import Session
 
 from app.core.media_origin import SOURCE_KIND_IMPORT
 from app.db.source_kind_indexes import USER_SOURCE_KIND
 from app.models.media import MediaFile
 from app.services.file_list_filters import apply_imported_filter
+from tests.fixtures.seed_cache import Seed
 from tests.fixtures.tag_world import make_user
 
 pytestmark = pytest.mark.unit
 
 
-def _seed_world(db_session):
+def _seed(conn: Connection) -> dict[str, Any]:
     """One user with 3000 uploads and 30 imports, so the planner has a real choice."""
-    user = make_user(db_session, "imp-plans")
-    db_session.execute(
+    with Session(bind=conn) as session:
+        user_id = make_user(session, "imp-plans").id
+    conn.execute(
         text(
             "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, "
             "content_type, status, source_kind) "
@@ -36,40 +43,30 @@ def _seed_world(db_session):
             "'audio/mpeg', 'completed', CASE WHEN g % 100 = 0 THEN :kind END "
             "FROM generate_series(1, 3000) g"
         ),
-        {"user": user.id, "salt": uuid.uuid4().hex, "kind": SOURCE_KIND_IMPORT},
+        {"user": user_id, "salt": uuid.uuid4().hex, "kind": SOURCE_KIND_IMPORT},
     )
-    return user
-
-
-@pytest.fixture
-def world(db_session):
-    return _seed_world(db_session)
-
-
-@pytest.fixture
-def ddl_world(ddl_session):
-    """``world`` in the module's clone, for the test that creates an index."""
-    return _seed_world(ddl_session)
-
-
-def test_the_imported_filter_uses_the_partial_user_source_kind_index(ddl_session, ddl_world):
-    ddl_session.execute(
+    conn.execute(
         text(USER_SOURCE_KIND.create_sql().replace("INDEX CONCURRENTLY", "INDEX IF NOT EXISTS"))
     )
-    ddl_session.execute(text("ANALYZE media_file"))
+    return {"user": user_id}
 
+
+PLAN_SEED = Seed(_seed, sources=(make_user,))
+
+
+def test_the_imported_filter_uses_the_partial_user_source_kind_index(seed_session, seed_handle):
     def run() -> list[int]:
-        query = ddl_session.query(MediaFile.id).filter(MediaFile.user_id == ddl_world.id)
+        query = seed_session.query(MediaFile.id).filter(MediaFile.user_id == seed_handle["user"])
         return [row[0] for row in apply_imported_filter(query, True).all()]
 
-    plan = explain_last(ddl_session, run, forced=True)
+    plan = explain_last(seed_session, run, forced=True)
 
     assert_index_used(plan, USER_SOURCE_KIND.name)
     assert_no_seq_scan(plan, "media_file")
     assert len(run()) == 30, "control: the filter returns exactly the imported rows"
 
 
-def test_the_complement_keeps_uploads_whose_source_kind_is_null(db_session, world):
-    query = db_session.query(MediaFile.id).filter(MediaFile.user_id == world.id)
+def test_the_complement_keeps_uploads_whose_source_kind_is_null(seed_session, seed_handle):
+    query = seed_session.query(MediaFile.id).filter(MediaFile.user_id == seed_handle["user"])
     assert len(apply_imported_filter(query, False).all()) == 2970
     assert len(apply_imported_filter(query, None).all()) == 3000

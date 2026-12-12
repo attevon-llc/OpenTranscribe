@@ -2,7 +2,9 @@
 
 Each repository call is captured with its parameters, then EXPLAINed with ``enable_seqscan = off``
 (``tests/app_plan.py``): a plan that still reads the table
-sequentially has no usable index for that query.
+sequentially has no usable index for that query. The rows are written once into a cached template
+(``PLAN_SEED``, ``fixtures/seed_cache.py``); each module runs on its own copy and every test is
+rolled back.
 """
 
 from __future__ import annotations
@@ -21,8 +23,10 @@ from app_plan import capture
 from app_plan import index_scans
 from app_plan import render
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 
 from app.services.local_models import licence_acceptance_queries as q
+from tests.fixtures.seed_cache import Seed
 
 pytestmark = pytest.mark.unit
 
@@ -34,9 +38,8 @@ def _plans(db, call: Callable[[], Any]) -> list[dict[str, Any]]:
     return [app_explain(db, c, forced=True) for c in captured]
 
 
-@pytest.fixture
-def seeded(db_session):
-    db_session.execute(
+def _seed(conn: Connection) -> dict[str, Any]:
+    conn.execute(
         text(
             "INSERT INTO model_licence_acceptance (uuid, model_id, licence_id, licence_sha256, "
             "accepted_at, accepted_by_kind, method, tool_version, line_sha256) "
@@ -45,12 +48,15 @@ def seeded(db_session):
             "md5('l' || n) || md5('m' || n) FROM generate_series(1, 20000) n"
         )
     )
-    db_session.execute(text("ANALYZE model_licence_acceptance"))
-    return db_session
+    return {"rows": 20000}
 
 
-def test_the_acceptance_lookup_uses_the_model_version_index(seeded):
-    plans = _plans(seeded, lambda: q.is_accepted(seeded, "plan-m7", "a" * 64))
+#: Built once per schema and recipe, copied per module (``fixtures/seed_cache.py``).
+PLAN_SEED = Seed(_seed)
+
+
+def test_the_acceptance_lookup_uses_the_model_version_index(seed_session):
+    plans = _plans(seed_session, lambda: q.is_accepted(seed_session, "plan-m7", "a" * 64))
     for plan in plans:
         assert_no_seq_scan(plan)
     assert any(
@@ -60,14 +66,14 @@ def test_the_acceptance_lookup_uses_the_model_version_index(seeded):
     ), [render(p) for p in plans]
 
 
-def test_the_catalog_page_lookup_is_one_statement_over_the_index(seeded):
-    plans = _plans(seeded, lambda: q.accepted_versions(seeded, ["plan-m1", "plan-m2"]))
+def test_the_catalog_page_lookup_is_one_statement_over_the_index(seed_session):
+    plans = _plans(seed_session, lambda: q.accepted_versions(seed_session, ["plan-m1", "plan-m2"]))
     assert len(plans) == 1
     assert_no_seq_scan(plans[0])
 
 
 @pytest.mark.parametrize("after", [None, (datetime(2026, 1, 1, tzinfo=UTC), 10_000)])
-def test_the_admin_list_pages_on_the_recent_index_with_no_sort(seeded, after):
-    plans = _plans(seeded, lambda: q.page(seeded, after=after, limit=50))
+def test_the_admin_list_pages_on_the_recent_index_with_no_sort(seed_session, after):
+    plans = _plans(seed_session, lambda: q.page(seed_session, after=after, limit=50))
     assert_index_used(plans[0], "ix_model_licence_acceptance_recent")
     assert_no_sort(plans[0])

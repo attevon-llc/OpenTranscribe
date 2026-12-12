@@ -214,6 +214,49 @@ def test_a_database_outside_the_scratch_shape_is_refused(name: str) -> None:
     assert sweep.classify_database(name, 0, set()).tier is None
 
 
+_CLONE = "ot_t_gw3_4242_7_0123abcd"
+_NOW = 2_000_000_000.0
+
+
+def _clone_finding(created: float | None, conns: int = 0, cutoff: int = int(_NOW)):
+    return sweep.classify_database(
+        _CLONE, conns, {"opentranscribe"}, created_epoch=created, cutoff=cutoff, now=_NOW
+    )
+
+
+@pytest.mark.unit
+def test_a_ddl_clone_is_tier_a_only_when_dated_old_and_idle() -> None:
+    """A killed worker's clone goes without --execute; a live module's clone never does."""
+    assert _clone_finding(_NOW - 2 * 3600).tier == sweep.TIER_A
+    young = _clone_finding(_NOW - 600)
+    assert young.tier is None and "younger" in young.reason
+    after_cutoff = _clone_finding(_NOW - 2 * 3600, cutoff=int(_NOW - 3 * 3600))
+    assert after_cutoff.tier is None and "cutoff" in after_cutoff.reason
+    unknown = _clone_finding(None)
+    assert unknown.tier is None and "unknown" in unknown.reason
+    busy = _clone_finding(_NOW - 2 * 3600, conns=1)
+    assert busy.tier is None and "connection" in busy.reason
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "name", ["ot_t_gw3_4242_7", "ot_t_manual", "ot_t_gw3_4242_7_0123abcd_x", "ot_tpl_0123abcd"]
+)
+def test_a_database_outside_the_clone_shape_is_refused(name: str) -> None:
+    finding = sweep.classify_database(name, 0, set(), created_epoch=0.0, cutoff=int(_NOW), now=_NOW)
+    assert finding.tier is None
+
+
+@pytest.mark.unit
+def test_only_a_clone_note_yields_a_creation_time() -> None:
+    assert sweep.clone_created_epoch('{"ot_test_clone": 1, "created_at": 12.5}') == 12.5
+    assert sweep.clone_created_epoch('{"ot_test_template": 1, "built_at": 12.5}') is None
+    assert sweep.clone_created_epoch('{"created_at": 12.5}') is None, "no clone marker"
+    assert sweep.clone_created_epoch('{"ot_test_clone": 1, "created_at": true}') is None
+    assert sweep.clone_created_epoch("a note a person wrote") is None
+    assert sweep.clone_created_epoch(None) is None
+
+
 # ---------------------------------------------------------------------------------------------
 # 3. Buckets and objects
 # ---------------------------------------------------------------------------------------------

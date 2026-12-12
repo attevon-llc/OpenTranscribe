@@ -38,6 +38,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -218,13 +219,31 @@ TEST_PIPELINE_SPECS: list[ArtifactSpec] = [
     ),
 ]
 
-#: Postgres databases on the TARGET server. No test creates one there (every test database
-#: lives in a throwaway container); this exists for the hand-made scratch databases agents
-#: and developers create beside the real one (``ot_perfile_test`` on 2026-10-11). Tier B:
-#: a person made it on purpose and may still want it.
+#: Postgres databases on the TARGET server. ``scratch`` is the hand-made scratch databases agents
+#: and developers create beside the real one (``ot_perfile_test`` on 2026-10-11). Tier B: a
+#: person made it on purpose and may still want it. ``ddl-clone`` is a per-module copy of the test
+#: template that a killed xdist worker never dropped; its ``COMMENT`` holds its creation time.
 TEST_DATABASE_SPECS: list[ArtifactSpec] = [
     _spec('scratch', r'ot_[a-z0-9]+(_[a-z0-9]+)*_test', TIER_B, 'hand-made scratch databases'),
+    _spec('ddl-clone', rf'ot_t_[a-z0-9]+_[0-9]+_[0-9]+_{_H8}', TIER_A, 'fixtures/db_template.py'),
 ]
+
+#: Database shapes swept only once older than this many seconds, read from the database's
+#: ``COMMENT``. A clone lives as long as its test module; an hour is a killed worker's leftover.
+DATABASE_MIN_AGE_SECONDS: dict[str, int] = {'ddl-clone': 3600}
+
+
+def clone_created_epoch(note: str | None) -> float | None:
+    """``created_at`` from a DDL clone's ``COMMENT`` (``db_template.clone_comment``), else None."""
+    try:
+        data = json.loads(note or '')
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or not data.get('ot_test_clone'):
+        return None
+    value = data.get('created_at')
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
+
 
 #: Whole buckets a test creates (and removes in a finally).
 TEST_BUCKET_SPECS: list[ArtifactSpec] = [
@@ -464,9 +483,19 @@ def classify_index(
 
 
 def classify_database(
-    name: str, active_connections: int, protected: frozenset[str] | set[str]
+    name: str,
+    active_connections: int,
+    protected: frozenset[str] | set[str],
+    *,
+    created_epoch: float | None = None,
+    cutoff: int | None = None,
+    now: float | None = None,
 ) -> Finding:
-    """Decide one Postgres database. Pure: no I/O. ``protected`` adds the target database."""
+    """Decide one Postgres database. Pure: no I/O. ``protected`` adds the target database.
+
+    A shape in ``DATABASE_MIN_AGE_SECONDS`` also needs a known creation time before both the
+    liveness cutoff (minus the grace window) and its minimum age.
+    """
     if name in PROTECTED_DATABASE_NAMES or name in protected:
         return Finding('database', name, None, 'protected name: never swept')
     spec = match_spec(name, TEST_DATABASE_SPECS)
@@ -474,6 +503,14 @@ def classify_database(
         return Finding('database', name, None, 'no registered test shape')
     if active_connections:
         return Finding('database', name, None, f'{active_connections} open connection(s)')
+    min_age = DATABASE_MIN_AGE_SECONDS.get(spec.label)
+    if min_age is not None:
+        if created_epoch is None or cutoff is None or now is None:
+            return Finding('database', name, None, 'creation time unknown')
+        if created_epoch >= cutoff - GRACE_SECONDS:
+            return Finding('database', name, None, 'created after the liveness cutoff: may be live')
+        if now - created_epoch < min_age:
+            return Finding('database', name, None, f'younger than {min_age} s: may be live')
     return Finding('database', name, spec.tier, f'{spec.label} database, no connections')
 
 
@@ -658,12 +695,13 @@ class PostgresDatabasePlane:
         self.engine = engine
         self.protected = {target_db}
 
-    def _rows(self, conn: Any, only: str | None = None) -> list[tuple[str, int]]:
+    def _rows(self, conn: Any, only: str | None = None) -> list[tuple[str, int, str | None]]:
         from sqlalchemy import text
 
         sql = """
             SELECT d.datname,
-                   (SELECT count(*) FROM pg_stat_activity a WHERE a.datname = d.datname) AS conns
+                   (SELECT count(*) FROM pg_stat_activity a WHERE a.datname = d.datname) AS conns,
+                   shobj_description(d.oid, 'pg_database') AS note
             FROM pg_database d
             WHERE NOT d.datistemplate
         """
@@ -671,24 +709,33 @@ class PostgresDatabasePlane:
         if only is not None:
             sql += ' AND d.datname = :name'
             params['name'] = only
-        return [(r.datname, int(r.conns)) for r in conn.execute(text(sql), params)]
+        return [(r.datname, int(r.conns), r.note) for r in conn.execute(text(sql), params)]
+
+    def _classify(self, row: tuple[str, int, str | None], cutoff: int) -> Finding:
+        # Postgres keeps no creation time for a database; liveness is "any open connection"
+        # plus, for a DDL clone, the creation time its fixture wrote into the COMMENT.
+        name, conns, note = row
+        return classify_database(
+            name,
+            conns,
+            self.protected,
+            created_epoch=clone_created_epoch(note),
+            cutoff=cutoff,
+            now=time.time(),
+        )
 
     def list_findings(self, cutoff: int) -> list[Finding]:
-        # A database has no creation time; liveness is "any open connection", which
-        # classify_database refuses. ``cutoff`` keeps the plane interface uniform.
-        del cutoff
         with self.engine.connect() as conn:
-            return [classify_database(n, c, self.protected) for n, c in self._rows(conn)]
+            return [self._classify(row, cutoff) for row in self._rows(conn)]
 
     def delete_one(self, finding: Finding, cutoff: int, *, include_tier_b: bool) -> bool:
         from sqlalchemy import text
 
-        del cutoff
         with self.engine.connect().execution_options(isolation_level='AUTOCOMMIT') as conn:
             rows = self._rows(conn, only=finding.name)
             if not rows:
                 return True
-            fresh = classify_database(rows[0][0], rows[0][1], self.protected)
+            fresh = self._classify(rows[0], cutoff)
             if not selected(fresh, include_tier_b=include_tier_b):
                 return False
             # Plain DROP, never WITH (FORCE): a connection opened since the re-check makes

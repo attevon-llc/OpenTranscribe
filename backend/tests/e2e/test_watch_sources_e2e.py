@@ -386,10 +386,10 @@ class TestPerFileManagement:
         ) as caught:
             dialog.locator("select").first.select_option("error")
 
-        # Paging must reset with the filter: leaving `page` where it was can land the
-        # user on an empty page of a now-shorter result set.
+        # Paging must reset with the filter: a cursor from the unfiltered list continues a
+        # different list, so the filtered request starts at page 1 (no cursor).
         assert "status=error" in caught.value.url
-        assert "page=1" in caught.value.url
+        assert "cursor=" not in caught.value.url
         dialog.get_by_role("button", name="Close", exact=True).click()
 
     def test_search_box_requeries_the_server(self, app_page: Page, api_source: str) -> None:
@@ -401,7 +401,7 @@ class TestPerFileManagement:
             dialog.get_by_placeholder("Search by file name…").fill("board")
 
         assert "q=board" in caught.value.url
-        assert "page=1" in caught.value.url
+        assert "cursor=" not in caught.value.url
         dialog.get_by_role("button", name="Close", exact=True).click()
 
 

@@ -42,8 +42,8 @@ const SOURCE = {
   skip_files_older_than_days: null,
 } as never;
 
-function page(files: unknown[], total = files.length) {
-  return { files, total, page: 1, page_size: 50 };
+function page(files: unknown[], nextCursor: string | null = null) {
+  return { files, limit: 50, next_cursor: nextCursor };
 }
 
 const ERROR_ROW = {
@@ -93,7 +93,26 @@ describe('load guard', () => {
 
     await rerender({ show: true, source: OTHER } as never);
     await waitFor(() => expect(api.getWatchSourceFiles).toHaveBeenCalledTimes(3));
-    expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w2', 1, 50, undefined, undefined);
+    expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w2', null, 50, undefined, undefined);
+  });
+});
+
+describe('keyset paging', () => {
+  it('Next loads with the next_cursor, Previous goes back to page 1 with no cursor', async () => {
+    api.getWatchSourceFiles
+      .mockResolvedValueOnce(page([ERROR_ROW], 'c2'))
+      .mockResolvedValueOnce(page([{ ...ERROR_ROW, uuid: 'f2', filename: 'second.mp4' }]))
+      .mockResolvedValueOnce(page([ERROR_ROW], 'c2'));
+    open();
+    await fireEvent.click(await screen.findByTestId('cursor-pager-next'));
+    await waitFor(() =>
+      expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w1', 'c2', 50, undefined, undefined)
+    );
+    expect(await screen.findByText('second.mp4')).toBeInTheDocument();
+    await fireEvent.click(await screen.findByTestId('cursor-pager-previous'));
+    await waitFor(() =>
+      expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w1', null, 50, undefined, undefined)
+    );
   });
 });
 
@@ -101,7 +120,7 @@ describe('loading', () => {
   it('fetches the first page for the source when opened', async () => {
     open();
     await waitFor(() => expect(api.getWatchSourceFiles).toHaveBeenCalled());
-    expect(api.getWatchSourceFiles).toHaveBeenCalledWith('w1', 1, 50, undefined, undefined);
+    expect(api.getWatchSourceFiles).toHaveBeenCalledWith('w1', null, 50, undefined, undefined);
     expect(await screen.findByText('broken.mp4')).toBeInTheDocument();
   });
 
@@ -129,7 +148,7 @@ describe('filters are server-side', () => {
     });
 
     await waitFor(() =>
-      expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w1', 1, 50, 'error', undefined)
+      expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w1', null, 50, 'error', undefined)
     );
   });
 
@@ -147,7 +166,7 @@ describe('filters are server-side', () => {
       );
       await vi.advanceTimersByTimeAsync(400);
 
-      expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w1', 1, 50, undefined, 'board');
+      expect(api.getWatchSourceFiles).toHaveBeenLastCalledWith('w1', null, 50, undefined, 'board');
     } finally {
       vi.useRealTimers();
     }

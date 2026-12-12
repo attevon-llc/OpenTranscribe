@@ -270,12 +270,15 @@ class WatchSourceFileResponse(BaseModel):
 
 
 class WatchSourceFilesList(BaseModel):
-    """Server-paginated list of tracked files for one source."""
+    """One keyset page of a source's tracked files, newest first.
+
+    Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last). The counts
+    by status are ``GET /watch-sources/{uuid}/files/stats``.
+    """
 
     files: list[WatchSourceFileResponse] = []
-    total: int = 0
-    page: int = 1
-    page_size: int = 50
+    limit: int = 50
+    next_cursor: str | None = None
 
 
 #: Statuses a tracked file may be re-queued from.

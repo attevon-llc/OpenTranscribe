@@ -95,10 +95,9 @@ def test_one_counter_per_scope_subject_and_period(db_session):
     db_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_downgrade_and_upgrade_are_idempotent(db_session):
+def test_downgrade_and_upgrade_are_idempotent(ddl_session):
     module = _revision_module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))
@@ -108,7 +107,7 @@ def test_downgrade_and_upgrade_are_idempotent(db_session):
         conn.execute(text(module.UPGRADE_SQL))
         assert TABLE in inspect(conn).get_table_names()
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 #: v458's index is built by the app runner after the upgrade, not by alembic, so a database
@@ -127,30 +126,28 @@ def test_the_v458_index_here_is_the_one_the_runner_builds():
     assert MACHINE_IDENTITY.where is not None and MACHINE_IDENTITY.where in _V458_INDEX_SQL
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_arm_returns_v460_or_later_on_current_schema(db_session):
+def test_detection_arm_returns_v460_or_later_on_current_schema(ddl_session):
     from tests.unit._migration_detection import assert_detected_at_or_after
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(_V458_INDEX_SQL))
         assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_marker_index(db_session):
+def test_detection_stamps_lower_without_the_marker_index(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(_V458_INDEX_SQL))
         conn.execute(text("DROP INDEX uq_llm_token_budget_counter"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
     assert detected is not None, "the ladder no longer recognizes the pre-v460 schema"
     order = _chain_order()

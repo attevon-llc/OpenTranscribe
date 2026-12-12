@@ -42,8 +42,9 @@ There is no SQL bootstrap file: the legacy `database/init_db.sql` was removed in
    (start a new era module, prepended to `LADDER`, only when a module outgrows its size cap).
    Add the revision's step to `_MODERN_CHAIN` in `tests/unit/test_schema_detection_ladder.py`.
    Skipping this silently mis-stamps untracked DBs.
-5. Test both paths: `./opentr.sh reset dev` (full chain from scratch) **and** a
-   rebuild-and-restart (migration applied on startup over an existing DB).
+5. Test both paths: `./opentr.sh reset dev` (full chain) **and** a rebuild-and-restart (applied on
+   startup over an existing DB). A consistency test that replays the revision's DDL takes `ddl_session`
+   (no `ddl_exclusive`): a clone of a template this runner builds, rebuilt once per schema change.
 
 Version context: `v364_add_content_redaction`, `v365_add_prompt_shared_by`,
 `v366_add_watch_sources`, `v367_add_cloud_seams`, `v369_superuser_role_invariant`

@@ -537,18 +537,17 @@ def test_detected_at_or_after_v449(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_last_created_object(db_session):
+def test_detection_stamps_lower_without_the_last_created_object(ddl_session):
     """The arm keys on the person column's foreign key, the last object the revision creates."""
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(f"ALTER TABLE speaker DROP CONSTRAINT {_module().USER_FK_NAME}"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
     order = _chain_order()
     assert detected is not None and order.index(detected) < order.index(REVISION)
 
@@ -556,9 +555,8 @@ def test_detection_stamps_lower_without_the_last_created_object(db_session):
 # --- idempotence, both directions ---------------------------------------------------------
 
 
-@pytest.mark.ddl_exclusive
-def test_upgrade_ddl_replays_cleanly(db_session):
-    conn = db_session.connection()
+def test_upgrade_ddl_replays_cleanly(ddl_session):
+    conn = ddl_session.connection()
     count = "SELECT count(*) FROM pg_constraint WHERE conrelid = 'speaker'::regclass"
     before = conn.execute(text(count)).scalar()
     module = _module()
@@ -575,12 +573,11 @@ def _has_column(conn, name: str = "identity_source") -> bool:
     return present
 
 
-@pytest.mark.ddl_exclusive
-def test_downgrade_is_idempotent_keeps_names_and_upgrade_restores(db_session, normal_user):
+def test_downgrade_is_idempotent_keeps_names_and_upgrade_restores(ddl_session, ddl_normal_user):
     module = _module()
-    speaker = _shape(db_session, normal_user)
-    db_session.flush()
-    conn = db_session.connection()
+    speaker = _shape(ddl_session, ddl_normal_user)
+    ddl_session.flush()
+    conn = ddl_session.connection()
     module.backfill_and_record(conn)
     try:
         for _ in range(2):
@@ -602,11 +599,11 @@ def test_downgrade_is_idempotent_keeps_names_and_upgrade_restores(db_session, no
         conn.execute(text(module.ADD_USER_FK_SQL))
 
         assert _has_column(conn)
-        assert _source(db_session, speaker) == "voiceprint"
+        assert _source(ddl_session, speaker) == "voiceprint"
         record = _record(conn)
         assert record is not None and record["stamped"] == restamped >= 1
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 DROP_NEW_COLUMNS = """
@@ -635,12 +632,11 @@ def _user_locks(conn) -> set[str]:
     }
 
 
-@pytest.mark.ddl_exclusive
-def test_the_foreign_key_to_user_locks_it_only_after_the_backfill(db_session, normal_user):
+def test_the_foreign_key_to_user_locks_it_only_after_the_backfill(ddl_session, ddl_normal_user):
     """A foreign key takes SHARE ROW EXCLUSIVE on the table it references until the transaction
     ends, which blocks logins and provisioning. It must not be held through the backfill."""
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(DROP_NEW_COLUMNS))
         conn.execute(text(module.ADD_COLUMN_SQL))
@@ -654,7 +650,7 @@ def test_the_foreign_key_to_user_locks_it_only_after_the_backfill(db_session, no
 
         assert "ShareRowExclusiveLock" in _user_locks(conn), "control: the foreign key is the lock"
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_the_foreign_key_is_the_last_statement_of_the_upgrade():

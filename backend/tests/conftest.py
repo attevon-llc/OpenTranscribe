@@ -558,6 +558,10 @@ pytest_plugins = [
     # `fake_media_engine`: the engine Media service (Probe, Thumbnail, Render) with scripted
     # answers, for tests of the thumbnail and rendition callers; production has no fake path.
     "fixtures.fake_media_engine",
+    # `ddl_session` / `ddl_engine` (+ `ddl_normal_user`, `ddl_admin_user`): a per-module clone of
+    # the migrated template database, for tests that run schema DDL without `ddl_exclusive`.
+    # Opt-in; nothing autouse.
+    "fixtures.db_template",
     # `object_presign`: the source URL of a stored object, signed without a MinIO round trip, for
     # tests of the requests the engine receives (`engine_client.media.object_source`). Autouse.
     "fixtures.engine_object_source",
@@ -811,6 +815,8 @@ def engine_deployed(monkeypatch, tmp_path):
 #: of the literal would stop protecting anything the moment either copy changed.
 from tests.db_locks import acquire_ddl_lock_exclusive
 from tests.db_locks import acquire_ddl_lock_shared
+from tests.db_session_support import add_user
+from tests.db_session_support import savepoint_session
 
 
 @pytest.fixture
@@ -897,9 +903,11 @@ def db_session(request):
     what made the `migration_ddl` group 414 s of a 511 s wall clock — 111 tests marked,
     ~12 actually running DDL (issue #431). `tests/unit/test_ddl_marker_discipline.py`
     enforces both directions and fails on either mistake.
-    """
-    from sqlalchemy import event
 
+    A DDL test whose DDL and assertions use only the connection it is handed takes
+    ``ddl_session`` instead (``fixtures/db_template.py``): a per-module clone of the template
+    database, where its DDL locks nothing in this one, so it carries no marker at all.
+    """
     connection = engine.connect()
     transaction = connection.begin()
 
@@ -910,25 +918,10 @@ def db_session(request):
     else:
         acquire_ddl_lock_shared(connection)
 
-    # Create a session bound to this connection
-    session = TestingSessionLocal(bind=connection)
-
-    # Start a nested transaction (savepoint)
-    session.begin_nested()
-
-    # When the session commits, restart the nested transaction
-    @event.listens_for(session, "after_transaction_end")
-    def restart_savepoint(session, trans):
-        if trans.nested and not trans._parent.nested:
-            # The savepoint was committed, start a new one
-            session.begin_nested()
-
     try:
-        yield session
+        with savepoint_session(connection) as session:
+            yield session
     finally:
-        # Remove the event listener
-        event.remove(session, "after_transaction_end", restart_savepoint)
-        session.close()
         # Rollback the outer transaction to undo all test changes
         try:
             if transaction.is_active:
@@ -968,24 +961,7 @@ def normal_user(db_session):
 
     Uses a unique UUID-based email to avoid conflicts between parallel tests.
     """
-    import uuid
-
-    unique_id = str(uuid.uuid4())[:8]
-    from app.core.security import get_password_hash
-    from app.models.user import User
-
-    user = User(
-        email=f"testuser_{unique_id}@example.com",
-        full_name="Test User",
-        hashed_password=get_password_hash("password123"),
-        is_active=True,
-        is_superuser=False,
-        role="user",
-    )
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    return user
+    return add_user(db_session, kind="user")
 
 
 @pytest.fixture(scope="function")
@@ -994,26 +970,7 @@ def admin_user(db_session):
 
     Uses a unique UUID-based email to avoid conflicts between parallel tests.
     """
-    import uuid
-
-    unique_id = str(uuid.uuid4())[:8]
-    from app.core.security import get_password_hash
-    from app.models.user import User
-
-    user = User(
-        email=f"testadmin_{unique_id}@example.com",
-        full_name="Admin User",
-        hashed_password=get_password_hash("adminpass"),
-        is_active=True,
-        # is_superuser mirrors (role == super_admin); an 'admin' is not a superuser.
-        # Use the super_admin_user fixture for super_admin-tier endpoints.
-        is_superuser=False,
-        role="admin",
-    )
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    return user
+    return add_user(db_session, kind="admin")
 
 
 @pytest.fixture(scope="function")

@@ -23,6 +23,10 @@ this scanner was blind to, which left v381's double replay of ``ALTER TABLE "use
 unmarked), and a call to a revision's own ``upgrade()``/``downgrade()``.
 ``test_ddl_marker_discipline_selftest.py`` holds a must-fire and a must-stay-clean case for
 each: a detector that silently matches nothing is indistinguishable from a clean suite.
+
+DDL on ``ddl_session`` / ``ddl_engine`` (``fixtures/db_template.py``) runs in the module's own
+clone database, where it locks nothing any other worker uses, so it needs no marker, and a
+marker on it is the same pointless drain as one on a read: that is the fourth finding.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ import ast
 import functools
 import re
 from pathlib import Path
+from typing import NamedTuple
 
 _TESTS_ROOT = Path(__file__).resolve().parents[1]
 
@@ -316,7 +321,41 @@ def _calls_on_a_private_database(fn: ast.AST) -> set[int]:
     return private
 
 
-def _executes_ddl(fn: ast.AST, ddl_consts: set[str], ddl_attrs: frozenset[str]) -> bool:
+def _is_ddl_call(node: ast.Call, ddl_consts: set[str], ddl_attrs: frozenset[str]) -> bool:
+    """True when this one call runs a revision entry point or passes DDL to ``.execute``."""
+    func = node.func
+    if isinstance(func, ast.Attribute) and func.attr in _MIGRATION_ENTRYPOINTS:
+        return True
+    if not (isinstance(func, ast.Attribute) and func.attr == "execute"):
+        return False
+    for arg in node.args:
+        for inner in ast.walk(arg):
+            if isinstance(inner, ast.Constant) and isinstance(inner.value, str):
+                if _DDL.search(inner.value) and not _TEMP_TABLE.search(inner.value):
+                    return True
+            elif isinstance(inner, ast.JoinedStr):
+                joined = "".join(
+                    v.value
+                    for v in inner.values
+                    if isinstance(v, ast.Constant) and isinstance(v.value, str)
+                )
+                if _DDL.search(joined) and not _TEMP_TABLE.search(joined):
+                    return True
+            # A local constant (``_GUARD_SQL``) or one read off a revision module
+            # (``module.UPGRADE_SQL``). Both are already known to hold DDL.
+            elif (isinstance(inner, ast.Name) and inner.id in ddl_consts) or (
+                isinstance(inner, ast.Attribute) and inner.attr in ddl_attrs
+            ):
+                return True
+    return False
+
+
+def _executes_ddl(
+    fn: ast.AST,
+    ddl_consts: set[str],
+    ddl_attrs: frozenset[str],
+    skip: frozenset[int] | set[int] = frozenset(),
+) -> bool:
     """True when a DDL string is *passed to* ``.execute(...)``, or a revision is replayed.
 
     The distinction matters. Three suites assert on the migration file's *source text*
@@ -326,52 +365,111 @@ def _executes_ddl(fn: ast.AST, ddl_consts: set[str], ddl_attrs: frozenset[str]) 
     against. By the same token ``module.RENAME_SQL`` (v379) and
     ``module.RETIRED_AUTH_CONFIG_KEYS_SQL`` (v377) are UPDATE/DELETE, so resolving an
     attribute has to read the constant's *value* rather than assume ``_SQL`` means DDL.
+    ``skip`` holds the ``id()`` of calls known to run elsewhere (on a test's clone).
     """
-    private = _calls_on_a_private_database(fn)
-    for node in ast.walk(fn):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        if isinstance(func, ast.Attribute) and func.attr in _MIGRATION_ENTRYPOINTS:
-            return True
-        if not (isinstance(func, ast.Attribute) and func.attr == "execute"):
-            continue
-        if id(node) in private:
-            continue
-        for arg in node.args:
-            for inner in ast.walk(arg):
-                if isinstance(inner, ast.Constant) and isinstance(inner.value, str):
-                    if _DDL.search(inner.value) and not _TEMP_TABLE.search(inner.value):
-                        return True
-                elif isinstance(inner, ast.JoinedStr):
-                    joined = "".join(
-                        v.value
-                        for v in inner.values
-                        if isinstance(v, ast.Constant) and isinstance(v.value, str)
-                    )
-                    if _DDL.search(joined) and not _TEMP_TABLE.search(joined):
-                        return True
-                # A local constant (``_GUARD_SQL``) or one read off a revision module
-                # (``module.UPGRADE_SQL``). Both are already known to hold DDL.
-                elif (isinstance(inner, ast.Name) and inner.id in ddl_consts) or (
-                    isinstance(inner, ast.Attribute) and inner.attr in ddl_attrs
-                ):
-                    return True
-    return False
+    private = _calls_on_a_private_database(fn) | set(skip)
+    return any(
+        isinstance(node, ast.Call)
+        and id(node) not in private
+        and _is_ddl_call(node, ddl_consts, ddl_attrs)
+        for node in ast.walk(fn)
+    )
+
+
+#: Fixtures that hand a test its module's clone database (``fixtures/db_template.py``).
+_CLONE_FIXTURES = frozenset({"ddl_session", "ddl_engine"})
+
+
+def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    return {a.arg for a in fn.args.args} | {a.arg for a in fn.args.kwonlyargs}
+
+
+def _calls_on_the_clone(fn: ast.AST) -> set[int]:
+    """``id()`` of the calls ``fn`` runs on its clone: through ``ddl_session``, a connection
+    taken from it (``conn = ddl_session.connection()``), or one opened on ``ddl_engine``
+    (``with ddl_engine.begin() as conn``)."""
+    sessions = {"ddl_session"}
+    engines = {"ddl_engine"}
+
+    def opens_clone(expr: ast.AST) -> bool:
+        if not (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute)):
+            return False
+        owner = expr.func.value
+        if not isinstance(owner, ast.Name):
+            return False
+        return (owner.id in sessions and expr.func.attr == "connection") or (
+            owner.id in engines and expr.func.attr in {"connect", "begin"}
+        )
+
+    for _ in range(2):  # a name bound from a name bound earlier
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Assign) and opens_clone(node.value):
+                sessions |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+            elif isinstance(node, ast.With | ast.AsyncWith):
+                for item in node.items:
+                    if opens_clone(item.context_expr) and isinstance(item.optional_vars, ast.Name):
+                        sessions.add(item.optional_vars.id)
+    return {
+        id(node)
+        for node in ast.walk(fn)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and (
+            (isinstance(node.func.value, ast.Name) and node.func.value.id in sessions)
+            or opens_clone(node.func.value)
+        )
+    }
+
+
+def _ddl_targets(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef, ddl_consts: set[str], ddl_attrs: frozenset[str]
+) -> tuple[bool, bool]:
+    """``(runs DDL on the shared database, runs DDL on its clone)`` for one test or fixture.
+
+    A function holding only clone fixtures runs everything on the clone. One holding both
+    sorts runs on the clone only the calls ``_calls_on_the_clone`` proves are there; anything
+    else, a revision entry point included, counts as the shared database.
+    """
+    params = _params(fn)
+    if not params & _CLONE_FIXTURES:
+        return _executes_ddl(fn, ddl_consts, ddl_attrs), False
+    if not params & _POSTGRES_FIXTURES:
+        return False, _executes_ddl(fn, ddl_consts, ddl_attrs)
+    on_clone = _calls_on_the_clone(fn)
+    clone = any(
+        isinstance(node, ast.Call)
+        and id(node) in on_clone
+        and _is_ddl_call(node, ddl_consts, ddl_attrs)
+        for node in ast.walk(fn)
+    )
+    return _executes_ddl(fn, ddl_consts, ddl_attrs, skip=on_clone), clone
+
+
+def _fixture_defs(tree: ast.Module) -> list[ast.FunctionDef]:
+    return [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and "fixture" in _decorator_names(node)
+    ]
 
 
 def _ddl_fixtures(tree: ast.Module, ddl_consts: set[str], ddl_attrs: frozenset[str]) -> set[str]:
-    """Module-level fixtures whose body executes DDL.
+    """Module-level fixtures whose body executes DDL on the shared database.
 
     A test that requests one runs that DDL on its own connection even though its body shows
-    none (v456's ``bare`` drops the three indexes, then the test replays the revision).
+    none (v456's ``bare`` dropped the three indexes, then the test replayed the revision).
     """
     return {
-        node.name
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef)
-        and "fixture" in _decorator_names(node)
-        and _executes_ddl(node, ddl_consts, ddl_attrs)
+        node.name for node in _fixture_defs(tree) if _ddl_targets(node, ddl_consts, ddl_attrs)[0]
+    }
+
+
+def _clone_ddl_fixtures(
+    tree: ast.Module, ddl_consts: set[str], ddl_attrs: frozenset[str]
+) -> set[str]:
+    """Module-level fixtures whose body executes DDL on the test's clone (``ddl_session``)."""
+    return {
+        node.name for node in _fixture_defs(tree) if _ddl_targets(node, ddl_consts, ddl_attrs)[1]
     }
 
 
@@ -434,13 +532,53 @@ def _uses_db_session(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     return bool(params & {"db_session", "client"})
 
 
-@functools.cache
-def _collect() -> tuple[list[str], list[str], list[str]]:
-    """Return (unmarked_ddl, unprotected_ddl, over_marked) test identifiers."""
-    unmarked: list[str] = []
-    unprotected: list[str] = []
-    over_marked: list[str] = []
+class Findings(NamedTuple):
+    unmarked: list[str]
+    unprotected: list[str]
+    over_marked: list[str]
+    marked_in_clone: list[str]
 
+
+def _classify(tree: ast.Module, rel: str) -> Findings:
+    """The findings for one parsed test module (``rel`` prefixes each test id)."""
+    found = Findings([], [], [], [])
+    module_markers = _module_marker_names(tree)
+    ddl_consts = _ddl_constants(tree)
+    ddl_attrs = _ddl_attributes(tree)
+    shared_fixtures = _ddl_fixtures(tree, ddl_consts, ddl_attrs)
+    clone_fixtures = _clone_ddl_fixtures(tree, ddl_consts, ddl_attrs)
+    private_sqlite = _only_private_sqlite(tree)
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        if not node.name.startswith("test_"):
+            continue
+
+        ident = f"{rel}::{node.name}"
+        marked = "ddl_exclusive" in (module_markers | _decorator_names(node))
+        requested = _params(node)
+        on_shared, on_clone = _ddl_targets(node, ddl_consts, ddl_attrs)
+        runs_ddl = not private_sqlite and (on_shared or bool(requested & shared_fixtures))
+        in_clone = on_clone or bool(requested & clone_fixtures)
+
+        if not runs_ddl:
+            if marked:
+                (found.marked_in_clone if in_clone else found.over_marked).append(ident)
+        elif _takes_lock_explicitly(node):
+            pass  # opted in by hand — the strongest form of protection available
+        elif not _uses_db_session(node):
+            if ident not in _UNPROTECTED_ALLOWLIST:
+                found.unprotected.append(ident)
+        elif not marked:
+            found.unmarked.append(ident)
+    return found
+
+
+@functools.cache
+def _collect() -> Findings:
+    """Every finding across the test tree."""
+    found = Findings([], [], [], [])
     for path in _iter_test_modules():
         source = path.read_text()
         if not (_DDL.search(source) or _MIGRATION_CALL.search(source)):
@@ -449,39 +587,10 @@ def _collect() -> tuple[list[str], list[str], list[str]]:
             tree = ast.parse(source)
         except SyntaxError:  # a syntax error fails collection anyway
             continue
-
-        rel = path.relative_to(_TESTS_ROOT).as_posix()
-        module_markers = _module_marker_names(tree)
-        ddl_consts = _ddl_constants(tree)
-        ddl_attrs = _ddl_attributes(tree)
-        ddl_fixtures = _ddl_fixtures(tree, ddl_consts, ddl_attrs)
-        private_sqlite = _only_private_sqlite(tree)
-
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-                continue
-            if not node.name.startswith("test_"):
-                continue
-
-            ident = f"{rel}::{node.name}"
-            marked = "ddl_exclusive" in (module_markers | _decorator_names(node))
-            requested = {a.arg for a in node.args.args} | {a.arg for a in node.args.kwonlyargs}
-            runs_ddl = not private_sqlite and (
-                _executes_ddl(node, ddl_consts, ddl_attrs) or bool(requested & ddl_fixtures)
-            )
-
-            if not runs_ddl:
-                if marked:
-                    over_marked.append(ident)
-            elif _takes_lock_explicitly(node):
-                pass  # opted in by hand — the strongest form of protection available
-            elif not _uses_db_session(node):
-                if ident not in _UNPROTECTED_ALLOWLIST:
-                    unprotected.append(ident)
-            elif not marked:
-                unmarked.append(ident)
-
-    return unmarked, unprotected, over_marked
+        one = _classify(tree, path.relative_to(_TESTS_ROOT).as_posix())
+        for total, part in zip(found, one, strict=True):
+            total.extend(part)
+    return found
 
 
 def test_every_ddl_test_carries_the_marker() -> None:
@@ -514,6 +623,16 @@ def test_the_marker_is_not_applied_to_tests_that_only_read() -> None:
         "These tests carry ddl_exclusive but never execute DDL. Each one is a "
         "stop-the-world barrier for no reason — move the marker onto the specific tests "
         "that run ALTER/DROP/CREATE:\n  " + "\n  ".join(_collect()[2])
+    )
+
+
+def test_ddl_in_a_clone_does_not_carry_the_marker() -> None:
+    """A test on ``ddl_session`` runs its DDL in its own database: the marker would only drain
+    every other worker, which is what moving the test into a clone removed."""
+    assert not _collect().marked_in_clone, (
+        "These tests run their DDL on ddl_session/ddl_engine (their module's clone database) "
+        "but still carry ddl_exclusive, a stop-the-world barrier that protects nothing "
+        "there. Remove the marker:\n  " + "\n  ".join(_collect().marked_in_clone)
     )
 
 

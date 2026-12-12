@@ -28,8 +28,8 @@ from tests.unit._migration_detection import governance_facts_with
 REVISION = "v456_unique_object_keys"
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / f"{REVISION}.py"
 
-#: ``ddl_exclusive`` is applied PER TEST: only the tests on the ``bare`` fixture (which drops the
-#: indexes) replay DDL; a module-wide marker made the read-only ones full-suite barriers too.
+#: The tests on the ``bare`` fixture (which drops the indexes) replay DDL, so they run in this
+#: module's clone (``ddl_session``) and carry no ``ddl_exclusive``; the rest read the shared database.
 
 
 def _module():
@@ -77,10 +77,10 @@ def test_the_model_declares_the_same_indexes_the_database_has(db_session):
 
 
 @pytest.fixture
-def bare(db_session) -> Iterator[object]:
-    """The three indexes dropped inside a savepoint that is rolled back afterwards."""
-    nested = db_session.begin_nested()
-    conn = db_session.connection()
+def bare(ddl_session) -> Iterator[object]:
+    """The three indexes dropped in the clone, inside a savepoint that is rolled back afterwards."""
+    nested = ddl_session.begin_nested()
+    conn = ddl_session.connection()
     for index in oki.INDEXES:
         conn.execute(text(f"DROP INDEX IF EXISTS {index.name}"))
     try:
@@ -120,9 +120,8 @@ def _run_downgrade(conn) -> None:
         _module().downgrade()
 
 
-@pytest.mark.ddl_exclusive
-def test_a_clean_table_gets_all_three_indexes(db_session, normal_user, bare):
-    a, b = _rows(db_session, normal_user, 2, thumbnail_path=None, playback_path="")
+def test_a_clean_table_gets_all_three_indexes(ddl_session, ddl_normal_user, bare):
+    a, b = _rows(ddl_session, ddl_normal_user, 2, thumbnail_path=None, playback_path="")
     b.storage_path = ""  # the placeholder an upload row carries; repeats are allowed
 
     _run_upgrade(bare)
@@ -131,14 +130,13 @@ def test_a_clean_table_gets_all_three_indexes(db_session, normal_user, bare):
     assert oki.status(bare)["healthy"] is True
 
 
-@pytest.mark.ddl_exclusive
 def test_shared_legacy_thumbnails_keep_the_lowest_id_and_the_index_is_built(
-    db_session, normal_user, bare
+    ddl_session, ddl_normal_user, bare
 ):
-    shared = f"user_{normal_user.id}/youtube_x{uuid_pkg.uuid4().hex[:6]}/thumbnail.jpg"
-    first, second, third = _rows(db_session, normal_user, 3, thumbnail_path=shared)
-    playback = f"user_{normal_user.id}/pb/{uuid_pkg.uuid4().hex}.m4a"
-    p1, p2 = _rows(db_session, normal_user, 2, playback_path=playback)
+    shared = f"user_{ddl_normal_user.id}/youtube_x{uuid_pkg.uuid4().hex[:6]}/thumbnail.jpg"
+    first, second, third = _rows(ddl_session, ddl_normal_user, 3, thumbnail_path=shared)
+    playback = f"user_{ddl_normal_user.id}/pb/{uuid_pkg.uuid4().hex}.m4a"
+    p1, p2 = _rows(ddl_session, ddl_normal_user, 2, playback_path=playback)
 
     _run_upgrade(bare)
 
@@ -155,12 +153,11 @@ def test_shared_legacy_thumbnails_keep_the_lowest_id_and_the_index_is_built(
     assert oki.existing_indexes(bare) == {i.name for i in oki.INDEXES}
 
 
-@pytest.mark.ddl_exclusive
 def test_shared_originals_never_block_the_upgrade_and_are_reported(
-    db_session, normal_user, bare, caplog
+    ddl_session, ddl_normal_user, bare, caplog
 ):
-    key = f"user_{normal_user.id}/dup/{uuid_pkg.uuid4().hex}.mp4"
-    first, second = _rows(db_session, normal_user, 2, storage_path=key)
+    key = f"user_{ddl_normal_user.id}/dup/{uuid_pkg.uuid4().hex}.mp4"
+    first, second = _rows(ddl_session, ddl_normal_user, 2, storage_path=key)
 
     with caplog.at_level(logging.ERROR):
         _run_upgrade(bare)  # must not raise
@@ -193,9 +190,8 @@ def test_shared_originals_never_block_the_upgrade_and_are_reported(
     assert oki.status(bare)["healthy"] is True
 
 
-@pytest.mark.ddl_exclusive
-def test_the_downgrade_drops_the_indexes_and_loses_no_rows(db_session, normal_user, bare):
-    rows = _rows(db_session, normal_user, 2)
+def test_the_downgrade_drops_the_indexes_and_loses_no_rows(ddl_session, ddl_normal_user, bare):
+    rows = _rows(ddl_session, ddl_normal_user, 2)
     _run_upgrade(bare)
     assert oki.existing_indexes(bare)
 

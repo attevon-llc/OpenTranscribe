@@ -90,16 +90,15 @@ def _insert(conn, user_id, *, scope="user", org_uuid=None, sha=_SHA, accepted="n
     )
 
 
-@pytest.mark.ddl_exclusive
-def test_upgrade_over_populated_v441_table(db_session, normal_user, admin_user):
+def test_upgrade_over_populated_v441_table(ddl_session, ddl_normal_user, ddl_admin_user):
     """Rows written under v441 survive the upgrade unchanged and satisfy every new constraint."""
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         _downgrade_to_v449(conn, module)
-        _insert(conn, normal_user.id)
-        _insert(conn, normal_user.id, sha="b" * 64)
-        _insert(conn, admin_user.id)
+        _insert(conn, ddl_normal_user.id)
+        _insert(conn, ddl_normal_user.id, sha="b" * 64)
+        _insert(conn, ddl_admin_user.id)
         conn.execute(
             text(
                 "UPDATE speaker_profile SET last_embedding_update = NULL"
@@ -113,7 +112,7 @@ def test_upgrade_over_populated_v441_table(db_session, normal_user, admin_user):
                 "SELECT user_id, scope, ip_address, organization_uuid FROM legal_acceptance"
                 " WHERE user_id IN (:a, :b) ORDER BY id"
             ),
-            {"a": normal_user.id, "b": admin_user.id},
+            {"a": ddl_normal_user.id, "b": ddl_admin_user.id},
         ).all()
         assert [(r.scope, r.ip_address, r.organization_uuid) for r in rows] == [
             ("user", "10.0.0.1", None)
@@ -121,21 +120,20 @@ def test_upgrade_over_populated_v441_table(db_session, normal_user, admin_user):
         # Still unique per user for user scope...
         with pytest.raises(IntegrityError):
             with conn.begin_nested():
-                _insert(conn, normal_user.id)
+                _insert(conn, ddl_normal_user.id)
         # ...but the same user may record the same text for two organizations.
-        _insert(conn, normal_user.id, scope="organization", org_uuid=uuid_pkg.uuid4())
-        _insert(conn, normal_user.id, scope="organization", org_uuid=uuid_pkg.uuid4())
+        _insert(conn, ddl_normal_user.id, scope="organization", org_uuid=uuid_pkg.uuid4())
+        _insert(conn, ddl_normal_user.id, scope="organization", org_uuid=uuid_pkg.uuid4())
         with pytest.raises(IntegrityError):
             with conn.begin_nested():
-                _insert(conn, normal_user.id, scope="organization", org_uuid=None)
+                _insert(conn, ddl_normal_user.id, scope="organization", org_uuid=None)
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_backfill_takes_the_latest_existing_timestamp(db_session, normal_user):
+def test_backfill_takes_the_latest_existing_timestamp(ddl_session, ddl_normal_user):
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         _downgrade_to_v449(conn, module)
         pid = conn.execute(
@@ -144,7 +142,7 @@ def test_backfill_takes_the_latest_existing_timestamp(db_session, normal_user):
                 " last_embedding_update) VALUES (:u, :uid, 'v450', '2020-01-01Z', '2021-01-01Z',"
                 " '2022-06-01Z') RETURNING id"
             ),
-            {"u": uuid_pkg.uuid4(), "uid": normal_user.id},
+            {"u": uuid_pkg.uuid4(), "uid": ddl_normal_user.id},
         ).scalar()
         conn.execute(text(module.UPGRADE_SQL))
         got = conn.execute(
@@ -155,28 +153,30 @@ def test_backfill_takes_the_latest_existing_timestamp(db_session, normal_user):
             {"i": pid},
         ).scalar()
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
     assert got == "2022-06-01"
 
 
-@pytest.mark.ddl_exclusive
-def test_downgrade_keeps_the_oldest_duplicate_and_restores_the_constraint(db_session, normal_user):
+def test_downgrade_keeps_the_oldest_duplicate_and_restores_the_constraint(
+    ddl_session, ddl_normal_user
+):
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
-        _insert(conn, normal_user.id, accepted="'2020-01-01Z'")
-        _insert(conn, normal_user.id, scope="organization", org_uuid=uuid_pkg.uuid4())
+        _insert(conn, ddl_normal_user.id, accepted="'2020-01-01Z'")
+        _insert(conn, ddl_normal_user.id, scope="organization", org_uuid=uuid_pkg.uuid4())
         _downgrade_to_v449(conn, module)
         conn.execute(text(module.DOWNGRADE_SQL))
         left = conn.execute(
-            text("SELECT count(*) FROM legal_acceptance WHERE user_id = :u"), {"u": normal_user.id}
+            text("SELECT count(*) FROM legal_acceptance WHERE user_id = :u"),
+            {"u": ddl_normal_user.id},
         ).scalar()
         assert left == 1
         assert inspect(conn).get_unique_constraints("legal_acceptance")
         conn.execute(text(module.UPGRADE_SQL))
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v450_or_later_on_current_schema(db_session):
@@ -186,16 +186,15 @@ def test_detection_arm_returns_v450_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_scope_check(db_session):
+def test_detection_stamps_lower_without_the_scope_check(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("ALTER TABLE legal_acceptance DROP CONSTRAINT ck_legal_acceptance_scope"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
     order = _chain_order()
     assert detected is not None and order.index(detected) < order.index(REVISION)

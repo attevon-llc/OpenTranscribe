@@ -7,7 +7,6 @@ import re
 import uuid as uuid_pkg
 from pathlib import Path
 
-import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 
@@ -86,18 +85,17 @@ def _insert(conn, user_id, sha):
     ).scalar()
 
 
-@pytest.mark.ddl_exclusive
-def test_upgrade_over_a_populated_v450_table(db_session, normal_user, admin_user):
+def test_upgrade_over_a_populated_v450_table(ddl_session, ddl_normal_user, ddl_admin_user):
     """3 rows, 2 users, one user with two acceptances: all kept, backfilled, then pseudonymised."""
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
         assert conn.execute(text(_FK_RULE_SQL)).scalars().all() == ["c"]
         ids = [
-            _insert(conn, normal_user.id, "a" * 64),
-            _insert(conn, normal_user.id, "b" * 64),
-            _insert(conn, admin_user.id, "a" * 64),
+            _insert(conn, ddl_normal_user.id, "a" * 64),
+            _insert(conn, ddl_normal_user.id, "b" * 64),
+            _insert(conn, ddl_admin_user.id, "a" * 64),
         ]
         conn.execute(text(module.UPGRADE_SQL))
         conn.execute(text(module.UPGRADE_SQL))  # idempotent
@@ -111,7 +109,7 @@ def test_upgrade_over_a_populated_v450_table(db_session, normal_user, admin_user
         ).all()
         assert len(rows) == 3 and all(r.ok for r in rows)
 
-        conn.execute(text('DELETE FROM "user" WHERE id = :u'), {"u": normal_user.id})
+        conn.execute(text('DELETE FROM "user" WHERE id = :u'), {"u": ddl_normal_user.id})
         kept = conn.execute(
             text(
                 "SELECT user_id, ip_address, user_agent, subject_erased_at, retain_until"
@@ -124,16 +122,15 @@ def test_upgrade_over_a_populated_v450_table(db_session, normal_user, admin_user
             assert r.user_id is None and r.ip_address is None and r.user_agent is None
             assert r.subject_erased_at is not None and r.retain_until > r.subject_erased_at
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
-@pytest.mark.ddl_exclusive
-def test_downgrade_deletes_pseudonymised_rows_and_restores_cascade(db_session, normal_user):
+def test_downgrade_deletes_pseudonymised_rows_and_restores_cascade(ddl_session, ddl_normal_user):
     module = _module()
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
-        _insert(conn, normal_user.id, "c" * 64)
-        conn.execute(text('DELETE FROM "user" WHERE id = :u'), {"u": normal_user.id})
+        _insert(conn, ddl_normal_user.id, "c" * 64)
+        conn.execute(text('DELETE FROM "user" WHERE id = :u'), {"u": ddl_normal_user.id})
         conn.execute(text(module.DOWNGRADE_SQL))
         conn.execute(text(module.DOWNGRADE_SQL))
         assert conn.execute(text(_FK_RULE_SQL)).scalars().all() == ["c"]
@@ -144,7 +141,7 @@ def test_downgrade_deletes_pseudonymised_rows_and_restores_cascade(db_session, n
             == 0
         )
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
 
 
 def test_detection_arm_returns_v451_or_later_on_current_schema(db_session):
@@ -154,16 +151,15 @@ def test_detection_arm_returns_v451_or_later_on_current_schema(db_session):
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)
 
 
-@pytest.mark.ddl_exclusive
-def test_detection_stamps_lower_without_the_guard_trigger(db_session):
+def test_detection_stamps_lower_without_the_guard_trigger(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit._migration_detection import _chain_order
 
-    conn = db_session.connection()
+    conn = ddl_session.connection()
     try:
         conn.execute(text("DROP TRIGGER trg_legal_acceptance_guard ON legal_acceptance"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
-        db_session.rollback()
+        ddl_session.rollback()
     order = _chain_order()
     assert detected is not None and order.index(detected) < order.index(REVISION)

@@ -412,3 +412,88 @@ def test_ddl_on_the_admin_connection_beside_a_private_database_is_detected() -> 
 def test_ddl_on_an_engine_for_a_database_nobody_created_is_detected() -> None:
     """MUST FIRE. ``database=name`` alone proves nothing without the fixture creating it."""
     assert _ddl_fixture_names(_NAMED_BUT_NOT_CREATED) == {"source"}
+
+
+# --- DDL in a per-module clone (``ddl_session`` / ``ddl_engine``) --------------------------------
+
+
+def _findings(source: str) -> discipline.Findings:
+    return discipline._classify(ast.parse(textwrap.dedent(source)), "planted.py")
+
+
+_CLONE_DDL = """
+    import pytest
+
+    @pytest.mark.ddl_exclusive
+    def test_detection_stamps_lower_without_the_column(ddl_session):
+        conn = ddl_session.connection()
+        conn.execute(text('ALTER TABLE "user" DROP COLUMN x'))
+"""
+
+
+def test_the_marker_on_clone_ddl_is_flagged() -> None:
+    """MUST FIRE. The clone is the test's own database; the marker drains everyone for nothing."""
+    found = _findings(_CLONE_DDL)
+    assert found.marked_in_clone == ["planted.py::test_detection_stamps_lower_without_the_column"]
+    assert found.over_marked == [] and found.unmarked == [] and found.unprotected == []
+
+
+def test_clone_ddl_without_the_marker_is_clean() -> None:
+    """MUST STAY CLEAN. A clone-only test is neither unmarked nor unprotected."""
+    assert _findings(_CLONE_DDL.replace("    @pytest.mark.ddl_exclusive\n", "")) == (
+        discipline.Findings([], [], [], [])
+    )
+
+
+def test_ddl_on_db_session_beside_a_clone_still_needs_the_marker() -> None:
+    """MUST FIRE. Holding a clone does not move the DDL sent on the shared connection."""
+    found = _findings("""
+        def test_mixed(ddl_session, db_session):
+            ddl_session.execute(text("SELECT 1"))
+            db_session.connection().execute(text("DROP TABLE scim_token CASCADE"))
+    """)
+    assert found.unmarked == ["planted.py::test_mixed"]
+
+
+def test_ddl_only_on_the_clone_beside_a_shared_read_is_clean() -> None:
+    """MUST STAY CLEAN. The isolation test's shape: DDL in the clone, a read in the shared DB."""
+    found = _findings("""
+        def test_isolated(ddl_session, ddl_engine, db_session):
+            clone = ddl_session.connection()
+            clone.execute(text("DROP TABLE scim_token CASCADE"))
+            with ddl_engine.begin() as other:
+                other.execute(text("CREATE INDEX ix ON t (n)"))
+            db_session.execute(text("SELECT to_regclass('scim_token')"))
+    """)
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_fixture_that_runs_ddl_in_the_clone_is_a_clone_fixture() -> None:
+    """MUST FIRE for the clone set and STAY CLEAN for the shared one (v456's ``bare``)."""
+    source = """
+        import pytest
+
+        @pytest.fixture
+        def bare(ddl_session):
+            ddl_session.connection().execute(text("DROP INDEX IF EXISTS ix"))
+
+        @pytest.mark.ddl_exclusive
+        def test_upgrade(ddl_session, bare):
+            assert bare
+    """
+    tree = ast.parse(textwrap.dedent(source))
+    assert discipline._clone_ddl_fixtures(tree, set(), frozenset()) == {"bare"}
+    assert discipline._ddl_fixtures(tree, set(), frozenset()) == set()
+    assert _findings(source).marked_in_clone == ["planted.py::test_upgrade"]
+
+
+def test_a_marker_with_no_ddl_anywhere_is_still_over_marked() -> None:
+    """MUST FIRE in the old category: a clone fixture with no DDL is just a read."""
+    found = _findings("""
+        import pytest
+
+        @pytest.mark.ddl_exclusive
+        def test_read(ddl_session):
+            ddl_session.execute(text("SELECT 1"))
+    """)
+    assert found.over_marked == ["planted.py::test_read"] and found.marked_in_clone == []

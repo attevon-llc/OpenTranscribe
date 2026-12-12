@@ -155,6 +155,12 @@ _EXCLUSIVE = "exclusive"
 _SHARED_SQL = "SELECT pg_advisory_xact_lock_shared(%s, %s)"
 
 _guard = threading.Lock()
+#: Engines on a database private to this process (a per-module clone, ``fixtures/db_template.py``).
+#: The hook leaves their connections alone: an advisory lock is local to its database (PostgreSQL
+#: 17, ``pg_locks``: "Advisory locks are local to each database"), so a hold taken there protects
+#: nothing in the shared database, and as this process's hold it would stop the shared database's
+#: connections from taking the one that does.
+_private_engines: weakref.WeakSet[Engine] = weakref.WeakSet()
 #: Connections of this process whose open transaction holds the lock, and in which mode.
 _holders: weakref.WeakKeyDictionary[Connection, str] = weakref.WeakKeyDictionary()
 #: Connections whose current transaction has already been dealt with; reset at ``begin``.
@@ -198,6 +204,8 @@ def _take_shared_before_first_statement(
         if conn in _decided:
             return
         _decided.add(conn)
+    if conn.engine in _private_engines:
+        return
     if conn.dialect.name != "postgresql":
         return
     dbapi_connection = conn.connection.dbapi_connection
@@ -291,6 +299,12 @@ def end_test() -> None:
     global _in_test
     _in_test = False
     release_test_hold()
+
+
+def register_private_engine(engine: Engine) -> None:
+    """Exempt ``engine`` from the hook: its database is private to this process (see above)."""
+    with _guard:
+        _private_engines.add(engine)
 
 
 def install_connection_lock_hook() -> None:

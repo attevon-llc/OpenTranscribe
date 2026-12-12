@@ -11,7 +11,6 @@ import importlib.util
 from pathlib import Path
 from typing import cast
 
-import pytest
 from sqlalchemy import Table
 from sqlalchemy import text
 
@@ -67,9 +66,8 @@ def test_every_check_the_model_declares_exists_in_the_database(db_session):
     assert {str(n) for n in declared if str(n).startswith("ck_")} <= present
 
 
-@pytest.mark.ddl_exclusive
-def test_the_upgrade_is_idempotent(db_session):
-    conn = db_session.connection()
+def test_the_upgrade_is_idempotent(ddl_session):
+    conn = ddl_session.connection()
     before = conn.execute(
         text("SELECT count(*) FROM pg_constraint WHERE conrelid = 'erasure_receipt'::regclass")
     ).scalar_one()

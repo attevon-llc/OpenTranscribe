@@ -27,6 +27,17 @@ class Table:
 
 
 @dataclass(slots=True)
+class Figure:
+    """A chart in both colour themes: SVG text of each, and the file stem they are written under."""
+
+    caption: str
+    alt: str
+    stem: str
+    light: str
+    dark: str
+
+
+@dataclass(slots=True)
 class Section:
     """One titled part of the report: tables with captions, paragraphs and bullet notes."""
 
@@ -34,6 +45,7 @@ class Section:
     paragraphs: list[str] = field(default_factory=list)
     tables: list[tuple[str, Table]] = field(default_factory=list)  # (caption, table)
     bullets: list[str] = field(default_factory=list)
+    figures: list[Figure] = field(default_factory=list)
 
 
 def pct(v: float | None) -> str:

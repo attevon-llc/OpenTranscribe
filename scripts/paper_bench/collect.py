@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -66,11 +66,13 @@ def dataset_of(path: Path) -> tuple[str, str, str, str]:
     return system, rest[: -len(dataset) - 1], dataset, kind
 
 
-def load_scores(docs_root: Path) -> dict[tuple[str, str, str], dict[str, tuple[float, float]]]:
-    """``{(kind, system, dataset): {recording|metric: (errors, n)}}`` from every score file."""
+def load_scores(
+    docs_root: Path, legs: Container[str] = STATS_LEGS
+) -> dict[tuple[str, str, str], dict[str, tuple[float, float]]]:
+    """``{(kind, system, dataset): {recording|metric: (errors, n)}}`` from the score files of ``legs``."""
     out: dict[tuple[str, str, str], dict[str, tuple[float, float]]] = defaultdict(dict)
     for path in sorted(docs_root.rglob('scores_*.json')):
-        if _leg_of(path, docs_root) not in STATS_LEGS:
+        if _leg_of(path, docs_root) not in legs:
             continue
         system, _, dataset, kind = dataset_of(path)
         doc = json.loads(path.read_text(encoding='utf-8'))
@@ -209,9 +211,9 @@ def _verdict(row: Mapping[str, Any]) -> str:
     return 'equivalent' if row['equivalent'] else 'not shown'
 
 
-def load_runs(docs_root: Path) -> list[RunDoc]:
-    """Every ``run-*.json`` under ``docs_root``, validated on read."""
-    paths = sorted(p for p in docs_root.rglob('run-*.json') if _leg_of(p, docs_root) in STATS_LEGS)
+def load_runs(docs_root: Path, legs: Container[str] = STATS_LEGS) -> list[RunDoc]:
+    """Every ``run-*.json`` of ``legs`` under ``docs_root``, validated on read."""
+    paths = sorted(p for p in docs_root.rglob('run-*.json') if _leg_of(p, docs_root) in legs)
     return [load_run(p) for p in paths]
 
 

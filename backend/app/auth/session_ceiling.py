@@ -10,13 +10,11 @@ the periodic sweep in ``services/session_cap_service.py``.
 
 import logging
 
-from sqlalchemy import select
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.auth import refresh_token_queries as rq
 from app.core.config import settings
 from app.core.db_overload import reraise_db_overload
-from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +64,7 @@ def lock_user_for_session_mint(db: Session, user_id: int) -> None:
     so both counted a free slot and both kept their session. Taken by the interactive
     sign-in's cap check and by ``create_refresh_token`` before its post-insert ceiling.
     """
-    db.execute(select(User.id).where(User.id == user_id).with_for_update())
+    rq.lock_user_row(db, user_id)
 
 
 def enforce_session_ceiling(
@@ -112,40 +110,9 @@ def enforce_session_ceiling(
         limit). A negative ``limit`` is clamped to zero before it reaches
         the rank filter, so it means "keep none".
     """
-    # One static query, always parameterized — never build SQL by interpolating a
-    # clause string (that pattern trips S608 even when, as here, the interpolated
-    # value only ever comes from a fixed pair of literals, and the fix that
-    # actually addresses the finding is not having a second query shape at all).
-    # ``LIMIT NULL`` is Postgres for "no limit", so passing ``batch_limit=None``
-    # straight through as a bind parameter covers the unbounded case with the
-    # exact same statement.
-    query = text(
-        """
-        UPDATE refresh_token
-           SET revoked_at = now()
-         WHERE revoked_at IS NULL
-           AND id IN (
-               SELECT id
-                 FROM (
-                       SELECT id,
-                              row_number() OVER (ORDER BY created_at DESC, id DESC) AS newest_rank
-                         FROM refresh_token
-                        WHERE user_id = :user_id
-                          AND revoked_at IS NULL
-                          AND expires_at > now()
-                      ) AS ranked
-                WHERE newest_rank > :limit
-                ORDER BY newest_rank
-                LIMIT :batch_limit
-           )
-        RETURNING jti
-        """
-    )
-
-    result = db.execute(
-        query, {"user_id": user_id, "limit": max(limit, 0), "batch_limit": batch_limit}
-    )
-    revoked_jtis = [row[0] for row in result.fetchall()]
+    # One static, parameterized statement (``refresh_token_queries.revoke_beyond_newest``):
+    # ``LIMIT NULL`` is Postgres for "no limit", so ``batch_limit=None`` needs no second shape.
+    revoked_jtis = rq.revoke_beyond_newest(db, user_id, max(limit, 0), batch_limit)
 
     if revoked_jtis:
         logger.info(

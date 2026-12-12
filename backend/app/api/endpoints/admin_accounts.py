@@ -30,6 +30,7 @@ from app.auth.lockout_admin import reset_lockout_state as lockout_reset_lockout_
 from app.auth.lockout_admin import unlock_account as lockout_unlock_account
 from app.auth.password_history import add_password_to_history
 from app.auth.password_history import check_password_against_history
+from app.auth.refresh_token_queries import list_active_sessions
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.roles import VALID_ROLES
 from app.auth.roles import role_implies_superuser
@@ -47,7 +48,6 @@ from app.services.account_security_service import audit_password_change
 from app.services.account_security_service import audit_role_change
 from app.services.account_security_service import enforce_password_policy
 from app.services.account_security_service import revoke_all_sessions
-from app.services.session_queries import list_active_sessions
 from app.services.user_lookup import get_user_by_lower_email
 from app.services.user_lookup import get_user_by_uuid
 from app.services.user_lookup import get_users_by_lower_emails

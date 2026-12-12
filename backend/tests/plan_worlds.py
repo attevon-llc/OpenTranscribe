@@ -45,8 +45,9 @@ Use it from a plan module::
   tags per file, from the file's own tenant.
 - **Chat.** ``CHAT_MESSAGES`` messages: ten per conversation, 200 conversations per heavy owner
   and two per light owner, each in the owner's main tenant.
-- **Sessions and MFA.** ``refresh_token`` rows the way sign-ins leave them: thousands per heavy
-  owner, almost all revoked or expired; ``user_mfa`` for every third account.
+- **Sessions and MFA.** ``refresh_token`` rows the way rotation leaves them: thousands per heavy
+  owner, a few live, half revoked but not yet expired, half expired and not yet swept;
+  ``user_mfa`` for every third account.
 
 The collection, membership and session counts are what plan modules extend: one that needs a new
 table filled adds a statement here (the key follows this file, so the template rebuilds once).
@@ -68,7 +69,7 @@ if __name__ == "tests.plan_worlds":
 BIG_FILES = 20_000
 SMALL_USERS = 50
 SMALL_FILES = 200
-DIRECTORY_USERS = 5_000
+DIRECTORY_USERS = 20_000
 SPEAKERS_PER_FILE = 10
 SEGMENTS_PER_FILE = 50
 SEGMENTED_FILES_PER_BIG = 1_000
@@ -454,8 +455,9 @@ def _sessions(conn: Connection, ids: dict[str, int], big: set[int]) -> None:
         "created_at, last_activity_at, absolute_expires_at, user_agent, ip_address) "
         "SELECT o.uid, encode(sha256(convert_to('plan-lib-' || o.uid || '-' || n, 'UTF8')), "
         "'hex'), gen_random_uuid()::text, "
-        "CASE WHEN n <= o.active THEN CAST(:future AS timestamptz) ELSE t.at + interval '7 days' "
-        "END, CASE WHEN n > o.active AND n % 2 = 0 THEN t.at + interval '1 hour' END, "
+        "CASE WHEN n <= o.active OR n % 2 = 0 THEN CAST(:future AS timestamptz) "
+        "ELSE t.at + interval '7 days' END, "
+        "CASE WHEN n > o.active AND n % 2 = 0 THEN t.at + interval '1 hour' END, "
         "t.at, t.at, CASE WHEN n <= o.active THEN CAST(:future AS timestamptz) "
         "ELSE t.at + interval '30 days' END, 'plan-world', '10.0.0.1' "
         "FROM unnest(CAST(:uids AS integer[]), CAST(:counts AS integer[]), "

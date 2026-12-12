@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from sqlalchemy import event
 
+from app.auth import refresh_token_queries as session_queries
 from app.models.auth_config import AuthConfig
 from app.models.group import GroupMapping
 from app.models.group import UserGroup
@@ -21,7 +22,6 @@ from app.services import group_mapping_queries
 from app.services import invitation_queries
 from app.services import mfa_queries
 from app.services import scim_queries
-from app.services import session_queries
 
 
 def _session_row(user_id: int, *, revoked: bool, expires_in: timedelta) -> RefreshToken:

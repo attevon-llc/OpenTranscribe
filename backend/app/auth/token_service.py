@@ -33,6 +33,7 @@ from joserfc import jwt
 from joserfc.jwk import OctKey
 from sqlalchemy.orm import Session
 
+from app.auth import refresh_token_queries as rq
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
@@ -48,8 +49,6 @@ from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
 from app.core.degradation import record_degradation
 from app.core.security import accepted_algorithms
-from app.models.refresh_token import RefreshToken
-from app.models.user import User
 from app.utils.websocket_notify import publish_session_revocation
 
 logger = logging.getLogger(__name__)
@@ -242,7 +241,7 @@ class TokenService(RefreshTokenOps):
             RevocationError: If the revocation could not be recorded.
         """
         try:
-            refresh_token = db.query(RefreshToken).filter(RefreshToken.jti == jti).first()
+            refresh_token = rq.get_by_jti(db, jti)
             owner_id = None
             if refresh_token:
                 owner_id = refresh_token.user_id
@@ -434,14 +433,7 @@ class TokenService(RefreshTokenOps):
         only once its own commit has succeeded: call
         :meth:`PendingBulkRevocation.record_audit` after the commit.
         """
-        tokens = (
-            db.query(RefreshToken)
-            .filter(
-                RefreshToken.user_id == user_id,
-                RefreshToken.revoked_at.is_(None),
-            )
-            .all()
-        )
+        tokens = rq.live_tokens(db, user_id)
 
         now = datetime.now(UTC)
         count = 0
@@ -479,8 +471,7 @@ class TokenService(RefreshTokenOps):
     @staticmethod
     def _user_uuid_for(db: Session, user_id: int) -> str | None:
         """Resolve a user's UUID, for callers that only have the integer id."""
-        row = db.query(User.uuid).filter(User.id == user_id).first()
-        return str(row[0]) if row else None
+        return rq.user_uuid(db, user_id)
 
     def is_token_revoked(
         self,
@@ -573,14 +564,10 @@ class TokenService(RefreshTokenOps):
         Returns:
             Number of tokens deleted
         """
-        deleted = (
-            db.query(RefreshToken)
-            .filter(RefreshToken.expires_at < datetime.now(UTC))
-            .delete(synchronize_session=False)
-        )
+        deleted = rq.delete_expired(db, datetime.now(UTC))
         db.commit()
         logger.info("Cleaned up %d expired refresh tokens", deleted)
-        return int(deleted)
+        return deleted
 
     def get_user_active_sessions(self, db: Session, user_id: int) -> list[dict]:
         """
@@ -595,17 +582,7 @@ class TokenService(RefreshTokenOps):
         Returns:
             List of session info dicts with created_at, user_agent, ip_address
         """
-        now = datetime.now(UTC)
-        tokens = (
-            db.query(RefreshToken)
-            .filter(
-                RefreshToken.user_id == user_id,
-                RefreshToken.revoked_at.is_(None),
-                RefreshToken.expires_at > now,
-            )
-            .order_by(RefreshToken.created_at.desc())
-            .all()
-        )
+        tokens = rq.list_active_sessions(db, user_id)
 
         return [
             {

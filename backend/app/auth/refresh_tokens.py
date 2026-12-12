@@ -26,11 +26,10 @@ from joserfc import jwt
 from joserfc.errors import ExpiredTokenError
 from joserfc.errors import JoseError
 from joserfc.jwk import OctKey
-from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from sqlalchemy.sql import func
 
+from app.auth import refresh_token_queries as rq
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
@@ -320,9 +319,7 @@ class RefreshTokenOps:
 
             # Find token in database
             token_hash = self._hash_token(token)
-            refresh_token = (
-                db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).first()
-            )
+            refresh_token = rq.get_by_token_hash(db, token_hash)
 
             if not refresh_token:
                 logger.warning("Token verification failed: token not found in database")
@@ -471,12 +468,7 @@ class RefreshTokenOps:
         old_expires = as_utc(old_token_record.expires_at)
         carried_ceiling = as_utc(old_token_record.absolute_expires_at)
         try:
-            claimed = db.execute(
-                update(RefreshToken)
-                .where(RefreshToken.jti == old_jti, RefreshToken.revoked_at.is_(None))
-                .values(revoked_at=func.now())
-                .returning(RefreshToken.id)
-            ).first()
+            claimed = rq.claim_unrevoked(db, old_jti)
         except SQLAlchemyError as exc:
             db.rollback()
             raise RevocationError("rotation could not be recorded") from exc
@@ -541,25 +533,13 @@ class RefreshTokenOps:
             return 0
         if payload.get("type") != "refresh":
             return 0
-        spent = (
-            db.query(RefreshToken)
-            .filter(RefreshToken.token_hash == self._hash_token(token))
-            .first()
-        )
+        spent = rq.get_by_token_hash(db, self._hash_token(token))
         if spent is None or spent.revoked_at is None:
             return 0
         user_id = int(spent.user_id)
         spent_jti = str(spent.jti)
-        conditions = [RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)]
-        if spent.absolute_expires_at is not None:
-            conditions.append(RefreshToken.absolute_expires_at == spent.absolute_expires_at)
         try:
-            revoked = db.execute(
-                update(RefreshToken)
-                .where(*conditions)
-                .values(revoked_at=func.now())
-                .returning(RefreshToken.jti, RefreshToken.expires_at)
-            ).all()
+            revoked = rq.revoke_live_family(db, user_id, spent.absolute_expires_at)
             db.commit()
         except SQLAlchemyError as exc:
             db.rollback()

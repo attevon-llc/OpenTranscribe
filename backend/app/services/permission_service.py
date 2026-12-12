@@ -6,63 +6,27 @@ and resolves access via direct ownership, direct user shares, and group shares.
 """
 
 import logging
-from typing import Any
 
 from sqlalchemy import ColumnElement
 from sqlalchemy import Subquery
-from sqlalchemy import and_
-from sqlalchemy import case
-from sqlalchemy import exists
-from sqlalchemy import func
-from sqlalchemy import or_
-from sqlalchemy import select
-from sqlalchemy import union_all
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AccessDeniedError
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.core.tenancy import _Unscoped
-from app.models.collection import Collection
-from app.models.collection import CollectionMember
-from app.models.erasure import ErasureLedgerEntry
-from app.models.group import UserGroupMember
-from app.models.media import MediaFile
-from app.models.sharing import CollectionShare
-from app.models.speaker import Speaker
-from app.models.speaker import SpeakerProfile
-from app.services.erasure_ledger_service import owners_pending_removal
+from app.services import permission_queries as q
+
+# The tenant predicate and the tenant file-id statement are SQL, so they live in
+# ``permission_queries``; most callers know them as this module's names.
+from app.services.permission_queries import file_ids_in_scope as file_ids_in_scope
+from app.services.permission_queries import org_scope_pred as org_scope_pred
 
 logger = logging.getLogger(__name__)
 
 # Permission hierarchy (higher number = more access)
 PERMISSION_LEVELS = {"viewer": 1, "editor": 2, "owner": 3}
 PERMISSION_NAMES = {1: "viewer", 2: "editor", 3: "owner"}
-
-
-#: Membership role that makes a user an owner of every collection of their org.
-ORG_ADMIN_ROLE = "org:admin"
-
-
-def org_scope_pred(column: Any, organization_id: OrgScope) -> Any:
-    """NULL-safe tenant equality on ``column`` (``None`` for ``UNSCOPED`` = no gate).
-
-    An int keeps rows of that org, ``None`` keeps org-less (personal) rows — the
-    same default-deny rule as ``tenant_scope.context_scope_criterion``. A plain ``column == None``
-    would compile to ``= NULL`` and match nothing, hence the explicit ``IS NULL``.
-    """
-    if isinstance(organization_id, _Unscoped):
-        return None
-    if organization_id is None:
-        return column.is_(None)
-    return column == organization_id
-
-
-def file_ids_in_scope(organization_id: OrgScope) -> Any:
-    """``SELECT media_file.id`` for the files of one tenant (all files if UNSCOPED)."""
-    stmt = select(MediaFile.id)
-    pred = org_scope_pred(MediaFile.organization_id, organization_id)
-    return stmt.where(pred) if pred is not None else stmt
 
 
 class PermissionService:
@@ -76,9 +40,7 @@ class PermissionService:
         are shared by the org; in the personal workspace it is the caller's own
         personal collections. Explicitly shared collections are not included.
         """
-        if organization_id is not None:
-            return Collection.organization_id == organization_id
-        return and_(Collection.user_id == user_id, Collection.organization_id.is_(None))
+        return q.collection_tenant_pred(user_id, organization_id)
 
     @staticmethod
     def get_collection_permission(
@@ -101,14 +63,11 @@ class PermissionService:
         personal/org-less, ``UNSCOPED`` = no gate / legacy): a collection outside
         the active scope resolves to None even via the sharing path.
         """
-        collection = db.query(Collection).filter(Collection.id == collection_id).first()
-        if not collection:
+        tenant = q.collection_tenant(db, collection_id)
+        if tenant is None:
             return None
         # Tenant gate: out-of-scope collections are invisible to the sharing resolver.
-        if (
-            not isinstance(organization_id, _Unscoped)
-            and collection.organization_id != organization_id
-        ):
+        if not isinstance(organization_id, _Unscoped) and tenant[0] != organization_id:
             return None
         from app.services.collection_visibility import collection_permission
 
@@ -140,12 +99,8 @@ class PermissionService:
         pass UNSCOPED, so behavior is unchanged.
         """
         # Check direct ownership first (project user_id + organization_id, not full ORM object)
-        owner_row = (
-            db.query(MediaFile.user_id, MediaFile.organization_id)
-            .filter(MediaFile.id == file_id)
-            .first()
-        )
-        if not owner_row:
+        owner_row = q.file_owner_and_org(db, file_id)
+        if owner_row is None:
             return None
         # Tenant gate: out-of-scope files are invisible to the sharing resolver too.
         if not isinstance(organization_id, _Unscoped) and owner_row[1] != organization_id:
@@ -154,47 +109,14 @@ class PermissionService:
             return "owner"
 
         # Check if file is in any collection shared with user
-        user_group_ids = (
-            select(UserGroupMember.group_id)
-            .where(UserGroupMember.user_id == user_id)
-            .scalar_subquery()
-        )
-
-        max_perm = (
-            db.query(
-                func.max(
-                    case(
-                        (CollectionShare.permission == "editor", 2),
-                        (CollectionShare.permission == "viewer", 1),
-                        else_=0,
-                    )
-                )
-            )
-            .join(
-                CollectionMember,
-                CollectionMember.collection_id == CollectionShare.collection_id,
-            )
-            .filter(
-                CollectionMember.media_file_id == file_id,
-                or_(
-                    CollectionShare.target_user_id == user_id,
-                    CollectionShare.target_group_id.in_(user_group_ids),
-                ),
-            )
-            .scalar()
-        )
-
-        if max_perm and max_perm > 0:
-            if db.execute(
-                owners_pending_removal().where(ErasureLedgerEntry.subject_user_id == owner_row[0])
-            ).first():
+        max_perm = q.best_share_rank_on_file(db, file_id, user_id)
+        if max_perm > 0:
+            if q.owner_pending_removal(db, owner_row[0]):
                 return None
             return PERMISSION_NAMES[max_perm]
 
         # A member of an organization collection they may see reads the files in it.
-        from app.services.collection_visibility import file_readable_via_org_collection
-
-        if file_readable_via_org_collection(db, file_id, user_id):
+        if q.file_readable_via_org_collection(db, file_id, user_id):
             return "viewer"
         return None
 
@@ -243,57 +165,7 @@ class PermissionService:
         (legacy caller). Community-edition invariance: callers pass UNSCOPED and
         files are org-less, so behavior is unchanged.
         """
-        user_group_ids = (
-            select(UserGroupMember.group_id)
-            .where(UserGroupMember.user_id == user_id)
-            .scalar_subquery()
-        )
-
-        org_pred = None
-        if not isinstance(organization_id, _Unscoped):
-            if organization_id is not None:
-                org_pred = MediaFile.organization_id == organization_id
-            else:
-                org_pred = MediaFile.organization_id.is_(None)
-
-        # Files owned by user (within tenant scope)
-        owned_where = [MediaFile.user_id == user_id]
-        if org_pred is not None:
-            owned_where.append(org_pred)
-        owned = select(MediaFile.id).where(*owned_where)
-
-        # Files in shared collections (still gated to the active tenant scope).
-        # The MediaFile join is only needed when an org predicate is active.
-        share_where: list[Any] = [
-            or_(
-                CollectionShare.target_user_id == user_id,
-                CollectionShare.target_group_id.in_(user_group_ids),
-            )
-        ]
-        # The MediaFile join gates the tenant and hides a removed member's files: while their
-        # erase is pending (#1104) collection shares must not keep them reachable by others.
-        shared_stmt = select(CollectionMember.media_file_id).join(
-            MediaFile, MediaFile.id == CollectionMember.media_file_id
-        )
-        share_where.append(
-            ~exists(
-                owners_pending_removal().where(
-                    ErasureLedgerEntry.subject_user_id == MediaFile.user_id
-                )
-            )
-        )
-        if org_pred is not None:
-            share_where.append(org_pred)
-
-        shared = shared_stmt.join(
-            CollectionShare,
-            CollectionShare.collection_id == CollectionMember.collection_id,
-        ).where(*share_where)
-
-        from app.services.collection_visibility import org_collection_file_ids_stmt
-
-        via_org_collection = org_collection_file_ids_stmt(user_id, organization_id)
-        return union_all(owned, shared, via_org_collection).subquery()
+        return q.accessible_file_ids_subquery(user_id, organization_id)
 
     @staticmethod
     def get_accessible_collection_ids(db: Session, user_id: int) -> list[tuple[int, str]]:
@@ -317,35 +189,16 @@ class PermissionService:
         - Users with direct share on collections containing this file
         - Users in groups with share on collections containing this file
         """
-        media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
-        if not media_file:
+        owner = q.file_owner_and_org(db, file_id)
+        if owner is None:
             return []
 
-        user_ids = {media_file.user_id}
-
-        # Get all collection shares for collections containing this file
-        shares = (
-            db.query(CollectionShare)
-            .join(
-                CollectionMember,
-                CollectionMember.collection_id == CollectionShare.collection_id,
-            )
-            .filter(CollectionMember.media_file_id == file_id)
-            .all()
-        )
-
-        for share in shares:
-            if share.target_type == "user" and share.target_user_id:
-                user_ids.add(share.target_user_id)
-            elif share.target_type == "group" and share.target_group_id:
-                # Get all members of this group
-                members = (
-                    db.query(UserGroupMember.user_id)
-                    .filter(UserGroupMember.group_id == share.target_group_id)
-                    .all()
-                )
-                for (uid,) in members:
-                    user_ids.add(uid)
+        user_ids = {owner[0]}
+        for target_type, target_user_id, target_group_id in q.file_share_targets(db, file_id):
+            if target_type == "user" and target_user_id:
+                user_ids.add(target_user_id)
+            elif target_type == "group" and target_group_id:
+                user_ids |= q.group_member_user_ids(db, [target_group_id])
 
         return list(user_ids)
 
@@ -368,59 +221,8 @@ class PermissionService:
         an ownership/ACL check that deliberately spans scopes, and must be spelled
         out by the caller.
         """
-        user_group_ids = (
-            select(UserGroupMember.group_id)
-            .where(UserGroupMember.user_id == user_id)
-            .scalar_subquery()
-        )
-
-        org_pred = org_scope_pred(SpeakerProfile.organization_id, organization_id)
-
-        # Own profiles
-        owned_query = db.query(SpeakerProfile.id).filter(SpeakerProfile.user_id == user_id)
-        if org_pred is not None:
-            owned_query = owned_query.filter(org_pred)
-        owned = owned_query.all()
-
-        # Shared profiles via collection chain
-        shared = PermissionService._shared_profile_ids(db, user_group_ids, user_id, org_pred)
-
-        return {row[0] for row in owned} | shared
-
-    @staticmethod
-    def _shared_profile_ids(
-        db: Session, user_group_ids: Any, user_id: int, org_pred: Any
-    ) -> set[int]:
-        """Ids of profiles with a speaker in a file of a collection shared with the caller.
-
-        A semi-join (``profile.id IN (SELECT speaker.profile_id ...)``) over the speaker /
-        collection chain: the old four-table join materialised one row per (speaker, member,
-        share) and deduplicated with DISTINCT afterwards (issue #1337, 90 ms mean). The
-        ``media_file`` hop added nothing: ``collection_member.media_file_id`` is that file.
-        """
-
-        # OR-to-UNION: ``target_user_id = X OR target_group_id IN (...)`` cannot use the
-        # share indexes (PostgreSQL docs, "Combining Multiple Indexes"), so the planner
-        # misestimated and hashed every profile. Each branch below is one indexed predicate.
-        def _branch(share_pred: Any) -> Any:
-            return (
-                select(Speaker.profile_id)
-                .join(CollectionMember, CollectionMember.media_file_id == Speaker.media_file_id)
-                .join(
-                    CollectionShare,
-                    CollectionShare.collection_id == CollectionMember.collection_id,
-                )
-                .where(share_pred)
-            )
-
-        reachable = union_all(
-            _branch(CollectionShare.target_user_id == user_id),
-            _branch(CollectionShare.target_group_id.in_(user_group_ids)),
-        )
-        query = db.query(SpeakerProfile.id).filter(SpeakerProfile.id.in_(reachable))
-        if org_pred is not None:
-            query = query.filter(org_pred)
-        return {row[0] for row in query.all()}
+        owned = q.owned_profile_ids(db, user_id, organization_id)
+        return owned | q.shared_profile_ids(db, user_id, organization_id)
 
     @staticmethod
     def get_matchable_profile_ids(
@@ -470,9 +272,8 @@ class PermissionService:
         matching variant by definition, so shared profiles the owner's privacy policy
         withholds are already removed.
         """
-        file_org = db.query(MediaFile.organization_id).filter(MediaFile.id == file_id).scalar()
         return PermissionService.get_matchable_profile_ids(
-            db, user_id, organization_id=int(file_org) if file_org is not None else None
+            db, user_id, organization_id=q.file_organization_id(db, file_id)
         )
 
     @staticmethod
@@ -486,19 +287,8 @@ class PermissionService:
         :meth:`get_accessible_profile_ids` (int = that org, ``None`` = org-less
         profiles only, ``UNSCOPED`` = no gate).
         """
-        user_group_ids = (
-            select(UserGroupMember.group_id)
-            .where(UserGroupMember.user_id == user_id)
-            .scalar_subquery()
-        )
-        org_pred = org_scope_pred(SpeakerProfile.organization_id, organization_id)
-
-        owned_query = db.query(SpeakerProfile.id).filter(SpeakerProfile.user_id == user_id)
-        if org_pred is not None:
-            owned_query = owned_query.filter(org_pred)
-        owned_ids = {row[0] for row in owned_query.all()}
-
-        shared_ids = PermissionService._shared_profile_ids(db, user_group_ids, user_id, org_pred)
+        owned_ids = q.owned_profile_ids(db, user_id, organization_id)
+        shared_ids = q.shared_profile_ids(db, user_id, organization_id)
 
         result = [(pid, True) for pid in owned_ids]
         result.extend((pid, False) for pid in shared_ids - owned_ids)

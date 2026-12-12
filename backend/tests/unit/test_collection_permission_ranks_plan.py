@@ -19,6 +19,7 @@ from app.models.organization import OrganizationMembership
 from app.models.sharing import CollectionShare
 from app.models.user import User
 from app.services import collection_visibility as cv
+from app.services import permission_queries as pq
 
 pytestmark = pytest.mark.unit
 
@@ -86,7 +87,7 @@ def test_org_collection_reads_start_from_the_callers_memberships(db_session):
     db.add_all([mine, theirs])
     db.flush()
 
-    sql = str(cv.org_collection_file_ids_stmt(me.id, UNSCOPED).compile())
+    sql = str(pq.org_collection_file_ids_stmt(me.id, UNSCOPED).compile())
     assert "collection.organization_id IN (SELECT organization_membership.organization_id" in sql
     assert cv.org_readable_collection_ids(db, me.id, org.id) == [mine.id]
     assert cv.org_readable_collection_ids(db, me.id, foreign.id) == []

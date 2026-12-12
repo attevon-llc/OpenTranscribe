@@ -74,7 +74,7 @@ tasks should stay thin and call in here.
   `usable_collections` (what a file may be put into: editor on a collection of the tenant, one
   statement, used by uploads, URL/YouTube/watch imports and auto-label), `collections_on_files`
   (batched, constant queries per page; the file page and the search card), `resolve_collection_filter`
-  (a hidden collection filters to nothing, never 403/404), and `org_collection_file_ids_stmt`:
+  (a hidden collection filters to nothing, never 403/404), and `permission_queries.org_collection_file_ids_stmt` (every statement of the rule lives in `permission_queries.py`):
   **membership of an organization collection you may see is a file-READ route** (decision D-3), which
   `get_file_permission` (answers `viewer`) and `get_accessible_file_ids_subquery` (gallery, tags,
   chat scope) both include. The index side of the same route is

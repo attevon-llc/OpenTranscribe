@@ -16,7 +16,7 @@
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ListRowSkeleton from '$components/ui/ListRowSkeleton.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import SearchPagination from '$components/search/SearchPagination.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
   import TrashTable from '$components/trash/TrashTable.svelte';
   import { createConfirmDialog } from '$lib/confirmDialog';
   import {
@@ -30,11 +30,20 @@
   } from '$lib/api/trash';
   import { showsOtherOwners } from '$lib/trash/rowState';
   import { trashRefusalMessage } from '$lib/trash/refusal';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
 
   let data: TrashPage | null = null;
   let loading = true;
   let loadFailed = false;
-  let page = 1;
+  let pages: CursorPages = firstPage();
   let busy: string[] = [];
   let emptying = false;
   let now = Date.now();
@@ -43,16 +52,15 @@
   const { isOpen, title, message, confirmText } = confirmDialog;
 
   $: items = data?.items ?? [];
-  $: totalPages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   $: anyPurgeable = items.some((f) => f.can_purge);
   $: showOwner = showsOtherOwners(items, $user?.uuid ?? null);
 
   async function load() {
     try {
-      const next = await listTrash(page, TRASH_PAGE_SIZE);
+      const next = await listTrash(currentCursor(pages), TRASH_PAGE_SIZE);
       // A page emptied by the last restore or purge: step back rather than show nothing.
-      if (next.items.length === 0 && page > 1 && next.total > 0) {
-        page -= 1;
+      if (next.items.length === 0 && hasPrevious(pages)) {
+        pages = previousPage(pages);
         return load();
       }
       data = next;
@@ -129,10 +137,14 @@
     }
   }
 
-  function changePage(event: CustomEvent<number>) {
-    page = event.detail;
+  function goTo(next: CursorPages) {
+    pages = next;
     loading = true;
     void load();
+  }
+
+  function goNext() {
+    if (data?.next_cursor) goTo(nextPage(pages, data.next_cursor));
   }
 
   const reload = () => void load();
@@ -201,9 +213,14 @@
     {#if !anyPurgeable}
       <p class="note" data-testid="trash-auto-purge-note">{$t('trash.autoPurgeNote')}</p>
     {/if}
-    {#if totalPages > 1}
-      <SearchPagination {page} {totalPages} on:pageChange={changePage} />
-    {/if}
+    <CursorPager
+      page={pageNumber(pages)}
+      hasPrevious={hasPrevious(pages)}
+      hasNext={Boolean(data?.next_cursor)}
+      {loading}
+      onprevious={() => goTo(previousPage(pages))}
+      onnext={goNext}
+    />
   {/if}
 </div>
 

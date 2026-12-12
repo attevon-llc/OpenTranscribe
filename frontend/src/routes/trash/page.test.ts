@@ -46,7 +46,7 @@ function row(overrides: Partial<TrashedFile> = {}): TrashedFile {
 
 function pageOf(items: TrashedFile[], extra: Partial<TrashPage> = {}): { data: TrashPage } {
   return {
-    data: { items, total: items.length, page: 1, page_size: 50, retention_days: 30, ...extra },
+    data: { items, limit: 50, next_cursor: null, retention_days: 30, ...extra },
   };
 }
 
@@ -66,7 +66,7 @@ describe('/trash page states', () => {
     expect(screen.getByTestId('trash-intro').textContent).toContain('for 14 days');
     expect(screen.queryByTestId('trash-empty')).toBeNull();
     expect(axiosMock.get).toHaveBeenCalledWith('/files/trash', {
-      params: { page: 1, page_size: 50 },
+      params: { cursor: undefined, limit: 50 },
     });
   });
 
@@ -207,5 +207,33 @@ describe('/trash page actions', () => {
     window.dispatchEvent(new CustomEvent('file-trashed', { detail: { file_id: 'x' } }));
     window.dispatchEvent(new CustomEvent('file-restored', { detail: { file_id: 'x' } }));
     await waitFor(() => expect(axiosMock.get.mock.calls.length).toBe(before + 2));
+  });
+});
+
+describe('/trash page paging (keyset)', () => {
+  it('Next loads with the next_cursor, Previous goes back to page 1 with no cursor', async () => {
+    axiosMock.get
+      .mockResolvedValueOnce(pageOf([row({ uuid: 'a' })], { next_cursor: 'c2' }))
+      .mockResolvedValueOnce(pageOf([row({ uuid: 'b' })]))
+      .mockResolvedValueOnce(pageOf([row({ uuid: 'a' })], { next_cursor: 'c2' }));
+    render(Page);
+    await fireEvent.click(await screen.findByTestId('cursor-pager-next'));
+    await waitFor(() => expect(axiosMock.get).toHaveBeenCalledTimes(2));
+    expect(axiosMock.get.mock.calls[1]?.[1]).toEqual({ params: { cursor: 'c2', limit: 50 } });
+    await fireEvent.click(await screen.findByTestId('cursor-pager-previous'));
+    await waitFor(() => expect(axiosMock.get).toHaveBeenCalledTimes(3));
+    expect(axiosMock.get.mock.calls[2]?.[1]).toEqual({ params: { cursor: undefined, limit: 50 } });
+  });
+
+  it('a later page emptied by a restore steps back instead of showing nothing', async () => {
+    axiosMock.get
+      .mockResolvedValueOnce(pageOf([row({ uuid: 'a' })], { next_cursor: 'c2' }))
+      .mockResolvedValueOnce(pageOf([]))
+      .mockResolvedValueOnce(pageOf([row({ uuid: 'a' })]));
+    render(Page);
+    await fireEvent.click(await screen.findByTestId('cursor-pager-next'));
+    await waitFor(() => expect(axiosMock.get).toHaveBeenCalledTimes(3));
+    expect(axiosMock.get.mock.calls[2]?.[1]).toEqual({ params: { cursor: undefined, limit: 50 } });
+    await waitFor(() => expect(rows()).toHaveLength(1));
   });
 });

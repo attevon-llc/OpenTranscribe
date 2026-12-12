@@ -361,7 +361,6 @@ backend/app/services/transcript_import/writer.py (core_builder)	4	pre-existing S
 backend/app/services/transcript_import/writer.py (execute)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcription_fairness.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/transcription_retry.py (orm_query)	12	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/trash_access.py (offset)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/trash_access.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/trash_purge.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/trash_service.py (core_builder)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

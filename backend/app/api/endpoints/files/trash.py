@@ -38,6 +38,7 @@ from app.services.hold_guard import hold_state
 from app.services.hold_guard import hold_states
 from app.services.hold_guard import refusal_detail
 from app.services.request_context import RequestContext
+from app.services.trash_queries import trash_page
 
 router = APIRouter()
 
@@ -65,21 +66,20 @@ def _row(file: MediaFile, users: dict[int, User], held: bool, ctx: RequestContex
 
 @router.get("/trash", response_model=TrashPage)
 def list_trash(
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     _active: User = Depends(get_current_active_user),
 ) -> TrashPage:
     """The caller's trash in the active tenant, newest deletion first."""
-    files, total = trash_access.trash_page(db, ctx, page=page, page_size=page_size)
+    files, next_cursor = trash_page(trash_access.trash_query(db, ctx), cursor=cursor, limit=limit)
     users = trash_access.people_of(db, files)
     held = hold_states(db, [int(f.id) for f in files])
     return TrashPage(
         items=[_row(f, users, int(f.id) in held, ctx) for f in files],
-        total=total,
-        page=page,
-        page_size=page_size,
+        limit=limit,
+        next_cursor=next_cursor,
         retention_days=trash_service.trash_retention_days(db),
     )
 

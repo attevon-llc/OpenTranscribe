@@ -50,6 +50,7 @@ from app.core.exceptions import StorageError
 from app.core.logging_config import configure_logging
 from app.core.startup_validation import _validate_production_secrets
 from app.core.version import APP_VERSION
+from app.db.keyset import InvalidCursorError
 from app.middleware.audit import AuditMiddleware
 from app.middleware.csrf import CSRFMiddleware
 from app.middleware.demo_readonly import DemoReadOnlyMiddleware
@@ -447,6 +448,16 @@ async def handle_secret_decryption_error(
 
 # A HoldRefusedError no route translated (legal-hold freeze backstop): 409 FILE_UNDER_LEGAL_HOLD.
 app.add_exception_handler(HoldRefusedError, hold_refused_handler)
+
+
+# A keyset cursor this server did not mint, or minted for another sort (app/db/keyset.py): the
+# client sent a bad parameter, so 422 with a stable code, never a 500. The body matches the
+# routes that map it themselves (privacy_consent._cursor).
+@app.exception_handler(InvalidCursorError)
+async def handle_invalid_cursor(request: Request, exc: InvalidCursorError) -> JSONResponse:
+    """Answer a foreign or malformed keyset cursor with 422 ``invalid_cursor``."""
+    return JSONResponse(status_code=422, content={"detail": {"code": "invalid_cursor"}})
+
 
 # FastAPI's default 422, with any echoed credential removed from the body (api/validation_errors).
 app.add_exception_handler(RequestValidationError, validation_error_handler)

@@ -133,20 +133,6 @@ def trash_query(db: Session, ctx: RequestContext) -> Query[MediaFile]:
     return query
 
 
-def trash_page(
-    db: Session, ctx: RequestContext, *, page: int, page_size: int
-) -> tuple[list[MediaFile], int]:
-    """One page of :func:`trash_query`, newest deletion first, and the total."""
-    query = trash_query(db, ctx)
-    files = (
-        query.order_by(MediaFile.deleted_at.desc(), MediaFile.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
-    return files, query.count()
-
-
 def people_of(db: Session, files: list[MediaFile]) -> dict[int, User]:
     """The owners and deleters of ``files``, by id, in one query (for the list's names)."""
     ids = {int(f.user_id) for f in files} | {
@@ -203,6 +189,5 @@ __all__ = [
     "require_purgeable_by",
     "require_restorable_by",
     "row_flags",
-    "trash_page",
     "trash_query",
 ]

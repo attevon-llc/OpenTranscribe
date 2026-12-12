@@ -28,12 +28,14 @@ class TrashedFile(BaseModel):
 
 
 class TrashPage(BaseModel):
-    """A page of the caller's trash, newest deletion first."""
+    """A keyset page of the caller's trash, newest deletion first.
+
+    Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: this was the last).
+    """
 
     items: list[TrashedFile]
-    total: int
-    page: int
-    page_size: int
+    limit: int
+    next_cursor: str | None
     #: The current trash window, for "purged in N days" copy on files trashed from now on.
     retention_days: int
 

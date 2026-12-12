@@ -30,9 +30,9 @@ export interface TrashedFile {
 
 export interface TrashPage {
   items: TrashedFile[];
-  total: number;
-  page: number;
-  page_size: number;
+  limit: number;
+  /** Cursor of the page after this one; `null` on the last page. */
+  next_cursor: string | null;
   /** The current trash window in days, for files moved to the trash from now on. */
   retention_days: number;
 }
@@ -44,16 +44,20 @@ export interface TrashPurgeQueued {
 /** One file's outcome in a bulk action; a refusal is that file's result, never the batch's. */
 export const TRASH_PAGE_SIZE = 50;
 
-export async function listTrash(page = 1, pageSize = TRASH_PAGE_SIZE): Promise<TrashPage> {
+/** One keyset page of the trash: `cursor` is the previous page's `next_cursor`, `null` for page 1. */
+export async function listTrash(
+  cursor: string | null = null,
+  limit = TRASH_PAGE_SIZE
+): Promise<TrashPage> {
   const res = await axiosInstance.get<TrashPage>('/files/trash', {
-    params: { page, page_size: pageSize },
+    params: { cursor: cursor ?? undefined, limit },
   });
   return res.data;
 }
 
 /** The trash window in days, for "recoverable for N days" copy before a delete. */
 export async function getTrashRetentionDays(): Promise<number> {
-  return (await listTrash(1, 1)).retention_days;
+  return (await listTrash(null, 1)).retention_days;
 }
 
 export async function restoreFile(fileUuid: string): Promise<void> {

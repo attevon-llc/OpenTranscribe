@@ -58,9 +58,7 @@ class SeededUser(FastHttpUser):
         self._call('session', label='anonymous probe')
         self._login()
         self._call('system.capabilities')
-        self._remember_files(
-            self._call('files.list', params={'page': 1, 'page_size': 20, **self.file_filter})
-        )
+        self._remember_files(self._call('files.list', params={'limit': 20, **self.file_filter}))
 
     def _login(self) -> None:
         self.client.cookiejar.clear()
@@ -141,7 +139,7 @@ class SeededUser(FastHttpUser):
         members = {'media_file_ids': random.sample(self.file_uuids, 2)}
         # 409 is the app's correct answer for a file under a legal hold (content hold).
         self._call('collections.add_media', fill=fill, json=members, expect=(200, 409))
-        self._call('collections.media', fill=fill, params={'page': 1, 'page_size': 20})
+        self._call('collections.media', fill=fill, params={'limit': 20})
         self._call('collections.remove_media', fill=fill, json=members)
         self._call('collections.delete', fill=fill, expect=(200, 204))
 

@@ -18,7 +18,7 @@ from personas_base import SeededUser, _items
 SORT_FIELDS = ('upload_time', 'duration', 'file_size', 'completed_at', 'filename')
 EXPORT_FORMATS = ('txt', 'json', 'csv', 'srt', 'vtt', 'md')
 SUBTITLE_FORMATS = ('srt', 'webvtt')
-GALLERY = {'page': 1, 'page_size': 20}
+GALLERY = {'limit': 20}
 
 
 class Viewer(SeededUser):
@@ -31,7 +31,9 @@ class Viewer(SeededUser):
         super().on_start()
         self.tag_names = [row['name'] for row in _items(self._call('tags.list')) if row.get('name')]
         self.collection_uuids = [
-            row['uuid'] for row in _items(self._call('collections.list')) if row.get('uuid')
+            row['uuid']
+            for row in _items(self._call('collections.list'), 'items')
+            if row.get('uuid')
         ]
         self.speaker_names = [
             row.get('display_name') or row.get('name')
@@ -54,8 +56,11 @@ class Viewer(SeededUser):
 
     @task(4)
     def gallery_next_page(self) -> None:
-        params = {**GALLERY, 'page': random.randint(2, 5)}
-        self._call('files.list', params=params, label='page 2-5')
+        # Keyset paging: the next page is the one after the first page's last row.
+        first = self._call('files.list', params=GALLERY)
+        cursor = first.json().get('next_cursor') if first.status_code == 200 else None
+        if cursor:
+            self._call('files.list', params={**GALLERY, 'cursor': cursor}, label='next page')
 
     @task(8)
     def gallery_filtered(self) -> None:
@@ -94,7 +99,7 @@ class Viewer(SeededUser):
 
     @task(1)
     def trash_page(self) -> None:
-        self._call('files.trash', params={'page': 1, 'page_size': 50})
+        self._call('files.trash', params={'limit': 50})
 
     # --- a file's page --------------------------------------------------------------------
 
@@ -148,7 +153,7 @@ class Viewer(SeededUser):
     def speakers_page(self) -> None:
         self._call('speakers.list', params={'for_filter': 'true', 'q': ''}, label='for_filter')
         # The unfiltered, paged listing (the speakers management page); M2 #14 never drove it.
-        self._call('speakers.list', params={'skip': 0, 'limit': 100}, label='paged unfiltered')
+        self._call('speakers.list', params={'limit': 100}, label='paged unfiltered')
         self._call('profiles.list')
         self._call('clusters.list')
         self._call('clusters.stats')
@@ -158,7 +163,7 @@ class Viewer(SeededUser):
 
     @task(2)
     def tasks_page(self) -> None:
-        self._call('tasks.list', params={'page': 1, 'page_size': 25})
+        self._call('tasks.list', params={'limit': 25})
         self._call('tasks.active')
         self._call('my_files.status')
 

@@ -112,6 +112,25 @@ All scores are pooled ratios of sums over recordings, both sides cropped to the 
 region (`scripts/parity/region.py`). Statistics (`paper_benchmark.py stats`): bootstrap over
 recordings, BCa, 10,000 resamples, seed 20261206; TOST for H2; Holm.
 
+### Reading a benchmark run
+
+`scripts/run_report.py` turns one or more run directories (what `scripts/stack-app-runs.py upload`
+writes) into `report.md`, `report.html` and `report.json`: accuracy beside speed, per recording and
+pooled, with the change between runs, the method notes and a line for everything not measured
+(`n/m`). It is a view: it computes no metric. The accuracy numbers are the `scores_*.json` files of
+the table above, read back (`paper_bench.collect.dataset_of` names them, `paper_bench.stats.pooled_ratio`
+pools them), so the report and `numbers.tex` show the same figure for the same file.
+
+```bash
+$PY scripts/run_report.py --run v0.6.1=<run dir> --run v0.7.0=<run dir> \
+    --ref <ot-parity-ref/v1 dir> [--rttm-root <root>] --out <report dir>   # scores the runs, then reports
+$PY scripts/run_report.py --run C=<run dir> --scores <dir of scores_C_*.json> --out <report dir>
+```
+
+Only AMI and ICSI numbers are paper-eligible; a run that scored any other recording is labelled
+"local only — not paper-eligible". Speed in a run directory is a local wall time, not the timed legs'
+`ot-paper-run/v1` numbers.
+
 ## 5. One-time setup (no GPU, no lock)
 
 ```bash

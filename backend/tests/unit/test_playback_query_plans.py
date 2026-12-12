@@ -1,27 +1,32 @@
 """Every playback query uses an index (repo rule: a query-plan test for each). Needs Postgres.
 
 Each repository call is captured as it runs, then EXPLAINed with ``enable_seqscan = off``: a plan
-that still reads ``media_file`` sequentially has no usable index for that query.
+that still reads ``media_file`` sequentially has no usable index for that query. The library is
+built once into a cached template (``PLAN_SEED``, ``fixtures/seed_cache.py``); each module runs on
+its own copy and every test is rolled back.
 """
 
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 import pytest
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import explain_last
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
+from sqlalchemy.orm import Session
 
 from app.services.playback import queries
+from tests.fixtures.seed_cache import Seed
 from tests.fixtures.tag_world import make_user
 
 pytestmark = pytest.mark.unit
 
 
-@pytest.fixture
-def seeded_library(db_session):
+def _seed(conn: Connection) -> dict[str, Any]:
     """A library with statistics, so the planner costs the uuid lookups on real selectivity.
 
     On an empty, never-analysed ``media_file`` every index costs the same, and the planner was
@@ -35,8 +40,9 @@ def seeded_library(db_session):
     whatever ran first. Half the rows carry a profile, as a library does while the profile
     backfill is under way, so both the profiled and the profileless pages have real matches.
     """
-    owner = make_user(db_session, "plans")
-    db_session.execute(
+    with Session(bind=conn) as session:
+        owner_id = make_user(session, "plans").id
+    conn.execute(
         text(
             "INSERT INTO media_file (uuid, user_id, filename, storage_path, file_size, "
             "content_type, status, playback_profile) "
@@ -45,14 +51,18 @@ def seeded_library(db_session):
             "CASE WHEN n % 2 = 0 THEN '{}'::jsonb END "
             "FROM generate_series(1, 2000) n"
         ),
-        {"owner": owner.id},
+        {"owner": owner_id},
     )
-    db_session.execute(text("ANALYZE media_file"))
+    return {"owner": owner_id}
 
 
-def test_the_per_request_access_check_is_one_index_scan_on_the_uuid(db_session, seeded_library):
+#: Built once per schema and recipe, copied per module (``fixtures/seed_cache.py``).
+PLAN_SEED = Seed(_seed, sources=(make_user,))
+
+
+def test_the_per_request_access_check_is_one_index_scan_on_the_uuid(seed_session):
     plan = explain_last(
-        db_session, lambda: queries.access_row(db_session, uuid.uuid4()), forced=True
+        seed_session, lambda: queries.access_row(seed_session, uuid.uuid4()), forced=True
     )
 
     assert_no_seq_scan(plan, "media_file")
@@ -67,27 +77,27 @@ def test_the_legacy_rendition_page_is_served_by_an_index(db_session):
     assert_no_seq_scan(plan, "media_file")
 
 
-def test_the_profileless_page_walks_the_primary_key(db_session, seeded_library):
+def test_the_profileless_page_walks_the_primary_key(seed_session):
     plan = explain_last(
-        db_session, lambda: queries.profileless_page(db_session, 0, 100), forced=True
+        seed_session, lambda: queries.profileless_page(seed_session, 0, 100), forced=True
     )
 
     assert_no_seq_scan(plan, "media_file")
     assert_index_used(plan, "media_file_pkey")
 
 
-def test_the_pre_render_lookup_is_one_index_scan_on_the_uuid(db_session, seeded_library):
+def test_the_pre_render_lookup_is_one_index_scan_on_the_uuid(seed_session):
     plan = explain_last(
-        db_session, lambda: queries.pre_render_row(db_session, uuid.uuid4()), forced=True
+        seed_session, lambda: queries.pre_render_row(seed_session, uuid.uuid4()), forced=True
     )
 
     assert_no_seq_scan(plan, "media_file")
     assert_index_used(plan, "idx_media_file_uuid")
 
 
-def test_the_pre_render_page_walks_the_primary_key(db_session, seeded_library):
+def test_the_pre_render_page_walks_the_primary_key(seed_session):
     plan = explain_last(
-        db_session, lambda: queries.pre_render_page(db_session, 0, 100), forced=True
+        seed_session, lambda: queries.pre_render_page(seed_session, 0, 100), forced=True
     )
 
     assert_no_seq_scan(plan, "media_file")

@@ -277,6 +277,20 @@ class User(Base):
         Index("ix_user_lower_email", text("lower(email)")),
         Index("ix_user_super_admin_id", "id", postgresql_where=text("role = 'super_admin'")),
         Index("ix_user_lower_full_name_id", text("lower(full_name)"), "id"),
+        # Substring search of the admin account search and the share picker (``ILIKE '%x%'``);
+        # built CONCURRENTLY by ``app/db/trigram_indexes.py`` once v500's pg_trgm exists.
+        Index(
+            "ix_user_email_trgm",
+            "email",
+            postgresql_using="gin",
+            postgresql_ops={"email": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_user_full_name_trgm",
+            "full_name",
+            postgresql_using="gin",
+            postgresql_ops={"full_name": "gin_trgm_ops"},
+        ),
     )
 
     @property

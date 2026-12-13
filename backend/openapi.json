@@ -4011,131 +4011,6 @@
         "title": "CollectionPage",
         "type": "object"
       },
-      "CollectionResponse": {
-        "properties": {
-          "can_change_visibility": {
-            "default": false,
-            "title": "Can Change Visibility",
-            "type": "boolean"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "default_prompt_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Prompt Id"
-          },
-          "default_prompt_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Prompt Name"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "hold": {
-            "$ref": "#/components/schemas/HoldSummary"
-          },
-          "is_public": {
-            "default": false,
-            "title": "Is Public",
-            "type": "boolean"
-          },
-          "media_files": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/MediaFile"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": [],
-            "title": "Media Files"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          },
-          "user_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
-          },
-          "uuid": {
-            "format": "uuid",
-            "title": "Uuid",
-            "type": "string"
-          },
-          "visibility": {
-            "default": "organization",
-            "enum": [
-              "organization",
-              "restricted"
-            ],
-            "title": "Visibility",
-            "type": "string"
-          }
-        },
-        "required": [
-          "uuid",
-          "name",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "CollectionResponse",
-        "type": "object"
-      },
       "CollectionUpdate": {
         "properties": {
           "default_prompt_id": {
@@ -45277,7 +45152,7 @@
         ]
       },
       "get": {
-        "description": "Get a specific collection with its media files.\n\nUses PermissionService: any user with viewer+ permission can access.\nTenant-gated via ctx.org_id (issue #262d) — out-of-scope collections 403.",
+        "description": "Get a specific collection (its header, not its files).\n\nThe files are paged by ``GET /collections/{uuid}/media``, which applies the quarantine,\nhide and legal-hold rules in SQL; this route never loads the members.\n\nUses PermissionService: any user with viewer+ permission can access.\nTenant-gated via ctx.org_id (issue #262d) — out-of-scope collections 403.",
         "operationId": "get_collection_api_collections__collection_uuid__get",
         "parameters": [
           {
@@ -45288,19 +45163,6 @@
               "title": "Collection Uuid",
               "type": "string"
             }
-          },
-          {
-            "description": "Your hidden files: 'exclude' (default), 'include', or 'only' (issue #1102)",
-            "in": "query",
-            "name": "hidden",
-            "required": false,
-            "schema": {
-              "default": "exclude",
-              "description": "Your hidden files: 'exclude' (default), 'include', or 'only' (issue #1102)",
-              "pattern": "^(exclude|include|only)$",
-              "title": "Hidden",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -45308,7 +45170,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CollectionResponse"
+                  "$ref": "#/components/schemas/Collection"
                 }
               }
             },

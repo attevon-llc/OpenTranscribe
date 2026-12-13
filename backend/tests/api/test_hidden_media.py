@@ -327,18 +327,10 @@ def test_a_collections_lists_honour_the_hidden_mode(
         assert response.status_code == status.HTTP_200_OK, response.text
         return {item["uuid"] for item in response.json()["items"]}
 
-    def _detail(**params) -> set[str]:
-        response = client.get(
-            f"/api/collections/{collection.uuid}", headers=user_token_headers, params=params
-        )
-        assert response.status_code == status.HTTP_200_OK, response.text
-        return {item["uuid"] for item in response.json()["media_files"]}
-
     both = {str(hidden_file.uuid), str(shown_file.uuid)}
-    for read in (_members, _detail):
-        assert read() == {str(shown_file.uuid)}
-        assert read(hidden="include") == both
-        assert read(hidden="only") == {str(hidden_file.uuid)}
+    assert _members() == {str(shown_file.uuid)}
+    assert _members(hidden="include") == both
+    assert _members(hidden="only") == {str(hidden_file.uuid)}
 
 
 def test_a_tags_file_list_honours_the_hidden_mode(

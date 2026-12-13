@@ -10,7 +10,7 @@ Request/response shaping and validation only; logic lives in `app/services`. 42 
 - `base.py` — `UUIDBaseSchema`: sets `from_attributes=True` **plus** a `@model_validator(mode="before")`
   that strips the internal integer `id` and rewrites the `user` / `media_file` / `speaker` / `profile` /
   `shared_by_user` relations into `*_id` **UUIDs**. Inherit it for anything validated from an ORM row.
-- `media.py` — MediaFile/MediaFileDetail, Comment, Task, Analytics, `CollectionResponse`, subtitle
+- `media.py` — MediaFile/MediaFileDetail, Comment, Task, Analytics, subtitle
   validation. The domain schemas it embeds live beside it: `speaker.py` (Speaker, profiles,
   `split_attribute_confidence`), `transcript.py` (segments + paging), `tag.py`, `collection.py`
   (imported by `media.py`, never the reverse), and `processing_request.py` (`ReprocessRequest`,

@@ -1,7 +1,7 @@
 """Collection wire schemas: create/update bodies, the collection shapes and membership bodies.
 
-``CollectionResponse`` (a collection carrying its media files) lives in ``media.py`` beside
-``MediaFile``, which this module must not import (``MediaFileDetail`` embeds ``Collection``).
+A collection's files are not part of any collection shape: they are paged by
+``GET /collections/{uuid}/media``.
 """
 
 from datetime import datetime

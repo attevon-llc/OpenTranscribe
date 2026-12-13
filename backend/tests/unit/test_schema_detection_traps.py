@@ -111,9 +111,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # v495 one more (user_llm_settings.is_enabled), each asked of every schema. v496 asks for its
     # record row only where system_settings exists: one more for a head schema, none for an
     # empty one. v497 asks for its settings row the same way. v498 and v499 (privacy_rights.py)
-    # each add one constraint marker probe, asked of every schema.
-    assert len(head.calls) == 140
-    assert len(empty.calls) == 122
+    # each add one constraint marker probe, asked of every schema; v500 one function probe (the
+    # pg_trgm extension), also asked of every schema.
+    assert len(head.calls) == 141
+    assert len(empty.calls) == 123
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

@@ -79,19 +79,6 @@ def collection_name_taken_in_tenant_of(db: Session, collection: Collection, name
     )
 
 
-def load_collection_detail(db: Session, collection_id: int) -> Collection | None:
-    """A collection with its members, their files and its default prompt eagerly loaded."""
-    return (
-        db.query(Collection)
-        .filter(Collection.id == collection_id)
-        .options(
-            joinedload(Collection.collection_members).joinedload(CollectionMember.media_file),
-            joinedload(Collection.default_summary_prompt),
-        )
-        .first()
-    )
-
-
 def collection_member_file_ids(db: Session, collection_id: int) -> list[int]:
     """Ids of every file in the collection."""
     return [

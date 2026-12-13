@@ -45,7 +45,7 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/collections": "bypass",
     "GET /api/collections/for-files": "bypass",
     "GET /api/collections/shared-with-me": "bypass",
-    "GET /api/collections/{collection_uuid}": "bypass",
+    "GET /api/collections/{collection_uuid}": "caller",
     "GET /api/collections/{collection_uuid}/media": "bypass",
     "GET /api/collections/{collection_uuid}/shares": "caller",
     "GET /api/comments": "bypass",

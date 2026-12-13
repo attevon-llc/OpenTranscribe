@@ -188,9 +188,9 @@ def test_an_organizations_takedown_list_stays_inside_its_tenant(
 def test_an_organizations_file_picker_reads_only_its_tenant(seed_session, seed_handle):
     """``/org-admin/holds`` picker: the text match is filtered inside the tenant's files.
 
-    A substring (``ILIKE '%x%'``) has no B-tree to use, and each organization here holds 40%
-    of the library, so a page is one pass over at most the table; a per-tenant bound needs
-    a trigram index (the open decision in the lane report)."""
+    A dense term (``lib-12`` matches thousands of names) is answered by the ordered keyset walk,
+    at most one pass over the table; the trigram indexes that bound a RARE term are proved in
+    ``test_trigram_query_plans.py``."""
     db, h = seed_session, seed_handle
     org = h["org_b"]
     tenant_rows = int(

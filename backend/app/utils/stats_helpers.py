@@ -316,7 +316,7 @@ def get_recent_tasks(db: Session, limit: int = 10) -> list[dict[str, Any]]:
                 Task.completed_at,
             )
         )
-        .order_by(Task.created_at.desc())
+        .order_by(Task.created_at.desc(), Task.id.desc())
         .limit(limit)
         .all()
     )

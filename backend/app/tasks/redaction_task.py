@@ -262,7 +262,7 @@ def redaction_reindex_all_task(
                 | (MediaFile.redaction_model_version.is_(None))
             )
         if limit:
-            q = q.limit(limit)
+            q = q.order_by(MediaFile.id).limit(limit)
         rows = q.all()
 
     for file_id, owner_id in rows:

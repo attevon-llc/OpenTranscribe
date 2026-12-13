@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from uuid import UUID
 
 from sqlalchemy import ColumnElement
+from sqlalchemy import exists
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
@@ -32,13 +33,14 @@ from app.services.hold_guard import revealed_uuids
 
 def collection_has_active_hold(db: Session, collection_id: int) -> bool:
     """True while an unreleased hold is attached to this collection."""
-    return (
-        db.execute(
-            select(ContentHold.id)
-            .where(ContentHold.collection_id == collection_id, ContentHold.released_at.is_(None))
-            .limit(1)
-        ).first()
-        is not None
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    ContentHold.collection_id == collection_id, ContentHold.released_at.is_(None)
+                )
+            )
+        )
     )
 
 

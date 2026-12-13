@@ -113,6 +113,9 @@ class _BrokenSession:
     def execute(self, *a, **kw):
         raise RuntimeError("database unavailable")
 
+    def scalar(self, *a, **kw):
+        raise RuntimeError("database unavailable")
+
 
 def test_a_settings_read_that_raises_refuses(normal_user):
     refusal = check_processing_allowed(

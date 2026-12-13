@@ -14,6 +14,7 @@ from typing import Any
 
 from redis.exceptions import RedisError
 from sqlalchemy import ColumnElement
+from sqlalchemy import exists
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -197,12 +198,12 @@ def scrub_chat_citations(db: Session, file_uuids: list[str]) -> int:
     rewritten = 0
     for start in range(0, len(file_uuids), _CITATION_PROBE_CHUNK):
         chunk = [str(u) for u in file_uuids[start : start + _CITATION_PROBE_CHUNK]]
-        probe = (
-            select(ChatMessage.id)
-            .where(or_(*(ChatMessage.citations.contains([{"file_uuid": u}]) for u in chunk)))
-            .limit(1)
+        probe = select(
+            exists().where(
+                or_(*(ChatMessage.citations.contains([{"file_uuid": u}]) for u in chunk))
+            )
         )
-        if db.execute(probe).first():
+        if db.scalar(probe):
             rewritten += _rewrite_citations(db, chunk)
     return rewritten
 

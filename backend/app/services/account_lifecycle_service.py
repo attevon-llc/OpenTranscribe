@@ -141,7 +141,7 @@ def run_inactivity_sweep(db: Session) -> dict:
     # Oldest last_login_at first: if a pass is capped, the accounts left for next
     # time are the ones closest to the threshold, not the most overdue.
     candidates = (
-        base_query.order_by(User.last_login_at.asc())
+        base_query.order_by(User.last_login_at.asc(), User.id.asc())
         .limit(ACCOUNT_INACTIVITY_MAX_DISABLES_PER_RUN)
         .all()
     )

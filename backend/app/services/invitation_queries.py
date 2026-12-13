@@ -14,4 +14,8 @@ def list_invitations(db: Session, include_inactive: bool) -> list[UserInvitation
     query = db.query(UserInvitation)
     if not include_inactive:
         query = query.filter(UserInvitation.used_at.is_(None), UserInvitation.revoked_at.is_(None))
-    return query.order_by(UserInvitation.created_at.desc()).limit(INVITATION_LIST_LIMIT).all()
+    return (
+        query.order_by(UserInvitation.created_at.desc(), UserInvitation.id.desc())
+        .limit(INVITATION_LIST_LIMIT)
+        .all()
+    )

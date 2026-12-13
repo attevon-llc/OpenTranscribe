@@ -124,7 +124,7 @@ def _due_rows(db: Session, now: datetime, grace_seconds: float) -> list[_Due]:
             (PrivacyPurgePending.last_reverify_at.is_(None))
             | (PrivacyPurgePending.last_reverify_at <= cutoff)
         )
-        .order_by(PrivacyPurgePending.created_at)
+        .order_by(PrivacyPurgePending.created_at, PrivacyPurgePending.task_id)
         .limit(REVERIFY_BATCH)
     ).all()
     return [

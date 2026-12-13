@@ -61,7 +61,9 @@ _EXECUTE = frozenset({'execute', 'scalars', 'scalar', 'stream', 'stream_scalars'
 _PAGE = frozenset({'limit', 'offset', 'fetch'})
 _ALL = frozenset({'all', 'fetchall'})
 _BOUND = frozenset({'limit', 'fetch', 'yield_per', 'where', 'filter', 'filter_by', 'having'})
-_UNIQUE = frozenset({'id', 'uuid'})
+# ``task_id`` is the primary key of the two tables that order on it (``FilePipelineTiming``,
+# ``PrivacyPurgePending``).
+_UNIQUE = frozenset({'id', 'uuid', 'task_id'})
 _DIRECTION = frozenset({'desc', 'asc', 'nulls_last', 'nulls_first'})
 _SESSION_CALLS = frozenset({'query', 'execute', 'scalars', 'scalar', 'refresh', 'get'})
 _SESSIONS = frozenset({'db', 'session', 'sess', 'self.db', 'self.session', 'self._db', 'conn'})

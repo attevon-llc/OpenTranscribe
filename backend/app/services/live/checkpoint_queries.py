@@ -64,7 +64,7 @@ def last_checkpoint(db: Session, live_session_id: int) -> LiveSessionCheckpoint 
     return db.execute(
         select(LiveSessionCheckpoint)
         .where(LiveSessionCheckpoint.live_session_id == live_session_id)
-        .order_by(LiveSessionCheckpoint.seq.desc())
+        .order_by(LiveSessionCheckpoint.seq.desc(), LiveSessionCheckpoint.id.desc())
         .limit(1)
     ).scalar_one_or_none()
 
@@ -80,7 +80,7 @@ def checkpoints_after(
                 LiveSessionCheckpoint.live_session_id == live_session_id,
                 LiveSessionCheckpoint.seq > after_seq,
             )
-            .order_by(LiveSessionCheckpoint.seq)
+            .order_by(LiveSessionCheckpoint.seq, LiveSessionCheckpoint.id)
             .limit(PAGE_SIZE if limit is None else limit)
         ).scalars()
     )

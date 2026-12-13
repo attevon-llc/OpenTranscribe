@@ -119,6 +119,7 @@ def ids_named_among(db: Session, collection_ids: set[int], name: str) -> list[in
         row[0]
         for row in db.query(Collection.id)
         .filter(Collection.id.in_(collection_ids), func.lower(Collection.name) == name.lower())
+        .order_by(Collection.id)
         .limit(2)
         .all()
     ]

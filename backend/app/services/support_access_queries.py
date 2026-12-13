@@ -213,4 +213,4 @@ def search_active_organizations(db: Session, q: str | None, limit: int) -> list[
     if q:
         like = f"%{escape_like(q)}%"
         query = query.filter(Organization.name.ilike(like, escape="\\"))
-    return query.order_by(Organization.name).limit(limit).all()
+    return query.order_by(Organization.name, Organization.id).limit(limit).all()

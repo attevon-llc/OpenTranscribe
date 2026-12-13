@@ -78,7 +78,7 @@ class TaskDetectionPostTranscriptionMixin:
                 MediaFile.status == FileStatus.COMPLETED,
                 MediaFile.completed_at < maturity_cutoff,
             )
-            .order_by(MediaFile.completed_at.asc())
+            .order_by(MediaFile.completed_at.asc(), MediaFile.id.asc())
             .limit(batch_size * 3)
             .all()
         )

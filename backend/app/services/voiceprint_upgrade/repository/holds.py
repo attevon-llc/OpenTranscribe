@@ -38,7 +38,7 @@ def held_items_page(
             item.speaker_id > after_speaker_id,
             item.media_file_id.in_(held_file_ids()),
         )
-        .order_by(item.speaker_id)
+        .order_by(item.speaker_id, item.id)
         .limit(_page(limit))
     ).all()
     return [(int(s), str(u)) for s, u in rows]

@@ -7,6 +7,7 @@ import logging
 from datetime import UTC
 from datetime import datetime
 
+from sqlalchemy import exists
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -427,12 +428,8 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
             # No active tasks — check if file actually has transcript segments
             # before marking as COMPLETED (a completed download task alone
             # doesn't mean transcription succeeded)
-            has_segments = (
-                db.query(TranscriptSegment)
-                .filter(TranscriptSegment.media_file_id == media_file.id)
-                .limit(1)
-                .count()
-                > 0
+            has_segments = bool(
+                db.query(exists().where(TranscriptSegment.media_file_id == media_file.id)).scalar()
             )
 
             if task_counts["completed"] > 0 and has_segments:

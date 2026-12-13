@@ -187,7 +187,7 @@ def due_expiry_batch(db: Session, now: datetime, limit: int) -> list[Row[Any]]:
         db.execute(
             select(_E.id, _E.object_key)
             .where(_E.status == "ready", _E.expires_at < now)
-            .order_by(_E.expires_at)
+            .order_by(_E.expires_at, _E.id)
             .limit(limit)
         ).all()
     )
@@ -199,7 +199,7 @@ def stale_running_batch(db: Session, cutoff: datetime, limit: int) -> list[int]:
         db.execute(
             select(_E.id)
             .where(_E.status.in_(ACTIVE_EXPORT_STATUSES), _E.created_at < cutoff)
-            .order_by(_E.created_at)
+            .order_by(_E.created_at, _E.id)
             .limit(limit)
         ).scalars()
     )

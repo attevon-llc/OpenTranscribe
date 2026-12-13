@@ -134,18 +134,27 @@ def owner_pending_removal(db: Session, owner_id: int) -> bool:
     return found is not None
 
 
-def accessible_file_ids_subquery(user_id: int, organization_id: OrgScope) -> Subquery:
+def accessible_file_ids_subquery(
+    user_id: int, organization_id: OrgScope, *, among: Select[Any] | None = None
+) -> Subquery:
     """``SELECT id`` of every file the caller may read, as a subquery (see ``PermissionService``).
 
     Owned files, files in collections shared with the caller or a group of theirs (a removed
     member's files hidden while their erase is pending), and files in organization collections
     the caller may see; the tenant gate applies to every branch.
+
+    ``among`` (a ``SELECT`` of file ids, e.g. the files a request named by uuid) keeps every
+    branch to those candidates, so checking a handful of picks reads a handful of rows. Without
+    it a pick check built the caller's whole readable set (every owned, shared and
+    organization file: tens of thousands of rows) to keep five.
     """
     org_pred = org_scope_pred(MediaFile.organization_id, organization_id)
 
     owned_where = [MediaFile.user_id == user_id]
     if org_pred is not None:
         owned_where.append(org_pred)
+    if among is not None:
+        owned_where.append(MediaFile.id.in_(among))
     owned = select(MediaFile.id).where(*owned_where)
 
     share_where: list[Any] = [
@@ -155,6 +164,8 @@ def accessible_file_ids_subquery(user_id: int, organization_id: OrgScope) -> Sub
     ]
     if org_pred is not None:
         share_where.append(org_pred)
+    if among is not None:
+        share_where.append(CollectionMember.media_file_id.in_(among))
 
     def _shared(target: ColumnElement[bool]) -> Select[Any]:
         return (
@@ -172,6 +183,8 @@ def accessible_file_ids_subquery(user_id: int, organization_id: OrgScope) -> Sub
     shared_group = _shared(CollectionShare.target_group_id.in_(_user_group_ids(user_id)))
 
     via_org_collection = org_collection_file_ids_stmt(user_id, organization_id)
+    if among is not None:
+        via_org_collection = via_org_collection.where(CollectionMember.media_file_id.in_(among))
     return union_all(owned, shared_user, shared_group, via_org_collection).subquery()
 
 

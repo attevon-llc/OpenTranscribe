@@ -6,8 +6,10 @@ and resolves access via direct ownership, direct user shares, and group shares.
 """
 
 import logging
+from typing import Any
 
 from sqlalchemy import ColumnElement
+from sqlalchemy import Select
 from sqlalchemy import Subquery
 from sqlalchemy.orm import Session
 
@@ -149,7 +151,11 @@ class PermissionService:
 
     @staticmethod
     def get_accessible_file_ids_subquery(
-        db: Session, user_id: int, *, organization_id: OrgScope = UNSCOPED
+        db: Session,
+        user_id: int,
+        *,
+        organization_id: OrgScope = UNSCOPED,
+        among: Select[Any] | None = None,
     ) -> Subquery:
         """Return a subquery of file IDs the user can access.
 
@@ -163,9 +169,10 @@ class PermissionService:
         restricts to org-less files (so an org-shared file never surfaces in a
         personal listing); the ``UNSCOPED`` sentinel (default) applies no gate
         (legacy caller). Community-edition invariance: callers pass UNSCOPED and
-        files are org-less, so behavior is unchanged.
+        files are org-less, so behavior is unchanged. ``among`` keeps every branch to
+        those candidate file ids (``permission_queries.accessible_file_ids_subquery``).
         """
-        return q.accessible_file_ids_subquery(user_id, organization_id)
+        return q.accessible_file_ids_subquery(user_id, organization_id, among=among)
 
     @staticmethod
     def get_accessible_collection_ids(db: Session, user_id: int) -> list[tuple[int, str]]:

@@ -30,6 +30,7 @@ from app_plan import rows_read
 from app_plan import scanned
 from library_plan import BIG_TABLES
 from library_plan import READY_FILES
+from library_plan import assert_pick_scoped
 from library_plan import plan_of
 from library_plan import reads_one_of
 from library_plan import sql_ids
@@ -188,7 +189,7 @@ def test_the_reachable_pick_count_reads_the_picks_by_uuid(seed_session, seed_han
     assert count(picks + theirs) == len(picks)
     plan = plan_of(db, lambda: count(picks + theirs))
     reads_one_of(plan, indexes_led_by(db, "media_file", "uuid"))
-    assert scanned(plan) < 10 * len(picks + theirs), render(plan)
+    assert_pick_scoped(db, plan, h["big_a"], len(picks + theirs))
 
 
 def test_projects_and_preferences_are_read_by_their_owner(seed_session, seed_handle):

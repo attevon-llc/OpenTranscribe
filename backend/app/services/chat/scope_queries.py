@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Any
 
+from sqlalchemy import Select
 from sqlalchemy import select
 from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
@@ -43,11 +44,21 @@ def _visible_files(db: Session, organization_id: int | None) -> Query[Any]:
     return exclude_unavailable(query)
 
 
-def _readable(user_id: int, organization_id: int | None, *, owned_only: bool) -> Any:
-    """The criterion "the caller may read this file": owned, or reachable by a share."""
+def _readable(
+    user_id: int,
+    organization_id: int | None,
+    *,
+    owned_only: bool,
+    among: Select[Any] | None = None,
+) -> Any:
+    """The criterion "the caller may read this file": owned, or reachable by a share.
+
+    ``among`` (the candidate file ids) keeps the readable set to those candidates.
+    """
     if owned_only:
         return MediaFile.user_id == user_id
-    return MediaFile.id.in_(select(accessible_file_ids_subquery(user_id, organization_id)))
+    readable = accessible_file_ids_subquery(user_id, organization_id, among=among)
+    return MediaFile.id.in_(select(readable))
 
 
 def explicit_file_uuids(
@@ -67,10 +78,11 @@ def explicit_file_uuids(
     """
     if not file_uuids:
         return set()
+    picked = select(MediaFile.id).where(MediaFile.uuid.in_(list(file_uuids)))
     rows = (
         _visible_files(db, organization_id)
         .filter(MediaFile.uuid.in_(list(file_uuids)))
-        .filter(_readable(user_id, organization_id, owned_only=owned_only))
+        .filter(_readable(user_id, organization_id, owned_only=owned_only, among=picked))
         .all()
     )
     return {str(row[0]) for row in rows}

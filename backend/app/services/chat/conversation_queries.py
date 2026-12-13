@@ -60,8 +60,9 @@ def reachable_file_count(
         return 0
     from app.services.permission_service import PermissionService
 
+    picked = select(models.MediaFile.id).where(models.MediaFile.uuid.in_(list(file_uuids)))
     reachable = PermissionService.get_accessible_file_ids_subquery(
-        db, user_id, organization_id=organization_id
+        db, user_id, organization_id=organization_id, among=picked
     )
     return int(
         db.query(func.count(models.MediaFile.id))

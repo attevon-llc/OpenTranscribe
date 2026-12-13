@@ -27,6 +27,7 @@ from app_plan import assert_scope_in_index_cond
 from app_plan import explain_last
 from app_plan import render
 from app_plan import scanned
+from library_plan import assert_pick_scoped
 from library_plan import plan_of
 from library_plan import plans_of
 from library_plan import reads_one_of
@@ -182,6 +183,89 @@ def test_a_personal_callers_readable_files_are_index_driven(seed_session, seed_h
     assert len(ids) > len(owned)  # control: the personal share reaches another owner's files
     plan = plan_of(db, readable)
     reads_one_of(plan, indexes_led_by(db, "media_file", "user_id"))
+
+
+def _share_only_files(db, h: dict[str, Any]) -> tuple[int, int, int]:
+    """Three of ``big_a``'s files that ``small_member_a`` cannot read, then two made readable
+    by ONE route each: ``(user-shared, group-shared, still unreadable)``.
+
+    The files come from ``restricted_collection_a`` (restricted, not shared with the member), and
+    each share goes through a new restricted collection, so the organization route reaches
+    neither: only the share arm under test can. Rolled back with the test.
+    """
+    me, owner, org = h["small_member_a"], h["big_a"], h["org_a"]
+    user_shared, group_shared, unreadable = sql_ids(
+        db,
+        "SELECT media_file_id FROM collection_member WHERE collection_id = :c "
+        "ORDER BY media_file_id LIMIT 3",
+        c=h["restricted_collection_a"],
+    )
+    db.execute(
+        text(
+            "WITH c AS (INSERT INTO collection (uuid, name, user_id, organization_id, visibility) "
+            "VALUES (gen_random_uuid(), 'among-user', :owner, :org, 'restricted'), "
+            "(gen_random_uuid(), 'among-group', :owner, :org, 'restricted') RETURNING id, name), "
+            "g AS (INSERT INTO user_group (uuid, name, owner_id, organization_id) "
+            "VALUES (gen_random_uuid(), 'among-group', :owner, :org) RETURNING id), "
+            "gm AS (INSERT INTO user_group_member (uuid, group_id, user_id, role, source) "
+            "SELECT gen_random_uuid(), g.id, :me, 'member', 'manual' FROM g), "
+            "m AS (INSERT INTO collection_member (uuid, collection_id, media_file_id) "
+            "SELECT gen_random_uuid(), c.id, CASE c.name WHEN 'among-user' THEN :uf ELSE :gf END "
+            "FROM c) "
+            "INSERT INTO collection_share (uuid, collection_id, shared_by_id, target_type, "
+            "target_user_id, target_group_id, permission) "
+            "SELECT gen_random_uuid(), c.id, :owner, "
+            "CASE c.name WHEN 'among-user' THEN 'user' ELSE 'group' END, "
+            "CASE c.name WHEN 'among-user' THEN CAST(:me AS integer) END, "
+            "CASE c.name WHEN 'among-group' THEN (SELECT id FROM g) END, 'viewer' FROM c"
+        ),
+        {"owner": owner, "org": org, "me": me, "uf": user_shared, "gf": group_shared},
+    )
+    return user_shared, group_shared, unreadable
+
+
+def test_a_pick_scoped_readable_set_keeps_each_route_and_reads_only_the_picks(
+    seed_session, seed_handle
+):
+    """``accessible_file_ids_subquery(..., among=)``: each route still admits its pick, a pick
+    no route admits is still dropped, the answer equals the whole readable set cut to the picks,
+    and the statement reads about as many rows as there are picks, not the readable set."""
+    from app.models.media import MediaFile
+
+    db, h = seed_session, seed_handle
+    me, org = h["small_member_a"], h["org_a"]
+    user_shared, group_shared, unreadable = _share_only_files(db, h)
+    owned = sql_ids(
+        db,
+        "SELECT id FROM media_file WHERE user_id = :u AND organization_id = :o ORDER BY id LIMIT 1",
+        u=me,
+        o=org,
+    )[0]
+    other_tenant = sql_ids(
+        db, "SELECT id FROM media_file WHERE organization_id = :o ORDER BY id LIMIT 1", o=h["org_b"]
+    )[0]
+    routes = {
+        "owned": owned,
+        "user share": user_shared,
+        "group share": group_shared,
+        "organization collection": h["org_file_a"],
+    }
+    picks = [*routes.values(), unreadable, other_tenant]
+    among = select(MediaFile.id).where(MediaFile.id.in_(picks))
+
+    def scoped() -> set[int]:
+        sub = pq.accessible_file_ids_subquery(me, org, among=among)
+        return {int(i) for i in db.execute(select(sub)).scalars()}
+
+    everything = {
+        int(i) for i in db.execute(select(pq.accessible_file_ids_subquery(me, org))).scalars()
+    }
+    for route, file_id in routes.items():
+        assert file_id in everything, f"control: the {route} route admits its pick"
+    assert unreadable not in everything and other_tenant not in everything
+    assert scoped() == everything & set(picks) == set(routes.values())
+
+    assert_pick_scoped(db, plan_of(db, scoped), me, len(picks))
 
 
 def test_the_files_in_a_tenant_scope_a_speaker_read_by_its_owner(seed_session, seed_handle):

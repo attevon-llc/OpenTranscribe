@@ -25,6 +25,7 @@ import uuid as uuid_pkg
 from contextlib import contextmanager
 
 import pytest
+from fixtures.cursor_pages import api_rows
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
@@ -86,9 +87,8 @@ def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:membe
 
 
 def _listed(client, ownership: str = "mine") -> dict[str, dict]:
-    response = client.get("/api/collections", params={"ownership": ownership})
-    assert response.status_code == 200, response.text
-    return {row["name"]: row for row in response.json()}
+    rows = api_rows(client, "/api/collections", params={"ownership": ownership})
+    return {row["name"]: row for row in rows}
 
 
 @pytest.fixture()

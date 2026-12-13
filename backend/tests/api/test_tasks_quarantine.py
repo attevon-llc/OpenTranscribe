@@ -17,6 +17,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import status
+from fixtures.cursor_pages import api_rows
 
 from app.models.media import MediaFile
 
@@ -52,8 +53,7 @@ def test_quarantined_file_absent_from_task_list(
     response = client.get("/api/tasks", headers=user_token_headers)
 
     assert response.status_code == status.HTTP_200_OK, response.text
-    payload = response.json()
-    assert payload["total"] == 0
+    assert api_rows(client, "/api/tasks", params={"limit": 100}, headers=user_token_headers) == []
     assert "tasks_quarantine_probe" not in response.text
 
 
@@ -76,7 +76,8 @@ def test_task_list_and_detail_still_work_for_a_file_that_is_not_quarantined(
 
     list_response = client.get("/api/tasks", headers=user_token_headers)
     assert list_response.status_code == status.HTTP_200_OK, list_response.text
-    assert list_response.json()["total"] == 1
+    rows = api_rows(client, "/api/tasks", params={"limit": 100}, headers=user_token_headers)
+    assert len(rows) == 1
     assert "tasks_quarantine_probe" in list_response.text
 
     detail_response = client.get(f"/api/tasks/task_{media_file.id}", headers=user_token_headers)

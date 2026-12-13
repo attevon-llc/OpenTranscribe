@@ -15,6 +15,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from fixtures.cursor_pages import api_rows
 
 
 def _csrf_headers(client) -> dict[str, str]:
@@ -416,15 +417,14 @@ class TestUserSearch:
         """Admin can search users by query."""
         # Extract part of the user's email for searching
         search_term = normal_user.email.split("@")[0]
-        response = client.get(
+        users = api_rows(
+            client,
             "/api/admin/users/search",
             params={"query": search_term},
             headers=admin_token_headers,
+            items="users",
         )
-        assert response.status_code == 200
-        data = response.json()
-        assert "users" in data
-        assert "total" in data
+        assert normal_user.email in {u["email"] for u in users}
 
     def test_search_with_filters(self, client, admin_token_headers, normal_user):
         """Admin can search with multiple filters."""

@@ -28,6 +28,7 @@ already ran (delete is idempotent: a file with no collections is a no-op to clea
 """
 
 import uuid
+from urllib.parse import urlencode
 
 import pytest
 from playwright.sync_api import Page
@@ -44,8 +45,25 @@ TEST_ADMIN_PASSWORD = "password"
 COLLECTION_PREFIX = "e2e-collection-"
 
 
+#: A walk longer than this is a cursor that never ends, not a long list.
+MAX_LIST_PAGES = 50
+
+
 def _unique_collection_name() -> str:
     return f"{COLLECTION_PREFIX}{uuid.uuid4().hex[:8]}"
+
+
+def _all_collections(api) -> list[dict]:
+    """Every collection ``GET /api/collections`` lists, walked across its cursor pages."""
+    rows: list[dict] = []
+    query: dict[str, str | int] = {"limit": 1000}
+    for _ in range(MAX_LIST_PAGES):
+        page = api.get(f"/api/collections?{urlencode(query)}")
+        rows.extend(page["items"])
+        if page["next_cursor"] is None:
+            return rows
+        query["cursor"] = page["next_cursor"]
+    raise AssertionError(f"GET /api/collections still had a next page after {MAX_LIST_PAGES}")
 
 
 @pytest.fixture
@@ -61,9 +79,9 @@ def collection_api(api_helper):
     yield api_helper
 
     try:
-        for collection in api_helper.get("/api/collections") or []:
-            if str(collection.get("name", "")).startswith(COLLECTION_PREFIX):
-                api_helper.delete(f"/api/collections/{collection['uuid']}")
+        ours = [c for c in _all_collections(api_helper) if c["name"].startswith(COLLECTION_PREFIX)]
+        for collection in ours:
+            api_helper.delete(f"/api/collections/{collection['uuid']}")
     except Exception as exc:  # teardown must not mask a failure
         print(f"collection teardown failed (leaves orphan e2e collections): {exc}")
 
@@ -159,7 +177,7 @@ class TestCollectionCreation:
         collections_page.get_by_role("button", name="Create Collection", exact=True).click()
 
         expect(_card(collections_page, name)).to_be_visible(timeout=10000)
-        assert any(c["name"] == name for c in collection_api.get("/api/collections")), (
+        assert any(c["name"] == name for c in _all_collections(collection_api)), (
             f"{name} was not created through the manager"
         )
 
@@ -183,7 +201,7 @@ class TestCollectionCreation:
         expect(collections_page.get_by_role("dialog", name="Create New Collection")).to_be_visible(
             timeout=5000
         )
-        matching = [c for c in collection_api.get("/api/collections") if c["name"] == name]
+        matching = [c for c in _all_collections(collection_api) if c["name"] == name]
         assert len(matching) == 1, (
             f"expected exactly one collection named {name}, got {len(matching)}"
         )
@@ -258,7 +276,7 @@ class TestCollectionMutations:
 
         expect(_card(collections_page, renamed)).to_be_visible(timeout=10000)
 
-        after = {c["uuid"]: c["name"] for c in collection_api.get("/api/collections")}
+        after = {c["uuid"]: c["name"] for c in _all_collections(collection_api)}
         assert after.get(created["uuid"]) == renamed
 
     def test_delete_removes_the_collection_but_not_the_file(
@@ -291,7 +309,7 @@ class TestCollectionMutations:
         confirm.click()
         expect(_card(collections_page, name)).to_have_count(0, timeout=10000)
 
-        remaining = {c["uuid"] for c in collection_api.get("/api/collections")}
+        remaining = {c["uuid"] for c in _all_collections(collection_api)}
         assert created["uuid"] not in remaining, "collection row survived its own delete"
 
         # The file is untouched: still fetchable, still owned, still not quarantined.

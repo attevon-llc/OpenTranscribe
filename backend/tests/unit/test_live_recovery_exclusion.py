@@ -115,9 +115,15 @@ def test_an_ordinary_processing_file_is_still_picked(db_session, normal_user, li
 
 
 def test_the_predicate_looks_a_candidates_session_up_by_its_unique_key(db_session, live_file):
+    # Every recovery selector ANDs the predicate onto its own narrow candidate set; here the
+    # candidate is one file. Explaining it over the whole ``media_file`` table instead made the
+    # plan's cost (and so ``app_plan``'s JIT refusal) depend on how many files the database holds.
+    candidate = live_file.id
     plan = explain_last(
         db_session,
-        lambda: db_session.execute(select(MediaFile.id).where(exclude_open_live_files())).all(),
+        lambda: db_session.execute(
+            select(MediaFile.id).where(MediaFile.id == candidate, exclude_open_live_files())
+        ).all(),
         forced=True,
     )
 

@@ -7,6 +7,8 @@ exposed to non-owners, edit/delete restricted to owners).
 
 import uuid
 
+from fixtures.cursor_pages import api_rows
+
 from app.models.prompt import SummaryPrompt
 from app.models.prompt import UserSetting
 from app.models.user_asr_settings import UserASRSettings
@@ -615,12 +617,14 @@ class TestSharedPromptLibrary:
         """Shared library should list shared prompts."""
         _create_prompt(db_session, normal_user, shared=True, name="LibraryPrompt", tags=["test"])
 
-        resp = client.get("/api/prompts/shared/library", headers=other_user_auth_headers)
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["total"] >= 1
-        names = [p["name"] for p in data["prompts"]]
-        assert "LibraryPrompt" in names
+        rows = api_rows(
+            client,
+            "/api/prompts/shared/library",
+            params={"limit": 200},
+            headers=other_user_auth_headers,
+            items="prompts",
+        )
+        assert "LibraryPrompt" in [p["name"] for p in rows]
 
     def test_shared_library_excludes_unshared(
         self, client, db_session, normal_user, other_user, other_user_auth_headers

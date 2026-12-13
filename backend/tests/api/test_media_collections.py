@@ -17,6 +17,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import status
+from fixtures.cursor_pages import api_rows
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
@@ -91,9 +92,8 @@ def test_list_collections_unauthorized(client):
 
 def test_list_collections_returns_owned(client, user_token_headers, normal_user, db_session):
     col = _make_collection(db_session, normal_user)
-    response = client.get("/api/collections", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    entry = next((c for c in response.json() if c["uuid"] == str(col.uuid)), None)
+    rows = api_rows(client, "/api/collections", headers=user_token_headers)
+    entry = next((c for c in rows if c["uuid"] == str(col.uuid)), None)
     assert entry is not None
     assert entry["my_permission"] == "owner"
     assert entry["is_shared"] is False
@@ -103,9 +103,9 @@ def test_list_collections_excludes_other_users(
     client, other_user_auth_headers, normal_user, db_session
 ):
     col = _make_collection(db_session, normal_user)
-    response = client.get("/api/collections", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_200_OK
-    uuids = {c["uuid"] for c in response.json()}
+    uuids = {
+        c["uuid"] for c in api_rows(client, "/api/collections", headers=other_user_auth_headers)
+    }
     assert str(col.uuid) not in uuids
 
 
@@ -128,11 +128,10 @@ def test_list_collections_shared_shows_shared(
     """ownership=shared surfaces a collection shared with the caller."""
     col = _make_collection(db_session, normal_user)
     _make_share(db_session, col, normal_user, target_user=other_user, permission="viewer")
-    response = client.get(
-        "/api/collections", headers=other_user_auth_headers, params={"ownership": "shared"}
+    rows = api_rows(
+        client, "/api/collections", headers=other_user_auth_headers, params={"ownership": "shared"}
     )
-    assert response.status_code == status.HTTP_200_OK
-    entry = next((c for c in response.json() if c["uuid"] == str(col.uuid)), None)
+    entry = next((c for c in rows if c["uuid"] == str(col.uuid)), None)
     assert entry is not None
     assert entry["my_permission"] == "viewer"
     assert entry["is_shared"] is True
@@ -324,8 +323,9 @@ def test_list_shares_owner(client, user_token_headers, normal_user, other_user, 
     _make_share(db_session, col, normal_user, target_user=other_user)
     response = client.get(f"/api/collections/{col.uuid}/shares", headers=user_token_headers)
     assert response.status_code == status.HTTP_200_OK
-    assert len(response.json()) == 1
-    assert response.json()[0]["target_type"] == "user"
+    body = response.json()
+    assert body["next_cursor"] is None
+    assert [s["target_type"] for s in body["items"]] == ["user"]
 
 
 def test_list_shares_non_owner_403(

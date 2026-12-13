@@ -31,6 +31,7 @@ from datetime import datetime
 from datetime import timedelta
 
 from fastapi import status
+from fixtures.cursor_pages import api_rows
 from sqlalchemy import update
 
 from app.models.collection import Collection
@@ -385,10 +386,11 @@ def test_list_collection_shares_survives_a_null_created_at(
     db_session.refresh(share)
     _null_out(db_session, CollectionShare, share.id, "created_at")
 
-    response = client.get(f"/api/collections/{collection.uuid}/shares", headers=user_token_headers)
+    rows = api_rows(
+        client, f"/api/collections/{collection.uuid}/shares", headers=user_token_headers
+    )
 
-    assert response.status_code == status.HTTP_200_OK
-    entry = next(s for s in response.json() if s["uuid"] == str(share.uuid))
+    entry = next(s for s in rows if s["uuid"] == str(share.uuid))
     assert _parse(entry["created_at"]) == EPOCH
 
 

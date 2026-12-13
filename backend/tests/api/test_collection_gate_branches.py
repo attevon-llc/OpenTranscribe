@@ -7,10 +7,25 @@ test keeps a control, so a pass cannot mean "nothing is listed to anybody".
 
 from __future__ import annotations
 
+from fixtures.cursor_pages import api_rows
+
 from app.models.prompt import SummaryPrompt
 
 
-def _names(client, path: str = "/api/collections", **params) -> list[str]:
+def _names(client, **params) -> list[str]:
+    """Every collection ``GET /collections`` lists, walked across its cursor pages."""
+    return [row["name"] for row in api_rows(client, "/api/collections", params=params)]
+
+
+def _first_page(client, **params) -> list[str]:
+    """The collections on the first cursor page of ``GET /collections``."""
+    response = client.get("/api/collections", params=params)
+    assert response.status_code == 200, response.text
+    return [row["name"] for row in response.json()["items"]]
+
+
+def _plain_names(client, path: str, **params) -> list[str]:
+    """The names a plain (unpaged) list route answers with."""
     response = client.get(path, params=params)
     assert response.status_code == 200, response.text
     return [row["name"] for row in response.json()]
@@ -29,9 +44,9 @@ def test_ownership_all_pages_only_the_request_tenant(client, gov):
     personal = gov.collection(gov.alice, org=None)
     org_coll = gov.collection(gov.alice)
     with gov.acting_as(gov.alice):
-        assert _names(client, ownership="all", limit=1) == [org_coll.name]
+        assert _first_page(client, ownership="all", limit=1) == [org_coll.name]
     with gov.acting_as(gov.alice, org=None):
-        assert _names(client, ownership="all", limit=1) == [personal.name]
+        assert _first_page(client, ownership="all", limit=1) == [personal.name]
 
 
 def test_a_personal_share_is_listed_as_shared_never_as_mine(client, gov):
@@ -47,7 +62,7 @@ def test_an_org_collection_shared_with_a_member_is_theirs_not_shared(client, gov
     org_coll = gov.collection(gov.alice)
     gov.share(org_coll, gov.bob)
     with gov.acting_as(gov.bob):
-        assert org_coll.name not in _names(client, "/api/collections/shared-with-me")
+        assert org_coll.name not in _plain_names(client, "/api/collections/shared-with-me")
         assert org_coll.name not in _names(client, ownership="shared")
         assert org_coll.name in _names(client, ownership="mine")
 
@@ -68,12 +83,11 @@ def test_shared_by_is_the_share_made_to_the_caller(client, gov):
     gov.share(shared, gov.outsider, by=gov.outsider)
     gov.share(shared, gov.bob, by=gov.alice)
     with gov.acting_as(gov.bob, org=None):
-        for path, params in (
-            ("/api/collections/shared-with-me", {}),
-            ("/api/collections", {"ownership": "shared"}),
-        ):
-            rows = client.get(path, params=params).json()
-            assert [r["shared_by"]["email"] for r in rows] == [gov.alice.email], path
+        shared_with_me = client.get("/api/collections/shared-with-me")
+        assert shared_with_me.status_code == 200, shared_with_me.text
+        listed = api_rows(client, "/api/collections", params={"ownership": "shared"})
+    for path, rows in (("shared-with-me", shared_with_me.json()), ("ownership=shared", listed)):
+        assert [r["shared_by"]["email"] for r in rows] == [gov.alice.email], path
 
 
 def test_for_files_names_only_the_callers_own_collections(client, gov):
@@ -83,9 +97,9 @@ def test_for_files_names_only_the_callers_own_collections(client, gov):
     gov.share(shared, gov.bob)
     params = {"file_uuids": [str(media_file.uuid)]}
     with gov.acting_as(gov.bob, org=None):
-        assert _names(client, "/api/collections/for-files", **params) == []
+        assert _plain_names(client, "/api/collections/for-files", **params) == []
     with gov.acting_as(gov.alice, org=None):
-        assert _names(client, "/api/collections/for-files", **params) == [shared.name]
+        assert _plain_names(client, "/api/collections/for-files", **params) == [shared.name]
 
 
 def test_collection_detail_carries_no_files_and_the_media_page_hides_a_quarantined_member(

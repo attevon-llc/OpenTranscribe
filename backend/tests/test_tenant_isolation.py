@@ -16,6 +16,7 @@ Two key invariants are asserted throughout:
 import uuid as uuid_pkg
 
 import pytest
+from fixtures.cursor_pages import api_rows
 
 from app.core.exceptions import ResourceNotFoundError
 from app.core.tenancy import UNSCOPED
@@ -732,6 +733,14 @@ class TestProfileOrgStamping:
 # --------------------------------------------------------------------------- #
 # (h) list_collections tenant scoping                                          #
 # --------------------------------------------------------------------------- #
+def _listed_mine(client, headers) -> list[dict]:
+    """Every collection ``GET /collections?ownership=mine`` lists, across its cursor pages."""
+    rows: list[dict] = api_rows(
+        client, "/api/collections", params={"ownership": "mine"}, headers=headers
+    )
+    return rows
+
+
 class TestListCollectionsTenantScope:
     """Scenario (c): the same-user collections listing is org-gated — personal
     scope hides org-stamped collections and org scope hides personal ones."""
@@ -742,9 +751,7 @@ class TestListCollectionsTenantScope:
         personal_coll = _mk_collection(w.db, user=w.user_a, org_id=None)
         headers = _login(client, w.user_a)  # local token -> personal scope
 
-        resp = client.get("/api/collections?ownership=mine", headers=headers)
-        assert resp.status_code == 200
-        names = {c["name"] for c in resp.json()}
+        names = {c["name"] for c in _listed_mine(client, headers)}
         assert personal_coll.name in names
         assert org_coll.name not in names
 
@@ -764,11 +771,9 @@ class TestListCollectionsTenantScope:
             user=w.user_a, org_id=w.org_a.id, org_role="org:member"
         )
         try:
-            resp = client.get("/api/collections?ownership=mine", headers=headers)
+            names = {c["name"] for c in _listed_mine(client, headers)}
         finally:
             app.dependency_overrides.pop(get_current_context, None)
 
-        assert resp.status_code == 200
-        names = {c["name"] for c in resp.json()}
         assert org_coll.name in names
         assert personal_coll.name not in names

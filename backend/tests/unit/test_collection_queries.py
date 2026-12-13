@@ -155,15 +155,17 @@ def test_shares_and_their_lookups(db_session, world):
 
 def test_list_shares_pages_newest_first_and_breaks_a_created_at_tie_by_id(db_session, world):
     owner, other, _, coll = world
+    # One share per person: a collection holds at most one share per user (_collection_share_user_uc).
+    targets = [other, _user(db_session, "second"), _user(db_session, "third")]
     shares = [
         CollectionShare(
             collection_id=coll.id,
             shared_by_id=owner.id,
             target_type="user",
-            target_user_id=other.id,
+            target_user_id=target.id,
             permission="viewer",
         )
-        for _ in range(3)
+        for target in targets
     ]
     db_session.add_all(shares)
     db_session.flush()

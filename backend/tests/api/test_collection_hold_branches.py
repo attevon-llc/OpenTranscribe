@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 from fastapi import status
+from fixtures.cursor_pages import api_rows
 
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
@@ -64,7 +65,7 @@ def test_the_list_reveals_hold_uuids_only_to_the_org_admin(client, gov, holds_on
 
     def hold_of(person) -> dict:
         with gov.acting_as(person):
-            rows = client.get("/api/collections").json()
+            rows = api_rows(client, "/api/collections")
         return next(r["hold"] for r in rows if r["name"] == collection.name)
 
     member, admin = hold_of(gov.alice), hold_of(gov.admin)

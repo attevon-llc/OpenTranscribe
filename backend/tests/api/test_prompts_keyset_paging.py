@@ -19,6 +19,7 @@ from fixtures.keyset_walk import walk_pages
 from sqlalchemy import text
 
 from app.models.prompt import SummaryPrompt
+from app.models.user import User
 from app.services.summary_prompt_queries import list_prompts_page
 from app.services.summary_prompt_queries import shared_library_page
 
@@ -66,15 +67,35 @@ def test_a_foreign_cursor_is_422_on_both_prompt_lists(client, user_token_headers
         assert response.status_code == 422, (path, response.text)
 
 
+def _other_users(db, n: int) -> list[int]:
+    users = [
+        User(
+            email=f"ksprompt_{uuid.uuid4().hex[:10]}@example.com",
+            full_name="prompt owner",
+            hashed_password="x",
+            is_active=True,
+            role="user",
+        )
+        for _ in range(n)
+    ]
+    db.add_all(users)
+    db.flush()
+    return [u.id for u in users]
+
+
 def test_the_prompt_page_reads_the_callers_prompts_by_index(ddl_session, ddl_normal_user):
+    # 3,000 prompts for each of 20 owners. With the caller's prompts alone ``user_id = :user``
+    # matches every row, so walking an index in the page's sort order and filtering costs the
+    # same as the user index and the planner rightly takes it; the test then says nothing.
+    owners = [ddl_normal_user.id, *_other_users(ddl_session, 19)]
     ddl_session.execute(
         text(
             "INSERT INTO summary_prompt (uuid, user_id, name, prompt_text, content_type, "
             "is_system_default, is_active, is_shared, usage_count) "
-            "SELECT gen_random_uuid(), :user, 'p' || g, 'x', 'general', false, true, false, 0 "
-            "FROM generate_series(1, 3000) g"
+            "SELECT gen_random_uuid(), (:owners)[1 + g % 20], 'p' || g, 'x', 'general', "
+            "false, true, false, 0 FROM generate_series(1, 20 * 3000) g"
         ),
-        {"user": ddl_normal_user.id},
+        {"owners": owners},
     )
     ddl_session.execute(text("ANALYZE summary_prompt"))
     conditions = [SummaryPrompt.user_id == ddl_normal_user.id]

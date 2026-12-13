@@ -21,6 +21,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from fixtures.cursor_pages import api_rows
 
 # Runs by DEFAULT. This module was gated behind RUN_ADVANCED_ADMIN_TESTS with the reason
 # "Advanced admin security features in development" — but every test in it passes, and did so on the first run once the gate
@@ -538,16 +539,18 @@ class TestUserSearchEndpoint:
             db_session.add(user)
         db_session.commit()
 
-        response = client.get(
+        users = api_rows(
+            client,
             "/api/admin/users/search",
             headers=admin_token_headers,
             params={"query": "searchtest"},
+            items="users",
         )
 
-        assert response.status_code == 200
-        data = response.json()
-        assert "users" in data
-        assert "total" in data
+        emails = {u["email"] for u in users}
+        assert {f"searchtest{i}@example.com" for i in range(5)} <= emails
+        haystacks = [f"{u['email']} {u.get('full_name') or ''}".lower() for u in users]
+        assert all("searchtest" in h for h in haystacks), "the query must narrow the list"
 
     def test_search_with_role_filter(self, client, db_session, admin_token_headers):
         """Test user search with role filter."""

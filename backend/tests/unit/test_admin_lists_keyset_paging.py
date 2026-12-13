@@ -9,6 +9,7 @@ functions took ``offset``, not ``cursor``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -43,7 +44,8 @@ def assert_walk_is_exact(pages: list[list], cursors: list[str | None], expected:
 
 
 def row_id(row) -> int:
-    return int(row[0].id if isinstance(row, tuple) else row.id)
+    """The leading entity's id: a result ``Row`` is a ``Sequence``, not a ``tuple``."""
+    return int(row[0].id if isinstance(row, Sequence) else row.id)
 
 
 # --- the takedown review queues -------------------------------------------------------------

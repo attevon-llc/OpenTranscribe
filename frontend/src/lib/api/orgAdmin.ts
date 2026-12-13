@@ -42,9 +42,11 @@ export interface OrgQuarantinedFile {
   quarantined_by_display?: string | null;
 }
 
+/** One keyset page of the organization's takedown queue (`null` cursor: the last page). */
 export interface OrgQuarantinedFilesList {
   files: OrgQuarantinedFile[];
-  total: number;
+  limit: number;
+  next_cursor: string | null;
 }
 
 export interface OrgTakedownActionResult {
@@ -178,13 +180,13 @@ export class OrgAdminApi {
   /** This organization's taken-down files, newest first. */
   static async listQuarantinedFiles(params?: {
     limit?: number;
-    offset?: number;
+    cursor?: string | null;
     include_legal_holds?: boolean;
   }): Promise<OrgQuarantinedFilesList> {
     const response = await axiosInstance.get('/org-admin/files/quarantined', {
       params: {
         limit: params?.limit,
-        offset: params?.offset,
+        cursor: params?.cursor ?? undefined,
         include_legal_holds: params?.include_legal_holds,
       },
     });

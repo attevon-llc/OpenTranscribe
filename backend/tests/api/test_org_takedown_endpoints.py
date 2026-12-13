@@ -160,16 +160,25 @@ class TestTenantIsolation:
         a = w.client.get(f"{BASE}/quarantined", headers=w.admin_a_headers).json()
         b = w.client.get(f"{BASE}/quarantined", headers=w.admin_b_headers).json()
 
-        assert [f["uuid"] for f in a["files"]] == [str(w.file.uuid)] and a["total"] == 1
-        assert [f["uuid"] for f in b["files"]] == [str(w.other_org_file.uuid)] and b["total"] == 1
+        assert [f["uuid"] for f in a["files"]] == [str(w.file.uuid)]
+        assert [f["uuid"] for f in b["files"]] == [str(w.other_org_file.uuid)]
+        assert a["next_cursor"] is None and b["next_cursor"] is None
 
-    def test_the_list_total_counts_only_the_callers_organization(self, world):
+    def test_a_page_ends_at_the_callers_organization_and_continues_by_cursor(self, world):
         w = world
         _quarantine(w.client, w.admin_a_headers, w.file.uuid)
         _quarantine(w.client, w.admin_a_headers, w.file2.uuid)
         _quarantine(w.client, w.admin_b_headers, w.other_org_file.uuid)
-        listing = w.client.get(f"{BASE}/quarantined?limit=1", headers=w.admin_a_headers).json()
-        assert listing["total"] == 2 and len(listing["files"]) == 1
+        first = w.client.get(f"{BASE}/quarantined?limit=1", headers=w.admin_a_headers).json()
+        second = w.client.get(
+            f"{BASE}/quarantined?limit=1&cursor={first['next_cursor']}", headers=w.admin_a_headers
+        ).json()
+        assert len(first["files"]) == 1 and first["next_cursor"] is not None
+        assert len(second["files"]) == 1 and second["next_cursor"] is None
+        assert {f["uuid"] for f in first["files"] + second["files"]} == {
+            str(w.file.uuid),
+            str(w.file2.uuid),
+        }
 
     @pytest.mark.parametrize("attacker", ["a", "b"])
     def test_quarantine_cannot_reach_another_tenants_file(self, world, storage, attacker):

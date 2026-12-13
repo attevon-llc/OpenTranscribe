@@ -62,7 +62,11 @@ class OrgQuarantinedFile(BaseModel):
 
 
 class OrgQuarantinedFilesList(BaseModel):
-    """Paginated takedown queue of one organization."""
+    """One keyset page of an organization's takedown queue, newest takedown first.
+
+    Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last).
+    """
 
     files: list[OrgQuarantinedFile]
-    total: int
+    limit: int
+    next_cursor: str | None = None

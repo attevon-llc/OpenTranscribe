@@ -33,6 +33,7 @@ from app_plan import nodes
 from app_plan import render
 from app_plan import rows_read
 from app_plan import scanned
+from fixtures.cursor_pages import walk_pages
 from plan_worlds import LIBRARY_SEED
 from plan_worlds import index_names_read
 from plan_worlds import indexes_led_by
@@ -108,38 +109,37 @@ def _take_down(db, actor: int) -> tuple[int, int]:
 def test_the_platform_review_list_reads_only_taken_down_files(
     seed_session, seed_handle, include_legal_holds
 ):
-    """``GET /admin/quarantine``: a takedown or a legal hold is rare, so the list is a walk of
-    a partial index that holds only them, never a read of the library."""
+    """``GET /admin/files/quarantined``: a takedown or a legal hold is rare, so a page, the
+    first or the one after a cursor, is a walk of a partial index that holds only them."""
     db, h = seed_session, seed_handle
     quarantined, held = _take_down(db, h["big_a"])
     expected = quarantined + held if include_legal_holds else quarantined
 
-    rows, total = afq.list_quarantined_files(
-        db, include_legal_holds=include_legal_holds, offset=0, limit=PAGE
+    rows, cursor = afq.list_quarantined_files(
+        db, include_legal_holds=include_legal_holds, cursor=None, limit=PAGE
     )
-    assert total == expected and len(rows) == min(PAGE, expected)
+    assert len(rows) == PAGE and cursor is not None
     assert rows[0][0].quarantined_at is not None  # taken-down files lead, newest first
-    for offset in (0, PAGE // 2):
+    for after in (None, cursor):
         for plan in _plans(
             db,
-            lambda o=offset: afq.list_quarantined_files(
-                db, include_legal_holds=include_legal_holds, offset=o, limit=PAGE
+            lambda c=after: afq.list_quarantined_files(
+                db, include_legal_holds=include_legal_holds, cursor=c, limit=PAGE
             ),
         ):
             assert rows_read(plan, "media_file") <= expected + PAGE, render(plan)
 
 
 def test_the_review_list_pages_in_a_total_order(seed_session, seed_handle):
-    """Legal-hold-only rows have no quarantine time: without the id tie-break two OFFSET pages
-    could repeat or skip them."""
+    """Legal-hold-only rows have no quarantine time: without the id tie-break a cursor could
+    repeat or skip them."""
     db, h = seed_session, seed_handle
     quarantined, held = _take_down(db, h["big_a"])
-    seen: list[int] = []
-    for offset in range(0, quarantined + held, 10):
-        rows, _total = afq.list_quarantined_files(
-            db, include_legal_holds=True, offset=offset, limit=10
-        )
-        seen += [int(r[0].id) for r in rows]
+    pages, _cursors = walk_pages(
+        lambda c: afq.list_quarantined_files(db, include_legal_holds=True, cursor=c, limit=10),
+        max_pages=(quarantined + held) // 10 + 2,
+    )
+    seen = [int(r[0].id) for page in pages for r in page]
 
     assert len(seen) == len(set(seen)) == quarantined + held
 
@@ -161,15 +161,16 @@ def test_an_organizations_takedown_list_stays_inside_its_tenant(
         ).scalar_one()
     )
 
-    rows, total = otq.list_taken_down_files(
-        db, org, include_legal_holds=include_legal_holds, offset=0, limit=PAGE
+    rows, cursor = otq.list_taken_down_files(
+        db, org, include_legal_holds=include_legal_holds, cursor=None, limit=PAGE
     )
-    assert total == in_org > 0
+    assert in_org > 0 and len(rows) == min(PAGE, in_org)
+    assert (cursor is not None) == (in_org > PAGE)
     assert {r[0].organization_id for r in rows} == {org}
     for plan in _plans(
         db,
         lambda: otq.list_taken_down_files(
-            db, org, include_legal_holds=include_legal_holds, offset=0, limit=PAGE
+            db, org, include_legal_holds=include_legal_holds, cursor=cursor, limit=PAGE
         ),
     ):
         assert_scope_in_index_cond(plan, "media_file", "organization_id")

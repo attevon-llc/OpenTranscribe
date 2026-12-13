@@ -48,13 +48,16 @@ const operatorRow = () => {
   return row;
 };
 
+const cursorOfCall = (index: number) =>
+  (get.mock.calls[index][1] as { params?: { cursor?: string } } | undefined)?.params?.cursor;
+
 describe('QuarantinePanel, organization scope (issue #1253)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('reads only the organization endpoint, never the platform queue', async () => {
-    get.mockResolvedValue({ data: { files: [orgRow()], total: 1 } } as never);
+    get.mockResolvedValue({ data: { files: [orgRow()], limit: 50, next_cursor: null } } as never);
 
     render(QuarantinePanel, { scope: 'organization' });
 
@@ -64,8 +67,33 @@ describe('QuarantinePanel, organization scope (issue #1253)', () => {
     expect(screen.getByText('settings.quarantine.orgTitle')).toBeInTheDocument();
   });
 
+  it('pages by cursor: Next sends the cursor it was given, Previous goes back to page one', async () => {
+    get.mockImplementation(((_url: string, config?: { params?: { cursor?: string } }) =>
+      Promise.resolve({
+        data: config?.params?.cursor
+          ? { files: [orgRow({ uuid: 'f-2', filename: 'two.wav' })], limit: 50, next_cursor: null }
+          : {
+              files: [orgRow({ uuid: 'f-1', filename: 'one.wav' })],
+              limit: 50,
+              next_cursor: 'cur-2',
+            },
+      })) as never);
+
+    render(QuarantinePanel, { scope: 'organization' });
+    await waitFor(() => expect(screen.getByText('one.wav')).toBeInTheDocument());
+    expect(cursorOfCall(0)).toBeUndefined();
+
+    await fireEvent.click(screen.getByTestId('cursor-pager-next'));
+    await waitFor(() => expect(screen.getByText('two.wav')).toBeInTheDocument());
+    expect(cursorOfCall(1)).toBe('cur-2');
+    expect(screen.getByTestId('cursor-pager-next')).toBeDisabled();
+
+    await fireEvent.click(screen.getByTestId('cursor-pager-previous'));
+    await waitFor(() => expect(screen.getByText('one.wav')).toBeInTheDocument());
+  });
+
   it('offers Release for the files the organization placed and shows who and why', async () => {
-    get.mockResolvedValue({ data: { files: [orgRow()], total: 1 } } as never);
+    get.mockResolvedValue({ data: { files: [orgRow()], limit: 50, next_cursor: null } } as never);
 
     render(QuarantinePanel, { scope: 'organization' });
 
@@ -76,7 +104,9 @@ describe('QuarantinePanel, organization scope (issue #1253)', () => {
   });
 
   it('shows an operator takedown without a Release button, a reason or an actor', async () => {
-    get.mockResolvedValue({ data: { files: [operatorRow()], total: 1 } } as never);
+    get.mockResolvedValue({
+      data: { files: [operatorRow()], limit: 50, next_cursor: null },
+    } as never);
 
     render(QuarantinePanel, { scope: 'organization' });
 
@@ -90,7 +120,7 @@ describe('QuarantinePanel, organization scope (issue #1253)', () => {
   });
 
   it('releases through the organization endpoint and refetches', async () => {
-    get.mockResolvedValue({ data: { files: [orgRow()], total: 1 } } as never);
+    get.mockResolvedValue({ data: { files: [orgRow()], limit: 50, next_cursor: null } } as never);
     post.mockResolvedValue({ data: { uuid: 'file-own', is_quarantined: false } } as never);
 
     render(QuarantinePanel, { scope: 'organization' });
@@ -104,7 +134,7 @@ describe('QuarantinePanel, organization scope (issue #1253)', () => {
   });
 
   it('warns instead of reporting success when storage kept the media blocked', async () => {
-    get.mockResolvedValue({ data: { files: [orgRow()], total: 1 } } as never);
+    get.mockResolvedValue({ data: { files: [orgRow()], limit: 50, next_cursor: null } } as never);
     post.mockResolvedValue({
       data: {
         uuid: 'file-own',
@@ -136,7 +166,7 @@ describe('QuarantinePanel, organization scope (issue #1253)', () => {
   });
 
   it('refetches, and does not retry, when the release is refused', async () => {
-    get.mockResolvedValue({ data: { files: [orgRow()], total: 1 } } as never);
+    get.mockResolvedValue({ data: { files: [orgRow()], limit: 50, next_cursor: null } } as never);
     post.mockRejectedValue({
       response: { status: 403, data: { detail: { code: 'takedown_platform_origin' } } },
     });
@@ -176,7 +206,8 @@ describe('QuarantinePanel, platform scope is unchanged', () => {
             takedown_origin: 'platform',
           },
         ],
-        total: 1,
+        limit: 50,
+        next_cursor: null,
       },
     } as never);
 
@@ -219,7 +250,8 @@ describe('QuarantinePanel notice records (issue #1254)', () => {
             { notice_uuid: 'n2', link_uuid: 'l2', notice_type: 'court_order', status: 'upheld' },
           ]),
         ],
-        total: 1,
+        limit: 50,
+        next_cursor: null,
       },
     } as never);
 
@@ -240,7 +272,8 @@ describe('QuarantinePanel notice records (issue #1254)', () => {
             notices: [{ notice_uuid: 'n1', link_uuid: 'l1', notice_type: 'dmca', status: 'open' }],
           },
         ],
-        total: 1,
+        limit: 50,
+        next_cursor: null,
       },
     } as never);
     render(QuarantinePanel, { scope: 'organization' });
@@ -284,7 +317,7 @@ describe('toRows', () => {
 
   describe('quarantine versus legal hold wording', () => {
     it('explains that a takedown legal hold is not the Settings legal holds feature', async () => {
-      get.mockResolvedValue({ data: { files: [], total: 0 } } as never);
+      get.mockResolvedValue({ data: { files: [], limit: 50, next_cursor: null } } as never);
       render(QuarantinePanel);
 
       expect(screen.getByTestId('quarantine-hold-help')).toHaveTextContent(
@@ -293,7 +326,7 @@ describe('toRows', () => {
     });
 
     it('links the platform queue to Settings > Legal holds', async () => {
-      get.mockResolvedValue({ data: { files: [], total: 0 } } as never);
+      get.mockResolvedValue({ data: { files: [], limit: 50, next_cursor: null } } as never);
       render(QuarantinePanel);
 
       await fireEvent.click(screen.getByTestId('quarantine-open-holds'));
@@ -302,7 +335,7 @@ describe('toRows', () => {
     });
 
     it('offers no link from the organization queue, whose admins may lack that section', async () => {
-      get.mockResolvedValue({ data: { files: [], total: 0 } } as never);
+      get.mockResolvedValue({ data: { files: [], limit: 50, next_cursor: null } } as never);
       render(QuarantinePanel, { scope: 'organization' });
 
       expect(screen.getByTestId('quarantine-hold-help')).toBeInTheDocument();

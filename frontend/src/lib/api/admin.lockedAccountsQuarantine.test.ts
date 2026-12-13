@@ -71,12 +71,12 @@ describe('AdminApi quarantine (issue #576)', () => {
   });
 
   it('listQuarantinedFiles calls the exact path with params', async () => {
-    get.mockResolvedValue({ data: { files: [], total: 0 } } as never);
+    get.mockResolvedValue({ data: { files: [], limit: 50, next_cursor: null } } as never);
 
-    await AdminApi.listQuarantinedFiles({ limit: 50, offset: 0, include_legal_holds: true });
+    await AdminApi.listQuarantinedFiles({ limit: 50, cursor: 'c-2', include_legal_holds: true });
 
     expect(get).toHaveBeenCalledWith('/admin/files/quarantined', {
-      params: { limit: 50, offset: 0, include_legal_holds: true },
+      params: { limit: 50, cursor: 'c-2', include_legal_holds: true },
     });
   });
 

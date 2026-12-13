@@ -37,7 +37,7 @@ def test_find_org_file_refuses_another_organizations_file(db_session):
     assert find_org_file(db_session, mine.uuid, org_b.id) is None
 
 
-def test_list_taken_down_files_scopes_pages_and_counts(db_session):
+def test_list_taken_down_files_scopes_and_pages(db_session):
     org, other = make_org(db_session, "a"), make_org(db_session, "b")
     owner = make_user(db_session, "owner")
     held, down, clean = (make_file(db_session, owner, org.id) for _ in range(3))
@@ -47,20 +47,25 @@ def test_list_taken_down_files_scopes_pages_and_counts(db_session):
     foreign.is_quarantined = True
     db_session.commit()
 
-    rows, total = list_taken_down_files(
-        db_session, org.id, include_legal_holds=False, offset=0, limit=10
+    rows, next_cursor = list_taken_down_files(
+        db_session, org.id, include_legal_holds=False, cursor=None, limit=10
     )
-    assert total == 1
+    assert next_cursor is None
     assert [r[0].id for r in rows] == [down.id]
     assert rows[0][1].id == owner.id  # owner joined
     assert rows[0][3] is None  # owner is not a member of the organization
 
-    rows, total = list_taken_down_files(
-        db_session, org.id, include_legal_holds=True, offset=0, limit=1
+    rows, next_cursor = list_taken_down_files(
+        db_session, org.id, include_legal_holds=True, cursor=None, limit=1
     )
-    assert total == 2
+    assert next_cursor is not None
     assert len(rows) == 1
-    assert clean.id not in {r[0].id for r in rows}
+    rest, last = list_taken_down_files(
+        db_session, org.id, include_legal_holds=True, cursor=next_cursor, limit=1
+    )
+    assert last is None and len(rest) == 1
+    assert {r[0].id for r in rows + rest} == {down.id, held.id}
+    assert clean.id not in {r[0].id for r in rows + rest}
 
 
 def test_find_org_hold_and_org_files_by_uuid_stay_inside_the_organization(db_session):

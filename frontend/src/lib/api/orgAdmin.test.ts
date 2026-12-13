@@ -16,12 +16,12 @@ describe('OrgAdminApi (issue #1253)', () => {
   });
 
   it('lists from the organization path with the paging params', async () => {
-    get.mockResolvedValue({ data: { files: [], total: 0 } } as never);
+    get.mockResolvedValue({ data: { files: [], limit: 10, next_cursor: null } } as never);
 
-    await OrgAdminApi.listQuarantinedFiles({ limit: 10, offset: 20, include_legal_holds: true });
+    await OrgAdminApi.listQuarantinedFiles({ limit: 10, cursor: 'c-2', include_legal_holds: true });
 
     expect(get).toHaveBeenCalledWith('/org-admin/files/quarantined', {
-      params: { limit: 10, offset: 20, include_legal_holds: true },
+      params: { limit: 10, cursor: 'c-2', include_legal_holds: true },
     });
   });
 

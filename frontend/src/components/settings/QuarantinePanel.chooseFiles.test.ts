@@ -35,8 +35,8 @@ const CLIP = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  admin.listQuarantinedFiles.mockResolvedValue({ files: [], total: 0 });
-  orgAdmin.listQuarantinedFiles.mockResolvedValue({ files: [], total: 0 });
+  admin.listQuarantinedFiles.mockResolvedValue({ files: [], limit: 50, next_cursor: null });
+  orgAdmin.listQuarantinedFiles.mockResolvedValue({ files: [], limit: 50, next_cursor: null });
   notices.list.mockResolvedValue({ notices: [], total: 0 });
   fileSearch.searchAdminFiles.mockResolvedValue([CLIP]);
   admin.quarantineFile.mockResolvedValue({ uuid: 'f-1', is_quarantined: true });

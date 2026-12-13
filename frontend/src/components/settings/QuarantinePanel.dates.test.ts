@@ -28,7 +28,9 @@ const row = {
 
 describe('QuarantinePanel dates', () => {
   it('formats the quarantine date in the interface language, not raw ISO', async () => {
-    vi.mocked(axiosInstance.get).mockResolvedValue({ data: { files: [row], total: 1 } } as never);
+    vi.mocked(axiosInstance.get).mockResolvedValue({
+      data: { files: [row], limit: 50, next_cursor: null },
+    } as never);
     const { container } = render(QuarantinePanel, { scope: 'organization' });
     await waitFor(() => expect(container.querySelector('tbody tr')).not.toBeNull());
     const text = container.querySelector('tbody')?.textContent ?? '';

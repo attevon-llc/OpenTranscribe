@@ -147,9 +147,11 @@ export interface QuarantinedFile {
   notices: { notice_uuid: string; link_uuid: string; notice_type: string; status: string }[];
 }
 
+/** One keyset page of the review queue; `next_cursor` goes back as `cursor`, `null` is the last. */
 export interface QuarantinedFilesList {
   files: QuarantinedFile[];
-  total: number;
+  limit: number;
+  next_cursor: string | null;
 }
 
 /**
@@ -304,13 +306,13 @@ export class AdminApi {
    */
   static async listQuarantinedFiles(params?: {
     limit?: number;
-    offset?: number;
+    cursor?: string | null;
     include_legal_holds?: boolean;
   }): Promise<QuarantinedFilesList> {
     const response = await axiosInstance.get('/admin/files/quarantined', {
       params: {
         limit: params?.limit,
-        offset: params?.offset,
+        cursor: params?.cursor ?? undefined,
         include_legal_holds: params?.include_legal_holds,
       },
     });

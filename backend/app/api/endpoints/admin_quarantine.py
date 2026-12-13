@@ -45,7 +45,7 @@ def _request_meta(request: Request) -> tuple[str, str]:
 @router.get("/files/quarantined", response_model=QuarantinedFilesList)
 def list_quarantined_files(
     limit: int = Query(100, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     include_legal_holds: bool = Query(
         False,
         description=(
@@ -61,7 +61,8 @@ def list_quarantined_files(
     """List taken-down files for admin review (abuse/DMCA queue).
 
     Quarantined files are hidden from every normal read surface, so this is the
-    only place an admin can see and act on them. Newest takedown first.
+    only place an admin can see and act on them. Newest takedown first, paged by keyset cursor
+    (``next_cursor`` goes back as ``cursor``; ``null`` is the last page).
 
     By default this is the takedown QUEUE (``is_quarantined IS TRUE``) only.
     ``release(clear_legal_hold=False)`` unquarantines a file (restoring normal
@@ -78,8 +79,8 @@ def list_quarantined_files(
     # so this needs two aliased OUTER joins, not a per-row lookup (issue #576).
     # Both are OUTER: `quarantined_by` is nullable (pre-v371 rows), and
     # an INNER join there would silently drop legacy rows from the queue entirely.
-    rows, total = query_quarantined_files(
-        db, include_legal_holds=include_legal_holds, offset=offset, limit=limit
+    rows, next_cursor = query_quarantined_files(
+        db, include_legal_holds=include_legal_holds, cursor=cursor, limit=limit
     )
     audit_metadata_access(
         db,
@@ -114,7 +115,7 @@ def list_quarantined_files(
         )
         for f, owner, quarantined_by, org in rows
     ]
-    return QuarantinedFilesList(files=files, total=int(total))
+    return QuarantinedFilesList(files=files, limit=limit, next_cursor=next_cursor)
 
 
 @router.post("/files/{file_uuid}/quarantine", response_model=QuarantineActionResponse)

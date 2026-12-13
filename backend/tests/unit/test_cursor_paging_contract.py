@@ -43,6 +43,8 @@ CURSOR_ROUTES: list[tuple[str, str, str | None]] = [
     ("/api/prompts", "cursor", "next_cursor"),
     ("/api/prompts/shared/library", "cursor", "next_cursor"),
     ("/api/watch-sources/{source_uuid}/files", "cursor", "next_cursor"),
+    ("/api/admin/files/quarantined", "cursor", "next_cursor"),
+    ("/api/org-admin/files/quarantined", "cursor", "next_cursor"),
 ]
 
 

@@ -146,7 +146,7 @@ impl Aligner {
     /// Re-times the words of every segment from `pcm` (mono, at [`Self::sample_rate`], the whole
     /// file). A chunk that cannot be aligned keeps its words' times.
     ///
-    /// The chunks that fit the model go to it [`BATCH_CHUNKS`] at a time, so the device runs the
+    /// The chunks that fit the model go to it 16 (`BATCH_CHUNKS`) at a time, so the device runs the
     /// clips of one length bucket together; each chunk's words come out as they would from a pass
     /// of their own.
     ///

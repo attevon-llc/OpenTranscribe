@@ -92,8 +92,15 @@ def _ready(ddl_template: str) -> sc.SeedTemplate:
 
 
 def test_the_copy_holds_the_recipes_rows_and_the_handle(seed_session, seed_handle):
-    assert seed_handle["salt"] == _SALT
-    assert len(seed_handle["files"]) == _FILES
+    # The salt is the BUILDER's import-time value: another xdist worker, or an earlier run whose
+    # template is still cached, may have built it, so compare it with the rows, not with _SALT.
+    paths = seed_session.execute(
+        text("SELECT storage_path FROM media_file WHERE id = ANY(:ids)"),
+        {"ids": seed_handle["files"]},
+    ).scalars()
+    assert (
+        sorted(path.rsplit("/", 1)[0] for path in paths) == [f"seed/{seed_handle['salt']}"] * _FILES
+    )
     speakers = seed_session.execute(
         text("SELECT count(*) FROM speaker WHERE user_id = :u"), {"u": seed_handle["user"]}
     ).scalar_one()
@@ -139,13 +146,15 @@ def test_a_write_in_one_copy_is_invisible_in_another(ddl_template, seed_session,
             register_private_engine(other)
             try:
                 with other.begin() as write:
+                    # (user_id, media_file_id, name) is unique: one marked name per speaker.
                     write.execute(
-                        text("UPDATE speaker SET name = :m WHERE user_id = :u"),
+                        text("UPDATE speaker SET name = :m || '-' || id WHERE user_id = :u"),
                         {"m": marker, "u": seed_handle["user"]},
                     )
                 with other.connect() as read:
                     changed = read.execute(
-                        text("SELECT count(*) FROM speaker WHERE name = :m"), {"m": marker}
+                        text("SELECT count(*) FROM speaker WHERE name LIKE :m"),
+                        {"m": f"{marker}-%"},
                     ).scalar_one()
             finally:
                 other.dispose()
@@ -154,7 +163,7 @@ def test_a_write_in_one_copy_is_invisible_in_another(ddl_template, seed_session,
 
     assert changed == _FILES * _SPEAKERS_PER_FILE, "control: the write landed in its own copy"
     seen = seed_session.execute(
-        text("SELECT count(*) FROM speaker WHERE name = :m"), {"m": marker}
+        text("SELECT count(*) FROM speaker WHERE name LIKE :m"), {"m": f"{marker}-%"}
     ).scalar_one()
     assert seen == 0
 

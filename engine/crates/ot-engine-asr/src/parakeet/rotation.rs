@@ -168,10 +168,18 @@ impl Feed {
 
     /// The live state of job `id`, or `make()` stored as it. A job's later submissions share
     /// its cap: the entry lives as long as any of its slices does.
+    ///
+    /// A cancelled entry is a run that has ended, whose slices are still queued until the runner
+    /// drops them; a new run of the same id (a client's retry, which reuses the job id) gets a
+    /// state of its own. Reusing the old one handed the retry's windows to a cancelled backlog
+    /// and dropped its sink unanswered: "the recogniser stopped before every window was
+    /// answered", UNAVAILABLE, 30 times in RR13 step 5d, and 24 batch files failed.
     pub fn job(&self, id: JobId, make: impl FnOnce() -> SliceJob) -> Arc<SliceJob> {
         let mut jobs = lock(&self.jobs);
         jobs.retain(|_, w| w.strong_count() > 0);
-        if let Some(job) = jobs.get(&id).and_then(Weak::upgrade) {
+        if let Some(job) = jobs.get(&id).and_then(Weak::upgrade)
+            && !job.cancel.is_cancelled()
+        {
             return job;
         }
         let job = Arc::new(make());

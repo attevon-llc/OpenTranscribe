@@ -12,6 +12,12 @@
 //! wait for a hold, and nor does any waiter once it has waited twice its own load time (measured,
 //! or estimated from its bytes at the card's last measured load rate) or `admission.load_wait_s`.
 //! Work in flight always holds a model.
+//!
+//! **Nothing is evicted for a load it does not make room for.** Before it evicts, a load counts
+//! what can be given back for it now ([`reclaimable`]: cached workspaces and the idle lazy models
+//! that give way to it); when that and the free room together are less than its smallest size it
+//! waits and every model stays. The governor's evictable figure is no guide here: it counts the
+//! weights of models at work too. The free room never includes the live reserve.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -60,6 +66,7 @@ pub(super) fn wait(
             room: entries
                 .get(id)
                 .map_or_else(|| shared.gov.room(0), |e| shared.gov.room(least_need(e))),
+            idle_bytes: reclaimable(shared, entries, id, true, now),
         }
     } else {
         RegistryError::Wait {
@@ -198,11 +205,16 @@ pub(super) fn weights_with_room(
         return Room::Wait;
     };
     let need = load_need(e);
-    if shared.gov.available_bytes() < need {
-        if !can_evict_for(&shared.gov, least_need(e)) {
+    let available = shared.gov.available_bytes();
+    if available < need {
+        let waived = waived(shared, e, waiting_since, now);
+        // Evict nothing unless what can be given back now makes room for the smallest size: an
+        // idle model unloaded for a load that still does not fit is reloaded by its own next
+        // request (RR13 step 5d: turbo unloaded and reloaded 53 times for a Parakeet load 154 MiB
+        // short, while the rest of the "evictable" figure was a live model at work).
+        if available.saturating_add(reclaimable(shared, entries, id, waived, now)) < least_need(e) {
             return Room::Wait;
         }
-        let waived = waived(shared, e, waiting_since, now);
         let victims = evict(shared, entries, (need, EvictReason::Room), Some(id), waived);
         if !victims.is_empty() {
             return Room::Unload(victims);
@@ -275,6 +287,32 @@ pub(super) fn evict_after_oom(
         Some(id),
         waived,
     )
+}
+
+/// Bytes [`evict`] could give back for the waiter `id` now: every cached workspace, and the
+/// weights of each idle lazy model that gives way to it (past its hold, of a lower class, or any
+/// when `waived`). A model with work in flight is not counted, nor its weights: the registry never
+/// evicts it, though the governor's [`crate::Room::evictable_bytes`] counts them.
+pub(super) fn reclaimable(
+    shared: &Shared,
+    entries: &Entries,
+    id: &ModelId,
+    waived: bool,
+    now: Instant,
+) -> u64 {
+    let waiter = entries.get(id);
+    entries
+        .iter()
+        .filter(|(k, _)| *k != id)
+        .map(|(_, e)| {
+            let weights = if is_idle_lazy(e) && gives_way(shared, waiter, e, waived, now) {
+                lease_bytes(e.weights.as_ref())
+            } else {
+                0
+            };
+            weights.saturating_add(lease_bytes(e.workspace.as_ref()))
+        })
+        .fold(0, u64::saturating_add)
 }
 
 /// [`RegistryError::NoRoom`] when `id` (entry `e`) cannot be held even with every evictable lease

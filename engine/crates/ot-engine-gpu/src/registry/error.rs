@@ -27,7 +27,11 @@ pub enum RegistryError {
         retry_after: Duration,
     },
     /// The request waited `admission.load_wait_s` for its model.
-    #[error("model {model} could not be loaded within admission.load_wait_s: {room}")]
+    #[error(
+        "model {model} could not be loaded within admission.load_wait_s: {room}; {} MiB of \
+         that is idle now, work in flight holds the rest",
+        idle_bytes.div_ceil(crate::governor::MIB)
+    )]
     ResourceExhausted {
         /// The model asked for.
         model: ModelId,
@@ -35,6 +39,10 @@ pub enum RegistryError {
         retry_after: Duration,
         /// The books when it gave up.
         room: Room,
+        /// What eviction could give back for this model now: cached workspaces and idle lazy
+        /// models. The governor's `room.evictable_bytes` also counts models with work in flight,
+        /// which the registry never evicts.
+        idle_bytes: u64,
     },
     /// The model cannot be held under this budget, whatever else is evicted: waiting would not
     /// help, only a bigger `gpu.vram_budget_mb` or fewer pinned models would

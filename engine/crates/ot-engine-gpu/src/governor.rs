@@ -393,7 +393,7 @@ impl fmt::Display for Room {
             f,
             "it needs {} MiB of VRAM; the budget for leases is {} MiB ({} MiB while other \
              processes hold memory), of which {} MiB are leased, {} MiB are reserved for live \
-             sessions and {} MiB of the leased could be given back",
+             sessions and {} MiB of the leased could be given back once idle",
             mib(self.need_bytes),
             mib(self.budget_bytes),
             mib(self.effective_bytes),

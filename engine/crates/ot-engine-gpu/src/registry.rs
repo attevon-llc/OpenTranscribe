@@ -32,7 +32,8 @@
 //! - **A load waits instead of thrashing, but not for long.** An idle model inside its hold is
 //!   evicted for a waiter of the same or a lower class only once the waiter has waited twice its
 //!   own load time (measured, or estimated from its bytes at the card's last load rate), or
-//!   `admission.load_wait_s`: a load is never refused for memory an idle model holds. A model
+//!   `admission.load_wait_s`: a load is never refused for memory an idle model holds, and no
+//!   idle model is unloaded for a load that would still not fit after it (`policy`). A model
 //!   that could only be leased a smaller batch while an idle model is inside its hold waits for
 //!   that hold instead (its lease is fixed for its residency). Past the wait, with nothing idle to
 //!   evict, the answer is `RESOURCE_EXHAUSTED` with a retry hint. A wait is logged once per load

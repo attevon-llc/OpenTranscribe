@@ -26,6 +26,7 @@ from app_plan import assert_no_seq_scan
 from app_plan import assert_scope_in_index_cond
 from app_plan import capture
 from app_plan import explain_last
+from app_plan import nodes
 from app_plan import render
 from app_plan import rows_read
 from app_plan import scanned
@@ -148,15 +149,40 @@ def test_one_collections_member_page_and_shares_are_index_reads(seed_session, se
     _plan(db, lambda: cq.collection_has_shares(db, cid))
 
 
+def _held_probe_reads_by_index(db, cid: int, call) -> None:
+    """The probe reads the collection's members or the held files, each by an index, and never
+    the library: either side may drive (the members by ``collection_id``, or the rare held files
+    probing the members by ``media_file_id``), so the bound is their sizes, not an index name."""
+    plan = _plan(db, call)
+    flagged = int(
+        db.execute(
+            text("SELECT count(*) FROM media_file WHERE is_quarantined OR legal_hold")
+        ).scalar_one()
+    )
+    for column in ("collection_id", "media_file_id"):
+        if any(column in c for c in _index_conds(plan, "collection_member")):
+            break
+    else:
+        raise AssertionError(f"collection_member is not read by a key\n{render(plan)}")
+    assert rows_read(plan, "collection_member") <= _members(db, cid) + POINT, render(plan)
+    assert rows_read(plan, "media_file") <= _members(db, cid) + flagged + POINT, render(plan)
+
+
+def _index_conds(plan: dict[str, Any], table: str) -> list[str]:
+    return [
+        str(n.get("Index Cond", ""))
+        for n in nodes(plan)
+        if n.get("Relation Name") == table or table in str(n.get("Index Name", ""))
+    ]
+
+
 def test_the_held_member_probe_reads_the_collections_members_by_index(seed_session, seed_handle):
     from app.services.content_hold_queries import held_member_file_ids
 
     db, h = seed_session, seed_handle
     cid = h["shared_collection_a"]
     assert held_member_file_ids(db, cid, limit=5) == []
-    plan = _plan(db, lambda: held_member_file_ids(db, cid, limit=5))
-    _reads_one_of(plan, indexes_led_by(db, "collection_member", "collection_id"))
-    assert_scope_in_index_cond(plan, "collection_member", "collection_id")
+    _held_probe_reads_by_index(db, cid, lambda: held_member_file_ids(db, cid, limit=5))
 
     held = _ids(
         db,
@@ -171,6 +197,7 @@ def test_the_held_member_probe_reads_the_collections_members_by_index(seed_sessi
         )
         assert held_member_file_ids(db, cid, limit=5) == held
         assert held_member_file_ids(db, cid, limit=1) == held[:1]
+        _held_probe_reads_by_index(db, cid, lambda: held_member_file_ids(db, cid, limit=5))
     finally:
         savepoint.rollback()
 

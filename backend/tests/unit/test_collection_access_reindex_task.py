@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.core import task_replay as tr
 from app.services import collection_queries as cq
 from app.services import content_hold_queries as chq
+from app.services.hold_guard import held_file_ids
 from app.services.search import collection_file_index
 from app.tasks import search_file_field_tasks as tasks
 
@@ -148,17 +149,23 @@ def test_the_index_page_asks_for_file_ids_after_the_last_one_seen():
     assert collection_file_index.indexed_file_ids_page(client, 9, after_file_id=3, size=3) == [4]
 
 
-def test_the_held_member_probe_is_one_bounded_exists_statement():
+def _sql(stmt: Any) -> str:
+    compiled = stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    return " ".join(str(compiled).split()).upper()
+
+
+def test_the_held_member_probe_is_one_bounded_statement_over_the_hold_guard():
     db = MagicMock(spec=Session)
     db.scalars.return_value = iter([5, 6])
 
     assert chq.held_member_file_ids(db, 3, limit=2) == [5, 6]
     seen = [call.args[0] for call in db.scalars.call_args_list]
-    sql = str(
-        seen[0].compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
-    ).upper()
-    assert sql.count("EXISTS") == 2
-    assert "CONTENT_HOLD_FILE" in sql and "LEGAL_HOLD" in sql and "RELEASED_AT IS NULL" in sql
+    assert len(seen) == 1
+    sql = _sql(seen[0])
+    # "Held" is the guard's own set, word for word: a hand-written copy of the predicate missed
+    # every new hold source until someone found this site.
+    assert f"COLLECTION_MEMBER.MEDIA_FILE_ID IN ({_sql(held_file_ids())})" in sql
+    assert "COLLECTION_MEMBER.COLLECTION_ID = 3" in sql
     assert "ORDER BY COLLECTION_MEMBER.MEDIA_FILE_ID, COLLECTION_MEMBER.ID" in sql
     assert sql.rstrip().endswith("LIMIT 2")
 

@@ -146,16 +146,16 @@ export interface paths {
          * Get Audit Log
          * @description Get audit log for configuration changes.
          *
-         *     Returns audit log entries for the specified category, ordered by
+         *     Returns a keyset page of audit log entries for the specified category, ordered by
          *     most recent first.
          *
          *     Args:
          *         category: Configuration category to filter by
          *         limit: Maximum number of entries to return (default 100)
-         *         offset: Number of entries to skip for pagination
+         *         cursor: ``next_cursor`` of the previous page
          *
          *     Returns:
-         *         List of audit log entries
+         *         One page of audit log entries and the cursor after it
          *
          *     Raises:
          *         HTTPException: 400 if the category is not valid. This route had no
@@ -942,7 +942,8 @@ export interface paths {
          * @description List taken-down files for admin review (abuse/DMCA queue).
          *
          *     Quarantined files are hidden from every normal read surface, so this is the
-         *     only place an admin can see and act on them. Newest takedown first.
+         *     only place an admin can see and act on them. Newest takedown first, paged by keyset cursor
+         *     (``next_cursor`` goes back as ``cursor``; ``null`` is the last page).
          *
          *     By default this is the takedown QUEUE (``is_quarantined IS TRUE``) only.
          *     ``release(clear_legal_hold=False)`` unquarantines a file (restoring normal
@@ -1147,7 +1148,7 @@ export interface paths {
         };
         /**
          * List Erasures
-         * @description Ledger entries newest first, each with the outcome of its latest receipt.
+         * @description Ledger entries newest first (keyset cursor), each with the outcome of its latest receipt.
          */
         get: operations["list_erasures_api_admin_gdpr_erasures_get"];
         put?: never;
@@ -2642,7 +2643,7 @@ export interface paths {
         };
         /**
          * List Takedown Notices
-         * @description List notices, newest received first, with each notice's derived status.
+         * @description List notices, newest received first (keyset cursor), with each notice's derived status.
          */
         get: operations["list_takedown_notices_api_admin_takedown_notices_get"];
         put?: never;
@@ -2873,7 +2874,7 @@ export interface paths {
          * @description List accounts awaiting administrator approval, oldest first.
          *
          *     Oldest first because this is a queue: the person who has been waiting longest
-         *     is the one to deal with next. Paginated on the same shape as
+         *     is the one to deal with next. Paged by keyset cursor like
          *     ``GET /admin/users``.
          */
         get: operations["list_pending_accounts_api_admin_user_approvals_get"];
@@ -2943,10 +2944,9 @@ export interface paths {
         };
         /**
          * Get Admin Users
-         * @description Get users for admin panel with pagination.
+         * @description Get users for the admin panel, by name, one keyset page at a time.
          *
-         *     Defaults to 200 users which covers most deployments without breaking
-         *     existing frontend code. Use limit/offset for larger user bases.
+         *     Pass ``next_cursor`` back as ``cursor`` until it is ``null``.
          */
         get: operations["get_admin_users_api_admin_users_get"];
         put?: never;
@@ -2970,7 +2970,7 @@ export interface paths {
         };
         /**
          * Admin Search Users
-         * @description Advanced user search with filtering and pagination.
+         * @description Advanced user search with filtering, by id, one keyset page at a time.
          */
         get: operations["admin_search_users_api_admin_users_search_get"];
         put?: never;
@@ -8736,7 +8736,7 @@ export interface paths {
         };
         /**
          * List Org Quarantined Files
-         * @description List this organization's taken-down files, newest first.
+         * @description List this organization's taken-down files, newest first, by keyset cursor.
          *
          *     A file the operator holds is listed (so an administrator can answer "why did this
          *     file vanish") with ``can_release`` false and without its reason or actor.
@@ -13256,7 +13256,7 @@ export interface paths {
         };
         /**
          * List Users
-         * @description List users (admin only) with optional pagination.
+         * @description List users (admin only), by id, one keyset page at a time.
          */
         get: operations["list_users_api_users_get"];
         put?: never;
@@ -14644,12 +14644,20 @@ export interface components {
              */
             uuid: string;
         };
-        /** AdminFileSearchResult */
+        /**
+         * AdminFileSearchResult
+         * @description One keyset page of a picker's matches, newest upload first.
+         *
+         *     ``next_cursor`` goes back as ``cursor`` for the next page (``None``: the last). The
+         *     pickers show a short list to choose from and ask for a narrower search, not a next page.
+         */
         AdminFileSearchResult: {
             /** Files */
             files: components["schemas"]["AdminFileHit"][];
-            /** Total */
-            total: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * AdminPasswordResetRequest
@@ -14863,6 +14871,18 @@ export interface components {
             truncate: boolean;
             /** Update Columns */
             update_columns: string[];
+        };
+        /**
+         * AuthConfigAuditPage
+         * @description One keyset page of the audit log, newest first; ``next_cursor`` continues it.
+         */
+        AuthConfigAuditPage: {
+            /** Items */
+            items: components["schemas"]["AuthConfigAuditResponse"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * AuthConfigAuditResponse
@@ -17898,16 +17918,17 @@ export interface components {
              */
             uuid: string;
         };
-        /** ErasureLedgerPage */
+        /**
+         * ErasureLedgerPage
+         * @description One keyset page of the ledger, newest request first; ``next_cursor`` continues it.
+         */
         ErasureLedgerPage: {
             /** Items */
             items: components["schemas"]["ErasureLedgerItem"][];
-            /** Page */
-            page: number;
-            /** Per Page */
-            per_page: number;
-            /** Total */
-            total: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** ErasureReceiptResponse */
         ErasureReceiptResponse: {
@@ -18288,17 +18309,22 @@ export interface components {
             /** Max Word Length */
             max_word_length?: number | null;
         };
-        /** GrantPage */
+        /**
+         * GrantPage
+         * @description One keyset page of grants, newest request first; ``next_cursor`` continues it.
+         */
         GrantPage: {
             /** Items */
             items: components["schemas"]["SupportGrantOut"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
             /**
              * Server Time
              * Format: date-time
              */
             server_time: string;
-            /** Total */
-            total: number;
         };
         /**
          * Group
@@ -18587,12 +18613,17 @@ export interface components {
              */
             scope: "file" | "collection";
         };
-        /** HoldList */
+        /**
+         * HoldList
+         * @description One keyset page of holds, newest first; ``next_cursor`` goes back as ``cursor``.
+         */
         HoldList: {
             /** Holds */
             holds: components["schemas"]["HoldOut"][];
-            /** Total */
-            total: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * HoldOut
@@ -21151,13 +21182,17 @@ export interface components {
         };
         /**
          * OrgQuarantinedFilesList
-         * @description Paginated takedown queue of one organization.
+         * @description One keyset page of an organization's takedown queue, newest takedown first.
+         *
+         *     Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last).
          */
         OrgQuarantinedFilesList: {
             /** Files */
             files: components["schemas"]["OrgQuarantinedFile"][];
-            /** Total */
-            total: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * OrgRef
@@ -21315,13 +21350,15 @@ export interface components {
         };
         /**
          * OwnerTakedownList
-         * @description The caller's own takedown history.
+         * @description One keyset page of the caller's own takedown history, newest takedown first.
          */
         OwnerTakedownList: {
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
             /** Takedowns */
             takedowns: components["schemas"]["OwnerTakedownOut"][];
-            /** Total */
-            total: number;
         };
         /**
          * OwnerTakedownOut
@@ -21490,6 +21527,18 @@ export interface components {
              * Format: uuid
              */
             uuid: string;
+        };
+        /**
+         * PendingAccountPage
+         * @description One keyset page of the approval queue, oldest first; ``next_cursor`` continues it.
+         */
+        PendingAccountPage: {
+            /** Items */
+            items: components["schemas"]["PendingAccount"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * PhaseProgressOut
@@ -23008,13 +23057,17 @@ export interface components {
         };
         /**
          * QuarantinedFilesList
-         * @description Paginated list of quarantined files for admin review.
+         * @description One keyset page of the takedown review queue, newest takedown first.
+         *
+         *     Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last).
          */
         QuarantinedFilesList: {
             /** Files */
             files: components["schemas"]["QuarantinedFile"][];
-            /** Total */
-            total: number;
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * QueryMatchItemSchema
@@ -26214,13 +26267,15 @@ export interface components {
         };
         /**
          * TakedownNoticeList
-         * @description A page of notices, newest received first.
+         * @description One keyset page of notices, newest received first; ``next_cursor`` continues it.
          */
         TakedownNoticeList: {
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
             /** Notices */
             notices: components["schemas"]["TakedownNoticeOut"][];
-            /** Total */
-            total: number;
         };
         /**
          * TakedownNoticeOut
@@ -27295,17 +27350,22 @@ export interface components {
              */
             part_number: number;
         };
-        /** UsePage */
+        /**
+         * UsePage
+         * @description One keyset page of a grant's use log, newest first; ``next_cursor`` continues it.
+         */
         UsePage: {
             /** Items */
             items: components["schemas"]["SupportGrantUseOut"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
             /**
              * Server Time
              * Format: date-time
              */
             server_time: string;
-            /** Total */
-            total: number;
         };
         /** User */
         User: {
@@ -27813,6 +27873,18 @@ export interface components {
              * @default []
              */
             sources: components["schemas"]["UserMediaSourceResponse"][];
+        };
+        /**
+         * UserPage
+         * @description One keyset page of accounts; ``next_cursor`` goes back as ``cursor`` (``None``: the last).
+         */
+        UserPage: {
+            /** Items */
+            items: components["schemas"]["User"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * UserPrivacyPolicy
@@ -28890,7 +28962,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -28906,7 +28979,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthConfigAuditResponse"][];
+                    "application/json": components["schemas"]["AuthConfigAuditPage"];
                 };
             };
             /** @description Validation Error */
@@ -29844,7 +29917,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 /** @description Also include files that are no longer quarantined but remain under legal hold -- the release(clear_legal_hold=False) intermediate state (issue #825). Additive: still-quarantined files are always included regardless of this flag. */
                 include_legal_holds?: boolean;
             };
@@ -30111,8 +30185,9 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
-                page?: number;
-                per_page?: number;
+                limit?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -30338,7 +30413,8 @@ export interface operations {
                 /** @description Only holds that are still in force */
                 active_only?: boolean;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -30405,7 +30481,8 @@ export interface operations {
                 /** @description Part of a title or file name */
                 q: string;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -32641,7 +32718,8 @@ export interface operations {
                 organization_uuid?: string | null;
                 file_uuid?: string | null;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -33049,8 +33127,8 @@ export interface operations {
             query?: {
                 /** @description Max accounts to return */
                 limit?: number;
-                /** @description Number of accounts to skip */
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -33064,7 +33142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PendingAccount"][];
+                    "application/json": components["schemas"]["PendingAccountPage"];
                 };
             };
             /** @description Validation Error */
@@ -33153,8 +33231,8 @@ export interface operations {
             query?: {
                 /** @description Max users to return */
                 limit?: number;
-                /** @description Number of users to skip */
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -33168,7 +33246,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"][];
+                    "application/json": components["schemas"]["UserPage"];
                 };
             };
             /** @description Validation Error */
@@ -33228,8 +33306,8 @@ export interface operations {
                 is_active?: boolean | null;
                 /** @description Maximum results to return */
                 limit?: number;
-                /** @description Offset for pagination */
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -41087,7 +41165,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
                 /** @description Also include released files that remain under legal hold. */
                 include_legal_holds?: boolean;
             };
@@ -41379,7 +41458,8 @@ export interface operations {
                 /** @description Only holds that are still in force */
                 active_only?: boolean;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -41446,7 +41526,8 @@ export interface operations {
                 /** @description Part of a title or file name */
                 q: string;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -42019,7 +42100,8 @@ export interface operations {
             query?: {
                 status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -42121,7 +42203,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -45660,7 +45743,8 @@ export interface operations {
                 scope?: "mine" | "all";
                 status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -45824,7 +45908,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -46529,7 +46614,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -48103,7 +48189,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -48117,7 +48204,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"][];
+                    "application/json": components["schemas"]["UserPage"];
                 };
             };
             /** @description Validation Error */
@@ -48273,7 +48360,8 @@ export interface operations {
             query?: {
                 status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -48375,7 +48463,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                offset?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path: {

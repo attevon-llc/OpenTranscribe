@@ -12,6 +12,16 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import Spinner from '$components/ui/Spinner.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import { TakedownNoticesApi, type OwnerTakedown } from '$lib/api/takedownNotices';
   import TakedownStatusChip from '$components/takedown/TakedownStatusChip.svelte';
   import { TAKEDOWN_NOTICE_TYPE_KEYS, labelFor } from '$lib/i18n/keyMaps';
@@ -21,17 +31,28 @@
   let items: OwnerTakedown[] = [];
   let loading = true;
   let loadFailed = false;
+  let pages: CursorPages = firstPage();
+  let nextCursor: string | null = null;
 
-  onMount(async () => {
+  async function load(target: CursorPages) {
+    loading = true;
     try {
-      items = (await TakedownNoticesApi.listMine({ limit: PAGE_SIZE })).takedowns;
+      const page = await TakedownNoticesApi.listMine({
+        limit: PAGE_SIZE,
+        cursor: currentCursor(target),
+      });
+      items = page.takedowns;
+      nextCursor = page.next_cursor;
+      pages = target;
     } catch (err) {
       loadFailed = true;
       toastStore.error(getErrorMessage(err, $t('takedown.mine.loadFailed')));
     } finally {
       loading = false;
     }
-  });
+  }
+
+  onMount(() => load(pages));
 
   function dispute(item: OwnerTakedown): string {
     if (item.dispute_to === 'organization') {
@@ -84,6 +105,14 @@
         </li>
       {/each}
     </ul>
+    <CursorPager
+      page={pageNumber(pages)}
+      hasPrevious={hasPrevious(pages)}
+      hasNext={nextCursor !== null}
+      {loading}
+      onprevious={() => load(previousPage(pages))}
+      onnext={() => nextCursor && load(nextPage(pages, nextCursor))}
+    />
   {/if}
 </div>
 

@@ -34,16 +34,16 @@ describe('TakedownNoticesApi', () => {
   });
 
   it('the owner route takes paging only, never a user selector', async () => {
-    get.mockResolvedValue({ data: { takedowns: [], total: 0 } } as never);
+    get.mockResolvedValue({ data: { takedowns: [], limit: 1, next_cursor: null } } as never);
     await TakedownNoticesApi.listMine({ limit: 1 });
     expect(get).toHaveBeenCalledWith('/takedown-notices/mine', {
-      params: { limit: 1, offset: undefined },
+      params: { limit: 1, cursor: undefined },
     });
   });
 
   it('hasAnyMine asks once for repeated and concurrent calls, and retries after a failure', async () => {
     TakedownNoticesApi.resetMineCache();
-    get.mockResolvedValue({ data: { takedowns: [], total: 2 } } as never);
+    get.mockResolvedValue({ data: { takedowns: [{}, {}], limit: 1, next_cursor: null } } as never);
     const [a, b] = await Promise.all([
       TakedownNoticesApi.hasAnyMine(),
       TakedownNoticesApi.hasAnyMine(),
@@ -56,14 +56,14 @@ describe('TakedownNoticesApi', () => {
     get.mockRejectedValueOnce(new Error('429'));
     await expect(TakedownNoticesApi.hasAnyMine()).rejects.toThrow();
     await Promise.resolve();
-    get.mockResolvedValue({ data: { takedowns: [], total: 0 } } as never);
+    get.mockResolvedValue({ data: { takedowns: [], limit: 1, next_cursor: null } } as never);
     expect(await TakedownNoticesApi.hasAnyMine()).toBe(false);
   });
 
   it('hasAnyMine survives a page reload per user, is purged with the cache, and a 429 stays quiet', async () => {
     sessionStorage.clear();
     TakedownNoticesApi.resetMineCache();
-    get.mockResolvedValue({ data: { takedowns: [], total: 1 } } as never);
+    get.mockResolvedValue({ data: { takedowns: [{}], limit: 1, next_cursor: null } } as never);
     expect(await TakedownNoticesApi.hasAnyMine('u-1')).toBe(true);
     expect(get).toHaveBeenCalledTimes(1);
 
@@ -77,7 +77,7 @@ describe('TakedownNoticesApi', () => {
     // Another user never reads it.
     vi.resetModules();
     const other = (await import('./takedownNotices')).TakedownNoticesApi;
-    get.mockResolvedValue({ data: { takedowns: [], total: 0 } } as never);
+    get.mockResolvedValue({ data: { takedowns: [], limit: 1, next_cursor: null } } as never);
     expect(await other.hasAnyMine('u-2')).toBe(false);
     expect(get).toHaveBeenCalledTimes(1);
 

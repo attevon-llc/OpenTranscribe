@@ -1,5 +1,14 @@
 <script lang="ts">
-  import OffsetPager from '$components/ui/OffsetPager.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import { formatDate } from '$lib/utils/formatting';
   /**
    * Takedown notice records (issue #1254): the durable list of legal notices (and operator
@@ -27,8 +36,8 @@
   const PAGE_SIZE = 50;
 
   let notices: TakedownNotice[] = [];
-  let total = 0;
-  let offset = 0;
+  let pages: CursorPages = firstPage();
+  let nextCursor: string | null = null;
   let loading = false;
   let loadFailed = false;
   let filter: '' | 'open' | 'resolved' = '';
@@ -44,25 +53,30 @@
   ];
 
   // The export covers every notice, so only an unfiltered, loaded, empty list is "nothing to export".
-  $: exportDisabled = loading ? notices.length === 0 : total === 0 && filter === '' && !loadFailed;
+  $: exportDisabled =
+    loading ? notices.length === 0 : notices.length === 0 && filter === '' && !loadFailed;
 
   function cancelRecording() {
     draft = emptyDraft();
     recording = false;
   }
 
-  async function load(newOffset = 0) {
+  async function load(target: CursorPages = pages) {
     loading = true;
     loadFailed = false;
     try {
       const result = await TakedownNoticesApi.list({
         status: filter || undefined,
         limit: PAGE_SIZE,
-        offset: newOffset,
+        cursor: currentCursor(target),
       });
+      // A page emptied by a change elsewhere: step back rather than show an empty table.
+      if (result.notices.length === 0 && hasPrevious(target)) {
+        return load(previousPage(target));
+      }
       notices = result.notices;
-      total = result.total;
-      offset = newOffset;
+      nextCursor = result.next_cursor;
+      pages = target;
     } catch (err) {
       loadFailed = true;
       toastStore.error(getErrorMessage(err, $t('takedown.admin.loadFailed')));
@@ -83,7 +97,7 @@
       toastStore.success($t('takedown.admin.recorded'));
       draft = emptyDraft();
       recording = false;
-      await load(0);
+      await load(firstPage());
     } catch (err) {
       toastStore.error(getErrorMessage(err, $t('takedown.admin.recordFailed')));
     } finally {
@@ -132,7 +146,7 @@
   <div class="toolbar">
     <label class="filter">
       {$t('takedown.admin.filterLabel')}
-      <select bind:value={filter} on:change={() => load(0)}>
+      <select bind:value={filter} on:change={() => load(firstPage())}>
         <option value="">{$t('takedown.admin.filterAll')}</option>
         <option value="open">{$t('takedown.status.open')}</option>
         <option value="resolved">{$t('takedown.status.resolved')}</option>
@@ -174,9 +188,9 @@
   {:else if loadFailed}
     <div class="settings-state-row error">
       <span>{$t('takedown.admin.loadFailed')}</span>
-      <button class="btn btn-secondary" on:click={() => load(offset)}>{$t('common.retry')}</button>
+      <button class="btn btn-secondary" on:click={() => load()}>{$t('common.retry')}</button>
     </div>
-  {:else if total === 0}
+  {:else if notices.length === 0}
     <EmptyState
       title={$t('takedown.admin.emptyTitle')}
       description={$t('takedown.admin.emptyMessage')}
@@ -220,7 +234,14 @@
       </tbody>
     </table>
 
-    <OffsetPager {offset} {total} pageSize={PAGE_SIZE} {loading} onpage={load} />
+    <CursorPager
+      page={pageNumber(pages)}
+      hasPrevious={hasPrevious(pages)}
+      hasNext={nextCursor !== null}
+      {loading}
+      onprevious={() => load(previousPage(pages))}
+      onnext={() => nextCursor && load(nextPage(pages, nextCursor))}
+    />
   {/if}
 </div>
 

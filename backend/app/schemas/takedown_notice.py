@@ -111,10 +111,11 @@ class TakedownNoticeOut(BaseModel):
 
 
 class TakedownNoticeList(BaseModel):
-    """A page of notices, newest received first."""
+    """One keyset page of notices, newest received first; ``next_cursor`` continues it."""
 
     notices: list[TakedownNoticeOut]
-    total: int
+    limit: int
+    next_cursor: str | None = None
 
 
 class NotifyRequest(BaseModel):
@@ -150,7 +151,8 @@ class OwnerTakedownOut(BaseModel):
 
 
 class OwnerTakedownList(BaseModel):
-    """The caller's own takedown history."""
+    """One keyset page of the caller's own takedown history, newest takedown first."""
 
     takedowns: list[OwnerTakedownOut]
-    total: int
+    limit: int
+    next_cursor: str | None = None

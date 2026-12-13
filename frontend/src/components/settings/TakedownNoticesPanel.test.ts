@@ -55,7 +55,7 @@ function serve(listed: unknown[], detail?: (uuid: string) => unknown) {
   get.mockImplementation(async (path: string) => {
     const match = /^\/admin\/takedown-notices\/([^/]+)$/.exec(path);
     if (match) return { data: detail ? detail(match[1]) : listed[0] } as never;
-    return { data: { notices: listed, total: listed.length } } as never;
+    return { data: { notices: listed, limit: 50, next_cursor: null } } as never;
   });
 }
 

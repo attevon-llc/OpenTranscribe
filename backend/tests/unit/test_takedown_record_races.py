@@ -227,8 +227,8 @@ def test_the_record_survives_the_real_purge_and_the_owner_can_still_read_it(
     kept = db_session.get(TakedownNoticeFile, link_id)
     assert kept is not None, "the purge took the takedown record with it"
     assert (kept.file_id, kept.file_uuid, kept.status) == (None, file_uuid, "open")
-    takedowns, total = owner_takedowns(db_session, normal_user.uuid, limit=10, offset=0)
-    assert total == 1
+    takedowns, next_cursor = owner_takedowns(db_session, normal_user.uuid, limit=10, cursor=None)
+    assert next_cursor is None
     (seen,) = takedowns
     assert (seen.file_uuid, seen.file_title, seen.owner_reason) == (
         str(file_uuid),

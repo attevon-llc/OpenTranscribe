@@ -55,6 +55,8 @@ CURSOR_ROUTES: list[tuple[str, str, str | None]] = [
     ("/api/org-admin/support-access/{grant_uuid}/uses", "cursor", "next_cursor"),
     ("/api/users/me/support-access", "cursor", "next_cursor"),
     ("/api/users/me/support-access/{grant_uuid}/uses", "cursor", "next_cursor"),
+    ("/api/admin/takedown-notices", "cursor", "next_cursor"),
+    ("/api/takedown-notices/mine", "cursor", "next_cursor"),
 ]
 
 

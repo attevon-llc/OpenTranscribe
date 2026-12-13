@@ -267,7 +267,7 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
 
     titles = tnq.file_titles(db, files)
     assert set(titles) == set(files)
-    notices, total = tnq.list_notices(
+    notices, notice_cursor = tnq.list_notices(
         db,
         status="open",
         notice_type=None,
@@ -276,13 +276,17 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
         organization_uuid=org_uuid,
         file_uuid=None,
         limit=PAGE,
-        offset=0,
+        cursor=None,
     )
-    assert total == len(notices) == 2
+    assert notice_cursor is None and len(notices) == 2
     rows, partial = tnq.export_rows(db, received_from=None, received_to=None, cap=PAGE)
     assert len(rows) >= 2 and partial is False
-    mine, mine_total = tnq.owner_takedowns(db, owner_uuid, limit=PAGE, offset=0)
-    assert mine_total == 2 and {t.file_title for t in mine} == set(titles.values())
+    mine, mine_cursor = tnq.owner_takedowns(db, owner_uuid, limit=PAGE, cursor=None)
+    assert (
+        mine_cursor is None
+        and len(mine) == 2
+        and {t.file_title for t in mine} == set(titles.values())
+    )
     refs = tnq.live_notice_refs(db, files)
     assert set(refs) == set(files)
 
@@ -299,10 +303,10 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
             organization_uuid=None,
             file_uuid=None,
             limit=PAGE,
-            offset=0,
+            cursor=None,
         ),
         lambda: tnq.export_rows(db, received_from=None, received_to=None, cap=PAGE),
-        lambda: tnq.owner_takedowns(db, owner_uuid, limit=PAGE, offset=0),
+        lambda: tnq.owner_takedowns(db, owner_uuid, limit=PAGE, cursor=None),
         lambda: tnq.live_notice_refs(db, files),
     ):
         for each in _plans(db, call):

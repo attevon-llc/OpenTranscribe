@@ -191,11 +191,13 @@ describe('clearUserState and the takedown probe cache', () => {
     const { default: axiosInstance } = await import('$lib/axios');
     const { TakedownNoticesApi } = await import('$lib/api/takedownNotices');
     const get = vi.spyOn(axiosInstance, 'get');
-    get.mockResolvedValueOnce({ data: { takedowns: [], total: 3 } } as never);
+    get.mockResolvedValueOnce({
+      data: { takedowns: [{}, {}, {}], limit: 1, next_cursor: null },
+    } as never);
     TakedownNoticesApi.resetMineCache();
     expect(await TakedownNoticesApi.hasAnyMine()).toBe(true);
     await clearUserState();
-    get.mockResolvedValueOnce({ data: { takedowns: [], total: 0 } } as never);
+    get.mockResolvedValueOnce({ data: { takedowns: [], limit: 1, next_cursor: null } } as never);
     expect(await TakedownNoticesApi.hasAnyMine()).toBe(false);
     expect(get).toHaveBeenCalledTimes(2);
     get.mockRestore();

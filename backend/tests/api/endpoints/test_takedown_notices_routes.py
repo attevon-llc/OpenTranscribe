@@ -170,10 +170,14 @@ def test_creating_a_notice_changes_no_file_and_is_audited(
 def test_a_malformed_notice_is_refused_and_nothing_is_stored(
     client, admin_token_headers, over, db_session
 ):
-    before = client.get(ADMIN, headers=admin_token_headers).json()["total"]
+    def stored() -> list[str]:
+        listing = client.get(ADMIN, headers=admin_token_headers, params={"limit": 200}).json()
+        return [n["uuid"] for n in listing["notices"]]
+
+    before = stored()
     r = client.post(ADMIN, headers=admin_token_headers, json=_body(**over))
     assert r.status_code == 422
-    assert client.get(ADMIN, headers=admin_token_headers).json()["total"] == before
+    assert stored() == before
 
 
 def test_quarantine_through_the_route_links_the_file_to_the_cited_notice(
@@ -469,7 +473,7 @@ def test_the_owner_sees_their_own_takedowns_and_never_the_internal_record(
     assert alice_view.status_code == 200, alice_view.text
     body = alice_view.json()
     (item,) = body["takedowns"]
-    assert body["total"] == 1
+    assert body["next_cursor"] is None
     assert item["file_uuid"] == str(a_file.uuid) and item["status"] == "open"
     assert item["owner_reason"] == "Removed after a copyright notice"
     assert item["dispute_to"] == "operator"
@@ -489,7 +493,7 @@ def test_no_parameter_changes_whose_takedowns_the_owner_route_returns(
     _quarantine(client, admin_token_headers, _file(db_session, bob), operator_action_reason="x")
     params = {"user_uuid": str(bob.uuid), "owner_user_uuid": str(bob.uuid), "user_id": bob.id}
     r = client.get(MINE, headers=login_headers(client, alice), params=params)
-    assert r.status_code == 200 and r.json() == {"takedowns": [], "total": 0}
+    assert r.status_code == 200 and r.json() == {"takedowns": [], "limit": 50, "next_cursor": None}
 
 
 def test_the_owner_route_requires_a_session(client):
@@ -501,7 +505,7 @@ def test_an_owner_with_no_takedowns_gets_an_empty_list_and_a_released_file_stays
 ):
     carol = make_user(db_session, role="user", label="carol")
     headers = login_headers(client, carol)
-    assert client.get(MINE, headers=headers).json()["total"] == 0
+    assert client.get(MINE, headers=headers).json()["takedowns"] == []
     f = _file(db_session, carol)
     _quarantine(client, admin_token_headers, f, operator_action_reason="x")
     client.post(f"{FILES}/{f.uuid}/release", headers=admin_token_headers, json={})

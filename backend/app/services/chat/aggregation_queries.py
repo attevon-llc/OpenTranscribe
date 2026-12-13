@@ -138,7 +138,7 @@ def _accessible_scoped_files(
     Also excludes quarantined files, unconditionally — the Postgres-side
     counterpart of `_unavailable_among` below, which does the same job for the
     shapes that read OpenSearch instead. Chat has no admin bypass on quarantine
-    anywhere else (`context_resolver._visible_files_query`,
+    anywhere else (`scope_queries._visible_files`,
     `evidence._drop_quarantined_hits`), so this predicate would otherwise be the
     one path in the package where a taken-down file's segments still counted —
     exactly the gap `_occurrence_count` shipped with.

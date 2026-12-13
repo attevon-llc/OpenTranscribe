@@ -22,7 +22,7 @@ Each stage is its own module so the two security-critical ones (`redactor.py`,
 |---|---|
 | `settings.py` | Admin knobs resolved in ONE `get_settings_map()` call; `.revision` digest keys the retrieval cache so a retune invalidates it |
 | `language.py` | **The English-only scope of RAG**, and the warning that makes it visible |
-| `context_resolver.py` | Scope (files/collections/tags) → file uuids, **in Postgres**; speaker mentions (no LLM/model, all held to that by `test_laptop_deployment_invariant`): `speaker_resolver.resolve_speaker_mentions`, `speaker_roster.build_candidate_roster` (permission-gated, accessible + non-quarantined files only), `speaker_mention_extract`, `speaker_name_match.match_candidate`, `speaker_name_text` (shared normalization) |
+| `context_resolver.py` + `scope_queries.py` | Scope (files/collections/tags) → file uuids, **in Postgres**, one statement per axis (`scope_queries`); speaker mentions (no LLM/model, all held to that by `test_laptop_deployment_invariant`): `speaker_resolver.resolve_speaker_mentions`, `speaker_roster.build_candidate_roster` (permission-gated, accessible + non-quarantined files only), `speaker_mention_extract`, `speaker_name_match.match_candidate`, `speaker_name_text` (shared normalization) |
 | `retrieval.py` | Cache → retrieve → rerank → diversity sample; returns `RetrievalResult` with diagnostics |
 | `router.py` | Rules-only intent + tiers (#403 Stage 4). Loads nothing, calls nothing |
 | `aggregation.py` | Counted answers, pure half: shapes, subject extraction, filters |
@@ -236,7 +236,9 @@ An empty resolved scope means **match nothing**, not match everything —
 "all accessible". Getting that backwards leaks the whole library.
 
 **All three axes resolve against ACCESSIBLE files, not owned ones.** Explicit
-files go through `get_file_by_uuid_with_permission`, collections through
+files go through the accessible-files subquery (the rule `get_file_by_uuid_with_permission`
+applies to one file, in ONE statement for every pick: `scope_queries.explicit_file_uuids`),
+collections through
 `PermissionService.get_accessible_collection_ids`, and tags through
 `get_accessible_file_ids_subquery` — the same sharing rule
 `services/tag_scope.py:get_accessible_file_ids_subquery` uses. Tags were owner-only until #385, so
@@ -251,7 +253,7 @@ is a deliberate pick, a tag name is a wide net, and a tenant-wide one would reso
 the admin's own picker never shows them. (An earlier revision of this note said "unlike
 collections", which was already false the day it was amended for #385 — check the code,
 not this sentence, before repeating the claim.) Quarantine visibility follows the same
-rule: `_visible_files_query` excludes a quarantined file for every caller, admin included
+rule: `scope_queries._visible_files` excludes a quarantined file for every caller, admin included
 — chat is a retrieval surface, not the admin review one (`GET /admin/files/quarantined`).
 
 ## Prompt assembly is concatenation-only

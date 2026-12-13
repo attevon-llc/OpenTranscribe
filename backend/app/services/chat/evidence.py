@@ -37,7 +37,7 @@ def _drop_quarantined_hits(db: Session, hits: list[ChunkHit]) -> list[ChunkHit]:
 
     Quarantine status is not an OpenSearch filter field — it can lag a takedown
     by a reindex — so scope resolution filters it in Postgres
-    (``context_resolver._visible_files_query``) whenever a turn is explicitly
+    (``scope_queries._visible_files``) whenever a turn is explicitly
     scoped. An **unscoped** turn (``file_uuids is None``) never routes through
     that resolver at all: retrieval goes straight to the index, which still
     returns the quarantined file's chunks and digest sections. This is the

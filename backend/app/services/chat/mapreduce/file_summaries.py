@@ -253,7 +253,7 @@ def scope_digest_hits(
 
     ⚠️ **Excludes quarantined files, unconditionally.** ``file_uuids`` is trusted
     scope by contract (see above) and for a bounded, explicitly-resolved scope
-    that is already quarantine-clean (``context_resolver._visible_files_query``
+    that is already quarantine-clean (``scope_queries._visible_files``
     excludes one for every caller, admin included). But this function is also
     reachable with a scope resolved for a DIFFERENT permission profile than the
     caller who eventually reads the map, and re-deriving that agreement here —

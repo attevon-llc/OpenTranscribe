@@ -158,6 +158,24 @@ pub fn device_bytes(manifest: &Manifest) -> Result<u64, EncoderError> {
     Ok(bytes as u64)
 }
 
+/// What the driver's libraries add to a loaded model's [`device_bytes`]: cuBLASLt's workspace and
+/// handle, the kernel modules, the graph memory. Measured on the RTX 3080 Ti on 2026-12-13
+/// (`benchmark/results/v080/perf-ab/probe-B`): the aligner's `device_bytes` leased 625 MiB and the
+/// process grew by 664 MiB around its load, so 39 MiB is not in the shapes; 64 MiB is that plus a
+/// margin of about 60 percent of it.
+pub const LIBRARY_BYTES: u64 = 64 << 20;
+
+/// What a model leases from the card's ledger: [`device_bytes`] and [`LIBRARY_BYTES`]. The CUDA
+/// context is not in it: the engine opens it once for the process and reports it on its own
+/// (`context_mib` at start), shared by every model.
+///
+/// # Errors
+///
+/// [`EncoderError::Shape`] for a manifest that is not an audio model.
+pub fn leased_bytes(manifest: &Manifest) -> Result<u64, EncoderError> {
+    device_bytes(manifest).map(|bytes| bytes + LIBRARY_BYTES)
+}
+
 /// The scratch of every pass, allocated once for the largest.
 #[derive(Debug)]
 struct Scratch {

@@ -59,7 +59,10 @@ fn aligner(max_chunk_s: f64) -> Result<Aligner, Box<dyn std::error::Error>> {
 #[test]
 fn the_lease_is_known_before_the_load_and_an_oom_is_told_apart() -> TestResult {
     let bytes = device_bytes(&tiny_dir(), &provenance())?;
-    assert!(bytes > 0);
+    assert!(
+        bytes > ot_encoder::families::wav2vec2::LIBRARY_BYTES,
+        "the lease holds the shapes and the libraries' memory: {bytes}"
+    );
     assert!(matches!(
         device_bytes(&root().join("no-such-set"), &provenance()),
         Err(AlignError::Model(_))

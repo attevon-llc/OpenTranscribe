@@ -48,9 +48,10 @@ fn options(provenance: &AlignProvenance, device: AlignDevice) -> ExportOptions {
 }
 
 /// Device bytes the set in `dir` takes on a card, from its JSON files alone (the weights are not
-/// read): what the engine leases for the model before it loads it. It counts what the model's
-/// shapes decide ([`device_bytes`](ot_encoder::families::wav2vec2::device_bytes)); the driver's
-/// and libraries' own memory is not in it.
+/// read): what the engine leases for the model before it loads it. It is what the model's shapes
+/// decide plus the libraries' own memory
+/// ([`leased_bytes`](ot_encoder::families::wav2vec2::leased_bytes)); the CUDA context is not in
+/// it.
 ///
 /// # Errors
 ///
@@ -59,7 +60,7 @@ pub fn device_bytes(dir: &Path, provenance: &AlignProvenance) -> Result<u64, Ali
     let model = |e: &dyn std::fmt::Display| AlignError::Model(format!("{}: {e}", dir.display()));
     let manifest = describe_encoder(dir, &options(provenance, AlignDevice::Cuda { ordinal: 0 }))
         .map_err(|e| model(&e))?;
-    wav2vec2::device_bytes(&manifest).map_err(|e| model(&e))
+    wav2vec2::leased_bytes(&manifest).map_err(|e| model(&e))
 }
 
 /// The aligner over the set in `dir` on `device`, with chunks of at most `max_chunk_s`.

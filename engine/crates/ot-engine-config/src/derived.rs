@@ -294,7 +294,9 @@ impl Placement {
         let fixed = mb(derived, "gpu.headroom_mb")
             + mb(derived, "gpu.reserved_external_mb")
             + weights
-            + mb(derived, "models.speakrs-community1.vram.workspace_mb");
+            + mb(derived, "models.speakrs-community1.vram.workspace_mb")
+            + mb(defaults, "models.gender.vram.weights_mb")
+            + mb(defaults, "models.gender.vram.workspace_mb");
         let wanted_arena = mb(base, "gpu.pcm_arena_mb");
         let arena_mb = if fixed + wanted_arena + figures(true).1 <= budget {
             wanted_arena

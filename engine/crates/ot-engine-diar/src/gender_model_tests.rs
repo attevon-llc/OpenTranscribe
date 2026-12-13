@@ -286,3 +286,17 @@ fn a_cap_longer_than_the_model_takes_is_refused() -> TestResult {
     assert!(load_speaker_gender(dir, &provenance(), cpu()?, 20.0).is_ok());
     Ok(())
 }
+
+#[test]
+fn the_lease_is_known_from_the_json_files_and_holds_the_libraries_memory() -> TestResult {
+    let bytes = leased_bytes(&tiny_dir(), &provenance())?;
+    assert!(
+        bytes > wav2vec2::LIBRARY_BYTES,
+        "the shapes and the libraries' memory: {bytes}"
+    );
+    assert!(matches!(
+        leased_bytes(&tiny_dir().join("no-such-set"), &provenance()),
+        Err(GenderError::Config(_))
+    ));
+    Ok(())
+}

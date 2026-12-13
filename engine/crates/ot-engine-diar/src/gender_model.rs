@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 use ot_encoder::audio::{AudioBatch, MAX_CLIP_SECONDS};
 use ot_encoder::cpu::{Compute, Cpu};
-use ot_encoder::export::{ExportOptions, export_encoder};
-use ot_encoder::families::wav2vec2::DeviceWav2vec2;
+use ot_encoder::export::{ExportOptions, describe_encoder, export_encoder};
+use ot_encoder::families::wav2vec2::{self, DeviceWav2vec2};
 use ot_encoder::head::{Activation, Head};
 use ot_encoder::manifest::WeightDtype;
 use ot_encoder::{AudioBackend, EncoderError, Output};
@@ -55,6 +55,26 @@ pub struct GenderProvenance {
     pub revision: String,
     /// SPDX licence id.
     pub license: String,
+}
+
+/// Device bytes the set in `dir` takes on a card, from its JSON files alone (the weights are not
+/// read): what the engine leases for the model before it loads it
+/// ([`leased_bytes`](ot_encoder::families::wav2vec2::leased_bytes): the FP16 weights, the scratch
+/// of the longest clip and the libraries' own memory; the CUDA context is not in it).
+///
+/// # Errors
+///
+/// [`GenderError::Config`] for a set whose files cannot be read or describe no wav2vec2 model.
+pub fn leased_bytes(dir: &Path, provenance: &GenderProvenance) -> Result<u64, GenderError> {
+    let options = ExportOptions {
+        dtype: WeightDtype::F16,
+        repository: Some(provenance.repository.clone()),
+        revision: Some(provenance.revision.clone()),
+        license: provenance.license.clone(),
+    };
+    let model = |e: &dyn std::fmt::Display| config(format!("gender model {}: {e}", dir.display()));
+    let manifest = describe_encoder(dir, &options).map_err(|e| model(&e))?;
+    wav2vec2::leased_bytes(&manifest).map_err(|e| model(&e))
 }
 
 /// The wav2vec2 gender classifier over one [`AudioBackend`].

@@ -102,6 +102,7 @@ fn sizes(groups: usize) -> LaneSizes {
         groups,
         width: 2,
         steps_per_check: 8,
+        decode_capture: false,
     }
 }
 

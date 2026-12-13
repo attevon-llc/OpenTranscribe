@@ -1,6 +1,6 @@
 //! Word-timing alignment of a decoded window.
 //!
-//! The device replays a window's best hypothesis as a teacher-forced sequence, captures the
+//! The device runs a window's best hypothesis as a teacher-forced sequence in one pass, captures the
 //! alignment heads' cross-attention and post-processes it into one matrix per window
 //! ([`crate::reference::align::post`] is its host reference). The host then walks the matrix
 //! with [`dtw::negative_dtw`]. The result has the shape of CTranslate2's
@@ -41,7 +41,7 @@ pub struct AlignMatrix {
 
 impl AlignMatrix {
     /// Bytes this window's alignment moves off the device: the FP16 matrix and the FP32 text
-    /// token probabilities, what [`crate::cuda::align::DeviceAligner::read`] copies.
+    /// token probabilities, what [`crate::cuda::align::DeviceAligner::align`] copies.
     #[must_use]
     pub fn d2h_bytes(&self) -> usize {
         self.rows * self.frames * 2 + self.text_token_probs.len() * 4

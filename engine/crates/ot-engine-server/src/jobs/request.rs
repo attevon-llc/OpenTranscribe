@@ -181,8 +181,8 @@ impl Stage for RequestStage {
         // Recognition scans the speech while the decoder still writes; a job without it starts
         // no scan.
         let (tap, early) = match (&asr, &self.recogniser) {
-            (Some(_), Some(recogniser)) => {
-                let (tap, early) = recogniser.early_scan(ctx.cancel.clone());
+            (Some(accepted), Some(recogniser)) => {
+                let (tap, early) = recogniser.early_scan(ctx.cancel.clone(), accepted);
                 (Some(tap), Some(early))
             }
             _ => (None, None),
@@ -332,7 +332,8 @@ mod tests {
             .asr
             .and_then(|a| a.scan)
             .ok_or("no scan was carried")?;
-        let scanned = scan.await??;
+        // The scan never waits on a recogniser that does not read its windows.
+        let scanned = scan.task.await??;
         assert!(scanned.frames.is_complete());
         Ok(())
     }

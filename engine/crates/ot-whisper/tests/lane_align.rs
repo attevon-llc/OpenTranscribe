@@ -1,24 +1,32 @@
-//! The alignment replay through the decode lane on the synthetic
-//! Whisper, on the FP32 host reference device.
+//! The alignment through the decode lane on the synthetic Whisper, on the FP32 host reference
+//! device and the CPU backend.
 //!
-//! A window that asks for alignment replays its best hypothesis in its own group, teacher-forced
-//! with capture on, after its search. The matrix and the token probabilities the lane returns
+//! A window that asks for alignment is aligned on its best hypothesis, teacher-forced with
+//! capture on, after its search. The matrix and the token probabilities the lane returns
 //! must be what the host reference computes from the model's teacher-forced pass over the same
 //! sequence (`reference::align::post` and `token_prob`, which `tests/walign_logic.rs` checks
 //! against CTranslate2 4.8.4's own `align`), the DTW path through them the same, and the decode
-//! itself unchanged by the replays riding beside it.
+//! itself unchanged by the alignments beside it.
+//!
+//! The lane aligns a window in one pass of rows, one per position of the sequence, never one
+//! decode step per position: its matrix and token probabilities must be the stepwise replay's
+//! (`reference::replay::stepwise`) bit for bit, so the word times are too, and the lane must
+//! spend no group-step on a replay.
 
 mod common;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use common::{Loaded, TestResult, features, greedy_oracle, loaded, logit_rules};
 use ot_whisper::align::AlignMatrix;
-use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper};
+use ot_whisper::cpu::{Compute, CpuModel, CpuStepper};
+use ot_whisper::lane::host::{EncodeMemo, HostLane, ModelStepper, RowStepper};
 use ot_whisper::lane::{
     AlignRequest, LaneConfig, LaneError, LaneRules, LaneShape, LaneWindow, OpenGate, WhisperLane,
 };
+use ot_whisper::observe::{Direction, Memory, ModelObserver, StepKind, TransferKind};
 use ot_whisper::reference::align::{AlignItem, AlignPost, post, token_prob};
+use ot_whisper::reference::replay::{AlignHeads, stepwise};
 use ot_whisper::reference::search::{Arithmetic, Strategy, WindowResult, WindowSearch};
 
 /// Inputs decoded: enough windows to refill a lane of three groups.
@@ -70,12 +78,61 @@ fn shape(loaded: &Loaded, (groups, width): (usize, usize), capture: bool) -> Lan
 
 type Outcome = (WindowResult, Option<AlignMatrix>);
 
+/// Group-steps a lane reported, by kind: prompt, search, replay.
+#[derive(Debug, Default)]
+struct Steps(Mutex<[u64; 3]>);
+
+impl Steps {
+    fn of(&self, kind: StepKind) -> u64 {
+        let at = match kind {
+            StepKind::Prompt => 0,
+            StepKind::Search => 1,
+            StepKind::Replay => 2,
+        };
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)[at]
+    }
+}
+
+impl ModelObserver for Steps {
+    fn transfer(&self, _: Direction, _: TransferKind, _: u64, _: Memory) {}
+
+    fn group_steps(&self, kind: StepKind, steps: u64) {
+        let at = match kind {
+            StepKind::Prompt => 0,
+            StepKind::Search => 1,
+            StepKind::Replay => 2,
+        };
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)[at] += steps;
+    }
+}
+
 /// Decodes the inputs in a lane of `groups × width` rows, aligning each when `align`.
-fn run(loaded: &Loaded, (groups, width): (usize, usize), align: bool) -> TestResult<Vec<Outcome>> {
+fn run(loaded: &Loaded, shape: (usize, usize), align: bool) -> TestResult<Vec<Outcome>> {
+    Ok(run_counted(loaded, shape, align)?.0)
+}
+
+/// [`run`], with the group-steps the lane reported.
+fn run_counted(
+    loaded: &Loaded,
+    shape: (usize, usize),
+    align: bool,
+) -> TestResult<(Vec<Outcome>, Arc<Steps>)> {
+    run_on(loaded, shape, align, |s| {
+        ModelStepper::new(&loaded.model, s.rows(), s.positions).with_memo(memo())
+    })
+}
+
+/// [`run_counted`] on the stepper `stepper` makes for the lane's shape.
+fn run_on<S: RowStepper>(
+    loaded: &Loaded,
+    (groups, width): (usize, usize),
+    align: bool,
+    stepper: impl FnOnce(&LaneShape) -> S,
+) -> TestResult<(Vec<Outcome>, Arc<Steps>)> {
     let search = search(loaded, width)?;
     let shape = shape(loaded, (groups, width), align);
     let rules = LaneRules::of(&search.rules);
-    let stepper = ModelStepper::new(&loaded.model, shape.rows(), shape.positions).with_memo(memo());
+    let stepper = stepper(&shape);
     let heads = loaded.weights.manifest().alignment_heads.clone();
     let device = HostLane::new(stepper, shape, rules.clone())
         .with_alignment_heads(heads, loaded.weights.manifest().word_timing.post());
@@ -83,7 +140,9 @@ fn run(loaded: &Loaded, (groups, width): (usize, usize), align: bool) -> TestRes
         steps_per_check: 4,
         rules,
     };
-    let mut lane = WhisperLane::new(device, config)?;
+    let steps = Arc::new(Steps::default());
+    let observer: Arc<dyn ModelObserver> = steps.clone();
+    let mut lane = WhisperLane::new(device, config)?.with_observer(observer);
     let oracle = greedy_oracle()?;
     let mut out: Vec<Option<Outcome>> = vec![None; INPUTS];
     let mut queue = (0..INPUTS).peekable();
@@ -108,20 +167,17 @@ fn run(loaded: &Loaded, (groups, width): (usize, usize), align: bool) -> TestRes
             out[done.tag] = Some((done.result?, done.alignment));
         }
     }
-    out.into_iter()
+    let out = out
+        .into_iter()
         .map(|o| o.ok_or_else(|| "a window never finished".into()))
-        .collect()
+        .collect::<TestResult<Vec<_>>>()?;
+    Ok((out, steps))
 }
 
-/// The host reference's matrix and text-token probabilities of `text` on input `i`.
-fn reference(
-    loaded: &Loaded,
-    i: usize,
-    text: &[u32],
-    num_frames: usize,
-) -> TestResult<AlignMatrix> {
-    let manifest = loaded.weights.manifest();
-    let t = manifest.tokens;
+/// The teacher-forced sequence of `text` on input `i` and its item: the start sequence,
+/// `<|notimestamps|>`, the text and `<|endoftext|>`.
+fn sequence_of(loaded: &Loaded, i: usize, text: &[u32]) -> TestResult<(Vec<u32>, AlignItem)> {
+    let t = loaded.weights.manifest().tokens;
     let oracle = greedy_oracle()?;
     let prompt = &oracle.sequences[i].prompt;
     let mut sequence = prompt[..prompt.len() - 1].to_vec();
@@ -129,6 +185,53 @@ fn reference(
     sequence.push(t.no_timestamps);
     sequence.extend(text);
     sequence.push(t.eot);
+    let item = AlignItem {
+        tokens: sequence.len(),
+        first,
+        frames: NUM_FRAMES[i] / 2,
+    };
+    Ok((sequence, item))
+}
+
+/// The stepwise replay of `text` on input `i` on a one-row `stepper`: one decode step per
+/// position.
+fn stepwise_reference<S: RowStepper>(
+    loaded: &Loaded,
+    i: usize,
+    text: &[u32],
+    mut stepper: S,
+) -> TestResult<AlignMatrix> {
+    let manifest = loaded.weights.manifest();
+    let (sequence, item) = sequence_of(loaded, i, text)?;
+    let dims = loaded.model.dims();
+    let window = stepper.encode(&features(greedy_oracle()?.sequences[i].input)?)?;
+    let heads = AlignHeads {
+        heads: &manifest.alignment_heads,
+        frames: dims.max_source_positions,
+        post: manifest.word_timing.post(),
+        eot: manifest.tokens.eot,
+        arithmetic: LaneRules::of(&search(loaded, 1)?.rules).arithmetic,
+    };
+    Ok(stepwise(
+        &mut stepper,
+        (&window, 0),
+        &sequence,
+        item,
+        &heads,
+    )?)
+}
+
+fn bits(values: &[f32]) -> Vec<u32> {
+    values.iter().map(|v| v.to_bits()).collect()
+}
+
+/// The host reference's matrix and text-token probabilities of `text` on input `i`.
+fn reference(loaded: &Loaded, i: usize, text: &[u32]) -> TestResult<AlignMatrix> {
+    let manifest = loaded.weights.manifest();
+    let t = manifest.tokens;
+    let oracle = greedy_oracle()?;
+    let (sequence, item) = sequence_of(loaded, i, text)?;
+    let first = item.first;
     let model = &loaded.model;
     let enc = model.encode(&features(oracle.sequences[i].input)?, None)?;
     let stages = model.teacher_forced(&model.cross_kv(&enc), &sequence)?;
@@ -143,11 +246,6 @@ fn reference(
             probs[dst..dst + frames].copy_from_slice(&attn[src..src + frames]);
         }
     }
-    let item = AlignItem {
-        tokens: n,
-        first,
-        frames: num_frames / 2,
-    };
     let logits = &stages["logits"];
     let vocab = logits.len() / n;
     Ok(AlignMatrix {
@@ -185,7 +283,7 @@ fn check_lane(loaded: &Loaded, width: usize) -> TestResult<Vec<WindowResult>> {
     let plain = run(loaded, (3, width), false)?;
     let mut checked = 0;
     for (i, ((result, matrix), (want, none))) in aligned.iter().zip(&plain).enumerate() {
-        assert_eq!(result, want, "input {i}: replays changed the decode");
+        assert_eq!(result, want, "input {i}: alignments changed the decode");
         assert!(none.is_none());
         let matrix = matrix
             .as_ref()
@@ -202,7 +300,7 @@ fn check_lane(loaded: &Loaded, width: usize) -> TestResult<Vec<WindowResult>> {
             assert!(matrix.alignment()?.pairs.is_empty());
             continue;
         }
-        let expected = reference(loaded, i, &text, NUM_FRAMES[i])?;
+        let expected = reference(loaded, i, &text)?;
         assert_eq!(matrix.frames, NUM_FRAMES[i] / 2);
         assert!(
             close(&matrix.values, &expected.values, 2e-4),
@@ -229,14 +327,104 @@ fn check_lane(loaded: &Loaded, width: usize) -> TestResult<Vec<WindowResult>> {
     Ok(aligned.into_iter().map(|(r, _)| r).collect())
 }
 
+/// The CPU backend at two threads, built once.
+fn cpu() -> TestResult<&'static CpuModel> {
+    static MODEL: OnceLock<Option<CpuModel>> = OnceLock::new();
+    let model = &loaded()?.model;
+    MODEL
+        .get_or_init(|| CpuModel::new(model.clone(), Arc::new(Compute::new(2).ok()?)).ok())
+        .as_ref()
+        .ok_or_else(|| "no CPU model".into())
+}
+
+/// The lane's alignments on `stepper` equal the stepwise replay's on `alone`'s one-row
+/// steppers bit for bit, and it spent no group-step replaying.
+fn check_one_pass<S: RowStepper, A: RowStepper>(
+    loaded: &Loaded,
+    stepper: impl Fn(&LaneShape) -> S,
+    alone: impl Fn() -> A,
+) -> TestResult {
+    let eot = loaded.weights.manifest().tokens.eot;
+    for width in [1, 2] {
+        let (aligned, steps) = run_on(loaded, (3, width), true, &stepper)?;
+        assert_eq!(
+            steps.of(StepKind::Replay),
+            0,
+            "width {width}: the lane spent group-steps replaying"
+        );
+        assert!(steps.of(StepKind::Search) > 0, "width {width}: no search");
+        let mut checked = 0;
+        for (i, (result, matrix)) in aligned.iter().enumerate() {
+            let matrix = matrix
+                .as_ref()
+                .ok_or("an aligned window without a matrix")?;
+            if NUM_FRAMES[i] < 2 {
+                continue;
+            }
+            let text: Vec<u32> = result.hypotheses[0]
+                .tokens
+                .iter()
+                .copied()
+                .filter(|t| *t < eot)
+                .collect();
+            let want = stepwise_reference(loaded, i, &text, alone())?;
+            assert_eq!((matrix.rows, matrix.frames), (want.rows, want.frames));
+            assert_eq!(
+                bits(&matrix.values),
+                bits(&want.values),
+                "input {i}: matrix"
+            );
+            assert_eq!(
+                bits(&matrix.text_token_probs),
+                bits(&want.text_token_probs),
+                "input {i}: token probabilities"
+            );
+            assert_eq!(
+                matrix.alignment()?,
+                want.alignment()?,
+                "input {i}: word times"
+            );
+            checked += 1;
+        }
+        assert!(
+            checked >= 3,
+            "width {width}: only {checked} windows aligned"
+        );
+    }
+    Ok(())
+}
+
 #[test]
-fn replays_in_a_refilling_beam_lane_give_the_reference_alignment() -> TestResult {
+fn the_one_pass_alignment_is_the_stepwise_replay_bit_for_bit() -> TestResult {
+    let loaded = loaded()?;
+    let positions = loaded.model.dims().max_target_positions;
+    check_one_pass(
+        loaded,
+        |s| ModelStepper::new(&loaded.model, s.rows(), s.positions).with_memo(memo()),
+        || ModelStepper::new(&loaded.model, 1, positions).with_memo(memo()),
+    )
+}
+
+#[test]
+fn the_cpu_backends_one_pass_alignment_is_its_stepwise_replay_bit_for_bit() -> TestResult {
+    // The CPU backend runs a pass's rows as one product per projection (`cpu::stepper`).
+    let loaded = loaded()?;
+    let (model, positions) = (cpu()?, loaded.model.dims().max_target_positions);
+    check_one_pass(
+        loaded,
+        |s| CpuStepper::new(model, s.rows(), s.positions),
+        || CpuStepper::new(model, 1, positions),
+    )
+}
+
+#[test]
+fn alignments_in_a_refilling_beam_lane_give_the_reference_alignment() -> TestResult {
     check_lane(loaded()?, 2)?;
     Ok(())
 }
 
 #[test]
-fn replays_in_a_greedy_lane_align_the_oracles_tokens() -> TestResult {
+fn alignments_in_a_greedy_lane_align_the_oracles_tokens() -> TestResult {
     let loaded = loaded()?;
     let eot = loaded.weights.manifest().tokens.eot;
     let results = check_lane(loaded, 1)?;

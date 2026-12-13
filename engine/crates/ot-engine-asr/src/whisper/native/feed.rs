@@ -58,11 +58,18 @@ impl Feed {
         let _ = self.handle.set(handle);
     }
 
-    /// Queues `windows` (the job's, in index order) in its class, and moves what fits into the
-    /// batcher.
+    /// Queues `windows` (the job's next ones, in index order) in its class, and moves what fits
+    /// into the batcher. An open job submits again as its plan grows; a job already waiting
+    /// keeps its one place in the turn.
     pub fn submit(&self, job: &Arc<JobPlan>, windows: Vec<Work>) {
         lock(&job.backlog).extend(windows);
-        lock(&self.waiting)[job.class.index()].push_back(Arc::clone(job));
+        {
+            let mut waiting = lock(&self.waiting);
+            let class = &mut waiting[job.class.index()];
+            if !class.iter().any(|j| Arc::ptr_eq(j, job)) {
+                class.push_back(Arc::clone(job));
+            }
+        }
         self.pump();
     }
 
@@ -98,7 +105,7 @@ fn pump_class(handle: &RunnerHandle<Work, Kind>, jobs: &mut VecDeque<Arc<JobPlan
             continue;
         };
         let cost = match &work {
-            Work::Window { index, .. } => job.windows.get(*index as usize).map_or(0.0, |w| w.1),
+            Work::Window { index, .. } => job.layout().window(*index).1,
             Work::Detect { .. } => 0.0,
         };
         let submission = Submission {
@@ -150,6 +157,7 @@ pub(super) mod tests {
     use crate::backend::{WindowStream, window_channel};
     use crate::types::LanguageScore;
     use crate::whisper::native::exec::WindowAudio;
+    use crate::whisper::native::layout::Layout;
     use crate::whisper::native::text::Prompt;
 
     /// A runner whose executor never takes a batch until the test ends, so the batcher's class
@@ -202,9 +210,7 @@ pub(super) mod tests {
         });
         let job = Arc::new(JobPlan {
             id,
-            windows: vec![(0.0, 1.0); windows],
-            chunks: Vec::new(),
-            audio_len_s: 1.0,
+            layout: Mutex::new(Layout::placed(vec![(0.0, 1.0); windows], 1.0)),
             prompt: Prompt {
                 tokens: Vec::new(),
                 start_sequence: Vec::new(),
@@ -281,6 +287,32 @@ pub(super) mod tests {
         assert_eq!(take_queued(&handle), [(1, 2), (2, 0)]);
         feed.pump();
         assert_eq!(take_queued(&handle), [(1, 3), (2, 1)]);
+        feed.pump();
+        assert_eq!(take_queued(&handle), [(1, 4)]);
+        drop(release);
+        runner
+            .shutdown(Duration::from_secs(5))
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    #[test]
+    fn a_job_that_submits_again_while_waiting_keeps_one_turn() {
+        let (runner, release) = runner(2);
+        let handle = runner.handle();
+        let feed = Feed::default();
+        feed.attach(runner.handle());
+        let (long, mut long_windows) = job(1, Class::Bulk, 5);
+        let later = long_windows.split_off(3);
+        feed.submit(&long, long_windows);
+        let (short, short_windows) = job(2, Class::Bulk, 2);
+        feed.submit(&short, short_windows);
+        // The open job's plan grows while it waits for room.
+        feed.submit(&long, later);
+        assert_eq!(take_queued(&handle), [(1, 0), (1, 1)]);
+        feed.pump();
+        assert_eq!(take_queued(&handle), [(1, 2), (2, 0)]);
+        feed.pump();
+        assert_eq!(take_queued(&handle), [(1, 3), (2, 1)], "one window each");
         feed.pump();
         assert_eq!(take_queued(&handle), [(1, 4)]);
         drop(release);

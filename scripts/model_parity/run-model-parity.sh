@@ -34,7 +34,10 @@
 # MODEL_PARITY_REPORTS (default docs/benchmark-results/v080/parity), HOST_COORD_DIR (the shared
 # host lock directory; unset = no lock), PARITY_PYTHON (default the backend venv), OT_FORBIDDEN_GPUS
 # (default 0), OT_ENCODER_BENCH,
-# OT_SPACY_EXAMPLE, OT_VAD_PARITY.
+# OT_SPACY_EXAMPLE, OT_VAD_PARITY, OT_VAD_DEVICE.
+# silero-vad scans on the CPU port by default. OT_VAD_DEVICE=cuda (passed through to the tool)
+# makes `vad_parity` scan with the GPU Silero instead, on the card --gpu names; that needs the
+# example built with `--features kernels`. The default stays the CPU port.
 # Host rules ([M0] section 1): every run takes the shared lock `flock -s heavy.lock` and runs under
 # nice -n 19; GPU legs set CUDA_DEVICE_ORDER=PCI_BUS_ID. Exit: 0 all passed, 1 a comparison or gate
 # failed, 2 misuse, 3 nothing failed but a Rust tool is not built yet.

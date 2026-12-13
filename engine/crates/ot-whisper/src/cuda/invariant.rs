@@ -14,6 +14,10 @@
 //! The algorithm of a key is, in this order:
 //!
 //! 1. the tune file's, when cuBLASLt accepts it at every row count of the site ([`RowSets`]);
+//!    for a key with a bias epilogue that lacks an entry, the entry of the same product without it
+//!    (`ProductKey::without_bias`): that is the algorithm, and so the summation order, the
+//!    product ran with before its bias moved into the epilogue, so the output bits stay the
+//!    ones the model had;
 //! 2. else the heuristic's first that is accepted at every row count, or, with a [`Tuning`], the
 //!    one that costs least over the site's timing rows by more than the tuning's margin
 //!    ([`choose_invariant`]).
@@ -27,8 +31,9 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use cudakit::{Error, Gpu, Matmul, MatmulAlgo, MatmulPlan, Tuning};
+use cudakit::{Epilogue, Error, Gpu, Matmul, MatmulAlgo, MatmulPlan, Tuning};
 
+use super::gemm::without_bias;
 use super::rows::{RowSets, Site};
 use crate::tune::{Origin, TuneError, TuneTable};
 
@@ -38,8 +43,11 @@ use crate::tune::{Origin, TuneError, TuneTable};
 /// per-row best).
 const CANDIDATES: usize = 32;
 
-/// A product shape without its row count: where it runs, its output and input widths, and its
-/// operand and output types.
+/// A product shape without its row count: where it runs, its output and input widths, its
+/// operand and output types and its epilogue.
+///
+/// The epilogue is part of the key because it is part of the cuBLASLt matmul descriptor, so the
+/// heuristic's candidates, and which of them accept the product, differ with it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ProductKey {
     /// Where the product runs.
@@ -52,6 +60,8 @@ pub struct ProductKey {
     pub operands: String,
     /// cudakit's name of the output type.
     pub output: String,
+    /// What runs after the product (`Matmul::epilogue`).
+    pub epilogue: Epilogue,
 }
 
 impl ProductKey {
@@ -64,12 +74,26 @@ impl ProductKey {
             inputs: spec.k,
             operands: format!("{:?}", spec.operands),
             output: format!("{:?}", spec.output),
+            epilogue: spec.epilogue,
         }
+    }
+
+    /// The same product with its bias out of the epilogue: the key it had before the bias moved
+    /// into the epilogue, which the tune file may still hold an algorithm for. `None` when the
+    /// epilogue adds no bias.
+    #[must_use]
+    pub fn without_bias(&self) -> Option<Self> {
+        Some(Self {
+            epilogue: without_bias(self.epilogue)?,
+            ..self.clone()
+        })
     }
 }
 
 impl fmt::Display for ProductKey {
-    /// The key as the tune file writes it: `decoder/3840x1280/F16/F16`.
+    /// The key as the tune file writes it: `decoder/3840x1280/F16/F16`, with `/Bias` after the
+    /// output type for a product whose epilogue adds the bias. A product with no epilogue keeps
+    /// the name it always had.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -79,7 +103,11 @@ impl fmt::Display for ProductKey {
             self.inputs,
             self.operands,
             self.output
-        )
+        )?;
+        match self.epilogue {
+            Epilogue::None => Ok(()),
+            epilogue => write!(f, "/{epilogue:?}"),
+        }
     }
 }
 
@@ -122,7 +150,8 @@ pub struct InvariantPlans {
     state: Mutex<State>,
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+/// `m`'s guard, a poisoned lock's included: the guarded maps hold only finished entries.
+pub(super) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -148,6 +177,15 @@ fn accepted_everywhere(gpu: &Gpu, spec: Matmul, rows: &[usize], algo: MatmulAlgo
         .flatten()
         .chain(rows)
         .all(|m| gpu.matmul_plan_with(at(spec, *m), algo).is_ok())
+}
+
+/// The tune file's algorithm of `key`, else that of the product with its bias out of the
+/// epilogue.
+fn stored_algo(table: &TuneTable, key: &ProductKey) -> Option<MatmulAlgo> {
+    table.get(&key.to_string()).or_else(|| {
+        let before = key.without_bias()?;
+        table.get(&before.to_string())
+    })
 }
 
 impl InvariantPlans {
@@ -203,8 +241,11 @@ impl InvariantPlans {
         check.dedup();
         let name = key.to_string();
         let mut table = self.table.as_ref().map(lock);
-        let stored = table.as_ref().and_then(|t| t.get(&name));
+        let stored = table.as_ref().and_then(|t| stored_algo(t, key));
         if let Some(algo) = stored.filter(|a| accepted_everywhere(gpu, spec, &check, *a)) {
+            if let Some(table) = table.as_mut() {
+                table.record(name, algo);
+            }
             return Ok(algo);
         }
         let timing = match self.rows.timing(key.site) {
@@ -250,6 +291,12 @@ impl InvariantPlans {
             table.record(name, algo);
         }
         Ok(algo)
+    }
+
+    /// The row counts the algorithm of a `site` product is accepted at.
+    #[must_use]
+    pub fn rows(&self) -> &RowSets {
+        &self.rows
     }
 
     /// Plans built so far.
@@ -309,10 +356,13 @@ fn costs(
 
 #[cfg(test)]
 mod tests {
-    use cudakit::{Matmul, Operands, Output};
+    use std::collections::HashSet;
 
-    use super::{ProductKey, choose_invariant};
+    use cudakit::{Epilogue, Matmul, MatmulAlgo, Operands, Output};
+
+    use super::{ProductKey, choose_invariant, stored_algo};
     use crate::cuda::rows::Site;
+    use crate::tune::{TuneKey, TuneTable};
 
     #[test]
     fn the_first_algorithm_every_row_count_accepts_is_the_default() {
@@ -371,5 +421,58 @@ mod tests {
             ProductKey::of(Site::Logits, &wide).to_string(),
             "logits/51866x1280/F16/F32"
         );
+    }
+    fn biased(rows: usize) -> Matmul {
+        Matmul::linear(rows, 3840, 1280, Operands::F16)
+            .with_output(Output::F16)
+            .with_epilogue(Epilogue::Bias)
+    }
+
+    #[test]
+    fn the_epilogue_is_part_of_the_key() {
+        let plain = Matmul::linear(5, 3840, 1280, Operands::F16).with_output(Output::F16);
+        let (with, without) = (
+            ProductKey::of(Site::Decoder, &biased(5)),
+            ProductKey::of(Site::Decoder, &plain),
+        );
+        assert_ne!(with, without);
+        assert_eq!(with, ProductKey::of(Site::Decoder, &biased(40)));
+        assert_eq!(with.to_string(), "decoder/3840x1280/F16/F16/Bias");
+        // A product with no epilogue keeps the name it had before the epilogue existed.
+        assert_eq!(without.to_string(), "decoder/3840x1280/F16/F16");
+        assert_eq!(with.without_bias(), Some(without.clone()));
+        assert_eq!(without.without_bias(), None);
+        let keys: HashSet<_> = [with, without].into_iter().collect();
+        assert_eq!(keys.len(), 2, "one hash bucket entry for two products");
+    }
+
+    #[test]
+    fn a_bias_key_without_an_entry_takes_the_algorithm_of_its_plain_product() {
+        let dir = tempfile::tempdir().unwrap();
+        let tune = TuneKey {
+            device: "d".to_owned(),
+            cublaslt_version: 1,
+            model: "m".to_owned(),
+        };
+        let mut table = TuneTable::open(dir.path(), tune);
+        let with = ProductKey::of(Site::Decoder, &biased(5));
+        let plain = with.without_bias().unwrap();
+        assert_eq!(stored_algo(&table, &with), None);
+        table.record(plain.to_string(), MatmulAlgo([3; 8]));
+        assert_eq!(stored_algo(&table, &with), Some(MatmulAlgo([3; 8])));
+        // Its own entry wins once it has one.
+        table.record(with.to_string(), MatmulAlgo([4; 8]));
+        assert_eq!(stored_algo(&table, &with), Some(MatmulAlgo([4; 8])));
+        // The plain product never borrows from a biased one.
+        let mut other = TuneTable::open(
+            dir.path(),
+            TuneKey {
+                device: "e".to_owned(),
+                cublaslt_version: 1,
+                model: "m".to_owned(),
+            },
+        );
+        other.record(with.to_string(), MatmulAlgo([5; 8]));
+        assert_eq!(stored_algo(&other, &plain), None);
     }
 }

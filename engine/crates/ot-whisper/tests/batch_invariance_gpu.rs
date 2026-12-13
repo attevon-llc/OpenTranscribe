@@ -21,6 +21,11 @@
 //!   of one window equals its host emulation (`ot_whisper::quant::linear_w8a8`) bit for bit and
 //!   the same window inside batches of 2, 5 and 8, and the INT8 encoder pass is batch-invariant
 //!   as the FP16 one (OD-1).
+//! - `bias_epilogue` (`tests/bias_epilogue/mod.rs`): the bias in the cuBLASLt epilogue
+//!   against the fill-and-accumulate form it replaced, the algorithm that carries over to it and
+//!   its launch count.
+//! - `one_pass` (`tests/one_pass/mod.rs`): the one-pass alignment against the stepwise replay
+//!   (a one-row lane) at 1, 8 and 32 groups, bit for bit, and no replay group-step.
 //! - `lanes`: windows decoded alone and together, in reversed and rotated orders and in a lane
 //!   that refills, in the decode lane (beam 5 and greedy, with word alignment) and in the
 //!   language-detection lane: tokens, scores and alignment matrices.
@@ -34,7 +39,9 @@
 //!     -- --nocapture --test-threads=1
 
 mod bi_support;
+mod bias_epilogue;
 mod gpu;
+mod one_pass;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -58,6 +65,7 @@ use ot_whisper::lane::{LaneConfig, LaneRules, LaneShape, LaneWindow, OpenGate, W
 use ot_whisper::layout::{self, part};
 use ot_whisper::lid::{language_prompt, language_rules, language_search};
 use ot_whisper::mel::device::host_features;
+use ot_whisper::observe::ModelObserver;
 use ot_whisper::reference::attn::EncAttention;
 use ot_whisper::reference::search::{Arithmetic, WindowResult, WindowSearch};
 use ot_whisper::weights::ModelWeights;
@@ -166,6 +174,88 @@ fn probe_linear(
     Ok(())
 }
 
+/// One linear product of the model: where it runs, its weight and bias, the rows of one window
+/// (`unit`) and the window counts a batch of it comes in.
+struct Case<'m> {
+    site: Site,
+    label: String,
+    w: CudaView<'m, u16>,
+    b: CudaView<'m, u16>,
+    unit: usize,
+    multiples: Vec<usize>,
+}
+
+/// Every FP16 product of the model with a bias, at layer 0: the encoder's two convolutions and
+/// four projections, the cross K/V of the first decoder layer and the decoder's six projections.
+/// The logits (no bias, FP32 output) are [`probe_logits`]'s.
+fn cases<'m>(model: &'m DeviceModel<'_>) -> ProbeResult<Vec<Case<'m>>> {
+    let w = model.weights();
+    let dims = model.dims();
+    let (frames, positions) = (dims.input_frames(), dims.max_source_positions);
+    let pair = |l: usize, enc: bool, name: &str| -> ProbeResult<_> {
+        let get = |suffix: &str| {
+            if enc {
+                w.enc(l, &format!("{name}.{suffix}"))
+            } else {
+                w.dec(l, &format!("{name}.{suffix}"))
+            }
+        };
+        Ok((get("w")?, get("b")?))
+    };
+    let mut out = Vec::new();
+    let mut push = |site, label: String, (w, b), unit, multiples: Vec<usize>| {
+        out.push(Case {
+            site,
+            label,
+            w,
+            b,
+            unit,
+            multiples,
+        });
+    };
+    let windows = ENCODER_BATCHES.to_vec();
+    push(
+        Site::Encoder,
+        "Encoder conv1".into(),
+        (w.get(layout::CONV1_W)?, w.get(layout::CONV1_B)?),
+        frames,
+        windows.clone(),
+    );
+    push(
+        Site::Encoder,
+        "Encoder conv2".into(),
+        (w.get(layout::CONV2_W)?, w.get(layout::CONV2_B)?),
+        positions,
+        windows.clone(),
+    );
+    for name in ["qkv", "out", "fc1", "fc2"] {
+        push(
+            Site::Encoder,
+            format!("Encoder {name}"),
+            pair(0, true, name)?,
+            positions,
+            windows.clone(),
+        );
+    }
+    push(
+        Site::Encoder,
+        "Encoder xkv".into(),
+        (w.dec(0, part::XKV_W)?, w.dec(0, part::XKV_B)?),
+        positions,
+        windows,
+    );
+    for name in ["qkv", "out", "xq", "xout", "fc1", "fc2"] {
+        push(
+            Site::Decoder,
+            format!("Decoder {name}"),
+            pair(0, false, name)?,
+            1,
+            DECODER_ROWS.collect(),
+        );
+    }
+    Ok(out)
+}
+
 fn probe_products(tuned: bool) -> ProbeResult {
     let _card = one_at_a_time();
     let Some(runtime) = card()? else {
@@ -180,73 +270,18 @@ fn probe_products(tuned: bool) -> ProbeResult {
         "products-heuristic"
     });
     let mut rng = Rng::new(7);
-    let w = model.weights();
-    let pair = |l: Option<usize>, enc: bool, name: &str| -> ProbeResult<_> {
-        let get = |suffix: &str| match (l, enc) {
-            (Some(l), true) => w.enc(l, &format!("{name}.{suffix}")),
-            (Some(l), false) => w.dec(l, &format!("{name}.{suffix}")),
-            (None, _) => w.get(&format!("{name}.{suffix}")),
-        };
-        Ok((get("w")?, get("b")?))
-    };
-    let frames = model.dims().input_frames();
-    let positions = model.dims().max_source_positions;
-    let conv1 = (w.get(layout::CONV1_W)?, w.get(layout::CONV1_B)?);
-    let conv2 = (w.get(layout::CONV2_W)?, w.get(layout::CONV2_B)?);
-    let batches: &[usize] = &ENCODER_BATCHES;
-    probe_linear(
-        &mut report,
-        &model,
-        (Site::Encoder, "Encoder conv1"),
-        (&conv1.0, &conv1.1),
-        frames,
-        batches,
-        &mut rng,
-    )?;
-    probe_linear(
-        &mut report,
-        &model,
-        (Site::Encoder, "Encoder conv2"),
-        (&conv2.0, &conv2.1),
-        positions,
-        batches,
-        &mut rng,
-    )?;
-    for name in ["qkv", "out", "fc1", "fc2"] {
-        let (lw, lb) = pair(Some(0), true, name)?;
+    for case in cases(&model)? {
         probe_linear(
             &mut report,
             &model,
-            (Site::Encoder, &format!("Encoder {name}")),
-            (&lw, &lb),
-            positions,
-            batches,
+            (case.site, &case.label),
+            (&case.w, &case.b),
+            case.unit,
+            &case.multiples,
             &mut rng,
         )?;
     }
-    let xkv = (w.dec(0, part::XKV_W)?, w.dec(0, part::XKV_B)?);
-    probe_linear(
-        &mut report,
-        &model,
-        (Site::Encoder, "Encoder xkv"),
-        (&xkv.0, &xkv.1),
-        positions,
-        batches,
-        &mut rng,
-    )?;
     let rows: Vec<usize> = DECODER_ROWS.collect();
-    for name in ["qkv", "out", "xq", "xout", "fc1", "fc2"] {
-        let (lw, lb) = pair(Some(0), false, name)?;
-        probe_linear(
-            &mut report,
-            &model,
-            (Site::Decoder, &format!("Decoder {name}")),
-            (&lw, &lb),
-            1,
-            &rows,
-            &mut rng,
-        )?;
-    }
     probe_logits(&mut report, &model, &rows, &mut rng)?;
     report.finish()
 }
@@ -748,6 +783,14 @@ impl<'m, 'r> Probe<'m, 'r> {
             search,
             prompt,
         })
+    }
+
+    /// The probe, its lane reporting to `observer`.
+    fn observed(self, observer: Arc<dyn ModelObserver>) -> Self {
+        Self {
+            lane: self.lane.with_observer(observer),
+            ..self
+        }
     }
 
     /// Decodes `order` of `inputs`, admitting as groups free up; results by input index.

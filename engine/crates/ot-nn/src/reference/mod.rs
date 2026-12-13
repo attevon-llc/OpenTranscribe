@@ -14,6 +14,7 @@ pub mod deberta;
 pub mod embed;
 pub mod head;
 pub mod lstm;
+pub mod lstm_head;
 pub mod pool;
 pub mod relbias;
 pub mod scale;

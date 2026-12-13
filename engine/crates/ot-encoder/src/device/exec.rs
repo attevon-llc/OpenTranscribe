@@ -3,9 +3,10 @@
 //!
 //! **Products (WN plan F7, cudakit guide section 5).** A linear layer with a bias is
 //! `wenc_fill_bias` then the product accumulated onto it (β = 1), PyTorch's `addmm` rounding,
-//! exactly as `ot_whisper::cuda::gemm`; DistilBERT's `pre_classifier` adds cuBLASLt's ReLU
-//! epilogue, which applies to `α·A·B + β·C`. The classifier is FP16 operands with FP32 output and
-//! cuBLASLt's bias epilogue (an FP32 bias, as cudakit requires for FP32 output); a
+//! exactly as `ot_whisper::cuda::gemm` (the epilogue's bias add rounds differently on some
+//! shapes, so the encoders keep this form: [`addmm_f16`]); DistilBERT's `pre_classifier` adds
+//! cuBLASLt's ReLU epilogue, which applies to `α·A·B + β·C`. The classifier is FP16 operands with
+//! FP32 output and cuBLASLt's bias epilogue (an FP32 bias, as cudakit requires for FP32 output); a
 //! sentence-transformers `Dense` layer is an FP32 product. The first-token rows of the pooler are
 //! read in place with a row stride (`Matmul::with_strides`). Plans come from the device's
 //! `MatmulCache` with no tuning, so a new shape needs no stream work and may be met inside a

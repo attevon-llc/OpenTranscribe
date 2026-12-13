@@ -14,7 +14,7 @@ use ot_engine_config::{
 struct Fake {
     on: Result<WhisperLease, String>,
     off: Result<WhisperLease, String>,
-    asked: RefCell<Vec<(String, u32, bool)>>,
+    asked: RefCell<Vec<(String, u32, bool, bool)>>,
 }
 
 impl Fake {
@@ -28,11 +28,17 @@ impl Fake {
 }
 
 impl WhisperSizer for Fake {
-    fn size(&self, slot: &WhisperModelConfig, device_input: bool) -> Result<WhisperLease, String> {
+    fn size(
+        &self,
+        slot: &WhisperModelConfig,
+        device_input: bool,
+        decode_capture: bool,
+    ) -> Result<WhisperLease, String> {
         self.asked.borrow_mut().push((
             slot.native.model.clone(),
             slot.native.lane.groups,
             device_input,
+            decode_capture,
         ));
         if device_input {
             self.on.clone()
@@ -96,7 +102,45 @@ fn the_sized_lease_replaces_the_profiles_rows_and_the_budget_sums_it() {
     // The 3080 Ti profile arena is on, and the sizer is asked for exactly that lane.
     assert_eq!(
         sizer.asked.borrow().last(),
-        Some(&("whisper-large-v3-turbo".to_owned(), 8, true))
+        Some(&("whisper-large-v3-turbo".to_owned(), 8, true, true)),
+        "AlignAtt ships with live Whisper slots, so the lane keeps its decode-capture rows"
+    );
+}
+
+#[test]
+fn without_alignatt_the_sizer_is_asked_for_a_lane_without_capture_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("engine.toml");
+    std::fs::write(
+        &file,
+        "[live.redecode.whisper]\ncommit_policy = \"local_agreement\"\n",
+    )
+    .unwrap();
+    let sizer = Fake::same(LEASE);
+    load_with(
+        &LoadInputs {
+            operator_file: Some(&file),
+            ..on("rtx3080ti-12g", None)
+        },
+        Some(&sizer),
+    )
+    .unwrap();
+    assert_eq!(sizer.asked.borrow().last().map(|a| a.3), Some(false));
+
+    std::fs::write(&file, "[live.max_redecode_sessions]\nwhisper = 0\n").unwrap();
+    let sizer = Fake::same(LEASE);
+    load_with(
+        &LoadInputs {
+            operator_file: Some(&file),
+            ..on("rtx3080ti-12g", None)
+        },
+        Some(&sizer),
+    )
+    .unwrap();
+    assert_eq!(
+        sizer.asked.borrow().last().map(|a| a.3),
+        Some(false),
+        "no live Whisper slots: no AlignAtt"
     );
 }
 

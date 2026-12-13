@@ -17,6 +17,17 @@
 //!   NOTES), so every runtime worker, blocking-pool thread and model thread spawned after it
 //!   runs at that niceness. It never lowers a niceness the process started with (that would need
 //!   `CAP_SYS_NICE`, which the container drops).
+//! - **The VAD's own threads.** The Silero scan is on every transcription job's critical path
+//!   (Whisper's windows wait for it) yet small, about 5 CPU-seconds per audio hour. On the one
+//!   pool at a raised niceness it waited for a CPU under host load: 22.9 s of wall for 1.5 s of
+//!   work on a 17.5-minute file at load 45 to 69 (`docs/benchmark-results/v080/gpum/README.md`).
+//!   [`VadThreads`] are two small pools of its own, a driver that runs each push's recurrence
+//!   and an encoder for its passes, which [`reserve_vad_threads`] builds before
+//!   [`CpuBudget::lower_priority`], so they keep the niceness the process started with (a thread
+//!   inherits its creator's, setpriority(2)). They cannot be raised above that: an engine started
+//!   under an outer `nice` keeps it (raising needs `CAP_SYS_NICE`). Their niceness and affinity
+//!   are exported (`ot_engine_vad_thread_nice`, `ot_engine_vad_thread_cpus`), and every batch
+//!   scan's busy and CPU seconds (`ot_engine_vad_busy_seconds`, `ot_engine_vad_cpu_seconds`).
 //! - **Background work.** `backfill_max_running` caps the backfill calls each `Text` role runs at
 //!   once, always; without it backfill is throttled only while audio work is in flight.
 //!
@@ -28,7 +39,7 @@
 //! <https://man7.org/linux/man-pages/man2/setpriority.2.html>.
 
 use std::num::NonZeroUsize;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ot_cpu::{Compute, CpuError};
 use ot_engine_config::{CpuBudgetConfig, CpuConfig, CpuProfile};
@@ -112,6 +123,26 @@ impl CpuBudget {
         Compute::new(self.cores.get()).map(Arc::new)
     }
 
+    /// The VAD's own pools ([`VadThreads`]), at the calling thread's niceness: build them before
+    /// [`Self::lower_priority`] ([`reserve_vad_threads`]).
+    ///
+    /// # Errors
+    ///
+    /// [`CpuError::Pool`] when the operating system refuses a thread.
+    pub fn vad_threads(&self) -> Result<VadThreads, CpuError> {
+        let driver = Compute::new(VAD_DRIVER_THREADS)?;
+        let encode = Compute::new(self.cap(VAD_ENCODE_THREADS))?;
+        // The pools' threads inherit this thread's niceness and affinity.
+        let nice = rustix::process::getpriority_process(None).unwrap_or(0);
+        let cpus = rustix::thread::sched_getaffinity(None).map_or(0, |set| set.count());
+        Ok(VadThreads {
+            driver: Arc::new(driver),
+            encode: Arc::new(encode),
+            nice,
+            cpus,
+        })
+    }
+
     /// The multi-threaded runtime with one worker per budgeted core.
     ///
     /// # Errors
@@ -125,13 +156,58 @@ impl CpuBudget {
     }
 }
 
+/// Scans the VAD runs at once on its driver: a third waits for a free driver thread, for one
+/// push (a block of at most 65 s of audio), never for a whole scan.
+pub const VAD_DRIVER_THREADS: usize = 2;
+
+/// Threads that encode the VAD's passes, capped at the budget; two keep up with one driver.
+pub const VAD_ENCODE_THREADS: usize = 2;
+
+/// The VAD's own pools and the niceness and affinity their threads were created with.
+#[derive(Debug, Clone)]
+pub struct VadThreads {
+    /// Runs each push's recurrence (`SileroV6::driven_by`).
+    pub driver: Arc<Compute>,
+    /// Encodes each push's passes (`SileroV6::on_pool`).
+    pub encode: Arc<Compute>,
+    /// Their niceness.
+    pub nice: i32,
+    /// CPUs in their affinity mask; 0 when it could not be read.
+    pub cpus: u32,
+}
+
+/// The pools [`reserve_vad_threads`] built, until [`take_vad_threads`] takes them.
+static RESERVED: Mutex<Option<VadThreads>> = Mutex::new(None);
+
+/// Builds the VAD's pools now, on the calling thread, at its niceness, for the server to take
+/// when it binds. Call it before [`CpuBudget::lower_priority`].
+///
+/// # Errors
+///
+/// [`CpuError::Pool`] when the operating system refuses a thread.
+pub fn reserve_vad_threads(budget: &CpuBudget) -> Result<(), CpuError> {
+    let threads = budget.vad_threads()?;
+    *RESERVED.lock().unwrap_or_else(PoisonError::into_inner) = Some(threads);
+    Ok(())
+}
+
+/// The reserved pools, once; `None` when nothing reserved them (a test binding a server without
+/// the CLI's runtime), and the caller builds them at its own niceness.
+pub fn take_vad_threads() -> Option<VadThreads> {
+    RESERVED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take()
+}
+
 #[cfg(test)]
 mod tests {
     use std::num::NonZeroUsize;
 
     use ot_engine_config::{CpuBudgetConfig, CpuConfig, CpuProfile};
 
-    use super::CpuBudget;
+    use super::{CpuBudget, VAD_DRIVER_THREADS, VAD_ENCODE_THREADS};
+    use ot_cpu::Compute;
 
     fn config(profile: CpuProfile) -> CpuConfig {
         CpuConfig {
@@ -195,6 +271,49 @@ mod tests {
             pool_nice.iter().all(|n| *n == nice),
             "{pool_nice:?} vs {nice}"
         );
+    }
+
+    #[test]
+    fn the_vad_threads_keep_the_niceness_from_before_the_budget_lowered_it() {
+        // On a thread of its own, as above. Built before the lowering, the VAD's pools stay at
+        // the starting niceness while the pool built after it is lowered.
+        let b = CpuBudget::from_config(&config(CpuProfile::Desktop), cores(4));
+        let (started_at, vad, driver_nice, encode_nice, pool_nice) =
+            std::thread::spawn(move || {
+                let started_at = rustix::process::getpriority_process(None).unwrap();
+                let vad = b.vad_threads().unwrap();
+                b.lower_priority().unwrap();
+                let pool = b.pool().unwrap();
+                let niceness = |c: &Compute| {
+                    c.collect(c.threads(), |_| {
+                        Ok(rustix::process::getpriority_process(None).unwrap())
+                    })
+                    .unwrap()
+                };
+                let (d, e, p) = (
+                    niceness(&vad.driver),
+                    niceness(&vad.encode),
+                    niceness(&pool),
+                );
+                (started_at, vad, d, e, p)
+            })
+            .join()
+            .unwrap();
+        assert_eq!(vad.nice, started_at);
+        assert!(
+            driver_nice.iter().all(|n| *n == started_at),
+            "{driver_nice:?}"
+        );
+        assert!(
+            encode_nice.iter().all(|n| *n == started_at),
+            "{encode_nice:?}"
+        );
+        assert_eq!(vad.driver.threads(), VAD_DRIVER_THREADS);
+        assert_eq!(vad.encode.threads(), VAD_ENCODE_THREADS);
+        assert!(vad.cpus >= 1, "the affinity mask was not read");
+        if started_at < 10 {
+            assert!(pool_nice.iter().all(|n| *n == 10), "{pool_nice:?}");
+        }
     }
 
     #[test]

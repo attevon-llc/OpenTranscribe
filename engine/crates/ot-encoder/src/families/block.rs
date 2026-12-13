@@ -4,7 +4,7 @@
 //! | Reference | Device |
 //! |---|---|
 //! | embeddings, `LN` | `nembed_ln` into `X` |
-//! | fused QKV | `X · qkvᵀ` into `Wide` (`wenc_fill_bias` + cuBLASLt, `addmm`) |
+//! | fused QKV | `X · qkvᵀ` into `Wide` (cuBLASLt, the bias filled first, then β = 1) |
 //! | the family's attention | into `Mid` |
 //! | output projection, `h = LN(x + ·)` | `Mid · outᵀ` into `Dx`; `wenc_add_layernorm(X, Dx)` leaves `h` in `Dx` |
 //! | `gelu(fc1(h))` | `Dx · fc1ᵀ` into `Wide`, `wgelu_erf` |

@@ -14,12 +14,14 @@ mod attn;
 mod cross;
 mod gemv;
 
+use std::sync::Arc;
+
 use cudakit::cudarc::driver::{
-    CudaFunction, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,
+    CudaFunction, CudaModule, CudaStream, CudaView, CudaViewMut, LaunchConfig, PushKernelArg,
 };
 use cudakit::{Error, check_len, element_count};
 
-pub use self::cross::{Capture, Cross, CrossScratch, MAX_WIDTH};
+pub use self::cross::{Capture, Cross, CrossScratch, MAX_WIDTH, capture_len};
 pub use self::gemv::{Linear, MAX_ROWS};
 use super::launch::{elements, u32_of, words};
 use super::{WhisperKernels, WhisperRuntime};
@@ -81,19 +83,27 @@ pub struct StepCall<'a> {
     pub layer: usize,
 }
 
-/// The lane's self-attention caches `kc`, `vc` `[layers][lane_rows][positions][d]` FP16 and its
-/// history table, for writing.
+/// The self-attention caches `kc`, `vc` `[layers][rows][positions][d]` FP16 and the history
+/// table, for writing.
+///
+/// `rows` is the cache's rows per layer, the kernels' `lane_rows`. The decode lane's cache has
+/// one row per lane row. An alignment pass's has one row per pass row at a single position
+/// (`positions = 1` in its kv-write call), and its views may start at the pass chunk's first
+/// row, so `kv_write` asks only that every slot it writes lies inside the views.
 #[derive(Debug)]
 pub struct CacheMut<'a, 'b> {
     /// Keys.
     pub kc: &'b mut CudaViewMut<'a, u16>,
     /// Values.
     pub vc: &'b mut CudaViewMut<'a, u16>,
-    /// The history table `hist` `[lane_rows][positions]`.
+    /// The history table `hist` `[lane_rows][positions]` of the stepped rows.
     pub hist: &'b mut CudaViewMut<'a, i32>,
+    /// Rows of each layer's cache.
+    pub rows: usize,
 }
 
-/// The lane's self-attention caches and history table, for reading.
+/// The self-attention caches `[layers][rows][positions][d]` and the stepped rows' history table
+/// `[lane_rows][positions]`, for reading: a history entry names a cache row, below `rows`.
 #[derive(Debug, Clone, Copy)]
 pub struct Cache<'a> {
     /// Keys.
@@ -102,6 +112,8 @@ pub struct Cache<'a> {
     pub vc: &'a CudaView<'a, u16>,
     /// The history table `hist` `[lane_rows][positions]`.
     pub hist: &'a CudaView<'a, i32>,
+    /// Rows of each layer's cache.
+    pub rows: usize,
 }
 
 /// What [`DecoderStep::advance`] moves: the lane's `pos` `[lane_rows]` and its step counter
@@ -161,12 +173,27 @@ fn check_rows(rows: &Rows<'_>, shape: &StepShape) -> Result<(), Error> {
     check_len("wdec flags", shape.lane_rows, rows.flags.len())
 }
 
-/// The length of the lane cache `[layers][lane_rows][positions][d]`.
-fn cache_len(shape: &StepShape) -> Result<usize, Error> {
+/// The length of a cache `[layers][rows][positions][d]`.
+fn cache_len(shape: &StepShape, rows: usize) -> Result<usize, Error> {
     element_count(
         "wdec cache",
-        &[shape.layers, shape.lane_rows, shape.positions, shape.d],
+        &[shape.layers, rows, shape.positions, shape.d],
     )
+}
+
+/// The length a cache view `kv_write` writes through must have: every slot `(layer, r, p)`
+/// with `r < shape.rows`, so `(layers - 1) · rows + shape.rows` rows of `positions × d`.
+fn kv_extent(shape: &StepShape, rows: usize) -> Result<usize, Error> {
+    let layer_rows = shape
+        .layers
+        .checked_sub(1)
+        .and_then(|l| l.checked_mul(rows))
+        .and_then(|r| r.checked_add(shape.rows))
+        .ok_or(Error::DimensionOverflow {
+            context: "wdec_kv_write cache rows",
+            value: rows,
+        })?;
+    element_count("wdec_kv_write", &[layer_rows, shape.positions, shape.d])
 }
 
 /// A grid of one block per stepped row.
@@ -200,6 +227,23 @@ impl DecoderStep {
                 kernels.function(gemv::ENTRIES[2])?,
                 kernels.function(gemv::ENTRIES[3])?,
             ],
+        })
+    }
+
+    /// This step with its three cross-attention kernels taken from `module`, another build of
+    /// the `wdec` area loaded into the same context: the byte comparison of a kernel change
+    /// against the build before it (`tests/cross_bw_gpu.rs`). Not a runtime option.
+    ///
+    /// # Errors
+    ///
+    /// The driver's error when `module` lacks one of the kernels.
+    #[doc(hidden)]
+    pub fn with_cross_from(self, module: &Arc<CudaModule>) -> Result<Self, Error> {
+        Ok(Self {
+            scores: module.load_function(cross::SCORES)?,
+            pv: module.load_function(cross::PV)?,
+            combine: module.load_function(cross::COMBINE)?,
+            ..self
         })
     }
 
@@ -275,7 +319,7 @@ impl DecoderStep {
     }
 
     /// The layer's K and V of every live stepped row (columns `[d, 3d)` of `qkv` `[rows][3d]`)
-    /// into slot `(layer, r, pos[r])` of the lane caches `kc`, `vc`.
+    /// into slot `(layer, r, pos[r])` of the caches `kc`, `vc` of `cache.rows` rows per layer.
     ///
     /// # Errors
     ///
@@ -288,15 +332,26 @@ impl DecoderStep {
         cache: &mut CacheMut<'_, '_>,
     ) -> Result<(), Error> {
         let (rows, shape, layer) = (&call.rows, &call.shape, call.layer);
-        let CacheMut { kc, vc, hist } = cache;
+        let CacheMut {
+            kc,
+            vc,
+            hist,
+            rows: cache_rows,
+        } = cache;
         check_rows(rows, shape)?;
         check_len(
             "wdec_kv_write qkv",
             element_count("wdec_kv_write", &[shape.rows, 3 * shape.d])?,
             qkv.len(),
         )?;
-        check_len("wdec_kv_write kc", cache_len(shape)?, kc.len())?;
-        check_len("wdec_kv_write vc", cache_len(shape)?, vc.len())?;
+        let extent = kv_extent(shape, *cache_rows)?;
+        if shape.rows > *cache_rows || kc.len() < extent || vc.len() < extent {
+            return Err(Error::BufferLength {
+                context: "wdec_kv_write caches: every written slot inside both views",
+                expected: extent,
+                actual: kc.len().min(vc.len()),
+            });
+        }
         check_len("wdec_kv_write hist", rows.tok.len(), hist.len())?;
         check_layer(layer, shape)?;
         let lens = [
@@ -310,7 +365,7 @@ impl DecoderStep {
         let dims = [
             u32_of("d", shape.d)?,
             u32_of("positions", shape.positions)?,
-            u32_of("lane rows", shape.lane_rows)?,
+            u32_of("cache rows", *cache_rows)?,
             u32_of("layer", layer)?,
         ];
         if shape.rows == 0 {
@@ -335,8 +390,9 @@ impl DecoderStep {
         }
         // SAFETY: `wdec_kv_write(qkv: &[u32], pos: &[i32], flags: &[u32], kc:
         // DisjointSlice<u32>, vc: DisjointSlice<u32>, hist: DisjointSlice<i32>, d, positions,
-        // lane_rows, layer: u32)`, each slice as pointer and u64 length (FP16 in words); the
-        // caches hold every slot of the shape, `hist` every `(row, position)`, and
+        // lane_rows, layer: u32)`, each slice as pointer and u64 length (FP16 in words), with
+        // `lane_rows` the caches' rows per layer; both caches hold every slot `(layer, r, p)` a
+        // stepped row `r < rows <= cache rows` writes, `hist` every `(row, position)`, and
         // `layer < layers`; one block per stepped row, and a row writes only its own slot.
         unsafe { launch.launch(per_row(shape, ROW_THREADS)?) }?;
         Ok(())

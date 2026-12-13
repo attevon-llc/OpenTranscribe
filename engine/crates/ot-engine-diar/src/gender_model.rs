@@ -171,24 +171,56 @@ impl Wav2vec2Gender {
     }
 }
 
-impl GenderClassifier for Wav2vec2Gender {
-    fn classify(&self, clip: &[f32]) -> Result<Probabilities, GenderError> {
+impl Wav2vec2Gender {
+    /// The two probabilities of the output's row `row`, in [`LABELS`] order.
+    fn probabilities(&self, scores: &[f32], row: usize) -> Result<Probabilities, GenderError> {
+        let [f, m] = self.columns;
+        // `new` checked the head has exactly the labels of `LABELS`
+        let width = LABELS.len();
+        let row = scores.get(row * width..(row + 1) * width).unwrap_or(&[]);
+        match (row.get(f), row.get(m)) {
+            (Some(&female), Some(&male)) => Ok([female, male]),
+            _ => Err(GenderError::Inference(format!(
+                "{} scores for one clip",
+                row.len()
+            ))),
+        }
+    }
+
+    /// One model call over `clips`: each clip's probabilities, or the error that refused them.
+    fn run(&self, clips: &[&[f32]]) -> Result<Vec<Probabilities>, GenderError> {
         let output = self
             .backend
-            .run(&AudioBatch::new(&[clip]))
+            .run(&AudioBatch::new(clips))
             .map_err(pass_error)?;
         let Output::Scores { scores, .. } = output else {
             return Err(GenderError::Inference(
                 "the gender model returned embeddings".into(),
             ));
         };
-        let [f, m] = self.columns;
-        match (scores.get(f), scores.get(m)) {
-            (Some(&female), Some(&male)) => Ok([female, male]),
-            _ => Err(GenderError::Inference(format!(
-                "{} scores for one clip",
-                scores.len()
-            ))),
+        (0..clips.len())
+            .map(|row| self.probabilities(&scores, row))
+            .collect()
+    }
+}
+
+impl GenderClassifier for Wav2vec2Gender {
+    fn classify(&self, clip: &[f32]) -> Result<Probabilities, GenderError> {
+        Ok(self.run(&[clip])?[0])
+    }
+
+    /// The clips in one call, which the device runs together by length bucket. A call the model
+    /// refuses for a reason about the clips is run again one clip at a time, so a bad clip costs
+    /// only its own answer; a device fault is every clip's.
+    fn classify_many(&self, clips: &[&[f32]]) -> Vec<Result<Probabilities, GenderError>> {
+        match self.run(clips) {
+            Ok(all) => all.into_iter().map(Ok).collect(),
+            Err(GenderError::DeviceFault(m)) => clips
+                .iter()
+                .map(|_| Err(GenderError::DeviceFault(m.clone())))
+                .collect(),
+            Err(_) if clips.len() > 1 => clips.iter().map(|clip| self.classify(clip)).collect(),
+            Err(e) => vec![Err(e)],
         }
     }
 }

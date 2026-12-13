@@ -93,6 +93,7 @@ fn backend(observer: Arc<TransferCounts>) -> Res<(NativeWhisper, tempfile::TempD
                 groups: 8,
                 width: 5,
                 steps_per_check: 8,
+                decode_capture: false,
             },
             batcher: batcher(256),
             budget: Budget {

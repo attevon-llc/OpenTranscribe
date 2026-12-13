@@ -39,6 +39,7 @@ fn backend(dir: &Path) -> Res<NativeWhisper> {
             groups: 2,
             width: 2,
             steps_per_check: 8,
+            decode_capture: true,
         },
         batcher: batcher(16),
         budget: Budget::default(),

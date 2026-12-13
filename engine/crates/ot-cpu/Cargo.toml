@@ -25,6 +25,10 @@ rayon.workspace = true
 rten-gemm.workspace = true
 rten-tensor.workspace = true
 thiserror.workspace = true
+# The CPU time of the calling thread (src/thread_time.rs), clock_gettime(CLOCK_THREAD_CPUTIME_ID):
+# a stage's own CPU seconds beside its wall, so time spent waiting for a CPU shows.
+# Docs: https://docs.rs/rustix/1.1.6/rustix/time/fn.clock_gettime.html
+rustix = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
 proptest.workspace = true

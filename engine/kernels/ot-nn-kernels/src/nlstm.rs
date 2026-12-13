@@ -61,11 +61,19 @@
 //! recurrent dot product is per-lane FMA chains in input order, then the butterfly, so repeated
 //! runs are bitwise identical. `sigmoid` is `1 / (1 + exp(-x))` and `tanh` libdevice's, as the
 //! other areas call them.
+//!
+//! # The speech-head entry
+//!
+//! `nlstm_recurrence_head` (module `head`) is this recurrence for one item with Silero VAD's
+//! speech head fused in, FP32 probabilities out, and the initial state in and the final state out;
+//! it reuses the helpers below and leaves `nlstm_recurrence` unchanged.
 
 use cuda_device::{DynamicSharedArray, kernel, launch_bounds, ptx_asm, thread, warp};
 use seq_macro::seq;
 
 use crate::common::f16_of;
+
+mod head;
 
 /// Threads per block; the host launches exactly this many.
 pub const THREADS: usize = 128;

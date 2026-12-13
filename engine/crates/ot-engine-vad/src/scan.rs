@@ -54,40 +54,61 @@ impl<M: VadModel> VadScan<M> {
     ///
     /// [`VadError::Pcm`] when a read fails; the model's error when a call fails.
     pub fn advance(&mut self, pcm: &dyn PcmRead) -> Result<usize, VadError> {
+        let mut added = 0;
+        while !self.frames.is_complete() {
+            let n = self.step(pcm)?;
+            if n == 0 {
+                break;
+            }
+            added += n;
+        }
+        Ok(added)
+    }
+
+    /// One block of [`advance`](Self::advance): at most `block_frames` whole frames now readable
+    /// from `pcm`, or the padded tail once the writer has finished and no whole frame is left.
+    /// Returns the number of frames added; 0 means "wait for the writer" (or done). A caller that
+    /// acts on the frames as they grow (the window planner) sees every block this way, where
+    /// `advance` would hand it everything readable at once.
+    ///
+    /// # Errors
+    ///
+    /// As [`advance`](Self::advance).
+    pub fn step(&mut self, pcm: &dyn PcmRead) -> Result<usize, VadError> {
         if self.frames.is_complete() {
             return Ok(0);
         }
         // Read completeness before the watermark: once complete, the watermark is final.
         let complete = pcm.is_complete();
         let watermark = pcm.watermark();
-        let mut added = 0;
-        loop {
-            let pos = self.frames.audio_samples();
-            let whole = (watermark.saturating_sub(pos) / FRAME_SAMPLES) as usize;
-            let n = whole.min(self.block_frames);
-            if n == 0 {
-                break;
-            }
+        let pos = self.frames.audio_samples();
+        let whole = (watermark.saturating_sub(pos) / FRAME_SAMPLES) as usize;
+        let n = whole.min(self.block_frames);
+        if n > 0 {
             let samples = n as u64 * FRAME_SAMPLES;
             self.buf.resize(n * FRAME_SAMPLES as usize, 0.0);
             pcm.read_f32(pos..pos + samples, &mut self.buf)?;
             let probs = self.model.push(&self.buf)?;
             self.frames.extend(probs, samples);
-            added += n;
+            return Ok(n);
         }
-        if complete {
-            let pos = self.frames.audio_samples();
-            let rest = watermark.saturating_sub(pos);
-            let rest_len = rest as usize;
-            self.buf.clear();
-            self.buf.resize(FRAME_SAMPLES as usize, 0.0);
-            pcm.read_f32(pos..pos + rest, &mut self.buf[..rest_len])?;
-            let probs = self.model.push(&self.buf)?;
-            self.frames.extend(probs, rest);
-            self.frames.mark_complete();
-            added += 1;
+        if !complete {
+            return Ok(0);
         }
-        Ok(added)
+        let rest = watermark.saturating_sub(pos);
+        let rest_len = rest as usize;
+        self.buf.clear();
+        self.buf.resize(FRAME_SAMPLES as usize, 0.0);
+        pcm.read_f32(pos..pos + rest, &mut self.buf[..rest_len])?;
+        let probs = self.model.push(&self.buf)?;
+        self.frames.extend(probs, rest);
+        self.frames.mark_complete();
+        Ok(1)
+    }
+
+    /// The model's CPU time since the last call ([`VadModel::take_cpu_time`]).
+    pub fn take_cpu_time(&mut self) -> std::time::Duration {
+        self.model.take_cpu_time()
     }
 
     /// The finished frames and the model, ready for the next recording.

@@ -14,6 +14,8 @@
 //! The layout follows `ot-whisper`'s `cuda/` (`DeviceModel`, `DeviceEncoder`, the lane's graph
 //! capture), with the model's pass written once as a [`Program`](crate::program::Program).
 
+#[cfg(all(test, feature = "kernels"))]
+mod addmm_tests;
 pub mod backend;
 #[expect(
     unsafe_code,
@@ -69,7 +71,14 @@ pub(crate) type F16Operands<'v, 'a> = (
 /// `y = round(x · wᵀ + b)` in FP16 under `plan`: the bias written into `y` first and the product
 /// accumulated onto it with β = 1 (PyTorch's `addmm` rounding, as `ot_whisper::cuda::gemm`), or
 /// the product alone when there is no bias. `outputs` is `y`'s row width. The one copy of this
-/// rule for every encoder device path (the BERT-family programs' `Op::Linear`, wav2vec2).
+/// rule for every encoder device path (the BERT-family programs' `Op::Linear`, wav2vec2, the
+/// span head).
+///
+/// The bias stays out of the cuBLASLt epilogue on purpose: the epilogue variant of an algorithm
+/// adds the bias in another order than β·C and gives FP16 results one unit in the last place
+/// apart on some shapes (`addmm_tests` measures a 40-row BERT feed-forward product), and an
+/// encoder's scores must not move for a speed change. Its plan may be captured into a CUDA graph
+/// at a shape no eager run met first, where `ot_whisper::cuda::bias_form`'s probe cannot run.
 ///
 /// # Errors
 ///

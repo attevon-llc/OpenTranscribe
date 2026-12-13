@@ -1,5 +1,5 @@
 //! [`SearchKernels`]: the `wsearch` launches of one decode step, and the token probabilities of
-//! the alignment replay.
+//! the alignment pass.
 //!
 //! [`SearchKernels::step`] queues, in order, `wsearch_rules`, `wsearch_argmax`,
 //! `wsearch_sample`, `wsearch_logsoftmax_topk` and `wsearch_beam_apply`. Each kernel serves the
@@ -382,61 +382,107 @@ impl SearchKernels {
     }
 
     /// `wsearch_token_prob`: for every `FORCED` row, the probability of its next forced token
-    /// into `tprob` `[R][T]` at its fed position, then the row moves on (or is marked done at
-    /// its sequence's last position). Raw `logits`, `[R][V]`.
+    /// into `forced.tprob` `[rows][positions]` at its fed position, then the row moves on (or is
+    /// marked done at its sequence's last position). Raw `logits`, `[rows][vocab]`. The rows are
+    /// an alignment pass's ([`crate::cuda::pass`]), not a decode lane's, so only the buffers the
+    /// kernel touches are passed.
     ///
     /// # Errors
     ///
-    /// As [`Self::step`].
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the replay's output is not state a decode lane holds, so it is not in bufs"
-    )]
+    /// [`Error::BufferLength`] for a buffer that does not match `geo`; a launch error.
     pub fn token_prob(
         &self,
         stream: &CudaStream,
         logits: &CudaView<'_, f32>,
-        bufs: &mut SearchBuffers<'_>,
-        lane: &SearchLane<'_>,
-        tprob: &mut CudaViewMut<'_, f32>,
+        forced: &mut ForcedRows<'_>,
+        geo: &ForcedGeometry,
     ) -> Result<(), Error> {
-        let d = Dims::check(lane, bufs, Some(logits.len()))?;
-        let want = element_count("tprob", &[lane.geo.rows(), lane.geo.positions])?;
-        check_len("token_prob out", want, tprob.len())?;
-        let b = bufs;
-        let (tok, plen) = (b.tok.as_view(), b.plen.as_view());
+        let (rows, t) = (geo.rows, geo.positions);
+        let table = element_count("token_prob tok", &[rows, t])?;
+        check_len(
+            "token_prob logits",
+            element_count("logits", &[rows, geo.vocab])?,
+            logits.len(),
+        )?;
+        check_len("token_prob tok", table, forced.tok.len())?;
+        check_len("token_prob pos", rows, forced.pos.len())?;
+        check_len("token_prob plen", rows, forced.plen.len())?;
+        check_len("token_prob flags", rows, forced.flags.len())?;
+        check_len("token_prob out", table, forced.tprob.len())?;
+        if rows == 0 {
+            return Ok(());
+        }
+        let dims = [
+            u32_of("token_prob positions", t)?,
+            u32_of("token_prob vocabulary", geo.vocab)?,
+            geo.eot,
+            u32::from(geo.f16_scores),
+        ];
         let lens = [
             n(logits),
-            n(&tok),
-            n_mut(&b.pos),
-            n(&plen),
-            n_mut(&b.flags),
-            n_mut(tprob),
+            n(&forced.tok),
+            n_mut(&forced.pos),
+            n(&forced.plen),
+            n_mut(&forced.flags),
+            n_mut(&forced.tprob),
         ];
-        let f16 = u32::from(lane.rules.f16_scores);
         let mut launch = stream.launch_builder(&self.token_prob);
-        launch.arg(logits).arg(&lens[0]).arg(&tok).arg(&lens[1]);
         launch
-            .arg(&mut b.pos)
+            .arg(logits)
+            .arg(&lens[0])
+            .arg(&forced.tok)
+            .arg(&lens[1]);
+        launch
+            .arg(&mut forced.pos)
             .arg(&lens[2])
-            .arg(&plen)
+            .arg(&forced.plen)
             .arg(&lens[3]);
         launch
-            .arg(&mut b.flags)
+            .arg(&mut forced.flags)
             .arg(&lens[4])
-            .arg(tprob)
+            .arg(&mut forced.tprob)
             .arg(&lens[5]);
-        launch
-            .arg(&d.positions)
-            .arg(&d.vocab)
-            .arg(&lane.rules.eot)
-            .arg(&f16);
+        for dim in &dims {
+            launch.arg(dim);
+        }
         // SAFETY: `wsearch_token_prob(logits, tok, pos, plen, flags, tprob: slices; positions,
-        // vocab, eot, f16_scores: u32)`, lengths checked against the geometry; one block per
-        // row.
-        unsafe { launch.launch(blocks("token_prob rows", lane.geo.rows())?) }?;
+        // vocab, eot, f16_scores: u32)`, each slice as pointer and u64 length, every length
+        // checked against `rows` and `positions` (the kernel reads `tok` only below
+        // `min(plen, positions)`); one block per row.
+        unsafe { launch.launch(blocks("token_prob rows", rows)?) }?;
         Ok(())
     }
+}
+
+/// The rows `wsearch_token_prob` reads, moves and writes: `tok` and `tprob`
+/// `[rows][positions]`, and `pos`, `plen` and `flags` `[rows]`.
+#[derive(Debug)]
+pub struct ForcedRows<'a> {
+    /// Each row's forced sequence.
+    pub tok: CudaView<'a, i32>,
+    /// The fed position; the kernel moves it on.
+    pub pos: CudaViewMut<'a, i32>,
+    /// The sequence's length.
+    pub plen: CudaView<'a, i32>,
+    /// Flag words; the kernel sets `DONE` at a sequence's last position.
+    pub flags: CudaViewMut<'a, u32>,
+    /// At a row's fed position `p`, the probability of its token at `p + 1`.
+    pub tprob: CudaViewMut<'a, f32>,
+}
+
+/// The sizes and rules of a `wsearch_token_prob` launch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ForcedGeometry {
+    /// Rows, one block each.
+    pub rows: usize,
+    /// Positions per row of `tok` and `tprob`.
+    pub positions: usize,
+    /// Logits per row.
+    pub vocab: usize,
+    /// `<|endoftext|>`: probabilities are over the ids below it.
+    pub eot: u32,
+    /// Round the logits to FP16 first (CTranslate2's FP16 arithmetic).
+    pub f16_scores: bool,
 }
 
 /// `wsearch_argmax` or `wsearch_sample`: they share the parameter list.

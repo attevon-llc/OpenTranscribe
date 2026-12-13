@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ot_engine_audio::spool::{PcmError, PcmRead, check_range};
 use ot_engine_core::admission::NoDeviceArena;
@@ -23,7 +23,9 @@ use ot_engine_core::{
 use ot_engine_vad::{FRAME_SAMPLES, SAMPLE_RATE, VadFrames};
 use tokio_util::sync::CancellationToken;
 
-use crate::backend::{AsrBackend, PcmSource, Submission, WindowFailure, WindowPlanner, WindowSink};
+use crate::backend::{
+    AsrBackend, OpenJob, PcmSource, Submission, WindowFailure, WindowPlanner, WindowSink,
+};
 use crate::calibration::finish_segments;
 use crate::descriptors::{LanguageSet, Licence, ModelDescriptor, Runtime, Tier, WordNormaliser};
 use crate::error::AsrError;
@@ -31,6 +33,8 @@ use crate::options::{AlignAttRequest, AsrOptions};
 use crate::types::{
     AlignAttOutcome, AsrCapabilities, Family, Segment, Task, WindowResult, WindowSpec, Word,
 };
+
+mod open;
 
 /// Seconds of a sample index at 16 kHz.
 #[expect(
@@ -267,18 +271,18 @@ struct Batch {
 }
 
 /// A scripted backend: answers each window from a [`Script`] after a delay per batch, on its
-/// own worker thread, with at most `capacity` windows queued or running.
+/// own worker thread, with at most `capacity` windows queued or running. It takes a job's
+/// windows in one submission or, as the native Whisper backend does, while they are planned
+/// ([`AsrBackend::open`]; [`FakeBackend::whole_submissions`] turns that off).
 pub struct FakeBackend {
     descriptor: ModelDescriptor,
     capabilities: AsrCapabilities,
-    capacity: usize,
-    delay: Duration,
-    inflight: Arc<AtomicUsize>,
-    submitted: Arc<Mutex<Vec<u32>>>,
-    work: Option<SyncSender<Batch>>,
+    queue: Arc<Queue>,
     worker: Option<JoinHandle<()>>,
     /// Why admission refuses, when it does ([`FakeBackend::refusing_admission`]).
     admission: Option<String>,
+    /// Whether [`AsrBackend::open`] opens a job.
+    opens: bool,
 }
 
 impl FakeBackend {
@@ -300,10 +304,10 @@ impl FakeBackend {
     ) -> Self {
         let capacity = capacity.max(1);
         let (work, rx) = mpsc::sync_channel::<Batch>(capacity);
-        let inflight = Arc::new(AtomicUsize::new(0));
+        let queue = Arc::new(Queue::new(capacity, delay, work));
         let offset_ms = descriptor.timing_offset_ms;
         let worker = {
-            let inflight = Arc::clone(&inflight);
+            let queue = Arc::clone(&queue);
             std::thread::spawn(move || {
                 for batch in rx {
                     std::thread::sleep(delay);
@@ -315,7 +319,7 @@ impl FakeBackend {
                             &batch.cancel,
                             batch.alignatt.as_ref(),
                         );
-                        inflight.fetch_sub(1, Ordering::AcqRel);
+                        queue.inflight.fetch_sub(1, Ordering::AcqRel);
                         // A closed sink means the job ended; its results are not wanted.
                         let _ = batch.sink.blocking_send(outcome);
                     }
@@ -334,13 +338,10 @@ impl FakeBackend {
                 cuda: false,
             },
             descriptor,
-            capacity,
-            delay,
-            inflight,
-            submitted: Arc::default(),
-            work: Some(work),
+            queue,
             worker: Some(worker),
             admission: None,
+            opens: true,
         }
     }
 
@@ -351,13 +352,61 @@ impl FakeBackend {
         self
     }
 
-    /// Window indexes in the order `submit` accepted them.
+    /// The same backend, taking a job's windows only in one submission: `open` answers `None`.
+    #[must_use]
+    pub fn whole_submissions(mut self) -> Self {
+        self.opens = false;
+        self
+    }
+
+    /// Window indexes in the order `submit` (or an open job) accepted them.
     #[must_use]
     pub fn submitted(&self) -> Vec<u32> {
-        self.submitted
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        lock(&self.queue.submitted)
+            .iter()
+            .map(|&(index, _)| index)
+            .collect()
+    }
+
+    /// Each accepted window's index and the moment it was accepted, in order.
+    #[must_use]
+    pub fn submitted_at(&self) -> Vec<(u32, Instant)> {
+        lock(&self.queue.submitted).clone()
+    }
+
+    /// Open jobs dropped before they were sealed.
+    #[must_use]
+    pub fn abandoned(&self) -> usize {
+        self.queue.abandoned.load(Ordering::Acquire)
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What a [`FakeBackend`] and its open jobs share: the worker's queue, its capacity and the
+/// record of what was accepted.
+struct Queue {
+    capacity: usize,
+    delay: Duration,
+    inflight: AtomicUsize,
+    submitted: Mutex<Vec<(u32, Instant)>>,
+    abandoned: AtomicUsize,
+    /// Taken when the backend drops, which ends the worker.
+    work: Mutex<Option<SyncSender<Batch>>>,
+}
+
+impl Queue {
+    fn new(capacity: usize, delay: Duration, work: SyncSender<Batch>) -> Self {
+        Self {
+            capacity,
+            delay,
+            inflight: AtomicUsize::new(0),
+            submitted: Mutex::default(),
+            abandoned: AtomicUsize::new(0),
+            work: Mutex::new(Some(work)),
+        }
     }
 
     /// Takes `n` slots, or none when they do not all fit.
@@ -367,6 +416,29 @@ impl FakeBackend {
                 held.checked_add(n).filter(|&total| total <= self.capacity)
             })
             .is_ok()
+    }
+
+    /// Queues all of `batch` for the worker, or none of it ([`AsrError::Busy`]).
+    fn enqueue(&self, batch: Batch) -> Result<(), AsrError> {
+        let retry_after_ms = u64::try_from(self.delay.as_millis())
+            .unwrap_or(u64::MAX)
+            .max(1);
+        let n = batch.windows.len();
+        if !self.reserve(n) {
+            return Err(AsrError::Busy { retry_after_ms });
+        }
+        let indexes: Vec<u32> = batch.windows.iter().map(|w| w.index).collect();
+        let sent = match &*lock(&self.work) {
+            Some(work) => work.try_send(batch),
+            None => Err(TrySendError::Disconnected(batch)),
+        };
+        if sent.is_err() {
+            self.inflight.fetch_sub(n, Ordering::AcqRel);
+            return Err(AsrError::Busy { retry_after_ms });
+        }
+        let now = Instant::now();
+        lock(&self.submitted).extend(indexes.into_iter().map(|i| (i, now)));
+        Ok(())
     }
 }
 
@@ -436,7 +508,7 @@ fn answer(
 
 impl Drop for FakeBackend {
     fn drop(&mut self) {
-        self.work = None;
+        lock(&self.queue.work).take();
         if let Some(worker) = self.worker.take() {
             // The worker ends when the channel closes; its panic is the test's failure.
             let _ = worker.join();
@@ -477,33 +549,33 @@ impl AsrBackend for FakeBackend {
         if ctx.cancel.is_cancelled() {
             return Err(AsrError::Cancelled);
         }
-        let retry_after_ms = u64::try_from(self.delay.as_millis())
-            .unwrap_or(u64::MAX)
-            .max(1);
-        if !self.reserve(windows.len()) {
-            return Err(AsrError::Busy { retry_after_ms });
-        }
-        let indexes: Vec<u32> = windows.iter().map(|w| w.index).collect();
-        let n = windows.len();
-        let batch = Batch {
+        self.queue.enqueue(Batch {
             windows,
             sink,
             cancel: ctx.cancel.clone(),
             alignatt: opts.alignatt.clone(),
-        };
-        let sent = match &self.work {
-            Some(work) => work.try_send(batch),
-            None => Err(TrySendError::Disconnected(batch)),
-        };
-        if sent.is_err() {
-            self.inflight.fetch_sub(n, Ordering::AcqRel);
-            return Err(AsrError::Busy { retry_after_ms });
+        })
+    }
+
+    fn open(
+        &self,
+        ctx: &JobCtx,
+        _pcm: Arc<dyn PcmRead>,
+        opts: &AsrOptions,
+        sink: WindowSink,
+    ) -> Result<Option<Box<dyn OpenJob>>, AsrError> {
+        if !self.opens || opts.alignatt.is_some() {
+            return Ok(None);
         }
-        self.submitted
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .extend(indexes);
-        Ok(())
+        opts.validate()?;
+        if ctx.cancel.is_cancelled() {
+            return Err(AsrError::Cancelled);
+        }
+        Ok(Some(Box::new(open::FakeOpenJob::new(
+            Arc::clone(&self.queue),
+            sink,
+            ctx.cancel.child_token(),
+        ))))
     }
 }
 

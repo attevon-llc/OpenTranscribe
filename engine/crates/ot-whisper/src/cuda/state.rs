@@ -26,8 +26,8 @@ use crate::lane::device::{GroupReadback, LaneMirror};
 use crate::lane::host::LaneArrays;
 use crate::lane::state::{LaneShape, ctl, gstate};
 
-/// Every lane buffer on the device (the capture buffers `align` and `tprob`
-/// belong to the alignment replay and are not allocated here).
+/// Every lane buffer on the device (the capture buffer `align` and the alignment passes'
+/// buffers belong to [`super::align::DeviceAligner`] and are not allocated here).
 #[derive(Debug)]
 pub struct LaneBuffers {
     /// The geometry.

@@ -275,9 +275,10 @@ fn derived_lease<'a>(
     if !lease::on_the_card(&probe.models.whisper_large_v3_turbo) {
         return None;
     }
+    let capture = lease::decode_capture(&probe);
     Some(move |device_input| {
         sizer
-            .size(&probe.models.whisper_large_v3_turbo, device_input)
+            .size(&probe.models.whisper_large_v3_turbo, device_input, capture)
             .ok()
     })
 }

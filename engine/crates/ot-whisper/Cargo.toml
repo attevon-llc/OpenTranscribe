@@ -88,6 +88,10 @@ required-features = ["kernels"]
 name = "sm75_tier_gpu"
 required-features = ["kernels"]
 
+[[test]]
+name = "cross_bw_gpu"
+required-features = ["kernels"]
+
 [dev-dependencies]
 # The engine's admission types, to prove the pipeline runs on them (tests/pipeline.rs); a
 # dev-dependency only, so the crate's layering (no engine crate) holds for the library.

@@ -52,16 +52,20 @@ mod real {
         NativeWhisper,
     };
     use ot_engine_config::{
-        AsrRuntime, EngineConfig, NativeDevice as CfgDevice, NativeWeights, WhisperModelConfig,
+        AsrRuntime, EngineConfig, NativeDevice as CfgDevice, NativeWeights, VadDevice,
+        WhisperModelConfig,
     };
     use ot_engine_core::Class;
     use ot_engine_gpu::batcher::BatcherConfig;
     use ot_engine_gpu::pcm::PcmArena;
     use ot_engine_gpu::registry::residency;
+    use ot_engine_gpu::{Governor, ModelId};
+    use ot_engine_vad::silero::{DEVICE_LEASE_BYTES, SileroCuda};
     use ot_whisper::manifest::Manifest;
 
     use super::super::select::{Selected, model_name, select};
-    use super::super::{Recogniser, SileroFile, VadPool};
+    use super::super::{Recogniser, SileroDevice, SileroFile, VadPool};
+    use crate::cpu::VadThreads;
     use crate::gpu_glue::CardLedger;
     use crate::models::export::served_dir;
     use crate::models::precision::StartedAt;
@@ -69,6 +73,9 @@ mod real {
 
     /// VAD models kept loaded between jobs.
     const VAD_IDLE: usize = 4;
+
+    /// The governor's name for the VAD's device copy.
+    const VAD_DEVICE_MODEL: &str = "silero-vad";
 
     /// Refuses an export that is not the model the slot serves, so a directory of another model
     /// fails at load instead of running under this model's name. `dir` is the directory
@@ -143,7 +150,10 @@ mod real {
     }
 
     /// The decode lane of the Whisper slot, which its on-demand models share the shape of.
-    pub(crate) fn lane_sizes(m: &WhisperModelConfig) -> Result<LaneSizes, String> {
+    pub(crate) fn lane_sizes(
+        m: &WhisperModelConfig,
+        decode_capture: bool,
+    ) -> Result<LaneSizes, String> {
         let width = |k: &str, v: u32| {
             usize::try_from(v).map_err(|_| format!("native.{k} = {v} does not fit in memory"))
         };
@@ -151,6 +161,7 @@ mod real {
             groups: width("lane.groups", m.native.lane.groups)?,
             width: width("lane.width", m.native.lane.width)?,
             steps_per_check: width("steps_per_check", m.native.steps_per_check)?,
+            decode_capture,
         })
     }
 
@@ -161,22 +172,74 @@ mod real {
         }
     }
 
-    /// Silero from `[vad]`, scanning on the engine's one CPU pool: its threads carry the `[cpu]`
-    /// profile's niceness, so a scan takes the profile's priority and shares the budget.
-    pub(crate) fn vad_source(cfg: &EngineConfig, pool: &Arc<Compute>) -> SileroFile {
+    /// Silero from `[vad]`, scanning on the VAD's own pools (`crate::cpu::VadThreads`): their
+    /// threads keep the niceness the process started with, so a loaded host or a niced budget
+    /// does not starve the scan every transcription waits for. With `device` (from
+    /// [`vad_device`]) batch scans run on the card and live sessions stay on those pools.
+    pub(crate) fn vad_source(
+        cfg: &EngineConfig,
+        threads: &VadThreads,
+        device: Option<SileroDevice>,
+    ) -> SileroFile {
         SileroFile {
             model: PathBuf::from(&cfg.vad.model),
-            compute: Arc::clone(pool),
+            compute: Arc::clone(&threads.encode),
+            driver: Arc::clone(&threads.driver),
+            device,
         }
     }
 
-    fn vad(ctx: &RouteCtx<'_>) -> Result<VadPool, String> {
-        VadPool::new(
-            Box::new(vad_source(&ctx.settings.config, ctx.cpu_pool)),
+    /// The device copy `[vad] device` asks for, leased from the card's governor (the card opened
+    /// here when no registration before it did), and the card ledger.
+    ///
+    /// # Errors
+    ///
+    /// `"cuda"` in a build without the VAD's CUDA kernels; the card, the lease or the device copy
+    /// failing.
+    pub(crate) fn vad_device(
+        ctx: &RouteCtx<'_>,
+        card: Option<CardLedger>,
+    ) -> Result<(Option<SileroDevice>, Option<CardLedger>), String> {
+        let cfg = &ctx.settings.config;
+        match cfg.vad.device {
+            VadDevice::Cpu => Ok((None, card)),
+            VadDevice::Cuda if !cfg!(feature = "vad-device") => Err(vad_device_unbuilt()),
+            VadDevice::Cuda => {
+                let card = match card {
+                    Some(c) => c,
+                    None => CardLedger::open(cfg, ctx.metrics)?,
+                };
+                let lease = card
+                    .governor
+                    .lease_fixed(&ModelId::new(VAD_DEVICE_MODEL), DEVICE_LEASE_BYTES)
+                    .map_err(|e| format!("vad.device = \"cuda\": {e}"))?;
+                let model = SileroCuda::open(Path::new(&cfg.vad.model), 0)
+                    .map_err(|e| format!("vad.device = \"cuda\": {e}"))?;
+                tracing::info!("the VAD scans batch jobs on the card");
+                Ok((Some(SileroDevice { model, lease }), Some(card)))
+            }
+        }
+    }
+
+    /// Why `[vad] device = "cuda"` is refused by a build without the kernels.
+    pub(crate) fn vad_device_unbuilt() -> String {
+        "vad.device = \"cuda\": this build has no VAD CUDA kernels (the CPU-only image); set \
+         vad.device = \"cpu\""
+            .into()
+    }
+
+    fn vad(
+        ctx: &RouteCtx<'_>,
+        card: Option<CardLedger>,
+    ) -> Result<(VadPool, Option<CardLedger>), String> {
+        let (device, card) = vad_device(ctx, card)?;
+        let pool = VadPool::new(
+            Box::new(vad_source(&ctx.settings.config, ctx.vad_threads, device)),
             VAD_IDLE,
         )
         .map(|pool| pool.timed(Arc::clone(ctx.metrics)))
-        .map_err(|e| format!("vad.model: {e}"))
+        .map_err(|e| format!("vad.model: {e}"))?;
+        Ok((pool, card))
     }
 
     /// The DevicePcm arena of the CUDA lane: `gpu.pcm_arena_mb` of 30 s PCM pages, or none (the
@@ -227,8 +290,8 @@ mod real {
             cfg.admission.backfill_min_share,
         )
         .map_err(|e| e.to_string())?;
-        let sizes = lane_sizes(m)?;
-        let vad = vad(ctx)?;
+        let sizes = lane_sizes(m, cfg.decode_capture())?;
+        let (vad, card) = vad(ctx, card)?;
         let (device, card) = device(ctx, card)?;
         let budget = Budget {
             observer: Arc::new(EngineObserver::new(selected.label, Arc::clone(ctx.metrics))),
@@ -281,7 +344,7 @@ mod tests {
     use ot_cpu::Compute;
     use ot_engine_asr::whisper::native::NativeDevice;
 
-    use super::real::{check_export, cpu_device, pcm_arena, vad_source};
+    use super::real::{check_export, cpu_device, pcm_arena, vad_device_unbuilt, vad_source};
 
     type Res<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -362,17 +425,43 @@ mod tests {
     }
 
     #[test]
-    fn the_vad_scans_on_the_engines_pool() -> Result<(), Box<dyn std::error::Error>> {
-        let pool = Arc::new(Compute::new(2)?);
+    fn the_vad_scans_on_its_own_pools() -> Result<(), Box<dyn std::error::Error>> {
         let empty = tempfile::NamedTempFile::new()?.into_temp_path();
         let cfg = ot_engine_config::check_file(&empty)?.config;
-        let source = vad_source(&cfg, &pool);
+        let threads = crate::cpu::CpuBudget::for_this_host(&cfg.cpu).vad_threads()?;
+        assert_eq!(
+            cfg.vad.device,
+            ot_engine_config::VadDevice::Cpu,
+            "the CPU is the default"
+        );
+        let source = vad_source(&cfg, &threads, None);
+        assert!(source.device.is_none());
         assert!(
-            Arc::ptr_eq(&source.compute, &pool),
-            "the VAD encodes on the engine's pool, not on a thread or pool of its own"
+            Arc::ptr_eq(&source.compute, &threads.encode),
+            "the VAD encodes on its encoder pool"
+        );
+        assert!(
+            Arc::ptr_eq(&source.driver, &threads.driver),
+            "the VAD's recurrence runs on its driver pool"
         );
         assert_eq!(source.model, std::path::PathBuf::from(&cfg.vad.model));
         Ok(())
+    }
+
+    #[test]
+    fn a_cuda_vad_names_the_setting_and_the_cpu_way_out() {
+        let why = vad_device_unbuilt();
+        assert!(why.contains("vad.device = \"cuda\"") && why.contains("vad.device = \"cpu\""));
+        let cfg = ot_engine_config::load(&ot_engine_config::LoadInputs {
+            operator_file: None,
+            env: &ot_engine_config::MapEnv::new([("OT_ENGINE__VAD__DEVICE", "cuda")]),
+            gpu: None,
+        })
+        .map(|loaded| loaded.config.vad.device);
+        assert!(
+            matches!(cfg, Ok(ot_engine_config::VadDevice::Cuda)),
+            "the setting reads from the environment: {cfg:?}"
+        );
     }
 
     /// Whisper, the text encoders and the gender classifier on the CPU, as their registrations

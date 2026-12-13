@@ -113,6 +113,16 @@ pub struct EngineMetrics {
     /// `ot_engine_decode_unreaped_children`: decoder children that outlived their session and
     /// are still running; above 0 the engine is degraded (their capacity stays held).
     pub decode_unreaped_children: Gauge,
+    /// `ot_engine_vad_busy_seconds`: a batch VAD scan's computing time (its blocks' pushes,
+    /// without the waits for the decoder).
+    pub vad_busy_seconds: Histogram,
+    /// `ot_engine_vad_cpu_seconds`: a batch VAD scan's CPU time, every thread's that worked on it;
+    /// far below `vad_busy_seconds` means the scan waited for a CPU.
+    pub vad_cpu_seconds: Histogram,
+    /// `ot_engine_vad_thread_nice`: the niceness the VAD's own threads run at.
+    pub vad_thread_nice: Gauge,
+    /// `ot_engine_vad_thread_cpus`: the CPUs the VAD's threads may run on (their affinity mask).
+    pub vad_thread_cpus: Gauge,
     /// `ot_engine_decode_audio_seconds_total`.
     pub decode_audio_seconds: FloatCounter,
     /// `ot_engine_decode_wall_seconds_total`.
@@ -143,7 +153,8 @@ pub struct EngineMetrics {
     /// model's load started (or before it was refused).
     pub registry_wait_seconds: HistFamily<ModelLabels>,
     /// `ot_engine_whisper_lane_group_steps_total{model,kind}`: group-steps a Whisper decode
-    /// lane's groups spent prompting, searching and replaying for alignment.
+    /// lane's groups spent prompting and searching (`kind="replay"`, the retired stepwise alignment,
+    /// stays at 0).
     pub whisper_lane_group_steps: Family<WhisperStepLabels, Counter>,
     /// `ot_engine_whisper_check_seconds{model,phase}`: a Whisper model's device-thread time
     /// around its lane checks, by phase.
@@ -215,6 +226,10 @@ impl EngineMetrics {
             decode_object_bytes: Counter::default(),
             decode_failures: Family::default(),
             decode_unreaped_children: Gauge::default(),
+            vad_busy_seconds: seconds_buckets(),
+            vad_cpu_seconds: seconds_buckets(),
+            vad_thread_nice: Gauge::default(),
+            vad_thread_cpus: Gauge::default(),
             decode_audio_seconds: FloatCounter::default(),
             decode_wall_seconds: FloatCounter::default(),
             model_queue_seconds: Family::new_with_constructor(Buckets(fast_seconds_buckets)),
@@ -359,6 +374,26 @@ impl EngineMetrics {
             self.decode_unreaped_children.clone(),
         );
         r.register(
+            "vad_busy_seconds",
+            "Seconds a batch VAD scan spent computing, without its waits for the decoder",
+            self.vad_busy_seconds.clone(),
+        );
+        r.register(
+            "vad_cpu_seconds",
+            "CPU seconds of a batch VAD scan, every thread that worked on it",
+            self.vad_cpu_seconds.clone(),
+        );
+        r.register(
+            "vad_thread_nice",
+            "Niceness of the VAD's own threads",
+            self.vad_thread_nice.clone(),
+        );
+        r.register(
+            "vad_thread_cpus",
+            "CPUs the VAD's threads may run on",
+            self.vad_thread_cpus.clone(),
+        );
+        r.register(
             "decode_audio_seconds",
             "Audio seconds decoded",
             self.decode_audio_seconds.clone(),
@@ -433,7 +468,7 @@ impl EngineMetrics {
         );
         r.register(
             "whisper_lane_group_steps",
-            "Group-steps a Whisper decode lane spent, by kind (prompt, search, alignment replay)",
+            "Group-steps a Whisper decode lane spent, by kind (prompt, search; replay is retired and reads 0)",
             self.whisper_lane_group_steps.clone(),
         );
         r.register(

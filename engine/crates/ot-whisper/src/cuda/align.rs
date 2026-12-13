@@ -1,20 +1,17 @@
-//! [`DeviceAligner`]: the alignment replay's buffers on the device and its post-processing
+//! [`DeviceAligner`]: a lane's alignment buffers on the device and its post-processing
 //! (5.0 and 5.9).
 //!
-//! The capture buffers live here, outside [`super::state::LaneBuffers`]:
-//! `align` `[A][T][capture heads][pitch]` FP16, written by `wdec_cross_pv` for rows flagged
-//! `CAPTURE`, and `tprob` `[R][T]` FP32, written by `wsearch_token_prob` for rows flagged
-//! `FORCED`; `aslot` maps each decoder `(layer, head)` to its capture head. When a replay row is
-//! done, [`DeviceAligner::read`] runs `walign_norm` and `walign_post` over that row's capture and
-//! copies home the `[rows][frames]` FP16 matrix and the text tokens' probabilities: that is all a
-//! window's alignment moves off the device, `rows × frames × 2 + text × 4` bytes
-//! ([`AlignMatrix::d2h_bytes`]).
+//! - `align` `[A][T][capture heads][pitch]` FP16, written by `wdec_cross_pv` for decoding rows
+//!   flagged `CAPTURE` ([`crate::lane::LaneWindow::capture`]); [`DeviceAligner::read_capture`]
+//!   copies a row's first positions home as captured, `positions × heads × pitch × 2` bytes.
+//!   `aslot` maps each decoder `(layer, head)` to its capture head.
+//! - The alignment passes' buffers ([`super::pass`]): a decoded window's sequence runs as one
+//!   pass of rows, then `walign_norm` and `walign_post` post-process the pass's capture and the
+//!   `[rows][frames]` FP16 matrices and the text tokens' probabilities come home: that is all a
+//!   window's alignment moves off the device, `rows × frames × 2 + text × 4` bytes
+//!   ([`crate::align::AlignMatrix::d2h_bytes`]).
 //!
 //! Each of those copies goes through a page-locked buffer of its own ([`super::staging`]).
-//!
-//! A row that captured while it decoded ([`crate::lane::LaneWindow::capture`]) is read home
-//! as captured, without the post-processing: [`DeviceAligner::read_capture`] copies its first
-//! positions, `positions × heads × pitch × 2` bytes.
 
 use std::sync::Arc;
 
@@ -24,12 +21,16 @@ use half::f16;
 
 use super::DeviceError;
 use super::model::DeviceModel;
+use super::pass::PassBuffers;
 use super::staging::{Staging, Way};
-use crate::align::{AlignMatrix, HeadAttention};
-use crate::kernels::search::align::{ITEM_WORDS, encode_items};
-use crate::kernels::search::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
+#[cfg(doc)]
+use crate::align::AlignMatrix;
+use crate::align::HeadAttention;
+use crate::kernels::dec::capture_len;
+use crate::kernels::search::AlignKernels;
+use crate::kernels::search::align::ITEM_WORDS;
 use crate::lane::LaneShape;
-use crate::reference::align::{AlignItem, AlignPost};
+use crate::reference::align::AlignPost;
 
 /// FP16 values per captured line: the frames rounded up to 16 bytes (plan F7).
 #[must_use]
@@ -37,11 +38,30 @@ pub fn capture_pitch(frames: usize) -> usize {
     frames.next_multiple_of(8)
 }
 
-/// The replay's capture buffers and the `walign` kernels of one lane.
+/// FP16 values of a lane's decode-capture buffer (`align`), `None` for a lane without capture
+/// rows (one that only aligns, `LaneShape::aligning`).
+///
+/// # Errors
+///
+/// [`DeviceError`] when the count overflows.
+pub(crate) fn decode_capture_len(shape: &LaneShape) -> Result<Option<usize>, DeviceError> {
+    if shape.replay_rows == 0 {
+        return Ok(None);
+    }
+    let len = capture_len(
+        shape.replay_rows,
+        shape.positions,
+        shape.capture_heads,
+        capture_pitch(shape.frames),
+    )?;
+    Ok(Some(len))
+}
+
+/// The capture buffers, the alignment passes' buffers and the `walign` kernels of one lane.
 #[derive(Debug)]
 pub struct DeviceAligner {
-    kernels: AlignKernels,
-    post: AlignPost,
+    pub(super) kernels: AlignKernels,
+    pub(super) post: AlignPost,
     /// Capture heads per position.
     pub(super) heads: usize,
     /// FP16 values per captured line.
@@ -53,18 +73,19 @@ pub struct DeviceAligner {
     positions: usize,
     /// `[layers · decoder heads]`: capture head of each `(layer, head)`, or -1.
     pub(super) aslot: CudaSlice<i32>,
-    /// `[A][T][heads][pitch]` FP16.
-    pub(super) align: CudaSlice<u16>,
-    /// `[R][T]`.
-    pub(super) tprob: CudaSlice<f32>,
-    items: CudaSlice<i32>,
-    out: CudaSlice<u16>,
-    /// Page-locked: the item record going up.
-    items_up: Staging<i32>,
-    /// Page-locked: a matrix or a capture coming home.
-    host_out: Staging<u16>,
-    /// Page-locked: the text tokens' probabilities coming home.
-    host_tprob: Staging<f32>,
+    /// `[A][T][heads][pitch]` FP16; `None` on a lane without capture rows, whose steps pass no
+    /// capture.
+    pub(super) align: Option<CudaSlice<u16>>,
+    /// The alignment passes' row state, caches, capture and probabilities.
+    pub(super) pass: PassBuffers,
+    /// A pass's item records, one per window.
+    pub(super) items: CudaSlice<i32>,
+    /// A pass's matrices, packed.
+    pub(super) out: CudaSlice<u16>,
+    /// Page-locked: the item records going up.
+    pub(super) items_up: Staging<i32>,
+    /// Page-locked: the matrices or a capture coming home.
+    pub(super) host_out: Staging<u16>,
 }
 
 impl DeviceAligner {
@@ -102,8 +123,12 @@ impl DeviceAligner {
         let runtime = model.runtime();
         let stream = runtime.stream();
         let (t, pitch) = (shape.positions, capture_pitch(shape.frames));
-        let align_len = element_count("align", &[shape.replay_rows, t, heads.len(), pitch])?;
-        let out_len = element_count("align out", &[t, shape.frames])?;
+        let align_len = decode_capture_len(shape)?;
+        let pass = PassBuffers::new(stream, shape, heads.len(), pitch)?;
+        // A pass's windows hold at most its rows of tokens, so its matrices at most that many
+        // rows of every frame; one window per row at most.
+        let out_len = element_count("align out", &[pass.capacity(), shape.frames])?;
+        let items_len = element_count("align items", &[pass.capacity(), ITEM_WORDS])?;
         let line_len = element_count("capture line", &[t, heads.len(), pitch])?;
         Ok(Self {
             kernels: AlignKernels::load(runtime)?,
@@ -114,78 +139,13 @@ impl DeviceAligner {
             replay_rows: shape.replay_rows,
             positions: t,
             aslot: stream.clone_htod(&aslot)?,
-            align: stream.alloc_zeros(align_len)?,
-            tprob: stream.alloc_zeros(element_count("tprob", &[shape.rows(), t])?)?,
-            items: stream.alloc_zeros(ITEM_WORDS)?,
+            align: align_len.map(|n| stream.alloc_zeros(n)).transpose()?,
+            pass,
+            items: stream.alloc_zeros(items_len)?,
             out: stream.alloc_zeros(out_len)?,
-            items_up: Staging::new(stream, ITEM_WORDS, Way::Upload)?,
+            items_up: Staging::new(stream, items_len, Way::Upload)?,
             host_out: Staging::new(stream, out_len.max(line_len), Way::Download)?,
-            host_tprob: Staging::new(stream, t, Way::Download)?,
         })
-    }
-
-    /// Post-processes lane row `row`'s finished replay into `out` and waits for the device:
-    /// the matrix of `item` and the probability of each text token.
-    ///
-    /// # Errors
-    ///
-    /// [`DeviceError::Shape`] for a row without a capture buffer or an item that does not fit
-    /// it; cudakit's or the driver's error when a launch or a copy fails.
-    pub fn read(
-        &mut self,
-        stream: &Arc<CudaStream>,
-        row: usize,
-        item: AlignItem,
-        out: &mut AlignMatrix,
-    ) -> Result<(), DeviceError> {
-        let (t, heads, pitch) = (self.positions, self.heads, self.pitch);
-        let text = item.rows().saturating_sub(1);
-        if row >= self.replay_rows || item.tokens > t || item.first + text >= t {
-            return Err(DeviceError::Shape(format!(
-                "replay row {row} of {} or an item of {} tokens",
-                self.replay_rows, item.tokens
-            )));
-        }
-        let placed = [PlacedItem { item, offset: 0 }];
-        let words = encode_items(&placed)?;
-        let staged = self.items_up.write()?;
-        staged[..words.len()].copy_from_slice(&words);
-        self.items_up
-            .upload(stream, 0, &mut self.items.slice_mut(..words.len()))?;
-        let line = t * heads * pitch;
-        let mut capture = self.align.slice_mut(row * line..(row + 1) * line);
-        let items = self.items.as_view();
-        let batch = AlignBatch {
-            geo: AlignGeometry {
-                items: 1,
-                heads,
-                positions: t,
-                pitch,
-            },
-            items: &items,
-            placed: &placed,
-            post: self.post,
-        };
-        let cells = item.rows() * item.frames;
-        let mut matrix = self.out.slice_mut(..cells);
-        self.kernels
-            .post(stream, &mut capture, &batch, &mut matrix)?;
-        self.host_out.download(stream, &self.out.slice(..cells))?;
-        let first = row * t + item.first;
-        self.host_tprob
-            .download(stream, &self.tprob.slice(first..first + text))?;
-        out.text_token_probs.clear();
-        out.text_token_probs
-            .extend_from_slice(&self.host_tprob.read()?[..text]);
-        out.rows = item.rows();
-        out.frames = item.frames;
-        out.values.clear();
-        out.values.extend(
-            self.host_out.read()?[..cells]
-                .iter()
-                .map(|b| f16::from_bits(*b).to_f32()),
-        );
-        Ok(())
     }
 }
 
@@ -205,16 +165,20 @@ impl DeviceAligner {
         out: &mut HeadAttention,
     ) -> Result<(), DeviceError> {
         let (t, heads, pitch, frames) = (self.positions, self.heads, self.pitch, self.frames);
-        if row >= self.replay_rows || positions == 0 || positions > t {
-            return Err(DeviceError::Shape(format!(
-                "capture row {row} of {} or {positions} positions of {t}",
-                self.replay_rows
-            )));
-        }
+        let align = self
+            .align
+            .as_ref()
+            .filter(|_| row < self.replay_rows && positions > 0 && positions <= t)
+            .ok_or_else(|| {
+                DeviceError::Shape(format!(
+                    "capture row {row} of {} or {positions} positions of {t}",
+                    self.replay_rows
+                ))
+            })?;
         let start = row * t * heads * pitch;
         let lines = positions * heads;
         self.host_out
-            .download(stream, &self.align.slice(start..start + lines * pitch))?;
+            .download(stream, &align.slice(start..start + lines * pitch))?;
         out.positions = positions;
         out.heads = heads;
         out.frames = frames;
@@ -231,6 +195,47 @@ impl DeviceAligner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn turbo_lane(groups: usize, width: usize) -> LaneShape {
+        LaneShape {
+            groups,
+            width,
+            positions: 448,
+            layers: 4,
+            d_model: 1280,
+            capture_heads: 0,
+            frames: 1500,
+            replay_rows: 0,
+            patience: 1.0,
+        }
+    }
+
+    /// The buffer handed to `wdec_cross_pv` must hold exactly what its capture contract
+    /// (`kernels::dec::capture_len`) asks: a lane that only aligns has no capture rows, so it
+    /// holds no buffer and passes no capture, rather than a placeholder the contract refuses.
+    #[test]
+    fn the_decode_capture_buffer_is_the_capture_contract_and_absent_without_rows()
+    -> Result<(), DeviceError> {
+        let contract = |s: &LaneShape| {
+            capture_len(
+                s.replay_rows,
+                s.positions,
+                s.capture_heads,
+                capture_pitch(s.frames),
+            )
+        };
+        let aligning = turbo_lane(8, 5).aligning(6);
+        assert_eq!(decode_capture_len(&aligning)?, None);
+        let capturing = aligning.capturing_decode();
+        let want = contract(&capturing)?;
+        assert_eq!(want, 36 * 448 * 6 * 1504);
+        assert_eq!(decode_capture_len(&capturing)?, Some(want));
+        for groups in 1..=9 {
+            let s = turbo_lane(groups, 5).aligning(6).capturing_decode();
+            assert_eq!(decode_capture_len(&s)?, Some(contract(&s)?));
+        }
+        Ok(())
+    }
 
     #[test]
     fn a_captured_line_of_1500_frames_is_padded_to_1504() {

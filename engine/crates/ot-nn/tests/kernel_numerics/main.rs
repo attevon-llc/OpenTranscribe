@@ -11,9 +11,18 @@
 )]
 
 mod attn;
+#[path = "../../../../kernels/ot-nn-kernels/src/blocked.rs"]
+#[expect(
+    unreachable_pub,
+    reason = "the kernel crate's own source file, included by #[path] so the host emulations run \
+              the device's sum order; its `pub` items are that crate's and `cargo xtask kernels \
+              check` pins its text"
+)]
+mod blocked;
 mod conv;
 mod fp32;
 mod lstm;
+mod lstm_head;
 mod pool;
 mod relattn;
 mod span;

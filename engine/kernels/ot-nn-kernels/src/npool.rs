@@ -12,11 +12,13 @@
 
 use cuda_device::{DisjointSlice, SharedArray, kernel, thread};
 
+use crate::blocked::BlockedSum;
 use crate::common::{MAX_WARPS, block_sum, pair_of, word_of};
 
 /// Masked mean over each item's first `lens[g]` rows (clamped to `seq`): `out[g][c] =
-/// Σ_t x[g][t][c] / max(len, 1)`, FP32 sums in token order, FP32 out (an item of length 0 gives
-/// zeros, as the clamp does).
+/// Σ_t x[g][t][c] / max(len, 1)`, FP32 sums in token order added in blocks ([`BlockedSum`]: a
+/// sequential sum of a long clip's frames loses the small terms after a large prefix), FP32 out
+/// (an item of length 0 gives zeros, as the clamp does).
 ///
 /// `x` is FP16 `[batch · seq, d]` as words (`d` even), `out` FP32 `[batch, d]`. Grid
 /// `(ceil(d / 2 / threads), batch)`; one thread per word of a row.
@@ -30,14 +32,15 @@ pub fn npool_mean(x: &[u32], lens: &[u32], mut out: DisjointSlice<f32>, d: u32, 
         return;
     }
     let len = (lens[g] as usize).min(seq);
-    let (mut lo, mut hi) = (0.0f32, 0.0f32);
+    let (mut lo, mut hi) = (BlockedSum::new(), BlockedSum::new());
     let mut t = 0;
     while t < len {
         let (a, b) = pair_of(x[(g * seq + t) * half_d + c]);
-        lo += a;
-        hi += b;
+        lo.add(a);
+        hi.add(b);
         t += 1;
     }
+    let (lo, hi) = (lo.finish(), hi.finish());
     let count = len.max(1) as f32;
     let at = g * 2 * half_d + 2 * c;
     // SAFETY: the launcher checks `out` holds `batch · d` values; columns `2c` and `2c + 1` of

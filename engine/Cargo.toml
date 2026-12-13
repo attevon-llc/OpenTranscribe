@@ -216,6 +216,10 @@ rten-tensor = "=0.28.0"
 # AVX2, NEON, else 128-bit), picked at run time through a safe API; already in the tree through
 # rten-gemm. MIT OR Apache-2.0. Docs: https://docs.rs/rten-simd/0.28.0/rten_simd/
 rten-simd = "=0.28.0"
+# ot-engine-vad: Silero's STFT as a Hann-windowed real FFT in place of its 258 x 256 DFT-basis
+# product; already in the tree through scriptrs, so the lock file gains no new package. MIT.
+# Docs: https://docs.rs/realfft/3.5.1/realfft/trait.RealToComplex.html
+realfft = "=3.5.1"
 # Complete linkage for the cross-file speaker clustering (ot-cluster): the same crate speakrs
 # brings in for its own AHC, so the lock file gains no new package. Nearest-neighbour chain, O(n^2).
 # Docs: https://docs.rs/kodama/0.3.0/kodama/fn.linkage.html ; https://docs.rs/kodama/0.3.0/kodama/struct.Dendrogram.html

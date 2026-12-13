@@ -1,6 +1,7 @@
 //! One job's speech recognition: VAD and window planning, then the family that transcribes it
 //! (`family`), then every window submitted to that model's backend and the results read back in
-//! window order. CPU work and the backend's blocking calls run on the blocking pool; each model
+//! window order. On the installed Whisper model the windows go to the backend while the scan
+//! still plans them (`stream`). CPU work and the backend's blocking calls run on the blocking pool; each model
 //! runs on its own runner thread, shared by every job, and reads each window from the job's spool
 //! when its lane admits it.
 //!
@@ -10,13 +11,11 @@
 //! language (the first speech, then probes spread over the recording) so that a language
 //! Parakeet lacks reaches Whisper instead.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 use ot_engine_asr::{
     AsrBackend, AsrOptions, LanguageIdentifier, LanguageScore, ModelDescriptor, PcmRead, PcmSource,
-    Segment, Submission, Task, WindowResult, WindowSpec, WindowStream, window_channel,
+    Segment, Submission, Task, WindowSpec, WindowStream, window_channel,
 };
 use ot_engine_core::{EngineError, JobCtx, StageName};
 use ot_engine_proto::v1 as pb;
@@ -26,10 +25,13 @@ use tokio_util::sync::CancellationToken;
 use super::family::{self, Choice, First, Target, Want};
 use super::hot_list::HotList;
 use super::route::{self, Ask};
-use super::vad::{EarlyScan, ScanTask, Scanned, VadPool};
+use super::vad::{EarlyScan, PlanFeed, PlannedScan, VadPool};
 use crate::ingest::{JobPcm, PcmTap};
 
 mod on_demand;
+mod stream;
+
+use stream::{InOrder, PlanStream};
 
 pub use on_demand::WhisperModel;
 
@@ -146,7 +148,7 @@ pub struct Accepted {
     /// `AsrOptions.align_languages`: the languages whose words are re-timed when served.
     align_languages: Vec<String>,
     /// The VAD scan the ingest started while the recording was decoding, when it did.
-    pub(crate) scan: Option<ScanTask>,
+    pub(crate) scan: Option<PlannedScan>,
 }
 
 impl Accepted {
@@ -156,9 +158,9 @@ impl Accepted {
         &self.align_languages
     }
 
-    /// Carries the scan the ingest started, which `run` awaits instead of scanning.
+    /// Carries the scan the ingest started, which `run` follows instead of scanning.
     #[must_use]
-    pub fn with_scan(mut self, scan: Option<ScanTask>) -> Self {
+    pub fn with_scan(mut self, scan: Option<PlannedScan>) -> Self {
         self.scan = scan;
         self
     }
@@ -372,11 +374,12 @@ impl Recogniser {
         })
     }
 
-    /// The hook that starts the VAD scan of a job's spool as the decoder creates it, and what
-    /// hands the running scan on (`Accepted::with_scan`).
+    /// The hook that starts the VAD scan of `job`'s spool as the decoder creates it, planning
+    /// the Whisper windows as it goes, and what hands the running scan on
+    /// (`Accepted::with_scan`).
     #[must_use]
-    pub fn early_scan(&self, cancel: CancellationToken) -> (PcmTap, EarlyScan) {
-        self.vad.early(cancel)
+    pub fn early_scan(&self, cancel: CancellationToken, job: &Accepted) -> (PcmTap, EarlyScan) {
+        self.vad.early(cancel, self.backend.planner(&job.opts))
     }
 
     /// Recognises a finished recording. Records the `vad` and `asr` stage times on the job.
@@ -385,7 +388,8 @@ impl Recogniser {
     ///
     /// The backend's refusal of the options (`INVALID_ARGUMENT`), a language Parakeet lacks when
     /// the request forbids another model, a full queue (`RESOURCE_EXHAUSTED`), cancellation, or
-    /// a failure of the VAD or a model.
+    /// a failure of the VAD or a model. A failure of the VAD is the job's error whenever it
+    /// fails, as when recognition waited for the scan (`stream`).
     ///
     /// `decoding` is fired once the first window is answered ([`Decoding`]).
     pub async fn run(
@@ -402,22 +406,9 @@ impl Recogniser {
             scan,
             ..
         } = job;
-        let hotwords = want.hotwords;
-        let (frames, windows, vad_s) = self.plan(ctx, &pcm, &opts, scan).await?;
-        ctx.meter.add_stage(StageName::Vad, vad_s);
-        let started = Instant::now();
-        let (choice, lid) = self.settle(ctx, &pcm, &windows, first).await?;
-        let verdict = Verdict {
-            reason: choice.reason,
-            lid,
-            named: want.language,
-        };
-        let opts = match (choice.target, choice.redetect) {
-            (Target::Whisper, true) => AsrOptions {
-                language: None,
-                ..opts
-            },
-            _ => opts,
+        let mut plan = match scan {
+            Some(scan) => PlanStream::new(scan),
+            None => self.scan_now(ctx, &pcm, &opts),
         };
         let run = Run {
             ctx: ctx.clone(),
@@ -425,76 +416,84 @@ impl Recogniser {
             opts,
             decoding,
         };
+        match self.recognise(run, want, first, &mut plan).await {
+            Ok(transcript) => {
+                ctx.meter.add_stage(StageName::Asr, plan.asr_seconds());
+                Ok(transcript)
+            }
+            Err(e) => Err(plan.prefer_scan_error(ctx, e).await),
+        }
+    }
+
+    /// Scans the finished recording now, planning the Whisper windows as it goes.
+    fn scan_now(&self, ctx: &JobCtx, pcm: &Arc<dyn JobPcm>, opts: &AsrOptions) -> PlanStream {
+        let (feed, windows) = PlanFeed::channel(self.backend.planner(opts));
+        let (vad, pcm, cancel) = (Arc::clone(&self.vad), Arc::clone(pcm), ctx.cancel.clone());
+        let task = tokio::task::spawn_blocking(move || vad.scan(&*pcm, &cancel, Some(feed)));
+        PlanStream::new(PlannedScan { task, windows })
+    }
+
+    /// The route, then the transcript of the model it settled on.
+    async fn recognise(
+        &self,
+        run: Run,
+        want: Want,
+        first: First,
+        plan: &mut PlanStream,
+    ) -> Result<Transcript, EngineError> {
+        let hotwords = want.hotwords;
+        let (choice, lid) = self.settle(&run.ctx, &run.pcm, plan, first).await?;
+        let verdict = Verdict {
+            reason: choice.reason,
+            lid,
+            named: want.language,
+        };
+        let run = match (choice.target, choice.redetect) {
+            (Target::Whisper, true) => Run {
+                opts: AsrOptions {
+                    language: None,
+                    ..run.opts
+                },
+                ..run
+            },
+            _ => run,
+        };
         let boosts = self.boosts_vocabulary(choice.target)?;
         let mut transcript = match choice.target {
-            Target::Whisper => self.whisper(run, windows, verdict).await?,
-            Target::WhisperOn(index) => self.whisper_on(run, &frames, index, verdict).await?,
-            Target::Parakeet(index) => self.parakeet(run, &frames, index, verdict).await?,
+            Target::Whisper => self.whisper(run, plan, verdict).await?,
+            Target::WhisperOn(index) => {
+                let frames = plan.finish(&run.ctx).await?;
+                self.whisper_on(run, &frames, index, verdict).await?
+            }
+            Target::Parakeet(index) => {
+                let frames = plan.finish(&run.ctx).await?;
+                self.parakeet(run, &frames, index, verdict).await?
+            }
         };
         if family::vocabulary_dropped(hotwords, boosts) {
             transcript
                 .warnings
                 .push(family::WARN_VOCABULARY_NOT_APPLIED.to_owned());
         }
-        ctx.meter
-            .add_stage(StageName::Asr, started.elapsed().as_secs_f64());
         Ok(transcript)
     }
 
-    /// Scans the recording once (or takes the scan the ingest ran beside the decode) and cuts the
-    /// Whisper windows from it; the frames stay for the Parakeet planner. The last value is the
-    /// seconds the `vad` stage took: the scan's own wall and the planning.
-    async fn plan(
-        &self,
-        ctx: &JobCtx,
-        pcm: &Arc<dyn JobPcm>,
-        opts: &AsrOptions,
-        scan: Option<ScanTask>,
-    ) -> Result<(Arc<VadFrames>, Vec<WindowSpec>, f64), EngineError> {
-        let scanned = match scan {
-            Some(task) => task
-                .await
-                .map_err(|e| EngineError::Internal(format!("the VAD scan task failed: {e}")))??,
-            None => {
-                let (vad, pcm, cancel) =
-                    (Arc::clone(&self.vad), Arc::clone(pcm), ctx.cancel.clone());
-                blocking(move || {
-                    let started = Instant::now();
-                    let frames = vad.scan(&*pcm, &cancel)?;
-                    Ok(Scanned {
-                        frames,
-                        wall: started.elapsed(),
-                    })
-                })
-                .await?
-            }
-        };
-        let planning = Instant::now();
-        let (pcm, mut planner) = (Arc::clone(pcm), self.backend.planner(opts));
-        let (frames, windows) = blocking(move || {
-            let len = pcm.watermark();
-            let mut windows = planner.push(&scanned.frames, len);
-            windows.extend(planner.finish(len));
-            Ok((Arc::new(scanned.frames), windows))
-        })
-        .await?;
-        let vad_s = scanned.wall.as_secs_f64() + planning.elapsed().as_secs_f64();
-        Ok((frames, windows, vad_s))
-    }
-
-    /// The route, with the language identified when the request left that open.
+    /// The route, with the language identified when the request left that open: on the first
+    /// windows as soon as they hold the probes detection reads; a route to Parakeet waits for
+    /// the whole plan for its probes spread over the recording.
     async fn settle(
         &self,
         ctx: &JobCtx,
         pcm: &Arc<dyn JobPcm>,
-        windows: &[WindowSpec],
+        plan: &mut PlanStream,
         first: First,
     ) -> Result<(Choice, Option<LanguageScore>), EngineError> {
         let probe = match first {
             First::Done(choice) => return Ok((choice, None)),
             First::Probe(probe) => probe,
         };
-        if windows.is_empty() {
+        let probes = plan.probes(ctx, &*self.lid, true).await?;
+        if plan.windows().is_empty() {
             // No speech to identify; whatever transcribes it finds none.
             let choice = Choice {
                 target: Target::Whisper,
@@ -503,20 +502,22 @@ impl Recogniser {
             };
             return Ok((choice, None));
         }
-        let lid = self.identify(ctx, pcm, windows.to_vec()).await?;
+        let lid = self.identify(ctx, pcm, probes).await?;
         let model = self.parakeet_model(probe.parakeet())?;
         let min = self.settings.min_confidence;
         let mut choice = family::after_probe(&probe, &lid, model.backend.descriptor(), min)?;
-        if matches!(choice.target, Target::Parakeet(_))
-            && self
-                .recheck(ctx, pcm, windows, model.backend.descriptor())
+        if matches!(choice.target, Target::Parakeet(_)) {
+            plan.finish(ctx).await?;
+            if self
+                .recheck(ctx, pcm, plan.windows(), model.backend.descriptor())
                 .await?
-        {
-            choice = Choice {
-                target: Target::Whisper,
-                reason: family::LID_RECHECK.to_owned(),
-                redetect: true,
-            };
+            {
+                choice = Choice {
+                    target: Target::Whisper,
+                    reason: family::LID_RECHECK.to_owned(),
+                    redetect: true,
+                };
+            }
         }
         Ok((choice, Some(lid)))
     }
@@ -566,7 +567,7 @@ impl Recogniser {
     async fn whisper(
         &self,
         run: Run,
-        windows: Vec<WindowSpec>,
+        plan: &mut PlanStream,
         verdict: Verdict,
     ) -> Result<Transcript, EngineError> {
         let Verdict { reason, lid, .. } = verdict;
@@ -582,9 +583,8 @@ impl Recogniser {
             (Some(code), _) => code.clone(),
             (None, Some(found)) => found.code,
             (None, None) => {
-                self.identify(&run.ctx, &run.pcm, windows.clone())
-                    .await?
-                    .code
+                let probes = plan.probes(&run.ctx, &*self.lid, false).await?;
+                self.identify(&run.ctx, &run.pcm, probes).await?.code
             }
         };
         let run = Run {
@@ -598,7 +598,7 @@ impl Recogniser {
             Task::Translate => pb::AsrTask::Translate,
             Task::Transcribe => pb::AsrTask::Transcribe,
         };
-        let segments = self.decode(run, &self.backend, windows).await?;
+        let segments = self.decode_streamed(run, plan).await?;
         Ok(Transcript {
             language,
             segments,
@@ -711,44 +711,18 @@ async fn identify_with(
 ///
 /// `AsrBackend::submit` sends results "in any order, tagged with their index", and Parakeet
 /// does (its waiter threads finish slices as the device does), so this is the job's reorder
-/// buffer ("Results reorder on the host"). It holds at most `n`
-/// results, the capacity the channel already has. An index that is out of range or arrives
-/// twice breaks the backend's contract and fails the job.
+/// buffer ([`InOrder`]). It holds at most `n` results, the capacity the channel already has.
 async fn in_window_order(
     stream: &mut WindowStream,
     n: usize,
     ctx: &JobCtx,
     decoding: &Decoding,
 ) -> Result<Vec<pb::Segment>, EngineError> {
-    let mut held: BTreeMap<usize, WindowResult> = BTreeMap::new();
-    let (mut segments, mut next, mut early) = (Vec::new(), 0_usize, 0_usize);
+    let mut order = InOrder::default();
     while let Some(outcome) = stream.recv().await {
-        let window = outcome.map_err(|f| EngineError::from(f.error))?;
-        decoding.fire();
-        let index = window.index as usize;
-        if index < next || index >= n || held.contains_key(&index) {
-            tracing::warn!(job = %ctx.id, index, windows = n, "a window result arrived twice or out of range");
-            return Err(EngineError::Internal(format!(
-                "window {index} arrived twice or outside the job's {n} windows"
-            )));
-        }
-        early += usize::from(index != next);
-        held.insert(index, window);
-        while let Some(window) = held.remove(&next) {
-            segments.extend(window.segments.as_slice().iter().map(segment));
-            next += 1;
-        }
+        order.take(outcome, n, ctx, decoding)?;
     }
-    if early > 0 {
-        tracing::debug!(job = %ctx.id, early, windows = n, "window results reordered");
-    }
-    if next != n && !ctx.cancel.is_cancelled() {
-        tracing::warn!(job = %ctx.id, done = next, held = held.len(), windows = n, "the recogniser stopped before every window was answered");
-        return Err(EngineError::Unavailable(format!(
-            "the recogniser stopped after {next} of {n} windows"
-        )));
-    }
-    Ok(segments)
+    order.finish(n, ctx)
 }
 
 #[cfg(test)]

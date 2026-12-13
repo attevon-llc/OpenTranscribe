@@ -100,70 +100,134 @@ impl Scan {
 /// `get_speech_timestamps` returns them (sample ranges on the original timeline).
 #[must_use]
 pub fn speech_chunks(probs: &[f32], audio_samples: u64, rules: &SpeechRules) -> Vec<Range<u64>> {
-    let (threshold, negative) = (rules.threshold, rules.negative());
-    let min_speech = i64::from(rules.min_speech_ms) * SAMPLES_PER_MS;
-    let min_silence = i64::from(rules.min_silence_ms) * SAMPLES_PER_MS;
-    let pad = i64::from(rules.speech_pad_ms) * SAMPLES_PER_MS;
-    let frame = i64::try_from(FRAME_SAMPLES).unwrap_or(i64::MAX);
-    let max_speech = i64::from(rules.max_speech_s) * 1000 * SAMPLES_PER_MS - frame - 2 * pad;
-    let audio_len = i64::try_from(audio_samples).unwrap_or(i64::MAX);
-    let mut s = Scan::default();
-    for (i, &p) in probs.iter().enumerate() {
-        let pos = i64::try_from(i).unwrap_or(i64::MAX).saturating_mul(frame);
-        if p >= threshold && s.temp_end != 0 {
+    let mut chunker = Chunker::new(rules);
+    for &p in probs {
+        chunker.feed(p);
+    }
+    chunker.finish(audio_samples)
+}
+
+/// `get_speech_timestamps`' loop over the frames, one frame at a time, so a growing scan can be
+/// followed: every decision at a frame depends only on that frame and the ones before it, so the
+/// speeches it has pushed are final (only the run still open, the padding and the end are not).
+#[derive(Debug)]
+struct Chunker {
+    threshold: f32,
+    negative: f32,
+    min_speech: i64,
+    min_silence: i64,
+    pad: i64,
+    max_speech: i64,
+    /// Frames fed so far.
+    frames: usize,
+    s: Scan,
+}
+
+impl Chunker {
+    fn new(rules: &SpeechRules) -> Self {
+        let pad = i64::from(rules.speech_pad_ms) * SAMPLES_PER_MS;
+        let frame = i64::try_from(FRAME_SAMPLES).unwrap_or(i64::MAX);
+        Self {
+            threshold: rules.threshold,
+            negative: rules.negative(),
+            min_speech: i64::from(rules.min_speech_ms) * SAMPLES_PER_MS,
+            min_silence: i64::from(rules.min_silence_ms) * SAMPLES_PER_MS,
+            pad,
+            max_speech: i64::from(rules.max_speech_s) * 1000 * SAMPLES_PER_MS - frame - 2 * pad,
+            frames: 0,
+            s: Scan::default(),
+        }
+    }
+
+    /// The loop body for the next frame, probability `p`.
+    fn feed(&mut self, p: f32) {
+        let frame = i64::try_from(FRAME_SAMPLES).unwrap_or(i64::MAX);
+        let pos = i64::try_from(self.frames)
+            .unwrap_or(i64::MAX)
+            .saturating_mul(frame);
+        self.frames += 1;
+        let s = &mut self.s;
+        if p >= self.threshold && s.temp_end != 0 {
             s.temp_end = 0;
             if s.next_start < s.prev_end {
                 s.next_start = pos;
             }
         }
         let Some(start) = s.start else {
-            if p >= threshold {
+            if p >= self.threshold {
                 s.start = Some(pos);
             }
-            continue;
+            return;
         };
-        if pos - start > max_speech {
+        if pos - start > self.max_speech {
             if s.prev_end != 0 {
                 s.speeches.push((start, s.prev_end));
                 s.start = (s.next_start >= s.prev_end).then_some(s.next_start);
                 s.reset_marks();
                 if s.start.is_none() {
-                    continue;
+                    return;
                 }
             } else {
                 s.speeches.push((start, pos));
                 s.start = None;
                 s.reset_marks();
-                continue;
+                return;
             }
         }
-        let Some(start) = s.start else { continue };
-        if p < negative {
+        let Some(start) = s.start else { return };
+        if p < self.negative {
             if s.temp_end == 0 {
                 s.temp_end = pos;
             }
             if pos - s.temp_end > MIN_SILENCE_AT_MAX_SPEECH {
                 s.prev_end = s.temp_end;
             }
-            if pos - s.temp_end < min_silence {
-                continue;
+            if pos - s.temp_end < self.min_silence {
+                return;
             }
-            if s.temp_end - start > min_speech {
+            if s.temp_end - start > self.min_speech {
                 s.speeches.push((start, s.temp_end));
             }
             s.start = None;
             s.reset_marks();
         }
     }
-    if let Some(start) = s.start
-        && audio_len - start > min_speech
-    {
-        s.speeches.push((start, audio_len));
+
+    /// The padded chunks that no later frame can change: the padding of a speech reads the speech
+    /// before it and the start of the one after it (`pad_chunks`), so every pushed speech but the
+    /// last is final. `audio_samples` (the recording so far) only clamps the last one, which is
+    /// left out.
+    fn settled(&self, audio_samples: u64) -> Vec<Range<u64>> {
+        let n = self.s.speeches.len();
+        if n < 2 {
+            return Vec::new();
+        }
+        let mut speeches = self.s.speeches.clone();
+        pad_chunks(
+            &mut speeches,
+            self.pad,
+            i64::try_from(audio_samples).unwrap_or(i64::MAX),
+        );
+        ranges(&speeches[..n - 1])
     }
-    pad_chunks(&mut s.speeches, pad, audio_len);
-    s.speeches
-        .into_iter()
-        .map(|(a, b)| u64::try_from(a).unwrap_or(0)..u64::try_from(b).unwrap_or(0))
+
+    /// Every chunk, once the recording of `audio_samples` samples has been fed whole.
+    fn finish(mut self, audio_samples: u64) -> Vec<Range<u64>> {
+        let audio_len = i64::try_from(audio_samples).unwrap_or(i64::MAX);
+        if let Some(start) = self.s.start
+            && audio_len - start > self.min_speech
+        {
+            self.s.speeches.push((start, audio_len));
+        }
+        pad_chunks(&mut self.s.speeches, self.pad, audio_len);
+        ranges(&self.s.speeches)
+    }
+}
+
+fn ranges(speeches: &[(i64, i64)]) -> Vec<Range<u64>> {
+    speeches
+        .iter()
+        .map(|&(a, b)| u64::try_from(a).unwrap_or(0)..u64::try_from(b).unwrap_or(0))
         .collect()
 }
 
@@ -226,48 +290,84 @@ pub fn collect_windows(chunks: &[Range<u64>]) -> Vec<WindowSpec> {
 /// Each window's place on the speech timeline (the concatenated speech faster-whisper decodes):
 /// `(offset, duration)` in seconds, `collect_chunks`' `chunk_metadata`.
 #[must_use]
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "sample counts of one recording are far below 2^52"
-)]
 pub fn speech_offsets(windows: &[WindowSpec]) -> Vec<(f64, f64)> {
     let mut total = 0u64;
     windows
         .iter()
         .map(|w| {
             let samples = w.samples();
-            let out = (total as f64 / 16_000.0, samples as f64 / 16_000.0);
+            let out = speech_place(total, samples);
             total += samples;
             out
         })
         .collect()
 }
 
-/// The batched pipeline's planner. The split rules look ahead up to the window length, and a
-/// window's composition depends on every chunk before it, so windows are produced once the VAD
-/// has scanned the whole recording; a batch job decodes the file before recognition starts.
+/// The `(offset, duration)` in seconds of a window of `samples` samples after `before` samples
+/// of speech: one division each, so a job that places its windows as they come (the native
+/// backend's open job) gets the bits [`speech_offsets`] gives.
+#[must_use]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "sample counts of one recording are far below 2^52"
+)]
+pub fn speech_place(before: u64, samples: u64) -> (f64, f64) {
+    (before as f64 / 16_000.0, samples as f64 / 16_000.0)
+}
+
+/// The batched pipeline's planner, following the scan as it grows. A window's composition depends
+/// on every chunk before it and closes only when the next chunk does not fit it, and a chunk is
+/// final once the speech after it has begun ([`Chunker::settled`]), so each push hands out the
+/// windows before the last one that is still open: the same windows, in the same order and
+/// numbering, as planning the whole recording at once (`tests/whisper_plan.rs` checks every
+/// block size against the whole plan). Recognition can start on them while the scan runs.
 #[derive(Debug)]
 pub struct WhisperPlanner {
     rules: SpeechRules,
-    last: Option<VadFrames>,
+    chunker: Chunker,
+    /// The recording's length so far, samples.
+    audio_samples: u64,
+    /// Windows already handed out.
+    emitted: usize,
     done: bool,
 }
 
 impl WhisperPlanner {
     /// A planner applying `rules`.
     #[must_use]
-    pub const fn new(rules: SpeechRules) -> Self {
+    pub fn new(rules: SpeechRules) -> Self {
         Self {
+            chunker: Chunker::new(&rules),
             rules,
-            last: None,
+            audio_samples: 0,
+            emitted: 0,
             done: false,
         }
     }
 
-    fn plan(&mut self, frames: &VadFrames) -> Vec<WindowSpec> {
+    /// Feeds the frames of `vad` not fed yet.
+    fn follow(&mut self, vad: &VadFrames) {
+        for &p in vad.probs().get(self.chunker.frames..).unwrap_or_default() {
+            self.chunker.feed(p);
+        }
+        self.audio_samples = vad.audio_samples();
+    }
+
+    /// The windows of `windows` not handed out yet, `keep_last` holding back the open one.
+    fn hand_out(&mut self, mut windows: Vec<WindowSpec>, keep_last: bool) -> Vec<WindowSpec> {
+        if keep_last {
+            windows.pop();
+        }
+        let fresh = windows.split_off(self.emitted.min(windows.len()));
+        self.emitted += fresh.len();
+        fresh
+    }
+
+    fn plan(&mut self) -> Vec<WindowSpec> {
         self.done = true;
-        let chunks = speech_chunks(frames.probs(), frames.audio_samples(), &self.rules);
-        collect_windows(&chunks)
+        let chunker = std::mem::replace(&mut self.chunker, Chunker::new(&self.rules));
+        let windows = collect_windows(&chunker.finish(self.audio_samples));
+        self.hand_out(windows, false)
     }
 }
 
@@ -276,18 +376,18 @@ impl WindowPlanner for WhisperPlanner {
         if self.done {
             return Vec::new();
         }
+        self.follow(vad);
         if vad.is_complete() {
-            return self.plan(vad);
+            return self.plan();
         }
-        self.last = Some(vad.clone());
-        Vec::new()
+        let settled = collect_windows(&self.chunker.settled(self.audio_samples));
+        self.hand_out(settled, true)
     }
 
     fn finish(&mut self, _pcm_len: u64) -> Vec<WindowSpec> {
         if self.done {
             return Vec::new();
         }
-        let frames = self.last.take().unwrap_or_default();
-        self.plan(&frames)
+        self.plan()
     }
 }

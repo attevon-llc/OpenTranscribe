@@ -8,6 +8,7 @@
 //! `config check` and `serve` pass the same sizer, so a figure `config check` prints is the one the
 //! card's registry leases at start.
 
+use crate::live_schema::LiveCommitPolicy;
 use crate::resolvable::Resolvable;
 use crate::schema::{AsrRuntime, EngineConfig, NativeDevice, WhisperModelConfig};
 
@@ -34,11 +35,17 @@ impl WhisperLease {
 /// dimensions (`ot_engine_asr::whisper::native::lease`).
 pub trait WhisperSizer {
     /// The lease of the model `slot` names, with its decode lane (`native.lane`), when the lane
-    /// reads its windows from the device PCM arena (`device_input`) or from host features.
+    /// reads its windows from the device PCM arena (`device_input`) or from host features, and
+    /// with capture rows for decode capture (`decode_capture`: live AlignAtt) or without.
     ///
     /// # Errors
     /// Why the slot cannot be sized: no export at `native.dir`, or one that is not a Whisper export.
-    fn size(&self, slot: &WhisperModelConfig, device_input: bool) -> Result<WhisperLease, String>;
+    fn size(
+        &self,
+        slot: &WhisperModelConfig,
+        device_input: bool,
+        decode_capture: bool,
+    ) -> Result<WhisperLease, String>;
 }
 
 /// Where the Whisper figures of a loaded configuration come from.
@@ -72,6 +79,23 @@ pub(crate) fn device_input(config: &EngineConfig) -> bool {
         && config.models.whisper_large_v3_turbo.native.device == NativeDevice::Cuda
 }
 
+/// Whether the slot's lane keeps capture rows for decode capture: live Whisper has re-decode
+/// slots and commits by AlignAtt, which reads the decoder's attention as it decodes. Batch
+/// alignment runs in passes with their own buffers and needs none.
+pub(crate) fn decode_capture(config: &EngineConfig) -> bool {
+    config.live.max_redecode_sessions.whisper > 0
+        && config.live.redecode.whisper.commit_policy == LiveCommitPolicy::AlignAtt
+}
+
+impl EngineConfig {
+    /// Whether the Whisper slot's lane keeps capture rows for decode capture: live Whisper has
+    /// re-decode slots and commits by AlignAtt, which reads the decoder's attention as it decodes.
+    #[must_use]
+    pub fn decode_capture(&self) -> bool {
+        decode_capture(self)
+    }
+}
+
 /// Whether the slot holds VRAM at all: the native runtime on the card.
 pub(crate) fn on_the_card(slot: &WhisperModelConfig) -> bool {
     slot.backend == AsrRuntime::Native && slot.native.device == NativeDevice::Cuda
@@ -85,9 +109,9 @@ pub(crate) fn apply(
     let Some(sizer) = sizer.filter(|_| on_the_card(&config.models.whisper_large_v3_turbo)) else {
         return WhisperLeaseSource::Rows;
     };
-    let input = device_input(config);
+    let (input, capture) = (device_input(config), decode_capture(config));
     let slot = &mut config.models.whisper_large_v3_turbo;
-    match sizer.size(slot, input) {
+    match sizer.size(slot, input, capture) {
         Ok(lease) => {
             slot.vram.weights_mb = Resolvable::Value(lease.weights_mb);
             slot.vram.workspace_mb = Resolvable::Value(lease.workspace_mb());

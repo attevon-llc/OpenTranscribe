@@ -127,7 +127,7 @@ entry_points = ["nhead_sigmoid", "nhead_softmax"]
 project = "nn"
 name = "nlstm"
 state = "built"
-entry_points = ["nlstm_recurrence"]
+entry_points = ["nlstm_recurrence", "nlstm_recurrence_head"]
 
 [[area]]
 project = "nn"

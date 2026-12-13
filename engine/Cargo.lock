@@ -2939,6 +2939,7 @@ dependencies = [
  "rayon",
  "rten-gemm",
  "rten-tensor",
+ "rustix",
  "thiserror 2.0.21",
 ]
 
@@ -3327,12 +3328,16 @@ dependencies = [
 name = "ot-engine-vad"
 version = "0.8.0"
 dependencies = [
+ "cudakit",
+ "half",
  "hound",
  "ndarray",
  "ot-cpu",
  "ot-engine-audio",
  "ot-engine-vad",
+ "ot-nn",
  "prost",
+ "realfft",
  "rten-simd",
  "serde",
  "serde_json",

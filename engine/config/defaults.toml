@@ -607,6 +607,11 @@ max_in_flight = 4
 # sha256 when it loads: <models root>/vad/<revision>/, where `ot-engine models pull --set vad`
 # puts the set pinned in engine/models/manifest.toml.
 model = "/models/engine/vad/65882eee9f5cdbeeb2d877f1131d48cf241b327d/silero_vad_v6.onnx"
+# Where a batch job's scan runs: "cpu" (the reference, the VAD's own thread pools) or "cuda" (the
+# card the process sees as ordinal 0: the STFT stays on the CPU, the convolutions and the LSTM
+# run on the card, about 64 MiB leased from the [gpu] budget). Live sessions always scan on the
+# CPU. "cuda" needs an image with the CUDA kernels.
+device = "cpu"
 
 [lid]
 # Parakeet has no "none of my languages" answer, so a job that could run on it is first checked

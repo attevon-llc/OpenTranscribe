@@ -81,6 +81,7 @@ fn recogniser(dir: &Path) -> Arc<Recogniser> {
             groups: 2,
             width: 2,
             steps_per_check: 8,
+            decode_capture: false,
         },
         batcher: BatcherConfig {
             preferred_batch_sizes: Vec::new(),

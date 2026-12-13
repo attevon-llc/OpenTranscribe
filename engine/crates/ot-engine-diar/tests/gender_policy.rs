@@ -181,3 +181,62 @@ fn groups_are_answered_in_order_and_a_span_past_the_audio_is_clamped() {
     assert_eq!(got[0].as_ref().unwrap().label, "female");
     assert_eq!(got[1], None);
 }
+
+/// Answers each call of `classify_many` from a script and records the batch sizes, to show the
+/// clips of every group go to the model together and each answer goes back to its own group.
+struct Batched {
+    sizes: Mutex<Vec<usize>>,
+}
+
+impl GenderClassifier for Batched {
+    fn classify(&self, _clip: &[f32]) -> Result<Probabilities, GenderError> {
+        Err(GenderError::Inference(
+            "the policy must send its clips through classify_many".into(),
+        ))
+    }
+
+    fn classify_many(&self, clips: &[&[f32]]) -> Vec<Result<Probabilities, GenderError>> {
+        self.sizes.lock().unwrap().push(clips.len());
+        // the clip's length says its group: 2 s clips are female, 3 s clips are male
+        clips
+            .iter()
+            .map(|clip| {
+                if clip.len() == 2 * 16_000 {
+                    Ok([0.9, 0.1])
+                } else {
+                    Ok([0.1, 0.9])
+                }
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn the_clips_of_every_group_are_classified_together_and_answered_to_their_group() {
+    let model = Arc::new(Batched {
+        sizes: Mutex::default(),
+    });
+    let groups: Vec<Vec<(f64, f64)>> = (0..20)
+        .map(|g| {
+            let start = f64::from(g) * 10.0;
+            if g % 2 == 0 {
+                vec![(start, start + 2.0)]
+            } else {
+                vec![(start, start + 3.0)]
+            }
+        })
+        .collect();
+    let got = SpeakerGender::new(model.clone(), GenderPolicy::default())
+        .classify_groups(&vec![0.0; 300 * 16_000], &groups, &CancellationToken::new())
+        .unwrap();
+    // 20 clips, sent 16 and 4
+    assert_eq!(*model.sizes.lock().unwrap(), vec![16, 4]);
+    for (g, verdict) in got.iter().enumerate() {
+        let label = verdict.as_ref().unwrap().label.as_str();
+        assert_eq!(
+            label,
+            if g % 2 == 0 { "female" } else { "male" },
+            "group {g}"
+        );
+    }
+}

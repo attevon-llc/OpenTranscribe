@@ -8,7 +8,6 @@ use super::state::{LaneShape, flag, gstate};
 use super::*;
 use crate::align::AlignMatrix;
 use crate::input::WindowSource;
-use crate::reference::align::AlignItem;
 use crate::reference::search::{Arithmetic, LogitRules, Strategy, WindowSearch};
 use crate::vocab::SpecialTokens;
 
@@ -131,7 +130,7 @@ fn step_spans(lane: &Lane<HostLane<Tiny>>) -> Vec<usize> {
         .iter()
         .filter_map(|l| match l {
             Launch::Step { span, .. } => Some(*span),
-            Launch::Encode { .. } => None,
+            Launch::Encode { .. } | Launch::Align { .. } => None,
         })
         .collect()
 }
@@ -296,13 +295,8 @@ impl LaneDevice for Stuck {
     fn read_group(&mut self, group: usize, out: &mut GroupReadback) -> Result<(), LaneError> {
         self.0.read_group(group, out)
     }
-    fn read_alignment(
-        &mut self,
-        group: usize,
-        item: AlignItem,
-        out: &mut AlignMatrix,
-    ) -> Result<(), LaneError> {
-        self.0.read_alignment(group, item, out)
+    fn align(&mut self, windows: &[AlignWindow]) -> Result<Vec<AlignMatrix>, LaneError> {
+        self.0.align(windows)
     }
     fn read_capture(
         &mut self,

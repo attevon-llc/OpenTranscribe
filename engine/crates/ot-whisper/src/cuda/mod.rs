@@ -19,12 +19,14 @@
 //! - [`staging`]: the page-locked host buffers every hot-path copy goes through.
 //! - [`decoder`]: one decode step over a span of groups, decoder then search.
 //! - [`lane`]: [`CudaLane`], the [`crate::lane::LaneDevice`] on CUDA, with a step graph per span.
-//! - [`align`]: the alignment replay's capture buffers and their post-processing.
+//! - [`align`]: the alignment capture buffers and their post-processing.
+//! - [`pass`]: a decoded window's alignment as one pass of rows over the decoder (plan W1).
 //!
 //! The layout follows scriptrs' `src/cuda/` (`fdc42fd`): one module per piece of device work, the
 //! launchers' checks before every launch, and graph captures confined to the lane.
 
 pub mod align;
+pub mod bias_form;
 pub mod decoder;
 pub mod encoder;
 pub mod footprint;
@@ -41,6 +43,7 @@ pub mod invariant;
 )]
 pub mod lane;
 pub mod model;
+pub mod pass;
 pub mod record;
 pub mod rows;
 #[expect(

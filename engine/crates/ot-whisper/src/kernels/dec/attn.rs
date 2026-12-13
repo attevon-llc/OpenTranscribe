@@ -12,7 +12,9 @@ use crate::kernels::launch::{u32_of, words};
 impl DecoderStep {
     /// Causal single-query self-attention of every live stepped row over its positions
     /// `0..=pos[r]` of layer `layer`'s caches, into `out` `[rows][d]` FP16; `qkv` is
-    /// `[rows][3d]`.
+    /// `[rows][3d]`. Position `j` of row `r` is read from cache row `hist[r][j]`, so the caches'
+    /// rows (`cache.rows`) need not be the stepped rows: an alignment pass's rows read one cache
+    /// row per window.
     ///
     /// # Errors
     ///
@@ -39,8 +41,8 @@ impl DecoderStep {
             element_count("wdec_self_attn", &[shape.rows, 3 * shape.d])?,
             qkv.len(),
         )?;
-        check_len("wdec_self_attn kc", cache_len(shape)?, kc.len())?;
-        check_len("wdec_self_attn vc", cache_len(shape)?, vc.len())?;
+        check_len("wdec_self_attn kc", cache_len(shape, cache.rows)?, kc.len())?;
+        check_len("wdec_self_attn vc", cache_len(shape, cache.rows)?, vc.len())?;
         check_len("wdec_self_attn hist", rows.tok.len(), hist.len())?;
         check_len(
             "wdec_self_attn out",
@@ -59,7 +61,7 @@ impl DecoderStep {
         let dims = [
             u32_of("d", shape.d)?,
             u32_of("positions", shape.positions)?,
-            u32_of("lane rows", shape.lane_rows)?,
+            u32_of("cache rows", cache.rows)?,
             u32_of("layer", layer)?,
         ];
         let grid = LaunchConfig {
@@ -96,8 +98,9 @@ impl DecoderStep {
         }
         // SAFETY: `wdec_self_attn(qkv: &[u16], pos: &[i32], flags: &[u32], hist: &[i32], kc:
         // &[u32], vc: &[u16], out: DisjointSlice<u16>, d, positions, lane_rows, layer: u32)`,
-        // each slice as pointer and u64 length (`kc` in words); lengths checked against the
-        // shape, a history entry outside the lane is read as NaN by the kernel,
+        // each slice as pointer and u64 length (`kc` in words), with `lane_rows` the caches'
+        // rows per layer; lengths checked against the shape and those rows, a history entry
+        // outside the caches' rows is read as NaN by the kernel,
         // `positions <= 448` (the kernel's static score buffer), grid (rows, heads) of 128
         // threads, and a block writes only its row's head.
         unsafe { launch.launch(grid) }?;

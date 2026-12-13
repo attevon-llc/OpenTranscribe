@@ -10,7 +10,10 @@
 //! [`AudioBatch`] holds whole clips, one row each, **never padded**: the group norm of the first
 //! convolution is a statistic over the whole clip, and `transformers` runs this model without an
 //! attention mask (`return_attention_mask: false` for `feat_extract_norm = "group"`), so a padded
-//! row would not be the clip the Python service classifies. The app classifies one clip per call
+//! row would not be the clip the Python service classifies. The device path does pad, to its
+//! length buckets, and masks the padding in every stage that sees a whole clip (see
+//! `families::wav2vec2`), so it still returns the clip's own output; the batch it is given stays
+//! unpadded. The Python service classifies one clip per call
 //! (`SpeakerAttributeService._run_inference`).
 
 use serde::{Deserialize, Serialize};

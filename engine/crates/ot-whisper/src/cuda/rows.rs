@@ -120,6 +120,16 @@ impl RowSets {
         sets
     }
 
+    /// The row counts of one `site` alone, for a model whose products all run at that site (the
+    /// wav2vec2 encoder, whose rows are `clips · frames` of every pass shape). No timing rows:
+    /// an algorithm is chosen by the heuristic's order, among those every row count accepts.
+    #[must_use]
+    pub fn single(site: Site, check: Vec<usize>) -> Self {
+        let mut sets = Self::default();
+        sets.check[index(site)] = sorted(check);
+        sets
+    }
+
     /// Only the mel's batches, for a log-mel that runs without a model.
     #[must_use]
     pub fn mel() -> Self {
@@ -183,6 +193,14 @@ mod tests {
             "sorted, no duplicates"
         );
         assert_eq!(rows, sets.check(Site::Logits));
+    }
+
+    #[test]
+    fn one_site_alone_keeps_its_rows_sorted_and_the_other_sites_empty() {
+        let sets = RowSets::single(Site::Encoder, vec![30, 10, 30, 20]);
+        assert_eq!(sets.check(Site::Encoder), [10, 20, 30]);
+        assert!(sets.timing(Site::Encoder).is_empty());
+        assert!(sets.check(Site::Decoder).is_empty());
     }
 
     #[test]

@@ -4,12 +4,12 @@ quarantine post-filter, summary-plane payload)."""
 import copy
 import logging
 from datetime import datetime
+from typing import TYPE_CHECKING
 from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.redaction_config import EffectiveRedactionConfig
 from app.schemas.search import RESULT_TYPE_TO_SOURCES
 from app.schemas.search import SEARCH_RESULT_TYPES
 from app.schemas.search import SEARCH_SOURCES
@@ -19,6 +19,9 @@ from app.services.file_availability import unavailable_list_exempt
 from app.services.request_context import RequestContext
 from app.services.search.query_syntax_apply import apply_query_syntax
 from app.services.search.search_types import SearchResponse
+
+if TYPE_CHECKING:
+    from app.services.search.summary_search import SummarySearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -271,36 +274,14 @@ def _drop_quarantined_search_hits(
     return response
 
 
-def _summary_search_payload(
-    redaction_cfg: EffectiveRedactionConfig,
-    ctx: RequestContext,
-    q: str,
-    page: int,
-    page_size: int,
-    db: Session,
-    *,
-    speakers: list[str] | None = None,
-    tags: list[str] | None = None,
-    date_from: str | None = None,
-    date_to: str | None = None,
-    file_type: list[str] | None = None,
-    collection_id: int | None = None,
-    min_duration: float | None = None,
-    max_duration: float | None = None,
-    min_file_size: int | None = None,
-    max_file_size: int | None = None,
-    language: str | None = None,
-    title_filter: str | None = None,
-    file_uuid: str | None = None,
-    exclude_file_uuids: list[str] | None = None,
-) -> dict[str, Any]:
+def _summary_search_payload(result: "SummarySearchResult") -> dict[str, Any]:
     r"""Build the ``summary_results``/``summary_total`` pair for issue #462, #963.
 
-    ``redaction_cfg`` is the caller's policy, resolved by the handler BEFORE it releases
-    the request transaction; this function makes only the OpenSearch round trip and the
-    per-leaf masking. ``db`` is the request's session, lent to the filter builder for its
-    Postgres reads (a collection's members, the readable collections); it is never opened
-    here, so the leg sees what the request sees (concurrency audit F4).
+    The handler runs ``search_summaries`` itself, lending the request's session to the filter
+    builder for its short Postgres reads (a collection's members, the readable collections),
+    exactly as it does for the transcript leg; this function only shapes the result and takes
+    no session, so nothing holding one does an OpenSearch round trip (concurrency audit F4).
+    ``redaction_cfg`` is the caller's policy, resolved before the request transaction ended.
 
     Since #963 this queries the OpenSearch summary plane
     (``services/search/summary_search.search_summaries`` ->
@@ -380,37 +361,6 @@ def _summary_search_payload(
     counting files the page had just removed, which is the #818 shape
     exactly.
     """
-    from app.services.redaction.summary_redaction import SummaryMaskingUnavailableError
-    from app.services.search.summary_search import search_summaries
-
-    try:
-        result = search_summaries(
-            q,
-            ctx.user.id,
-            organization_id=ctx.org_id,
-            page=page,
-            page_size=page_size,
-            redaction_cfg=redaction_cfg,
-            db=db,
-            include_quarantined=unavailable_list_exempt(ctx.bypass),
-            speakers=speakers,
-            tags=tags,
-            date_from=date_from,
-            date_to=date_to,
-            file_type=file_type,
-            collection_id=collection_id,
-            min_duration=min_duration,
-            max_duration=max_duration,
-            min_file_size=min_file_size,
-            max_file_size=max_file_size,
-            language=language,
-            title_filter=title_filter,
-            file_uuid=file_uuid,
-            exclude_file_uuids=exclude_file_uuids,
-        )
-    except SummaryMaskingUnavailableError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
-
     return {
         "summary_results": [
             {

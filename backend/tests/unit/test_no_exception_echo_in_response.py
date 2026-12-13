@@ -738,7 +738,7 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "our own ValueError from media_mirror_service.update_settings — a validator message",
     ),
-    "api/endpoints/search_helpers.py::_summary_search_payload": (
+    "api/endpoints/search.py::search_transcripts": (
         1,
         "our own SummaryMaskingUnavailableError — a fail-closed masking-outage "
         "message we author, not a caught library exception",

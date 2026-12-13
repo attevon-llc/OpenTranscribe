@@ -422,3 +422,30 @@ def test_an_organizations_files_by_uuid_are_index_reads(seed_session, seed_handl
     plan = _plan(db, lambda: chq.org_files_by_uuid(db, org, uuids))
     _reads_one_of(plan, indexes_led_by(db, "media_file", "uuid"))
     assert scanned(plan) < PAGE_BOUND, render(plan)
+
+
+# --- the retention preview -------------------------------------------------------------------
+
+
+def test_the_retention_preview_counts_once_and_lists_a_bounded_sample(seed_session):
+    """``GET /admin/settings/retention-config/preview`` used to load every eligible file with
+    its speakers to count them; now one aggregate over the library and the oldest hundred."""
+    from app.tasks.cleanup import retention_guard_pred
+
+    db = seed_session
+    eligible = afq.retention_eligible_pred(30, False, retention_guard_pred())
+    table_rows = int(db.execute(text("SELECT count(*) FROM media_file")).scalar_one())
+
+    count, size, orgs = afq.retention_eligible_summary(db, eligible)
+    assert count > afq.RETENTION_PREVIEW_ROWS and size > 0 and len(orgs) >= 2
+    sample = afq.retention_eligible_sample(db, eligible, afq.RETENTION_PREVIEW_ROWS)
+    assert len(sample) == afq.RETENTION_PREVIEW_ROWS
+    assert [r.upload_time for r in sample] == sorted(r.upload_time for r in sample)
+
+    summary = explain_last(db, lambda: afq.retention_eligible_summary(db, eligible), analyze=True)
+    assert rows_read(summary, "media_file") <= table_rows, render(summary)
+    plan = _plan(
+        db, lambda: afq.retention_eligible_sample(db, eligible, afq.RETENTION_PREVIEW_ROWS)
+    )
+    _reads_one_of(plan, indexes_led_by(db, "media_file", "upload_time"))
+    assert scanned(plan) < 10 * afq.RETENTION_PREVIEW_ROWS, render(plan)

@@ -9,6 +9,7 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
 from fastapi import status
+from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
@@ -16,7 +17,6 @@ from app.api.endpoints.auth import get_current_admin_user
 from app.core.exceptions import DomainError
 from app.core.queues import CeleryQueues
 from app.db.base import get_db
-from app.models.media import MediaFile
 from app.models.user import User
 from app.schemas.admin import CacheClearResponse
 from app.schemas.admin import CacheConfig
@@ -35,7 +35,10 @@ from app.schemas.admin import RetentionRunResponse
 from app.schemas.admin import RetryConfig
 from app.schemas.admin import RetryConfigUpdate
 from app.services import system_settings_service
-from app.services.admin_file_queries import list_retention_eligible_files
+from app.services.admin_file_queries import RETENTION_PREVIEW_ROWS
+from app.services.admin_file_queries import retention_eligible_pred
+from app.services.admin_file_queries import retention_eligible_sample
+from app.services.admin_file_queries import retention_eligible_summary
 from app.services.platform_bypass import audit_metadata_access
 from app.services.request_context import RequestContext
 from app.services.user_queries import get_email_by_user_id
@@ -138,15 +141,11 @@ def update_garbage_cleanup_configuration(
 # ============== File Retention Settings ==============
 
 
-def _get_retention_eligible_files(
-    db: Session, retention_days: int, delete_error_files: bool
-) -> list[MediaFile]:
+def _retention_eligible(retention_days: int, delete_error_files: bool) -> ColumnElement[bool]:
     """Files a retention run would delete, under the sweep's own never-take guard."""
     from app.tasks.cleanup import retention_guard_pred
 
-    return list_retention_eligible_files(
-        db, retention_days, delete_error_files, retention_guard_pred()
-    )
+    return retention_eligible_pred(retention_days, delete_error_files, retention_guard_pred())
 
 
 @router.get("/settings/retention-config", response_model=RetentionConfig)
@@ -296,25 +295,23 @@ def preview_retention_deletion(
         f"{retention_days} days, delete_error_files={delete_error_files}"
     )
 
-    files = _get_retention_eligible_files(db, retention_days, delete_error_files)
+    eligible = _retention_eligible(retention_days, delete_error_files)
+    file_count, total_size, organization_ids = retention_eligible_summary(db, eligible)
     audit_metadata_access(
         db,
         current_user,
         route="/api/admin/settings/retention-config/preview",
-        count=len(files),
-        organization_ids=(f.organization_id for f in files),
+        count=file_count,
+        organization_ids=organization_ids,
     )
 
-    # Build user lookup for owner names
-    user_ids = list({f.user_id for f in files})
-    user_map = get_email_by_user_id(db, user_ids)
+    # The oldest RETENTION_PREVIEW_ROWS, with their owners' addresses
+    sample = retention_eligible_sample(db, eligible, RETENTION_PREVIEW_ROWS)
+    user_map = get_email_by_user_id(db, list({f.user_id for f in sample}))
 
     now_utc = datetime.now(UTC)
-    total_size = sum(f.file_size or 0 for f in files)
-
-    # Build preview list (cap at 100 rows for response size)
     preview_files = []
-    for f in files[:100]:
+    for f in sample:
         ref_dt = f.completed_at or f.upload_time
         if ref_dt is None:
             # The eligibility query only matches rows where one of the two is set.
@@ -335,7 +332,7 @@ def preview_retention_deletion(
         )
 
     return RetentionPreviewResponse(
-        file_count=len(files),
+        file_count=file_count,
         total_size_bytes=total_size,
         files=preview_files,
     )

@@ -72,7 +72,10 @@ def test_retention_never_takes_a_file_already_in_the_trash(normal_user, db_sessi
 
 
 def test_the_retention_preview_agrees_with_the_sweep(normal_user, db_session):
-    from app.api.endpoints.admin_settings import _get_retention_eligible_files
+    from sqlalchemy import select
+
+    from app.api.endpoints.admin_settings import _retention_eligible
+    from app.models.media import MediaFile
 
     trashed = make_file(db_session, normal_user, completed_days_ago=60)
     held = make_file(db_session, normal_user, completed_days_ago=60)
@@ -81,7 +84,12 @@ def test_the_retention_preview_agrees_with_the_sweep(normal_user, db_session):
     held.legal_hold = True
     db_session.commit()
 
-    previewed = {f.id for f in _get_retention_eligible_files(db_session, 30, False)}
+    candidates = [trashed.id, held.id, live.id]
+    previewed = set(
+        db_session.execute(
+            select(MediaFile.id).where(_retention_eligible(30, False), MediaFile.id.in_(candidates))
+        ).scalars()
+    )
 
     assert live.id in previewed
     assert trashed.id not in previewed

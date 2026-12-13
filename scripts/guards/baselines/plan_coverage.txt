@@ -4,7 +4,6 @@ backend/app/db/probe_engine.py	1	uncovered at guard landing 2026-12; DB-P/DB-B l
 backend/app/db/role_check.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/db/roles.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/db/session_utils.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/admin_file_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/asr_config_queries.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/chat/conversation_queries.py	19	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/chat/message_source_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

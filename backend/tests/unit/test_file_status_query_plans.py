@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from datetime import UTC
 from datetime import datetime
+from datetime import timedelta
 from typing import Any
 
 import plan_worlds as pw
@@ -151,7 +152,7 @@ def test_the_problem_list_reads_the_owners_problems_not_their_library(seed_sessi
         )
 
     rows = problems()
-    assert rows
+    assert rows and len(rows) <= ufq.PROBLEM_LIMIT
     assert {str(getattr(r.status, "value", r.status)) for r in rows} <= {"error", "processing"}
     plan = _plan(db, problems)
     assert_scope_in_index_cond(plan, "media_file", "user_id")
@@ -421,3 +422,30 @@ def test_the_task_and_status_reads_issue_one_statement_each(seed_session, seed_h
         lambda: teq.file_status_counts(db),
     ):
         assert len(capture(db, call)) == 1
+
+
+def test_a_problem_list_is_capped(seed_session, seed_handle):
+    """A heavy owner with hundreds of failed files gets the newest ``PROBLEM_LIMIT``; the status
+    counts beside it carry the totals."""
+    db, h = seed_session, seed_handle
+    errors = int(
+        _one(
+            db,
+            "SELECT count(*) FROM media_file WHERE user_id = :u AND organization_id IS NULL "
+            "AND status = 'error'",
+            u=h["big_a"],
+        )
+    )
+    rows = ufq.problem_files(
+        db,
+        user_id=h["big_a"],
+        organization_id=None,
+        include_quarantined=False,
+        now=WORLD_NOW + timedelta(days=1),
+    )
+
+    assert errors > ufq.PROBLEM_LIMIT  # control: more problems than the cap
+    assert len(rows) == ufq.PROBLEM_LIMIT
+    times = [r.upload_time for r in rows]
+    assert None not in times
+    assert times == sorted((t for t in times if t is not None), reverse=True)

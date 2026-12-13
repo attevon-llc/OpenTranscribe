@@ -28,6 +28,8 @@ STUCK_PROCESSING_AFTER = timedelta(hours=1)
 STUCK_PENDING_AFTER = timedelta(hours=2)
 RECENT_WINDOW = timedelta(hours=24)
 RECENT_LIMIT = 10
+#: The most problem files the dashboard lists; the status counts beside it carry the totals.
+PROBLEM_LIMIT = 100
 
 
 def _without_heavy_columns(db: Session) -> Query:
@@ -66,7 +68,10 @@ def problem_files(
     include_quarantined: bool,
     now: datetime,
 ) -> list[MediaFile]:
-    """Files stuck processing or pending too long, or in error, newest upload first.
+    """Files stuck processing or pending too long, or in error: the newest ``PROBLEM_LIMIT``.
+
+    Bounded: an owner with hundreds of failed files got every one of them in one response,
+    each read and serialised; the status counts already report how many there are.
 
     The ERROR arm places no predicate on ``upload_time``, so a NULL upload time can reach
     the caller. Quarantine overwrites ``status`` with the distinct ``QUARANTINED`` value, so
@@ -89,10 +94,10 @@ def problem_files(
             )
             | (MediaFile.status == FileStatus.ERROR),
         )
-        .order_by(MediaFile.upload_time.desc())
+        .order_by(MediaFile.upload_time.desc(), MediaFile.id.desc())
     )
     query = exclude_unavailable(query, include_quarantined=include_quarantined)
-    return list(exclude_hidden_for(query, user_id).all())
+    return list(exclude_hidden_for(query, user_id).limit(PROBLEM_LIMIT).all())
 
 
 def recent_files(

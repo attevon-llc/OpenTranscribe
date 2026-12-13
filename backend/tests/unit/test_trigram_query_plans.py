@@ -22,6 +22,8 @@ from app_plan import render
 from app_plan import rows_read
 from plan_worlds import LIBRARY_SEED
 from plan_worlds import index_names_read
+from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy import text
 
 from app.core.tenancy import UNSCOPED
@@ -47,7 +49,7 @@ USER_INDEXES = {s.name for s in ti.USER_TRIGRAM_INDEXES}
 
 #: The last file of each big owner: ``lib-19999.wav`` exists twice and no other name holds it.
 RARE_FILE_TERM = f"lib-{pw.BIG_FILES - 1}"
-#: ``plan-lib-dir-19999@example.com``: one directory account, with no membership.
+#: ``plan-lib-dir-19999@example.com``: one directory account (a member of organization B).
 RARE_ACCOUNT_TERM = f"dir-{pw.DIRECTORY_USERS - 1:05d}"
 
 
@@ -59,8 +61,13 @@ def _drop(db, names: set[str]) -> None:
     db.execute(text(f"DROP INDEX {', '.join(sorted(names))}"))
 
 
-def _check(db, plan, *, table: str, names: set[str], dropped: bool) -> None:
-    total = _count(db, f'"{table}"' if table == "user" else table)
+def _check(
+    db, plan, *, table: str, names: set[str], dropped: bool, searched: int | None = None
+) -> None:
+    """``searched``: the rows the search spans (the tenant's files), the whole table if None."""
+    total = (
+        searched if searched is not None else _count(db, f'"{table}"' if table == "user" else table)
+    )
     read = rows_read(plan, table)
     if dropped:
         assert not names & index_names_read(plan), render(plan)
@@ -90,7 +97,12 @@ def test_the_file_picker_reads_the_trigram_indexes(seed_session, seed_handle, sc
     plan = explain_last(
         db, lambda: afq.admin_file_match_rows(db, where, cursor=None, limit=PAGE), analyze=True
     )
-    _check(db, plan, table="media_file", names=FILE_INDEXES, dropped=dropped)
+    # Without the index an organization's search reads that organization's files, not the
+    # other tenant's: the control weighs the tenant it searched.
+    searched = int(
+        db.execute(select(func.count()).select_from(MediaFile).where(*where[1:])).scalar_one()
+    )
+    _check(db, plan, table="media_file", names=FILE_INDEXES, dropped=dropped, searched=searched)
 
 
 @pytest.mark.parametrize("dropped", [False, True], ids=["indexed", "index-dropped"])
@@ -128,8 +140,16 @@ def test_the_personal_scope_directory_search_reads_the_trigram_indexes(
     seed_session, seed_handle, dropped
 ):
     """The share picker for an account outside any organization: candidates are the accounts
-    with no membership, which is almost the whole directory."""
+    with no membership. The world's directory accounts all belong to an organization, so the
+    searched account leaves its own first: the search still weighs the whole directory."""
     db, h = seed_session, seed_handle
+    db.execute(
+        text(
+            "DELETE FROM organization_membership WHERE user_id = "
+            '(SELECT id FROM "user" WHERE email = :e)'
+        ),
+        {"e": f"plan-lib-{RARE_ACCOUNT_TERM}@example.com"},
+    )
 
     def search():
         return uq.search_directory(

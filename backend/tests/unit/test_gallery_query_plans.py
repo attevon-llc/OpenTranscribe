@@ -24,6 +24,7 @@ caller's memberships, and the page on top of it stays bounded.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import plan_worlds as pw
@@ -45,6 +46,7 @@ from sqlalchemy import select
 from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
 
+from app.db.list_indexes import TAKEDOWN_REVIEW_INDEXES
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services import gallery_queries as gq
@@ -179,6 +181,28 @@ def _nodes(plan: dict[str, Any]) -> list[dict[str, Any]]:
     from app_plan import nodes
 
     return list(nodes(plan))
+
+
+def _scoped_or_key_probes(plan: dict[str, Any], db) -> None:
+    """Every ``media_file`` scan finds its rows by the owner (the tenant scope), reads the few
+    taken-down or held files through their partial index, or probes one row per loop by key:
+    the held count starts from the held files and probes each by id, the owner filter on that
+    row deciding whether it counts."""
+    takedown = {spec.name for spec in TAKEDOWN_REVIEW_INDEXES}
+    flagged = int(
+        db.execute(
+            text("SELECT count(*) FROM media_file WHERE is_quarantined OR legal_hold")
+        ).scalar_one()
+    )
+    scans = [n for n in _nodes(plan) if n.get("Relation Name") == "media_file"]
+    assert scans, render(plan)
+    for scan in scans:
+        if re.fullmatch(r"\(id = [\w.]+\)", str(scan.get("Index Cond", ""))):
+            assert int(scan.get("Actual Rows", 0)) <= 1, render(plan)
+        elif scan.get("Index Name") in takedown:
+            assert rows_read(scan, "media_file") <= flagged, render(plan)
+        else:
+            assert_scope_in_index_cond(scan, "media_file", "user_id")
 
 
 def _aggregate(plan: dict[str, Any], db, *, passes: int) -> None:
@@ -412,14 +436,17 @@ def test_a_personal_callers_accessible_view_is_index_driven(seed_session, seed_h
 
 
 def test_an_org_wide_view_walks_upload_order_inside_the_tenant(seed_session, seed_handle):
-    """The ``sees_all`` branch (an organization grant): every file of the tenant, newest first."""
+    """The ``sees_all`` branch (an organization grant): every file of the tenant, newest first.
+
+    The grant holder is a light member: the tenant's newest uploads are all the heavy owner's,
+    so the page shows files the caller does not own."""
     db, h = seed_session, seed_handle
-    admin = h["big_a"]
+    admin = h["small_member_a"]
 
     rows, cursor, _total = _gallery(db, admin, h["org_a"], sees_all=True)
     assert len(rows) == PAGE and cursor is not None
     assert {r.organization_id for r in rows} == {h["org_a"]}
-    assert len({r.user_id for r in rows}) > 1  # control: not only the caller's own files
+    assert any(r.user_id != admin for r in rows)  # control: not only the caller's own files
     for page_cursor in (None, cursor):
         plan = _page_plan(
             db, lambda c=page_cursor: _gallery(db, admin, h["org_a"], sees_all=True, cursor=c)
@@ -448,7 +475,7 @@ def test_the_metadata_facets_read_the_callers_set_once(seed_session, seed_handle
         _aggregate(plan, db, passes=2 if ownership == "mine" else 4)
         if ownership == "mine":
             assert_no_seq_scan(plan, BIG_TABLES)
-            assert_scope_in_index_cond(plan, "media_file", "user_id")
+            _scoped_or_key_probes(plan, db)
 
 
 def test_the_owner_facet_reads_owner_ids_first_and_users_by_key(seed_session, seed_handle):
@@ -515,3 +542,19 @@ def test_a_chat_tag_scope_composes_the_accessible_set_once(seed_session, seed_ha
     _no_per_row_subplan(plan)
     assert_scope_in_index_cond(plan, "organization_membership", "user_id")
     assert rows_read(plan, "media_file") <= 2 * _table_rows(db, "media_file"), render(plan)
+
+
+def test_the_hold_and_quarantine_flags_are_not_null(seed_session):
+    """``held_file_ids`` and ``unavailable_pred`` test the bare flags so the takedown partial
+    index (``is_quarantined OR legal_hold``) serves them; that equals ``IS TRUE``, also under
+    ``NOT``, only while neither column can hold NULL (v370 created both NOT NULL)."""
+    nullable = dict(
+        seed_session.execute(
+            text(
+                "SELECT column_name, is_nullable FROM information_schema.columns "
+                "WHERE table_name = 'media_file' AND column_name IN ('legal_hold', 'is_quarantined')"
+            )
+        ).all()
+    )
+
+    assert nullable == {"legal_hold": "NO", "is_quarantined": "NO"}

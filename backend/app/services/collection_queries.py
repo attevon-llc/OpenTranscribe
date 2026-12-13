@@ -28,7 +28,7 @@ from app.models.prompt import SummaryPrompt
 from app.models.sharing import CollectionShare
 from app.models.user import User
 from app.services.collection_visibility import visible_collection_ids
-from app.services.file_availability import exclude_unavailable
+from app.services.file_availability import file_is_available
 from app.services.permission_service import PermissionService
 
 
@@ -144,12 +144,15 @@ def visible_media_counts(
     """
     if not collection_ids:
         return {}
-    query: Query[Any] = (
-        db.query(CollectionMember.collection_id, func.count(CollectionMember.id))
-        .join(MediaFile, MediaFile.id == CollectionMember.media_file_id)
-        .filter(CollectionMember.collection_id.in_(collection_ids))
+    # An anti-join against the few unavailable files, not a join to every member's file: a
+    # page of large collections holds thousands of members, and the join read all of
+    # ``media_file`` to count them.
+    query: Query[Any] = db.query(
+        CollectionMember.collection_id, func.count(CollectionMember.id)
+    ).filter(
+        CollectionMember.collection_id.in_(collection_ids),
+        file_is_available(CollectionMember.media_file_id, include_quarantined=include_quarantined),
     )
-    query = exclude_unavailable(query, include_quarantined=include_quarantined)
     return {cid: cnt for cid, cnt in query.group_by(CollectionMember.collection_id).all()}
 
 

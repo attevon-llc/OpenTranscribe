@@ -400,8 +400,11 @@ def test_share_lookups_and_their_audiences_are_index_reads(seed_session, seed_ha
         lambda: cq.share_to_user_exists(db, cid, h["small_member_a"]),
         lambda: cq.share_to_group_exists(db, cid, h["group_a"]),
     ):
+        # A point read of the big tables; ``collection_share`` and ``user_group`` are the
+        # small tables this module's docstring lets the planner read whole.
         plan = _plan(db, call)
-        assert scanned(plan) < POINT, render(plan)
+        for table in MEMBERS:
+            assert rows_read(plan, table) < POINT, f"{table}\n{render(plan)}"
     plan = _plan(db, lambda: cq.is_organization_member(db, h["org_a"], h["small_member_a"]))
     assert_scope_in_index_cond(plan, "organization_membership", "user_id")
     plan = _plan(db, lambda: cq.group_member_user_ids(db, h["group_a"]))

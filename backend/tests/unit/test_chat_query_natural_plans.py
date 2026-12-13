@@ -301,5 +301,12 @@ def test_linking_an_answer_and_reading_a_pages_takedowns(seed_session, seed_hand
     db.execute(text("UPDATE media_file SET is_quarantined = true WHERE uuid = :u"), {"u": picks[0]})
     assert msq.quarantined_source_message_ids(db, page) == {message}
     plan = plan_of(db, lambda: msq.quarantined_source_message_ids(db, page))
-    reads_one_of(plan, indexes_led_by(db, "chat_message_source", "message_id"))
+    # Either side of the join may lead: the page's sources by message, or the files under
+    # takedown (a partial index) and their sources by file. Both are keyed and bounded; which
+    # one is cheaper depends on how many files are quarantined, so the plan may name either.
+    keyed = indexes_led_by(db, "chat_message_source", "message_id") | indexes_led_by(
+        db, "chat_message_source", "media_file_id"
+    )
+    reads_one_of(plan, keyed)
+    assert rows_read(plan, "chat_message_source") <= 10 * len(page), render(plan)
     assert scanned(plan) < 10 * len(page), render(plan)

@@ -95,6 +95,7 @@ impl CardLedger {
             Arc::new(SystemClock),
             RegistrySettings::from_config(cfg),
         );
+        register_lease_table(cfg, metrics, &governor, context_bytes);
         Ok(Self {
             device,
             governor,
@@ -128,6 +129,29 @@ impl CardLedger {
         };
         sampler_over(Arc::new(nvml), card, governor, period, metrics)
     }
+}
+
+/// Tells `/healthz` where to read the per-model lease table from: this card's governor, the
+/// configuration's precisions, the lease watch's gauge and the context measured at open.
+fn register_lease_table(
+    cfg: &EngineConfig,
+    metrics: &Arc<EngineMetrics>,
+    governor: &Arc<EvictingGovernor>,
+    context_bytes: u64,
+) {
+    let (cfg, governor) = (cfg.clone(), Arc::clone(governor));
+    // The metrics hold the closure, so it holds them weakly: no cycle keeps either alive.
+    let weak = Arc::downgrade(metrics);
+    metrics.set_lease_source(move || {
+        let error = weak.upgrade().map_or(0, |m| {
+            m.vram_lease_error_bytes
+                .get_or_create(&ModelLabels {
+                    model: ModelLabel::SpeakrsCommunity1,
+                })
+                .get()
+        });
+        crate::vram_table::rows(&governor.snapshot(), &cfg, error, context_bytes)
+    });
 }
 
 /// The card a sampler reads: its NVML UUID and what its CUDA context took when it was opened.

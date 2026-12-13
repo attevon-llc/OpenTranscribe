@@ -11,8 +11,8 @@ use ot_engine_core::StageName;
 use ot_engine_core::metrics::{
     ContainerLabel, ContainerLabels, EdgeEnd, EdgeLabels, EdgeName, EngineMetrics,
     ModelClassLabels, ModelLabel, ModelLabels, ModelOp, ModelOpLabels, ModelOpPhaseLabels,
-    ModelPhase, SchedAdjustLabels, SchedDirection, WhisperCheckLabels, WhisperCheckPhase,
-    WhisperStepKind, WhisperStepLabels,
+    ModelPhase, SchedAdjustLabels, SchedDirection, TuneFileLabels, TuneOutcome, WhisperCheckLabels,
+    WhisperCheckPhase, WhisperStepKind, WhisperStepLabels,
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind, TransferMeter};
 
@@ -84,6 +84,13 @@ fn rendered() -> Result<String, std::fmt::Error> {
         .get_or_create(&WhisperStepLabels {
             model: whisper,
             kind: WhisperStepKind::Replay,
+        })
+        .inc();
+    metrics
+        .tune_file
+        .get_or_create(&TuneFileLabels {
+            model: whisper,
+            outcome: TuneOutcome::Stale,
         })
         .inc();
     metrics

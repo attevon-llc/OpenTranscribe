@@ -70,28 +70,25 @@ embedding_math = "tf32"
 # (`segmentation-3.0.safetensors` 5,897,576 B + `wespeaker-multimask-tail.safetensors`
 # 26,527,656 B at the pinned revision, held as stored): 31 MiB, rounded up.
 weights_mb = 33
-# S1, 2026-12-05, measured by `spike-speakrs-diarize --corpus-file baseline3.json --mode cuda
-# --math tf32 --batch-files 1|2|3` (NVML, 100 ms): peak 2593 MiB above the card's level before
-# the process started, the same in all four TF32 runs (2337 MiB with FP32); minus the weights.
-# It includes the CUDA context and the speakrs arenas. Plus 456 MiB, GPUM 2026-12-06
-# (docs/benchmark-results/v080/gpum/README.md, "The speakrs lease"): the gender classifier runs
-# beside speakrs on this card and leases nothing, engine process peak 3048 MiB with it against
-# 2592 without (diarization-only jobs, nvidia-smi). speakrs' own peak is 2214 MiB for a 66-minute
-# file (+162 MiB per hour of audio), so with gender the diarization path takes 2670 MiB beyond
-# the context, over the old 2593 lease. The 2026-12-07 full-engine warning's 4,474,601,472 B "taken" against
-# 2,718,957,568 B was the card-wide fall including the Whisper and text-encoder leases loaded
-# after speakrs; the lease watch now subtracts those (ot-engine-diar lease_watch).
-# Raised to 3340, 2026-12-08, from the lease watch itself: the full engine on this card, running
-# its role probe (transcribe_diarize, then gender) in a full gate run, logged 3,536,135,420 B
-# taken (3372.3 MiB) against the 3049 MiB lease (3,197,108,224 B), 10.6 % over, with the
-# other models' leases already subtracted. 3373 MiB (33 + 3340) is that figure rounded up.
-# Raised to 4125, 2026-12-08, from the lease watch again (M-4, live-capacity cells on this card
-# with the batch background running Parakeet and diarization beside live sessions): 21 warnings,
-# 3,911,705,760 to 4,359,447,712 B taken against the 3373 MiB lease (3,536,846,848 B). The peak,
-# 4158 MiB rounded up, less the weights. The watch charges what nobody leases to speakrs (the
-# gender classifier, the CUDA context, and any model's allocations beyond its own lease), so the
-# figure covers the diarization path as the engine runs it, not speakrs' arenas alone.
-workspace_mb = 4125
+# 2026-12-13, measured by the lease watch (`ot_engine_vram_lease_error_bytes`, the card's free
+# memory fall since speakrs loaded, less other models' leases) on this card with the engine as
+# shipped (benchmark/results/v080/perf-ab/B-r2, 24 AMI and ICSI recordings, 17.1 h, solo then
+# concurrent): the high-water mark was 3154 MiB (4158 leased, error -1052770584 B), and 3058 MiB in
+# probe-B. That figure still held the gender classifier, which loaded after speakrs and leased
+# nothing: measured by the same card with and without it, the engine process is 672 MiB larger at
+# ready with it (5540 against 4868 MiB, nvidia-smi, vramfit runs `withgender` and `nogender`,
+# 2026-12-13). The classifier now leases for itself (`[models.gender.vram]`), so speakrs' share is
+# 3154 - 672 = 2482 MiB, and the lease is that plus 10 % (the margin at which the engine counts an
+# overrun, `ot_engine_vram_overrun_total`): 2730.2, so 2731 MiB in all (33 of weights, the rest
+# below). With the gender row out, the lease watch reads 1899 MiB over three AMI recordings
+# (55 min) on the same build, and the figure grows with audio and concurrency, which is why the
+# lease is the 24-recording peak, not that one. The CUDA context (253 MiB on this card,
+# `context_mib` in the log at start) is in no lease: it is opened before any model and sits in
+# `gpu.headroom_mb`. Replaces 4125 (M-4, 2026-12-08), which was read from live-capacity cells with
+# the batch background running beside live sessions and charged every unleased allocation to
+# speakrs. The first value, 2593 (S1, 2026-12-05, `spike-speakrs-diarize --math tf32`, NVML
+# 100 ms), was the diarization path alone.
+workspace_mb = 2698
 
 [models.speakrs-community1.diar]
 # S1, 2026-12-05, measured by `spike-speakrs-diarize ... --math tf32 --batch-files 1` (two runs:

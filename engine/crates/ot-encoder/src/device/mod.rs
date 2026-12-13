@@ -137,7 +137,7 @@ impl EncoderDevice {
     }
 
     /// [`Self::open`], with the product algorithms persisted under the models volume `models`
-    /// (`<models>/engine/tune/<device>-<cuBLASLt version>-ot-encoder.json`, `ot_whisper::tune`'s
+    /// (`<models>/engine/tune/<device>-sm<capability>-<card>-<cuBLASLt version>-ot-encoder.json`, `ot_whisper::tune`'s
     /// file): one table per card and library version for every encoder, since an algorithm
     /// belongs to a product shape, not to a model. A product the file lacks takes the
     /// heuristic's first algorithm and is recorded, so the next process runs the same bits.
@@ -152,11 +152,7 @@ impl EncoderDevice {
         let plans = match models {
             None => TunedPlans::heuristic(),
             Some(models) => {
-                let key = TuneKey {
-                    device: gpu.context().name().map_err(device_error)?,
-                    cublaslt_version: gpu.cublaslt_version().map_err(device_error)?,
-                    model: TUNE_MODEL.to_owned(),
-                };
+                let key = TuneKey::for_gpu(gpu, TUNE_MODEL.to_owned()).map_err(device_error)?;
                 TunedPlans::persisted(TuneTable::open(models, key), None)
             }
         };

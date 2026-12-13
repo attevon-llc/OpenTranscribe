@@ -55,6 +55,7 @@ impl ModelsConfig {
                 self.speakrs_community1.residency,
                 &self.speakrs_community1.vram,
             ),
+            ("gender", Residency::Pinned, &self.gender.vram),
             (
                 self.whisper_large_v3_turbo.native.model.as_str(),
                 self.whisper_large_v3_turbo.residency,
@@ -345,6 +346,9 @@ pub struct GenderModelConfig {
     pub dir: String,
     /// Longest clip of one speaker window the model sees, seconds (2 to 20).
     pub max_clip_seconds: f64,
+    /// VRAM this model holds on the card (0 where it runs on the CPU). The engine refuses a set
+    /// whose shapes need more than this to load.
+    pub vram: VramLease,
 }
 
 /// The word aligners (`models.align`): wav2vec2 CTC models that re-time Whisper's words when a

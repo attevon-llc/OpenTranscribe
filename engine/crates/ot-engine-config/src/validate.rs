@@ -750,7 +750,8 @@ fn budget(
         .placements()
         .into_iter()
         .filter(|(id, residency, _)| {
-            *residency == Residency::Pinned && (diarization || *id != "speakrs-community1")
+            *residency == Residency::Pinned
+                && (diarization || !matches!(*id, "speakrs-community1" | "gender"))
         })
         .flat_map(|(_, _, vram)| {
             [

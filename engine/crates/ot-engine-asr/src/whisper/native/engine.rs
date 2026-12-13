@@ -5,7 +5,8 @@
 //!   `ot_engine_{h2d,d2h}_bytes_total{kind}` (the adapter `ot-whisper/tests/model_metrics.rs`
 //!   checks against the engine's metrics), the lane's group-steps as
 //!   `ot_engine_whisper_lane_group_steps_total{model,kind}` and the device thread's time around
-//!   its checks as `ot_engine_whisper_check_seconds{model,phase}`.
+//!   its checks as `ot_engine_whisper_check_seconds{model,phase}`, and how its tune file was
+//!   found at load as `ot_engine_tune_file_total{model,outcome}`.
 //! - [`CoveredLeases`]: a lane's parts out of the model's resident lease from the card's
 //!   registry, so Whisper and the diarization models are counted in one budget.
 
@@ -14,13 +15,15 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ot_engine_core::StageName;
 use ot_engine_core::metrics::{
     EngineMetrics, ModelLabel, ModelOp as EngineOp, ModelOpLabels, ModelOpPhaseLabels, ModelPhase,
-    WhisperCheckLabels, WhisperCheckPhase, WhisperStepKind, WhisperStepLabels,
+    TuneFileLabels, TuneOutcome, WhisperCheckLabels, WhisperCheckPhase, WhisperStepKind,
+    WhisperStepLabels,
 };
 use ot_engine_core::transfer::{HostMemory, TransferKind as EngineKind, TransferMeter};
 use ot_whisper::observe::{
     CheckPhase, Direction, Memory, ModelObserver, ModelOp, StepKind, TransferKind,
 };
 use ot_whisper::residency::{LeasePart, Leases, Refused};
+use ot_whisper::tune::Origin;
 
 /// `ot-whisper`'s reports as the engine's metrics of one model.
 #[derive(Debug)]
@@ -104,6 +107,21 @@ impl ModelObserver for EngineObserver {
                 kind,
             })
             .inc_by(steps);
+    }
+
+    fn tune_file(&self, origin: &Origin) {
+        let outcome = match origin {
+            Origin::Missing => TuneOutcome::Missing,
+            Origin::Loaded(_) => TuneOutcome::Loaded,
+            Origin::Stale(_) => TuneOutcome::Stale,
+        };
+        self.metrics
+            .tune_file
+            .get_or_create(&TuneFileLabels {
+                model: self.model,
+                outcome,
+            })
+            .inc();
     }
 
     fn check_phase(&self, phase: CheckPhase, seconds: f64) {

@@ -49,6 +49,10 @@ max_queue_delay_us = 0
 weights_mb = 0
 workspace_mb = 0
 
+[models.gender.vram]
+weights_mb = 0
+workspace_mb = 0
+
 [models.whisper-large-v3-turbo.native]
 # No card: Whisper runs on the native CPU backend, as the Text encoders and speakrs do. Left at the
 # built-in "cuda", a CPU build's sizer leased the export for a CUDA lane and the 0 MB budget then

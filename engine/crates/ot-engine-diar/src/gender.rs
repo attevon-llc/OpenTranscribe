@@ -218,6 +218,8 @@ pub fn vote(clips: &[Probabilities]) -> Option<Gender> {
 pub struct SpeakerGender {
     classifier: Arc<dyn GenderClassifier>,
     policy: GenderPolicy,
+    /// The card memory the classifier holds, released when the last clone is dropped.
+    leases: Arc<Vec<ot_engine_gpu::Lease>>,
 }
 
 impl std::fmt::Debug for SpeakerGender {
@@ -232,7 +234,18 @@ impl SpeakerGender {
     /// `classifier` under `policy`.
     #[must_use]
     pub fn new(classifier: Arc<dyn GenderClassifier>, policy: GenderPolicy) -> Self {
-        Self { classifier, policy }
+        Self {
+            classifier,
+            policy,
+            leases: Arc::new(Vec::new()),
+        }
+    }
+
+    /// This model holding `leases` of the card's ledger for as long as any clone of it lives.
+    #[must_use]
+    pub fn holding(mut self, leases: Vec<ot_engine_gpu::Lease>) -> Self {
+        self.leases = Arc::new(leases);
+        self
     }
 
     /// The policy in force.

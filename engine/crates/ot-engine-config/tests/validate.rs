@@ -29,6 +29,9 @@ reserved_external_mb = 20
 [models.speakrs-community1.vram]
 weights_mb = 100
 workspace_mb = 200
+[models.gender.vram]
+weights_mb = 0
+workspace_mb = 0
 [live.diar]
 workspace_mb = 0
 ";
@@ -548,15 +551,14 @@ fn the_gate_card_profile_reserves_no_external_memory() {
     assert_eq!(c.gpu.reserved_external_mb.value(), Some(&0));
 }
 
-/// speakrs' lease covers what the diarization path takes on the card as the engine runs it: its
-/// own arenas (2214 MiB peak for a 66-minute file) plus the gender classifier beside it (456 MiB
-/// at peak), which leases nothing of its own (GPUM, 2026-12-06), and the allocations no lease
-/// names. The engine's own lease watch measured 3,536,135,420 B taken (3373 MiB) against the
-/// 3049 MiB lease when the full engine ran its role probe on the gate card (gate run,
-/// 2026-12-08), then up to 4,359,447,712 B (4158 MiB) against that 3373 MiB lease in M-4's
-/// live-capacity cells with a batch background; the lease is the peak, rounded up to the MiB.
+/// speakrs' lease is what the diarization models take on the card, measured, plus the margin at
+/// which the engine counts an overrun (10 %). The engine's own lease watch read a 3154 MiB
+/// high-water mark over 24 AMI and ICSI recordings (17.1 h; benchmark/results/v080/perf-ab/B-r2)
+/// that still held the gender classifier, 672 MiB (the engine process at ready with and without
+/// it, 2026-12-13), which now leases for itself: 3154 - 672 = 2482 MiB for speakrs alone. The
+/// CUDA context is in no lease.
 #[test]
-fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
+fn the_gate_card_speakrs_lease_is_its_measured_peak_plus_the_overrun_margin() {
     let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../config/profiles/rtx3080ti-12g.toml");
     let c = check_file(&profile).unwrap().config;
@@ -565,14 +567,16 @@ fn the_gate_card_speakrs_lease_covers_speakrs_and_the_gender_classifier() {
         *vram.weights_mb.value().unwrap(),
         *vram.workspace_mb.value().unwrap(),
     );
-    assert_eq!((weights, workspace), (33, 4125));
+    assert_eq!((weights, workspace), (33, 2698));
+    // Measured peak 2482 MiB (B-r2's 3154 less the gender classifier's 672), plus 10 %.
+    let lease = weights + workspace;
     assert!(
-        (weights + workspace) * 1024 * 1024 >= 4_359_447_712,
-        "what the lease watch measured taken"
+        lease * 10 >= 2482 * 11,
+        "the lease is below the measured peak plus the overrun margin: {lease}"
     );
     assert!(
-        weights + workspace >= 2214 + 456,
-        "the measured peak of speakrs and gender"
+        lease <= 2482 * 12 / 10,
+        "the lease is more than 20 % over what the lease watch measured: {lease}"
     );
 }
 
@@ -607,7 +611,7 @@ fn the_gate_card_budget_counts_the_live_diarizer_copy_and_still_fits() {
         without + copy,
         "the copy is in the committed sum"
     );
-    assert_eq!((budget, committed, lazy), (11_908, 6_501, 3_167));
+    assert_eq!((budget, committed, lazy), (11_908, 5_814, 3_167));
     assert!(
         committed + lazy <= budget,
         "{committed} + {lazy} > {budget}"

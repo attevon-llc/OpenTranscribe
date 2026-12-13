@@ -7,12 +7,14 @@
 //! ([`crate::cuda::tune::TunedPlans`], the encoders), a [`crate::cuda::invariant::ProductKey`]
 //! for one that must not ([`crate::cuda::invariant::InvariantPlans`], Whisper). cuBLASLt documents `cublasLtMatmulAlgo_t` as
 //! plain data valid **for the library version that produced it**, so a tune file is keyed on the
-//! device, the cuBLASLt version and the model, and a file whose key differs is never reused:
+//! card, the engine build, the cuBLASLt version and the model, and a file whose key differs is
+//! never reused:
 //!
-//! `<models volume>/engine/tune/<device>-<cuBLASLt version>-<model digest>.json`
+//! `<models volume>/engine/tune/<device>-sm<capability>-<card>-<cuBLASLt version>-<model digest>.json`
 //!
 //! The key is in the name **and** in the file, and both must match: a file copied or renamed
-//! from another card or library version is ignored and replaced.
+//! from another card, build or library version is ignored and replaced. The file is written once
+//! per key, to a temporary file renamed over the name, so a reader never sees half a file.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -28,19 +30,79 @@ use serde::{Deserialize, Serialize};
 pub const SCHEMA: &str = "ot-whisper-tune/v2";
 
 /// What a tune file is valid for.
+///
+/// Every field is in the file, and a file whose key differs in any of them is never applied: a
+/// cuBLASLt algorithm is plain data valid for the library version, the engine build and the
+/// card that produced it. NVIDIA's cuBLAS documentation (section 2.1.4, "Results
+/// Reproducibility") promises the same bits at every run only "on GPUs with the same
+/// architecture and the same number of SMs", and not across toolkit versions; the card's UUID
+/// and compute capability, the library version and the build are therefore all in the key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TuneKey {
     /// The device name, as the driver reports it (`cuDeviceGetName`).
     pub device: String,
+    /// The card: its driver UUID as 32 hex digits. A second card of the same model tunes for
+    /// itself, and a replaced card never inherits the old one's file.
+    pub card: String,
+    /// The compute capability, `major.minor`.
+    pub capability: String,
     /// `cublasLtGetVersion` of the library that chose the algorithms.
     pub cublaslt_version: usize,
-    /// The model's weights digest (`ModelWeights::digest`).
+    /// The engine build that wrote the file ([`TuneKey::BUILD`]): the products it runs, and so
+    /// the entries that make sense, change with the build.
+    pub build: String,
+    /// The model's weights digest (`ModelWeights::digest`). The weights' precision is part of
+    /// it, and the operand types are part of every entry's product key.
     pub model: String,
 }
 
 impl TuneKey {
-    /// The file name: the device name made path-safe, the version and the first 16 hex digits
-    /// of the model digest.
+    /// The engine build: the workspace version every engine crate carries.
+    pub const BUILD: &'static str = env!("CARGO_PKG_VERSION");
+
+    /// The key of `model` on `gpu`, for this build.
+    ///
+    /// # Errors
+    ///
+    /// cudakit's error when the driver cannot name the card or the library its version.
+    pub fn for_gpu(gpu: &cudakit::Gpu, model: String) -> Result<Self, cudakit::Error> {
+        let context = gpu.context();
+        let name = context.name().map_err(cudakit::Error::Driver)?;
+        let uuid = context.uuid().map_err(cudakit::Error::Driver)?;
+        let capability = gpu.compute_capability();
+        Ok(Self::new(
+            name,
+            uuid.bytes
+                .iter()
+                .map(|b| format!("{:02x}", *b as u8))
+                .collect(),
+            format!("{}.{}", capability.major, capability.minor),
+            gpu.cublaslt_version()?,
+            model,
+        ))
+    }
+
+    /// A key for this build.
+    #[must_use]
+    pub fn new(
+        device: String,
+        card: String,
+        capability: String,
+        cublaslt_version: usize,
+        model: String,
+    ) -> Self {
+        Self {
+            device,
+            card,
+            capability,
+            cublaslt_version,
+            build: Self::BUILD.to_owned(),
+            model,
+        }
+    }
+
+    /// The file name: the device name made path-safe, the capability, the first 8 hex digits of
+    /// the card, the version and the first 16 hex digits of the model digest.
     #[must_use]
     pub fn file_name(&self) -> String {
         let device: String = self
@@ -54,8 +116,17 @@ impl TuneKey {
                 }
             })
             .collect();
+        let capability: String = self
+            .capability
+            .chars()
+            .filter(char::is_ascii_digit)
+            .collect();
+        let card: String = self.card.chars().take(8).collect();
         let model: String = self.model.chars().take(16).collect();
-        format!("{device}-{}-{model}.json", self.cublaslt_version)
+        format!(
+            "{device}-sm{capability}-{card}-{}-{model}.json",
+            self.cublaslt_version
+        )
     }
 
     /// The file under a models volume: `<models>/engine/tune/<file name>`.
@@ -227,7 +298,9 @@ impl TuneTable {
             path: self.path.clone(),
             reason: e.to_string(),
         })?;
-        let tmp = self.path.with_extension("json.tmp");
+        let tmp = self
+            .path
+            .with_extension(format!("json.tmp{}", std::process::id()));
         let mut out = std::fs::File::create(&tmp).map_err(io(&tmp))?;
         out.write_all(text.as_bytes()).map_err(io(&tmp))?;
         out.sync_all().map_err(io(&tmp))?;

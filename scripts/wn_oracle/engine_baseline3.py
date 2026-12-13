@@ -35,14 +35,22 @@ import argparse
 import difflib
 import json
 import os
+import random
 import re
 import subprocess
 import sys
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+#: Wait before a refused job is offered again when the engine named no delay (the app's
+#: ``DEFAULT_RETRY_AFTER_S``, backend/app/engine_client/errors.py).
+DEFAULT_RETRY_AFTER_S = 5.0
+#: How long a refused job keeps being offered before the run gives up on it.
+BUSY_GIVE_UP_S = 4 * 3600.0
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -76,8 +84,9 @@ def _app() -> None:
     scratch = REPO / '.claude' / 'tmp' / 'engine-baseline3-appenv'
     for key in ('DATA_DIR', 'MODELS_DIR', 'TEMP_DIR'):
         os.environ.setdefault(key, str(scratch / key.lower()))
-    sys.path.insert(0, str(REPO / 'backend'))
-    sys.path.insert(0, str(REPO / 'scripts'))
+    for path in (REPO / 'backend', REPO / 'scripts'):
+        if str(path) not in sys.path:
+            sys.path.insert(0, str(path))
 
 
 class VramPeak(threading.Thread):
@@ -141,6 +150,35 @@ def _request(
     return build_job_request(inputs, secret='baseline3', engine_features=features)
 
 
+def admitted[T](
+    attempt: Callable[[], T],
+    busy: type[Exception] | tuple[type[Exception], ...],
+    *,
+    give_up_s: float = BUSY_GIVE_UP_S,
+    sleep: Callable[[float], None] = time.sleep,
+    now: Callable[[], float] = time.monotonic,
+    jitter: Callable[[float], float] = lambda wait: random.uniform(0.0, 0.2 * wait),
+) -> T:
+    """Call ``attempt`` until the engine admits it.
+
+    The engine refuses a job it has no queue room for with ``RESOURCE_EXHAUSTED`` (the app's
+    ``EngineBusyError``, which carries the engine's own ``retry_after_s``): it is not a failure,
+    the job is offered again after that delay. A run that submits every recording at once
+    therefore holds only as many as the engine's queue takes and refills as jobs finish. After
+    ``give_up_s`` the refusal is raised.
+    """
+    deadline = now() + give_up_s
+    while True:
+        try:
+            return attempt()
+        except busy as refused:
+            wait = getattr(refused, 'retry_after_s', None) or DEFAULT_RETRY_AFTER_S
+            wait += jitter(wait)
+            if now() + wait > deadline:
+                raise
+            sleep(wait)
+
+
 def _submit(
     client: Any,
     features: frozenset[str],
@@ -148,21 +186,34 @@ def _submit(
     ask: argparse.Namespace,
     align: tuple[str, ...],
 ) -> tuple[Any, float]:
+    from app.engine_client.errors import EngineBusyError
+
     started = time.perf_counter()
-    result = None
-    request = _request(features, path, ask.family, ask.model, ask.allow_reroute, align)
-    for event in client.submit(request, timeout_s=4 * 3600):
-        if event.HasField('result'):
-            result = event.result
+
+    def attempt() -> Any:
+        result = None
+        request = _request(features, path, ask.family, ask.model, ask.allow_reroute, align)
+        for event in client.submit(request, timeout_s=4 * 3600):
+            if event.HasField('result'):
+                result = event.result
+        return result
+
+    result = admitted(attempt, EngineBusyError)
     if result is None:
         raise SystemExit(f'{path}: the stream ended without a result')
     return result, time.perf_counter() - started
 
 
 def cmd_run(a: argparse.Namespace) -> int:
-    """Run the solo and concurrent jobs against the engine and write the run record."""
+    """Run the solo and concurrent jobs against the engine and write the run record.
+
+    ``run.json`` is written whatever happens to a job: a recording that failed is listed under
+    its mode's ``failed`` and the exit code is 1, but the walls and the peak VRAM of the rest are
+    kept.
+    """
     _app()
     from app.engine_client.client import EngineClient
+    from app.engine_client.errors import EngineError
 
     secret = a.secret_file.read_text().strip()
     client = EngineClient(a.grpc, headers=lambda: {'authorization': f'Bearer {secret}'})
@@ -182,9 +233,20 @@ def cmd_run(a: argparse.Namespace) -> int:
         out = a.out / 'results' / mode
         out.mkdir(parents=True, exist_ok=True)
         walls: dict[str, float] = {}
+        failed: dict[str, str] = {}
 
-        def one(rid: str, path: str, out: Path = out, walls: dict[str, float] = walls) -> None:
-            result, wall = _submit(client, features, path, a, align)
+        def one(
+            rid: str,
+            path: str,
+            out: Path = out,
+            walls: dict[str, float] = walls,
+            failed: dict[str, str] = failed,
+        ) -> None:
+            try:
+                result, wall = _submit(client, features, path, a, align)
+            except (EngineError, SystemExit) as exc:
+                failed[rid] = f'{type(exc).__name__}: {exc}'
+                return
             (out / f'{rid}.pb').write_bytes(result.SerializeToString())
             walls[rid] = wall
 
@@ -198,13 +260,17 @@ def cmd_run(a: argparse.Namespace) -> int:
                 t.start()
             for t in threads:
                 t.join()
-            if len(walls) != len(files):
-                raise SystemExit('a concurrent job failed (see the traceback above)')
-        run['modes'][mode] = {'walls_s': walls, 'total_wall_s': time.perf_counter() - started}
+        for rid in files.keys() - walls.keys() - failed.keys():
+            failed[rid] = 'the job raised something other than an engine error (see above)'
+        run['modes'][mode] = {
+            'walls_s': walls,
+            'total_wall_s': time.perf_counter() - started,
+            'failed': failed,
+        }
     run['peak_vram_mib'] = vram.stop()
     (a.out / 'run.json').write_text(json.dumps(run, indent=1) + '\n')
     print(json.dumps(run, indent=1))
-    return 0
+    return 1 if any(m['failed'] for m in run['modes'].values()) else 0
 
 
 def _load(path: Path) -> Any:
@@ -241,23 +307,48 @@ def _doc(rid: str, result: Any, words: list, turns: list, meta: dict) -> dict:
     }
 
 
-def _same(solo: Any, together: Any) -> dict[str, Any]:
-    """Compare a concurrent result with its solo run.
+def _hyp(result: Any, rid: str) -> tuple[list[dict], list[dict]]:
+    """The hypothesis words and turns of a result: what ``hyp`` writes and the scorers read.
 
-    Reports whether the text is identical, and how many words moved and by how much (times are
-    rounded to 10 ms).
+    ``JobResult.segments`` is empty on this engine (the transcript is chunked and assembled in
+    the engine), so a comparison must read the mapped ``assigned_segments``, as the app's save
+    path does.
     """
-    a = [w for s in solo.segments for w in s.words]
-    b = [w for s in together.segments for w in s.words]
-    texts = [s.text for s in solo.segments] == [s.text for s in together.segments]
-    same_words = [w.word for w in a] == [w.word for w in b]
-    moved = [
-        abs(x.start_s - y.start_s) for x, y in zip(a, b, strict=False) if x.start_s != y.start_s
-    ]
+    _app()
+    from export_hypotheses import _turns, _words
+
+    segments = _assigned(result, rid)
+    return _words(segments), _turns(segments)
+
+
+def _same(
+    solo: tuple[list[dict], list[dict]], together: tuple[list[dict], list[dict]]
+) -> dict[str, Any]:
+    """Compare a concurrent hypothesis with its solo one (``_hyp`` of each).
+
+    ``identical`` means every word (text, start, end, speaker) and every speaker turn is equal.
+    Also reports whether the text alone is, and how many matched words moved and by how much
+    (a diff of the word texts, so an inserted word does not shift the rest).
+    """
+    (a, turns_a), (b, turns_b) = solo, together
+    texts_a, texts_b = [w['w'] for w in a], [w['w'] for w in b]
+    moved = []
+    for blk in difflib.SequenceMatcher(
+        None, texts_a, texts_b, autojunk=False
+    ).get_matching_blocks():
+        for k in range(blk.size):
+            x, y = a[blk.a + k], b[blk.b + k]
+            shift = max(
+                abs(float(x['start']) - float(y['start'])), abs(float(x['end']) - float(y['end']))
+            )
+            if shift > 1e-6:
+                moved.append(shift)
     return {
-        'identical': list(solo.segments) == list(together.segments),
-        'text_identical': texts and same_words,
+        'identical': a == b and turns_a == turns_b,
+        'text_identical': texts_a == texts_b,
+        'turns_identical': turns_a == turns_b,
         'words': len(a),
+        'turns': len(turns_a),
         'words_moved': len(moved),
         'max_start_shift_s': max(moved, default=0.0),
     }
@@ -277,11 +368,14 @@ def identity_failures(identity: dict[str, Any]) -> list[str]:
     for rid, same in sorted(recordings.items()):
         if same is None:
             out.append(f'{rid}: no concurrent transcript to compare')
+        elif not same['words']:
+            out.append(f'{rid}: the transcript has no words, so nothing was compared')
         elif not same['identical']:
             out.append(
                 f'{rid}: concurrent differs from solo ({same["words_moved"]} of {same["words"]} '
                 f'words moved, up to {same["max_start_shift_s"]:.3f} s'
-                f'{"" if same["text_identical"] else ", text differs"})'
+                f'{"" if same["text_identical"] else ", text differs"}'
+                f'{"" if same.get("turns_identical", True) else ", turns differ"})'
             )
     return out
 
@@ -299,9 +393,10 @@ def cmd_hyp(a: argparse.Namespace) -> int:
         rid = path.stem
         solo = _load(path)
         together = a.out / 'results' / 'concurrent' / path.name
-        identity[rid] = _same(solo, _load(together)) if together.is_file() else None
         segments = _assigned(solo, rid)
         words = _words(segments)
+        mine = (words, _turns(segments))
+        identity[rid] = _same(mine, _hyp(_load(together), rid)) if together.is_file() else None
         raw_turns = [
             {'start': r.start_s, 'end': r.end_s, 'speaker': r.speaker} for r in solo.diarize_records
         ]

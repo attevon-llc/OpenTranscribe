@@ -21,16 +21,16 @@ from typing import Any
 
 import plan_worlds as pw
 import pytest
-from app_plan import app_explain
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import assert_scope_in_index_cond
-from app_plan import capture
-from app_plan import explain_last
 from app_plan import render
 from app_plan import scanned
+from library_plan import plan_of
+from library_plan import plans_of
+from library_plan import reads_one_of
+from library_plan import sql_ids
 from plan_worlds import LIBRARY_SEED
-from plan_worlds import index_names_read
 from plan_worlds import indexes_led_by
 from sqlalchemy import select
 from sqlalchemy import text
@@ -44,33 +44,9 @@ pytestmark = pytest.mark.unit
 
 PLAN_SEED = LIBRARY_SEED
 
-BIG_TABLES = ("media_file", "transcript_segment", "speaker", "chat_message", "user")
 PAGE = 50
 #: A point read (one file, one collection) may touch this many rows at any node.
 POINT = 10
-
-
-def _plan(db, call) -> dict[str, Any]:
-    plan: dict[str, Any] = explain_last(db, call, analyze=True)
-    assert_no_seq_scan(plan, BIG_TABLES)
-    return plan
-
-
-def _plans(db, call) -> list[dict[str, Any]]:
-    """Every statement ``call`` issued, explained; none scans a big table sequentially."""
-    plans: list[dict[str, Any]] = [app_explain(db, c, analyze=True) for c in capture(db, call)]
-    assert plans, "the call issued no statement"
-    for plan in plans:
-        assert_no_seq_scan(plan, BIG_TABLES)
-    return plans
-
-
-def _reads_one_of(plan: dict[str, Any], names: set[str]) -> None:
-    assert index_names_read(plan) & names, f"none of {sorted(names)} read\n{render(plan)}"
-
-
-def _ids(db, sql: str, **params) -> list[int]:
-    return [int(r[0]) for r in db.execute(text(sql), params)]
 
 
 # --- files ----------------------------------------------------------------------------------
@@ -86,8 +62,8 @@ def test_a_files_owner_and_tenant_are_one_primary_key_probe(seed_session, seed_h
         lambda: pq.file_owner_and_org(db, h["org_file_a"]),
         lambda: pq.file_organization_id(db, h["org_file_a"]),
     ):
-        plan = _plan(db, call)
-        _reads_one_of(plan, by_id)
+        plan = plan_of(db, call)
+        reads_one_of(plan, by_id)
         assert scanned(plan) <= 1, render(plan)
 
 
@@ -96,10 +72,10 @@ def test_the_best_share_on_a_file_starts_from_its_collection_membership(seed_ses
 
     assert pq.best_share_rank_on_file(db, h["shared_file_a"], h["small_member_a"]) > 0
     assert pq.best_share_rank_on_file(db, h["shared_file_a"], h["directory_a"]) == 0
-    plan = _plan(
+    plan = plan_of(
         db, lambda: pq.best_share_rank_on_file(db, h["shared_file_a"], h["small_member_a"])
     )
-    _reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
+    reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")
     assert scanned(plan) < POINT, render(plan)
 
@@ -108,7 +84,7 @@ def test_the_pending_removal_check_reads_no_big_table(seed_session, seed_handle)
     db, h = seed_session, seed_handle
 
     assert pq.owner_pending_removal(db, h["big_a"]) is False
-    _plan(db, lambda: pq.owner_pending_removal(db, h["big_a"]))
+    plan_of(db, lambda: pq.owner_pending_removal(db, h["big_a"]))
 
 
 def test_who_can_reach_a_file_is_read_through_its_membership(seed_session, seed_handle):
@@ -117,8 +93,8 @@ def test_who_can_reach_a_file_is_read_through_its_membership(seed_session, seed_
     reach = pq.users_with_file_access(db, h["shared_file_a"])
     assert sorted(reach) == sorted({h["big_a"], h["small_member_a"]})
     assert pq.users_with_file_access(db, -1) == []
-    plan = _plan(db, lambda: pq.users_with_file_access(db, h["shared_file_a"]))
-    _reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
+    plan = plan_of(db, lambda: pq.users_with_file_access(db, h["shared_file_a"]))
+    reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")
     assert scanned(plan) < POINT, render(plan)
 
@@ -133,7 +109,7 @@ def test_who_can_reach_a_file_is_one_statement_however_many_groups_share_it(
     db, h = seed_session, seed_handle
     file_id, owner, org = h["shared_file_a"], h["big_a"], h["org_a"]
     collection = h["shared_collection_a"]
-    spare = _ids(
+    spare = sql_ids(
         db,
         "SELECT u.id FROM \"user\" u WHERE u.email LIKE 'plan-lib-dir-%' AND NOT EXISTS "
         "(SELECT 1 FROM user_group_member m WHERE m.user_id = u.id) ORDER BY u.id LIMIT 14",
@@ -186,13 +162,13 @@ def test_a_personal_callers_readable_files_are_index_driven(seed_session, seed_h
         return [int(i) for i in db.execute(select(sub)).scalars()]
 
     ids = readable()
-    owned = _ids(
+    owned = sql_ids(
         db, "SELECT id FROM media_file WHERE user_id = :u AND organization_id IS NULL", u=me
     )
     assert set(owned) <= set(ids)
     assert len(ids) > len(owned)  # control: the personal share reaches another owner's files
-    plan = _plan(db, readable)
-    _reads_one_of(plan, indexes_led_by(db, "media_file", "user_id"))
+    plan = plan_of(db, readable)
+    reads_one_of(plan, indexes_led_by(db, "media_file", "user_id"))
 
 
 def test_the_files_in_a_tenant_scope_a_speaker_read_by_its_owner(seed_session, seed_handle):
@@ -208,14 +184,14 @@ def test_the_files_in_a_tenant_scope_a_speaker_read_by_its_owner(seed_session, s
 
     # Control: nine in ten of a light owner's files are their organization's.
     assert len(in_scope()) == pw.SMALL_FILES * 9 // 10 * pw.SPEAKERS_PER_FILE
-    plan = _plan(db, in_scope)
+    plan = plan_of(db, in_scope)
     assert_scope_in_index_cond(plan, "speaker", "user_id")
 
 
 def test_a_files_tenants_and_the_viewers_collections_on_a_page(seed_session, seed_handle):
     db, h = seed_session, seed_handle
     me, org = h["small_member_a"], h["org_a"]
-    page = _ids(
+    page = sql_ids(
         db,
         "SELECT media_file_id FROM collection_member WHERE collection_id = :c "
         "ORDER BY media_file_id LIMIT :n",
@@ -226,11 +202,11 @@ def test_a_files_tenants_and_the_viewers_collections_on_a_page(seed_session, see
     assert {org} == {t for _f, t in pq.file_tenants(db, page)}
     on_files = pq.tenant_collections_on_files(db, page, me, org)
     assert {f for f, _c in on_files} == set(page)
-    plan = _plan(db, lambda: pq.file_tenants(db, page))
-    _reads_one_of(plan, indexes_led_by(db, "media_file", "id"))
+    plan = plan_of(db, lambda: pq.file_tenants(db, page))
+    reads_one_of(plan, indexes_led_by(db, "media_file", "id"))
     assert scanned(plan) < 10 * PAGE, render(plan)
-    plan = _plan(db, lambda: pq.tenant_collections_on_files(db, page, me, org))
-    _reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
+    plan = plan_of(db, lambda: pq.tenant_collections_on_files(db, page, me, org))
+    reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")
     assert scanned(plan) < 10 * PAGE, render(plan)
 
@@ -241,7 +217,7 @@ def test_collections_on_a_page_cost_the_same_statements_for_any_page_size(
     from app.services.collection_visibility import collections_on_files
 
     db, h = seed_session, seed_handle
-    members = _ids(
+    members = sql_ids(
         db,
         "SELECT media_file_id FROM collection_member WHERE collection_id = :c "
         "ORDER BY media_file_id",
@@ -263,9 +239,9 @@ def test_a_collections_first_files_stop_at_the_limit(seed_session, seed_handle):
     db, h = seed_session, seed_handle
 
     assert len(pq.collection_member_file_uuids(db, h["shared_collection_a"], 101)) == 101
-    plan = _plan(db, lambda: pq.collection_member_file_uuids(db, h["shared_collection_a"], 101))
-    _reads_one_of(plan, indexes_led_by(db, "collection_member", "collection_id"))
-    _reads_one_of(plan, indexes_led_by(db, "media_file", "id"))
+    plan = plan_of(db, lambda: pq.collection_member_file_uuids(db, h["shared_collection_a"], 101))
+    reads_one_of(plan, indexes_led_by(db, "collection_member", "collection_id"))
+    reads_one_of(plan, indexes_led_by(db, "media_file", "id"))
     assert scanned(plan) < 10 * 101, render(plan)
 
 
@@ -280,9 +256,9 @@ def test_own_and_shared_profiles_are_read_without_scanning_speakers(seed_session
     shared = pq.shared_profile_ids(db, me, org)
     assert len(owned) == 200
     assert shared and not shared & pq.owned_profile_ids(db, me, org)
-    _plan(db, lambda: pq.owned_profile_ids(db, h["big_a"], org))
-    plan = _plan(db, lambda: pq.shared_profile_ids(db, me, org))
-    _reads_one_of(plan, indexes_led_by(db, "speaker", "media_file_id"))
+    plan_of(db, lambda: pq.owned_profile_ids(db, h["big_a"], org))
+    plan = plan_of(db, lambda: pq.shared_profile_ids(db, me, org))
+    reads_one_of(plan, indexes_led_by(db, "speaker", "media_file_id"))
 
 
 # --- collection ranks -----------------------------------------------------------------------
@@ -295,7 +271,7 @@ def test_the_callers_ranks_start_from_their_memberships(seed_session, seed_handl
     ranks = dict(pq.collection_ranks(db, me))
     assert ranks[h["shared_collection_a"]] >= 1
     assert h["restricted_collection_a"] not in ranks
-    plan = _plan(db, lambda: pq.collection_ranks(db, me))
+    plan = plan_of(db, lambda: pq.collection_ranks(db, me))
     assert_scope_in_index_cond(plan, "organization_membership", "user_id")
 
 
@@ -313,11 +289,11 @@ def test_one_collection_rank_is_a_primary_key_probe(seed_session, seed_handle):
         lambda: pq.collection_rank(db, restricted, h["small_member_a"]),
         lambda: pq.collection_tenant(db, restricted),
     ):
-        plan = _plan(db, call)
-        _reads_one_of(plan, by_id)
+        plan = plan_of(db, call)
+        reads_one_of(plan, by_id)
         assert scanned(plan) < POINT, render(plan)
-    plan = _plan(db, lambda: pq.collection_id_by_uuid(db, uuid))
-    _reads_one_of(plan, indexes_led_by(db, "collection", "uuid"))
+    plan = plan_of(db, lambda: pq.collection_id_by_uuid(db, uuid))
+    reads_one_of(plan, indexes_led_by(db, "collection", "uuid"))
 
 
 def test_who_lost_sight_of_a_restricted_collection_reads_three_bounded_sets(
@@ -330,7 +306,7 @@ def test_who_lost_sight_of_a_restricted_collection_reads_three_bounded_sets(
     targets = pq.collection_share_targets(db, h["shared_collection_a"])
     assert (h["small_member_a"], None) in targets
     group = pq.group_member_user_ids(db, [h["group_a"]])
-    outside = _ids(
+    outside = sql_ids(
         db,
         "SELECT u FROM unnest(CAST(:u AS integer[])) AS u WHERE NOT EXISTS (SELECT 1 FROM "
         "organization_membership m WHERE m.user_id = u AND m.organization_id = :o)",
@@ -339,9 +315,9 @@ def test_who_lost_sight_of_a_restricted_collection_reads_three_bounded_sets(
     )
     assert group
     assert outside == []
-    _plan(db, lambda: pq.org_member_roles(db, h["org_b"]))
-    _plan(db, lambda: pq.collection_share_targets(db, h["shared_collection_a"]))
-    plan = _plan(db, lambda: pq.group_member_user_ids(db, [h["group_a"]]))
+    plan_of(db, lambda: pq.org_member_roles(db, h["org_b"]))
+    plan_of(db, lambda: pq.collection_share_targets(db, h["shared_collection_a"]))
+    plan = plan_of(db, lambda: pq.group_member_user_ids(db, [h["group_a"]]))
     assert_scope_in_index_cond(plan, "user_group_member", "group_id")
 
 
@@ -349,8 +325,8 @@ def test_who_lost_sight_of_a_restricted_collection_reads_three_bounded_sets(
 
 
 def _a_point_read_through_the_files_membership(db, call, led_by_file: set[str]) -> None:
-    plan = _plan(db, call)
-    _reads_one_of(plan, led_by_file)
+    plan = plan_of(db, call)
+    reads_one_of(plan, led_by_file)
     assert_no_seq_scan(plan, "collection_member")
     assert scanned(plan) < POINT, render(plan)
 
@@ -393,7 +369,7 @@ def test_the_org_route_statement_spans_only_the_callers_organizations(seed_sessi
     personal = select(pq.org_collection_file_ids_stmt(member, None).exists())
     assert db.execute(personal).scalar() is False  # personal scope has no organization route
     assert probe() is True
-    _plan(db, probe)
+    plan_of(db, probe)
 
 
 def test_the_org_collections_a_member_reads_through(seed_session, seed_handle):
@@ -404,7 +380,7 @@ def test_the_org_collections_a_member_reads_through(seed_session, seed_handle):
     assert h["shared_collection_a"] in readable
     assert h["restricted_collection_a"] not in readable
     assert pq.org_readable_collection_ids(db, member, h["org_b"]) == []
-    plan = _plan(db, lambda: pq.org_readable_collection_ids(db, member, h["org_a"]))
+    plan = plan_of(db, lambda: pq.org_readable_collection_ids(db, member, h["org_a"]))
     assert_scope_in_index_cond(plan, "organization_membership", "user_id")
 
 
@@ -423,8 +399,8 @@ def test_naming_visible_collections_reads_them_by_key(seed_session, seed_handle)
     assert pq.collection_ids_in_tenant(db, ids, UNSCOPED) == set(ids)
     named = pq.collections_by_ids_and_uuids(db, ids, [uuid])
     assert [c.id for c in named] == [h["shared_collection_a"]]
-    _plan(db, lambda: pq.collection_ids_in_tenant(db, ids, h["org_a"]))
-    _plan(db, lambda: pq.collections_by_ids_and_uuids(db, ids, [uuid]))
+    plan_of(db, lambda: pq.collection_ids_in_tenant(db, ids, h["org_a"]))
+    plan_of(db, lambda: pq.collections_by_ids_and_uuids(db, ids, [uuid]))
 
 
 def test_the_collections_a_member_may_file_into(seed_session, seed_handle):
@@ -434,7 +410,7 @@ def test_the_collections_a_member_may_file_into(seed_session, seed_handle):
     usable = {c.id for c in pq.usable_collections(db, member, h["org_a"], 2, None)}
     assert h["shared_collection_a"] in usable
     assert h["restricted_collection_a"] not in usable
-    plan = _plan(db, lambda: pq.usable_collections(db, member, h["org_a"], 2, None))
+    plan = plan_of(db, lambda: pq.usable_collections(db, member, h["org_a"], 2, None))
     assert_scope_in_index_cond(plan, "organization_membership", "user_id")
 
 
@@ -446,7 +422,7 @@ def test_every_statement_of_a_file_permission_check_stays_off_big_tables(seed_se
     member, file_id = h["small_member_a"], h["org_file_a"]
 
     assert PermissionService.get_file_permission(db, file_id, member) == "viewer"
-    plans = _plans(db, lambda: PermissionService.get_file_permission(db, file_id, member))
+    plans = plans_of(db, lambda: PermissionService.get_file_permission(db, file_id, member))
     for plan in plans:
         assert scanned(plan) < POINT, render(plan)
     assert_index_used(plans[0])

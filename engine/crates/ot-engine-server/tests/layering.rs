@@ -83,9 +83,13 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // The VAD scan, the ASR traits and backends, post-processing.
         // The Silero scan encodes its windows on the engine's one CPU pool (ot-cpu, a leaf crate
         // with no engine or GPU dependency), so it runs inside the [cpu] budget.
+        // The GPU scan (`[vad] device = "cuda"`) launches ot-nn's fused LSTM-with-head kernel and
+        // checks it against ot-nn's host references: a model crate running on the shared encoder
+        // kernels, as ot-engine-diar does on ot-encoder. The kernels are embedded only with the
+        // `kernels` feature, and ot-nn names no engine crate, so no cycle or engine edge appears.
         (
             "ot-engine-vad",
-            Some(&["ot-engine-core", "ot-engine-audio", "ot-cpu"][..]),
+            Some(&["ot-engine-core", "ot-engine-audio", "ot-cpu", "ot-nn"][..]),
         ),
         (
             "ot-engine-asr",

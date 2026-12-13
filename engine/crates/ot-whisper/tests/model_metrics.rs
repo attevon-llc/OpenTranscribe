@@ -114,7 +114,7 @@ fn a_whisper_lane_reports_its_encodes_and_decode_rounds_as_engine_model_metrics(
         d_model: dims.d_model,
         capture_heads: 0,
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     };
     let rules = LaneRules::of(&search.rules);

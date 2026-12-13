@@ -127,18 +127,16 @@ pub enum LaneLeaseError<E: fmt::Display> {
     Failed(E),
 }
 
-/// `shape` with `groups` groups (at least one), and the replay rows such a lane needs.
+/// `shape` with `groups` groups (at least one); a lane that captures its decode keeps one
+/// capture row per group ([`LaneShape::capture_rows`]).
 #[must_use]
 pub fn with_groups(shape: &LaneShape, groups: usize) -> LaneShape {
     let mut sized = *shape;
     sized.groups = groups.max(1);
-    if shape.replay_rows > 0 {
-        sized.replay_rows = sized.replay_rows_needed();
-    }
     sized
 }
 
-/// The shape a refused lane retries with: half the groups (at least one), and the replay rows
+/// The shape a refused lane retries with: half the groups (at least one), and the capture rows
 /// such a lane needs.
 #[must_use]
 pub fn shrink(shape: &LaneShape) -> LaneShape {

@@ -66,12 +66,12 @@ fn shape(loaded: &Loaded, (groups, width): (usize, usize), capture: bool) -> Lan
         d_model: dims.d_model,
         capture_heads: 0,
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     };
     if capture {
         shape.capture_heads = loaded.weights.manifest().alignment_heads.len();
-        shape.replay_rows = shape.replay_rows_needed();
+        shape.decode_capture = true;
     }
     shape
 }

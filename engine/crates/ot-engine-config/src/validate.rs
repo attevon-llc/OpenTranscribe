@@ -804,16 +804,16 @@ fn live_diar_copy(c: &EngineConfig, diarization: bool) -> Option<u64> {
 }
 
 /// The turbo slot's decode lane at its default 8 groups leases `workspace_mb`; a lane of two groups
-/// leases at most 622 MiB of workspace, and fewer groups never lease more (GPUM, 2026-12-06,
-/// `[gpu] vram_budget_mb` steps: a lane at 4 groups takes at most 2567 MiB in all, at 2 groups at
-/// most 2167 MiB, 1545 of it the weights; row comments in `rtx3080ti-12g.toml`). This crate cannot
+/// leases 559 MiB of workspace, and fewer groups never lease more (`ot_whisper::residency::
+/// resident_bytes` of the lane with its decode-capture rows: 2104 MiB in all at 2 groups, 2852 at
+/// 8, less the 1545 MiB weights row; row comments in `rtx3080ti-12g.toml`). This crate cannot
 /// compute `ot_whisper::residency::resident_bytes` (it depends on no engine crate); the caller of
 /// `load_with` does, through a `WhisperSizer`, and then the smallest lane is exact. Without a
 /// sizer (a build without the native Whisper, or no export on the host) the smallest lane, which
 /// `ot_whisper::residency::fit_lane` falls back to, is bounded by that two-group figure.
-const TURBO_SMALL_LANE_WORKSPACE_MB: u64 = 622;
-/// The workspace row the two-group bound was measured against: the default 8 groups.
-const TURBO_DEFAULT_LANE_WORKSPACE_MB: u64 = 1622;
+const TURBO_SMALL_LANE_WORKSPACE_MB: u64 = 559;
+/// The workspace row the two-group lease scales against: the default 8 groups.
+const TURBO_DEFAULT_LANE_WORKSPACE_MB: u64 = 1307;
 const TURBO_DEFAULT_GROUPS: u32 = 8;
 
 /// The least the lazy Whisper can lease and still load: the registry leases the largest lane that

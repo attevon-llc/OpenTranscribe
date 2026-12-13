@@ -339,7 +339,8 @@ fn group_cross(s: StepShape, slots: &[i32], rows: &Rows) -> (Vec<f32>, Vec<f32>)
     let mut align = vec![-1.0; s.lane_rows * s.positions * 2 * pitch];
     let mut capture = Capture {
         aslot: &aslot,
-        replay_rows: s.lane_rows,
+        rows: s.lane_rows,
+        stride: 1,
         heads: 2,
         pitch,
         align: &mut align,
@@ -376,11 +377,11 @@ fn w_queries_of_one_group_equal_w_single_query_calls() {
 }
 
 #[test]
-fn capture_writes_the_alignment_heads_of_flagged_replay_rows_only() {
+fn capture_writes_the_alignment_heads_of_flagged_capture_rows_only() {
     let s = shape(3, 1);
     let mut rows = Rows::active(&s, &[4, 2, 6]);
     rows.flags[0] |= flag::CAPTURE;
-    rows.flags[2] |= flag::CAPTURE; // past the two replay rows
+    rows.flags[2] |= flag::CAPTURE; // past the two capture rows
     let q = values(s.rows * s.d, 10, 2.0);
     let (xkv, layout) = cross_slots(&s, 3, 11);
     let xslot = [0, 1, 2];
@@ -395,7 +396,8 @@ fn capture_writes_the_alignment_heads_of_flagged_replay_rows_only() {
     let mut align = vec![-1.0; 2 * s.positions * pitch];
     let mut capture = Capture {
         aslot: &aslot,
-        replay_rows: 2,
+        rows: 2,
+        stride: 1,
         heads: 1,
         pitch,
         align: &mut align,
@@ -418,6 +420,62 @@ fn capture_writes_the_alignment_heads_of_flagged_replay_rows_only() {
     assert!(probs.iter().all(|p| *p == round_f16(*p) && *p >= 0.0));
     let written = align.iter().filter(|v| **v != -1.0).count();
     assert_eq!(written, 1500, "only row 0's line is written");
+}
+
+/// A lane's decode capture: stride `W` puts each group's first row in capture row `g`, one row
+/// per group, and the other rows of a group write nothing even when flagged.
+#[test]
+fn a_stride_of_the_width_captures_each_group_s_first_row_into_its_own_row() {
+    let s = shape(3, 2);
+    let mut rows = Rows::active(&s, &[4, 2, 6, 1, 3, 5]);
+    rows.flags.iter_mut().for_each(|f| *f |= flag::CAPTURE);
+    let q = values(s.rows * s.d, 14, 2.0);
+    let (xkv, layout) = cross_slots(&s, 3, 15);
+    let xslot = [0, 1, 2];
+    let cross = Cross {
+        xkv: &xkv,
+        layout,
+        xslot: &xslot,
+    };
+    let aslot = [-1, -1, -1, 0];
+    let pitch = 1504;
+    let run = |rows_held: usize, stride: usize| {
+        let mut align = vec![-1.0; rows_held * s.positions * pitch];
+        let mut capture = Capture {
+            aslot: &aslot,
+            rows: rows_held,
+            stride,
+            heads: 1,
+            pitch,
+            align: &mut align,
+        };
+        let mut out = vec![0.0; s.rows * s.d];
+        cross_attn(
+            &rows.call(s, Rounding::Fp16, 1),
+            &q,
+            &cross,
+            Some(&mut capture),
+            &mut out,
+        );
+        align
+    };
+    let compact = run(s.lane_rows / s.width, s.width);
+    let every = run(s.lane_rows, 1);
+    for g in 0..3 {
+        let p = rows.pos[g * s.width] as usize;
+        let at = |row: usize| (row * s.positions + p) * pitch;
+        assert_eq!(
+            compact[at(g)..at(g) + 1500],
+            every[at(g * s.width)..at(g * s.width) + 1500],
+            "group {g}"
+        );
+    }
+    let written = compact.iter().filter(|v| **v != -1.0).count();
+    assert_eq!(
+        written,
+        3 * 1500,
+        "one line per group, none for the second rows"
+    );
 }
 
 #[test]

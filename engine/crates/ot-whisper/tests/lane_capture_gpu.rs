@@ -2,6 +2,8 @@
 //! alignment heads of a decoding row flagged `CAPTURE`), on the synthetic Whisper of O-synth-T.
 //!
 //! - The decode is bit-identical with and without the capture: the flag only adds stores.
+//! - A lane of width 5 (a group's first row captures into the group's own capture row, the
+//!   step's capture stride `W`) gives the width-1 lane's decode and capture bit for bit.
 //! - The capture holds every fed position, each line a probability distribution over the frames.
 //! - Each line's most attended frame is the FP32 host reference's on the same tokens but for a
 //!   few near-ties: the device's cross K/V carries FP16 noise (`tests/cuda_lane_gpu.rs`), and the
@@ -53,21 +55,19 @@ fn search(loaded: &Loaded) -> TestResult<WindowSearch> {
     })
 }
 
-fn shape(loaded: &Loaded) -> LaneShape {
+fn shape(loaded: &Loaded, width: usize) -> LaneShape {
     let dims = loaded.model.dims();
-    let mut shape = LaneShape {
+    LaneShape {
         groups: 3,
-        width: 1,
+        width,
         positions: dims.max_target_positions,
         layers: dims.decoder_layers,
         d_model: dims.d_model,
         capture_heads: loaded.weights.manifest().alignment_heads.len(),
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: true,
         patience: 1.0,
-    };
-    shape.replay_rows = shape.replay_rows_needed();
-    shape
+    }
 }
 
 type Outcome = (WindowResult, Option<HeadAttention>);
@@ -76,12 +76,12 @@ fn run(
     model: &DeviceModel<'_>,
     loaded: &Loaded,
     inputs: &[Input],
-    capture: bool,
+    (capture, width): (bool, usize),
 ) -> TestResult<Vec<Outcome>> {
     let search = search(loaded)?;
     let rules = LaneRules::of(&search.rules);
     let heads = loaded.weights.manifest().alignment_heads.clone();
-    let device = CudaLane::new(model, shape(loaded), &rules, StepLaunch::Graphs)?
+    let device = CudaLane::new(model, shape(loaded, width), &rules, StepLaunch::Graphs)?
         .with_alignment(&heads, loaded.weights.manifest().word_timing.post())?;
     let config = LaneConfig {
         steps_per_check: 8,
@@ -152,8 +152,28 @@ fn a_captured_decode_on_the_device_matches_the_reference_attention() -> TestResu
         .map(|s| Ok((Arc::from(features(s.input)?), s.prompt.clone())))
         .collect::<TestResult<_>>()?;
     let model = DeviceModel::new(&runtime, &loaded.weights)?;
-    let captured = run(&model, loaded, &inputs, true)?;
-    let plain = run(&model, loaded, &inputs, false)?;
+    let captured = run(&model, loaded, &inputs, (true, 1))?;
+    let plain = run(&model, loaded, &inputs, (false, 1))?;
+    let wide = run(&model, loaded, &inputs, (true, 5))?;
+    for (i, ((result, capture), (want, want_capture))) in wide.iter().zip(&captured).enumerate() {
+        assert_eq!(
+            result, want,
+            "input {i}: the width-5 lane changed the decode"
+        );
+        let (got, want) = (capture.as_ref(), want_capture.as_ref());
+        assert_eq!(
+            got.map(|c| (c.positions, c.heads, c.frames)),
+            want.map(|c| (c.positions, c.heads, c.frames)),
+            "input {i}"
+        );
+        let bits = |c: Option<&HeadAttention>| {
+            c.map(|c| c.values.iter().map(|v| v.to_bits()).collect::<Vec<_>>())
+        };
+        assert!(
+            bits(got) == bits(want),
+            "input {i}: the width-5 lane captured other values"
+        );
+    }
     let search = search(loaded)?;
     let (mut lines, mut differing) = (0usize, 0usize);
     for (i, ((result, capture), (want, _))) in captured.iter().zip(&plain).enumerate() {

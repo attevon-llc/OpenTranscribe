@@ -119,17 +119,22 @@ max_queue_delay_us = 0
 # default `native.lane.groups = 8` (docs/benchmark-results/v080/gpum/README.md, "#511: what low
 # VRAM already delivers"): beside the pinned 4033 MiB (speakrs 2593, the PCM arena 512, headroom
 # 928) a budget of 7000 refuses the lazy load and 7200 runs, so the lane takes more than 2967 and
-# at most 3167 MiB. The two rows sum to that upper bound. This one is the FP16 weights, the size of
+# at most 3167 MiB. The two rows sum to the lane's derived lease (below). This one is the FP16 weights, the size of
 # the CTranslate2 file the earlier row measured (S7: 1545 MiB), which the native weights match.
 # It replaces the CTranslate2-era pair (1545 + 2830 MiB), which the native backend never leased.
 weights_mb = 1545
-# GPUM, 2026-12-06, measured by the same budget steps: 3167 MiB for the lane at 8 groups minus the
-# weights. The native lease is `ot_whisper::residency::resident_bytes` of the lane shape, so 4
-# groups take at most 2567 MiB in all and 2 groups at most 2167 MiB: a smaller lane takes its own
-# pair. Lazy, so not in the pinned sum; `config check` adds it and refuses a budget that cannot
-# hold even the smallest lane (the registry loads the largest lane that fits, down to one group;
-# the check takes the two-group bound above, 622 MiB of workspace, for that smallest lease).
-workspace_mb = 1622
+# GPUM, 2026-12-06, measured by the same budget steps: the lane at 8 groups took more than 2967 and
+# at most 3167 MiB in all. Since 2026-12-13 the row is that lane's derived lease:
+# `ot_whisper::residency::resident_bytes` of 8 groups of width 5 aligning on turbo's 6 heads with
+# one decode-capture row per group for live AlignAtt, the detection lane, a device log-mel batch
+# and the PCM arena is 2852 MiB, less the weights row: 1307. The lane GPUM measured held 36
+# capture rows ((G - 1) x W + 1, 28 never read); the same sum with them is 3068 MiB, inside GPUM's
+# bound. The same sum gives 2353 MiB at 4 groups and 2104 at 2: a smaller lane takes its own pair.
+# Lazy, so not in the pinned sum; `config check` adds it and refuses a budget that cannot hold even
+# the smallest lane (the registry loads the largest lane that fits, down to one group; the check
+# takes the two-group lease, 559 MiB of workspace, for that smallest lease).
+# engine/crates/ot-engine-server/tests/whisper_lease.rs checks the sum.
+workspace_mb = 1307
 
 [models.whisper-large-v3-turbo.batching]
 # S14, 2026-12-05, measured by `python -m app.scripts.whisper_batch_diag --audio

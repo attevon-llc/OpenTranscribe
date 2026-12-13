@@ -67,7 +67,7 @@ max_queue_delay_us = 0
 
 [models.whisper-large-v3-turbo]
 # PROVISIONAL, derived: pinned because this is a 24 GB class card whose budget holds every pinned
-# lease (Whisper turbo 1545 + 1622 MiB, its full lane), headroom, the arena and the live diarizer's copy. Awaits a measurement of
+# lease (Whisper turbo 1545 + 1307 MiB, its full lane), headroom, the arena and the live diarizer's copy. Awaits a measurement of
 # what pinning buys on this card.
 residency = "pinned"
 
@@ -75,7 +75,7 @@ residency = "pinned"
 # PROVISIONAL, derived: copied from the 3080 Ti (the FP16 weights).
 weights_mb = 1545
 # PROVISIONAL, derived: copied from the 3080 Ti (the lane at 8 groups; its shape, not the card, sizes it).
-workspace_mb = 1622
+workspace_mb = 1307
 
 [models.whisper-large-v3-turbo.batching]
 # PROVISIONAL, derived: copied from the 3080 Ti's knee (12 windows).

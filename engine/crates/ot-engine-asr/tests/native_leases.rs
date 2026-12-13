@@ -24,7 +24,7 @@ fn shape(groups: usize) -> LaneShape {
         d_model: 1280,
         capture_heads: 0,
         frames: 1500,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     }
 }

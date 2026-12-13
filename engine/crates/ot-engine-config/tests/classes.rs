@@ -178,14 +178,14 @@ fn an_unknown_class_is_refused_and_the_known_ones_are_listed() {
 
 /// The 4 GB budget class: a 4096 MiB card is a 3716 MiB budget. Over the 12 GB profile it holds a
 /// light Whisper, and large-v3-turbo only as a lane smaller than the default 8 groups (the
-/// registry loads the largest lane that fits: 928 headroom + 2167 smallest lease of 3716), which
+/// registry loads the largest lane that fits: 928 headroom + 2104 smallest lease of 3716), which
 /// `config check` admits; a model whose smallest lease does not fit is refused with the message
 /// about the lazy Whisper that can never load.
 #[test]
 fn a_four_gb_budget_admits_a_light_whisper_and_a_small_turbo_lane() {
     let turbo = loaded("rtx3080ti-12g", &["vram-4g"], None).unwrap();
     assert_eq!(turbo.budget.budget_mb, Some(3_716));
-    assert_eq!(turbo.budget.lazy_asr_mb, Some(3_167), "the full lane");
+    assert_eq!(turbo.budget.lazy_asr_mb, Some(2_852), "the full lane");
     let err = loaded(
         "rtx3080ti-12g",
         &["vram-4g"],
@@ -196,8 +196,9 @@ fn a_four_gb_budget_admits_a_light_whisper_and_a_small_turbo_lane() {
     assert!(err.contains("models.whisper-large-v3-turbo.vram"), "{err}");
     assert!(err.contains("gpu.vram_budget_mb is 3716"), "{err}");
     // Over the 12 GB profile's 928 MiB of headroom a 3716 MiB budget has 2788 MiB for the lazy
-    // Whisper: the derived leases of the first five fit; whisper-small.en (19 alignment heads
-    // widen its replay rows) and distil-large-v3 (1.4 GiB of weights) do not.
+    // Whisper: the derived lease of every light class fits, the largest distil-large-v3's
+    // 1443 + 1155 = 2598 and whisper-small.en's 462 + 1833 = 2295 (its 19 alignment heads widen
+    // the one decode-capture row per group).
     let fits = |light: &str| loaded("rtx3080ti-12g", &["vram-4g", light], None);
     for light in [
         "light-tiny",
@@ -205,6 +206,8 @@ fn a_four_gb_budget_admits_a_light_whisper_and_a_small_turbo_lane() {
         "light-base",
         "light-base-en",
         "light-small",
+        "light-small-en",
+        "light-distil-large-v3",
     ] {
         let l = fits(light).unwrap_or_else(|e| panic!("{light} on 4 GB: {e}"));
         let (budget, committed, lazy) = (
@@ -216,13 +219,6 @@ fn a_four_gb_budget_admits_a_light_whisper_and_a_small_turbo_lane() {
         assert!(
             committed + lazy <= budget,
             "{light}: {committed} + {lazy} of {budget}"
-        );
-    }
-    for light in ["light-small-en", "light-distil-large-v3"] {
-        let err = fits(light).unwrap_err();
-        assert!(
-            err.contains("speech recognition could never load"),
-            "{light}: {err}"
         );
     }
 }

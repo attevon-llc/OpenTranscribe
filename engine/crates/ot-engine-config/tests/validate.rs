@@ -254,17 +254,18 @@ fn lazy_whisper(budget_mb: u64, extra: &str) -> String {
 /// The registry loads the lazy Whisper with the largest lane that fits and a lane of one group is
 /// its smallest, so a budget refuses speech recognition only when that smallest lease cannot fit.
 /// The rows are for the default 8 groups; the turbo slot's one-group lease is taken as its
-/// two-group bound, 622 of the 1622 MB workspace row (GPUM, 2026-12-06): 1000 + 767 = 1767 MB here,
-/// beside the 370 MB committed.
+/// two-group lease, 559 of the 1307 MB workspace row (`resident_bytes` of the lane, row comments in
+/// `rtx3080ti-12g.toml`): 1000 + ceil(2000 x 559 / 1307) = 1000 + 856 = 1856 MB here, beside the
+/// 370 MB committed.
 #[test]
 fn a_budget_that_can_never_load_the_lazy_whisper_is_reported() {
-    let err = check_file(operator(&lazy_whisper(2_136, "")).path())
+    let err = check_file(operator(&lazy_whisper(2_225, "")).path())
         .unwrap_err()
         .to_string();
     assert!(err.contains("models.whisper-large-v3-turbo.vram"), "{err}");
     assert!(err.contains("never"), "{err}");
-    assert!(err.contains("2137"), "{err}");
-    let loaded = check_file(operator(&lazy_whisper(2_137, "")).path()).unwrap();
+    assert!(err.contains("2226"), "{err}");
+    let loaded = check_file(operator(&lazy_whisper(2_226, "")).path()).unwrap();
     assert_eq!(loaded.budget.committed_mb, Some(370));
     assert_eq!(loaded.budget.lazy_asr_mb, Some(3_000), "the full lane");
 }
@@ -611,15 +612,16 @@ fn the_gate_card_budget_counts_the_live_diarizer_copy_and_still_fits() {
         without + copy,
         "the copy is in the committed sum"
     );
-    assert_eq!((budget, committed, lazy), (11_908, 5_814, 3_167));
+    assert_eq!((budget, committed, lazy), (11_908, 5_814, 2_852));
     assert!(
         committed + lazy <= budget,
         "{committed} + {lazy} > {budget}"
     );
 }
 
-/// The Whisper rows are the native lane's measured footprint (GPUM, 8 lane groups: more than 2967
-/// and at most 3167 MiB), not the CTranslate2-era 1545 + 2830.
+/// The Whisper rows are the native lane's derived lease at 8 lane groups, 2852 MiB (GPUM measured
+/// that lane while it held 36 decode-capture rows at more than 2967 and at most 3167 MiB; the same
+/// sum with them is 3068), not the CTranslate2-era 1545 + 2830.
 #[test]
 fn the_gate_card_profile_carries_the_native_whisper_footprint() {
     let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -627,7 +629,7 @@ fn the_gate_card_profile_carries_the_native_whisper_footprint() {
     let c = check_file(&profile).unwrap().config;
     let vram = &c.models.whisper_large_v3_turbo.vram;
     let total = vram.weights_mb.value().unwrap() + vram.workspace_mb.value().unwrap();
-    assert_eq!(total, 3167);
+    assert_eq!(total, 2852);
     assert_eq!(c.models.whisper_large_v3_turbo.native.lane.groups, 8);
 }
 

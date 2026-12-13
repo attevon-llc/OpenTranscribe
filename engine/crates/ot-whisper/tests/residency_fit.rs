@@ -126,9 +126,13 @@ fn the_measured_refusals_are_the_slot_lane_of_eight_groups() -> Result<(), Devic
     // (GS-W6, 13.5 MB per encoder, counted on every card), in the decode and detection lanes;
     // and the one-pass alignment's buffers (plan W1, `cuda::pass`: a pass cache of 448 rows per
     // decoder layer, its capture and row state; the lane-wide `tprob` gone), 89.2 MB for
-    // large-v3's 6 alignment heads and 106.7 MB for large-v2's 23.
-    assert_eq!(resident(&large_v3(), 8, ALIGNATT)?, 9_420_723_640);
-    assert_eq!(resident(&large_v2(), 8, ALIGNATT)?, 10_052_121_108);
+    // large-v3's 6 alignment heads and 106.7 MB for large-v2's 23. Less the decode capture's
+    // unread rows: one capture row per group (8), not every lane row up to the last group's
+    // first (7 x 5 + 1 = 36), so 28 rows of 448 positions x 1,504 pitch x 2 B per head fewer:
+    // 377,323,520 B at large-v3's 10 heads (9,420,723,640 before), 867,844,096 B at large-v2's
+    // 23 (10,052,121,108 before).
+    assert_eq!(resident(&large_v3(), 8, ALIGNATT)?, 9_043_400_120);
+    assert_eq!(resident(&large_v2(), 8, ALIGNATT)?, 9_184_277_012);
     Ok(())
 }
 
@@ -155,10 +159,11 @@ fn a_lane_of_one_group_is_the_least_and_less_room_refuses() -> Result<(), Device
     Ok(())
 }
 
-/// The capture rows of a lane of eight groups of five, FP16: 36 rows (each group's first) of 448
-/// positions, `heads` heads and 1,504 pitch; a lane without them allocates no capture buffer.
+/// The capture rows of a lane of eight groups of five, FP16: 8 rows (one per group, its first
+/// row's decode) of 448 positions, `heads` heads and 1,504 pitch; a lane without them allocates
+/// no capture buffer.
 fn capture_rows_bytes(heads: usize) -> u64 {
-    (36 * 448 * heads * 1504 * 2) as u64
+    (8 * 448 * heads * 1504 * 2) as u64
 }
 
 #[test]

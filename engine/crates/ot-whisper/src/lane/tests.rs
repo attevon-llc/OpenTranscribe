@@ -83,7 +83,7 @@ fn shape(groups: usize, width: usize) -> LaneShape {
         d_model: 1,
         capture_heads: 0,
         frames: 0,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     }
 }

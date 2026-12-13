@@ -249,14 +249,17 @@ pub struct Cross<'a> {
 }
 
 /// Where `wdec_cross_pv` writes the alignment heads' probabilities of rows with `CAPTURE`:
-/// row `r < replay_rows` at position `p`, capture head `aslot[layer · heads + head] = k >= 0`,
-/// to line `(r · positions + p) · heads + k` of `align`, lines of `pitch` values.
+/// row `r` that `stride` divides, with `a = r / stride < rows`, at position `p`, capture head
+/// `aslot[layer · heads + head] = k >= 0`, to line `(a · positions + p) · heads + k` of `align`,
+/// lines of `pitch` values.
 #[derive(Debug)]
 pub struct Capture<'a> {
     /// Capture head of each `(layer, head)`, or -1.
     pub aslot: &'a [i32],
-    /// Replay rows with a capture buffer.
-    pub replay_rows: usize,
+    /// Capture rows the buffer holds.
+    pub rows: usize,
+    /// Lane rows per capture row: row `r` captures to row `r / stride` when `stride` divides it.
+    pub stride: usize,
     /// Capture heads per position.
     pub heads: usize,
     /// Values per line (frames, padded).
@@ -321,18 +324,26 @@ pub fn cross_attn(
 }
 
 impl Capture<'_> {
-    /// Writes `probs` of `(layer, head)` `index` for row `row` at position `p`, if it is a
-    /// replay row and the head is captured.
+    /// Writes `probs` of `(layer, head)` `index` for row `row` at position `p`, if the row has
+    /// a capture row and the head is captured.
     fn write(&mut self, (row, p): (usize, usize), index: usize, positions: usize, probs: &[f32]) {
         let Some(k) = self
             .aslot
             .get(index)
             .and_then(|k| usize::try_from(*k).ok())
-            .filter(|k| row < self.replay_rows && *k < self.heads)
+            .filter(|k| *k < self.heads)
         else {
             return;
         };
-        let at = ((row * positions + p) * self.heads + k) * self.pitch;
+        let Some(line) = row
+            .checked_rem(self.stride)
+            .filter(|rem| *rem == 0)
+            .map(|_| row / self.stride)
+            .filter(|a| *a < self.rows)
+        else {
+            return;
+        };
+        let at = ((line * positions + p) * self.heads + k) * self.pitch;
         if let Some(dst) = self.align.get_mut(at..at + probs.len()) {
             dst.copy_from_slice(probs);
         }

@@ -6,6 +6,7 @@
 #![cfg(feature = "whisper-cpu")]
 #![expect(
     clippy::unwrap_used,
+    clippy::indexing_slicing,
     reason = "test helpers; a failed unwrap is a failed test"
 )]
 
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ot_engine_config::{
-    LoadInputs, MapEnv, WhisperLease, WhisperLeaseSource, check_file_with, load_with,
+    LoadInputs, MapEnv, WhisperLease, WhisperLeaseSource, check_file_with, load_with, profile_text,
 };
 use ot_engine_server::asr::whisper_sizer;
 use ot_whisper::lane::LaneShape;
@@ -143,11 +144,9 @@ fn operator_file(scratch: &Path, model: &Model, dir: &Path) -> PathBuf {
 }
 
 /// The lease the card's registry takes for `model` at the slot's lane (`native.lane`, 8 x 5):
-/// computed here from the dimensions, MiB rounded up, as the loader sizes it. The lane keeps
-/// decode-capture rows because the 3080 Ti profile serves live Whisper by AlignAtt, which reads
-/// the decoder's attention as it decodes (`EngineConfig::decode_capture`; 36 rows of 448
-/// positions x the capture heads, the 278 MiB turbo's lease holds above batch alignment alone,
-/// whose passes keep their own buffers). `the_profile_serves_live_whisper_by_align_att` pins it.
+/// computed here from the dimensions, MiB rounded up, as the loader sizes it. The defaults ship
+/// live Whisper with AlignAtt (`EngineConfig::decode_capture`), so the lane keeps one
+/// decode-capture row per group.
 fn expected(model: &Model, device_input: bool) -> WhisperLease {
     let d = &model.dims;
     let decode = LaneShape::of_model(d, 8, 5)
@@ -187,6 +186,11 @@ fn config_check_and_start_lease_what_the_exports_dimensions_need() {
         let want = expected(&model, true);
 
         let checked = check_file_with(&file, whisper_sizer()).unwrap();
+        assert!(
+            checked.config.decode_capture(),
+            "{}: live AlignAtt",
+            model.id
+        );
         assert_eq!(
             checked.whisper_lease,
             WhisperLeaseSource::Dimensions(want),
@@ -227,14 +231,33 @@ fn config_check_and_start_lease_what_the_exports_dimensions_need() {
 }
 
 /// Large-v3 and turbo share an encoder and differ in the decoder: the lease follows the
-/// dimensions, and neither is the 3080 Ti profile's rows (1545 + 1622 MiB, measured for turbo).
+/// dimensions, and large-v3's is not the profile's turbo rows.
 #[test]
 fn the_lease_follows_the_model_not_the_profile() {
     let (small, big) = (expected(&turbo(), true), expected(&large_v3(), true));
     assert!(big.largest_mb > small.largest_mb, "{big:?} {small:?}");
     assert!(big.weights_mb > small.weights_mb);
     assert!(big.smallest_mb < big.largest_mb);
-    assert_ne!(small.largest_mb, 1545 + 1622, "{small:?}");
+    assert_ne!(big.largest_mb, 1545 + 1307, "{big:?}");
+}
+
+/// The GPU profiles' turbo rows, the lease an unsized slot (no export yet) falls back to, sum to
+/// the lease the sizer derives for turbo at the slot's lane with the arena on: weights row plus
+/// workspace row is `resident_bytes` of 8 groups of 5 with a decode-capture row per group.
+#[test]
+fn the_profiles_turbo_rows_sum_to_the_derived_lease() {
+    let want = expected(&turbo(), true);
+    for name in ["rtx3080ti-12g", "a6000-48g", "a10g-24g", "t4-16g"] {
+        let text = profile_text(name).unwrap();
+        let profile: toml::Table = text.parse().unwrap();
+        let vram = &profile["models"]["whisper-large-v3-turbo"]["vram"];
+        let row = |k: &str| u64::try_from(vram[k].as_integer().unwrap()).unwrap();
+        assert_eq!(
+            row("weights_mb") + row("workspace_mb"),
+            want.largest_mb,
+            "{name}"
+        );
+    }
 }
 
 #[test]

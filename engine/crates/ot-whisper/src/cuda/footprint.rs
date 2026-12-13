@@ -158,7 +158,7 @@ mod tests {
 
     fn shape(groups: usize, width: usize) -> LaneShape {
         let d = turbo();
-        let mut s = LaneShape {
+        LaneShape {
             groups,
             width,
             positions: d.max_target_positions,
@@ -166,11 +166,9 @@ mod tests {
             d_model: d.d_model,
             capture_heads: 6,
             frames: d.max_source_positions,
-            replay_rows: 0,
+            decode_capture: true,
             patience: 1.0,
-        };
-        s.replay_rows = s.replay_rows_needed();
-        s
+        }
     }
 
     fn model_lane(groups: usize, width: usize) -> LaneShape {
@@ -183,9 +181,10 @@ mod tests {
         let plain = LaneFootprint::of(&d, &model_lane(8, 5).aligning(6), false)?;
         let capturing =
             LaneFootprint::of(&d, &model_lane(8, 5).aligning(6).capturing_decode(), false)?;
-        // 36 capture rows (each group's first) of 448 positions x 6 heads x 1,504 pitch, FP16:
-        // only AlignAtt reads them. A lane without them allocates no capture buffer.
-        let rows = 36 * 448 * 6 * 1504 * 2;
+        // 8 capture rows (one per group, its first row's decode) of 448 positions x 6 heads x
+        // 1,504 pitch, FP16: only AlignAtt reads them. A lane without them allocates no capture
+        // buffer.
+        let rows = 8 * 448 * 6 * 1504 * 2;
         assert_eq!(capturing.replay - plain.replay, rows);
         assert_eq!(capturing.lane, plain.lane);
         assert!(plain.replay > 0, "the alignment passes keep their buffers");
@@ -198,8 +197,9 @@ mod tests {
 
     #[test]
     fn turbo_at_eight_groups_of_five_matches_the_plan_s_cost_model() -> Result<(), DeviceError> {
-        // At G = 8, W = 5 the K/V slots and KV rows take about 0.25 + 0.37 GB
-        // and the capture about 8 MB per replay row (36 rows: each group's first). The encoder's scratch reuses four buffers
+        // At G = 8, W = 5 the K/V slots and KV rows take about 0.25 + 0.37 GB, and the alignment
+        // part about 0.086 GB: the decode capture, 8.1 MB per capture row (8 rows: one per
+        // group, 64.7 MB), and the passes' buffers. The encoder's scratch reuses four buffers
         // (`encoder::tests`: about a quarter gigabyte for eight windows), below the plan's
         // 0.46 GB estimate of separate buffers.
         let f = LaneFootprint::of(&turbo(), &shape(8, 5), false)?;
@@ -211,7 +211,7 @@ mod tests {
             gb(f.encoder)
         );
         assert!(
-            (0.25..0.35).contains(&gb(f.replay)),
+            (0.08..0.09).contains(&gb(f.replay)),
             "replay {}",
             gb(f.replay)
         );

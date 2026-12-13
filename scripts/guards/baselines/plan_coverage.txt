@@ -9,7 +9,6 @@ backend/app/services/asr_config_queries.py	10	uncovered at guard landing 2026-12
 backend/app/services/chat/conversation_queries.py	19	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/chat/message_source_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/clustering/queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/collection_queries.py	29	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/comment_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/content_hold_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/custom_vocabulary_queries.py	7	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

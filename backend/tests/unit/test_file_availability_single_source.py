@@ -59,10 +59,11 @@ ALLOWED: dict[str, str] = {
     "startup/maintenance.py::_backfill_quarantine_tags": _REVOCATION,
     "services/media_revocation_cache.py::any_quarantined": _REVOCATION,
     "api/endpoints/admin_quarantine.py::list_quarantined_files": _REVIEW,
-    "services/admin_file_queries.py::list_quarantined_files": _REVIEW,
+    # The review queues' shared filter: the platform list and the organization list both select
+    # through it (moved out of list_quarantined_files / list_taken_down_files in DB-B5).
+    "services/admin_file_queries.py::takedown_review_pred": _REVIEW,
     "api/endpoints/admin_quarantine.py::release_media_file": _REVIEW,
     "api/endpoints/org_admin_takedown.py::list_org_quarantined_files": _REVIEW,
-    "services/org_takedown_queries.py::list_taken_down_files": _REVIEW,
     "api/endpoints/org_admin_takedown.py::release_org_file": _REVIEW,
     "schemas/admin.py::from_action": (
         "The quarantine/release response of both takedown routes: it REPORTS the flag of the "
@@ -90,6 +91,10 @@ ALLOWED: dict[str, str] = {
         "LOADS is_quarantined (load_only, not a filter) so apply_processing_status, the takedown "
         "action, can report it on a promoted file without a lazy load per row; which rows are "
         "recovered is decided by status, not availability."
+    ),
+    "services/trash_queries.py": (
+        "The trash list's keyset ORDER (newest deletion first): it sorts and seeks the rows "
+        "trash_access.trash_query already selected, and filters nothing by availability."
     ),
     "api/endpoints/files/trash.py::_row": (
         "REPORTS deleted_at on a trash list row the trash lookup already selected."

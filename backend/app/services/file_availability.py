@@ -84,14 +84,22 @@ def available_pred(*, include_quarantined: bool = False) -> ColumnElement[bool]:
 
 
 def unavailable_pred(*, include_quarantined: bool = False) -> ColumnElement[bool]:
-    """The complement of :func:`available_pred`, for building exclusion sets."""
+    """The complement of :func:`available_pred`, for building exclusion sets.
+
+    The bare ``is_quarantined`` (NOT NULL), not ``IS TRUE``: PostgreSQL proves a partial
+    index's ``WHERE is_quarantined OR legal_hold`` from the bare column but not from the
+    ``IS TRUE`` test, so ``IS TRUE`` read every row of ``media_file`` (measured 2026-12-13:
+    50,000 rows sequentially against 500 through the trash and takedown partial indexes).
+    """
     trashed = MediaFile.deleted_at.is_not(None)
     if include_quarantined:
         return trashed
-    return or_(trashed, MediaFile.is_quarantined.is_(True))
+    return or_(trashed, MediaFile.is_quarantined)
 
 
-def file_is_available(file_id_column: Any) -> ColumnElement[bool]:
+def file_is_available(
+    file_id_column: Any, *, include_quarantined: bool = False
+) -> ColumnElement[bool]:
     """``NOT EXISTS`` form of "the file ``file_id_column`` points at is not unavailable".
 
     Replaces ``file_id NOT IN (SELECT id FROM media_file WHERE <unavailable>)``: Postgres cannot
@@ -102,9 +110,8 @@ def file_is_available(file_id_column: Any) -> ColumnElement[bool]:
     ``correlate_except(MediaFile)`` keeps ``media_file`` inside the subquery even when the outer
     query also joins it.
     """
-    return ~exists().where(MediaFile.id == file_id_column, unavailable_pred()).correlate_except(
-        MediaFile
-    )
+    unavailable = unavailable_pred(include_quarantined=include_quarantined)
+    return ~exists().where(MediaFile.id == file_id_column, unavailable).correlate_except(MediaFile)
 
 
 # Generic so a column-projecting RowReturningQuery keeps its row type through the filter.

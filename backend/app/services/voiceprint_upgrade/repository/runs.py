@@ -71,7 +71,7 @@ def open_run(db: Session) -> RunRow | None:
 
     Index: ``uq_voiceprint_upgrade_run_open`` (the table holds a handful of rows in its life).
     """
-    stmt = select(*_RUN_COLUMNS).where(_RUN.state.in_(OPEN_STATES)).limit(1)
+    stmt = select(*_RUN_COLUMNS).where(_RUN.state.in_(OPEN_STATES)).order_by(_RUN.id).limit(1)
     row = db.execute(stmt).mappings().first()
     return _run_row(row) if row else None
 

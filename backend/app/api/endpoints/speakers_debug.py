@@ -21,8 +21,8 @@ from app.services.permission_service import file_ids_in_scope
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import hide_machine_identities
 from app.services.request_context import RequestContext
-from app.services.speaker_list_queries import speakers_linked_to_profile
-from app.services.speaker_list_queries import speakers_named
+from app.services.speaker_list_queries import speakers_linked_to_profiles
+from app.services.speaker_list_queries import speakers_named_among
 from app.services.speaker_list_queries import speakers_with_display_name
 from app.services.speaker_list_queries import user_media_file_summaries
 from app.services.speaker_list_queries import user_profiles
@@ -31,7 +31,12 @@ from app.utils.speaker_identity_source import VOICEPRINT
 
 logger = logging.getLogger(__name__)
 
-logger = logging.getLogger(__name__)
+#: Rows of each kind a diagnostic report carries. A user with more is told so (``truncated``);
+#: a diagnostic that read a whole library to print it took the request, and the database, with it.
+DEBUG_ROWS_LIMIT = 500
+#: Speakers one name lookup examines, and occurrences it lists per matching speaker.
+DEBUG_NAME_MATCHES_LIMIT = 100
+DEBUG_OCCURRENCES_LIMIT = 100
 
 router = APIRouter()
 
@@ -169,11 +174,13 @@ def debug_cross_media_data(
             "profiles": [],
             "opensearch_speakers": [],
             "opensearch_profiles": [],
+            "limit": DEBUG_ROWS_LIMIT,
         }
 
-        # Get all media files for this user (project only needed fields)
-        media_rows = user_media_file_summaries(db, current_user.id)
-        for mf in media_rows:
+        # Get the user's first media files for this user (project only needed fields)
+        media_rows = user_media_file_summaries(db, current_user.id, limit=DEBUG_ROWS_LIMIT + 1)
+        truncated = {"media_files": len(media_rows) > DEBUG_ROWS_LIMIT}
+        for mf in media_rows[:DEBUG_ROWS_LIMIT]:
             debug_info["media_files"].append(
                 {
                     "id": mf.id,
@@ -186,7 +193,11 @@ def debug_cross_media_data(
         # Get all speakers for this user (project only needed fields)
         # Entities (not bare columns) so the privacy view can withhold what a voiceprint
         # made: a name or link of a file whose voiceprints are off is not reported (#1280).
-        speaker_rows = user_speakers_for_diagnostics(db, current_user.id)
+        speaker_rows = user_speakers_for_diagnostics(
+            db, current_user.id, limit=DEBUG_ROWS_LIMIT + 1
+        )
+        truncated["speakers"] = len(speaker_rows) > DEBUG_ROWS_LIMIT
+        speaker_rows = speaker_rows[:DEBUG_ROWS_LIMIT]
         # id -> identity_source, read now: the commit below expires the loaded rows.
         withheld = {
             int(s.id): s.identity_source
@@ -207,8 +218,9 @@ def debug_cross_media_data(
             )
 
         # Get all speaker profiles
-        profiles = user_profiles(db, current_user.id)
-        for profile in profiles:
+        profiles = user_profiles(db, current_user.id, limit=DEBUG_ROWS_LIMIT + 1)
+        truncated["profiles"] = len(profiles) > DEBUG_ROWS_LIMIT
+        for profile in profiles[:DEBUG_ROWS_LIMIT]:
             debug_info["profiles"].append(
                 {
                     "id": profile.id,
@@ -235,7 +247,9 @@ def debug_cross_media_data(
                     document["display_name"] = None
         debug_info.update(index_documents)
 
-        # Add summary analysis
+        debug_info["truncated"] = truncated
+
+        # Add summary analysis (counts of the rows returned, which ``truncated`` qualifies)
         debug_info["analysis"] = {
             "total_media_files": len(debug_info["media_files"]),
             "total_speakers": len(debug_info["speakers"]),
@@ -254,6 +268,23 @@ def debug_cross_media_data(
     except Exception as e:
         logger.exception(f"Error in debug endpoint: {e}")
         raise ErrorHandler.internal_error() from e
+
+
+def _group_by(
+    speakers: list[Speaker], privacy: PrivacyView, attribute: str
+) -> dict[Any, list[Speaker]]:
+    """Speakers grouped by ``attribute``, after the privacy view withheld what a voiceprint made.
+
+    The view nulls a hidden row's ``display_name`` and ``profile_id``, so grouping afterwards
+    drops it from every group, as the per-speaker filter did.
+    """
+    hide_machine_identities(privacy, speakers)
+    groups: dict[Any, list[Speaker]] = {}
+    for speaker in speakers:
+        key = getattr(speaker, attribute)
+        if key is not None:
+            groups.setdefault(key, []).append(speaker)
+    return groups
 
 
 @router.get("/debug/cross-media-by-name", response_model=dict[str, Any])
@@ -278,14 +309,51 @@ def debug_cross_media_by_name(
         # Matching is on the name and link the caller may see (issue #1280): each row is
         # judged by its own file's switch, and a voiceprint-made name is not a match.
         privacy = PrivacyView(db)
-        matching_speakers = speakers_with_display_name(
-            db, speaker_name, owner_user_id=owner_user_id, tenant_pred=in_scope
+        found = speakers_with_display_name(
+            db,
+            speaker_name,
+            owner_user_id=owner_user_id,
+            tenant_pred=in_scope,
+            limit=DEBUG_NAME_MATCHES_LIMIT + 1,
         )
-        hide_machine_identities(privacy, matching_speakers)
-        matching_speakers = [s for s in matching_speakers if s.display_name == speaker_name]
+        truncated = len(found) > DEBUG_NAME_MATCHES_LIMIT
+        found = found[:DEBUG_NAME_MATCHES_LIMIT]
+        hide_machine_identities(privacy, found)
+        matching_speakers = [s for s in found if s.display_name == speaker_name]
+
+        # One statement per kind of lookup, however many speakers matched: the speakers of every
+        # matching profile, and of every unlinked match's name, are read together and grouped.
+        profile_ids = {int(s.profile_id) for s in matching_speakers if s.profile_id}
+        names = {str(s.display_name) for s in matching_speakers if not s.profile_id}
+        by_profile = _group_by(
+            speakers_linked_to_profiles(
+                db,
+                profile_ids,
+                per_profile=DEBUG_OCCURRENCES_LIMIT + 1,
+                owner_user_id=owner_user_id,
+                tenant_pred=in_scope,
+                include_quarantined=None,
+            ),
+            privacy,
+            "profile_id",
+        )
+        by_name = _group_by(
+            speakers_named_among(
+                db,
+                names,
+                per_name=DEBUG_OCCURRENCES_LIMIT + 2,
+                owner_user_id=owner_user_id,
+                tenant_pred=in_scope,
+                include_quarantined=None,
+            ),
+            privacy,
+            "display_name",
+        )
 
         results: dict[str, Any] = {
             "speakers_found": len(matching_speakers),
+            "limit": DEBUG_NAME_MATCHES_LIMIT,
+            "truncated": truncated,
             "cross_media_results": [],
         }
 
@@ -303,22 +371,16 @@ def debug_cross_media_by_name(
             # Replicate the cross-media logic
             if speaker.profile_id:
                 # Speaker has a profile - find all instances of this profile
-                profile_speakers = speakers_linked_to_profile(
-                    db,
-                    speaker.profile_id,
-                    owner_user_id=owner_user_id,
-                    tenant_pred=in_scope,
-                    include_quarantined=None,
-                )
-                hide_machine_identities(privacy, profile_speakers)
-                profile_speakers = [
-                    p for p in profile_speakers if p.profile_id == speaker.profile_id
-                ]
-
+                profile_speakers = by_profile.get(int(speaker.profile_id), [])
                 cross_media_result["method_used"] = "profile_based"
-                cross_media_result["profile_speakers_found"] = len(profile_speakers)
+                cross_media_result["profile_speakers_found"] = min(
+                    len(profile_speakers), DEBUG_OCCURRENCES_LIMIT
+                )
+                cross_media_result["occurrences_truncated"] = (
+                    len(profile_speakers) > DEBUG_OCCURRENCES_LIMIT
+                )
 
-                for profile_speaker in profile_speakers:
+                for profile_speaker in profile_speakers[:DEBUG_OCCURRENCES_LIMIT]:
                     media_file = profile_speaker.media_file
                     if media_file:
                         occurrence = {
@@ -331,21 +393,16 @@ def debug_cross_media_by_name(
 
             else:
                 # Speaker has no profile - search by display_name
-                similar_speakers = speakers_named(
-                    db,
-                    speaker.display_name,
-                    excluding_speaker_id=speaker.id,
-                    owner_user_id=owner_user_id,
-                    tenant_pred=in_scope,
-                    include_quarantined=None,
-                )
-                hide_machine_identities(privacy, similar_speakers)
                 similar_speakers = [
-                    p for p in similar_speakers if p.display_name == speaker.display_name
+                    p for p in by_name.get(str(speaker.display_name), []) if p.id != speaker.id
                 ]
-
                 cross_media_result["method_used"] = "display_name_based"
-                cross_media_result["similar_speakers_found"] = len(similar_speakers)
+                cross_media_result["similar_speakers_found"] = min(
+                    len(similar_speakers), DEBUG_OCCURRENCES_LIMIT
+                )
+                cross_media_result["occurrences_truncated"] = (
+                    len(similar_speakers) > DEBUG_OCCURRENCES_LIMIT
+                )
 
                 # Add self first
                 if speaker.media_file:
@@ -360,7 +417,7 @@ def debug_cross_media_by_name(
                     )
 
                 # Add similar speakers
-                for similar_speaker in similar_speakers:
+                for similar_speaker in similar_speakers[:DEBUG_OCCURRENCES_LIMIT]:
                     similar_media_file = similar_speaker.media_file
                     if similar_media_file:
                         occurrence = {

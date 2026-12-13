@@ -31,6 +31,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from sqlalchemy import exists
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -140,17 +141,18 @@ def read_config(db: Session) -> GateConfig:
 
 
 def _user_accepted(db: Session, user_id: int, doc: registry.LegalDocument) -> bool:
-    row = db.execute(
-        select(LegalAcceptance.id)
-        .where(
-            LegalAcceptance.user_id == user_id,
-            LegalAcceptance.document_key == doc.key,
-            LegalAcceptance.sha256 == doc.sha256,
-            *_user_scope_clause(),
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    LegalAcceptance.user_id == user_id,
+                    LegalAcceptance.document_key == doc.key,
+                    LegalAcceptance.sha256 == doc.sha256,
+                    *_user_scope_clause(),
+                )
+            )
         )
-        .limit(1)
-    ).first()
-    return row is not None
+    )
 
 
 def _user_scope_clause() -> list:
@@ -166,17 +168,18 @@ def _org_accepted(db: Session, organization_id: int, doc: registry.LegalDocument
     if scope_col is None or org_col is None:
         # This schema cannot record an organization acceptance, so none can satisfy the gate.
         return False
-    row = db.execute(
-        select(LegalAcceptance.id)
-        .where(
-            scope_col == "organization",
-            org_col == organization_id,
-            LegalAcceptance.document_key == doc.key,
-            LegalAcceptance.sha256 == doc.sha256,
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    scope_col == "organization",
+                    org_col == organization_id,
+                    LegalAcceptance.document_key == doc.key,
+                    LegalAcceptance.sha256 == doc.sha256,
+                )
+            )
         )
-        .limit(1)
-    ).first()
-    return row is not None
+    )
 
 
 def _evaluate(

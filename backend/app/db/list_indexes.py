@@ -124,3 +124,17 @@ ORG_TAKEDOWN_REVIEW = IndexSpec(
 )
 
 TAKEDOWN_REVIEW_INDEXES = (TAKEDOWN_REVIEW, ORG_TAKEDOWN_REVIEW)
+
+#: ``GET /legal/acknowledgments`` instance-wide: newest acceptance first. Read backward, so the
+#: ascending index serves ``accepted_at DESC, id DESC`` (PostgreSQL 17, "Indexes and ORDER BY").
+LEGAL_ACCEPTANCE_RECENT = IndexSpec(
+    "ix_legal_acceptance_accepted_at_id", "legal_acceptance", ("accepted_at", "id")
+)
+#: ... and ``?organization=current`` for an organization administrator.
+LEGAL_ACCEPTANCE_ORG_RECENT = IndexSpec(
+    "ix_legal_acceptance_org_accepted_at_id",
+    "legal_acceptance",
+    ("organization_id", "accepted_at", "id"),
+)
+
+LEGAL_ACCEPTANCE_INDEXES = (LEGAL_ACCEPTANCE_RECENT, LEGAL_ACCEPTANCE_ORG_RECENT)

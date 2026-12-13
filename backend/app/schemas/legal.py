@@ -67,3 +67,11 @@ class LegalAcknowledgmentAdminRecord(LegalAcknowledgmentRecord):
     erased: bool = False
     #: When the retention sweep deletes a pseudonymised row; ``None`` while the account exists.
     retain_until: datetime | None = None
+
+
+class LegalAcknowledgmentPage(BaseModel):
+    """One keyset page of acceptances, newest first; pass ``next_cursor`` back as ``cursor``."""
+
+    items: list[LegalAcknowledgmentAdminRecord]
+    limit: int
+    next_cursor: str | None = None

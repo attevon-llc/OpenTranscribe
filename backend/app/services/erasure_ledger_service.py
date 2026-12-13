@@ -693,7 +693,7 @@ def open_entries(db: Session, *, limit: int) -> list[ErasureLedgerEntry]:
             ErasureLedgerEntry.status.notin_(("complete", "cancelled")),
             ~_is_open_grace(),
         )
-        .order_by(ErasureLedgerEntry.requested_at.asc())
+        .order_by(ErasureLedgerEntry.requested_at.asc(), ErasureLedgerEntry.id.asc())
         .limit(limit)
         .all()
     )
@@ -706,7 +706,7 @@ def due_grace_entries(
     return (
         db.query(ErasureLedgerEntry)
         .filter(_is_open_grace(), ErasureLedgerEntry.scheduled_for <= (now or datetime.now(UTC)))
-        .order_by(ErasureLedgerEntry.scheduled_for.asc())
+        .order_by(ErasureLedgerEntry.scheduled_for.asc(), ErasureLedgerEntry.id.asc())
         .limit(limit)
         .all()
     )
@@ -717,7 +717,7 @@ def completed_entries(db: Session, *, limit: int) -> list[ErasureLedgerEntry]:
     return (
         db.query(ErasureLedgerEntry)
         .filter(ErasureLedgerEntry.status == "complete")
-        .order_by(ErasureLedgerEntry.completed_at.desc().nullslast())
+        .order_by(ErasureLedgerEntry.completed_at.desc().nullslast(), ErasureLedgerEntry.id.desc())
         .limit(limit)
         .all()
     )

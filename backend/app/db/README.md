@@ -234,6 +234,23 @@ it; renaming a file to `*_queries.py` without moving its SQL does not count as a
 moving sites run `python3 scripts/guards/check_sql_layer.py --tighten` and commit the baseline.
 Never add a line to hide a new site. Handlers in `app/api` are held to the same rule.
 
+## Query bounds (ratchet: `scripts/guards/check_query_bounds.py`)
+
+Counted per file and rule in `scripts/guards/baselines/query_bounds.txt`, anywhere under `app/`
+(`app/scripts` excluded; `query_in_loop` is not read in `app/tasks`, `app/db`, `app/startup`):
+
+- `unordered_page`: `.limit(`, `.offset(` or `.fetch(` on a statement whose ORDER BY has no unique key
+  (`id`, `uuid`, a `Keyset.order_by()` splat) last. Without it PostgreSQL may return tied rows in a
+  different order per run, so a page repeats or loses rows. Probes (`select(1)`, `.exists()`) are exempt.
+- `unbounded_read`: `.all()` of a statement with no WHERE, LIMIT or `yield_per`.
+- `query_in_loop`: a session call or a repository call handed the session, inside a `for` body or a
+  comprehension. Fetch once (`IN`, `ANY`, `selectinload`, one aggregate).
+
+`check_query_bounds.py --sites` lists each finding as `path:line (rule)`. The baseline only shrinks
+(`--tighten`); never add a line to hide a new site. It reads one statement through the variables of
+its function, but not one built in another function: a filtered `.all()` over a growing table is
+still a review question (cap it, page it, or aggregate it).
+
 ## Best Practices
 
 ### During Development

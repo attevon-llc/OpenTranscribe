@@ -126,7 +126,9 @@ def test_admin_lists_acknowledgments_user_cannot(
     client.post("/api/legal/acknowledgments", json=_body(), headers=super_admin_token_headers)
     r = client.get("/api/legal/acknowledgments", headers=admin_token_headers)
     assert r.status_code == 200
-    rec = next(x for x in r.json() if x["user_email"] == super_admin_user.email)
+    body = r.json()
+    assert body["limit"] == 50 and set(body) == {"items", "limit", "next_cursor"}
+    rec = next(x for x in body["items"] if x["user_email"] == super_admin_user.email)
     assert rec["key"] == KEY and rec["sha256"] == _current().sha256 and rec["accepted_at"]
     assert client.get("/api/legal/acknowledgments", headers=user_token_headers).status_code == 403
 

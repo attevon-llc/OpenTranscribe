@@ -15,6 +15,7 @@ from app.db import list_indexes
 from app.db import lookup_indexes
 from app.db import migrations
 from app.models.chat import ChatConversation
+from app.models.legal_acceptance import LegalAcceptance
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
@@ -69,6 +70,16 @@ SPECS = {
         "CREATE INDEX CONCURRENTLY ix_collection_share_collection_created "
         "ON collection_share (collection_id, created_at, id)",
     ),
+    list_indexes.LEGAL_ACCEPTANCE_RECENT: (
+        LegalAcceptance,
+        "CREATE INDEX CONCURRENTLY ix_legal_acceptance_accepted_at_id "
+        "ON legal_acceptance (accepted_at, id)",
+    ),
+    list_indexes.LEGAL_ACCEPTANCE_ORG_RECENT: (
+        LegalAcceptance,
+        "CREATE INDEX CONCURRENTLY ix_legal_acceptance_org_accepted_at_id "
+        "ON legal_acceptance (organization_id, accepted_at, id)",
+    ),
     list_indexes.WATCH_SOURCE_FILE_RECENT: (
         WatchSourceFile,
         "CREATE INDEX CONCURRENTLY ix_watch_source_file_source_created "
@@ -115,6 +126,7 @@ def test_the_runner_builds_every_list_index():
         "MEDIA_FILE_LIST_INDEXES",
         "CHAT_CONVERSATION_RECENCY",
         "COLLECTION_SHARE_RECENT",
+        "LEGAL_ACCEPTANCE_INDEXES",
         "WATCH_SOURCE_FILE_RECENT",
         "SPEAKER_USER_NUMBER",
     ):

@@ -539,6 +539,7 @@ def collection_member_file_uuids(db: Session, collection_id: int, limit: int) ->
         select(MediaFile.uuid)
         .join(CollectionMember, CollectionMember.media_file_id == MediaFile.id)
         .where(CollectionMember.collection_id == collection_id)
+        .order_by(MediaFile.id)
         .limit(limit)
     ).scalars()
     return [str(u) for u in rows]

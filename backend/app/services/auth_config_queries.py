@@ -9,9 +9,21 @@ from sqlalchemy.orm import Session
 from app.models.auth_config import AuthConfig
 
 
-def list_configs_in_category(db: Session, category: str) -> list[AuthConfig]:
-    """Every config row filed under ``category``."""
-    return db.query(AuthConfig).filter(AuthConfig.category == category).all()
+def configs_by_category(db: Session, categories: Collection[str]) -> dict[str, list[AuthConfig]]:
+    """Every config row filed under each of ``categories``, one statement for all of them.
+
+    Every requested category is a key, empty when it holds no row; rows keep ``id`` order.
+    """
+    grouped: dict[str, list[AuthConfig]] = {category: [] for category in categories}
+    rows = (
+        db.query(AuthConfig)
+        .filter(AuthConfig.category.in_(list(grouped)))
+        .order_by(AuthConfig.id)
+        .all()
+    )
+    for row in rows:
+        grouped[str(row.category)].append(row)
+    return grouped
 
 
 def get_configs_by_keys(db: Session, config_keys: Collection[str]) -> dict[str, AuthConfig]:

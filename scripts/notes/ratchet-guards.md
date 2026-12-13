@@ -25,6 +25,9 @@ an allowlist entry with no violation left fails as stale and is deleted by hand.
   the datepicker, the range slider) are `third-party-dom` allowlist entries. Lenient by design: it reports only
   certainly-dead classes.
 
+- `guard-query-bounds` (commit stage, ~8 s): `check_query_bounds.py`, three rules (`unordered_page`, `unbounded_read`,
+  `query_in_loop`), `--sites` lists `path:line`; rules and fixes in `backend/app/db/README.md` ("Query bounds").
+
 ## Running them all: `scripts/lane-check.sh`
 
 One command for every FAST whole-tree guard (the ratchets above plus `guard-hidden-mypy`, `i18n-parity`,

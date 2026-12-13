@@ -30,6 +30,7 @@ from app.models.legal_acceptance import LegalAcceptance
 from app.models.user import User
 from app.schemas.legal import LOCALE_PATTERN
 from app.schemas.legal import LegalAcknowledgmentAdminRecord
+from app.schemas.legal import LegalAcknowledgmentPage
 from app.schemas.legal import LegalAcknowledgmentRecord
 from app.schemas.legal import LegalAcknowledgmentRequest
 from app.schemas.legal import LegalDocumentDetail
@@ -200,14 +201,16 @@ def acknowledge_legal_document(
     )
 
 
-@router.get("/acknowledgments", response_model=list[LegalAcknowledgmentAdminRecord])
+@router.get("/acknowledgments", response_model=LegalAcknowledgmentPage)
 def list_legal_acknowledgments(
     organization: str | None = Query(default=None, pattern="^current$"),
+    limit: int = Query(50, ge=1, le=100),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> list[LegalAcknowledgmentAdminRecord]:
-    """Stored acceptances, newest first, with the accepting user's email.
+) -> LegalAcknowledgmentPage:
+    """A keyset page of stored acceptances, newest first, with the accepting user's email.
 
     Without ``organization`` this is the instance-wide list (platform admins). With
     ``organization=current`` an org admin sees the rows recorded in their organization.
@@ -224,8 +227,10 @@ def list_legal_acknowledgments(
         scope_org_id = ctx.org_id
     elif current_user.role not in (ROLE_ADMIN, ROLE_SUPER_ADMIN):
         raise HTTPException(status_code=403, detail="Not enough permissions")
-    rows = acceptance.list_acceptances_with_email(db, scope_org_id)
-    return [
+    rows, next_cursor = acceptance.list_acceptances_with_email(
+        db, scope_org_id, cursor=cursor, limit=limit
+    )
+    items = [
         LegalAcknowledgmentAdminRecord(
             key=r.document_key,
             version=r.version,
@@ -239,3 +244,4 @@ def list_legal_acknowledgments(
         )
         for r, email in rows
     ]
+    return LegalAcknowledgmentPage(items=items, limit=limit, next_cursor=next_cursor)

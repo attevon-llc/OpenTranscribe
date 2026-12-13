@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from uuid import UUID
 
+from sqlalchemy import exists
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -29,10 +30,7 @@ def list_own_asr_configs(db: Session, user_id: int) -> list[UserASRSettings]:
 
 def user_has_asr_config(db: Session, user_id: int) -> bool:
     """Whether the user owns at least one configuration."""
-    return (
-        db.query(UserASRSettings.id).filter(UserASRSettings.user_id == user_id).limit(1).scalar()
-        is not None
-    )
+    return bool(db.query(exists().where(UserASRSettings.user_id == user_id)).scalar())
 
 
 def find_shared_asr_config_in_tenant(

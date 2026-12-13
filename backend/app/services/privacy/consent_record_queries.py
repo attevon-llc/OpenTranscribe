@@ -179,7 +179,7 @@ def expired_records_batch(db: Session, now: datetime, limit: int) -> list[int]:
         db.execute(
             select(_R.id)
             .where(_R.retain_until.is_not(None), _R.retain_until < now)
-            .order_by(_R.retain_until)
+            .order_by(_R.retain_until, _R.id)
             .limit(limit)
         ).scalars()
     )

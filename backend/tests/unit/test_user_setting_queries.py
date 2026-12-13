@@ -92,3 +92,78 @@ def test_no_query_helper_commits(normal_user, db_session):
         q.delete_settings_holding_value(db_session, "c", "1")
 
     assert _commits(db_session, run) == 0
+
+
+def test_a_bulk_upsert_is_one_statement_whether_the_keys_are_new_or_existing(
+    normal_user, db_session
+):
+    from tests.query_budget import count_statements
+
+    with count_statements(db_session.connection(), include_app_engine=False) as fresh:
+        q.upsert_user_settings(db_session, normal_user.id, {"a": 1, "b": True, "c": "x"})
+    with count_statements(db_session.connection(), include_app_engine=False) as again:
+        q.upsert_user_settings(db_session, normal_user.id, {"a": 2, "b": False, "c": "y"})
+
+    assert fresh.count == 1 and again.count == 1
+    db_session.expire_all()
+    values = q.user_setting_values(db_session, normal_user.id, ["a", "b", "c"])
+    assert values == {"a": "2", "b": "false", "c": "y"}
+
+
+def test_a_bulk_upsert_keeps_the_row_and_moves_updated_at(normal_user, db_session):
+    q.upsert_user_settings(db_session, normal_user.id, {"keep": "1", "other": "1"})
+    db_session.flush()
+    first = {
+        r.setting_key: (r.uuid, r.created_at, r.updated_at)
+        for r in q.list_user_settings(db_session, normal_user.id, ["keep", "other"])
+    }
+    db_session.expire_all()
+
+    q.upsert_user_settings(db_session, normal_user.id, {"keep": "2"})
+    db_session.flush()
+    db_session.expire_all()
+    rows = {r.setting_key: r for r in q.list_user_settings(db_session, normal_user.id)}
+
+    assert rows["keep"].setting_value == "2" and rows["other"].setting_value == "1"
+    assert (rows["keep"].uuid, rows["keep"].created_at) == first["keep"][:2]
+    before, after = first["keep"][2], rows["keep"].updated_at
+    assert before is not None and after is not None
+    assert after >= before
+    assert len(rows) == 2, "the second save updated the row instead of adding one"
+
+
+def test_saving_the_same_key_twice_in_one_transaction_never_violates_the_constraint(
+    normal_user, db_session
+):
+    for value in ("1", "2", "3"):
+        q.upsert_user_setting(db_session, normal_user.id, "dup", value)
+    db_session.flush()
+    db_session.expire_all()
+    assert [r.setting_value for r in q.list_user_settings(db_session, normal_user.id, ["dup"])] == [
+        "3"
+    ]
+
+
+def test_an_empty_bulk_upsert_issues_no_statement(normal_user, db_session):
+    from tests.query_budget import count_statements
+
+    with count_statements(db_session.connection(), include_app_engine=False) as log:
+        q.upsert_user_settings(db_session, normal_user.id, {})
+    assert log.count == 0
+
+
+def test_bulk_upsert_statements_do_not_grow_with_the_number_of_keys(normal_user, db_session):
+    from tests.query_budget import count_at_two_sizes
+
+    def call(size: int) -> None:
+        q.upsert_user_settings(db_session, normal_user.id, {f"k{size}_{i}": i for i in range(size)})
+
+    def control(size: int) -> None:
+        db_session.flush()
+        keys = [f"k{size}_{i}" for i in range(size)]
+        stored = q.list_user_settings(db_session, normal_user.id, keys)
+        assert len(stored) == size, f"control: {len(stored)} rows stored, {size} sent"
+
+    count_at_two_sizes(
+        call, db_session.connection(), budget=1, control=control, include_app_engine=False
+    )

@@ -505,7 +505,7 @@ def test_revoke_of_org_collection_share_notifies_only_org_members(client, world)
 
     with (
         patch("app.api.endpoints.media_collections_shares.send_ws_event") as send,
-        patch("app.api.endpoints.media_collections_shares.update_file_access_index"),
+        patch("app.api.endpoints.media_collections_shares.update_file_access_index_for_collection"),
         _acting_as(w.alice, w.org_a.id, "org:admin"),
     ):
         response = client.delete(f"/api/collections/{collection.uuid}/shares/{share.uuid}")

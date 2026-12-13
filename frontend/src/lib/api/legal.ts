@@ -67,9 +67,24 @@ export async function acknowledgeLegalDocument(
   });
 }
 
-export async function listLegalAcknowledgments(): Promise<LegalAcknowledgment[]> {
-  const { data } = await axiosInstance.get('/legal/acknowledgments');
-  return Array.isArray(data) ? data : [];
+/** One keyset page of acceptances, newest first; `next_cursor` goes back as `cursor`. */
+export interface LegalAcknowledgmentPage {
+  items: LegalAcknowledgment[];
+  limit: number;
+  next_cursor: string | null;
+}
+
+export async function listLegalAcknowledgments(
+  params: { limit?: number; cursor?: string | null } = {}
+): Promise<LegalAcknowledgmentPage> {
+  const { data } = await axiosInstance.get('/legal/acknowledgments', {
+    params: { limit: params.limit, cursor: params.cursor ?? undefined },
+  });
+  return {
+    items: Array.isArray(data?.items) ? data.items : [],
+    limit: data?.limit ?? 0,
+    next_cursor: data?.next_cursor ?? null,
+  };
 }
 
 /** Whose acceptance satisfies the processing requirement (server-validated). */

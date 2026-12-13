@@ -12,7 +12,7 @@ from app.api.capability_dependency import require_capability
 from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
 from app.services.user_setting_queries import list_user_settings
-from app.services.user_setting_queries import upsert_user_setting
+from app.services.user_setting_queries import upsert_user_settings
 
 router = APIRouter()
 
@@ -137,14 +137,9 @@ def update_audio_extraction_settings(
         "show_modal": "audio_extraction_show_modal",
     }
 
-    for frontend_key, value in settings_data.items():
-        db_key = setting_mappings[frontend_key]
-
-        # Convert value to string for database storage
-        db_value = ("true" if value else "false") if isinstance(value, bool) else str(value)
-
-        # Check if setting already exists
-        upsert_user_setting(db, current_user.id, db_key, db_value)
+    upsert_user_settings(
+        db, current_user.id, {setting_mappings[key]: value for key, value in settings_data.items()}
+    )
 
     db.commit()
 

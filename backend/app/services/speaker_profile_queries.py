@@ -91,6 +91,17 @@ def speakers_linked_to(db: Session, profile_id: int) -> list[Speaker]:
     return db.query(Speaker).filter(Speaker.profile_id == profile_id).all()
 
 
+def media_file_ids_linked_to(db: Session, profile_id: int) -> set[int]:
+    """Distinct ids of the files holding a speaker linked to the profile, without loading the speakers.
+
+    Index: the ``speaker.profile_id`` index; a heavily used profile links thousands of speakers.
+    """
+    rows = db.execute(
+        select(Speaker.media_file_id).where(Speaker.profile_id == profile_id).distinct()
+    ).scalars()
+    return {int(media_file_id) for media_file_id in rows}
+
+
 def clusters_promoted_to(db: Session, profile_id: int) -> list[SpeakerCluster]:
     return (
         db.query(SpeakerCluster).filter(SpeakerCluster.promoted_to_profile_id == profile_id).all()

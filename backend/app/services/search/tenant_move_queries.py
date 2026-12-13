@@ -174,7 +174,7 @@ def swapped_moves(db: Session, *, limit: int) -> list[SearchIndexRun]:
         db.execute(
             select(SearchIndexRun)
             .where(text(SWAPPED_MOVE_SQL))
-            .order_by(SearchIndexRun.swapped_at)
+            .order_by(SearchIndexRun.swapped_at, SearchIndexRun.id)
             .limit(limit)
         ).scalars()
     )

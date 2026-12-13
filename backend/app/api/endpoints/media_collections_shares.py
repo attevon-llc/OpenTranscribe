@@ -38,7 +38,6 @@ from app.schemas.sharing import ShareCreate
 from app.schemas.sharing import SharePage
 from app.schemas.sharing import ShareUpdate
 from app.schemas.user import UserBrief
-from app.services.collection_queries import collection_member_file_ids
 from app.services.collection_queries import group_member_user_ids
 from app.services.collection_queries import is_organization_member
 from app.services.collection_queries import list_shares
@@ -54,7 +53,7 @@ from app.services.permission_service import PermissionService
 from app.services.request_context import RequestContext
 from app.services.uuid_helpers import get_by_uuid
 from app.services.uuid_helpers import get_collection_by_uuid_with_permission
-from app.tasks.search_file_field_tasks import update_file_access_index
+from app.tasks.search_file_field_tasks import update_file_access_index_for_collection
 from app.utils.websocket_notify import send_ws_event
 
 router = APIRouter()
@@ -302,9 +301,7 @@ def create_collection_share(
     voiceprint_events.publish_scope_changed(user_uuid=str(current_user.uuid))
 
     # Reindex OpenSearch accessible_user_ids for files in this collection
-    file_ids = collection_member_file_ids(db, collection.id)
-    if file_ids:
-        update_file_access_index.delay(file_ids)
+    update_file_access_index_for_collection.delay(int(collection.id))
 
     # Notify affected user(s) about the new share
     _notify_share_event(db, share, collection, NOTIFICATION_TYPE_COLLECTION_SHARED)
@@ -371,9 +368,7 @@ def update_collection_share(
     share = reloaded_share
 
     # Reindex files since permission level changed
-    file_ids = collection_member_file_ids(db, collection.id)
-    if file_ids:
-        update_file_access_index.delay(file_ids)
+    update_file_access_index_for_collection.delay(int(collection.id))
 
     # Notify affected user(s) about the permission change
     _notify_share_event(db, share, collection, NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED)
@@ -450,9 +445,7 @@ def delete_collection_share(
     voiceprint_events.publish_scope_changed(user_uuid=str(current_user.uuid))
 
     # Reindex OpenSearch accessible_user_ids for files in this collection
-    file_ids = collection_member_file_ids(db, collection.id)
-    if file_ids:
-        update_file_access_index.delay(file_ids)
+    update_file_access_index_for_collection.delay(int(collection.id))
 
     req_ctx = get_request_context(request)
     audit_logger.log(

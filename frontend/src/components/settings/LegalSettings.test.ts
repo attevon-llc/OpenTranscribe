@@ -51,8 +51,11 @@ const gate = {
   ],
 };
 
+let ackNextCursor: string | null = null;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  ackNextCursor = null;
   mockAxios.put.mockImplementation(async (_url: string, body: Record<string, unknown>) => ({
     data: { ...gate, ...body, enabled: true },
   }));
@@ -62,24 +65,28 @@ beforeEach(() => {
         ? docs
         : url === '/admin/legal-processing-gate'
           ? gate
-          : [
-              {
-                user_email: 'op@example.com',
-                key: docs[0].key,
-                version: '1.0',
-                sha256: 'a'.repeat(64),
-                accepted_at: '2026-10-01T00:00:00Z',
-              },
-              {
-                user_email: null,
-                key: docs[1].key,
-                version: '1.0',
-                sha256: 'b'.repeat(64),
-                accepted_at: '2026-09-01T00:00:00Z',
-                scope: 'user',
-                organization_uuid: null,
-              },
-            ],
+          : {
+              limit: 50,
+              next_cursor: ackNextCursor,
+              items: [
+                {
+                  user_email: 'op@example.com',
+                  key: docs[0].key,
+                  version: '1.0',
+                  sha256: 'a'.repeat(64),
+                  accepted_at: '2026-10-01T00:00:00Z',
+                },
+                {
+                  user_email: null,
+                  key: docs[1].key,
+                  version: '1.0',
+                  sha256: 'b'.repeat(64),
+                  accepted_at: '2026-09-01T00:00:00Z',
+                  scope: 'user',
+                  organization_uuid: null,
+                },
+              ],
+            },
   }));
 });
 
@@ -92,7 +99,7 @@ describe('LegalSettings', () => {
     expect(badges).toEqual(['legal.draftBadge', 'final']);
     expect(screen.queryByTestId('legal-ack-table')).toBeNull();
     expect(screen.queryByTestId('legal-own-ack')).toBeNull();
-    expect(mockAxios.get).not.toHaveBeenCalledWith('/legal/acknowledgments');
+    expect(mockAxios.get.mock.calls.map(([url]) => url)).not.toContain('/legal/acknowledgments');
   });
 
   it('shows the acknowledgment table to admins and own state to super admins', async () => {
@@ -103,6 +110,35 @@ describe('LegalSettings', () => {
     expect(screen.getByTestId('legal-own-ack').textContent).toContain(
       'legal.settings.ownAcknowledged'
     );
+  });
+
+  it('pages the acknowledgments by cursor: next loads with the cursor, previous steps back', async () => {
+    ackNextCursor = 'cursor-2';
+    render(LegalSettings, { isAdmin: true, isSuperAdmin: false });
+    await screen.findByTestId('legal-ack-table');
+    const requested = () =>
+      mockAxios.get.mock.calls
+        .filter(([url]) => url === '/legal/acknowledgments')
+        .map(([, config]) => config);
+    const first = { params: { limit: 50, cursor: undefined } };
+    const second = { params: { limit: 50, cursor: 'cursor-2' } };
+    expect(requested()).toEqual([first]);
+
+    ackNextCursor = null;
+    await fireEvent.click(screen.getByTestId('cursor-pager-next'));
+    await vi.waitFor(() => expect(requested()).toEqual([first, second]));
+    await vi.waitFor(() =>
+      expect((screen.getByTestId('cursor-pager-next') as HTMLButtonElement).disabled).toBe(true)
+    );
+
+    await fireEvent.click(screen.getByTestId('cursor-pager-previous'));
+    await vi.waitFor(() => expect(requested()).toEqual([first, second, first]));
+  });
+
+  it('shows no pager when every acknowledgment fits one page', async () => {
+    render(LegalSettings, { isAdmin: true, isSuperAdmin: false });
+    await screen.findByTestId('legal-ack-table');
+    expect(screen.queryByTestId('cursor-pager')).toBeNull();
   });
 
   it('shows the processing requirement only to super admins', async () => {

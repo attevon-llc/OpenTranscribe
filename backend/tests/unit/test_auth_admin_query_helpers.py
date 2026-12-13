@@ -65,10 +65,9 @@ def test_auth_config_helpers_filter_by_category_and_keys(db_session):
     key = f"unit_probe_{uuid.uuid4().hex[:8]}"
     db_session.add(AuthConfig(config_key=key, config_value="v", category="unit_probe_cat"))
     db_session.commit()
-    assert [
-        c.config_key
-        for c in auth_config_queries.list_configs_in_category(db_session, "unit_probe_cat")
-    ] == [key]
+    grouped = auth_config_queries.configs_by_category(db_session, ["unit_probe_cat", "unit_empty"])
+    assert [c.config_key for c in grouped["unit_probe_cat"]] == [key]
+    assert grouped["unit_empty"] == []
     assert set(auth_config_queries.get_configs_by_keys(db_session, [key, "absent_key"])) == {key}
 
 

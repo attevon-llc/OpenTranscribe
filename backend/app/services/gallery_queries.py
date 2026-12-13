@@ -138,7 +138,7 @@ def get_accessible_owners(
     return (
         db.query(User)
         .filter(User.id.in_(owner_ids))
-        .order_by(User.full_name, User.email)
+        .order_by(User.full_name, User.email, User.id)
         .limit(OWNER_FACET_LIMIT)
         .all()
     )

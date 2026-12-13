@@ -435,6 +435,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(backend/app/.*\.py|scripts/guards/(check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/baselines/sql_layer\.txt)$
+      - id: guard-query-bounds
+        name: pages have a total order, reads a bound, no query per row (baselined)
+        entry: python3 scripts/guards/check_query_bounds.py
+        language: system
+        pass_filenames: false
+        files: ^(backend/app/.*\.py|scripts/guards/(check_query_bounds|check_sql_layer|_baseline|_ast_scan)\.py|scripts/guards/baselines/query_bounds\.txt)$
       - id: guard-raw-env
         name: environment reads go through the settings module (baselined)
         entry: python3 scripts/guards/check_raw_env.py

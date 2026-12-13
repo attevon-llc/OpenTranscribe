@@ -11,6 +11,8 @@ from collections.abc import Iterable
 from uuid import UUID
 
 from sqlalchemy import ColumnElement
+from sqlalchemy import exists
+from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
@@ -18,6 +20,7 @@ from sqlalchemy.orm import selectinload
 from app.db.keyset import Keyset
 from app.db.keyset import after
 from app.db.keyset import split_page
+from app.models.collection import CollectionMember
 from app.models.content_hold import AUTHORITY_ORGANIZATION
 from app.models.content_hold import AUTHORITY_PLATFORM
 from app.models.content_hold import ContentHold
@@ -32,14 +35,50 @@ from app.services.hold_guard import revealed_uuids
 
 def collection_has_active_hold(db: Session, collection_id: int) -> bool:
     """True while an unreleased hold is attached to this collection."""
-    return (
-        db.execute(
-            select(ContentHold.id)
-            .where(ContentHold.collection_id == collection_id, ContentHold.released_at.is_(None))
-            .limit(1)
-        ).first()
-        is not None
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    ContentHold.collection_id == collection_id, ContentHold.released_at.is_(None)
+                )
+            )
+        )
     )
+
+
+#: Held members one refusal names. The refusal reports what blocks the action, not an inventory:
+#: a collection with a hundred thousand held files answers with this many, then stops.
+HELD_MEMBERS_REPORTED = 100
+
+
+def held_member_file_ids(
+    db: Session, collection_id: int, *, limit: int = HELD_MEMBERS_REPORTED
+) -> list[int]:
+    """Up to ``limit`` files of the collection that anyone holds, lowest id first.
+
+    One statement: ``EXISTS`` against the unreleased holds that list the file
+    (``content_hold_file``) and against the platform flag (``media_file.legal_hold``), probed
+    per member through the collection's ``(collection_id, media_file_id)`` index. Nothing is
+    loaded into Python but the held ids themselves, so a collection of any size is checked with
+    a result that never exceeds ``limit``.
+    """
+    on_hold = exists().where(
+        ContentHoldFile.media_file_id == CollectionMember.media_file_id,
+        ContentHold.id == ContentHoldFile.hold_id,
+        ContentHold.released_at.is_(None),
+    )
+    platform_held = exists().where(
+        MediaFile.id == CollectionMember.media_file_id, MediaFile.legal_hold.is_(True)
+    )
+    return [
+        int(i)
+        for i in db.scalars(
+            select(CollectionMember.media_file_id)
+            .where(CollectionMember.collection_id == collection_id, or_(on_hold, platform_held))
+            .order_by(CollectionMember.media_file_id, CollectionMember.id)
+            .limit(limit)
+        )
+    ]
 
 
 def held_by_collection_hold(db: Session, collection_id: int, file_ids: Iterable[int]) -> set[int]:

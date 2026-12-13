@@ -11,6 +11,16 @@
   import LegalDocumentViewer from '$components/legal/LegalDocumentViewer.svelte';
   import LegalProcessingGateCard from '$components/settings/LegalProcessingGateCard.svelte';
   import LegalOrgAcceptance from '$components/settings/LegalOrgAcceptance.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages
+  } from '$lib/paging/cursorPages';
   import {
     OPERATOR_ACK_KEY,
     listLegalDocuments,
@@ -26,6 +36,9 @@
 
   let docs: LegalDocumentSummary[] = [];
   let acks: LegalAcknowledgment[] = [];
+  let ackPages: CursorPages = firstPage();
+  let ackNextCursor: string | null = null;
+  let ackLoading = false;
   let viewerKey = '';
   let viewerOpen = false;
 
@@ -39,16 +52,29 @@
     }
   }
 
+  const ACK_PAGE_SIZE = 50;
+
+  async function loadAcks(target: CursorPages = ackPages) {
+    ackLoading = true;
+    try {
+      const page = await listLegalAcknowledgments({
+        limit: ACK_PAGE_SIZE,
+        cursor: currentCursor(target)
+      });
+      acks = page.items;
+      ackNextCursor = page.next_cursor;
+      ackPages = target;
+    } catch (err) {
+      console.error('Error loading legal acknowledgments:', err);
+    } finally {
+      ackLoading = false;
+    }
+  }
+
   onMount(() => {
     void (async () => {
       await loadDocs();
-      if (isAdmin) {
-        try {
-          acks = await listLegalAcknowledgments();
-        } catch (err) {
-          console.error('Error loading legal acknowledgments:', err);
-        }
-      }
+      if (isAdmin) await loadAcks();
     })();
   });
 
@@ -135,6 +161,14 @@
   {:else}
     <p class="legal-note">{$t('legal.settings.noAcks')}</p>
   {/if}
+  <CursorPager
+    page={pageNumber(ackPages)}
+    hasPrevious={hasPrevious(ackPages)}
+    hasNext={ackNextCursor !== null}
+    loading={ackLoading}
+    onprevious={() => loadAcks(previousPage(ackPages))}
+    onnext={() => ackNextCursor && loadAcks(nextPage(ackPages, ackNextCursor))}
+  />
   </SettingsCard>
 {/if}
 

@@ -45,7 +45,7 @@ from app.services.transcription_defaults import get_deployment_asr_family
 from app.services.transcription_defaults import get_deployment_vad_defaults
 from app.services.user_setting_queries import delete_user_settings
 from app.services.user_setting_queries import list_user_settings
-from app.services.user_setting_queries import upsert_user_setting
+from app.services.user_setting_queries import upsert_user_settings
 from app.utils.lite_mode import is_lite_deployment
 
 logger = logging.getLogger(__name__)
@@ -269,11 +269,12 @@ def update_transcription_settings(
     if update_data.keys() & {"diarization_source", "diarization_asr_config_uuid"}:
         _refuse_unusable_speaker_selection(request, db, current_user.id, update_data)
 
-    # Update each setting in the database
+    # Update the settings in the database, one statement
+    to_store: dict[str, Any] = {}
     for frontend_key, value in update_data.items():
         db_key, transform = setting_mappings[frontend_key]
-        db_value = transform(value) if transform else value
-        upsert_user_setting(db, current_user.id, db_key, db_value)
+        to_store[db_key] = transform(value) if transform else value
+    upsert_user_settings(db, current_user.id, to_store)
 
     db.commit()
 

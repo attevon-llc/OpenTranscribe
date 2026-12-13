@@ -286,14 +286,14 @@ def capture(db: Session, scope: ErasureScope) -> Captured:
         from app.models.content_hold import ContentHold
 
         captured.org_hold_active = bool(
-            db.execute(
-                select(ContentHold.id)
-                .where(
-                    ContentHold.organization_id == scope.organization_id,
-                    ContentHold.released_at.is_(None),
+            db.scalar(
+                select(
+                    exists().where(
+                        ContentHold.organization_id == scope.organization_id,
+                        ContentHold.released_at.is_(None),
+                    )
                 )
-                .limit(1)
-            ).first()
+            )
         )
 
     if scope.kind == "user" and scope.user_id is not None:

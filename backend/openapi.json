@@ -10493,6 +10493,39 @@
         "title": "LegalAcknowledgmentAdminRecord",
         "type": "object"
       },
+      "LegalAcknowledgmentPage": {
+        "description": "One keyset page of acceptances, newest first; pass ``next_cursor`` back as ``cursor``.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LegalAcknowledgmentAdminRecord"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "limit"
+        ],
+        "title": "LegalAcknowledgmentPage",
+        "type": "object"
+      },
       "LegalAcknowledgmentRecord": {
         "description": "One stored acceptance.",
         "properties": {
@@ -52151,7 +52184,7 @@
     },
     "/api/legal/acknowledgments": {
       "get": {
-        "description": "Stored acceptances, newest first, with the accepting user's email.\n\nWithout ``organization`` this is the instance-wide list (platform admins). With\n``organization=current`` an org admin sees the rows recorded in their organization.\nThe join is OUTER: a record can outlive the account that made it.",
+        "description": "A keyset page of stored acceptances, newest first, with the accepting user's email.\n\nWithout ``organization`` this is the instance-wide list (platform admins). With\n``organization=current`` an org admin sees the rows recorded in their organization.\nThe join is OUTER: a record can outlive the account that made it.",
         "operationId": "list_legal_acknowledgments_api_legal_acknowledgments_get",
         "parameters": [
           {
@@ -52170,6 +52203,36 @@
               ],
               "title": "Organization"
             }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -52177,11 +52240,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LegalAcknowledgmentAdminRecord"
-                  },
-                  "title": "Response List Legal Acknowledgments Api Legal Acknowledgments Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/LegalAcknowledgmentPage"
                 }
               }
             },

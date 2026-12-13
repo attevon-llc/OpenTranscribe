@@ -31,7 +31,9 @@ def list_recent_timing_rows(
     db: Session, limit: int, user_id: int | None = None
 ) -> list[FilePipelineTiming]:
     """The newest timing rows first, optionally one owner's."""
-    q = db.query(FilePipelineTiming).order_by(FilePipelineTiming.created_at.desc())
+    q = db.query(FilePipelineTiming).order_by(
+        FilePipelineTiming.created_at.desc(), FilePipelineTiming.task_id.desc()
+    )
     if user_id is not None:
         q = q.filter(FilePipelineTiming.user_id == user_id)
     return q.limit(limit).all()

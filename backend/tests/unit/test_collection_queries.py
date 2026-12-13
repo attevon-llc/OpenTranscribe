@@ -75,10 +75,20 @@ def test_name_checks_distinguish_creator_tenant_and_self(db_session, world):
 def test_member_helpers_report_exactly_the_members(db_session, world):
     _, _, files, coll = world
     ids = [f.id for f in files]
-    assert set(cq.collection_member_file_ids(db_session, coll.id)) == set(ids[:2])
+    page = cq.collection_member_file_id_page
+    assert set(page(db_session, coll.id, after_file_id=None, limit=10)) == set(ids[:2])
     assert cq.existing_member_ids(db_session, coll.id, ids) == set(ids[:2])
     assert cq.remove_members(db_session, coll.id, [ids[0], ids[2]]) == 1
-    assert cq.collection_member_file_ids(db_session, coll.id) == [ids[1]]
+    assert page(db_session, coll.id, after_file_id=None, limit=10) == [ids[1]]
+
+
+def test_member_pages_resume_after_the_last_id_in_ascending_order(db_session, world):
+    _, _, files, coll = world
+    members = sorted(f.id for f in files[:2])
+    page = cq.collection_member_file_id_page
+    assert page(db_session, coll.id, after_file_id=None, limit=1) == members[:1]
+    assert page(db_session, coll.id, after_file_id=members[0], limit=1) == members[1:]
+    assert page(db_session, coll.id, after_file_id=members[1], limit=1) == []
 
 
 def test_resolve_file_ids_restricts_to_owner_only_when_asked(db_session, world):

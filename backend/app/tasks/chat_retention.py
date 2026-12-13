@@ -68,6 +68,7 @@ def chat_retention_sweep(self: Any) -> dict:  # bind=True signature
                 ChatConversation.last_message_at.isnot(None),
                 ChatConversation.last_message_at < cutoff,
             )
+            .order_by(ChatConversation.last_message_at, ChatConversation.id)
             .limit(MAX_DELETIONS_PER_RUN)
             .all()
         )
@@ -77,6 +78,7 @@ def chat_retention_sweep(self: Any) -> dict:  # bind=True signature
                 ChatConversation.last_message_at.is_(None),
                 ChatConversation.created_at < cutoff,
             )
+            .order_by(ChatConversation.created_at, ChatConversation.id)
             .limit(max(0, MAX_DELETIONS_PER_RUN - len(stale)))
             .all()
         )

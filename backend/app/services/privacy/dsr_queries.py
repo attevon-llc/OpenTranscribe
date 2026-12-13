@@ -140,7 +140,7 @@ def expired_closed_batch(db: Session, now: datetime, limit: int) -> list[int]:
         db.execute(
             select(_D.id)
             .where(_D.retain_until.is_not(None), _D.retain_until < now)
-            .order_by(_D.retain_until)
+            .order_by(_D.retain_until, _D.id)
             .limit(limit)
         ).scalars()
     )

@@ -199,7 +199,7 @@ def search_directory(
             tenant_gate,
             user_text_matches(text_query),
         )
-        .order_by(User.full_name, User.email)
+        .order_by(User.full_name, User.email, User.id)
         .limit(limit)
         .all()
     )

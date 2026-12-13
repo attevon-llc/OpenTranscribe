@@ -95,7 +95,7 @@ def check_password_against_history(
     history_entries = (
         db.query(PasswordHistory)
         .filter(PasswordHistory.user_id == user_id)
-        .order_by(PasswordHistory.created_at.desc())
+        .order_by(PasswordHistory.created_at.desc(), PasswordHistory.id.desc())
         .limit(password_policy.history_count)
         .all()
     )
@@ -161,7 +161,7 @@ def _cleanup_old_history(db: Session, user_id: int) -> int:
     keep_entries = (
         db.query(PasswordHistory.id)
         .filter(PasswordHistory.user_id == user_id)
-        .order_by(PasswordHistory.created_at.desc())
+        .order_by(PasswordHistory.created_at.desc(), PasswordHistory.id.desc())
         .limit(password_policy.history_count)
         .all()
     )

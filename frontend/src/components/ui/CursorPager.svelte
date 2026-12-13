@@ -2,6 +2,8 @@
   CursorPager.svelte — Previous / Next for a keyset (cursor) paged list.
   The parent owns the data and the `$lib/paging/cursorPages` stack: it reloads on
   `onprevious` / `onnext`. There is no page count: a cursor list has no total to divide.
+  Styled by `.cursor-pager` in `$styles/utilities.css`: a component style block here would be one more
+  CSS file name in the entry chunk's preload table (`scripts/check-bundle-budget.mjs`).
 -->
 <script lang="ts">
   import { t } from '$stores/locale';
@@ -37,38 +39,3 @@
     </button>
   </nav>
 {/if}
-
-<style>
-  .cursor-pager {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    margin-top: var(--space-4);
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-  }
-
-  .cursor-pager button {
-    padding: var(--space-1) var(--space-3);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--surface-color);
-    color: var(--text-color);
-    cursor: pointer;
-  }
-
-  .cursor-pager button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .cursor-pager button:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
-  .cursor-pager button:hover:not(:disabled) {
-    background: var(--hover-color);
-  }
-</style>

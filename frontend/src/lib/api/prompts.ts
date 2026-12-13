@@ -3,7 +3,7 @@
  */
 
 import axiosInstance from '$lib/axios';
-import { fetchAllPages } from '$lib/paging/fetchAllPages';
+import { fetchAllPages } from '$lib/paging/cursorPages';
 
 export interface SummaryPrompt {
   uuid: string; // UUID - primary identifier from backend

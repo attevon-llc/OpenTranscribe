@@ -89,8 +89,8 @@ and `--tighten` the baseline in the same commit.
 - `auth.css` — the card/header/form/button/link base of the unauthenticated pages (login, register,
   forgot/reset password, accept invite, verify email); each page imports `$styles/auth.css` and restates
   only what differs. `utilities.css` also holds `.section-toggle` (+ `.section-toggle-heading`), `.text-btn`,
-  `.pill-chip`, `.preview-chip` (collapsed-section header chips), `.warning-note`, `.copy-button-header`
-  and the `.filter-rail` shell.
+  `.pill-chip`, `.preview-chip` (collapsed-section header chips), `.warning-note`, `.copy-button-header`,
+  `.cursor-pager` (the keyset pager) and the `.filter-rail` shell.
 - `settings-*-panels.css` — rules shared by a family of settings panels, each rooted at the family's class
   (`.ops-panel`, `.provider-panel`, `.auth-panel`, ...); a panel keeps only the declarations that differ.
   `settings-shared.css` holds `settings-*` classes used across families (state row, item list rows,

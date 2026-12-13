@@ -3,9 +3,9 @@
 //!
 //! Clips are batched. [`plan`] puts each clip of a call in the smallest length bucket that holds
 //! it and cuts a bucket's clips into passes of 1, 2, 4, 8 or 16; a pass runs its clips together,
-//! padded to the bucket with every stage over `clips · frames` rows ([`pass`] has the stages and
+//! padded to the bucket with every stage over `clips · frames` rows (the private `pass` module has the stages and
 //! the argument that the padding changes no clip). Each pass shape is recorded once as a CUDA
-//! graph ([`graphs`]), so a call costs one launch per pass, not one per kernel per clip. A clip's
+//! graph (the private `graphs` module), so a call costs one launch per pass, not one per kernel per clip. A clip's
 //! output is the same in any batch and any bucket, byte for byte: every product runs the one
 //! algorithm of its key at any row count, and the kernels that see a whole item take each
 //! clip's own length.

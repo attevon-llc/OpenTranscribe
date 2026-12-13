@@ -155,7 +155,11 @@ fn every_light_class_leases_what_its_lane_takes_and_points_at_the_pinned_export(
             usize::try_from(slot["native"]["lane"]["groups"].as_integer().unwrap()).unwrap();
         let width = usize::try_from(slot["native"]["lane"]["width"].as_integer().unwrap()).unwrap();
         let d = dims(m);
-        let decode = LaneShape::of_model(&d, groups, width).aligning(m.alignment_heads);
+        // The default configuration serves live Whisper by AlignAtt, so the lane keeps its
+        // decode-capture rows (`EngineConfig::decode_capture`); batch alignment alone would not.
+        let decode = LaneShape::of_model(&d, groups, width)
+            .aligning(m.alignment_heads)
+            .capturing_decode();
         let detect = LaneShape::of_model(&d, 1, 1);
         let resident = resident_bytes(&d, (&decode, &detect), true, HOST_FEATURES_BATCH).unwrap();
         let (weights, workspace) = (

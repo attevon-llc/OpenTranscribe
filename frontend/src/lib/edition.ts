@@ -26,4 +26,4 @@
  * `if (!isCloudEdition) { ... }` lets Vite tree-shake the managed-edition branch
  * out of the community bundle entirely.
  */
-export const isCloudEdition: boolean = import.meta.env.VITE_DEPLOYMENT_EDITION === 'cloud';
+export const isCloudEdition: boolean = __CLOUD_EDITION__;

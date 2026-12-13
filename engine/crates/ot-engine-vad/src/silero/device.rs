@@ -285,6 +285,7 @@ impl SileroCuda {
 }
 
 /// One scan's view of [`SileroCuda`]: its LSTM state and 64-sample context.
+#[derive(Debug)]
 pub struct SileroGpu {
     shared: Arc<SileroCuda>,
     /// `h` then `c`.

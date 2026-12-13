@@ -160,7 +160,9 @@
   }
   $: if ($demoMode) loadDemoBanner();
   function ensureCloudModals(signedIn: boolean, externalToken: boolean) {
-    if (!isCloudEdition || !signedIn) return;
+    // `__CLOUD_EDITION__` is a `define` literal, so Rollup drops this body (and the cloud chunks it
+    // imports) from the community build; `isCloudEdition` is not folded across modules.
+    if (!__CLOUD_EDITION__ || !signedIn) return;
     if (!QuotaExceededModal) {
       void import("$lib/cloud/components/QuotaExceededModal.svelte").then((m) => (QuotaExceededModal = m.default));
     }

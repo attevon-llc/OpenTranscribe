@@ -8,7 +8,7 @@
  */
 
 import axiosInstance from '$lib/axios';
-import { fetchAllPages } from '$lib/paging/fetchAllPages';
+import { fetchAllPages } from '$lib/paging/cursorPages';
 import type {
   AnswerBudget,
   ChatAdminSettings,

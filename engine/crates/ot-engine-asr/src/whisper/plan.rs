@@ -317,7 +317,7 @@ pub fn speech_place(before: u64, samples: u64) -> (f64, f64) {
 
 /// The batched pipeline's planner, following the scan as it grows. A window's composition depends
 /// on every chunk before it and closes only when the next chunk does not fit it, and a chunk is
-/// final once the speech after it has begun ([`Chunker::settled`]), so each push hands out the
+/// final once the speech after it has begun (`Chunker::settled`), so each push hands out the
 /// windows before the last one that is still open: the same windows, in the same order and
 /// numbering, as planning the whole recording at once (`tests/whisper_plan.rs` checks every
 /// block size against the whole plan). Recognition can start on them while the scan runs.

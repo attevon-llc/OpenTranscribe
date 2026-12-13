@@ -174,14 +174,25 @@ mod tests {
 
     const CARD: GenderDevice = GenderDevice::Cuda { ordinal: 0 };
 
+    /// The `[models.gender.vram]` rows (weights, workspace) that exactly cover what the fixture's
+    /// shapes need on the card, derived the way `leases` derives the need.
+    fn rows_for(dir: &Path, provenance: &GenderProvenance) -> Result<(u64, u64), String> {
+        let needed_mb = leased_bytes(dir, provenance)
+            .map_err(|e| e.to_string())?
+            .div_ceil(MIB);
+        Ok((needed_mb - 3, 3))
+    }
+
     #[test]
     fn on_the_card_the_model_leases_its_rows_and_gives_them_back() -> Result<(), String> {
         let (dir, provenance) = tiny_set();
         let gov = ledger(1024);
-        let held = leases(&dir, &provenance, &CARD, (2, 3), Some(&gov))?;
-        assert_eq!(held.iter().map(Lease::bytes).sum::<u64>(), 5 * MIB);
+        let rows = rows_for(&dir, &provenance)?;
+        let rows_bytes = (rows.0 + rows.1) * MIB;
+        let held = leases(&dir, &provenance, &CARD, rows, Some(&gov))?;
+        assert_eq!(held.iter().map(Lease::bytes).sum::<u64>(), rows_bytes);
         let snapshot = gov.snapshot();
-        assert_eq!(snapshot.leased_bytes(), 5 * MIB);
+        assert_eq!(snapshot.leased_bytes(), rows_bytes);
         assert_eq!(snapshot.leases[0].model, ModelId::new(GENDER_MODEL_ID));
         drop(held);
         assert_eq!(gov.snapshot().leased_bytes(), 0);
@@ -193,12 +204,13 @@ mod tests {
     -> Result<(), String> {
         let (dir, provenance) = tiny_set();
         let gov = ledger(1024);
+        let rows = rows_for(&dir, &provenance)?;
         let pool = Arc::new(Compute::new(2).map_err(|e| e.to_string())?);
         let cpu = device(SpeakrsMode::Cpu, &pool);
-        assert!(leases(&dir, &provenance, &cpu, (2, 3), Some(&gov))?.is_empty());
-        assert!(leases(&dir, &provenance, &CARD, (2, 3), None)?.is_empty());
+        assert!(leases(&dir, &provenance, &cpu, rows, Some(&gov))?.is_empty());
+        assert!(leases(&dir, &provenance, &CARD, rows, None)?.is_empty());
         let full = ledger(1);
-        let refused = leases(&dir, &provenance, &CARD, (2, 3), Some(&full));
+        let refused = leases(&dir, &provenance, &CARD, rows, Some(&full));
         assert!(
             refused
                 .as_ref()

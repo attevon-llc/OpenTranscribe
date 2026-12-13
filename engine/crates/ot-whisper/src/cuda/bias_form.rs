@@ -1,4 +1,4 @@
-//! Which form a biased linear layer of a [`DeviceModel`] runs in: the bias in the cuBLASLt
+//! Which form a biased linear layer of a [`super::DeviceModel`] runs in: the bias in the cuBLASLt
 //! epilogue (GPU speed plan W3), or the form it replaced, the bias written into `y` by
 //! `wenc_fill_bias` and the product accumulated onto it with β = 1 under the product's own
 //! algorithm (PyTorch's `addmm`).
@@ -9,7 +9,7 @@
 //! postprocessing", and "Results reproducibility" promises the same bits for the same routine run
 //! again, not for two matmul descriptors (cuBLAS 13.x, <https://docs.nvidia.com/cuda/cublas/>).
 //! Measured on an RTX 3080 Ti (2026-12-12, `bias_epilogue_matches_fill_and_accumulate`): turbo's
-//! decoder qkv product [3840x1280] under cuBLASLt algorithm 31 (tile 15, stages 17, no split-K)
+//! decoder qkv product `[3840x1280]` under cuBLASLt algorithm 31 (tile 15, stages 17, no split-K)
 //! gives FP16 outputs one unit in the last place apart (1 to 6 values per batch of 8 to 40 rows)
 //! with the epilogue and with fill + β = 1 under that same algorithm, while turbo's other
 //! products, split-K ones included, are bit-equal. The algorithm is not the cause, so keeping
@@ -47,7 +47,7 @@ pub enum BiasForm {
 }
 
 /// The rows a `site` probe runs at: the largest row count the site plans that is at most
-/// [`PROBE_MAX_ROWS`], else its smallest. The product key's algorithm is accepted at every row
+/// `PROBE_MAX_ROWS` (64), else its smallest. The product key's algorithm is accepted at every row
 /// count of the site ([`super::invariant`]), so either is one it runs at.
 #[must_use]
 pub fn probe_rows(rows: &RowSets, site: Site) -> Option<usize> {

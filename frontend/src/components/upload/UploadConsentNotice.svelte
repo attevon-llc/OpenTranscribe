@@ -20,24 +20,28 @@
 
   let shown: NoticeOut | null = null;
 
+  // Fire-and-forget by design: every failure is caught and logged below, and the notice simply
+  // does not render, so there is nothing for a caller to await.
+  async function loadNotice(): Promise<void> {
+    try {
+      const summary = await PrivacyApi.getMyConsent();
+      if (!summary.upload_consent_required) return;
+      const notices = await PrivacyApi.listNotices();
+      const found = notices.find((n) => n.key === summary.upload_notice_key);
+      if (!found) return;
+      shown = found;
+      notice = {
+        key: found.key as ConsentNoticeRef['key'],
+        version: found.version,
+        sha256: found.sha256,
+      };
+    } catch (error) {
+      console.error('Failed to load the upload consent notice:', error);
+    }
+  }
+
   onMount(() => {
-    (async () => {
-      try {
-        const summary = await PrivacyApi.getMyConsent();
-        if (!summary.upload_consent_required) return;
-        const notices = await PrivacyApi.listNotices();
-        const found = notices.find((n) => n.key === summary.upload_notice_key);
-        if (!found) return;
-        shown = found;
-        notice = {
-          key: found.key as ConsentNoticeRef['key'],
-          version: found.version,
-          sha256: found.sha256,
-        };
-      } catch (error) {
-        console.error('Failed to load the upload consent notice:', error);
-      }
-    })();
+    void loadNotice();
   });
 </script>
 

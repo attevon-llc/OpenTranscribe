@@ -26,8 +26,7 @@
  *  - Never write `export ... from './heavyModule'` for code that is only needed after
  *    sign-in or on demand. Export a thin wrapper that calls `import('./heavyModule')`
  *    inside the function body.
- *  - Core binds these statically, so they must stay cheap: `refreshUsage` and
- *    `refreshBilling` (Navbar), `usageStore`, `isOverLimit` and `showQuotaExceeded` (the
+ *  - Core binds these statically, so they must stay cheap: `usageStore`, `isOverLimit` and `showQuotaExceeded` (the
  *    upload surface; the only three core calls synchronously), and the components
  *    `UsageBadge`, `UpgradeButton` and `UserMenuExtras`. Every other symbol is reached
  *    only through a dynamic `import('$lib/cloud')`. A statically imported component

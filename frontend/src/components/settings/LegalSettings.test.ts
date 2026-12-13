@@ -116,21 +116,23 @@ describe('LegalSettings', () => {
     ackNextCursor = 'cursor-2';
     render(LegalSettings, { isAdmin: true, isSuperAdmin: false });
     await screen.findByTestId('legal-ack-table');
-    const ackCalls = () =>
-      mockAxios.get.mock.calls.filter(([url]) => url === '/legal/acknowledgments');
-    expect(ackCalls()[0][1]).toEqual({ params: { limit: 50, cursor: undefined } });
+    const requested = () =>
+      mockAxios.get.mock.calls
+        .filter(([url]) => url === '/legal/acknowledgments')
+        .map(([, config]) => config);
+    const first = { params: { limit: 50, cursor: undefined } };
+    const second = { params: { limit: 50, cursor: 'cursor-2' } };
+    expect(requested()).toEqual([first]);
 
     ackNextCursor = null;
     await fireEvent.click(screen.getByTestId('cursor-pager-next'));
-    await vi.waitFor(() => expect(ackCalls()).toHaveLength(2));
-    expect(ackCalls()[1][1]).toEqual({ params: { limit: 50, cursor: 'cursor-2' } });
+    await vi.waitFor(() => expect(requested()).toEqual([first, second]));
     await vi.waitFor(() =>
       expect((screen.getByTestId('cursor-pager-next') as HTMLButtonElement).disabled).toBe(true)
     );
 
     await fireEvent.click(screen.getByTestId('cursor-pager-previous'));
-    await vi.waitFor(() => expect(ackCalls()).toHaveLength(3));
-    expect(ackCalls()[2][1]).toEqual({ params: { limit: 50, cursor: undefined } });
+    await vi.waitFor(() => expect(requested()).toEqual([first, second, first]));
   });
 
   it('shows no pager when every acknowledgment fits one page', async () => {

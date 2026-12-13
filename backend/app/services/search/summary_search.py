@@ -142,6 +142,7 @@ def search_summaries(
     page: int = 1,
     page_size: int = 20,
     redaction_cfg: EffectiveRedactionConfig | None = None,
+    db: Session | None = None,
     include_quarantined: bool = False,
     speakers: list[str] | None = None,
     tags: list[str] | None = None,
@@ -157,7 +158,6 @@ def search_summaries(
     title_filter: str | None = None,
     file_uuid: str | None = None,
     exclude_file_uuids: list[str] | None = None,
-    db: Session | None = None,
 ) -> SummarySearchResult:
     """Hybrid (BM25 + kNN) search over the OpenSearch summary plane (issue #963).
 

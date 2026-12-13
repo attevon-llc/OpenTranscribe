@@ -56,7 +56,7 @@ def test_get_users(client, admin_token_headers, normal_user, admin_user):
     """Test listing all users (admin only endpoint)"""
     response = client.get("/api/users", headers=admin_token_headers)
     assert response.status_code == 200
-    users = response.json()
+    users = response.json()["items"]
     assert isinstance(users, list)
     # With fixtures, we should have at least 2 users
     assert len(users) >= 2

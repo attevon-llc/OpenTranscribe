@@ -84,44 +84,45 @@ def test_conflict_checks_exclude_the_account_being_edited(normal_user, admin_use
     )
 
 
-def test_paged_listings_honour_offset_and_limit(normal_user, admin_user, db_session):
-    first = user_queries.list_users_by_id(db_session, 0, 1)
-    second = user_queries.list_users_by_id(db_session, 1, 1)
-    assert len(first) == 1 and len(second) == 1
+def test_paged_listings_continue_after_their_cursor(normal_user, admin_user, db_session):
+    first, cursor = user_queries.list_users_by_id(db_session, None, 1)
+    second, _ = user_queries.list_users_by_id(db_session, cursor, 1)
+    assert len(first) == 1 and cursor is not None and len(second) == 1
     assert first[0].id < second[0].id
-    assert len(user_queries.list_users_by_name(db_session, 0, 1)) == 1
+    by_name, name_cursor = user_queries.list_users_by_name(db_session, None, 1)
+    assert len(by_name) == 1 and name_cursor is not None
 
 
 def test_approval_queue_lists_only_the_requested_status(normal_user, db_session):
     normal_user.approval_status = "pending"
     db_session.commit()
-    pending = user_queries.list_users_by_approval_status(db_session, "pending", 0, 500)
+    pending, _ = user_queries.list_users_by_approval_status(db_session, "pending", None, 500)
     assert normal_user.id in {u.id for u in pending}
     assert all(u.approval_status == "pending" for u in pending)
 
 
 def test_admin_search_applies_every_filter(normal_user, admin_user, db_session):
-    rows, total = user_queries.search_users_paginated(
+    rows, cursor = user_queries.search_users_paginated(
         db_session,
         text_query=str(admin_user.email),
         role="admin",
         auth_type=None,
         is_active=True,
-        offset=0,
+        cursor=None,
         limit=10,
     )
     assert [u.id for u in rows] == [admin_user.id]
-    assert total == 1
-    rows, total = user_queries.search_users_paginated(
+    assert cursor is None
+    rows, cursor = user_queries.search_users_paginated(
         db_session,
         text_query=str(admin_user.email),
         role="user",
         auth_type=None,
         is_active=None,
-        offset=0,
+        cursor=None,
         limit=10,
     )
-    assert (rows, total) == ([], 0)
+    assert (rows, cursor) == ([], None)
 
 
 def test_directory_search_excludes_the_caller_and_matches_personal_scope(
@@ -156,7 +157,7 @@ def test_account_counts_report_total_and_active(normal_user, db_session):
     "call",
     [
         lambda db, u: user_queries.get_user_by_uuid(db, u.uuid),
-        lambda db, u: user_queries.list_users_by_id(db, 0, 5),
+        lambda db, u: user_queries.list_users_by_id(db, None, 5),
         lambda db, u: user_queries.get_first_super_admin(db),
         lambda db, u: user_queries.get_email_by_user_id(db, [u.id]),
     ],

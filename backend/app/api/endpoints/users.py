@@ -33,6 +33,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
+from app.schemas.user import UserPage
 from app.schemas.user import UserSearchResult
 from app.services.request_context import RequestContext
 from app.services.user_queries import get_user_by_email
@@ -140,18 +141,20 @@ def create_user(user_data: UserCreate, db: Session) -> User:
     return new_user
 
 
-@router.get("", response_model=list[UserSchema])
+@router.get("", response_model=UserPage)
 def list_users(
     limit: int = Query(200, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
     """
-    List users (admin only) with optional pagination.
+    List users (admin only), by id, one keyset page at a time.
     """
-    users = list_users_by_id(db, offset, limit)
-    return users
+    users, next_cursor = list_users_by_id(db, cursor, limit)
+    return UserPage.model_validate(
+        {"items": users, "limit": limit, "next_cursor": next_cursor}, from_attributes=True
+    )
 
 
 router.include_router(users_self_service.router)

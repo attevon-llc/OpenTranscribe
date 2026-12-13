@@ -42,7 +42,8 @@
   let entries: AuthConfigAuditResponse[] = [];
   let loading = false;
   let loadingMore = false;
-  let hasMore = false;
+  /** Where the next page starts; `null` once the whole log is loaded. */
+  let nextCursor: string | null = null;
 
   $: categoryOptions = AUTH_CONFIG_CATEGORIES.map((value) => ({
     value,
@@ -57,26 +58,26 @@
   async function loadEntries() {
     loading = true;
     try {
-      const result = await AuthConfigApi.getAuditLog(category, PAGE_SIZE, 0);
-      entries = result;
-      hasMore = result.length === PAGE_SIZE;
+      const result = await AuthConfigApi.getAuditLog(category, PAGE_SIZE);
+      entries = result.items;
+      nextCursor = result.next_cursor;
     } catch (error: unknown) {
       console.error(`Failed to load auth config audit log for ${category}:`, error);
       toastStore.error(getErrorMessage(error, $t('settings.authAudit.loadFailed')));
       entries = [];
-      hasMore = false;
+      nextCursor = null;
     } finally {
       loading = false;
     }
   }
 
   async function loadMore() {
-    if (loadingMore || !hasMore) return;
+    if (loadingMore || nextCursor === null) return;
     loadingMore = true;
     try {
-      const result = await AuthConfigApi.getAuditLog(category, PAGE_SIZE, entries.length);
-      entries = [...entries, ...result];
-      hasMore = result.length === PAGE_SIZE;
+      const result = await AuthConfigApi.getAuditLog(category, PAGE_SIZE, nextCursor);
+      entries = [...entries, ...result.items];
+      nextCursor = result.next_cursor;
     } catch (error: unknown) {
       console.error('Failed to load more auth config audit entries:', error);
       toastStore.error(getErrorMessage(error, $t('settings.authAudit.loadFailed')));
@@ -166,7 +167,7 @@
       </table>
     </div>
 
-    {#if hasMore}
+    {#if nextCursor !== null}
       <div class="more-actions">
         <button type="button" class="btn btn-secondary btn-sm" on:click={loadMore} disabled={loadingMore}>
           {loadingMore ? $t('settings.authAudit.loading') : $t('settings.authAudit.loadMore')}

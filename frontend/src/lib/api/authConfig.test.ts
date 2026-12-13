@@ -89,86 +89,73 @@ describe('testConnection', () => {
 describe('getAuditLog clamping', () => {
   /** Pulls the request path and query params out of the captured call, so assertions
    * read the captured values rather than re-asserting the call itself. */
-  function lastGetCall(): { path: string; params: { limit: number; offset: number } } {
+  function lastGetCall(): { path: string; params: { limit: number; cursor?: string } } {
     const call = mockInstance.get.mock.calls[mockInstance.get.mock.calls.length - 1];
-    const [path, config] = call as [string, { params: { limit: number; offset: number } }];
+    const [path, config] = call as [string, { params: { limit: number; cursor?: string } }];
     return { path, params: config.params };
   }
 
-  it('uses the documented defaults (limit 100, offset 0) when called with none', async () => {
+  it('uses the documented default (limit 100, first page) when called with none', async () => {
     await AuthConfigApi.getAuditLog('ldap');
     const { path, params } = lastGetCall();
     expect(path).toBe('/admin/auth-config/audit/ldap');
-    expect(params).toEqual({ limit: 100, offset: 0 });
+    expect(params).toEqual({ limit: 100, cursor: undefined });
   });
 
   it('clamps a limit below the minimum up to 1', async () => {
     await AuthConfigApi.getAuditLog('ldap', 0);
-    const { params } = lastGetCall();
-    expect(params).toEqual({ limit: 1, offset: 0 });
+    expect(lastGetCall().params).toEqual({ limit: 1, cursor: undefined });
   });
 
   it('clamps a negative limit up to 1', async () => {
     await AuthConfigApi.getAuditLog('ldap', -50);
-    const { params } = lastGetCall();
-    expect(params).toEqual({ limit: 1, offset: 0 });
+    expect(lastGetCall().params).toEqual({ limit: 1, cursor: undefined });
   });
 
   it('clamps a limit above the max down to AUTH_CONFIG_AUDIT_MAX_LIMIT', async () => {
     await AuthConfigApi.getAuditLog('oidc', 10000);
     const { path, params } = lastGetCall();
     expect(path).toBe('/admin/auth-config/audit/oidc');
-    expect(params).toEqual({ limit: AUTH_CONFIG_AUDIT_MAX_LIMIT, offset: 0 });
+    expect(params).toEqual({ limit: AUTH_CONFIG_AUDIT_MAX_LIMIT, cursor: undefined });
   });
 
   it('truncates a fractional limit rather than rounding', async () => {
     // Math.trunc(50.9) === 50, not 51 — a caller passing a rounded-up value would
     // silently drift from what the server actually returns.
     await AuthConfigApi.getAuditLog('pki', 50.9);
-    const { params } = lastGetCall();
-    expect(params).toEqual({ limit: 50, offset: 0 });
+    expect(lastGetCall().params).toEqual({ limit: 50, cursor: undefined });
   });
 
   it('leaves an in-range integer limit unchanged', async () => {
     await AuthConfigApi.getAuditLog('saml', 250);
-    const { params } = lastGetCall();
-    expect(params).toEqual({ limit: 250, offset: 0 });
+    expect(lastGetCall().params).toEqual({ limit: 250, cursor: undefined });
   });
 
-  it('clamps a negative offset up to 0', async () => {
-    await AuthConfigApi.getAuditLog('proxy', 100, -10);
-    const { params } = lastGetCall();
-    expect(params).toEqual({ limit: 100, offset: 0 });
+  it('sends the cursor it was given, untouched', async () => {
+    await AuthConfigApi.getAuditLog('mfa', 100, 'opaque-cursor');
+    expect(lastGetCall().params).toEqual({ limit: 100, cursor: 'opaque-cursor' });
   });
 
-  it('truncates a fractional offset', async () => {
-    await AuthConfigApi.getAuditLog('session', 100, 5.9);
-    const { params } = lastGetCall();
-    expect(params).toEqual({ limit: 100, offset: 5 });
-  });
-
-  it('leaves a large positive offset unchanged (offset has no upper clamp)', async () => {
-    await AuthConfigApi.getAuditLog('mfa', 100, 100000);
-    const { params } = lastGetCall();
-    expect(params).toEqual({ limit: 100, offset: 100000 });
-  });
-
-  it('returns the audit rows from the server unchanged', async () => {
-    const rows = [
-      {
-        id: 1,
-        uuid: 'a-uuid',
-        config_key: 'ldap_bind_password',
-        old_value: '[redacted]',
-        new_value: '[redacted]',
-        change_type: 'update',
-        ip_address: '10.0.0.1',
-        created_at: '2026-01-01T00:00:00Z',
-      },
-    ];
-    mockInstance.get.mockResolvedValue({ data: rows });
+  it('returns the audit page from the server unchanged', async () => {
+    const page = {
+      items: [
+        {
+          id: 1,
+          uuid: 'a-uuid',
+          config_key: 'ldap_bind_password',
+          old_value: '[redacted]',
+          new_value: '[redacted]',
+          change_type: 'update',
+          ip_address: '10.0.0.1',
+          created_at: '2026-01-01T00:00:00Z',
+        },
+      ],
+      limit: 100,
+      next_cursor: null,
+    };
+    mockInstance.get.mockResolvedValue({ data: page });
     const result = await AuthConfigApi.getAuditLog('ldap');
-    expect(result).toEqual(rows);
+    expect(result).toEqual(page);
   });
 });
 

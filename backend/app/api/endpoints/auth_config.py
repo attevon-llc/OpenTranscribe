@@ -29,6 +29,7 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.auth_config import AuthConfig
 from app.models.user import User
+from app.schemas.auth_config import AuthConfigAuditPage
 from app.schemas.auth_config import AuthConfigAuditResponse
 from app.schemas.auth_config import AuthConfigResponse
 from app.schemas.auth_config import AuthConfigStatusResponse
@@ -355,26 +356,26 @@ def update_config_category(
 router.include_router(auth_config_connection_tests.router)
 
 
-@router.get("/audit/{category}", response_model=list[AuthConfigAuditResponse])
+@router.get("/audit/{category}", response_model=AuthConfigAuditPage)
 def get_audit_log(
     category: str,
     limit: int = Query(100, ge=1, le=MAX_AUDIT_LOG_LIMIT),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
-) -> list[AuthConfigAuditResponse]:
+) -> AuthConfigAuditPage:
     """Get audit log for configuration changes.
 
-    Returns audit log entries for the specified category, ordered by
+    Returns a keyset page of audit log entries for the specified category, ordered by
     most recent first.
 
     Args:
         category: Configuration category to filter by
         limit: Maximum number of entries to return (default 100)
-        offset: Number of entries to skip for pagination
+        cursor: ``next_cursor`` of the previous page
 
     Returns:
-        List of audit log entries
+        One page of audit log entries and the cursor after it
 
     Raises:
         HTTPException: 400 if the category is not valid. This route had no
@@ -388,11 +389,11 @@ def get_audit_log(
         f"Auth config audit log for '{category}' requested by super admin {current_user.email}"
     )
 
-    audits = AuthConfigService.get_audit_log(
+    audits, next_cursor = AuthConfigService.get_audit_log(
         db=db,
         category=category,
         limit=limit,
-        offset=offset,
+        cursor=cursor,
     )
 
     # Resolve the actors in one query rather than per row. Since v387 `changed_by` is
@@ -405,7 +406,7 @@ def get_audit_log(
     if actor_ids:
         actor_emails = get_email_by_user_id(db, actor_ids)
 
-    return [
+    items = [
         AuthConfigAuditResponse(
             id=audit.id,
             uuid=str(audit.uuid),
@@ -421,6 +422,7 @@ def get_audit_log(
         )
         for audit in audits
     ]
+    return AuthConfigAuditPage(items=items, limit=limit, next_cursor=next_cursor)
 
 
 @router.post("/migrate")

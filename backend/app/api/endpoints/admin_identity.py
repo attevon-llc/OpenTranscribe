@@ -428,25 +428,24 @@ def admin_search_users(
     auth_type: str | None = Query(None, description="Filter by auth type"),
     is_active: bool | None = Query(None, description="Filter by active status"),
     limit: int = Query(default=50, le=200, description="Maximum results to return"),
-    offset: int = Query(default=0, ge=0, description="Offset for pagination"),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
-    """Advanced user search with filtering and pagination."""
-    users, total = search_users_paginated(
+    """Advanced user search with filtering, by id, one keyset page at a time."""
+    users, next_cursor = search_users_paginated(
         db,
         text_query=query,
         role=role,
         auth_type=auth_type,
         is_active=is_active,
-        offset=offset,
+        cursor=cursor,
         limit=limit,
     )
 
     return {
-        "total": total,
-        "offset": offset,
         "limit": limit,
+        "next_cursor": next_cursor,
         "users": [
             {
                 "uuid": str(u.uuid),

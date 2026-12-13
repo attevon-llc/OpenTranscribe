@@ -26,6 +26,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
+from app.schemas.user import UserPage
 from app.services import removed_member_service
 from app.services.account_security_service import DeletedUser
 from app.services.account_security_service import assert_not_last_super_admin
@@ -240,21 +241,23 @@ def get_admin_stats(
         ) from e
 
 
-@router.get("/users", response_model=list[UserSchema])
+@router.get("/users", response_model=UserPage)
 def get_admin_users(
     limit: int = Query(200, ge=1, le=1000, description="Max users to return"),
-    offset: int = Query(0, ge=0, description="Number of users to skip"),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
-) -> list[User]:
+) -> UserPage:
     """
-    Get users for admin panel with pagination.
+    Get users for the admin panel, by name, one keyset page at a time.
 
-    Defaults to 200 users which covers most deployments without breaking
-    existing frontend code. Use limit/offset for larger user bases.
+    Pass ``next_cursor`` back as ``cursor`` until it is ``null``.
     """
     try:
-        return list_users_by_name(db, offset, limit)
+        users, next_cursor = list_users_by_name(db, cursor, limit)
+        return UserPage.model_validate(
+            {"items": users, "limit": limit, "next_cursor": next_cursor}, from_attributes=True
+        )
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
         # anything it catches into a 500, which would report a deliberate 401/403/404/422

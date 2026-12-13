@@ -29,7 +29,7 @@
   export async function load() {
     loading = true;
     try {
-      accounts = await UserApprovalsApi.list();
+      accounts = (await UserApprovalsApi.list()).items;
       dispatch('countchange', accounts.length);
     } catch (err: unknown) {
       accounts = [];

@@ -24,6 +24,13 @@ export interface AuthConfigResponse {
   updated_at: string;
 }
 
+/** One keyset page of the audit log, newest first; `next_cursor` goes back as `cursor`. */
+export interface AuthConfigAuditPage {
+  items: AuthConfigAuditResponse[];
+  limit: number;
+  next_cursor: string | null;
+}
+
 export interface AuthConfigAuditResponse {
   id: number;
   uuid: string;
@@ -302,12 +309,12 @@ export class AuthConfigApi {
   static async getAuditLog(
     category: string,
     limit: number = 100,
-    offset: number = 0
-  ): Promise<AuthConfigAuditResponse[]> {
+    cursor: string | null = null
+  ): Promise<AuthConfigAuditPage> {
     const response = await axiosInstance.get(`/admin/auth-config/audit/${category}`, {
       params: {
         limit: Math.min(Math.max(Math.trunc(limit), 1), AUTH_CONFIG_AUDIT_MAX_LIMIT),
-        offset: Math.max(Math.trunc(offset), 0),
+        cursor: cursor ?? undefined,
       },
     });
     return response.data;

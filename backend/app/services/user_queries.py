@@ -18,9 +18,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_types import AUTH_TYPE_SERVICE
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.organization import OrganizationMembership
 from app.models.user import User
-from app.utils.pagination import paginate
 
 
 def get_user_by_uuid(db: Session, user_uuid: UUID | str) -> User | None:
@@ -91,38 +92,68 @@ def find_other_user_by_email_ci(db: Session, email: str, exclude_user_id: int) -
     )
 
 
-def list_users_by_id(db: Session, offset: int, limit: int) -> list[User]:
-    """A page of accounts ordered by primary key."""
-    return db.query(User).order_by(User.id).offset(offset).limit(limit).all()
+#: Accounts by primary key (the plain admin list and the filtered search).
+USER_ID_KEYSET = Keyset([User.id])
+
+#: Accounts by case-insensitive full name, then id. The name is read back from the row (the
+#: ``name_key`` column), not recomputed in Python, so the cursor holds exactly what the SQL
+#: sorted on. ``full_name`` is nullable and PostgreSQL sorts NULLs last in an ascending order;
+#: ``ix_user_lower_full_name_id`` is built in this order.
+USER_NAME_KEY = func.lower(User.full_name).label("name_key")
+USER_NAME_KEYSET = Keyset([USER_NAME_KEY, User.id], ["asc", "asc"], ["last", None])
+
+#: The approval queue, oldest first (a work queue), ``id`` as the tie-break.
+APPROVAL_QUEUE_KEYSET = Keyset([User.created_at, User.id])
 
 
-def list_users_by_name(db: Session, offset: int, limit: int) -> list[User]:
-    """A page of accounts ordered by case-insensitive full name, then id.
+def _users_page(
+    query: Any, keyset: Keyset, cursor: str | None, limit: int
+) -> tuple[list[Any], str | None]:
+    """``query`` restricted to the rows after ``cursor`` in ``keyset`` order: a page and the next cursor."""
+    values = keyset.parse(cursor)
+    if values is not None:
+        query = query.filter(keyset.predicate(values))
+    rows = query.order_by(*keyset.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, keyset)
+
+
+def list_users_by_id(db: Session, cursor: str | None, limit: int) -> tuple[list[User], str | None]:
+    """A keyset page of accounts ordered by primary key, and the cursor after it.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not an account-list cursor (the API answers 422).
+    """
+    return _users_page(db.query(User), USER_ID_KEYSET, cursor, limit)
+
+
+def list_users_by_name(
+    db: Session, cursor: str | None, limit: int
+) -> tuple[list[User], str | None]:
+    """A keyset page of accounts ordered by case-insensitive full name, then id.
 
     The id makes the order total: two accounts with one name could otherwise swap between two
     page requests and one of them be shown twice and the other never.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not an account-name cursor (the API answers 422).
     """
-    return (
-        db.query(User)
-        .order_by(func.lower(User.full_name), User.id)
-        .offset(offset)
-        .limit(limit)
-        .all()
+    values = USER_NAME_KEYSET.parse(cursor)
+    query = db.query(User, USER_NAME_KEY)
+    if values is not None:
+        query = query.filter(USER_NAME_KEYSET.predicate(values))
+    rows = query.order_by(*USER_NAME_KEYSET.order_by()).limit(limit + 1).all()
+    page, next_cursor = split_page(
+        rows, limit, USER_NAME_KEYSET, values=lambda r: (r.name_key, r.User.id)
     )
+    return [r.User for r in page], next_cursor
 
 
 def list_users_by_approval_status(
-    db: Session, approval_status: str, offset: int, limit: int
-) -> list[User]:
-    """A page of accounts in ``approval_status``, oldest first (a work queue)."""
-    return (
-        db.query(User)
-        .filter(User.approval_status == approval_status)
-        .order_by(User.created_at, User.id)
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
+    db: Session, approval_status: str, cursor: str | None, limit: int
+) -> tuple[list[User], str | None]:
+    """A keyset page of accounts in ``approval_status``, oldest first (a work queue)."""
+    query = db.query(User).filter(User.approval_status == approval_status)
+    return _users_page(query, APPROVAL_QUEUE_KEYSET, cursor, limit)
 
 
 def search_directory(
@@ -170,15 +201,15 @@ def search_users_paginated(
     role: str | None,
     auth_type: str | None,
     is_active: bool | None,
-    offset: int,
+    cursor: str | None,
     limit: int,
-) -> tuple[list[Any], int]:
-    """``(rows, total)`` for the admin user search, by id; every filter is optional.
+) -> tuple[list[Any], str | None]:
+    """A keyset page of accounts for the admin user search, by id; every filter is optional.
 
-    Ordered by id: with no ORDER BY an OFFSET page is whatever order the scan produced, so
-    consecutive pages could overlap or skip accounts.
+    Raises:
+        InvalidCursorError: ``cursor`` is not an account-list cursor (the API answers 422).
     """
-    q = db.query(User).order_by(User.id)
+    q = db.query(User)
     if text_query:
         q = q.filter(
             or_(User.email.ilike(f"%{text_query}%"), User.full_name.ilike(f"%{text_query}%"))
@@ -189,7 +220,7 @@ def search_users_paginated(
         q = q.filter(User.auth_type == auth_type)
     if is_active is not None:
         q = q.filter(User.is_active == is_active)
-    return paginate(q, offset, limit)
+    return _users_page(q, USER_ID_KEYSET, cursor, limit)
 
 
 def count_user_accounts(db: Session, expired_filter: ColumnElement[bool]) -> Any:

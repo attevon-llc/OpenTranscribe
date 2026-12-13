@@ -46,7 +46,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.approval import ApprovalDecisionRequest
 from app.schemas.approval import ApprovalDecisionResponse
-from app.schemas.approval import PendingAccount
+from app.schemas.approval import PendingAccountPage
 from app.services.account_security_service import revoke_all_sessions
 from app.services.user_queries import list_users_by_approval_status
 from app.services.uuid_helpers import get_user_by_uuid
@@ -118,20 +118,23 @@ def _load_decidable(db: Session, user_uuid: str) -> User:
     return user
 
 
-@router.get("", response_model=list[PendingAccount])
+@router.get("", response_model=PendingAccountPage)
 def list_pending_accounts(
     limit: int = Query(200, ge=1, le=1000, description="Max accounts to return"),
-    offset: int = Query(0, ge=0, description="Number of accounts to skip"),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
     """List accounts awaiting administrator approval, oldest first.
 
     Oldest first because this is a queue: the person who has been waiting longest
-    is the one to deal with next. Paginated on the same shape as
+    is the one to deal with next. Paged by keyset cursor like
     ``GET /admin/users``.
     """
-    return list_users_by_approval_status(db, APPROVAL_PENDING, offset, limit)
+    accounts, next_cursor = list_users_by_approval_status(db, APPROVAL_PENDING, cursor, limit)
+    return PendingAccountPage.model_validate(
+        {"items": accounts, "limit": limit, "next_cursor": next_cursor}, from_attributes=True
+    )
 
 
 @router.post("/{user_uuid}/approve", response_model=ApprovalDecisionResponse)

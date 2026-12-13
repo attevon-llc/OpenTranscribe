@@ -11,21 +11,21 @@ import { AuthConfigApi, AUTH_CONFIG_AUDIT_MAX_LIMIT } from './authConfig';
 const get = vi.mocked(axiosInstance.get);
 
 /** axios 1.19's generic `params` type no longer collapses to `any` under `vi.mocked` inference. */
-function requestParams(callIndex: number): { limit: number; offset: number } {
-  return get.mock.calls[callIndex][1]?.params as { limit: number; offset: number };
+function requestParams(callIndex: number): { limit: number; cursor?: string } {
+  return get.mock.calls[callIndex][1]?.params as { limit: number; cursor?: string };
 }
 
 describe('AuthConfigApi.getAuditLog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    get.mockResolvedValue({ data: [] } as never);
+    get.mockResolvedValue({ data: { items: [], limit: 100, next_cursor: null } } as never);
   });
 
-  it('requests the category route with a bounded page', async () => {
+  it('requests the category route with a bounded first page', async () => {
     await AuthConfigApi.getAuditLog('ldap');
 
     expect(get).toHaveBeenCalledWith('/admin/auth-config/audit/ldap', {
-      params: { limit: 100, offset: 0 },
+      params: { limit: 100, cursor: undefined },
     });
   });
 
@@ -35,15 +35,15 @@ describe('AuthConfigApi.getAuditLog', () => {
     expect(requestParams(0).limit).toBe(AUTH_CONFIG_AUDIT_MAX_LIMIT);
   });
 
-  it('clamps non-positive limits and offsets', async () => {
-    await AuthConfigApi.getAuditLog('pki', 0, -5);
+  it('clamps a non-positive limit', async () => {
+    await AuthConfigApi.getAuditLog('pki', 0);
 
-    expect(requestParams(0)).toEqual({ limit: 1, offset: 0 });
+    expect(requestParams(0)).toEqual({ limit: 1, cursor: undefined });
   });
 
-  it('passes the offset through for paging', async () => {
-    await AuthConfigApi.getAuditLog('session', 50, 150);
+  it('passes the cursor through for the next page', async () => {
+    await AuthConfigApi.getAuditLog('session', 50, 'cur-2');
 
-    expect(requestParams(0)).toEqual({ limit: 50, offset: 150 });
+    expect(requestParams(0)).toEqual({ limit: 50, cursor: 'cur-2' });
   });
 });

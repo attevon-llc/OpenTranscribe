@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db.keyset import Keyset
+from app.db.keyset import after
+from app.db.keyset import split_page
 from app.models.erasure import ErasureLedgerEntry
 from app.models.erasure import ErasureReceipt
 from app.models.media import MediaFile
@@ -16,24 +18,28 @@ from app.models.media import MediaFile
 ORG_VISIBLE_SUBJECT_TYPES = ("org_member", "file")
 
 
+#: Newest request first, ``id`` as the tie-break.
+LEDGER_KEYSET = Keyset([ErasureLedgerEntry.requested_at, ErasureLedgerEntry.id], ["desc", "desc"])
+
+
 def list_ledger_page(
-    db: Session, *, status: str | None, page: int, per_page: int
-) -> tuple[list[ErasureLedgerEntry], int, dict[int, str]]:
-    """One page of ledger entries (newest first), the total, and each entry's latest receipt outcome."""
+    db: Session, *, status: str | None, cursor: str | None, limit: int
+) -> tuple[list[ErasureLedgerEntry], str | None, dict[int, str]]:
+    """A keyset page of ledger entries (newest first), the next cursor and latest receipt outcomes.
+
+    The third item maps each entry's id to the outcome of its latest receipt.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a ledger cursor (the API answers 422).
+    """
     query = select(ErasureLedgerEntry)
-    count = select(func.count()).select_from(ErasureLedgerEntry)
     if status:
         query = query.where(ErasureLedgerEntry.status == status)
-        count = count.where(ErasureLedgerEntry.status == status)
-    entries = list(
-        db.execute(
-            query.order_by(ErasureLedgerEntry.requested_at.desc(), ErasureLedgerEntry.id.desc())
-            .offset((page - 1) * per_page)
-            .limit(per_page)
-        )
-        .scalars()
-        .all()
+    query = after(query, LEDGER_KEYSET, LEDGER_KEYSET.parse(cursor))
+    rows = list(
+        db.execute(query.order_by(*LEDGER_KEYSET.order_by()).limit(limit + 1)).scalars().all()
     )
+    entries, next_cursor = split_page(rows, limit, LEDGER_KEYSET)
     latest: dict[int, str] = {}
     if entries:
         for receipt in db.execute(
@@ -42,7 +48,7 @@ def list_ledger_page(
             .order_by(ErasureReceipt.generated_at, ErasureReceipt.id)
         ).scalars():
             latest[int(receipt.ledger_entry_id)] = str(receipt.outcome)
-    return entries, int(db.execute(count).scalar_one()), latest
+    return entries, next_cursor, latest
 
 
 def get_ledger_entry(db: Session, ledger_uuid: UUID) -> ErasureLedgerEntry | None:

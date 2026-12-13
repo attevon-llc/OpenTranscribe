@@ -93,7 +93,7 @@ beforeEach(() => {
   mockAxios.get.mockResolvedValue({ data: {} });
   mockAxios.post.mockResolvedValue({ data: {} });
   mockUserSettingsApi.getRecordingSettings.mockResolvedValue(RECORDING_SETTINGS);
-  mockUserApprovalsApi.list.mockResolvedValue([]);
+  mockUserApprovalsApi.list.mockResolvedValue({ items: [], limit: 200, next_cursor: null });
   setUser('user');
 });
 
@@ -801,7 +801,11 @@ describe('settings search placement', () => {
 
 describe('pending-approval badge', () => {
   it('fetches the count on mount for an admin and shows it on the Users nav item', async () => {
-    mockUserApprovalsApi.list.mockResolvedValue([{ uuid: 'a' }, { uuid: 'b' }]);
+    mockUserApprovalsApi.list.mockResolvedValue({
+      items: [{ uuid: 'a' }, { uuid: 'b' }],
+      limit: 200,
+      next_cursor: null,
+    });
     setUser('admin');
     const { container } = openModal();
     await waitForOpen(container);

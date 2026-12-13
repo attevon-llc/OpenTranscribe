@@ -30,22 +30,26 @@ describe('isAlreadyDecided', () => {
 });
 
 describe('list', () => {
-  it('defaults to limit 200 offset 0, oldest first', async () => {
-    mockInstance.get.mockResolvedValue({ data: [{ uuid: 'u1' }] });
+  it('defaults to a page of 200 from the start, oldest first', async () => {
+    mockInstance.get.mockResolvedValue({
+      data: { items: [{ uuid: 'u1' }], limit: 200, next_cursor: null },
+    });
     const result = await UserApprovalsApi.list();
     expect(mockInstance.get).toHaveBeenCalledWith('/admin/user-approvals', {
-      params: { limit: 200, offset: 0 },
+      params: { limit: 200, cursor: undefined },
     });
-    expect(result).toHaveLength(1);
+    expect(result.items).toHaveLength(1);
   });
 
   it('passes through a custom page', async () => {
-    mockInstance.get.mockResolvedValue({ data: [{ uuid: 'u2' }] });
-    const result = await UserApprovalsApi.list(50, 100);
-    expect(mockInstance.get).toHaveBeenCalledWith('/admin/user-approvals', {
-      params: { limit: 50, offset: 100 },
+    mockInstance.get.mockResolvedValue({
+      data: { items: [{ uuid: 'u2' }], limit: 50, next_cursor: 'c-3' },
     });
-    expect(result).toEqual([{ uuid: 'u2' }]);
+    const result = await UserApprovalsApi.list(50, 'c-2');
+    expect(mockInstance.get).toHaveBeenCalledWith('/admin/user-approvals', {
+      params: { limit: 50, cursor: 'c-2' },
+    });
+    expect(result).toEqual({ items: [{ uuid: 'u2' }], limit: 50, next_cursor: 'c-3' });
   });
 });
 

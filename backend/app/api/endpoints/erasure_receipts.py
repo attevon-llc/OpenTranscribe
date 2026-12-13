@@ -101,14 +101,14 @@ def list_erasures(
     request: Request,
     response: Response,  # required by slowapi
     status_filter: str | None = Query(None, alias="status"),
-    page: int = Query(1, ge=1),
-    per_page: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=1, le=200),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ) -> ErasureLedgerPage:
-    """Ledger entries newest first, each with the outcome of its latest receipt."""
-    entries, total, latest = read_queries.list_ledger_page(
-        db, status=status_filter, page=page, per_page=per_page
+    """Ledger entries newest first (keyset cursor), each with the outcome of its latest receipt."""
+    entries, next_cursor, latest = read_queries.list_ledger_page(
+        db, status=status_filter, cursor=cursor, limit=limit
     )
     return ErasureLedgerPage(
         items=[
@@ -125,9 +125,8 @@ def list_erasures(
             )
             for e in entries
         ],
-        total=total,
-        page=page,
-        per_page=per_page,
+        limit=limit,
+        next_cursor=next_cursor,
     )
 
 

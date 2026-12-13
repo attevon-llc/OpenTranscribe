@@ -246,8 +246,7 @@ class TestAdminEndpoints:
         """Admin can list all users."""
         response = client.get("/api/admin/users", headers=admin_token_headers)
         assert response.status_code == 200
-        users = response.json()
-        assert isinstance(users, list)
+        assert isinstance(response.json()["items"], list)
 
 
 class TestAdminAccountManagement:

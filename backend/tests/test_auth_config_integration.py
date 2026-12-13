@@ -424,8 +424,8 @@ class TestAuditLogIntegration:
             user_id=admin_user.id,
         )
 
-        audits = AuthConfigService.get_audit_log(db_session, config_key=key)
-        assert len(audits) >= 2
+        audits, next_cursor = AuthConfigService.get_audit_log(db_session, config_key=key)
+        assert len(audits) >= 2 and next_cursor is None
 
 
 # ===== get_config_by_category Tests =====

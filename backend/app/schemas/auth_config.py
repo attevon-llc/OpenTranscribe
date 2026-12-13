@@ -81,6 +81,14 @@ class AuthConfigAuditResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AuthConfigAuditPage(BaseModel):
+    """One keyset page of the audit log, newest first; ``next_cursor`` continues it."""
+
+    items: list[AuthConfigAuditResponse]
+    limit: int
+    next_cursor: str | None = None
+
+
 # Category-specific configuration schemas
 #
 # Invariants enforced by tests/unit/test_auth_config_validation.py:

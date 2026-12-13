@@ -12,8 +12,8 @@ of those is the planner's right answer; what is asserted is the read into the bi
 (``media_file``, ``user``): (a) by its index, (b) never a sequential scan, (c) the tenant in the
 index condition, (d) no spill or JIT (``app_plan``), (e) bounded by the page.
 
-The administrators' page-number routes still page with OFFSET (DB-B5b converts them); they are
-planned as they are.
+The administrators' lists page by keyset cursor: each paged statement is planned for its first
+page and for a page after a cursor.
 """
 
 from __future__ import annotations

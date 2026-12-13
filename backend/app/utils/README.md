@@ -21,7 +21,6 @@ utils/
 ├── Database, identity and access
 │   ├── db_helpers.py           # Query builders, tenant scoping (apply_tenant_scope)
 │   ├── uuid7.py                # RFC 9562 UUIDv7 generator (the default= for every model uuid column)
-│   ├── pagination.py           # paginate(): count + offset + limit in one call
 │   ├── tenant_sharing.py       # Tenant gates for per-user items shared "with everyone"
 │   ├── encryption.py           # AES-256-GCM encryption for stored secrets (legacy Fernet auto-detected)
 │   ├── client_ip.py            # Single source of truth for "who is this request from?"
@@ -172,7 +171,7 @@ def test_not_found_error():
 ## 🚀 Performance Considerations
 
 - Prefer `db.scalars(select(...))` / eager loading (`joinedload`, `selectinload`) over per-row lazy loads in loops
-- Use `paginate()` instead of hand-rolled count + offset + limit
+- Page lists with `app/db/keyset.py` (keyset cursor), never `OFFSET`
 - Keep heavy imports lazy so CPU-only workers and fast unit tests can import these modules
 
 ## 🔧 Adding New Utilities

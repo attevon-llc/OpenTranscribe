@@ -24,11 +24,13 @@ import pytest
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import assert_scope_in_index_cond
+from app_plan import explain_last
 from app_plan import render
 from app_plan import scanned
 from library_plan import plan_of
 from library_plan import plans_of
 from library_plan import reads_one_of
+from library_plan import scanned_beyond
 from library_plan import sql_ids
 from plan_worlds import LIBRARY_SEED
 from plan_worlds import indexes_led_by
@@ -47,6 +49,17 @@ PLAN_SEED = LIBRARY_SEED
 PAGE = 50
 #: A point read (one file, one collection) may touch this many rows at any node.
 POINT = 10
+
+
+def _a_point_read_of_the_shares(db, call) -> dict[str, Any]:
+    """A point read that consults ``collection_share``: bounded beyond the small tables, and,
+    with sequential scans priced out, every share found by its collection in an index condition
+    (so the read stays keyed when a deployment's shares outgrow a page or two)."""
+    plan: dict[str, Any] = plan_of(db, call)
+    assert scanned_beyond(plan) < POINT, render(plan)
+    forced = explain_last(db, call, forced=True)
+    assert_scope_in_index_cond(forced, "collection_share", "collection_id")
+    return plan
 
 
 # --- files ----------------------------------------------------------------------------------
@@ -72,12 +85,11 @@ def test_the_best_share_on_a_file_starts_from_its_collection_membership(seed_ses
 
     assert pq.best_share_rank_on_file(db, h["shared_file_a"], h["small_member_a"]) > 0
     assert pq.best_share_rank_on_file(db, h["shared_file_a"], h["directory_a"]) == 0
-    plan = plan_of(
+    plan = _a_point_read_of_the_shares(
         db, lambda: pq.best_share_rank_on_file(db, h["shared_file_a"], h["small_member_a"])
     )
     reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")
-    assert scanned(plan) < POINT, render(plan)
 
 
 def test_the_pending_removal_check_reads_no_big_table(seed_session, seed_handle):
@@ -93,10 +105,11 @@ def test_who_can_reach_a_file_is_read_through_its_membership(seed_session, seed_
     reach = pq.users_with_file_access(db, h["shared_file_a"])
     assert sorted(reach) == sorted({h["big_a"], h["small_member_a"]})
     assert pq.users_with_file_access(db, -1) == []
-    plan = plan_of(db, lambda: pq.users_with_file_access(db, h["shared_file_a"]))
+    plan = _a_point_read_of_the_shares(
+        db, lambda: pq.users_with_file_access(db, h["shared_file_a"])
+    )
     reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")
-    assert scanned(plan) < POINT, render(plan)
 
 
 def test_who_can_reach_a_file_is_one_statement_however_many_groups_share_it(
@@ -285,13 +298,13 @@ def test_one_collection_rank_is_a_primary_key_probe(seed_session, seed_handle):
     uuid = db.execute(text("SELECT uuid FROM collection WHERE id = :c"), {"c": restricted}).scalar()
     assert pq.collection_id_by_uuid(db, uuid) == restricted
     by_id = indexes_led_by(db, "collection", "id")
-    for call in (
-        lambda: pq.collection_rank(db, restricted, h["small_member_a"]),
-        lambda: pq.collection_tenant(db, restricted),
-    ):
-        plan = plan_of(db, call)
-        reads_one_of(plan, by_id)
-        assert scanned(plan) < POINT, render(plan)
+    plan = _a_point_read_of_the_shares(
+        db, lambda: pq.collection_rank(db, restricted, h["small_member_a"])
+    )
+    reads_one_of(plan, by_id)
+    plan = plan_of(db, lambda: pq.collection_tenant(db, restricted))
+    reads_one_of(plan, by_id)
+    assert scanned(plan) < POINT, render(plan)
     plan = plan_of(db, lambda: pq.collection_id_by_uuid(db, uuid))
     reads_one_of(plan, indexes_led_by(db, "collection", "uuid"))
 

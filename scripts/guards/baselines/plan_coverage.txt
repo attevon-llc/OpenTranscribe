@@ -8,7 +8,6 @@ backend/app/services/admin_file_queries.py	2	uncovered at guard landing 2026-12;
 backend/app/services/asr_config_queries.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/chat/conversation_queries.py	19	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/chat/message_source_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/clustering/queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/collection_queries.py	29	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/comment_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/content_hold_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
@@ -33,11 +32,6 @@ backend/app/services/privacy/dsr_queries.py	1	uncovered at guard landing 2026-12
 backend/app/services/privacy/export_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/scim_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/search_reindex_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/speaker_cluster_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/speaker_label_queries.py	3	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/speaker_list_queries.py	11	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/speaker_matching/match_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/speaker_profile_queries.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/summary_prompt_queries.py	14	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/support_access_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/system_setting_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

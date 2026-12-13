@@ -169,7 +169,7 @@ def test_assert_index_used_names_the_index_or_any_index():
     app_plan.assert_index_used(_BITMAP, "ix_speaker_profile_state")
     app_plan.assert_index_used(_BITMAP)
     with pytest.raises(AssertionError, match="Seq Scan on speaker"):
-        app_plan.assert_index_used(_ANALYZED, "idx_media_file_uuid")
+        app_plan.assert_index_used(_ANALYZED, "media_file_uuid_key")
     with pytest.raises(AssertionError):
         app_plan.assert_index_used({"Node Type": "Seq Scan", "Relation Name": "t"})
 

@@ -146,7 +146,7 @@ Plan tests use `backend/tests/app_plan.py`:
 from app_plan import assert_index_used, assert_no_seq_scan, explain_last
 
 plan = explain_last(db_session, lambda: queries.access_row(db_session, file_uuid))
-assert_index_used(plan, "idx_media_file_uuid")
+assert_index_used(plan, "media_file_uuid_key")
 assert_no_seq_scan(plan, "media_file")
 ```
 

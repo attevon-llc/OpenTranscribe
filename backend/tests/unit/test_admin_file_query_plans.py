@@ -110,10 +110,15 @@ def test_the_platform_review_list_reads_only_taken_down_files(
     seed_session, seed_handle, include_legal_holds
 ):
     """``GET /admin/files/quarantined``: a takedown or a legal hold is rare, so a page, the
-    first or the one after a cursor, is a walk of a partial index that holds only them."""
+    first or the one after a cursor, is a walk of a partial index that holds only them.
+
+    Both lists read ``ix_media_file_takedown_review`` (``is_quarantined OR legal_hold``), so the
+    takedowns-only list may pass over the held rows too: the bound is that index, never the
+    library. (v501 dropped the narrower ``ix_media_file_is_quarantined``, which held only
+    takedowns but kept an organization's list from its tenant-led index.)"""
     db, h = seed_session, seed_handle
     quarantined, held = _take_down(db, h["big_a"])
-    expected = quarantined + held if include_legal_holds else quarantined
+    expected = quarantined + held
 
     rows, cursor = afq.list_quarantined_files(
         db, include_legal_holds=include_legal_holds, cursor=None, limit=PAGE

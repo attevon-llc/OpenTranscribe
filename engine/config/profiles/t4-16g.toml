@@ -62,7 +62,7 @@ max_queue_delay_us = 0
 # PROVISIONAL, derived: copied from the 3080 Ti (the FP16 weights).
 weights_mb = 1545
 # PROVISIONAL, derived: copied from the 3080 Ti (the lane at 8 groups; its shape, not the card, sizes it).
-workspace_mb = 1622
+workspace_mb = 1307
 
 [models.whisper-large-v3-turbo.batching]
 # PROVISIONAL, derived: copied from the 3080 Ti's knee (12 windows).

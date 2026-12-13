@@ -126,10 +126,10 @@ fn a_derived_24_gb_card_takes_the_arena_and_pins_parakeet_and_whisper() {
         );
     }
     // 928 headroom + 512 arena + (33 + 2698) speakrs + (181 + 559) gender + 903 live copy + 3780
-    // Parakeet + 3167 Whisper.
+    // Parakeet + 2852 Whisper.
     assert_eq!(
         loaded.budget.committed_mb,
-        Some(928 + 512 + 2731 + 740 + 903 + 3780 + 3167)
+        Some(928 + 512 + 2731 + 740 + 903 + 3780 + 2852)
     );
 }
 

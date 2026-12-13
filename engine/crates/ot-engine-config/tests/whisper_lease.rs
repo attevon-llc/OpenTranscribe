@@ -83,7 +83,7 @@ fn the_sized_lease_replaces_the_profiles_rows_and_the_budget_sums_it() {
     let slot = &rows.config.models.whisper_large_v3_turbo.vram;
     assert_eq!(
         (slot.weights_mb.value(), slot.workspace_mb.value()),
-        (Some(&1545), Some(&1622)),
+        (Some(&1545), Some(&1307)),
         "the measured rows"
     );
 
@@ -157,7 +157,7 @@ fn a_slot_the_sizer_cannot_size_keeps_the_rows_and_says_why() {
         WhisperLeaseSource::Unsized("no export at /models/x".into())
     );
     let vram = &loaded.config.models.whisper_large_v3_turbo.vram;
-    assert_eq!(vram.workspace_mb.value(), Some(&1622));
+    assert_eq!(vram.workspace_mb.value(), Some(&1307));
 }
 
 #[test]

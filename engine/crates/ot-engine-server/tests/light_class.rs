@@ -31,8 +31,8 @@ struct Model {
     heads: usize,
     ffn: usize,
     vocab: usize,
-    /// Entries of `alignment_heads` in its `generation_config.json`: the replay rows capture one
-    /// attention head each.
+    /// Entries of `alignment_heads` in its `generation_config.json`: the decode-capture rows hold
+    /// one attention head each.
     alignment_heads: usize,
 }
 
@@ -155,7 +155,11 @@ fn every_light_class_leases_what_its_lane_takes_and_points_at_the_pinned_export(
             usize::try_from(slot["native"]["lane"]["groups"].as_integer().unwrap()).unwrap();
         let width = usize::try_from(slot["native"]["lane"]["width"].as_integer().unwrap()).unwrap();
         let d = dims(m);
-        let decode = LaneShape::of_model(&d, groups, width).aligning(m.alignment_heads);
+        // The defaults ship live Whisper with AlignAtt (`EngineConfig::decode_capture`), so the
+        // lane the loader leases keeps a decode-capture row per group.
+        let decode = LaneShape::of_model(&d, groups, width)
+            .aligning(m.alignment_heads)
+            .capturing_decode();
         let detect = LaneShape::of_model(&d, 1, 1);
         let resident = resident_bytes(&d, (&decode, &detect), true, HOST_FEATURES_BATCH).unwrap();
         let (weights, workspace) = (

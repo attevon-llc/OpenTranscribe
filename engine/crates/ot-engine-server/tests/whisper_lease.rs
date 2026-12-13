@@ -143,10 +143,16 @@ fn operator_file(scratch: &Path, model: &Model, dir: &Path) -> PathBuf {
 }
 
 /// The lease the card's registry takes for `model` at the slot's lane (`native.lane`, 8 x 5):
-/// computed here from the dimensions, MiB rounded up, as the loader sizes it.
+/// computed here from the dimensions, MiB rounded up, as the loader sizes it. The lane keeps
+/// decode-capture rows because the 3080 Ti profile serves live Whisper by AlignAtt, which reads
+/// the decoder's attention as it decodes (`EngineConfig::decode_capture`; 36 rows of 448
+/// positions x the capture heads, the 278 MiB turbo's lease holds above batch alignment alone,
+/// whose passes keep their own buffers). `the_profile_serves_live_whisper_by_align_att` pins it.
 fn expected(model: &Model, device_input: bool) -> WhisperLease {
     let d = &model.dims;
-    let decode = LaneShape::of_model(d, 8, 5).aligning(model.aligning.len());
+    let decode = LaneShape::of_model(d, 8, 5)
+        .aligning(model.aligning.len())
+        .capturing_decode();
     let detect = LaneShape::of_model(d, 1, 1);
     let mib = |bytes: u64| bytes.div_ceil(MIB);
     let at = |decode: &LaneShape| {
@@ -157,6 +163,19 @@ fn expected(model: &Model, device_input: bool) -> WhisperLease {
         largest_mb: mib(at(&decode)),
         smallest_mb: mib(at(&with_groups(&decode, 1))),
     }
+}
+
+#[test]
+fn the_profile_serves_live_whisper_by_align_att() {
+    let scratch = tempfile::tempdir().unwrap();
+    let model = turbo();
+    let export = export(&model);
+    let file = operator_file(scratch.path(), &model, export.path());
+    let checked = check_file_with(&file, whisper_sizer()).unwrap();
+    assert!(
+        checked.config.decode_capture(),
+        "the lease above counts capture rows only when live AlignAtt is on"
+    );
 }
 
 #[test]

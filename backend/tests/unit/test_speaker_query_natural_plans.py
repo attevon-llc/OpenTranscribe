@@ -151,7 +151,9 @@ def test_one_files_speakers_and_their_segments_are_read_by_the_file(seed_session
             db, criteria, verified_only=False, file_id=file_id, cursor=None, page_size=PAGE
         ),
     )
-    reads_one_of(plan, indexes_led_by(db, "speaker", "media_file_id"))
+    # The file in the index condition, whichever index carries it: the owner's
+    # ``(user_id, media_file_id, name)`` unique key serves both criteria at once.
+    assert_scope_in_index_cond(plan, "speaker", "media_file_id")
     assert scanned(plan) < 10 * PAGE, render(plan)
 
     counts = slq.segment_counts_by_speaker(db, ids)
@@ -542,7 +544,8 @@ def test_a_heavy_owners_cluster_page_reads_its_clusters_and_their_members(
     result = page()
     assert len(result["items"]) == 20 and result["next_cursor"] is not None
     pairs = _plans(db, page)
-    gender = _plan_naming(pairs, "speaker_cluster_member")
+    # ``FROM``: the cluster rows' own ``speaker_cluster_member_count`` label names the table too.
+    gender = _plan_naming(pairs, "FROM speaker_cluster_member")
     assert scanned(gender) < 10 * PAGE, render(gender)
     reads_one_of(gender, indexes_led_by(db, "speaker_cluster_member", "cluster_id"))
 

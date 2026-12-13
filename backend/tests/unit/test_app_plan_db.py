@@ -13,6 +13,7 @@ import pytest
 from app_plan import app_explain
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
+from app_plan import assert_scope_in_index_cond
 from app_plan import capture
 from app_plan import explain_last
 from sqlalchemy import select
@@ -50,7 +51,11 @@ def test_capture_sees_a_scalars_read_the_execute_spy_missed(db_session):
     assert len(captured) == 1
     assert "FROM media_file" in captured[0].statement
     plan = app_explain(db_session, captured[0], forced=True)
-    assert_index_used(plan, "media_file_pkey")
+    # The captured statement is the point read the spy missed: the key is an index condition.
+    # Which index serves ``id = -1`` (the primary key, or a covering one that leads with ``id``)
+    # is the planner's choice and moves as indexes are added; the meaning does not.
+    assert_scope_in_index_cond(plan, "media_file", "id")
+    assert_no_seq_scan(plan, "media_file")
 
 
 def test_a_uuid_array_parameter_is_explained_as_the_driver_sent_it(db_session):

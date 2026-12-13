@@ -153,13 +153,27 @@ def test_the_sidebar_page_seeks_on_the_recency_index(ddl_session, ddl_normal_use
 
 
 def test_the_message_page_seeks_on_the_conversation_index(ddl_session, ddl_normal_user):
+    # 300 messages in each of 400 conversations, interleaved by id as real traffic is. With one
+    # conversation alone (the first version of this test) ``conversation_id = :c`` matches every
+    # row, so reading the primary key in id order and filtering is as cheap as the index, and the
+    # planner rightly takes it: the test then measured the seed, not the query.
     conversation = _conversation(ddl_session, ddl_normal_user, 1)
+    others = ddl_session.execute(
+        text(
+            "INSERT INTO chat_conversation (uuid, user_id, title, context, is_archived) "
+            "SELECT gen_random_uuid(), :user, 'other ' || g, '{}'::jsonb, false "
+            "FROM generate_series(1, 399) g RETURNING id"
+        ),
+        {"user": ddl_normal_user.id},
+    ).scalars()
+    ids = [conversation.id, *others]
     ddl_session.execute(
         text(
             "INSERT INTO chat_message (uuid, conversation_id, role, content) "
-            "SELECT gen_random_uuid(), :c, 'user', 'm' || g FROM generate_series(1, 3000) g"
+            "SELECT gen_random_uuid(), (:ids)[1 + g % 400], 'user', 'm' || g "
+            "FROM generate_series(1, 400 * 300) g"
         ),
-        {"c": conversation.id},
+        {"ids": ids},
     )
     ddl_session.execute(text("ANALYZE chat_message"))
     first, cursor = message_page(ddl_session, conversation.id, cursor=None, limit=100)

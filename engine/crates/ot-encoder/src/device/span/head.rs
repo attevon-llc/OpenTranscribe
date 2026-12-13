@@ -18,7 +18,8 @@ use crate::graph::PassKey;
 use crate::program::{Buf, Precision};
 use crate::span::SpanScores;
 
-/// FP16 operands and output, the FP16 bias and then a ReLU in the epilogue when asked.
+/// FP16 operands and output, the FP16 bias filled first (PyTorch's `addmm` order), then a ReLU
+/// epilogue when asked.
 fn linear_f16(
     device: &EncoderDevice,
     l: &Linear,
@@ -31,13 +32,14 @@ fn linear_f16(
     if relu {
         spec = spec.with_epilogue(Epilogue::Relu);
     }
+    let plan = device.plans.plan(gpu, spec)?;
     let bias = l.b_half.as_ref().map(|b| b.as_view());
     addmm_f16(
-        gpu,
-        |gpu, spec| device.plans.plan(gpu, spec),
-        spec,
+        (gpu, &device.kernels.glue),
+        &plan,
         (x, &l.w.as_view(), bias.as_ref()),
         y,
+        l.outputs,
     )
 }
 

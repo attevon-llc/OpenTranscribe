@@ -429,3 +429,23 @@ def test_run_recipe_defers_loads_restores_then_analyses() -> None:
     first_add = min(i for i, s in enumerate(order) if " ADD CONSTRAINT " in s)
     assert last_drop < order.index("<recipe>") < first_add
     assert order[-1] == 'VACUUM (ANALYZE) "user", media_file, speaker'
+
+
+def test_a_plan_module_seed_is_the_class_seeded_db_checks(request: pytest.FixtureRequest) -> None:
+    # Wave Dec-13: conftest loaded the plugin as `fixtures.seed_cache` while plan_worlds imported
+    # Seed from `tests.fixtures.seed_cache`; two Seed classes, so `seeded_db` refused every module
+    # (109 setup errors) although each declared `PLAN_SEED = LIBRARY_SEED`.
+    import plan_worlds
+
+    loaded = [
+        plugin
+        for plugin in request.config.pluginmanager.get_plugins()
+        if isinstance(plugin, ModuleType) and Path(plugin.__file__ or "").name == "seed_cache.py"
+    ]
+    assert loaded == [sc], "the plugin seeded_db runs from is the module plan tests import"
+    assert isinstance(plan_worlds.LIBRARY_SEED, sc.Seed)
+
+
+def test_importing_it_as_fixtures_seed_cache_is_refused() -> None:
+    with pytest.raises(ImportError, match="import this module as `tests.fixtures.seed_cache`"):
+        importlib.import_module("fixtures.seed_cache")

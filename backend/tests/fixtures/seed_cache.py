@@ -38,6 +38,11 @@ The design (recipe as data, deferred foreign keys re-added validated, ``conparen
 handle) is OpenProcessor's ``docs/design/db_test_speed_plan.md`` section 5.3, adapted to one
 shared server with the handle in the database comment instead of a registry database.
 
+**One module name**: ``tests.fixtures.seed_cache``, both for conftest's ``pytest_plugins`` and
+for ``from tests.fixtures.seed_cache import Seed`` (mypy resolves that name; ``fixtures.*`` is not
+on its path). A second module object (``fixtures.seed_cache``) has a second ``Seed`` class, so
+``seeded_db`` would refuse a ``PLAN_SEED`` made with the other one; that import is refused below.
+
 The logic runs against ``AdminSql`` so it is unit-tested with a fake (``unit/test_seed_cache.py``);
 the real path is proven by ``unit/test_seed_cache_db.py``.
 """
@@ -85,6 +90,13 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
     from sqlalchemy.engine import Engine
     from sqlalchemy.orm import Session
+
+if __name__ == "fixtures.seed_cache":
+    # A second module object has its own `Seed` class, and `seeded_db`'s isinstance check would
+    # refuse every module's PLAN_SEED (wave Dec-13: 109 setup errors, no plan test ran).
+    raise ImportError(
+        "import this module as `tests.fixtures.seed_cache`, not `fixtures.seed_cache`"
+    )
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _THIS_FILE = Path(__file__).resolve()

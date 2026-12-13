@@ -584,8 +584,10 @@ pytest_plugins = [
     # Opt-in; nothing autouse.
     "fixtures.db_template",
     # `seeded_db` / `seed_session` / `seed_handle`: a per-module copy of a cached, seeded
-    # template built from the module's `PLAN_SEED` recipe, for plan tests. Opt-in.
-    "fixtures.seed_cache",
+    # template built from the module's `PLAN_SEED` recipe, for plan tests. Opt-in. Loaded under
+    # the name the plan modules import `Seed` from: `seeded_db` checks `isinstance(PLAN_SEED,
+    # Seed)`, which a second module object (`fixtures.seed_cache`) fails; that name is refused.
+    "tests.fixtures.seed_cache",
     # `object_presign`: the source URL of a stored object, signed without a MinIO round trip, for
     # tests of the requests the engine receives (`engine_client.media.object_source`). Autouse.
     "fixtures.engine_object_source",

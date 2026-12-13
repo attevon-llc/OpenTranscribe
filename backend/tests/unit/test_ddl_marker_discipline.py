@@ -263,8 +263,8 @@ def _ddl_attributes(tree: ast.Module) -> frozenset[str]:
 _CREATE_DATABASE = re.compile(r"^\s*CREATE\s+DATABASE\b", re.IGNORECASE)
 
 
-#: The shared helper (``tests/unit/_migration_detection.py``) that creates a database of its own.
-_SHARED_PRIVATE_DATABASE_OPENERS = frozenset({"scratch_connection"})
+#: Shared helper modules under ``tests/unit`` whose functions may hand a test a database of its own.
+_SHARED_SCRATCH_MODULES = ("_migration_detection", "_migration_scratch")
 
 
 def _created_database_names(fn: ast.AST) -> set[str]:
@@ -286,16 +286,46 @@ def _created_database_names(fn: ast.AST) -> set[str]:
     return created
 
 
+@functools.cache
+def _shared_openers(module: str) -> frozenset[str]:
+    """Functions of the shared helper ``tests/unit/<module>.py`` that create a database of their own.
+
+    Read from the helper's own source, so a name is trusted only while its body really runs
+    ``CREATE DATABASE`` (``scratch_connection``, ``scratch_database``)."""
+    path = _TESTS_ROOT / "unit" / f"{module}.py"
+    return _local_openers(ast.parse(path.read_text(encoding="utf-8")), frozenset())
+
+
+def _imported_shared_openers(tree: ast.Module) -> frozenset[str]:
+    """Shared opener names ``tree`` imports from a ``_SHARED_SCRATCH_MODULES`` helper, as bound.
+
+    Imports inside a test body count too: many migration tests import the helper locally."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom) or node.module is None:
+            continue
+        module = node.module.rsplit(".", 1)[-1]
+        if module not in _SHARED_SCRATCH_MODULES:
+            continue
+        shared = _shared_openers(module)
+        names |= {alias.asname or alias.name for alias in node.names if alias.name in shared}
+    return frozenset(names)
+
+
 def _private_database_openers(tree: ast.Module) -> frozenset[str]:
-    """Names of helpers that hand a test a database they created: the shared ``scratch_connection``,
-    every module-level function that runs ``CREATE DATABASE`` on a name it makes up, and every
-    module-level function that opens one of those in a ``with`` and hands its connection on."""
+    """Names of helpers that hand a test a database they created: a shared helper's opener the
+    module imports (``scratch_connection``, ``scratch_database``), every module-level function that
+    runs ``CREATE DATABASE`` on a name it makes up, and every module-level function that opens one
+    of those in a ``with`` and hands its connection on."""
+    return _local_openers(tree, _imported_shared_openers(tree))
+
+
+def _local_openers(tree: ast.Module, imported: frozenset[str]) -> frozenset[str]:
+    """``imported`` plus the module-level functions of ``tree`` that open a private database."""
     functions = [
         node for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
     ]
-    openers = set(_SHARED_PRIVATE_DATABASE_OPENERS) | {
-        fn.name for fn in functions if _created_database_names(fn)
-    }
+    openers = set(imported) | {fn.name for fn in functions if _created_database_names(fn)}
     grew = True
     while grew:
         grew = False

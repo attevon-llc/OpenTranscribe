@@ -716,6 +716,8 @@ def test_ddl_in_a_scratch_database_opened_with_a_tuple_target_needs_no_lock() ->
 def test_ddl_in_the_shared_scratch_connection_helper_needs_no_lock() -> None:
     """MUST STAY CLEAN. ``scratch_connection`` (``_migration_detection``) opens a private database."""
     found = _findings("""
+        from tests.unit._migration_detection import scratch_connection
+
         def test_upgrade():
             with scratch_connection("ot_v1") as conn:
                 conn.execute(text("CREATE TABLE t (n int)"))
@@ -724,9 +726,75 @@ def test_ddl_in_the_shared_scratch_connection_helper_needs_no_lock() -> None:
     assert found == discipline.Findings([], [], [], [])
 
 
+def test_ddl_in_the_shared_scratch_database_helper_needs_no_lock() -> None:
+    """MUST STAY CLEAN. ``scratch_database`` (``_migration_scratch``) creates a private database."""
+    found = _findings("""
+        from tests.unit._migration_scratch import scratch_database
+
+        def test_upgrade():
+            with scratch_database("v1") as scratch, scratch.begin() as conn:
+                conn.execute(text("CREATE TABLE t (n int)"))
+    """)
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_shared_opener_imported_under_another_name_is_still_private() -> None:
+    """MUST STAY CLEAN. The guard follows the name the import binds, not the helper's own."""
+    found = _findings("""
+        from tests.unit._migration_scratch import scratch_database as fresh_db
+
+        def test_upgrade():
+            with fresh_db("v1") as scratch, scratch.begin() as conn:
+                conn.execute(text("CREATE TABLE t (n int)"))
+    """)
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_shared_opener_imported_inside_the_test_is_still_private() -> None:
+    """MUST STAY CLEAN. A function-local import binds the same helper."""
+    found = _findings("""
+        def test_upgrade():
+            from tests.unit._migration_detection import scratch_connection
+
+            with scratch_connection("ot_v1") as conn:
+                conn.execute(text("CREATE TABLE t (n int)"))
+    """)
+    assert found == discipline.Findings([], [], [], [])
+
+
+def test_a_shared_opener_name_that_is_not_imported_from_its_helper_is_detected() -> None:
+    """MUST FIRE. A same-named local that creates no database is not the shared helper."""
+    found = _findings("""
+        from contextlib import contextmanager
+
+        @contextmanager
+        def scratch_database(tag):
+            yield shared_engine
+
+        def test_upgrade():
+            with scratch_database("v1") as scratch, scratch.begin() as conn:
+                conn.execute(text("ALTER TABLE media_file ADD COLUMN x int"))
+    """)
+    assert found.unprotected == ["planted.py::test_upgrade"]
+
+
+def test_a_helper_name_that_creates_no_database_is_not_an_opener() -> None:
+    """MUST FIRE. Only helper functions whose body runs ``CREATE DATABASE`` are trusted."""
+    found = _findings("""
+        from tests.unit._migration_scratch import load_revision
+
+        def test_upgrade():
+            with load_revision("v1") as conn:
+                conn.execute(text("ALTER TABLE media_file ADD COLUMN x int"))
+    """)
+    assert found.unprotected == ["planted.py::test_upgrade"]
+
+
 def test_ddl_beside_a_scratch_database_on_another_connection_is_detected() -> None:
     """MUST FIRE. Only the connections the scratch helper hands out are private."""
     found = _findings("""
+        from tests.unit._migration_detection import scratch_connection
+
         def test_upgrade():
             with scratch_connection("ot_v1") as conn:
                 conn.execute(text("CREATE TABLE t (n int)"))
@@ -739,6 +807,8 @@ def test_ddl_beside_a_scratch_database_on_another_connection_is_detected() -> No
 def test_ddl_on_db_session_inside_a_scratch_block_still_needs_the_marker() -> None:
     """MUST FIRE. Being lexically inside the ``with`` does not make ``db_session`` private."""
     found = _findings("""
+        from tests.unit._migration_detection import scratch_connection
+
         def test_upgrade(db_session):
             with scratch_connection("ot_v1") as conn:
                 conn.execute(text("CREATE TABLE t (n int)"))
@@ -816,6 +886,8 @@ def test_a_revision_entry_point_under_a_context_on_the_shared_connection_is_dete
 def test_a_helper_that_wraps_the_scratch_helper_is_itself_a_private_database_opener() -> None:
     """MUST STAY CLEAN. ``_world()`` opens ``scratch_connection`` and hands its connection on."""
     found = _findings("""
+        from tests.unit._migration_detection import scratch_connection
+
         @contextmanager
         def _world():
             with scratch_connection("ot_x") as conn:

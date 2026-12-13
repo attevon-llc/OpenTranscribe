@@ -14,7 +14,7 @@
 //! done.
 //!
 //! Live sessions have a share of the budget no batch lease can take: the live reserve and the
-//! claims of live sessions waiting for batch work to give way ([`live`] module docs).
+//! claims of live sessions waiting for batch work to give way (`governor/live.rs`).
 
 mod external;
 mod live;
@@ -184,7 +184,7 @@ pub enum VramError {
         /// Bytes already leased.
         leased: u64,
         /// Bytes no batch lease may take: the unused part of the live reserve and what live
-        /// sessions waiting for room have claimed ([`live`] module docs). 0 for a live lease.
+        /// sessions waiting for room have claimed (`governor/live.rs`). 0 for a live lease.
         held: u64,
         /// The usable budget, after what other processes hold.
         usable: u64,
@@ -244,7 +244,7 @@ pub struct VramSnapshot {
     /// Bytes leased for device-resident indexes.
     pub leased_index_bytes: u64,
     /// The part of the live reserve no live session holds now: committed, though nothing is
-    /// allocated for it ([`live`] module docs).
+    /// allocated for it (`governor/live.rs`).
     pub live_reserved_bytes: u64,
     /// Every live lease, in grant order.
     pub leases: Vec<LeaseInfo>,
@@ -313,7 +313,7 @@ pub trait Governor: Send + Sync {
     fn lease_index(&self, index: &ModelId, bytes: u64) -> Result<Lease, VramError>;
 
     /// Lease one live session's memory. Within the live reserve it is always granted; beyond it
-    /// it is checked like any lease, but no live claim fences it ([`live`] module docs).
+    /// it is checked like any lease, but no live claim fences it (`governor/live.rs`).
     ///
     /// # Errors
     ///
@@ -499,7 +499,7 @@ struct Entry {
     /// or a live session ([`Governor::lease_live`]); the registry cannot give it back, so it
     /// never counts as evictable.
     fixed: bool,
-    /// A live session's lease, drawn from the live reserve first ([`live`] module docs).
+    /// A live session's lease, drawn from the live reserve first (`governor/live.rs`).
     live: bool,
 }
 
@@ -563,7 +563,7 @@ pub struct EvictingGovernor {
     caps: Mutex<BTreeMap<ModelId, ClassCap>>,
     events: Arc<dyn ModelEvents>,
     live_gate: Arc<Gate>,
-    /// Bytes of the live reserve ([`live`] module docs).
+    /// Bytes of the live reserve (`governor/live.rs`).
     live_reserve: AtomicU64,
     /// Bytes live sessions waiting for room have claimed ([`LiveClaim`]).
     live_claimed: Arc<AtomicU64>,

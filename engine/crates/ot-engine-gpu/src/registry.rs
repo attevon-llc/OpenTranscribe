@@ -44,7 +44,7 @@
 //!   idle memory is evicted (whatever its minimum residency: the unit is running now) and the
 //!   unit is retried once; a second OOM fails that unit alone, as a retryable busy answer. A
 //!   workspace that does not fit evicts idle memory the same way before it is refused.
-//! - **Live sessions come first** ([`live_yield`]): a live session beyond the live reserve on a
+//! - **Live sessions come first** (`registry/live_yield.rs`): a live session beyond the live reserve on a
 //!   full card unloads idle memory whatever its hold, halves the batch caps of models at work,
 //!   and takes the workspace of the next unit that ends instead of letting it be cached. A unit
 //!   that runs is never stopped.
@@ -241,7 +241,7 @@ struct Entry {
     /// When the model was last reloaded to grow its lease ([`regrow`]).
     regrown_at: Option<Instant>,
     /// Items in the model's last unit: what a live session halves its batch cap below
-    /// ([`live_yield`]). 0 before its first unit.
+    /// (`registry/live_yield.rs`). 0 before its first unit.
     unit_class: u32,
 }
 
@@ -881,7 +881,7 @@ impl ModelRegistry {
     }
 
     /// Keeps a finished unit's workspace on the model for its next unit, unless a live session
-    /// is waiting for room: then it is given back at once ([`live_yield`]).
+    /// is waiting for room: then it is given back at once (`registry/live_yield.rs`).
     fn cache_workspace(&self, id: &ModelId, workspace: Lease) {
         if self.0.gov.live_claimed() > 0 {
             drop(workspace);

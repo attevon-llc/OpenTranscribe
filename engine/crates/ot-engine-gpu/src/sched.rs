@@ -9,7 +9,7 @@
 //! - a workspace lease per session from the [`Governor`], the one book of what the card holds.
 //!   A session the 8 GB floor cannot hold is refused by the same budget that refuses a model.
 //!
-//! **Live first, batch yields** ([`yielding`] module docs): admitting up to the live reserve never
+//! **Live first, batch yields** (`sched/yielding.rs`): admitting up to the live reserve never
 //! fails for memory, and a session beyond it on a full card makes batch work give way, in order:
 //! idle models are evicted, the running models' batch caps are halved, and the session waits a
 //! bounded time for a batch unit to finish. Nothing running is stopped mid-kernel. Only when all
@@ -147,7 +147,7 @@ impl LiveOpenCap {
     }
 
     /// Admit a session, or say why not: a slot, then the session's lease, from the live reserve
-    /// or after batch work gave way ([`yielding`] module docs). The permit holds the slot and the
+    /// or after batch work gave way (`sched/yielding.rs`). The permit holds the slot and the
     /// lease; both go back when it is dropped, and so does the slot when this future is dropped
     /// before it answers.
     ///

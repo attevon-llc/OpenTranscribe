@@ -30,7 +30,7 @@ use std::time::Duration;
 use super::{LiveOpenCap, LiveRefusal};
 use crate::governor::{Lease, ModelId, VramError};
 
-/// What batch work on a card can do to give way to a live session ([module docs](self)). The
+/// What batch work on a card can do to give way to a live session (`sched/yielding.rs`). The
 /// card's model registry implements it.
 pub trait BatchYield: Send + Sync {
     /// Step 1: give back cached workspaces no unit uses and unload idle lazy models, whatever
@@ -54,7 +54,7 @@ pub enum YieldStep {
     Wait,
 }
 
-/// What batch work gave way for one session ([module docs](self)); empty when the session fit at
+/// What batch work gave way for one session (`sched/yielding.rs`); empty when the session fit at
 /// once.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Yielded {
@@ -92,7 +92,7 @@ impl fmt::Display for Yielded {
 
 impl LiveOpenCap {
     /// The session's lease: at once (inside the live reserve, or where it fits), or after batch
-    /// work gave way ([module docs](self)).
+    /// work gave way (`sched/yielding.rs`).
     pub(super) async fn lease_or_yield(&self) -> Result<(Lease, Yielded), LiveRefusal> {
         let mut yielded = Yielded::default();
         let error = match self.try_lease() {

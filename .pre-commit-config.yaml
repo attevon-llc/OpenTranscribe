@@ -106,6 +106,9 @@ repos:
           - kombu==5.7.0
           - limits==5.8.0
           - minio==7.2.20
+          # scripts/lib/mutation_counter_scope.py imports mutmut's data classes (pinned in
+          # requirements-dev.txt); without it the hook types them as Any.
+          - mutmut==3.8.1
           - numpy==2.4.6
           - openai==3.55.1
           - opensearch-py==3.2.0

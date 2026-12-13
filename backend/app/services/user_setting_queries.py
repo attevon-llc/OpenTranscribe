@@ -7,9 +7,14 @@ caller keeps the transaction boundary it had when these queries lived in the rou
 from __future__ import annotations
 
 from collections.abc import Collection
+from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
+from typing import cast
 
+from sqlalchemy import Table
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.models.prompt import UserSetting
@@ -46,19 +51,44 @@ def user_setting_values(db: Session, user_id: int, setting_keys: Sequence[str]) 
     return {str(key): str(value) for key, value in rows if value}
 
 
-def upsert_user_setting(db: Session, user_id: int, setting_key: str, setting_value: Any) -> None:
-    """Insert or update one setting; a bool is stored as ``"true"``/``"false"``."""
-    if isinstance(setting_value, bool):
-        db_value = "true" if setting_value else "false"
-    else:
-        db_value = str(setting_value)
+def _stored(value: Any) -> str:
+    """A setting as it is stored: a bool is ``"true"``/``"false"``, anything else ``str(value)``."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
 
-    existing = find_user_setting(db, user_id, setting_key)
-    if existing:
-        existing.setting_value = db_value
-        db.add(existing)
-    else:
-        db.add(UserSetting(user_id=user_id, setting_key=setting_key, setting_value=db_value))
+
+def upsert_user_settings(db: Session, user_id: int, values: Mapping[str, Any]) -> None:
+    """Insert or update several of the user's settings in one statement.
+
+    ``INSERT ... ON CONFLICT (user_id, setting_key) DO UPDATE`` against the unique constraint
+    ``user_setting_user_id_setting_key_key`` (PostgreSQL docs, INSERT, "ON CONFLICT Clause";
+    SQLAlchemy 2.0, ``postgresql.insert().on_conflict_do_update``): one round trip however many
+    keys, and two concurrent saves of the same key cannot both insert and fail on the constraint,
+    which the old read-then-write per key allowed. ``updated_at`` is set here because the ORM's
+    ``onupdate`` does not run for a Core statement. Nothing commits. The statement does not touch
+    ORM objects already loaded; callers read the settings back after their commit.
+    """
+    if not values:
+        return
+    table = cast(Table, UserSetting.__table__)
+    statement = pg_insert(table).values(
+        [
+            {"user_id": user_id, "setting_key": key, "setting_value": _stored(value)}
+            for key, value in values.items()
+        ]
+    )
+    db.execute(
+        statement.on_conflict_do_update(
+            index_elements=[table.c.user_id, table.c.setting_key],
+            set_={"setting_value": statement.excluded.setting_value, "updated_at": func.now()},
+        )
+    )
+
+
+def upsert_user_setting(db: Session, user_id: int, setting_key: str, setting_value: Any) -> None:
+    """Insert or update one setting (:func:`upsert_user_settings` with one key)."""
+    upsert_user_settings(db, user_id, {setting_key: setting_value})
 
 
 def delete_user_settings(db: Session, user_id: int, setting_keys: Sequence[str]) -> int:

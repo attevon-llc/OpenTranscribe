@@ -56,10 +56,16 @@ def update_chat_user_settings(
     current_user: models.User = Depends(get_current_active_user),
 ) -> ChatUserSettings:
     """Update the caller's chat preferences (only provided fields)."""
-    from app.services.user_setting_queries import upsert_user_setting
+    from app.services.user_setting_queries import upsert_user_settings
 
-    for field, value in body.model_dump(exclude_none=True).items():
-        upsert_user_setting(db, current_user.id, USER_SETTING_KEYS[field], value)
+    upsert_user_settings(
+        db,
+        current_user.id,
+        {
+            USER_SETTING_KEYS[field]: value
+            for field, value in body.model_dump(exclude_none=True).items()
+        },
+    )
     db.commit()
 
     return _load(db, current_user.id)

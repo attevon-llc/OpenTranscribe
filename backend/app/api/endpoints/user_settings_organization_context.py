@@ -28,6 +28,7 @@ from app.services.user_setting_queries import list_shared_org_context_flags
 from app.services.user_setting_queries import list_user_settings
 from app.services.user_setting_queries import list_user_settings_for_users
 from app.services.user_setting_queries import upsert_user_setting
+from app.services.user_setting_queries import upsert_user_settings
 from app.services.user_setting_queries import users_by_id
 
 router = APIRouter()
@@ -121,10 +122,15 @@ def update_organization_context(
         "is_shared": "org_context_is_shared",
     }
 
-    for frontend_key, value in update_data.items():
-        db_key = setting_mappings.get(frontend_key)
-        if db_key:
-            upsert_user_setting(db, current_user.id, db_key, value)
+    upsert_user_settings(
+        db,
+        current_user.id,
+        {
+            setting_mappings[key]: value
+            for key, value in update_data.items()
+            if key in setting_mappings
+        },
+    )
 
     # If unsharing, clean up other users who were using this shared context
     if update_data.get("is_shared") is False:

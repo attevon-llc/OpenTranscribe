@@ -21,7 +21,7 @@ from app.services.auto_llm_settings import resolve_auto_llm_flags
 from app.services.request_context import RequestContext
 from app.services.speaker_attribute_settings import resolve_speaker_attribute_flags
 from app.services.user_setting_queries import delete_user_settings
-from app.services.user_setting_queries import upsert_user_setting
+from app.services.user_setting_queries import upsert_user_settings
 
 router = APIRouter()
 
@@ -85,8 +85,9 @@ def update_speaker_attribute_settings(
         "auto_llm_speaker_identification": SPEAKER_ID_USER_KEY,
     }
 
-    for frontend_key, value in update_data.items():
-        upsert_user_setting(db, current_user.id, setting_mappings[frontend_key], value)
+    upsert_user_settings(
+        db, current_user.id, {setting_mappings[key]: value for key, value in update_data.items()}
+    )
 
     db.commit()
 

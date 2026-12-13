@@ -143,11 +143,14 @@ def update_redaction_settings(
     current_user: models.User = Depends(get_current_active_user),
 ) -> RedactionSettings:
     """Update the user's redaction preferences (only provided fields)."""
-    from app.services.user_setting_queries import upsert_user_setting
+    from app.services.user_setting_queries import upsert_user_settings
 
     updates = body.model_dump(exclude_none=True)
-    for field, value in updates.items():
-        upsert_user_setting(db, current_user.id, _USER_KEY[field], _store_value(field, value))
+    upsert_user_settings(
+        db,
+        current_user.id,
+        {_USER_KEY[field]: _store_value(field, value) for field, value in updates.items()},
+    )
     db.commit()
     return _read_user_settings(db, current_user.id)
 

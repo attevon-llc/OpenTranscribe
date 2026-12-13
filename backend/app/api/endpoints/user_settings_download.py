@@ -23,7 +23,7 @@ from app.schemas.download_settings import DownloadSettingsUpdate
 from app.schemas.download_settings import DownloadSystemDefaults
 from app.services.user_setting_queries import delete_user_settings
 from app.services.user_setting_queries import list_user_settings
-from app.services.user_setting_queries import upsert_user_setting
+from app.services.user_setting_queries import upsert_user_settings
 
 router = APIRouter()
 
@@ -97,14 +97,15 @@ def update_download_settings(
         "audio_quality": "download_audio_quality",
     }
 
-    for frontend_key, value in update_data.items():
-        db_key = setting_mappings.get(frontend_key)
-        if db_key is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"Unknown download setting field: '{frontend_key}'",
-            )
-        upsert_user_setting(db, current_user.id, db_key, value)
+    unknown = [key for key in update_data if key not in setting_mappings]
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unknown download setting field: '{unknown[0]}'",
+        )
+    upsert_user_settings(
+        db, current_user.id, {setting_mappings[key]: value for key, value in update_data.items()}
+    )
 
     db.commit()
 

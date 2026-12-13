@@ -263,7 +263,6 @@ def _set_active_configuration(db: Session, user_id: int, config_id: int) -> None
     highlighted" -- the two questions have different answers for a shared config in use
     by a non-owner (issue #620 item 8d).
     """
-    # Check if setting already exists
     upsert_user_setting(db, user_id, "active_llm_config_id", config_id)
 
     # Exclusive toggle: every OTHER config of this user's own is deactivated in the same

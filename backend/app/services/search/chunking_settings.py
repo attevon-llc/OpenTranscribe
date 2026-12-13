@@ -16,7 +16,10 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from sqlalchemy.orm import Session
+
 from app.core import constants
+from app.db.session_utils import session_or_own
 
 logger = logging.getLogger(__name__)
 
@@ -42,17 +45,21 @@ def validate_chunk_params(target_words: int, overlap_words: int) -> str | None:
     return None
 
 
-def resolve_chunk_params() -> ChunkParams:
-    """The chunking in force: the stored settings, or the coded defaults for an unusable pair."""
-    from app.db.session_utils import session_scope
+def resolve_chunk_params(db: Session | None = None) -> ChunkParams:
+    """The chunking in force: the stored settings, or the coded defaults for an unusable pair.
+
+    A request passes its session; a worker passes none (a short session of its own is read).
+    """
     from app.services.system_settings_service import get_setting_int
 
-    with session_scope() as db:
+    with session_or_own(db) as session:
         target = get_setting_int(
-            db, constants.SEARCH_CHUNK_TARGET_WORDS_KEY, constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS
+            session,
+            constants.SEARCH_CHUNK_TARGET_WORDS_KEY,
+            constants.DEFAULT_SEARCH_CHUNK_TARGET_WORDS,
         )
         overlap = get_setting_int(
-            db,
+            session,
             constants.SEARCH_CHUNK_OVERLAP_WORDS_KEY,
             constants.DEFAULT_SEARCH_CHUNK_OVERLAP_WORDS,
         )

@@ -487,16 +487,9 @@ def test_lite_manual_re_detection_with_pyannote_ai_is_published_on_cloud_asr(
     db_session, normal_user, world, pipeline_env, store_pyannote_key, monkeypatch
 ):
     """The post stage a lite re-detection publishes: pyannote.ai on cloud-asr, never cpu."""
-    from contextlib import contextmanager
-
     from app.api.endpoints.files import reprocess_dispatch
     from app.core.queues import CeleryQueues
-    from app.db import session_utils
     from app.tasks.rediarize_task import rediarize_task
-
-    @contextmanager
-    def _bridged():
-        yield db_session
 
     pipeline_env("lite")
     world.add_asr_config("deepgram", "nova-3", active=True)
@@ -504,12 +497,12 @@ def test_lite_manual_re_detection_with_pyannote_ai_is_published_on_cloud_asr(
     store_pyannote_key()
     sent: list[dict] = []
     monkeypatch.setattr(rediarize_task, "apply_async", lambda *a, **k: sent.append(k))
-    monkeypatch.setattr(session_utils, "session_scope", _bridged)
 
     reprocess_dispatch._dispatch_manual_rediarize(
         "11111111-2222-3333-4444-555555555555",
         normal_user.id,
         downstream_tasks=None,
+        db=db_session,
     )
 
     assert len(sent) == 1

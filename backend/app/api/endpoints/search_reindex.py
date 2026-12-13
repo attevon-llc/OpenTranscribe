@@ -9,10 +9,13 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
 from redis.exceptions import RedisError
+from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
 from app.core.exceptions import DomainError
+from app.db.base import get_db
+from app.db.session_utils import end_read_transaction
 from app.models.user import User
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.platform_access import TenancyMode
@@ -50,6 +53,7 @@ def trigger_reindex(
         None, description="Optional list of specific file UUIDs to reindex"
     ),
     pending_only: bool = Query(False, description="Only reindex files without chunks"),
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
@@ -91,14 +95,14 @@ def trigger_reindex(
     scope: dict[int, list[str]] | None = None
 
     if file_uuids is not None:
-        scope = owners_of_files(file_uuids)
+        scope = owners_of_files(db, file_uuids)
         if not scope:
             return _no_pending(
                 f"None of the {len(file_uuids)} requested file(s) are completed "
                 f"transcripts that can be indexed."
             )
     elif pending_only:
-        scope, indexable_total = pending_files_by_owner()
+        scope, indexable_total = pending_files_by_owner(db)
         if not indexable_total:
             return _no_pending("No completed files found to index.")
         if not scope:
@@ -110,7 +114,7 @@ def trigger_reindex(
         )
 
     try:
-        dispatch = dispatch_reindex_for_every_owner(current_user.id, scope)
+        dispatch = dispatch_reindex_for_every_owner(current_user.id, scope, db=db)
     except ReindexDispatchError as e:
         logger.error(f"Re-index could not be queued: {e}")
         raise HTTPException(status_code=503, detail=str(e)) from e
@@ -234,6 +238,7 @@ def _check_reindex_task_active(user_id: int) -> bool:
 @router.get("/degraded-embeddings")
 def get_degraded_embeddings(
     limit: int = Query(500, le=5000),
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
@@ -250,7 +255,6 @@ def get_degraded_embeddings(
     names only the files of the caller's active tenant (the caller's own rows, unless the
     request's bypass sees the whole scope). A single-tenant deployment lists everything.
     """
-    from app.db.session_utils import session_scope
     from app.services.search.embedding_provenance import survey_degraded_files
 
     files, truncated = survey_degraded_files(limit=limit)
@@ -266,14 +270,13 @@ def get_degraded_embeddings(
 
     single_tenant = ctx.bypass.mode is TenancyMode.SINGLE
     file_uuids = [f.file_uuid for f in files]
-    with session_scope() as db:
-        titles = titles_for_uuids(
-            db,
-            file_uuids,
-            organization_id=ctx.org_id,
-            owner_user_id=None if ctx.bypass.sees_all_in_scope else current_user.id,
-            tenant_scoped=not single_tenant,
-        )
+    titles = titles_for_uuids(
+        db,
+        file_uuids,
+        organization_id=ctx.org_id,
+        owner_user_id=None if ctx.bypass.sees_all_in_scope else current_user.id,
+        tenant_scoped=not single_tenant,
+    )
 
     # Single-tenant: every surveyed file is listed, an unknown one under its uuid.
     listed = [f for f in files if single_tenant or f.file_uuid in titles]
@@ -340,7 +343,7 @@ def trigger_reembed_degraded(
     }
 
 
-def _chunking_report() -> dict[str, Any]:
+def _chunking_report(db: Session) -> dict[str, Any]:
     """The chunking in force and what the live index was built with (#1384).
 
     A run history that cannot be read is "not recorded", never "unchanged": the report then
@@ -353,15 +356,60 @@ def _chunking_report() -> dict[str, Any]:
     from app.services.search.chunking_provenance import current_chunking
 
     try:
-        recent = runs.recent_runs(10)
+        recent = runs.recent_runs(10, db)
     except SQLAlchemyError:
         logger.warning("Could not read the search index run history", exc_info=True)
         recent = []
-    return chunking_report(current_chunking(), recent)
+    return chunking_report(current_chunking(db=db), recent)
+
+
+def _indexed_files_in_chunk_index(ctx: RequestContext) -> tuple[int, str | None]:
+    """The caller's files that hold chunk-plane documents, and when one was last indexed.
+
+    ``(0, None)`` when OpenSearch is absent or the query fails: the status page then shows no
+    indexed files rather than failing. Takes no ``Session`` on purpose, so no transaction is
+    open while it waits on OpenSearch.
+    """
+    from app.services.opensearch_service import opensearch_client
+    from app.services.search.tenant_scope import org_filter_clauses
+
+    if not opensearch_client:
+        return 0, None
+    try:
+        count_response = opensearch_client.search(
+            index=resolve(ctx.org_id).read_alias,
+            body={
+                "size": 0,
+                "query": {
+                    "bool": {
+                        "filter": [
+                            {"term": {"user_id": ctx.user.id}},
+                            *org_filter_clauses(ctx.org_id),
+                            # G4, again: the number the admin UI shows as
+                            # "indexed files" must count files with chunks.
+                            chunk_plane_clause(),
+                        ]
+                    }
+                },
+                "aggs": {
+                    "unique_files": {"cardinality": {"field": "file_uuid"}},
+                    "last_indexed": {"max": {"field": "indexed_at"}},
+                },
+            },
+        )
+        aggs = count_response.get("aggregations", {})
+        return (
+            aggs.get("unique_files", {}).get("value", 0),
+            aggs.get("last_indexed", {}).get("value_as_string"),
+        )
+    except Exception as e:
+        logger.exception(f"Error checking index status: {e}")
+        return 0, None
 
 
 @router.get("/reindex/status")
 def reindex_status(
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict[str, Any]:
     """
@@ -373,47 +421,18 @@ def reindex_status(
         Dict with total_files, indexed_files, pending info, current model.
     """
 
-    from app.db.session_utils import session_scope
-    from app.services.opensearch_service import opensearch_client
     from app.services.search.settings_service import get_search_embedding_settings
-    from app.services.search.tenant_scope import org_filter_clauses
 
     current_user = ctx.user
-    with session_scope() as db:
-        # Only count completed files that have transcript segments (indexable)
-        total_files = count_indexable_files(db, user_id=current_user.id, organization_id=ctx.org_id)
+    # Only count completed files that have transcript segments (indexable)
+    total_files = count_indexable_files(db, user_id=current_user.id, organization_id=ctx.org_id)
+    current_model, current_dimension = get_search_embedding_settings(db)
+    chunking = _chunking_report(db)
+    # Every Postgres read is done: the OpenSearch and Redis round trips below hold no
+    # transaction.
+    end_read_transaction(db)
 
-    # Count indexed files in OpenSearch chunks index (skip redundant exists check)
-    indexed_files = 0
-    last_indexed_at = None
-    if opensearch_client:
-        try:
-            count_response = opensearch_client.search(
-                index=resolve(ctx.org_id).read_alias,
-                body={
-                    "size": 0,
-                    "query": {
-                        "bool": {
-                            "filter": [
-                                {"term": {"user_id": current_user.id}},
-                                *org_filter_clauses(ctx.org_id),
-                                # G4, again: the number the admin UI shows as
-                                # "indexed files" must count files with chunks.
-                                chunk_plane_clause(),
-                            ]
-                        }
-                    },
-                    "aggs": {
-                        "unique_files": {"cardinality": {"field": "file_uuid"}},
-                        "last_indexed": {"max": {"field": "indexed_at"}},
-                    },
-                },
-            )
-            aggs = count_response.get("aggregations", {})
-            indexed_files = aggs.get("unique_files", {}).get("value", 0)
-            last_indexed_at = aggs.get("last_indexed", {}).get("value_as_string")
-        except Exception as e:
-            logger.exception(f"Error checking index status: {e}")
+    indexed_files, last_indexed_at = _indexed_files_in_chunk_index(ctx)
 
     # Check if a reindex task is actively running for this user, and which run.
     status_unavailable = False
@@ -429,10 +448,8 @@ def reindex_status(
     # currently indexing (#691).
     stop_requested = in_progress and cancel_requested(current_user.id, running_run_id)
 
-    current_model, current_dimension = get_search_embedding_settings()
-
     return {
-        "chunking": _chunking_report(),
+        "chunking": chunking,
         "total_files": total_files,
         "indexed_files": indexed_files,
         "pending_files": max(0, total_files - indexed_files),

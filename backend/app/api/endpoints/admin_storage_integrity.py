@@ -20,6 +20,7 @@ from fastapi import Query
 from fastapi import Request
 from fastapi import status
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
@@ -27,6 +28,7 @@ from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.db.base import get_db
 from app.models.user import User
 from app.services.request_context import RequestContext
 
@@ -99,6 +101,7 @@ def get_storage_orphan_counts(
 
 @router.get("/data-integrity/storage/keys")
 def get_storage_key_uniqueness(
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict:
     """Whether every stored object key has exactly one owning row.
@@ -109,10 +112,8 @@ def get_storage_key_uniqueness(
     skipped that index; ``python -m app.scripts.split_shared_storage_paths`` resolves them.
     """
     from app.db import object_key_indexes
-    from app.db.session_utils import session_scope
 
-    with session_scope() as db:
-        return object_key_indexes.status(db.connection())
+    return object_key_indexes.status(db.connection())
 
 
 @router.get("/data-integrity/storage/status", response_model=StorageSweepStatus)

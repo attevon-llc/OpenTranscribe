@@ -3,9 +3,11 @@
 import logging
 
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.embedding_models import OPENSEARCH_DEFAULT_MODEL
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
+from app.db.session_utils import session_or_own
 
 logger = logging.getLogger(__name__)
 
@@ -18,9 +20,12 @@ _default_model_info = OPENSEARCH_EMBEDDING_MODELS.get(OPENSEARCH_DEFAULT_MODEL)
 _DEFAULT_DIMENSION: int = _default_model_info["dimension"] if _default_model_info else 384
 
 
-def get_search_embedding_model() -> str:
-    """Get the current embedding model ID from DB, falling back to default."""
-    value = _get_setting(_KEY_EMBEDDING_MODEL)
+def get_search_embedding_model(db: Session | None = None) -> str:
+    """Get the current embedding model ID from DB, falling back to default.
+
+    A request passes its session; a worker passes none (a short session of its own is read).
+    """
+    value = _get_setting(_KEY_EMBEDDING_MODEL, db)
     if not value:
         return OPENSEARCH_DEFAULT_MODEL
 
@@ -39,9 +44,9 @@ def get_search_embedding_model() -> str:
     return OPENSEARCH_DEFAULT_MODEL
 
 
-def get_search_embedding_dimension() -> int:
+def get_search_embedding_dimension(db: Session | None = None) -> int:
     """Get the current embedding dimension from DB, falling back to default."""
-    value = _get_setting(_KEY_EMBEDDING_DIMENSION)
+    value = _get_setting(_KEY_EMBEDDING_DIMENSION, db)
     try:
         return int(value) if value else _DEFAULT_DIMENSION
     except (ValueError, TypeError):
@@ -63,20 +68,19 @@ def save_search_embedding_model(model_id: str, dimension: int) -> None:
     logger.info(f"Saved search model setting: {model_id} ({dimension}d)")
 
 
-def get_search_embedding_settings() -> tuple[str, int]:
+def get_search_embedding_settings(db: Session | None = None) -> tuple[str, int]:
     """Get both embedding model and dimension in a single DB query.
 
     Returns:
         Tuple of (model_id, dimension).
     """
-    from app.db.session_utils import session_scope
     from app.models.system_settings import SystemSettings
 
     # A database error propagates: falling back to the default model here would report
     # (and let callers act on) a model the operator never chose.
-    with session_scope() as db:
+    with session_or_own(db) as session:
         rows = (
-            db.query(SystemSettings)
+            session.query(SystemSettings)
             .filter(SystemSettings.key.in_([_KEY_EMBEDDING_MODEL, _KEY_EMBEDDING_DIMENSION]))
             .all()
         )
@@ -104,17 +108,16 @@ def get_search_embedding_settings() -> tuple[str, int]:
     return model_id, dimension
 
 
-def _get_setting(key: str) -> str | None:
+def _get_setting(key: str, db: Session | None = None) -> str | None:
     """Read a single setting from the database (``None`` only when it is unset).
 
     A database error propagates, so an unreadable setting is never mistaken for an
     unset one (which makes ``get_active_model_id`` adopt whichever model is deployed).
     """
-    from app.db.session_utils import session_scope
     from app.models.system_settings import SystemSettings
 
-    with session_scope() as db:
-        row = db.query(SystemSettings).filter(SystemSettings.key == key).first()
+    with session_or_own(db) as session:
+        row = session.query(SystemSettings).filter(SystemSettings.key == key).first()
         return row.value if row else None
 
 

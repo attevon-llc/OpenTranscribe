@@ -43,11 +43,11 @@ class MemoryRunStore:
         row = self.rows.get(run_id)
         return copy.deepcopy(row) if row else None
 
-    def active(self) -> RebuildRun | None:
+    def active(self, db: object = None) -> RebuildRun | None:
         found = [r for r in self.rows.values() if holds_slot(r.state, r.kind)]
         return copy.deepcopy(found[0]) if found else None
 
-    def recent(self, limit: int) -> list[RebuildRun]:
+    def recent(self, limit: int, db: object = None) -> list[RebuildRun]:
         rows = sorted(self.rows.values(), key=lambda r: r.started_at, reverse=True)
         return [copy.deepcopy(r) for r in rows[:limit]]
 

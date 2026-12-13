@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.env import env_bool
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.pipeline_stages import ReprocessStage
+from app.db.session_utils import session_or_own
 from app.services.file_route_queries import get_file_by_public_uuid
 
 logger = logging.getLogger(__name__)
@@ -56,69 +57,81 @@ def start_reprocessing_task(
         logger.info("Skipping Celery task in test environment")
 
 
-def _owner_ids(file_uuid: str, file_id: int | None, user_id: int | None) -> tuple[int, int]:
+def _owner_ids(
+    file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
+) -> tuple[int, int]:
     """Internal file id and owner id, read from the DB only for the one that is missing."""
     if file_id is not None and user_id is not None:
         return file_id, user_id
 
-    from app.db.session_utils import session_scope
     from app.services.uuid_helpers import get_file_by_uuid
 
-    with session_scope() as db:
-        media_file = get_file_by_uuid(db, file_uuid)
+    with session_or_own(db) as session:
+        media_file = get_file_by_uuid(session, file_uuid)
         return (
             file_id if file_id is not None else int(media_file.id),
             user_id if user_id is not None else int(media_file.user_id),
         )
 
 
-def _dispatch_search_indexing(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+def _dispatch_search_indexing(
+    file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
+) -> None:
     from app.tasks.search_indexing_task import index_transcript_search_task
 
-    file_id, user_id = _owner_ids(file_uuid, file_id, user_id)
+    file_id, user_id = _owner_ids(file_uuid, file_id, user_id, db)
     index_transcript_search_task.delay(file_id=file_id, file_uuid=file_uuid, user_id=user_id)
 
 
-def _dispatch_analytics(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+def _dispatch_analytics(
+    file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
+) -> None:
     from app.tasks.analytics import analyze_transcript_task
 
     analyze_transcript_task.delay(file_uuid=file_uuid)
 
 
-def _dispatch_speaker_llm(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+def _dispatch_speaker_llm(
+    file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
+) -> None:
     from app.tasks.speaker_tasks import identify_speakers_llm_task
 
     identify_speakers_llm_task.delay(file_uuid=file_uuid)
 
 
-def _dispatch_summarization(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
-    from app.db.session_utils import session_scope
+def _dispatch_summarization(
+    file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
+) -> None:
     from app.models.media import MediaFile
     from app.services.summary_template_resolution import template_for_redispatch
     from app.services.uuid_helpers import get_by_uuid_optional
     from app.tasks.summarization import summarize_transcript_task
 
     # Reprocess has already cleared the summary; the provenance still names its template.
-    with session_scope() as db:
-        media_file = get_by_uuid_optional(db, MediaFile, file_uuid)
-        prompt_uuid = template_for_redispatch(db, media_file) if media_file else None
+    with session_or_own(db) as session:
+        media_file = get_by_uuid_optional(session, MediaFile, file_uuid)
+        prompt_uuid = template_for_redispatch(session, media_file) if media_file else None
     summarize_transcript_task.delay(file_uuid=file_uuid, prompt_uuid=prompt_uuid)
 
 
-def _dispatch_topic_extraction(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+def _dispatch_topic_extraction(
+    file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
+) -> None:
     from app.tasks.topic_extraction import extract_topics_task
 
     extract_topics_task.delay(file_uuid=file_uuid, force_regenerate=True)
 
 
-def _dispatch_speaker_clustering(file_uuid: str, file_id: int | None, user_id: int | None) -> None:
+def _dispatch_speaker_clustering(
+    file_uuid: str, file_id: int | None, user_id: int | None, db: Session | None
+) -> None:
     from app.tasks.speaker_clustering import cluster_speakers_for_file
 
-    _, owner_id = _owner_ids(file_uuid, file_id, user_id)
+    _, owner_id = _owner_ids(file_uuid, file_id, user_id, db)
     cluster_speakers_for_file.delay(file_uuid, owner_id)
 
 
-_StageDispatcher = Callable[[str, int | None, int | None], None]
+_StageDispatcher = Callable[[str, int | None, int | None, Session | None], None]
 
 #: The task each downstream stage runs on its own. Every ``ReprocessStage`` is here or in
 #: ``MEDIA_REQUIRING_STAGES`` (``transcription`` and ``rediarize`` start through
@@ -138,6 +151,8 @@ def dispatch_task_by_name(
     file_uuid: str,
     file_id: int | None = None,
     user_id: int | None = None,
+    *,
+    db: Session | None = None,
 ) -> None:
     """Dispatch a single downstream pipeline task by stage name.
 
@@ -146,6 +161,7 @@ def dispatch_task_by_name(
         file_uuid: File UUID string.
         file_id: Internal file ID (read from the DB when a stage needs it and it is None).
         user_id: Owner user ID (read from the DB when a stage needs it and it is None).
+        db: The request's session when an endpoint dispatches; a worker passes none.
 
     Raises:
         ValueError: ``stage`` is not a downstream stage. The API only admits registered
@@ -160,7 +176,7 @@ def dispatch_task_by_name(
         logger.info("Skipping Celery task in test environment")
         return
 
-    dispatcher(file_uuid, file_id, user_id)
+    dispatcher(file_uuid, file_id, user_id, db)
 
 
 def _dispatch_manual_rediarize(
@@ -168,6 +184,7 @@ def _dispatch_manual_rediarize(
     owner_id: int,
     *,
     downstream_tasks: list[str] | None,
+    db: Session,
 ) -> None:
     """Re-run speaker detection with the owner's CURRENT choice (plan decision Q9).
 
@@ -179,7 +196,6 @@ def _dispatch_manual_rediarize(
     :func:`refuse_unrunnable_rerun`, and ``post_stage_queue`` refuses it again here.
     """
     from app.core.config import settings
-    from app.db.session_utils import session_scope
     from app.legal.processing_gate import require_processing_allowed_for_file
     from app.services.pipeline_plan import post_stage_engine
     from app.services.pipeline_plan import post_stage_queue
@@ -187,13 +203,12 @@ def _dispatch_manual_rediarize(
     from app.tasks.rediarize_task import rediarize_task
 
     # The file OWNER's choice and credential: the task detects speakers with them.
-    with session_scope() as db:
-        # This publish does not go through dispatch_transcription_pipeline, so it does not
-        # reach _run_pre_dispatch_gate: the legal processing gate is checked here explicitly.
-        media_file = get_file_by_public_uuid(db, file_uuid)
-        if media_file is not None:
-            require_processing_allowed_for_file(db, media_file)
-        plan = plan_for_user(db, owner_id)
+    # This publish does not go through dispatch_transcription_pipeline, so it does not
+    # reach _run_pre_dispatch_gate: the legal processing gate is checked here explicitly.
+    media_file = get_file_by_public_uuid(db, file_uuid)
+    if media_file is not None:
+        require_processing_allowed_for_file(db, media_file)
+    plan = plan_for_user(db, owner_id)
     engine = post_stage_engine(plan.diarization.engine)
     rediarize_task.apply_async(
         args=[file_uuid],
@@ -215,6 +230,8 @@ def dispatch_selective_tasks(
     disable_diarization: bool = False,
     owner_id: int | None = None,
     source_language: str | None = None,
+    *,
+    db: Session,
 ) -> None:
     """Dispatch Celery tasks for selected pipeline stages.
 
@@ -227,6 +244,7 @@ def dispatch_selective_tasks(
         disable_diarization: Skip diarization; honoured by the transcription stage only.
         source_language: Language forced for the transcription stage.
         owner_id: The file owner, whose speaker-detection choice a re-diarize runs with.
+        db: The caller's (the request's) session.
     """
 
     if env_bool("SKIP_CELERY"):
@@ -252,8 +270,9 @@ def dispatch_selective_tasks(
             file_uuid,
             owner_id,
             downstream_tasks=other_stages if other_stages else None,
+            db=db,
         )
     else:
         # Pure downstream tasks - dispatch each directly
         for stage in stages:
-            dispatch_task_by_name(stage, file_uuid, file_id=file_id, user_id=user_id)
+            dispatch_task_by_name(stage, file_uuid, file_id=file_id, user_id=user_id, db=db)

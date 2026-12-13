@@ -16,9 +16,12 @@ from fastapi import Body
 from fastapi import Depends
 from fastapi import HTTPException
 from opensearchpy.exceptions import OpenSearchException
+from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
+from app.db.base import get_db
+from app.db.session_utils import end_read_transaction
 from app.models.user import User
 from app.services.request_context import RequestContext
 from app.services.search import chunk_index_topology as topology
@@ -34,8 +37,10 @@ router = APIRouter()
 _UNAVAILABLE = "The search index could not be read. Check that OpenSearch is running."
 
 
-def _require_run(state: RebuildState) -> runs.RebuildRun:
-    run = runs.active_run()
+def _require_run(state: RebuildState, db: Session) -> runs.RebuildRun:
+    run = runs.active_run(db)
+    # The run is plain data; the OpenSearch work that follows must not hold this transaction.
+    end_read_transaction(db)
     if run is None or run.kind == runs.RUN_KIND_TENANT_MOVE or run.state != state.value:
         raise HTTPException(status_code=409, detail="No search index rebuild is in that state.")
     return run
@@ -43,6 +48,7 @@ def _require_run(state: RebuildState) -> runs.RebuildRun:
 
 @router.get("/rebuild")
 def rebuild_status(
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
@@ -57,7 +63,7 @@ def rebuild_status(
     except OpenSearchException as e:
         logger.warning(f"Could not read the chunk index topology: {e}")
         raise HTTPException(status_code=503, detail=_UNAVAILABLE) from e
-    run = runs.active_run()
+    run = runs.active_run(db)
     return {
         "legacy": current.legacy,
         # The vector space the live index records in its _meta (None before the migration).
@@ -68,7 +74,7 @@ def rebuild_status(
         # True while the live index lacks a mapping step that only a copy rebuild brings.
         "backfill_pending": pending,
         "run": run.to_public() if run else None,
-        "recent_runs": [r.to_public() for r in runs.recent_runs(10)],
+        "recent_runs": [r.to_public() for r in runs.recent_runs(10, db)],
     }
 
 
@@ -76,6 +82,7 @@ def rebuild_status(
 def start_rebuild(
     model_name: str | None = Body(None, embed=True),
     strategy: Literal["rebuild", "copy"] = Body("rebuild", embed=True),
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
@@ -92,14 +99,14 @@ def start_rebuild(
             raise HTTPException(
                 status_code=400, detail="A copy rebuild keeps the current model; omit model_name."
             )
-        return _start_copy(current_user.id)
+        return _start_copy(current_user.id, db)
     from app.api.endpoints.search_models import switch_model
     from app.services.search.settings_service import get_search_embedding_model
 
-    return switch_model(model_name or get_search_embedding_model(), current_user.id)
+    return switch_model(model_name or get_search_embedding_model(db), current_user.id)
 
 
-def _start_copy(user_id: int) -> dict[str, Any]:
+def _start_copy(user_id: int, db: Session) -> dict[str, Any]:
     """Queue a copy-mode rebuild of the live index with the model it already has.
 
     The current model must still be servable: the files written while the copy runs are
@@ -117,7 +124,7 @@ def _start_copy(user_id: int) -> dict[str, Any]:
                 "A search index rebuild is in progress or inside its rollback window. "
                 "Finish or roll it back first."
             )
-        model_name = get_search_embedding_model()
+        model_name = get_search_embedding_model(db)
         task = start_chunk_rebuild_task.delay(
             model_name=model_name,
             ml_model_id=validate_switch(model_name),
@@ -139,12 +146,13 @@ def _start_copy(user_id: int) -> dict[str, Any]:
 
 @router.post("/rebuild/cancel")
 def cancel_rebuild(
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     """Stop a rebuild that is still building; its half-built index is deleted."""
     ctx.bypass.require_deployment_scope("Rebuilding the search index")
-    run = _require_run(RebuildState.BUILDING)
+    run = _require_run(RebuildState.BUILDING, db)
     try:
         chunk_rebuild.cancel(run)
     except OpenSearchException as e:
@@ -155,6 +163,7 @@ def cancel_rebuild(
 
 @router.post("/rebuild/rollback", status_code=202)
 def rollback_rebuild(
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
@@ -162,7 +171,7 @@ def rollback_rebuild(
     ctx.bypass.require_deployment_scope("Rebuilding the search index")
     from app.tasks.chunk_rebuild_task import rollback_chunk_rebuild_task
 
-    run = _require_run(RebuildState.SWAPPED)
+    run = _require_run(RebuildState.SWAPPED, db)
     try:
         task_id = rollback_chunk_rebuild_task.delay(run.run_id).id
     except Exception as e:
@@ -176,12 +185,13 @@ def rollback_rebuild(
 
 @router.post("/rebuild/finish")
 def finish_rebuild(
+    db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict[str, Any]:
     """End the rollback window now: delete the previous index (audited)."""
     ctx.bypass.require_deployment_scope("Rebuilding the search index")
-    run = _require_run(RebuildState.SWAPPED)
+    run = _require_run(RebuildState.SWAPPED, db)
     try:
         chunk_rebuild.retire_previous(run, actor=current_user.id)
     except OpenSearchException as e:

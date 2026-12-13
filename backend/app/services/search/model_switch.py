@@ -26,9 +26,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from app.core.config import settings
 from app.core.embedding_models import OPENSEARCH_EMBEDDING_MODELS
 from app.core.exceptions import SearchIndexError
+from app.db.session_utils import end_read_transaction
+from app.db.session_utils import session_or_own
 from app.services.embeddings.types import PROVIDER_OPENSEARCH
 from app.services.embeddings.types import PROVIDER_REMOTE
 from app.services.search.reindex_cancel import record_fanout
@@ -72,6 +76,8 @@ class ReindexDispatchError(SearchIndexError):
 def dispatch_reindex_for_every_owner(
     triggered_by: int,
     file_uuids_by_owner: dict[int, list[str]] | None = None,
+    *,
+    db: Session | None = None,
 ) -> dict[str, Any]:
     """Reindex **every** user's transcripts, not just the caller's.
 
@@ -137,6 +143,8 @@ def dispatch_reindex_for_every_owner(
         file_uuids_by_owner: Optional per-owner file scope. ``None`` (the
             default) means the whole corpus: every owner of a COMPLETED file,
             each re-indexed in full.
+        db: The request's session when an endpoint calls this; a worker passes none and the
+            owner list is read in a short session of its own.
 
     Returns:
         Dict with the dispatched task ids keyed by user id, and a user count.
@@ -144,14 +152,13 @@ def dispatch_reindex_for_every_owner(
     Raises:
         ReindexDispatchError: no reindex could be queued.
     """
-    from app.db.session_utils import session_scope
     from app.models.media import FileStatus
     from app.models.media import MediaFile
     from app.tasks.reindex_task import reindex_transcripts_task
 
     payloads: dict[int, list[str] | None]
     if file_uuids_by_owner is None:
-        with session_scope() as db_session:
+        with session_or_own(db) as db_session:
             owner_ids = [
                 int(row[0])
                 for row in db_session.query(MediaFile.user_id)
@@ -159,6 +166,7 @@ def dispatch_reindex_for_every_owner(
                 .distinct()
                 .all()
             ]
+            end_read_transaction(db_session)
         # The caller is dispatched first and unconditionally: the settings UI keys
         # its progress stream on the requesting user, so an admin who owns no files
         # still needs a run to watch. That costs one no-op coordinator.

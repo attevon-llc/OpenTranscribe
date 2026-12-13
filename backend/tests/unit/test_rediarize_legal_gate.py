@@ -12,8 +12,6 @@ tree that predates the gate.
 
 from __future__ import annotations
 
-import contextlib
-
 import pytest
 from fixtures.media_rows import add_media_file
 
@@ -39,15 +37,9 @@ def owner_file(db_session, normal_user):
 
 @pytest.fixture
 def published(monkeypatch, db_session):
-    """Route the helper's own sessions to the test session; record every publish."""
-    from app.db import session_utils
+    """Record every publish."""
     from app.tasks.rediarize_task import rediarize_task
 
-    @contextlib.contextmanager
-    def _scope():
-        yield db_session
-
-    monkeypatch.setattr(session_utils, "session_scope", _scope)
     calls: list[dict] = []
     monkeypatch.setattr(rediarize_task, "apply_async", lambda *a, **kw: calls.append(kw))
     return calls
@@ -58,13 +50,14 @@ def _require(db_session, keys: str) -> None:
     db_session.commit()
 
 
-def _dispatch(media_file, owner_id):
+def _dispatch(db_session, media_file, owner_id):
     from app.api.endpoints.files.reprocess_dispatch import _dispatch_manual_rediarize
 
     _dispatch_manual_rediarize(
         str(media_file.uuid),
         owner_id,
         downstream_tasks=None,
+        db=db_session,
     )
 
 
@@ -78,7 +71,7 @@ def test_rediarize_publish_is_refused_when_the_owner_has_not_accepted(
     # A DomainError reaches the wire through main.py's handler as the same 403 body an
     # HTTPException carried, so the status and detail are the wire contract.
     with pytest.raises(LegalAcceptanceRequiredError) as caught:
-        _dispatch(owner_file, normal_user.id)
+        _dispatch(db_session, owner_file, normal_user.id)
     assert isinstance(caught.value, DomainError)
     assert caught.value.status_code == 403
     assert caught.value.detail == {"code": "legal_acceptance_required", "documents": [TERMS]}
@@ -95,11 +88,11 @@ def test_rediarize_publishes_once_the_owner_has_accepted(
     doc = registry.get_document(TERMS)
     assert doc is not None
     record_acceptance(db_session, normal_user.id, doc, None)
-    _dispatch(owner_file, normal_user.id)
+    _dispatch(db_session, owner_file, normal_user.id)
     assert len(published) == 1
     assert published[0]["args"] == [str(owner_file.uuid)]
 
 
 def test_rediarize_publishes_with_the_gate_off(db_session, normal_user, owner_file, published):
-    _dispatch(owner_file, normal_user.id)
+    _dispatch(db_session, owner_file, normal_user.id)
     assert len(published) == 1

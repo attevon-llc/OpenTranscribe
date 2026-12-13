@@ -524,6 +524,9 @@ pytest_plugins = [
     # `unserved_model`: one served Whisper row switched off, for the tests of a stored name the
     # engine does not serve. Opt-in; nothing autouse.
     "fixtures.unserved_model",
+    # `lockout_residue`: hooks only. The controller unlinks the `lockout:*` keys a run left in
+    # the stack's Redis, so the admin Locked-accounts panel is not buried under them.
+    "fixtures.lockout_residue",
     "fixtures.production_txn",
     # `tracking_env`: detect_speaker_attributes_task with a real DB session and everything slow faked.
     "fixtures.speaker_attribute_tracking",

@@ -181,6 +181,13 @@ def current_store_kind() -> str:
 #: time a listing key resolved). Bounded so a mostly-empty keyspace can't spin.
 _SCAN_BATCH_MAX_ROUNDS = 20
 
+#: Most lockout records one :func:`list_locked_accounts` call examines while it looks for
+#: enough locked accounts to fill a page. Redis ``SCAN`` returns pages of any size, empty
+#: ones included, and most lockout keys are failed-attempt counters of accounts that are not
+#: locked; without this loop the panel showed an empty page per scan window of those.
+#: Past the budget the call returns what it has with a cursor, so the work stays bounded.
+_LISTING_SCAN_BUDGET = 5000
+
 
 class LockoutScan(NamedTuple):
     """One page of :func:`iter_lockout_records`."""
@@ -309,7 +316,7 @@ def list_locked_accounts(
 
     Args:
         cursor: Opaque pagination cursor from a previous call.
-        limit: Page size passed through to the underlying scan.
+        limit: Accounts a page should hold; also the size of each underlying scan window.
         include_unlocked: When False (default), only records whose
             ``locked_until`` is still in the future are returned. The record
             set is "recent failed-login activity", which is broader than
@@ -317,33 +324,45 @@ def list_locked_accounts(
             account, not the default queue view.
 
     Returns:
-        A :class:`LockedAccountsPage`; ``malformed`` counts the records on this page that
+        A :class:`LockedAccountsPage`. One call keeps scanning until it holds ``limit``
+        accounts, the keyspace ends, or :data:`_LISTING_SCAN_BUDGET` records were examined
+        (a Redis ``SCAN`` page may legitimately be empty or hold only unlocked records:
+        https://redis.io/docs/latest/commands/scan/). The last scan window is read whole,
+        so a page can hold up to ``limit - 1`` more than ``limit``. ``next_cursor`` is
+        ``None`` only when the scan is exhausted; ``malformed`` counts the records that
         could not be read and are therefore absent from ``accounts``.
     """
     lockout_enabled = get_process_auth_settings().account_lockout_enabled
     now = datetime.now(UTC)
 
-    scanned, next_cursor, malformed = iter_lockout_records(cursor, limit)
-
     accounts: list[LockoutInfo] = []
-    for record in scanned:
-        locked_until_dt = record.get_locked_until_datetime()
-        is_locked = locked_until_dt is not None and now < locked_until_dt and lockout_enabled
-        if not include_unlocked and not is_locked:
-            continue
-        accounts.append(
-            {
-                "identifier": record.identifier,
-                "is_locked": is_locked,
-                "failed_attempts": record.failed_attempts,
-                "lockout_count": record.lockout_count,
-                "locked_until": record.locked_until,
-                "first_failed_attempt": record.first_failed_attempt,
-                "last_failed_attempt": record.last_failed_attempt,
-                "admin_unlocked_at": record.admin_unlocked_at,
-                "lockout_enabled": lockout_enabled,
-            }
-        )
+    malformed = 0
+    examined = 0
+    next_cursor = cursor
+    while True:
+        scanned, next_cursor, page_malformed = iter_lockout_records(next_cursor, limit)
+        malformed += page_malformed
+        examined += len(scanned) + page_malformed
+        for record in scanned:
+            locked_until_dt = record.get_locked_until_datetime()
+            is_locked = locked_until_dt is not None and now < locked_until_dt and lockout_enabled
+            if not include_unlocked and not is_locked:
+                continue
+            accounts.append(
+                {
+                    "identifier": record.identifier,
+                    "is_locked": is_locked,
+                    "failed_attempts": record.failed_attempts,
+                    "lockout_count": record.lockout_count,
+                    "locked_until": record.locked_until,
+                    "first_failed_attempt": record.first_failed_attempt,
+                    "last_failed_attempt": record.last_failed_attempt,
+                    "admin_unlocked_at": record.admin_unlocked_at,
+                    "lockout_enabled": lockout_enabled,
+                }
+            )
+        if next_cursor is None or len(accounts) >= limit or examined >= _LISTING_SCAN_BUDGET:
+            break
 
     return LockedAccountsPage(accounts, next_cursor, lockout_enabled, malformed)
 

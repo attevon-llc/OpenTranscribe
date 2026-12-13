@@ -469,3 +469,34 @@ def test_a_single_tenant_admins_owner_facet_spans_its_tenant_only(seed_session, 
     )
     _aggregate(plan, db, passes=1)
     assert rows_read(plan, "user") <= gq.OWNER_FACET_LIMIT * 2, render(plan)
+
+
+def test_a_chat_tag_scope_composes_the_accessible_set_once(seed_session, seed_handle):
+    """Chat scope by tag (``context_resolver._resolve_tags``): the files a member can read that
+    carry the tag, through the same ``accessible_file_ids_subquery`` in organization scope."""
+    from app.services.chat.context_resolver import _resolve_tags
+
+    db, h = seed_session, seed_handle
+    me = db.get(User, h["small_member_a"])
+    assert me is not None
+    ctx = RequestContext(user=me, org_id=h["org_a"], org_role="org:member")
+    tag = "lib-org-tag-1"
+    in_org = int(
+        db.execute(
+            text(
+                "SELECT count(DISTINCT ft.media_file_id) FROM file_tag ft "
+                "JOIN tag t ON t.id = ft.tag_id JOIN media_file m ON m.id = ft.media_file_id "
+                "WHERE t.name = :n AND m.organization_id = :o"
+            ),
+            {"n": tag, "o": h["org_a"]},
+        ).scalar_one()
+    )
+
+    found = _resolve_tags(db, ctx, [tag])
+    assert 0 < len(found) <= in_org  # control: the organization route reaches the tag's files
+    plans = _explained(db, lambda: _resolve_tags(db, ctx, [tag]))
+    assert len(plans) == 1
+    (_, plan) = plans[0]
+    _no_per_row_subplan(plan)
+    assert_scope_in_index_cond(plan, "organization_membership", "user_id")
+    assert rows_read(plan, "media_file") <= 2 * _table_rows(db, "media_file"), render(plan)

@@ -21,7 +21,7 @@ use cudakit::cudarc::driver::{
 };
 use cudakit::{Error, check_len, element_count};
 
-pub use self::cross::{Capture, Cross, CrossScratch, MAX_WIDTH};
+pub use self::cross::{Capture, Cross, CrossScratch, MAX_WIDTH, capture_len};
 pub use self::gemv::{Linear, MAX_ROWS};
 use super::launch::{elements, u32_of, words};
 use super::{WhisperKernels, WhisperRuntime};

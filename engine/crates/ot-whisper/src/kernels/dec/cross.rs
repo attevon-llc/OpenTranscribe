@@ -142,6 +142,22 @@ fn check_cross(cross: &Cross<'_>, shape: &StepShape) -> Result<usize, Error> {
     Ok(layout.frames.div_ceil(CHUNK))
 }
 
+/// FP16 values a [`Capture`] buffer holds, `[replay_rows][positions][heads][pitch]`: exactly
+/// what [`DecoderStep::cross_attn`] requires of `align`. Zero rows make an empty buffer, which the
+/// device allocator refuses, so a lane with no capture rows passes no [`Capture`] at all.
+///
+/// # Errors
+///
+/// [`Error::DimensionOverflow`] when the count overflows.
+pub fn capture_len(
+    replay_rows: usize,
+    positions: usize,
+    heads: usize,
+    pitch: usize,
+) -> Result<usize, Error> {
+    element_count("wdec align", &[replay_rows, positions, heads, pitch])
+}
+
 /// Checks a capture against the step: `(aslot, align)` pointers, lengths and the three values.
 fn check_capture(capture: &Capture<'_, '_>, shape: &StepShape, frames: usize) -> Result<(), Error> {
     check_len(
@@ -157,14 +173,11 @@ fn check_capture(capture: &Capture<'_, '_>, shape: &StepShape, frames: usize) ->
     }
     check_len(
         "wdec capture align",
-        element_count(
-            "wdec align",
-            &[
-                capture.replay_rows,
-                shape.positions,
-                capture.heads,
-                capture.pitch,
-            ],
+        capture_len(
+            capture.replay_rows,
+            shape.positions,
+            capture.heads,
+            capture.pitch,
         )?,
         capture.align.len(),
     )

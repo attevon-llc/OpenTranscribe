@@ -154,15 +154,15 @@ max_differing_fraction = 3.7e-3
 class = "recurrence"
 
 # One item's recurrence with Silero VAD's speech head fused in, FP32 probabilities out
-# (`nlstm_recurrence_head`), against the f64 reference at width 128. Provisional until the E-1 leg
-# runs (pending the GPU wave): the host emulation as written measures max_abs 8.9e-8 over 600
-# steps from a warm state and 1.2e-7 over 2,000 from zero (kernel_numerics), but the device's
-# libdevice `exp` and `tanh` differ from the host's by ulps that the recurrence can carry, so the
-# limit is 1e-5, a tenth of the VAD's 1e-4 bar. The head read from `nlstm_recurrence`'s FP16
-# output fails it 15 times over (max_abs 1.5e-4), a missing ReLU or an ignored initial state by
-# four orders of magnitude. Set it to twice the leg's measurement once the leg has run.
+# (`nlstm_recurrence_head`), against the f64 reference at width 128. The leg measured max_abs
+# 1.788e-7 (rel_l2 7.62e-8) on GPU 1, an RTX 3080 Ti (sm_86), in the wave A device run of
+# 2026-12-12; the limit is twice that. The host emulation measures 8.9e-8 over 600 steps from a
+# warm state and 1.2e-7 over 2,000 from zero (kernel_numerics); the device's libdevice `exp` and
+# `tanh` differ from the host's by ulps that the recurrence carries. The head read from
+# `nlstm_recurrence`'s FP16 output misses it by three orders of magnitude (max_abs 1.5e-4), a
+# missing ReLU or an ignored initial state by more.
 [classes.head_probability]
-max_abs = 1e-5
+max_abs = 3.6e-7
 
 [kernels.nlstm_recurrence_head]
 class = "head_probability"

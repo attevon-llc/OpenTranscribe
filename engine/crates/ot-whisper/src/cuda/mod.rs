@@ -26,6 +26,7 @@
 //! launchers' checks before every launch, and graph captures confined to the lane.
 
 pub mod align;
+pub mod bias_form;
 pub mod decoder;
 pub mod encoder;
 pub mod footprint;

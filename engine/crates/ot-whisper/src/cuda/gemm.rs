@@ -5,8 +5,9 @@
 //! row count. The lane runs every shape eagerly before it captures, so no plan is tuned inside a
 //! capture.
 //!
-//! **Bias.** The bias is cuBLASLt's `CUBLASLT_EPILOGUE_BIAS` (GPU speed plan W3), not a fill
-//! kernel and a β = 1 accumulate. Docs, cuBLAS 13.x, <https://docs.nvidia.com/cuda/cublas/>:
+//! **Bias.** A layer's bias is cuBLASLt's `CUBLASLT_EPILOGUE_BIAS` (GPU speed plan W3) where that
+//! gives the bits of the fill kernel and β = 1 accumulate it replaced, and that form otherwise
+//! (Numerics). Docs, cuBLAS 13.x, <https://docs.nvidia.com/cuda/cublas/>:
 //! `cublasLtEpilogue_t` ("Bias vector length must match matrix D rows, and it must be packed
 //! ... added before applying the final postprocessing"), `CUBLASLT_MATMUL_DESC_BIAS_DATA_TYPE`
 //! (unset, the bias has the type of D; cudakit sets it to D's type, FP16 here, which the
@@ -15,13 +16,13 @@
 //! and set pointer mode to `CUBLASLT_POINTER_MODE_HOST`", which is what [`Scale::OVERWRITE`] is.
 //!
 //! **Numerics.** The old form wrote the FP16 bias into `y` and accumulated onto it (`addmm`):
-//! `round16(1.0 * acc + 1.0 * c)` in FP32. The epilogue computes `round16(1.0 * acc + bias)`
-//! from the same FP16 bias value in the same FP32 accumulator and rounds once, so the add and
-//! the rounding point are the same. What can differ is the algorithm's own order of the add
-//! (a split-K or stream-K kernel may fold `beta * C` and a bias at different points of its
-//! reduction), which is why [`super::invariant::ProductKey`] carries the epilogue and a
-//! product's pinned algorithm carries over from its entry without one when cuBLASLt accepts it
-//! with the epilogue. Whether the bytes are equal is a device question, answered by
+//! `round16(1.0 * acc + 1.0 * c)` in FP32. The epilogue is meant to compute
+//! `round16(1.0 * acc + bias)` from the same FP16 bias value, but cuBLASLt does not promise the
+//! same order or precision of the add, and one of turbo's products measurably differs under the
+//! same algorithm. [`super::invariant::ProductKey`] carries the epilogue, a product's pinned
+//! algorithm carries over from its entry without one, and on top of that each biased key's
+//! form is measured on the device the first time it is met ([`super::bias_form`]): a key whose
+//! epilogue is not bit for bit the fill form keeps the fill form. The device test is
 //! `bias_epilogue_matches_fill_and_accumulate` in `tests/bias_epilogue/`, run by
 //! `tests/batch_invariance_gpu.rs`.
 
@@ -29,6 +30,8 @@ use cudakit::cudarc::driver::{CudaView, CudaViewMut};
 use cudakit::{Epilogue, Matmul, Operands, Output, Scale};
 
 use super::DeviceError;
+use super::bias_form::{BiasForm, ProbeProducts, probe, probe_rows};
+use super::invariant::{ProductKey, lock};
 use super::model::DeviceModel;
 use super::rows::Site;
 
@@ -101,13 +104,69 @@ impl DeviceModel<'_> {
     ) -> Result<(), DeviceError> {
         let gpu = self.runtime.gpu();
         let (outputs, inputs) = shape(rows, x.len(), layer.w.len(), y.len())?;
-        let spec = f16_product(rows, outputs, inputs, layer.b.is_some());
-        let plan = self.plans.plan(gpu, site, spec)?;
-        match layer.b {
-            Some(bias) => gpu.matmul_bias(&plan, Scale::OVERWRITE, x, layer.w, bias, y)?,
-            None => gpu.matmul(&plan, Scale::OVERWRITE, x, layer.w, y)?,
+        let bare = f16_product(rows, outputs, inputs, false);
+        let Some(bias) = layer.b else {
+            let plan = self.plans.plan(gpu, site, bare)?;
+            gpu.matmul(&plan, Scale::OVERWRITE, x, layer.w, y)?;
+            return Ok(());
+        };
+        let biased = f16_product(rows, outputs, inputs, true);
+        match self.bias_form_met(site, biased, layer.w)? {
+            BiasForm::Epilogue => {
+                let plan = self.plans.plan(gpu, site, biased)?;
+                gpu.matmul_bias(&plan, Scale::OVERWRITE, x, layer.w, bias, y)?;
+            }
+            BiasForm::Fill => {
+                let plan = self.plans.plan(gpu, site, bare)?;
+                self.glue.fill_bias(gpu.stream(), y, bias, outputs)?;
+                gpu.matmul(&plan, Scale::ACCUMULATE, x, layer.w, y)?;
+            }
         }
         Ok(())
+    }
+
+    /// The form of the biased product `outputs x inputs` at `site`, once a [`Self::linear`] has
+    /// met it; `None` before.
+    #[must_use]
+    pub fn bias_form(&self, site: Site, outputs: usize, inputs: usize) -> Option<BiasForm> {
+        let key = ProductKey::of(site, &f16_product(1, outputs, inputs, true));
+        lock(&self.bias_forms).get(&key).copied()
+    }
+
+    /// The form of `biased` at `site`, probed on its first meeting over weight `w`.
+    fn bias_form_met(
+        &self,
+        site: Site,
+        biased: Matmul,
+        w: &CudaView<'_, u16>,
+    ) -> Result<BiasForm, DeviceError> {
+        let key = ProductKey::of(site, &biased);
+        if let Some(form) = lock(&self.bias_forms).get(&key) {
+            return Ok(*form);
+        }
+        let gpu = self.runtime.gpu();
+        let rows = probe_rows(self.plans.rows(), site).unwrap_or(biased.m);
+        let mut at = biased;
+        at.m = rows;
+        let bare_at = at.with_epilogue(Epilogue::None);
+        let (epilogue, bare) = (
+            self.plans.plan(gpu, site, at)?,
+            self.plans.plan(gpu, site, bare_at)?,
+        );
+        let form = probe(
+            gpu,
+            &self.glue,
+            ProbeProducts {
+                epilogue: &epilogue,
+                bare: &bare,
+                w,
+                rows,
+                outputs: biased.n,
+                inputs: biased.k,
+            },
+        )?;
+        lock(&self.bias_forms).insert(key, form);
+        Ok(form)
     }
 
     /// `y = x · wᵀ` with FP32 output and no rounding: the decoder's logits, which the search

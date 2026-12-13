@@ -252,9 +252,12 @@ impl DeviceDecoder {
                 layer: 0,
             };
             let xslot = b.xslot.as_view();
-            let mut capture_views = step.aligner.as_deref_mut().map(|a| {
+            // A lane that only aligns has no capture rows and passes no capture: its alignment
+            // runs in passes with their own buffers (`super::pass`).
+            let mut capture_views = step.aligner.as_deref_mut().and_then(|a| {
                 let geometry = (a.replay_rows, a.heads, a.pitch);
-                (a.aslot.as_view(), a.align.as_view_mut(), geometry)
+                let align = a.align.as_mut()?.as_view_mut();
+                Some((a.aslot.as_view(), align, geometry))
             });
             let capture =
                 capture_views

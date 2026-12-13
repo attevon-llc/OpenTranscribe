@@ -11,6 +11,7 @@ from app.models.watch_source import WatchSourceFile
 from app.services import organization_service
 from app.services import watch_email_queries as eq
 from app.services import watch_source_queries as wq
+from tests.fixtures.cursor_pages import walk_pages
 from tests.fixtures.tag_world import join
 from tests.fixtures.tag_world import make_org
 from tests.fixtures.tag_world import make_user
@@ -77,24 +78,57 @@ def test_find_source_by_uuid(db_session):
     assert wq.find_source(db_session, str(uuid.uuid4())) is None
 
 
-def test_file_history_filters_by_status_and_literal_name_and_pages(db_session):
+def test_file_history_filters_by_status_and_literal_name(db_session):
     source = _source(db_session, make_user(db_session, "me"))
     _tracked(db_session, source, "a_100%.wav", "imported")
     _tracked(db_session, source, "abc.wav", "error")
     _tracked(db_session, source, "skipped.wav", "skipped_duplicate")
 
-    rows, total = wq.list_file_history(
-        db_session, source.id, status="error", name_contains=None, page=1, page_size=10
+    rows, nxt = wq.list_file_history(
+        db_session, source.id, status="error", name_contains=None, cursor=None, limit=10
     )
-    assert (total, [r.filename for r in rows]) == (1, ["abc.wav"])
-    rows, total = wq.list_file_history(
-        db_session, source.id, status=None, name_contains=" _100% ", page=1, page_size=10
+    assert ([r.filename for r in rows], nxt) == (["abc.wav"], None)
+    rows, nxt = wq.list_file_history(
+        db_session, source.id, status=None, name_contains=" _100% ", cursor=None, limit=10
     )
-    assert [r.filename for r in rows] == ["a_100%.wav"]
-    rows, total = wq.list_file_history(
-        db_session, source.id, status=None, name_contains=None, page=2, page_size=2
+    assert ([r.filename for r in rows], nxt) == (["a_100%.wav"], None)
+
+
+def test_file_history_pages_newest_first_without_skip_or_repeat(db_session):
+    source = _source(db_session, make_user(db_session, "me"))
+    names = [f"f{i}.wav" for i in range(5)]
+    for name in names:
+        _tracked(db_session, source, name)
+
+    pages, cursors = walk_pages(
+        lambda c: wq.list_file_history(
+            db_session, source.id, status=None, name_contains=None, cursor=c, limit=2
+        )
     )
-    assert (total, len(rows)) == (3, 1)
+
+    assert [[r.filename for r in page] for page in pages] == [
+        ["f4.wav", "f3.wav"],
+        ["f2.wav", "f1.wav"],
+        ["f0.wav"],
+    ]
+    assert [c is None for c in cursors] == [False, False, True]
+
+
+def test_file_history_breaks_a_created_at_tie_by_id(db_session):
+    source = _source(db_session, make_user(db_session, "me"))
+    rows = [_tracked(db_session, source, f"t{i}.wav") for i in range(3)]
+    stamp = rows[0].created_at
+    for row in rows:
+        row.created_at = stamp
+    db_session.commit()
+
+    pages, _ = walk_pages(
+        lambda c: wq.list_file_history(
+            db_session, source.id, status=None, name_contains=None, cursor=c, limit=2
+        )
+    )
+
+    assert [r.id for page in pages for r in page] == sorted((r.id for r in rows), reverse=True)
 
 
 def test_file_status_counts_and_tracked_file_lookups_stay_inside_the_source(db_session):

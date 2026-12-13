@@ -1,0 +1,58 @@
+"""Helpers the library-world plan tests share (import as ``library_plan``, like ``app_plan``).
+
+Each helper explains a call as the request role through ``app_plan`` and refuses a sequential
+scan of a table that is big on ``plan_worlds.LIBRARY_SEED``; the ``sql_*`` ones read ids and
+scalars straight from the seeded world.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app_plan import app_explain
+from app_plan import assert_no_seq_scan
+from app_plan import capture
+from app_plan import explain_last
+from app_plan import render
+from plan_worlds import index_names_read
+from sqlalchemy import text
+
+BIG_TABLES = ("media_file", "transcript_segment", "speaker", "chat_message", "user")
+
+#: A heavy owner's completed, available organization files, in upload order.
+READY_FILES = (
+    "SELECT uuid FROM media_file WHERE user_id = :o AND organization_id = :org "
+    "AND status = 'completed' AND deleted_at IS NULL AND NOT is_quarantined ORDER BY id"
+)
+
+
+def plan_of(db, call) -> dict[str, Any]:
+    """The plan of the last statement ``call`` issued; no big table is scanned sequentially."""
+    plan: dict[str, Any] = explain_last(db, call, analyze=True)
+    assert_no_seq_scan(plan, BIG_TABLES)
+    return plan
+
+
+def plans_of(db, call) -> list[dict[str, Any]]:
+    """Every statement ``call`` issued, explained; none scans a big table sequentially."""
+    plans: list[dict[str, Any]] = [app_explain(db, c, analyze=True) for c in capture(db, call)]
+    assert plans, "the call issued no statement"
+    for plan in plans:
+        assert_no_seq_scan(plan, BIG_TABLES)
+    return plans
+
+
+def reads_one_of(plan: dict[str, Any], names: set[str]) -> None:
+    assert index_names_read(plan) & names, f"none of {sorted(names)} read\n{render(plan)}"
+
+
+def sql_ids(db, sql: str, **params) -> list[int]:
+    return [int(r[0]) for r in db.execute(text(sql), params)]
+
+
+def sql_one(db, sql: str, **params) -> Any:
+    return db.execute(text(sql), params).scalar_one()
+
+
+def sql_strs(db, sql: str, **params) -> list[str]:
+    return [str(r[0]) for r in db.execute(text(sql), params)]

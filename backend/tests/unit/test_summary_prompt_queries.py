@@ -8,6 +8,7 @@ from sqlalchemy import true
 
 from app import models
 from app.services import summary_prompt_queries as q
+from tests.fixtures.cursor_pages import walk_pages
 
 
 def _prompt(db, user_id, **kw) -> models.SummaryPrompt:
@@ -92,18 +93,46 @@ def test_content_type_listing_filters_and_orders(db_session, normal_user):
 def test_shared_library_tags_and_search(db_session, normal_user):
     _prompt(db_session, normal_user.id, is_shared=True, tags=["alpha", "beta"], name="needle one")
     visible = models.SummaryPrompt.user_id == normal_user.id
-    page, total = q.shared_library_page(
+    page, nxt = q.shared_library_page(
         db_session,
         visible,
         content_type=None,
         tags="alpha",
         search="needle",
         sort_by="name",
-        skip=0,
+        cursor=None,
         limit=10,
     )
-    assert total == 1 and page[0].name == "needle one"
+    assert [p.name for p in page] == ["needle one"]
+    assert nxt is None
     assert q.shared_library_tags(db_session, visible) == ["alpha", "beta"]
+
+
+def test_shared_library_name_sort_walks_the_cursor_and_breaks_ties_by_id(db_session, normal_user):
+    twins = [
+        _prompt(db_session, normal_user.id, is_shared=True, name="same-name") for _ in range(2)
+    ]
+    first = _prompt(db_session, normal_user.id, is_shared=True, name="a-first")
+    visible = models.SummaryPrompt.user_id == normal_user.id
+
+    pages, cursors = walk_pages(
+        lambda c: q.shared_library_page(
+            db_session,
+            visible,
+            content_type=None,
+            tags=None,
+            search=None,
+            sort_by="name",
+            cursor=c,
+            limit=2,
+        )
+    )
+
+    assert [[p.id for p in page] for page in pages] == [
+        [first.id, twins[0].id],
+        [twins[1].id],
+    ]
+    assert [c is None for c in cursors] == [False, True]
 
 
 def _system_prompt(db, content_type: str) -> models.SummaryPrompt:

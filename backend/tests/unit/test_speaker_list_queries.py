@@ -10,25 +10,44 @@ from sqlalchemy import true
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services import speaker_list_queries as lists
+from tests.fixtures.cursor_pages import walk_pages
 from tests.fixtures.speaker_query_rows import file_row
 from tests.fixtures.speaker_query_rows import segment_rows
 from tests.fixtures.speaker_query_rows import speaker_row
 
 
-def test_list_speakers_page_orders_by_speaker_number_and_pages(db_session, normal_user):
+def test_list_speakers_page_orders_by_speaker_number_and_walks_the_cursor(db_session, normal_user):
     mf = file_row(db_session, normal_user)
     for n in (10, 2, 1):
         speaker_row(db_session, normal_user, mf, name=f"SPEAKER_{n:02d}")
     speaker_row(db_session, normal_user, mf, name="Zed")
     mine = [Speaker.user_id == normal_user.id]
-    page = lists.list_speakers_page(
-        db_session, mine, verified_only=False, file_id=None, skip=0, page_size=3
+
+    pages, cursors = walk_pages(
+        lambda c: lists.list_speakers_page(
+            db_session, mine, verified_only=False, file_id=None, cursor=c, page_size=3
+        )
     )
-    assert [s.name for s in page] == ["SPEAKER_01", "SPEAKER_02", "SPEAKER_10"]
-    rest = lists.list_speakers_page(
-        db_session, mine, verified_only=False, file_id=None, skip=3, page_size=3
+
+    assert [[s.name for s in page] for page in pages] == [
+        ["SPEAKER_01", "SPEAKER_02", "SPEAKER_10"],
+        ["Zed"],
+    ]
+    assert [c is None for c in cursors] == [False, True]
+
+
+def test_list_speakers_page_breaks_a_speaker_number_tie_by_id(db_session, normal_user):
+    mf = file_row(db_session, normal_user)
+    unnumbered = [speaker_row(db_session, normal_user, mf, name=f"Guest {i}") for i in range(3)]
+    mine = [Speaker.user_id == normal_user.id]
+
+    pages, _ = walk_pages(
+        lambda c: lists.list_speakers_page(
+            db_session, mine, verified_only=False, file_id=None, cursor=c, page_size=2
+        )
     )
-    assert [s.name for s in rest] == ["Zed"]
+
+    assert [s.id for page in pages for s in page] == [s.id for s in unnumbered]
 
 
 def test_list_speakers_page_for_one_file_ignores_paging_and_honours_verified(
@@ -37,14 +56,14 @@ def test_list_speakers_page_for_one_file_ignores_paging_and_honours_verified(
     mf = file_row(db_session, normal_user)
     verified = speaker_row(db_session, normal_user, mf, verified=True)
     speaker_row(db_session, normal_user, mf, verified=False)
-    everything = lists.list_speakers_page(
-        db_session, [], verified_only=False, file_id=mf.id, skip=5, page_size=1
+    everything, nxt = lists.list_speakers_page(
+        db_session, [], verified_only=False, file_id=mf.id, cursor=None, page_size=1
     )
-    assert len(everything) == 2
-    only = lists.list_speakers_page(
-        db_session, [], verified_only=True, file_id=mf.id, skip=0, page_size=1
+    assert (len(everything), nxt) == (2, None)
+    only, nxt = lists.list_speakers_page(
+        db_session, [], verified_only=True, file_id=mf.id, cursor=None, page_size=1
     )
-    assert only == [verified]
+    assert (only, nxt) == ([verified], None)
 
 
 def test_profile_id_for_uuid_applies_owner_and_tenant_limits(db_session, normal_user, admin_user):

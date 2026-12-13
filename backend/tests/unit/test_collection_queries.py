@@ -13,6 +13,7 @@ from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.user import User
 from app.services import collection_queries as cq
+from tests.fixtures.cursor_pages import walk_pages
 
 
 def _user(db, label):
@@ -133,12 +134,35 @@ def test_shares_and_their_lookups(db_session, world):
     assert loaded is not None
     assert loaded.target_user is not None
     assert loaded.target_user.id == other.id
-    assert {s.id for s in cq.list_shares(db_session, coll.id, skip=0, limit=10)} == {
-        to_user.id,
-        to_group.id,
-    }
+    shares, nxt = cq.list_shares(db_session, coll.id, cursor=None, limit=10)
+    assert ({s.id for s in shares}, nxt) == ({to_user.id, to_group.id}, None)
     assert {s.id for s in cq.shares_reaching_user(db_session, [coll.id], other.id)} == {to_user.id}
     assert {s.id for s in cq.shares_reaching_user(db_session, [coll.id], owner.id)} == {to_group.id}
     assert cq.share_target_user_ids(db_session, to_user, coll) == [other.id]
     assert cq.share_target_user_ids(db_session, to_group, coll) == [owner.id]
     assert cq.group_member_user_ids(db_session, group.id) == {owner.id}
+
+
+def test_list_shares_pages_newest_first_and_breaks_a_created_at_tie_by_id(db_session, world):
+    owner, other, _, coll = world
+    shares = [
+        CollectionShare(
+            collection_id=coll.id,
+            shared_by_id=owner.id,
+            target_type="user",
+            target_user_id=other.id,
+            permission="viewer",
+        )
+        for _ in range(3)
+    ]
+    db_session.add_all(shares)
+    db_session.flush()
+    for share in shares:
+        share.created_at = shares[0].created_at
+    db_session.flush()
+
+    pages, cursors = walk_pages(lambda c: cq.list_shares(db_session, coll.id, cursor=c, limit=2))
+
+    assert [len(p) for p in pages] == [2, 1]
+    assert [s.id for p in pages for s in p] == sorted((s.id for s in shares), reverse=True)
+    assert [c is None for c in cursors] == [False, True]

@@ -12,7 +12,7 @@ every row.
 The text match is the gallery's own (:func:`title_or_filename_matches`, which
 ``services/file_list_filters.apply_search_filter`` also uses), the tenant gate is
 ``permission_service.org_scope_pred``, the hold badge is ``content_hold_queries`` and the trash
-and takedown state is ``file_availability``: no predicate here is a second copy of one elsewhere.
+and takedown state is ``file_availability``, the two statements are ``admin_file_queries``: no predicate here is a second copy of one elsewhere.
 """
 
 from __future__ import annotations
@@ -20,19 +20,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement
-from sqlalchemy import func
 from sqlalchemy import or_
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
-from app.models.organization import Organization
-from app.models.user import User
 from app.schemas.content_hold import AdminFileHit
 from app.schemas.content_hold import AdminFileSearchResult
 from app.schemas.content_hold import FileAvailability
 from app.schemas.content_hold import HoldSummary
+from app.services.admin_file_queries import admin_file_match_rows
+from app.services.admin_file_queries import count_admin_file_matches
 from app.services.content_hold_queries import list_hold_summaries
 from app.services.file_availability import index_availability
 from app.services.permission_service import org_scope_pred
@@ -101,16 +99,8 @@ def search_files_for_admin(
     if tenant is not None:
         where.append(tenant)
 
-    total = int(db.execute(select(func.count(MediaFile.id)).where(*where)).scalar_one())
-    rows = db.execute(
-        select(MediaFile, User, Organization)
-        .outerjoin(User, User.id == MediaFile.user_id)
-        .outerjoin(Organization, Organization.id == MediaFile.organization_id)
-        .where(*where)
-        .order_by(MediaFile.upload_time.desc(), MediaFile.id.desc())
-        .offset(offset)
-        .limit(min(limit, ADMIN_FILE_SEARCH_MAX))
-    ).all()
+    total = count_admin_file_matches(db, where)
+    rows = admin_file_match_rows(db, where, offset=offset, limit=min(limit, ADMIN_FILE_SEARCH_MAX))
     holds = list_hold_summaries(db, (int(f.id) for f, _owner, _org in rows))
     return [
         AdminFileMatch(

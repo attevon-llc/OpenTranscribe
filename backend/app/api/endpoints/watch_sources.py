@@ -41,7 +41,7 @@ from app.schemas.watch_source import WatchSourceResponse
 from app.schemas.watch_source import WatchSourcesList
 from app.schemas.watch_source import WatchSourceUpdate
 from app.services.request_context import RequestContext
-from app.services.user_lookup import get_user_by_uuid
+from app.services.user_queries import get_user_by_uuid
 from app.services.watch_source_queries import list_sources
 from app.utils.encryption import encrypt_api_key
 

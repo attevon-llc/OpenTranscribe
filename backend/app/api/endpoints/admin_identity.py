@@ -30,10 +30,10 @@ from app.schemas.admin import UpdateExternalEmailResponse
 from app.services.account_security_service import notify_email_changed
 from app.services.account_security_service import revoke_all_sessions
 from app.services.mfa_queries import get_user_mfa
-from app.services.user_lookup import find_other_user_by_column
-from app.services.user_lookup import find_other_user_by_email_ci
-from app.services.user_lookup import get_user_by_uuid
-from app.services.user_lookup import search_users_paginated
+from app.services.user_queries import find_other_user_by_column
+from app.services.user_queries import find_other_user_by_email_ci
+from app.services.user_queries import get_user_by_uuid
+from app.services.user_queries import search_users_paginated
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.

@@ -38,7 +38,7 @@ from app.services import system_settings_service
 from app.services.admin_file_queries import list_retention_eligible_files
 from app.services.platform_bypass import audit_metadata_access
 from app.services.request_context import RequestContext
-from app.services.user_lookup import get_email_by_user_id
+from app.services.user_queries import get_email_by_user_id
 from app.utils.media_origin import same_source_origin
 
 # No basicConfig here — this module is imported via the API router before

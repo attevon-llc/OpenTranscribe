@@ -36,7 +36,7 @@ from app.services import auth_config_keys
 from app.services.auth_config_queries import list_configs_in_category
 from app.services.auth_config_service import MAX_AUDIT_LOG_LIMIT
 from app.services.auth_config_service import AuthConfigService
-from app.services.user_lookup import get_email_by_user_id
+from app.services.user_queries import get_email_by_user_id
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

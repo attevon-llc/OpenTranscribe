@@ -1,4 +1,4 @@
-"""Media-file reads for the admin quarantine and retention routes. None of these commit."""
+"""Media-file reads for the admin quarantine, retention and file-picker routes. None commit."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy import and_
 from sqlalchemy import func
 from sqlalchemy import or_
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
 from sqlalchemy.orm import selectinload
@@ -82,4 +83,26 @@ def list_retention_eligible_files(
             guard,
         )
         .all()
+    )
+
+
+def count_admin_file_matches(db: Session, where: list[ColumnElement[bool]]) -> int:
+    """How many files satisfy ``where`` (an administrator's picker: text match and tenant)."""
+    return int(db.execute(select(func.count(MediaFile.id)).where(*where)).scalar_one())
+
+
+def admin_file_match_rows(
+    db: Session, where: list[ColumnElement[bool]], *, offset: int, limit: int
+) -> list[Any]:
+    """``(file, owner, organization)`` rows satisfying ``where``, newest upload first."""
+    return list(
+        db.execute(
+            select(MediaFile, User, Organization)
+            .outerjoin(User, User.id == MediaFile.user_id)
+            .outerjoin(Organization, Organization.id == MediaFile.organization_id)
+            .where(*where)
+            .order_by(MediaFile.upload_time.desc(), MediaFile.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).all()
     )

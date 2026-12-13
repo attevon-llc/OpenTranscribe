@@ -51,8 +51,8 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import Token
-from app.services.user_lookup import get_user_by_email_or_ldap_uid
-from app.services.user_lookup import get_user_by_uuid
+from app.services.user_queries import get_user_by_email_or_ldap_uid
+from app.services.user_queries import get_user_by_uuid
 
 router = APIRouter()
 

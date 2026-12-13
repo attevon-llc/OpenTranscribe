@@ -25,7 +25,7 @@ from app.services import system_settings_service
 from app.services.account_security_service import assert_not_last_super_admin
 from app.services.request_context import RequestContext
 from app.services.speaker_profile_queries import list_all_speaker_profiles
-from app.services.user_lookup import get_user_by_uuid
+from app.services.user_queries import get_user_by_uuid
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.

@@ -399,6 +399,7 @@ if $THROWAWAY_DB; then
     # handlers above `exit`, which fires this too; tpg_cleanup is idempotent and removes ONLY the
     # container this run created, by its exact name.
     trap tpg_cleanup EXIT
+    tpg_size_tmpfs "$REPO_ROOT/backend" "$@"
     tpg_provision "$PY_BIN" "$REPO_ROOT/backend"
     rc=$?
     ((rc == 0)) || exit "$rc"

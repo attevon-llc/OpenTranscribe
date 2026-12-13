@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 
 
 def walk_pages[T](
@@ -23,3 +26,26 @@ def walk_pages[T](
         if cursor is None:
             break
     return pages, cursors
+
+
+#: The seed size and page size of the keyset paging tests: 25 rows at ``limit=10`` is three pages.
+SEEDED = 25
+LIMIT = 10
+PAGE_SIZES = [LIMIT, LIMIT, SEEDED - 2 * LIMIT]
+#: Far enough ahead that seeded rows lead every newest-first list of a used database.
+AHEAD = datetime.now(UTC) + timedelta(days=3650)
+#: ``parametrize`` arguments for "every row has its own timestamp" and "all rows share one".
+TIED = [False, True]
+TIED_IDS = ["distinct", "tied"]
+
+
+def stamp(n: int, tied: bool) -> datetime:
+    """The time of the ``n``-th seeded row: one shared instant when ``tied``, else a minute apart."""
+    return AHEAD if tied else AHEAD + timedelta(minutes=n)
+
+
+def assert_exact(pages: list[list], cursors: list[str | None], expected: list) -> None:
+    """Pages of 10, 10 and 5; the last cursor is ``None``; the flattened rows equal ``expected``."""
+    assert [len(p) for p in pages] == PAGE_SIZES
+    assert [c is None for c in cursors] == [False, False, True]
+    assert [x for page in pages for x in page] == expected

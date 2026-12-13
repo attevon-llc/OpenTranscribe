@@ -10,8 +10,6 @@ them. Needs the migrated Postgres (pending the wave run). Red against the OFFSET
 from __future__ import annotations
 
 import uuid
-from datetime import UTC
-from datetime import datetime
 from datetime import timedelta
 
 import pytest
@@ -20,28 +18,16 @@ from app.models.auth_config import AuthConfigAudit
 from app.models.erasure import ErasureLedgerEntry
 from app.services.auth_config_service import AuthConfigService
 from app.services.erasure_receipt import read_queries as erq
+from tests.fixtures.cursor_pages import AHEAD
+from tests.fixtures.cursor_pages import LIMIT
+from tests.fixtures.cursor_pages import SEEDED
+from tests.fixtures.cursor_pages import TIED
+from tests.fixtures.cursor_pages import TIED_IDS
+from tests.fixtures.cursor_pages import assert_exact
+from tests.fixtures.cursor_pages import stamp
 from tests.fixtures.cursor_pages import walk_pages
 
 pytestmark = pytest.mark.unit
-
-SEEDED = 25
-LIMIT = 10
-SIZES = [LIMIT, LIMIT, SEEDED - 2 * LIMIT]
-#: Far enough ahead that these rows lead every newest-first list of a used database.
-AHEAD = datetime.now(UTC) + timedelta(days=3650)
-TIED = [False, True]
-TIED_IDS = ["distinct", "tied"]
-
-
-def stamp(n: int, tied: bool) -> datetime:
-    return AHEAD if tied else AHEAD + timedelta(minutes=n)
-
-
-def assert_exact(pages: list[list], cursors: list[str | None], expected: list) -> None:
-    """Pages of 10, 10 and 5; the last cursor is None; the flattened ids equal ``expected``."""
-    assert [len(p) for p in pages] == SIZES
-    assert [c is None for c in cursors] == [False, False, True]
-    assert [x for page in pages for x in page] == expected
 
 
 # --- the auth-config audit log -------------------------------------------------------------------

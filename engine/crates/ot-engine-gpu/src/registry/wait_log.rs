@@ -26,6 +26,8 @@ pub(super) fn note<T>(shared: &Shared, id: &ModelId, answer: &Result<T, Registry
             return;
         }
         let room = shared.gov.room(policy::least_need(e));
+        let idle = policy::reclaimable(shared, &entries, id, false, now);
+        let Some(e) = entries.get_mut(id) else { return };
         tracing::warn!(
             model = %id,
             class = ?e.class,
@@ -33,6 +35,7 @@ pub(super) fn note<T>(shared: &Shared, id: &ModelId, answer: &Result<T, Registry
             available_mib = shared.gov.available_bytes() / MIB,
             leased_mib = room.leased_bytes.div_ceil(MIB),
             evictable_mib = room.evictable_bytes / MIB,
+            idle_mib = idle / MIB,
             retry_after_ms = u64::try_from(retry_after.as_millis()).unwrap_or(u64::MAX),
             "a model is waiting for device memory (logged once per load; a summary follows)"
         );

@@ -231,7 +231,7 @@ def test_speakers_sharing_a_display_name_are_found_by_the_name(seed_session, see
 
     def with_name() -> list[Speaker]:
         return slq.speakers_with_display_name(
-            db, name, owner_user_id=h["big_a"], tenant_pred=in_scope
+            db, name, owner_user_id=h["big_a"], tenant_pred=in_scope, limit=10 * held
         )
 
     assert {s.id for s in with_name()} == {s.id for s in rows}
@@ -243,17 +243,67 @@ def test_the_diagnostic_reads_stay_inside_the_owners_rows(seed_session, seed_han
     db, h = seed_session, seed_handle
     me = h["small_member_a"]
 
-    assert len(slq.user_media_file_summaries(db, me)) == pw.SMALL_FILES
-    plan = plan_of(db, lambda: slq.user_media_file_summaries(db, me))
+    cap = 10 * pw.SMALL_FILES
+    assert len(slq.user_media_file_summaries(db, me, limit=cap)) == pw.SMALL_FILES
+    plan = plan_of(db, lambda: slq.user_media_file_summaries(db, me, limit=cap))
     assert_scope_in_index_cond(plan, "media_file", "user_id")
+    assert len(slq.user_media_file_summaries(db, me, limit=3)) == 3, "the cap is honoured"
 
-    speakers = slq.user_speakers_for_diagnostics(db, me)
+    speakers = slq.user_speakers_for_diagnostics(db, me, limit=cap * pw.SPEAKERS_PER_FILE)
     assert len(speakers) == pw.SMALL_FILES * pw.SPEAKERS_PER_FILE
-    plan = plan_of(db, lambda: slq.user_speakers_for_diagnostics(db, me))
+    plan = plan_of(db, lambda: slq.user_speakers_for_diagnostics(db, me, limit=PAGE))
     assert_scope_in_index_cond(plan, "speaker", "user_id")
+    assert rows_read(plan, "speaker") <= 10 * PAGE, render(plan)
+    assert len(slq.user_speakers_for_diagnostics(db, me, limit=PAGE)) == PAGE
 
-    assert len(slq.user_profiles(db, me)) == pw.PROFILES_SMALL
-    plan_of(db, lambda: slq.user_profiles(db, me))
+    assert len(slq.user_profiles(db, me, limit=PAGE)) == pw.PROFILES_SMALL
+    plan_of(db, lambda: slq.user_profiles(db, me, limit=PAGE))
+    assert len(slq.user_profiles(db, me, limit=2)) == 2, "the cap is honoured"
+
+
+def test_the_speakers_of_many_profiles_and_names_are_read_in_one_capped_statement_each(
+    seed_session, seed_handle
+):
+    """``speakers_linked_to_profiles`` / ``speakers_named_among`` replace one query per matching
+    speaker in the by-name diagnostic: any number of groups, one statement (plus the file load),
+    every group capped by ``ROW_NUMBER``, none reading another owner's speakers."""
+    db, h = seed_session, seed_handle
+    tenant = org_scope_pred(MediaFile.organization_id, h["org_a"])
+    scope: dict[str, Any] = {
+        "owner_user_id": h["big_a"],
+        "tenant_pred": tenant,
+        "include_quarantined": None,
+    }
+    profile_ids = sql_ids(
+        db,
+        "SELECT DISTINCT profile_id FROM speaker WHERE user_id = :o AND profile_id IS NOT NULL "
+        "ORDER BY profile_id LIMIT 40",
+        o=h["big_a"],
+    )
+    assert len(profile_ids) > 20, "control: many profiles"
+
+    def linked(per: int) -> list[Speaker]:
+        return slq.speakers_linked_to_profiles(db, profile_ids, per_profile=per, **scope)
+
+    one = linked(1)
+    assert {s.profile_id for s in one} == set(profile_ids) and len(one) == len(profile_ids)
+    assert len(linked(1000)) >= len(one)
+    pairs = _plans(db, lambda: linked(2))
+    assert len(pairs) <= 2, (
+        "the groups and the files they sit in: two statements, not one per group"
+    )
+    reads_one_of(pairs[0][1], indexes_led_by(db, "speaker", "profile_id"))
+
+    names = ["Person 1", "Person 2", "Person 3"]
+
+    def named(per: int) -> list[Speaker]:
+        return slq.speakers_named_among(db, names, per_name=per, **scope)
+
+    got = named(1)
+    assert {s.display_name for s in got} <= set(names) and len(got) <= len(names)
+    assert len(_plans(db, lambda: named(2))) <= 2
+    assert slq.speakers_linked_to_profiles(db, [], per_profile=1, **scope) == []
+    assert slq.speakers_named_among(db, [], per_name=1, **scope) == []
 
 
 def test_a_personal_owners_picker_ranks_only_their_readable_speakers(

@@ -64,6 +64,10 @@ _BOUND = frozenset({'limit', 'fetch', 'yield_per', 'where', 'filter', 'filter_by
 # ``task_id`` is the primary key of the two tables that order on it (``FilePipelineTiming``,
 # ``PrivacyPurgePending``).
 _UNIQUE = frozenset({'id', 'uuid', 'task_id'})
+# ``(model, column)`` unique inside the parent every read of it filters on, by a composite unique
+# constraint: ``LiveSessionCheckpoint.seq`` (``uq_live_session_checkpoint_seq`` on
+# ``(live_session_id, seq)``). A trailing ``id`` after it defeats that index's order.
+_SCOPED_UNIQUE = frozenset({('LiveSessionCheckpoint', 'seq')})
 _DIRECTION = frozenset({'desc', 'asc', 'nulls_last', 'nulls_first'})
 _SESSION_CALLS = frozenset({'query', 'execute', 'scalars', 'scalar', 'refresh', 'get'})
 _SESSIONS = frozenset({'db', 'session', 'sess', 'self.db', 'self.session', 'self._db', 'conn'})
@@ -158,7 +162,8 @@ def _is_unique_key(arg: ast.expr) -> bool:
     if isinstance(arg, ast.Starred):
         return True
     if isinstance(arg, ast.Attribute):
-        return arg.attr in _UNIQUE
+        owner = arg.value.id if isinstance(arg.value, ast.Name) else None
+        return arg.attr in _UNIQUE or (owner, arg.attr) in _SCOPED_UNIQUE
     if isinstance(arg, ast.Name):
         return arg.id in _UNIQUE
     if isinstance(arg, ast.Constant) and isinstance(arg.value, str):

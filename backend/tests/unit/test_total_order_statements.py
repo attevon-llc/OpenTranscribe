@@ -102,10 +102,17 @@ _PAGED: dict[str, Callable[[Session], object]] = {
 }
 
 
+#: A key unique inside the one parent the statement filters on (a composite unique constraint):
+#: ``live_session_checkpoint.seq`` under ``uq_live_session_checkpoint_seq``. Ending on ``id`` after
+#: it would add nothing and cost an Incremental Sort over that index's own order.
+_SCOPED_UNIQUE = ("live_session_checkpoint.seq",)
+
+
 @pytest.mark.parametrize("name", sorted(_PAGED))
 def test_the_order_by_ends_on_a_unique_key(name: str) -> None:
     key = _last_order_key(_sql(_PAGED[name]))
-    assert re.search(r"\.(?:id|uuid|task_id)(?: (?:ASC|DESC))?$", key), (name, key)
+    unique = r"\.(?:id|uuid|task_id)|^(?:" + "|".join(map(re.escape, _SCOPED_UNIQUE)) + ")"
+    assert re.search(rf"(?:{unique})(?: (?:ASC|DESC))?$", key), (name, key)
 
 
 _PROBES: dict[str, Callable[[Session], object]] = {

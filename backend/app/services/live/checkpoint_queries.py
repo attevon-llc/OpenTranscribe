@@ -1,7 +1,9 @@
 """Every statement over ``live_session_checkpoint`` (the repository layer).
 
 ``uq_live_session_checkpoint_seq`` on ``(live_session_id, seq)`` serves all three: the insert's
-conflict target, and the keyset read in ``seq`` order. Nothing here commits.
+conflict target, and the keyset read in ``seq`` order. Every read names one session, so ``seq``
+alone is a total order there: a trailing ``id`` key adds nothing and costs an Incremental Sort the
+index order would otherwise make unnecessary. Nothing here commits.
 """
 
 from __future__ import annotations
@@ -64,7 +66,7 @@ def last_checkpoint(db: Session, live_session_id: int) -> LiveSessionCheckpoint 
     return db.execute(
         select(LiveSessionCheckpoint)
         .where(LiveSessionCheckpoint.live_session_id == live_session_id)
-        .order_by(LiveSessionCheckpoint.seq.desc(), LiveSessionCheckpoint.id.desc())
+        .order_by(LiveSessionCheckpoint.seq.desc())
         .limit(1)
     ).scalar_one_or_none()
 
@@ -80,7 +82,7 @@ def checkpoints_after(
                 LiveSessionCheckpoint.live_session_id == live_session_id,
                 LiveSessionCheckpoint.seq > after_seq,
             )
-            .order_by(LiveSessionCheckpoint.seq, LiveSessionCheckpoint.id)
+            .order_by(LiveSessionCheckpoint.seq)
             .limit(PAGE_SIZE if limit is None else limit)
         ).scalars()
     )

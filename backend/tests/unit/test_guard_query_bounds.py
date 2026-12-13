@@ -35,6 +35,7 @@ def _count(body: str, rel: str = REL, head: str = HEAD) -> dict[str, int]:
         "    stmt = stmt.limit(n)\n"
         "    return db.execute(stmt)\n",
         "    return db.query(MediaFile).filter(MediaFile.id > 3).limit(n).all()\n",
+        "    return db.execute(select(MediaFile).order_by(MediaFile.seq).limit(n))\n",
     ],
 )
 def test_a_page_without_a_unique_key_in_its_order_is_a_finding(body: str) -> None:
@@ -53,6 +54,7 @@ def test_a_page_without_a_unique_key_in_its_order_is_a_finding(body: str) -> Non
         "    return db.execute(select(MediaFile).order_by(func.random()).limit(n))\n",
         "    return db.execute(select(1).where(MediaFile.id == n).limit(1)).first()\n",
         "    return db.query(MediaFile).order_by(desc(MediaFile.id)).limit(n).all()\n",
+        "    return db.execute(select(LiveSessionCheckpoint).order_by(LiveSessionCheckpoint.seq).limit(n))\n",
         "    return len(items[:n])\n",
     ],
 )

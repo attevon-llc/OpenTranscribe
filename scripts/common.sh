@@ -771,11 +771,17 @@ compose_run_migrate() {
 # This is a SECOND, independent check: after `up` returns — regardless of ITS
 # exit code — re-inspect what actually exists on disk.
 #
-# "Core service" = any container the exact invocation's compose project
-# controls (every ID `docker compose $COMPOSE_FILES ps -a -q` returns, i.e.
-# the full resolved overlay chain for this start). Nothing outside that chain
-# is ever inspected, so an unrelated container sharing this Docker host (e.g.
-# GPU 0's tritonserver) is never touched or even looked at.
+# "Core service" = a container of a service in this exact invocation's resolved
+# overlay chain (`docker compose $COMPOSE_FILES config --services`, active
+# profiles applied), listed with `ps -a -q <those services>`. Nothing outside that
+# chain is ever inspected, so an unrelated container sharing this Docker host (e.g.
+# GPU 0's tritonserver) is never touched or even looked at. A bare `ps -a` also
+# lists the project's ORPHANS: an overlay an earlier run started and stopped
+# (`run-dev-tests.sh` leaves `otfresh-<name>-mock-asr` Exited 137) failed the next
+# start that never asked for it (wave Dec-13). The service list, not
+# `ps --orphans=false`: that flag is newer than some supported Compose v2
+# releases, and an unknown flag would empty the list and pass vacuously. When
+# `config` fails, every container of the project is inspected (fail closed).
 #
 # A service still reporting `health: starting` is NOT a failure: Docker's own
 # healthcheck state machine already refuses to flip a container to
@@ -791,10 +797,12 @@ compose_run_migrate() {
 verify_stack_health() {
   local compose_files="$1"
   local -a broken=()
-  local cid name status health exit_code restart_policy
+  local cid name status health exit_code restart_policy chain_services
 
   # shellcheck disable=SC2086
-  for cid in $(docker compose $compose_files ps -a -q 2>/dev/null); do
+  chain_services="$(docker compose $compose_files config --services 2>/dev/null)" || chain_services=""
+  # shellcheck disable=SC2086
+  for cid in $(docker compose $compose_files ps -a -q $chain_services 2>/dev/null); do
     [ -n "$cid" ] || continue
     name="$(docker inspect --format '{{.Name}}' "$cid" 2>/dev/null | sed 's#^/##')"
     [ -n "$name" ] || name="$cid"

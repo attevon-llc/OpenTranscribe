@@ -3,13 +3,16 @@
 import logging
 from collections.abc import Callable
 
+from fastapi import Depends
 from fastapi import Request
+from sqlalchemy.orm import Session
 
 from app.core.capabilities import NO_PLATFORM_BYPASS
 from app.core.capabilities import capability_enabled
 from app.core.capabilities import is_platform_staff
 from app.core.db_overload import reraise_db_overload
 from app.core.exceptions import ResourceNotFoundError
+from app.db.base import get_db
 
 logger = logging.getLogger(__name__)
 
@@ -34,20 +37,15 @@ def require_capability(key: str, *, platform_admin_bypass: bool = True) -> Calla
             "NO_PLATFORM_BYPASS so the viewer overlay does not show it to platform staff"
         )
 
-    def _dependency(request: Request) -> None:
+    def _dependency(request: Request, db: Session = Depends(get_db)) -> None:
         if capability_enabled(key, request):
             return
         if platform_admin_bypass:
             try:
                 from app.api.endpoints.auth import get_optional_current_user
-                from app.db.base import SessionLocal
 
-                db = SessionLocal()
-                try:
-                    if is_platform_staff(get_optional_current_user(request, db)):
-                        return
-                finally:
-                    db.close()
+                if is_platform_staff(get_optional_current_user(request, db)):
+                    return
             except Exception as exc:
                 # Bypass is best-effort and falls through to 404, except that a database
                 # overload is answered 503 (retryable), not a false "feature absent".

@@ -255,7 +255,8 @@ def _org_base_rank(user_id: int) -> Any:
     Personal collection: its owner. Organization collection: a member of its org (the creator
     and org admins own it, every other member edits it, v422), except that a ``restricted``
     collection gives a plain member nothing (#1275). Explicit shares are NOT part of this rank;
-    :func:`_share_rank` adds them.
+    :func:`_share_rank` adds them. :func:`_org_route_open` states the same rule for the file
+    route, which joins the membership instead: change both together.
     """
     role = (
         select(OrganizationMembership.role)
@@ -341,17 +342,28 @@ def _may_hold_rank_pred(user_id: int) -> ColumnElement[bool]:
     )
 
 
-def _member_org_pred(user_id: int) -> ColumnElement[bool]:
-    """``collection.organization_id`` is an organization the caller belongs to.
+def _org_route_join(user_id: int) -> ColumnElement[bool]:
+    """Join ``organization_membership`` to the caller's membership of the collection's org.
 
-    ``_org_base_rank`` is 0 for an organization collection whose org the caller is not a member
-    of, so this only narrows the candidates the rank CASE (a correlated subplan per row) is
-    evaluated on, letting PostgreSQL start from ``organization_membership`` (issue #1337).
+    One row at most (``uq_org_membership``), so the join never duplicates a collection, and a
+    collection of an organization the caller does not belong to joins nothing.
     """
-    return Collection.organization_id.in_(
-        select(OrganizationMembership.organization_id).where(
-            OrganizationMembership.user_id == user_id
-        )
+    return and_(
+        OrganizationMembership.organization_id == Collection.organization_id,
+        OrganizationMembership.user_id == user_id,
+    )
+
+
+def _org_route_open(user_id: int) -> ColumnElement[bool]:
+    """``_org_base_rank(user_id) > 0`` for a collection joined by :func:`_org_route_join`.
+
+    An org admin, the creator, or an unrestricted collection. The same rule as the rank CASE, read from the joined membership row instead of two
+    correlated subplans per collection row (``role IS NULL`` and ``role = 'org:admin'``).
+    """
+    return or_(
+        OrganizationMembership.role == ORG_ADMIN_ROLE,
+        Collection.user_id == user_id,
+        Collection.visibility != CollectionVisibility.RESTRICTED.value,
     )
 
 
@@ -424,6 +436,7 @@ def org_collection_file_ids_stmt(user_id: int, organization_id: OrgScope) -> Sel
     stmt = (
         select(CollectionMember.media_file_id)
         .join(Collection, Collection.id == CollectionMember.collection_id)
+        .join(OrganizationMembership, _org_route_join(user_id))
         .join(
             MediaFile,
             and_(
@@ -431,11 +444,7 @@ def org_collection_file_ids_stmt(user_id: int, organization_id: OrgScope) -> Sel
                 MediaFile.organization_id == Collection.organization_id,
             ),
         )
-        .where(
-            Collection.organization_id.is_not(None),
-            _member_org_pred(user_id),
-            _org_base_rank(user_id) > 0,
-        )
+        .where(_org_route_open(user_id))
     )
     gate = org_scope_pred(Collection.organization_id, organization_id)
     return stmt.where(gate) if gate is not None else stmt
@@ -452,11 +461,9 @@ def file_readable_via_org_collection(db: Session, file_id: int, user_id: int) ->
 def org_readable_collection_ids(db: Session, user_id: int, organization_id: int) -> list[int]:
     """Ids of ``organization_id``'s collections ``user_id`` reads files through (membership route)."""
     rows = db.execute(
-        select(Collection.id).where(
-            Collection.organization_id == organization_id,
-            _member_org_pred(user_id),
-            _org_base_rank(user_id) > 0,
-        )
+        select(Collection.id)
+        .join(OrganizationMembership, _org_route_join(user_id))
+        .where(Collection.organization_id == organization_id, _org_route_open(user_id))
     ).scalars()
     return [int(cid) for cid in rows]
 

@@ -11,11 +11,12 @@ from collections.abc import Callable
 
 import pytest
 from app_plan import app_explain
-from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import assert_scope_in_index_cond
 from app_plan import capture
 from app_plan import explain_last
+from app_plan import nodes
+from app_plan import render
 from sqlalchemy import select
 from sqlalchemy import text
 
@@ -69,7 +70,12 @@ def test_a_uuid_array_parameter_is_explained_as_the_driver_sent_it(db_session):
 
     plan = explain_last(db_session, lambda: db_session.execute(stmt, params).all(), forced=True)
 
-    assert_index_used(plan, "idx_media_file_uuid")
+    # The plan is of the query the driver ran: both uuids sit in the index condition. Which of
+    # the two indexes on media_file.uuid (media_file_uuid_key, idx_media_file_uuid) serves it
+    # is the planner's coin toss between equal costs, so it is not asserted.
+    assert_scope_in_index_cond(plan, "media_file", "uuid")
+    conds = " ".join(n.get("Index Cond", "") for n in nodes(plan))
+    assert all(u in conds for u in params["uuids"]), render(plan)
     assert_no_seq_scan(plan, "media_file")
 
 

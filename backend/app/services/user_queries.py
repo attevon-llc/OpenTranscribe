@@ -22,6 +22,7 @@ from app.db.keyset import Keyset
 from app.db.keyset import split_page
 from app.models.organization import OrganizationMembership
 from app.models.user import User
+from app.utils.sql_like import escape_like
 
 
 def get_user_by_uuid(db: Session, user_uuid: UUID | str) -> User | None:
@@ -156,6 +157,17 @@ def list_users_by_approval_status(
     return _users_page(query, APPROVAL_QUEUE_KEYSET, cursor, limit)
 
 
+def user_text_matches(text_query: str) -> ColumnElement[bool]:
+    """Case-insensitive substring match on the email or the full name, LIKE wildcards literal.
+
+    Plain ``ILIKE`` on each column, so the trigram indexes of ``app/db/trigram_indexes.py``
+    (``gin_trgm_ops`` on ``email`` and on ``full_name``) serve it as one bitmap-OR; a lowered or
+    concatenated column would not.
+    """
+    pattern = f"%{escape_like(text_query)}%"
+    return or_(User.email.ilike(pattern, escape="\\"), User.full_name.ilike(pattern, escape="\\"))
+
+
 def search_directory(
     db: Session,
     *,
@@ -177,7 +189,6 @@ def search_directory(
     )
     any_org_member = exists().where(OrganizationMembership.user_id == User.id)
     tenant_gate = caller_org_member if is_org_context else ~any_org_member
-    pattern = f"%{text_query}%"
     return (
         db.query(User)
         .filter(
@@ -186,7 +197,7 @@ def search_directory(
             # Issue #1393: a service account is never offered as a share or group target.
             User.auth_type != AUTH_TYPE_SERVICE,
             tenant_gate,
-            or_(User.email.ilike(pattern), User.full_name.ilike(pattern)),
+            user_text_matches(text_query),
         )
         .order_by(User.full_name, User.email)
         .limit(limit)
@@ -211,9 +222,7 @@ def search_users_paginated(
     """
     q = db.query(User)
     if text_query:
-        q = q.filter(
-            or_(User.email.ilike(f"%{text_query}%"), User.full_name.ilike(f"%{text_query}%"))
-        )
+        q = q.filter(user_text_matches(text_query))
     if role:
         q = q.filter(User.role == role)
     if auth_type:

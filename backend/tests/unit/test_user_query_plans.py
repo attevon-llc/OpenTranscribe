@@ -13,8 +13,9 @@ no JIT (``app_plan``), (e) a page or point read stays far under the directory.
 
 Counting every account (the SCIM ``totalResults`` and the admin totals with no filter) reads
 every account: those are judged as one pass. A substring search (``ILIKE '%x%'``) has no B-tree
-index to use; those statements are asserted bounded where a scope index exists, and the
-instance-wide search is left to the trigram decision recorded in the lane report.
+index to use; those statements are asserted bounded where a scope index exists, and the trigram
+indexes that serve the instance-wide and personal-scope searches are proved in
+``test_trigram_query_plans.py``.
 """
 
 from __future__ import annotations

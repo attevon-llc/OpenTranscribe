@@ -139,7 +139,8 @@ def _retry_concurrent_indexes() -> None:
     v458's ``speaker`` index, v463's ``media_file`` trash index, v467's ``content_hold``
     platform index, v473's service-account index on ``user``, v480's live-file index, v492's per-connection usage index and v494's imported-file index: their revisions build nothing themselves; this is where the indexes come
     from. The keyset list indexes (``list_indexes.py``) and the account lookup indexes
-    (``lookup_indexes.py``) have no revision at all. A build that cannot get its locks
+    (``lookup_indexes.py``) have no revision at all, nor do the trigram substring-search indexes
+    (``trigram_indexes.py``; v500 only installs ``pg_trgm``). A build that cannot get its locks
     within ``BUILD_LOCK_TIMEOUT_SECONDS`` is logged and retried on the next start. Never raises.
     """
     global _concurrent_index_retry_done
@@ -163,6 +164,8 @@ def _retry_concurrent_indexes() -> None:
     from app.db.source_kind_indexes import SOURCE_KIND_INDEXES
     from app.db.speaker_indexes import SPEAKER_INDEXES
     from app.db.trash_indexes import TRASH_INDEXES
+    from app.db.trigram_indexes import MEDIA_FILE_TRIGRAM_INDEXES
+    from app.db.trigram_indexes import USER_TRIGRAM_INDEXES
 
     engine = create_migration_engine()
     try:
@@ -187,6 +190,9 @@ def _retry_concurrent_indexes() -> None:
                 ("media_file", TAKEDOWN_REVIEW_INDEXES, "legal_hold"),
                 ("user", (USER_NAME_ORDER,), "full_name"),
                 ("user", USER_LOOKUP_INDEXES, "email"),
+                # v500's pg_trgm extension: skipped (reported pending) until it is installed.
+                ("media_file", MEDIA_FILE_TRIGRAM_INDEXES, "filename"),
+                ("user", USER_TRIGRAM_INDEXES, "email"),
             ):
                 if not catalog.has_column(table, column):
                     continue

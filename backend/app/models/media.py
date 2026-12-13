@@ -477,6 +477,20 @@ class MediaFile(OwnerSinceMixin, Base):
         ),
         # The recovery exclusion and the sweeper read live files only (v480).
         Index("ix_media_file_live", "id", postgresql_where=text("live")),
+        # Substring search of the administrators' file pickers (``ILIKE '%x%'``); built
+        # CONCURRENTLY by ``app/db/trigram_indexes.py`` once v500's pg_trgm exists.
+        Index(
+            "ix_media_file_filename_trgm",
+            "filename",
+            postgresql_using="gin",
+            postgresql_ops={"filename": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_media_file_title_trgm",
+            "title",
+            postgresql_using="gin",
+            postgresql_ops={"title": "gin_trgm_ops"},
+        ),
         # "My imported transcripts" (v494); built CONCURRENTLY by ``app/db/source_kind_indexes.py``.
         Index(
             "ix_media_file_user_source_kind",

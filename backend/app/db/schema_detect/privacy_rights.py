@@ -1,10 +1,10 @@
-"""Schema detection, v498 onward: privacy rights (issue #1132).
+"""Schema detection, v498 onward: privacy rights (issue #1132), then v500's trigram extension.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
-subject request log and the privacy export job table. This era builds on the top rung of
-``data_safety.py`` (``matches_v497``), which outgrew its size cap. ``probe()`` issues this era's
-queries after every older era's; ``ARMS`` is this era's slice of the newest-first ladder
-(``ladder.py``), and its first arm is the top of it.
+subject request log and the privacy export job table; v500 the ``pg_trgm`` extension. This era
+builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
+``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
+newest-first ladder (``ladder.py``), and its first arm is the top of it.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ class PrivacyRightsFacts:
 
     has_consent_record: bool
     has_dsr_and_export: bool
+    has_pg_trgm: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -37,6 +38,10 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         # v499: the request log and the export jobs. Keyed on the request log's extension
         # CHECK, the last object the revision creates.
         has_dsr_and_export=cat.has_constraint("ck_dsr_extension"),
+        # v500: the ``pg_trgm`` extension, the revision's only object. ``show_trgm`` is a function
+        # the extension defines (``app.db.trigram_indexes.EXTENSION``); the GIN indexes are built
+        # after the upgrade and never probed.
+        has_pg_trgm=cat.has_function("show_trgm"),
     )
 
 
@@ -50,7 +55,13 @@ def matches_v499(f: SchemaFacts) -> bool:
     return matches_v498(f) and f.privacy.has_dsr_and_export
 
 
+def matches_v500(f: SchemaFacts) -> bool:
+    """v499 plus the ``pg_trgm`` extension."""
+    return matches_v499(f) and f.privacy.has_pg_trgm
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v500, "v500_add_pg_trgm_extension"),
     (matches_v499, "v499_add_data_subject_request_and_export"),
     (matches_v498, "v498_add_voiceprint_consent_record"),
 )

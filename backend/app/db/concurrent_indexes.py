@@ -42,7 +42,9 @@ class IndexSpec:
     """A (possibly partial, possibly unique) index. Names are code constants, never input.
 
     ``method`` is the access method (``gin`` for JSONB containment); a column entry may carry
-    its operator class (``"citations jsonb_path_ops"``). Default is btree.
+    its operator class (``"citations jsonb_path_ops"``). Default is btree. ``requires_extension``
+    names an extension the index's operator class comes from (``pg_trgm``): the build is
+    ``skipped`` while it is not installed, instead of failing on every start.
     """
 
     name: str
@@ -51,6 +53,7 @@ class IndexSpec:
     where: str | None = None
     unique: bool = False
     method: str | None = None
+    requires_extension: str | None = None
 
     def create_sql(self) -> str:
         unique = "UNIQUE " if self.unique else ""
@@ -62,6 +65,8 @@ class IndexSpec:
         )
 
 
+_EXTENSION_SQL = text("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = :n)")
+
 _STATE_SQL = text(
     "SELECT c.relname FROM pg_index i "
     "JOIN pg_class c ON c.oid = i.indexrelid "
@@ -70,6 +75,11 @@ _STATE_SQL = text(
     "WHERE n.nspname = current_schema() AND t.relname = :t AND c.relname = ANY(:n) "
     "AND i.indisvalid = :valid"
 )
+
+
+def extension_installed(conn: Connection, name: str) -> bool:
+    """Whether the extension ``name`` is installed in the connected database."""
+    return bool(conn.execute(_EXTENSION_SQL, {"n": name}).scalar())
 
 
 def index_names(conn: Connection, table: str, names: Sequence[str], *, valid: bool) -> set[str]:
@@ -142,6 +152,15 @@ def _build(
     skip: Callable[[Connection, IndexSpec], bool] | None,
 ) -> str:
     try:
+        if spec.requires_extension and not extension_installed(conn, spec.requires_extension):
+            logger.warning(
+                "Not building %s: the %s extension is not installed (CREATE EXTENSION %s as a "
+                "privileged role; the migration does it where the migration role may).",
+                spec.name,
+                spec.requires_extension,
+                spec.requires_extension,
+            )
+            return "skipped"
         if broken:
             conn.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {spec.name}"))
         if skip is not None and skip(conn, spec):

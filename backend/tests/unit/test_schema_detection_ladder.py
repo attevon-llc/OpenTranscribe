@@ -590,6 +590,10 @@ _MODERN_CHAIN: list[Step] = [
         "v499_add_data_subject_request_and_export",
         markers={("constraint", "ck_dsr_extension")},
     ),
+    step(
+        "v500_add_pg_trgm_extension",
+        markers={("proc", "show_trgm")},
+    ),
 ]
 
 
@@ -690,8 +694,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 95
-    assert len(pinned) == 139
+    assert len(_MODERN_CHAIN) == 96
+    assert len(pinned) == 140
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -816,7 +820,8 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_setting", "asr.unserved_model_replacement"),  # v496
         ("has_setting", "search.chunk_target_words"),  # v497
         ("has_constraint", "ck_speaker_profile_consent_state", None, False),  # v498
-        ("has_constraint", "ck_dsr_extension", None, False),  # v499, the last probe
+        ("has_constraint", "ck_dsr_extension", None, False),  # v499
+        ("has_function", "show_trgm"),  # v500, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

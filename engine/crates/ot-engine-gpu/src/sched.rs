@@ -9,6 +9,12 @@
 //! - a workspace lease per session from the [`Governor`], the one book of what the card holds.
 //!   A session the 8 GB floor cannot hold is refused by the same budget that refuses a model.
 //!
+//! **Live first, batch yields** ([`yielding`] module docs): admitting up to the live reserve never
+//! fails for memory, and a session beyond it on a full card makes batch work give way, in order:
+//! idle models are evicted, the running models' batch caps are halved, and the session waits a
+//! bounded time for a batch unit to finish. Nothing running is stopped mid-kernel. Only when all
+//! three fail is it refused, with what was tried.
+//!
 //! While at least one session is open the batch models run at their `live_open_max_batch`: the
 //! count is published on a watch channel and [`drive_gates`] sets each runner's [`Gate`], which
 //! the batcher reads when it forms a batch (so a batch already dispatched is never touched).
@@ -32,6 +38,8 @@
 //! the batch cap is the static live-open cap. Its default and its parameters wait for the
 //! live-under-batch-load measurement rows (T14, T15).
 
+mod yielding;
+
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -44,6 +52,8 @@ use crate::batcher::LiveShare;
 use crate::governor::{Governor, Lease, ModelId, VramError};
 use crate::runner::Gate;
 
+pub use yielding::{BatchYield, YieldStep, Yielded};
+
 /// What the cap is sized from.
 #[derive(Debug, Clone)]
 pub struct LiveOpenCapConfig {
@@ -53,6 +63,9 @@ pub struct LiveOpenCapConfig {
     pub session_bytes: u64,
     /// The model the lease is booked against.
     pub model: ModelId,
+    /// `live.yield_wait_ms`: how long a session beyond the live reserve waits for a batch unit
+    /// to give its memory back before it is refused. 0 waits not at all.
+    pub yield_wait: Duration,
 }
 
 /// Why a live session was refused. Every variant is shown to the user as is.
@@ -67,9 +80,16 @@ pub enum LiveRefusal {
         /// The configured maximum.
         max: u32,
     },
-    /// The card cannot hold another session beside what is loaded.
-    #[error("the GPU has no room for another live session: {0}")]
-    NoVram(#[source] VramError),
+    /// The card cannot hold another session beside what is loaded, after batch work was asked
+    /// to give way.
+    #[error("the GPU has no room for another live session: {error}; {yielded}")]
+    NoVram {
+        /// The last refusal of the session's lease.
+        #[source]
+        error: VramError,
+        /// What batch work gave way before the refusal.
+        yielded: Box<Yielded>,
+    },
 }
 
 impl LiveRefusal {
@@ -77,7 +97,7 @@ impl LiveRefusal {
     pub fn code(&self) -> &'static str {
         match self {
             Self::AtCapacity { .. } => "live_at_capacity",
-            Self::NoVram(_) => "live_no_vram",
+            Self::NoVram { .. } => "live_no_vram",
         }
     }
 }
@@ -86,6 +106,8 @@ impl LiveRefusal {
 pub struct LiveOpenCap {
     cfg: LiveOpenCapConfig,
     governor: Arc<dyn Governor>,
+    /// What batch work on the card can give way; `None` where nothing can.
+    batch: Option<Arc<dyn BatchYield>>,
     open: watch::Sender<u32>,
 }
 
@@ -99,11 +121,17 @@ impl fmt::Debug for LiveOpenCap {
 }
 
 impl LiveOpenCap {
-    /// A cap with no session open.
-    pub fn new(cfg: LiveOpenCapConfig, governor: Arc<dyn Governor>) -> Arc<Self> {
+    /// A cap with no session open. `batch` is what gives way to a session beyond the live
+    /// reserve (the card's model registry); `None` refuses such a session as soon as its lease is.
+    pub fn new(
+        cfg: LiveOpenCapConfig,
+        governor: Arc<dyn Governor>,
+        batch: Option<Arc<dyn BatchYield>>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             cfg,
             governor,
+            batch,
             open: watch::channel(0).0,
         })
     }
@@ -118,13 +146,15 @@ impl LiveOpenCap {
         self.open.subscribe()
     }
 
-    /// Admit a session, or say why not. The permit holds the session's slot and its lease; both
-    /// go back when it is dropped.
+    /// Admit a session, or say why not: a slot, then the session's lease, from the live reserve
+    /// or after batch work gave way ([`yielding`] module docs). The permit holds the slot and the
+    /// lease; both go back when it is dropped, and so does the slot when this future is dropped
+    /// before it answers.
     ///
     /// # Errors
     ///
-    /// [`LiveRefusal`]: the slot count is reached, or the governor refuses the lease.
-    pub fn admit(self: &Arc<Self>) -> Result<LivePermit, LiveRefusal> {
+    /// [`LiveRefusal`]: the slot count is reached, or the lease is refused after every yield step.
+    pub async fn admit(self: &Arc<Self>) -> Result<LivePermit, LiveRefusal> {
         let max = self.cfg.max_sessions;
         let taken = self.open.send_if_modified(|n| {
             let free = *n < max;
@@ -139,19 +169,13 @@ impl LiveOpenCap {
                 max,
             });
         }
-        match self
-            .governor
-            .lease_workspace(&self.cfg.model, self.cfg.session_bytes)
-        {
-            Ok(lease) => Ok(LivePermit {
-                cap: Arc::clone(self),
-                _lease: lease,
-            }),
-            Err(e) => {
-                self.release();
-                Err(LiveRefusal::NoVram(e))
-            }
-        }
+        let slot = Slot(Arc::clone(self));
+        let (lease, yielded) = self.lease_or_yield().await?;
+        Ok(LivePermit {
+            _lease: lease,
+            yielded,
+            _slot: slot,
+        })
     }
 
     fn release(&self) {
@@ -159,17 +183,29 @@ impl LiveOpenCap {
     }
 }
 
+/// A taken slot, given back when dropped.
+#[derive(Debug)]
+struct Slot(Arc<LiveOpenCap>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
 /// One admitted session's slot and lease.
 #[derive(Debug)]
 #[must_use = "dropping a permit ends the session's slot"]
 pub struct LivePermit {
-    cap: Arc<LiveOpenCap>,
     _lease: Lease,
+    yielded: Yielded,
+    _slot: Slot,
 }
 
-impl Drop for LivePermit {
-    fn drop(&mut self) {
-        self.cap.release();
+impl LivePermit {
+    /// What batch work gave way for this session; empty when it fit at once.
+    pub fn yielded(&self) -> &Yielded {
+        &self.yielded
     }
 }
 

@@ -12,8 +12,12 @@
 //! Resources and leases follow Triton's rate limiter model (`docs/user_guide/rate_limiter.md`):
 //! a request names what it needs, is granted a lease or refused, and gives the lease back when
 //! done.
+//!
+//! Live sessions have a share of the budget no batch lease can take: the live reserve and the
+//! claims of live sessions waiting for batch work to give way ([`live`] module docs).
 
 mod external;
+mod live;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -21,7 +25,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use tokio::sync::Notify;
+
 pub use external::{ExternalLease, MemoryProbe, Overrun};
+pub use live::LiveClaim;
 
 use crate::GpuError;
 use crate::caps::ClassCap;
@@ -164,7 +171,8 @@ pub struct PoolStats {
 pub enum VramError {
     /// The leases would exceed the budget of the profile.
     #[error(
-        "{model} {kind}: {requested} bytes requested, {leased} leased of a {usable}-byte budget"
+        "{model} {kind}: {requested} bytes requested, {leased} leased and {held} held for live \
+         sessions of a {usable}-byte budget"
     )]
     OverBudget {
         /// The model asking.
@@ -175,6 +183,9 @@ pub enum VramError {
         requested: u64,
         /// Bytes already leased.
         leased: u64,
+        /// Bytes no batch lease may take: the unused part of the live reserve and what live
+        /// sessions waiting for room have claimed ([`live`] module docs). 0 for a live lease.
+        held: u64,
         /// The usable budget, after what other processes hold.
         usable: u64,
     },
@@ -232,6 +243,9 @@ pub struct VramSnapshot {
     pub leased_workspace_bytes: u64,
     /// Bytes leased for device-resident indexes.
     pub leased_index_bytes: u64,
+    /// The part of the live reserve no live session holds now: committed, though nothing is
+    /// allocated for it ([`live`] module docs).
+    pub live_reserved_bytes: u64,
     /// Every live lease, in grant order.
     pub leases: Vec<LeaseInfo>,
     /// Free and total device bytes, if the probe answered.
@@ -298,6 +312,22 @@ pub trait Governor: Send + Sync {
     /// The budget or the device cannot hold `bytes` more.
     fn lease_index(&self, index: &ModelId, bytes: u64) -> Result<Lease, VramError>;
 
+    /// Lease one live session's memory. Within the live reserve it is always granted; beyond it
+    /// it is checked like any lease, but no live claim fences it ([`live`] module docs).
+    ///
+    /// # Errors
+    ///
+    /// Beyond the reserve, the budget or the device cannot hold `bytes` more.
+    fn lease_live(&self, session: &ModelId, bytes: u64) -> Result<Lease, VramError>;
+
+    /// Fence `bytes` off from every batch lease until the claim is dropped: a live session
+    /// waiting for batch work to give way holds one, so memory a batch unit gives back goes to
+    /// the session and not to the next batch lease.
+    fn claim_live(&self, bytes: u64) -> LiveClaim;
+
+    /// Notified whenever a lease is given back, so a waiter re-checks without polling.
+    fn released(&self) -> Arc<Notify>;
+
     /// Budget, leases by kind, and what the device reports.
     fn snapshot(&self) -> VramSnapshot;
 
@@ -322,7 +352,9 @@ pub struct Room {
     pub effective_bytes: u64,
     /// Bytes leased now.
     pub leased_bytes: u64,
-    /// Of those, what eviction could give back (workspaces and lazy weights).
+    /// The unused part of the live reserve: not leased, but no batch lease may take it.
+    pub live_reserved_bytes: u64,
+    /// Of the leased bytes, what eviction could give back (workspaces and lazy weights).
     pub evictable_bytes: u64,
 }
 
@@ -331,6 +363,7 @@ impl Room {
     pub fn pressure(&self) -> Pressure {
         let shortfall = self
             .leased_bytes
+            .saturating_add(self.live_reserved_bytes)
             .saturating_add(self.need_bytes)
             .saturating_sub(self.effective_bytes);
         if shortfall == 0 {
@@ -347,6 +380,7 @@ impl Room {
     pub fn never_fits(&self) -> bool {
         self.leased_bytes
             .saturating_sub(self.evictable_bytes)
+            .saturating_add(self.live_reserved_bytes)
             .saturating_add(self.need_bytes)
             > self.budget_bytes
     }
@@ -358,12 +392,13 @@ impl fmt::Display for Room {
         write!(
             f,
             "it needs {} MiB of VRAM; the budget for leases is {} MiB ({} MiB while other \
-             processes hold memory), of which {} MiB are leased and {} MiB of those could be \
-             given back",
+             processes hold memory), of which {} MiB are leased, {} MiB are reserved for live \
+             sessions and {} MiB of the leased could be given back",
             mib(self.need_bytes),
             mib(self.budget_bytes),
             mib(self.effective_bytes),
             mib(self.leased_bytes),
+            mib(self.live_reserved_bytes),
             mib(self.evictable_bytes),
         )
     }
@@ -450,7 +485,9 @@ impl Lease {
 
 impl Drop for Lease {
     fn drop(&mut self) {
-        lock(&self.ledger).leases.remove(&self.id);
+        let mut ledger = lock(&self.ledger);
+        ledger.leases.remove(&self.id);
+        ledger.released.notify_waiters();
     }
 }
 
@@ -458,15 +495,20 @@ impl Drop for Lease {
 struct Entry {
     info: LeaseInfo,
     /// Held for an allocator the engine does not own ([`ExternalLease`]) or an arena shared by
-    /// several models ([`Governor::lease_fixed`]) or a device index ([`Governor::lease_index`]);
-    /// the registry cannot give it back, so it never counts as evictable.
+    /// several models ([`Governor::lease_fixed`]) or a device index ([`Governor::lease_index`])
+    /// or a live session ([`Governor::lease_live`]); the registry cannot give it back, so it
+    /// never counts as evictable.
     fixed: bool,
+    /// A live session's lease, drawn from the live reserve first ([`live`] module docs).
+    live: bool,
 }
 
 #[derive(Debug, Default)]
 struct Ledger {
     next_id: u64,
     leases: BTreeMap<u64, Entry>,
+    /// Woken when a lease is given back ([`Governor::released`]).
+    released: Arc<Notify>,
 }
 
 impl Ledger {
@@ -476,6 +518,23 @@ impl Ledger {
             .filter(|e| keep(e))
             .map(|e| e.info.bytes)
             .fold(0, u64::saturating_add)
+    }
+
+    /// The part of a live reserve of `reserve` bytes no live session holds now.
+    fn unused_reserve(&self, reserve: u64) -> u64 {
+        reserve.saturating_sub(self.total(|e| e.live))
+    }
+
+    fn insert(&mut self, ledger: &Arc<Mutex<Ledger>>, entry: Entry) -> Lease {
+        let id = self.next_id;
+        self.next_id = self.next_id.wrapping_add(1);
+        let bytes = entry.info.bytes;
+        self.leases.insert(id, entry);
+        Lease {
+            ledger: Arc::clone(ledger),
+            id,
+            bytes,
+        }
     }
 }
 
@@ -504,6 +563,10 @@ pub struct EvictingGovernor {
     caps: Mutex<BTreeMap<ModelId, ClassCap>>,
     events: Arc<dyn ModelEvents>,
     live_gate: Arc<Gate>,
+    /// Bytes of the live reserve ([`live`] module docs).
+    live_reserve: AtomicU64,
+    /// Bytes live sessions waiting for room have claimed ([`LiveClaim`]).
+    live_claimed: Arc<AtomicU64>,
 }
 
 impl fmt::Debug for EvictingGovernor {
@@ -531,6 +594,8 @@ impl EvictingGovernor {
             caps: Mutex::default(),
             events: Arc::new(NoEvents),
             live_gate: Arc::default(),
+            live_reserve: AtomicU64::new(0),
+            live_claimed: Arc::default(),
         })
     }
 
@@ -570,10 +635,14 @@ impl EvictingGovernor {
         self.usable.saturating_sub(excess)
     }
 
-    /// Bytes a new lease may still take under the budget.
+    /// Bytes a new batch lease may still take under the budget: what is not leased, not in the
+    /// unused live reserve and not claimed by a live session waiting for room.
     pub fn available_bytes(&self) -> u64 {
-        let leased = lock(&self.ledger).total(|_| true);
-        self.effective_budget().saturating_sub(leased)
+        let ledger = lock(&self.ledger);
+        let committed = ledger
+            .total(|_| true)
+            .saturating_add(self.held_for_live(&ledger));
+        self.effective_budget().saturating_sub(committed)
     }
 
     /// Whether `bytes` more fit, fit after eviction, or need a smaller batch class.
@@ -590,6 +659,7 @@ impl EvictingGovernor {
             budget_bytes: self.usable,
             effective_bytes: self.effective_budget(),
             leased_bytes: ledger.total(|_| true),
+            live_reserved_bytes: ledger.unused_reserve(self.live_reserve()),
             evictable_bytes: ledger.total(|e| {
                 !e.fixed
                     && (e.info.kind == LeaseKind::Workspace
@@ -629,39 +699,48 @@ impl EvictingGovernor {
         ))
     }
 
+    /// A batch lease: everything but a live session's. It may not take the unused live reserve
+    /// nor what waiting live sessions have claimed.
     fn lease(&self, info: LeaseInfo, fixed: bool) -> Result<Lease, VramError> {
         // The lock is held across the probe so two leases cannot both pass the free check
         // for the same bytes.
         let mut ledger = lock(&self.ledger);
         let leased = ledger.total(|_| true);
+        let held = self.held_for_live(&ledger);
         let usable = self.effective_budget();
-        if leased.saturating_add(info.bytes) > usable {
+        if leased.saturating_add(held).saturating_add(info.bytes) > usable {
             return Err(VramError::OverBudget {
                 model: info.model,
                 kind: info.kind,
                 requested: info.bytes,
                 leased,
+                held,
                 usable,
             });
         }
+        self.device_free_for(&info)?;
+        Ok(ledger.insert(
+            &self.ledger,
+            Entry {
+                info,
+                fixed,
+                live: false,
+            },
+        ))
+    }
+
+    /// [`VramError::DeviceFull`] when the device reports less free than `info` asks for.
+    fn device_free_for(&self, info: &LeaseInfo) -> Result<(), VramError> {
         let (free, _total) = self.probe.mem_info()?;
         if info.bytes > free {
             return Err(VramError::DeviceFull {
-                model: info.model,
+                model: info.model.clone(),
                 kind: info.kind,
                 requested: info.bytes,
                 free,
             });
         }
-        let id = ledger.next_id;
-        ledger.next_id = ledger.next_id.wrapping_add(1);
-        let bytes = info.bytes;
-        ledger.leases.insert(id, Entry { info, fixed });
-        Ok(Lease {
-            ledger: Arc::clone(&self.ledger),
-            id,
-            bytes,
-        })
+        Ok(())
     }
 }
 
@@ -690,6 +769,18 @@ impl Governor for EvictingGovernor {
         self.lease(info(index, LeaseKind::Index, None, bytes), true)
     }
 
+    fn lease_live(&self, session: &ModelId, bytes: u64) -> Result<Lease, VramError> {
+        self.lease_for_live(info(session, LeaseKind::Workspace, None, bytes))
+    }
+
+    fn claim_live(&self, bytes: u64) -> LiveClaim {
+        LiveClaim::new(Arc::clone(&self.live_claimed), bytes)
+    }
+
+    fn released(&self) -> Arc<Notify> {
+        Arc::clone(&lock(&self.ledger).released)
+    }
+
     fn snapshot(&self) -> VramSnapshot {
         let device = self.probe.mem_info().ok();
         let ledger = lock(&self.ledger);
@@ -698,6 +789,7 @@ impl Governor for EvictingGovernor {
             leased_weights_bytes: ledger.total(|e| e.info.kind == LeaseKind::Weights),
             leased_workspace_bytes: ledger.total(|e| e.info.kind == LeaseKind::Workspace),
             leased_index_bytes: ledger.total(|e| e.info.kind == LeaseKind::Index),
+            live_reserved_bytes: ledger.unused_reserve(self.live_reserve()),
             leases: ledger.leases.values().map(|e| e.info.clone()).collect(),
             device,
             pool: self.probe.pool(),

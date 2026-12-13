@@ -151,6 +151,7 @@ mod tests {
             leased_weights_bytes: 0,
             leased_workspace_bytes: 0,
             leased_index_bytes: 0,
+            live_reserved_bytes: 0,
             leases,
             device: None,
             pool: None,

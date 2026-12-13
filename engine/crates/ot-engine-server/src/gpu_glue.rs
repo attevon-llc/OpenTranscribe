@@ -89,6 +89,9 @@ impl CardLedger {
         let governor = EvictingGovernor::new(budget, probe)
             .map_err(|e| format!("the VRAM budget is not usable: {e}"))?
             .with_events(Arc::new(MetricsSink(Arc::clone(metrics))));
+        // The live reserve is committed before any model loads, as the budget check counts it;
+        // the live mount lowers it to the slots it serves.
+        governor.set_live_reserve(cfg.live.reserve_mb().saturating_mul(1024 * 1024));
         let governor = Arc::new(governor);
         let registry = ModelRegistry::new(
             Arc::clone(&governor),

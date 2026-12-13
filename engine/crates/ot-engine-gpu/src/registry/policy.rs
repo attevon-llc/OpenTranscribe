@@ -355,6 +355,7 @@ pub(super) fn workspace_or_room(
         .get_mut(id)
         .ok_or_else(|| RegistryError::Unknown(id.clone()))?;
     let need = e.loader.workspace_bytes(class);
+    e.unit_class = class;
     if let Some(cached) = e.workspace.take()
         && cached.bytes() >= need
     {

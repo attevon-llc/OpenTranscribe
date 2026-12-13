@@ -130,10 +130,14 @@ def test_list_acceptances_with_email_is_newest_first_and_outer_joined(db_session
     )
     assert created
 
-    scoped = acceptance.list_acceptances_with_email(db_session, org.id)
+    scoped, more = acceptance.list_acceptances_with_email(db_session, org.id, cursor=None, limit=10)
     assert [(r.id, email) for r, email in scoped] == [(row.id, user.email)]
-    assert acceptance.list_acceptances_with_email(db_session, org.id + 1_000_000) == []
-    assert row.id in {r.id for r, _ in acceptance.list_acceptances_with_email(db_session)}
+    assert more is None
+    assert acceptance.list_acceptances_with_email(
+        db_session, org.id + 1_000_000, cursor=None, limit=10
+    ) == ([], None)
+    newest, _ = acceptance.list_acceptances_with_email(db_session, cursor=None, limit=10)
+    assert row.id in {r.id for r, _ in newest}
 
 
 def test_acceptance_organization_uuid(db_session):

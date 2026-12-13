@@ -236,7 +236,8 @@ def test_admin_list_shows_a_pseudonymised_row_without_an_email(
     db_session.expunge(u)
     _raw_delete_user(db_session, u.id)
     db_session.commit()
-    rows = client.get("/api/legal/acknowledgments", headers=admin_token_headers).json()
+    # The row was just accepted, so it leads the newest-first list.
+    rows = client.get("/api/legal/acknowledgments", headers=admin_token_headers).json()["items"]
     mine = [r for r in rows if r["sha256"] == row.sha256]
     assert len(mine) == 1
     assert mine[0]["user_email"] is None and mine[0]["erased"] is True

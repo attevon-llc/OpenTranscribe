@@ -152,6 +152,7 @@ def _retry_concurrent_indexes() -> None:
     from app.db.hold_indexes import HOLD_INDEXES
     from app.db.list_indexes import CHAT_CONVERSATION_RECENCY
     from app.db.list_indexes import COLLECTION_SHARE_RECENT
+    from app.db.list_indexes import LEGAL_ACCEPTANCE_INDEXES
     from app.db.list_indexes import MEDIA_FILE_LIST_INDEXES
     from app.db.list_indexes import SPEAKER_USER_NUMBER
     from app.db.list_indexes import TAKEDOWN_REVIEW_INDEXES
@@ -185,6 +186,7 @@ def _retry_concurrent_indexes() -> None:
                 ("media_file", MEDIA_FILE_LIST_INDEXES, "deleted_at"),
                 ("chat_conversation", (CHAT_CONVERSATION_RECENCY,), "last_message_at"),
                 ("collection_share", (COLLECTION_SHARE_RECENT,), "created_at"),
+                ("legal_acceptance", LEGAL_ACCEPTANCE_INDEXES, "accepted_at"),
                 ("watch_source_file", (WATCH_SOURCE_FILE_RECENT,), "created_at"),
                 ("speaker", (SPEAKER_USER_NUMBER,), "name"),
                 ("media_file", TAKEDOWN_REVIEW_INDEXES, "legal_hold"),

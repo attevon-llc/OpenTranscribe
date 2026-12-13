@@ -7849,7 +7849,7 @@ export interface paths {
         };
         /**
          * List Legal Acknowledgments
-         * @description Stored acceptances, newest first, with the accepting user's email.
+         * @description A keyset page of stored acceptances, newest first, with the accepting user's email.
          *
          *     Without ``organization`` this is the instance-wide list (platform admins). With
          *     ``organization=current`` an org admin sees the rows recorded in their organization.
@@ -19040,6 +19040,18 @@ export interface components {
             user_email?: string | null;
             /** Version */
             version: string;
+        };
+        /**
+         * LegalAcknowledgmentPage
+         * @description One keyset page of acceptances, newest first; pass ``next_cursor`` back as ``cursor``.
+         */
+        LegalAcknowledgmentPage: {
+            /** Items */
+            items: components["schemas"]["LegalAcknowledgmentAdminRecord"][];
+            /** Limit */
+            limit: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * LegalAcknowledgmentRecord
@@ -39924,6 +39936,9 @@ export interface operations {
         parameters: {
             query?: {
                 organization?: string | null;
+                limit?: number;
+                /** @description Opaque cursor from the previous next_cursor */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -39937,7 +39952,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LegalAcknowledgmentAdminRecord"][];
+                    "application/json": components["schemas"]["LegalAcknowledgmentPage"];
                 };
             };
             /** @description Validation Error */

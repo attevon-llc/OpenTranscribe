@@ -8,6 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db.keyset import Keyset
+from app.db.keyset import after
+from app.db.keyset import split_page
 from app.legal import registry
 from app.models.legal_acceptance import LegalAcceptance
 from app.models.organization import Organization
@@ -120,18 +123,32 @@ def organization_uuid(db: Session, org_id: int | None) -> uuid_pkg.UUID | None:
     return db.execute(select(Organization.uuid).where(Organization.id == org_id)).scalar_one()
 
 
+#: Newest acceptance first, ``id`` as the tie-break; ``accepted_at`` is NOT NULL, so the cursor is
+#: one row comparison. Served backward by ``ix_legal_acceptance_accepted_at_id`` (instance-wide)
+#: and ``ix_legal_acceptance_org_accepted_at_id`` (one organization).
+ACCEPTANCE_KEYSET = Keyset([LegalAcceptance.accepted_at, LegalAcceptance.id], ["desc", "desc"])
+
+
 def list_acceptances_with_email(
-    db: Session, organization_id: int | None = None
-) -> list[tuple[LegalAcceptance, str | None]]:
-    """Stored acceptances, newest first, with the accepting user's email.
+    db: Session, organization_id: int | None = None, *, cursor: str | None, limit: int
+) -> tuple[list[tuple[LegalAcceptance, str | None]], str | None]:
+    """A keyset page of stored acceptances, newest first, with the accepting user's email.
 
     The join is OUTER: a record can outlive the account that made it. *organization_id*
     narrows the list to rows recorded in that organization.
+
+    Returns:
+        ``(rows, next_cursor)``; ``next_cursor`` is ``None`` on the last page.
+
+    Raises:
+        InvalidCursorError: *cursor* is not an acceptance cursor (the API answers 422).
     """
     query = select(LegalAcceptance, User.email).outerjoin(User, User.id == LegalAcceptance.user_id)
     if organization_id is not None:
         query = query.where(LegalAcceptance.organization_id == organization_id)
-    rows = db.execute(
-        query.order_by(LegalAcceptance.accepted_at.desc(), LegalAcceptance.id.desc())
-    ).all()
-    return [(r, email) for r, email in rows]
+    query = after(query, ACCEPTANCE_KEYSET, ACCEPTANCE_KEYSET.parse(cursor))
+    rows = db.execute(query.order_by(*ACCEPTANCE_KEYSET.order_by()).limit(limit + 1)).all()
+    page, next_cursor = split_page(
+        rows, limit, ACCEPTANCE_KEYSET, values=lambda row: (row[0].accepted_at, row[0].id)
+    )
+    return [(r, email) for r, email in page], next_cursor

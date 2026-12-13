@@ -63,6 +63,7 @@ CURSOR_ROUTES: list[tuple[str, str, str | None]] = [
     ("/api/admin/user-approvals", "cursor", "next_cursor"),
     ("/api/admin/auth-config/audit/{category}", "cursor", "next_cursor"),
     ("/api/admin/gdpr/erasures", "cursor", "next_cursor"),
+    ("/api/legal/acknowledgments", "cursor", "next_cursor"),
 ]
 
 

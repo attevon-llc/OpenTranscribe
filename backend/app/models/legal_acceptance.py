@@ -64,6 +64,9 @@ class LegalAcceptance(Base):
             "retain_until",
             postgresql_where=text("retain_until IS NOT NULL"),
         ),
+        # ``GET /legal/acknowledgments`` keyset order; built by ``app/db/list_indexes.py``.
+        Index("ix_legal_acceptance_accepted_at_id", "accepted_at", "id"),
+        Index("ix_legal_acceptance_org_accepted_at_id", "organization_id", "accepted_at", "id"),
         CheckConstraint(
             "(scope = 'user') OR (scope = 'organization' AND organization_uuid IS NOT NULL)",
             name="ck_legal_acceptance_scope",

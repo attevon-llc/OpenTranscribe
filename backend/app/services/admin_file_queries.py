@@ -22,20 +22,32 @@ from app.models.organization import Organization
 from app.models.user import User
 
 
+def takedown_review_pred(*, include_legal_holds: bool) -> ColumnElement[bool]:
+    """Taken-down files, and legal-held ones with ``include_legal_holds``.
+
+    The bare booleans, not ``IS TRUE``: ``is_quarantined OR legal_hold`` is word for word the
+    predicate of the partial review indexes (``app/db/list_indexes.py``), and ``is_quarantined``
+    alone implies it, so the planner can prove either form satisfies the index (PostgreSQL 17,
+    "Partial Indexes": the WHERE clause must imply the index predicate).
+    """
+    if include_legal_holds:
+        return or_(MediaFile.is_quarantined, MediaFile.legal_hold)
+    return MediaFile.is_quarantined.expression
+
+
 def list_quarantined_files(
     db: Session, *, include_legal_holds: bool, offset: int, limit: int
 ) -> tuple[list[Any], int]:
     """``(rows, total)`` of quarantined (and optionally held) files with owner context.
 
-    Each row is ``(MediaFile, owner, quarantined_by, Organization)``. A short page already
-    tells the total; only a full or empty-past-the-end page pays for a count query.
+    Each row is ``(MediaFile, owner, quarantined_by, Organization)``, newest takedown first and
+    then by id, so an OFFSET page is the same on every request (legal-hold-only rows have no
+    takedown time and tied before). A short page already tells the total; only a full or
+    empty-past-the-end page pays for a count query.
     """
     owner_alias = aliased(User)
     quarantined_by_alias = aliased(User)
-    if include_legal_holds:
-        condition = or_(MediaFile.is_quarantined.is_(True), MediaFile.legal_hold.is_(True))
-    else:
-        condition = MediaFile.is_quarantined.is_(True)
+    condition = takedown_review_pred(include_legal_holds=include_legal_holds)
 
     rows = (
         db.query(MediaFile, owner_alias, quarantined_by_alias, Organization)
@@ -43,7 +55,7 @@ def list_quarantined_files(
         .outerjoin(owner_alias, owner_alias.id == MediaFile.user_id)
         .outerjoin(quarantined_by_alias, quarantined_by_alias.id == MediaFile.quarantined_by)
         .outerjoin(Organization, Organization.id == MediaFile.organization_id)
-        .order_by(MediaFile.quarantined_at.desc().nullslast())
+        .order_by(MediaFile.quarantined_at.desc().nullslast(), MediaFile.id.desc())
         .offset(offset)
         .limit(limit)
         .all()

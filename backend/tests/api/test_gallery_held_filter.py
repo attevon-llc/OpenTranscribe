@@ -239,7 +239,10 @@ def _statements_during(gov, fn) -> list[str]:
 @pytest.mark.parametrize("path_kind", ["gallery", "collection"])
 def test_the_hold_summary_costs_one_query_per_page_whatever_the_page_size(client, gov, path_kind):
     collection = gov.collection(gov.alice)
-    files = [gov.file(gov.alice) for _ in range(100)]
+    # More files than the larger page: both pages then have a next page and pay the first
+    # page's count, so the comparison measures the page size alone (a page holding every row
+    # knows its total and skips the count).
+    files = [gov.file(gov.alice) for _ in range(120)]
     gov.put(collection, *files)
     _hold(gov, *files[::3])
     path = FILES if path_kind == "gallery" else f"/api/collections/{collection.uuid}/media"

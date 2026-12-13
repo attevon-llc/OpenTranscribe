@@ -14,6 +14,13 @@ indexing → WebSocket notification.
 - `transcription/` — the 3-stage chain (`preprocess.py` CPU, `core.py` cloud transcription, `engine_task.py` / `engine_save.py` local transcription with inline speakers, `postprocess.py` CPU) run from the pipeline plan (#1225); `dispatch.py` routes `gpu_transcribe` (the cloud-ASR body) at call time, which is why it is absent from `task_routes`; every local file, a lightweight tiny/base model included, is an engine job (the Python CPU Whisper task and its `cpu-transcribe` queue are gone); the legal processing gate runs FIRST in `dispatch._run_pre_dispatch_gate`; voiceprint and gender stages are gated by the privacy policy (#1280) in three tiers; `hooks.py` is the cloud seam (exceptions are swallowed, hangs are not). Stage-by-stage detail: `backend/app/tasks/transcription/CLAUDE.md`.
 - `speaker_tasks.py` — a **re-export shim, NOT dead code**. Keeps legacy task-name routing
   alive; must stay in `celery_app`'s `include=` list.
+- `search_file_field_tasks.py` — partial index rewrites. `update_file_access_index(file_ids)` rewrites ACL fields for a
+  request-bounded list; `update_file_access_index_for_collection(collection_id, collection_deleted=False)` is what the
+  collection share and delete routes dispatch (**utility** queue, replayable). It carries only the id and pages the
+  members by keyset in the worker (`collection_member_file_id_page`, 200 per pass). A deleted collection has no member
+  rows left (`ON DELETE CASCADE`), so it walks the files whose search documents still list the id
+  (`search/collection_file_index.py`, a `composite` aggregation resumed with `after`). Never load a collection's member
+  ids in a request.
 - `rename_propagation_task.py` — `propagate_speaker_rename` / `propagate_title_rename` (+ `rename_digest_task.py`: `regenerate_rename_digests`)
   (**cpu** queue, issue #405). Chunk docs snapshot the speaker display name and the file title
   at index time; renames used to touch only the speaker and full-document indices, so chat's

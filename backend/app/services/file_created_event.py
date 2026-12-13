@@ -10,16 +10,23 @@ failed notification is logged, never raised.
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from app.models.media import MediaFile
 from app.services.formatting_service import FormattingService
 from app.utils.websocket_notify import send_ws_event_for_file
 
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
 logger = logging.getLogger(__name__)
 
 
-def notify_file_created(user_id: int, media_file: MediaFile) -> None:
-    """Tell ``user_id``'s open gallery that ``media_file`` exists."""
+def notify_file_created(user_id: int, media_file: MediaFile, db: Session | None = None) -> None:
+    """Tell ``user_id``'s open gallery that ``media_file`` exists.
+
+    ``db`` is the request's session when an endpoint emits the event; a task passes none.
+    """
     try:
         file_data = {
             "uuid": str(media_file.uuid),
@@ -40,6 +47,7 @@ def notify_file_created(user_id: int, media_file: MediaFile) -> None:
             "file_created",
             {"file_id": str(media_file.uuid), "file": file_data},
             file_uuid=media_file.uuid,
+            db=db,
         )
     except Exception:  # notification boundary: the file already exists
         logger.warning("file_created WS notify failed for %s", media_file.id, exc_info=True)

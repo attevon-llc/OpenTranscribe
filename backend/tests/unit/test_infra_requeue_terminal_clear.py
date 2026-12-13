@@ -263,10 +263,6 @@ class TestTheGaugeIgnoresTerminalFiles:
         from app.core import celery_metrics
         from app.core.metrics import transcription_files_infra_requeued
 
-        def scope():
-            return _yield_session(db_session)
-
-        monkeypatch.setattr("app.db.session_utils.session_scope", scope)
         monkeypatch.setenv("TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD", "3")
 
         in_flight, _ = _requeued_run(db_session, normal_user, requeues=4)
@@ -276,7 +272,7 @@ class TestTheGaugeIgnoresTerminalFiles:
             stale.append(media_file)
         below_threshold, _ = _requeued_run(db_session, normal_user, requeues=1)
 
-        celery_metrics.update_transcription_lease_metrics()
+        celery_metrics.update_transcription_lease_metrics(db_session)
 
         assert transcription_files_infra_requeued._value.get() == 1
         assert {_requeues(fake_redis, m) for m in stale} == {4}, "the gauge is read-only"

@@ -147,7 +147,7 @@ class _FakeSession:
 @pytest.fixture
 def fake_session_local(monkeypatch):
     """Replace ``SessionLocal`` so ``db=None`` paths open (and we can see closed) a fake."""
-    import app.db.base as db_base
+    import app.db.session_utils as session_utils
 
     opened: list[_FakeSession] = []
 
@@ -156,7 +156,7 @@ def fake_session_local(monkeypatch):
         opened.append(s)
         return s
 
-    monkeypatch.setattr(db_base, "SessionLocal", factory)
+    monkeypatch.setattr(session_utils, "SessionLocal", factory)
     return opened
 
 

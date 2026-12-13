@@ -71,6 +71,7 @@ from app.services.search.space_routing import retried_across_flip
 
 if TYPE_CHECKING:
     from opensearchpy import OpenSearch
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -182,6 +183,7 @@ class HybridSearchService:
         sources: frozenset[str] | None = None,
         exclude_file_uuids: list[str] | None = None,
         include_quarantined: bool = False,
+        db: "Session | None" = None,
     ) -> SearchResponse:
         """Execute hybrid search and return grouped results.
 
@@ -244,6 +246,7 @@ class HybridSearchService:
             file_uuid=file_uuid,
             exclude_file_uuids=exclude_file_uuids,
             include_quarantined=include_quarantined,
+            db=db,
         )
         filters_applied = _collect_filters_applied(
             speakers=speakers,
@@ -295,6 +298,7 @@ class HybridSearchService:
                 file_uuid=file_uuid,
                 include_quarantined=include_quarantined,
                 exclude_file_uuids=exclude_file_uuids,
+                db=db,
             )
             if sort_by == "relevance" and use_neural
             else None
@@ -326,7 +330,7 @@ class HybridSearchService:
         # custom words this user's policy masks. No response cache sits after this
         # (concurrency audit L8, see the module docstring), so every page is masked
         # under the policy in force for this request.
-        self._redact_snippets(result, user_id, organization_id=organization_id)
+        self._redact_snippets(result, user_id, organization_id=organization_id, db=db)
         return result
 
     def _check_neural_search_available(self) -> bool:
@@ -510,6 +514,7 @@ class HybridSearchService:
         language: str | None = None,
         title_filter: str | None = None,
         exclude_file_uuids: list[str] | None = None,
+        db: "Session | None" = None,
     ) -> int:
         """Count transcript chunks matching ``query`` (optionally within one file).
 
@@ -598,6 +603,7 @@ class HybridSearchService:
             # permission check already refused the request unless the review exemption
             # reaches that one file.
             include_quarantined=is_admin or bool(file_uuid),
+            db=db,
         )
 
         text_query = self._build_text_query(clean, fields or ["content", "content.exact"])

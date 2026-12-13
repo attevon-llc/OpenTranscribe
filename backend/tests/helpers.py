@@ -258,7 +258,7 @@ def set_youtube_policy(monkeypatch, **fields):
     from app.services import youtube_policy
 
     policy = replace(youtube_policy.DEFAULT_POLICY, **fields)
-    monkeypatch.setattr(youtube_policy, "current_youtube_policy", lambda: policy)
+    monkeypatch.setattr(youtube_policy, "current_youtube_policy", lambda _db=None: policy)
 
 
 class StoreBackedTaskLocks:

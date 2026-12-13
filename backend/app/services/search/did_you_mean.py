@@ -17,6 +17,7 @@ import logging
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
+from sqlalchemy.orm import Session
 
 from app.core.constants import SEARCH_DIDYOUMEAN_MAX_QUERY_CHARS
 from app.core.constants import SEARCH_DIDYOUMEAN_TIMEOUT_MS
@@ -74,6 +75,7 @@ def get_did_you_mean(
     organization_id: int | None = None,
     include_quarantined: bool = False,
     exclude_file_uuids: list[str] | None = None,
+    db: Session | None = None,
 ) -> dict[str, str] | None:
     """Return a spelling correction the caller could actually find, or None.
 
@@ -83,6 +85,7 @@ def get_did_you_mean(
         organization_id: Active org id (None = personal) - tenant gate.
         include_quarantined: The quarantine review exemption.
         exclude_file_uuids: The caller's hidden files.
+        db: The request's session, for the readable-collection lookup of the scope filter.
 
     Returns:
         ``{"text": ..., "highlighted": ...}``, or None when there is no safe suggestion or the
@@ -101,6 +104,7 @@ def get_did_you_mean(
         organization_id,
         include_quarantined=include_quarantined,
         exclude_file_uuids=exclude_file_uuids,
+        db=db,
     )
     try:
         response = _client.opensearch_client.search(

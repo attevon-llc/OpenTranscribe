@@ -64,7 +64,7 @@ def test_stats_report_the_providers_own_model(
     provider: LLMProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     expected = _isolate(monkeypatch, provider)
-    assert get_models_info()["llm"]["name"] == expected
+    assert get_models_info(MagicMock())["llm"]["name"] == expected
 
 
 def test_a_provider_without_an_env_fallback_reports_the_placeholder(
@@ -73,4 +73,4 @@ def test_a_provider_without_an_env_fallback_reports_the_placeholder(
     _isolate(monkeypatch, LLMProvider.OPENAI)
     monkeypatch.setattr(settings, "LLM_PROVIDER", "custom")
     assert _started_model() == "default"
-    assert get_models_info()["llm"]["name"] == "User-configured"
+    assert get_models_info(MagicMock())["llm"]["name"] == "User-configured"

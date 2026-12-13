@@ -168,6 +168,7 @@ def _reprocess_selected_stages(
         disable_diarization=disable_diarization,
         owner_id=int(media_file.user_id),
         source_language=source_language,
+        db=db,
     )
 
     logger.info(

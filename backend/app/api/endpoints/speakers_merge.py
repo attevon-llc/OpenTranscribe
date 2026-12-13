@@ -165,6 +165,7 @@ def merge_speakers(
                 file_id=merged_file.id,
                 file_uuid=str(merged_file.uuid),
                 user_id=int(merged_file.user_id),
+                db=db,
             )
 
     # Invalidate caches

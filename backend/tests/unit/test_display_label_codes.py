@@ -18,14 +18,12 @@ def test_index_overview_entries_carry_a_kind_code():
     client = MagicMock()
     client.indices.exists.return_value = True
     client.count.return_value = {"count": 3}
+    db = MagicMock()
+    db.query.side_effect = OperationalError("select", {}, Exception("no db"))
     with (
         patch("app.services.opensearch_service.get_opensearch_client", return_value=client),
-        patch(
-            "app.db.session_utils.session_scope",
-            side_effect=OperationalError("select", {}, Exception("no db")),
-        ),
     ):
-        overview = integrity.get_index_overview()
+        overview = integrity.get_index_overview(*integrity.get_postgres_counts(db))
 
     kinds = [entry["kind"] for entry in overview["indices"]]
     assert kinds == ["speakers_v3", "speakers_v4", "transcripts", "summaries"]

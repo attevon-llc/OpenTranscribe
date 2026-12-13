@@ -27,9 +27,11 @@ import threading
 import time
 
 from fastapi import APIRouter
+from fastapi import Depends
 from prometheus_client import CONTENT_TYPE_LATEST
 from prometheus_client import CollectorRegistry
 from prometheus_client import generate_latest
+from sqlalchemy.orm import Session
 from starlette.responses import Response
 
 from app.core import metrics_multiprocess
@@ -41,6 +43,7 @@ from app.core.metrics import celery_queue_oldest_message_age_seconds
 from app.core.metrics import celery_queue_oldest_unacked_age_seconds
 from app.core.metrics import celery_queue_orphaned
 from app.core.metrics import celery_queue_reserved
+from app.db.base import get_db
 from app.engine_client.fleet_metrics import refresh_fleet_metrics
 from app.services.audit_outbox import refresh_stuck_gauge
 
@@ -64,16 +67,16 @@ _page_lock = threading.Lock()
 _page: tuple[float, bytes] | None = None
 
 
-def _render_page() -> bytes:
+def _render_page(db: Session) -> bytes:
     global _page
     with _page_lock:
         now = time.monotonic()
         if _page is not None and 0 <= now - _page[0] < METRICS_PAGE_TTL_SECONDS:
             return _page[1]
         update_queue_depths()
-        update_transcription_lease_metrics()
-        refresh_job_metrics()
-        refresh_stuck_gauge()
+        update_transcription_lease_metrics(db)
+        refresh_job_metrics(db)
+        refresh_stuck_gauge(db)
         refresh_fleet_metrics()
         body = metrics_multiprocess.render_all()
         _page = (now, body)
@@ -81,12 +84,13 @@ def _render_page() -> bytes:
 
 
 @router.get("/metrics", include_in_schema=False)
-def metrics() -> Response:
+def metrics(db: Session = Depends(get_db)) -> Response:
     """Render all collectors (every API worker's, in multiprocess mode) as Prometheus text.
 
-    The page is reused for ``METRICS_PAGE_TTL_SECONDS``.
+    The page is reused for ``METRICS_PAGE_TTL_SECONDS``. The DB-backed projections of a render
+    share this request's session; a page served from the reuse window never touches it.
     """
-    return Response(_render_page(), media_type=CONTENT_TYPE_LATEST)
+    return Response(_render_page(db), media_type=CONTENT_TYPE_LATEST)
 
 
 @router.get("/metrics/queues", include_in_schema=False)

@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import uuid
 from contextlib import contextmanager
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -78,7 +79,7 @@ def test_the_dispatch_failed_ws_payload_carries_no_raw_message(monkeypatch):
     media_file.status = FileStatus.ERROR
 
     raw_message = f"Dispatch failed: {SENTINEL}"
-    upload_module._send_dispatch_failed_ws_event(media_file, 1, raw_message)
+    upload_module._send_dispatch_failed_ws_event(media_file, 1, raw_message, MagicMock())
 
     file_data = captured["data"]["file"]
     assert "last_error_message" not in file_data

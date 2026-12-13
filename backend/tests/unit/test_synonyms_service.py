@@ -1,6 +1,5 @@
 """Applying synonyms (#1076 SQ-L): write the file, reload the analyzer, then save; undo on failure."""
 
-import contextlib
 import json
 import stat
 from types import SimpleNamespace
@@ -48,11 +47,6 @@ class _Client:
         self.cleared.append(index)
 
 
-@contextlib.contextmanager
-def _no_database():
-    yield None
-
-
 @pytest.fixture
 def saved(monkeypatch):
     store: dict[str, str] = {}
@@ -60,7 +54,6 @@ def saved(monkeypatch):
     monkeypatch.setattr(
         synonyms, "set_setting", lambda db, key, value, description=None: store.update({key: value})
     )
-    monkeypatch.setattr(synonyms, "session_scope", _no_database)
     monkeypatch.setattr(
         synonyms.topology, "live_indices", lambda client: ("transcript_chunks_v6_0001",)
     )
@@ -73,7 +66,9 @@ def _file(tmp_path):
 
 def test_apply_writes_the_file_reloads_the_live_index_and_saves(tmp_path, saved):
     client = _Client()
-    state = synonyms.apply_state(client, enabled=True, rules=["Car, auto"], directory=tmp_path)
+    state = synonyms.apply_state(
+        client, enabled=True, rules=["Car, auto"], db=Session(), directory=tmp_path
+    )
     assert state.active
     assert _file(tmp_path).read_text().splitlines() == [PLACEHOLDER_RULE, "Car, auto"]
     assert client.calls == [
@@ -88,7 +83,7 @@ def test_apply_writes_the_file_reloads_the_live_index_and_saves(tmp_path, saved)
 
 
 def test_turning_synonyms_off_keeps_the_rules_but_writes_only_the_placeholder(tmp_path, saved):
-    synonyms.apply_state(_Client(), enabled=False, rules=["a, b"], directory=tmp_path)
+    synonyms.apply_state(_Client(), enabled=False, rules=["a, b"], db=Session(), directory=tmp_path)
     assert _file(tmp_path).read_text().strip() == PLACEHOLDER_RULE
     assert not synonyms.load_state(Session()).active
     assert synonyms.load_state(Session()).rules == ("a, b",)
@@ -97,7 +92,9 @@ def test_turning_synonyms_off_keeps_the_rules_but_writes_only_the_placeholder(tm
 def test_an_invalid_rule_touches_nothing(tmp_path, saved):
     client = _Client()
     with pytest.raises(SynonymRuleError):
-        synonyms.apply_state(client, enabled=True, rules=["lonely"], directory=tmp_path)
+        synonyms.apply_state(
+            client, enabled=True, rules=["lonely"], db=Session(), directory=tmp_path
+        )
     assert not _file(tmp_path).exists()
     assert client.calls == []
     assert saved == {}
@@ -110,6 +107,7 @@ def test_a_failed_reload_restores_the_previous_file_and_saves_nothing(tmp_path, 
             _Client(error=OpenSearchException("down")),
             enabled=True,
             rules=["a, b"],
+            db=Session(),
             directory=tmp_path,
         )
     assert err.value.code == synonyms.KEY_REFRESH_FAILED
@@ -120,7 +118,7 @@ def test_a_failed_reload_restores_the_previous_file_and_saves_nothing(tmp_path, 
 def test_an_index_without_the_synonym_analyzer_asks_for_the_rebuild(tmp_path, saved):
     with pytest.raises(synonyms.SynonymsUnavailableError) as err:
         synonyms.apply_state(
-            _Client(refreshed=()), enabled=True, rules=["a, b"], directory=tmp_path
+            _Client(refreshed=()), enabled=True, rules=["a, b"], db=Session(), directory=tmp_path
         )
     assert err.value.code == synonyms.KEY_NEEDS_REBUILD
     assert saved == {}
@@ -128,13 +126,17 @@ def test_an_index_without_the_synonym_analyzer_asks_for_the_rebuild(tmp_path, sa
 
 def test_shard_failures_in_the_reload_are_an_error(tmp_path, saved):
     with pytest.raises(synonyms.SynonymsUnavailableError) as err:
-        synonyms.apply_state(_Client(failed=1), enabled=True, rules=["a, b"], directory=tmp_path)
+        synonyms.apply_state(
+            _Client(failed=1), enabled=True, rules=["a, b"], db=Session(), directory=tmp_path
+        )
     assert err.value.code == synonyms.KEY_REFRESH_FAILED
 
 
 def test_a_missing_shared_directory_is_reported_not_created(tmp_path, saved):
     with pytest.raises(synonyms.SynonymsUnavailableError) as err:
-        synonyms.apply_state(_Client(), enabled=True, rules=["a, b"], directory=tmp_path / "absent")
+        synonyms.apply_state(
+            _Client(), enabled=True, rules=["a, b"], db=Session(), directory=tmp_path / "absent"
+        )
     assert err.value.code == synonyms.KEY_FILE_UNAVAILABLE
     assert not (tmp_path / "absent").exists()
 
@@ -142,7 +144,9 @@ def test_a_missing_shared_directory_is_reported_not_created(tmp_path, saved):
 def test_a_managed_domain_cannot_apply_synonyms(tmp_path, saved, monkeypatch):
     monkeypatch.setattr(synonym_analysis.settings, "OPENSEARCH_AUTH", "sigv4")
     with pytest.raises(synonyms.SynonymsUnavailableError) as err:
-        synonyms.apply_state(_Client(), enabled=True, rules=["a, b"], directory=tmp_path)
+        synonyms.apply_state(
+            _Client(), enabled=True, rules=["a, b"], db=Session(), directory=tmp_path
+        )
     assert err.value.code == synonyms.KEY_UNSUPPORTED
 
 
@@ -168,7 +172,7 @@ def test_an_unreadable_saved_value_reads_as_off(raw):
 
 def test_no_opensearch_client_is_a_reload_failure_that_undoes_the_file(tmp_path, saved):
     with pytest.raises(synonyms.SynonymsUnavailableError) as err:
-        synonyms.apply_state(None, enabled=True, rules=["a, b"], directory=tmp_path)
+        synonyms.apply_state(None, enabled=True, rules=["a, b"], db=Session(), directory=tmp_path)
     assert err.value.code == synonyms.KEY_REFRESH_FAILED
     assert _file(tmp_path).read_text().strip() == PLACEHOLDER_RULE
 
@@ -183,7 +187,9 @@ def test_every_vector_spaces_live_index_reloads_the_instance_wide_rules(
     )
     client = _Client()
 
-    synonyms.apply_state(client, enabled=True, rules=["Car, auto"], directory=tmp_path)
+    synonyms.apply_state(
+        client, enabled=True, rules=["Car, auto"], db=Session(), directory=tmp_path
+    )
 
     assert [path for _, path in client.calls] == [
         "/_plugins/_refresh_search_analyzers/transcript_chunks_v6_0001",
@@ -202,7 +208,7 @@ def test_a_space_whose_live_index_has_no_synonym_analyzer_needs_its_rebuild(
 
     with pytest.raises(synonyms.SynonymsUnavailableError) as err:
         synonyms.apply_state(
-            _Client(refreshed=()), enabled=True, rules=["a, b"], directory=tmp_path
+            _Client(refreshed=()), enabled=True, rules=["a, b"], db=Session(), directory=tmp_path
         )
 
     assert err.value.code == synonyms.KEY_NEEDS_REBUILD
@@ -213,7 +219,9 @@ def test_a_reload_clears_the_request_cache_of_every_index_it_reloaded(tmp_path, 
     not change it (``integration/test_synonyms_refresh_opensearch.py`` measured the stale 0)."""
     client = _Client()
 
-    synonyms.apply_state(client, enabled=True, rules=["Car, auto"], directory=tmp_path)
+    synonyms.apply_state(
+        client, enabled=True, rules=["Car, auto"], db=Session(), directory=tmp_path
+    )
 
     assert client.cleared == ["transcript_chunks_v6_0001"]
 
@@ -223,7 +231,9 @@ def test_a_failed_cache_clear_is_a_reload_failure_that_undoes_the_file(tmp_path,
     client.clear_error = OpenSearchException("cache clear refused")
 
     with pytest.raises(synonyms.SynonymsUnavailableError) as err:
-        synonyms.apply_state(client, enabled=True, rules=["Car, auto"], directory=tmp_path)
+        synonyms.apply_state(
+            client, enabled=True, rules=["Car, auto"], db=Session(), directory=tmp_path
+        )
 
     assert err.value.code == synonyms.KEY_REFRESH_FAILED
     assert _file(tmp_path).read_text().splitlines() == [PLACEHOLDER_RULE]

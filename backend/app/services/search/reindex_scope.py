@@ -19,6 +19,9 @@ from __future__ import annotations
 
 import logging
 
+from sqlalchemy.orm import Session
+
+from app.db.session_utils import end_read_transaction
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.chunk_index_topology import all_alias
 
@@ -35,7 +38,7 @@ _MAX_AGG_BUCKETS = 65536
 _AGG_BUCKET_HEADROOM = 100
 
 
-def owners_of_files(file_uuids: list[str]) -> dict[int, list[str]]:
+def owners_of_files(db: Session, file_uuids: list[str]) -> dict[int, list[str]]:
     """Group explicitly named files by the account that owns them.
 
     An operator naming file UUIDs by hand has no way to know — and no reason to
@@ -48,28 +51,28 @@ def owners_of_files(file_uuids: list[str]) -> dict[int, list[str]]:
     reporting that as "queued" is the class of silence this module exists to end.
 
     Args:
+        db: The caller's session (the request's).
         file_uuids: The UUIDs the caller asked for.
 
     Returns:
         Owner id → the subset of ``file_uuids`` that owner owns. Empty when none
         of them resolve.
     """
-    from app.db.session_utils import session_scope
     from app.models.media import FileStatus
     from app.models.media import MediaFile
 
     if not file_uuids:
         return {}
 
-    with session_scope() as db:
-        rows = (
-            db.query(MediaFile.user_id, MediaFile.uuid)
-            .filter(
-                MediaFile.uuid.in_(file_uuids),
-                MediaFile.status == FileStatus.COMPLETED,
-            )
-            .all()
+    rows = (
+        db.query(MediaFile.user_id, MediaFile.uuid)
+        .filter(
+            MediaFile.uuid.in_(file_uuids),
+            MediaFile.status == FileStatus.COMPLETED,
         )
+        .all()
+    )
+    end_read_transaction(db)
 
     grouped: dict[int, list[str]] = {}
     for user_id, file_uuid in rows:
@@ -77,11 +80,13 @@ def owners_of_files(file_uuids: list[str]) -> dict[int, list[str]]:
     return grouped
 
 
-def pending_files_by_owner() -> tuple[dict[int, list[str]], int]:
+def pending_files_by_owner(db: Session) -> tuple[dict[int, list[str]], int]:
     """Every indexable file with no chunks in the index, grouped by owner.
 
     "Indexable" is COMPLETED **and** holding at least one transcript segment —
     a completed file with nothing to chunk would be reported as forever pending.
+
+    The read transaction on ``db`` ends before the OpenSearch survey starts.
 
     Returns:
         ``(pending_by_owner, indexable_total)``. An empty mapping with a nonzero
@@ -92,20 +97,19 @@ def pending_files_by_owner() -> tuple[dict[int, list[str]], int]:
     from sqlalchemy import exists
     from sqlalchemy import select
 
-    from app.db.session_utils import session_scope
     from app.models.media import FileStatus
     from app.models.media import MediaFile
     from app.models.media import TranscriptSegment
 
-    with session_scope() as db:
-        has_segments = exists(
-            select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)
-        )
-        rows = (
-            db.query(MediaFile.user_id, MediaFile.uuid)
-            .filter(MediaFile.status == FileStatus.COMPLETED, has_segments)
-            .all()
-        )
+    has_segments = exists(
+        select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)
+    )
+    rows = (
+        db.query(MediaFile.user_id, MediaFile.uuid)
+        .filter(MediaFile.status == FileStatus.COMPLETED, has_segments)
+        .all()
+    )
+    end_read_transaction(db)
 
     owner_by_uuid = {str(file_uuid): int(user_id) for user_id, file_uuid in rows}
     if not owner_by_uuid:

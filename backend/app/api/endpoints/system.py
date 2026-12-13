@@ -217,7 +217,7 @@ def get_system_stats(
         recent = get_recent_tasks(db, limit=10)
         throughput, eta = get_throughput_and_eta(db)
         queue_depths = get_queue_depths()
-        models_info = get_models_info()
+        models_info = get_models_info(db)
 
         total_files = file_stats["total"]
         total_speakers = file_stats["speakers"]

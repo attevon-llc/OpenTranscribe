@@ -91,6 +91,7 @@ def list_file_matches(
             organization_id=ctx.org_id,
             cursor=cursor,
             limit=limit,
+            db=db,
             **query_filters,
         )
     except InvalidCursorError:

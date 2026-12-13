@@ -406,7 +406,7 @@ def quarantine_file(
     )
     # The reason is recorded in the audit event and the notice record, not in the log.
     logger.info(f"File {file.id} ({file.uuid}) quarantined by {actor.role_label} {actor.user.id}")
-    notify_owner_takedown(file, reason=reason, origin=actor.authority, link_uuid=link_uuid)
+    notify_owner_takedown(file, reason=reason, origin=actor.authority, link_uuid=link_uuid, db=db)
     return file
 
 
@@ -558,7 +558,7 @@ def release_file(
         f"File {file.id} ({file.uuid}) released from quarantine by "
         f"{actor.role_label} {actor.user.id}"
     )
-    notify_owner_release(file, link_uuid=str(closed_links[0].uuid) if closed_links else None)
+    notify_owner_release(file, link_uuid=str(closed_links[0].uuid) if closed_links else None, db=db)
 
     # Lifting a hold can UNBLOCK a GDPR erasure (issue #442). An Art. 17 request that
     # hit this file was deferred, not abandoned — ``_purge_files`` skipped it under

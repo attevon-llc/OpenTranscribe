@@ -432,7 +432,7 @@ def get_queue_depths() -> dict[str, int] | None:
         return None
 
 
-def get_models_info() -> dict[str, dict[str, Any]]:
+def get_models_info(db: Session) -> dict[str, dict[str, Any]]:
     """Get accurate AI model configuration for display.
 
     Reads actual model names from their definitive sources rather
@@ -482,7 +482,7 @@ def get_models_info() -> dict[str, dict[str, Any]]:
         try:
             from app.services.search.settings_service import get_search_embedding_model
 
-            neural_model = get_search_embedding_model()
+            neural_model = get_search_embedding_model(db)
         except SQLAlchemyError:
             logger.warning(
                 "Could not read the search embedding model setting; using the configured default",

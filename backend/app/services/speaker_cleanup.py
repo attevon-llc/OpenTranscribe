@@ -430,7 +430,7 @@ def _reindex_files(db: Session, impact: SpeakerImpact, fail: _Fail) -> None:
         return
     for file_id, file_uuid, user_id in rows:
         outcome = queue_transcript_reindex(
-            file_id=int(file_id), file_uuid=str(file_uuid), user_id=user_id
+            file_id=int(file_id), file_uuid=str(file_uuid), user_id=user_id, db=db
         )
         if outcome is ReindexDispatch.FAILED:
             fail(STAGE_INDEX, "could not queue the transcript reindex")

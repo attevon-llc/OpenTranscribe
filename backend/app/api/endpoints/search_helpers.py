@@ -162,7 +162,9 @@ def _source_counts(
     """Corpus-wide per-source match counts for the toggle pills (issue #760).
 
     OpenSearch only, and so it takes no session: the handler calls it after releasing
-    the request transaction (concurrency audit F4).
+    the request transaction (concurrency audit F4). The filter clauses it builds read their
+    two Postgres lookups in short sessions of their own (``SANCTIONED`` in
+    ``test_request_paths_use_one_session.py``).
 
     Always computes all four, independent of which sources are selected — a
     disabled pill still shows what it would return. A failed count is

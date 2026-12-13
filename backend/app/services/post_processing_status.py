@@ -42,11 +42,13 @@ from typing import cast
 
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.constants import NOTIFICATION_TYPE_POST_PROCESSING_STATUS
 from app.core.constants import POST_PROCESSING_STATUS_TTL_S
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
+from app.db.session_utils import session_or_own
 
 logger = logging.getLogger(__name__)
 
@@ -108,22 +110,28 @@ class FileRef:
     owner_id: int
 
 
-def resolve_file(*, file_id: int | None = None, file_uuid: str | None = None) -> FileRef | None:
-    """Look the file up by id or UUID in a short session of its own; None if it is gone."""
-    from app.db.session_utils import session_scope
+def resolve_file(
+    *, file_id: int | None = None, file_uuid: str | None = None, db: Session | None = None
+) -> FileRef | None:
+    """Look the file up by id or UUID; None if it is gone.
+
+    Reads through ``db`` when the caller is a request, else in a short session of its own.
+    """
     from app.models.media import MediaFile
 
     if (file_id is None) == (file_uuid is None):
         raise TypeError("resolve_file needs exactly one of file_id, file_uuid")
     try:
-        with session_scope() as db:
-            query = db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
+        with session_or_own(db) as session:
+            query = session.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
             row = (
                 query.filter(MediaFile.id == file_id).first()
                 if file_id is not None
                 else query.filter(MediaFile.uuid == str(file_uuid)).first()
             )
     except SQLAlchemyError as exc:  # reporting must never break the task
+        if db is not None:
+            db.rollback()  # the caller goes on using this session
         logger.warning("post-processing status: file lookup failed (%s)", exc, exc_info=True)
         return None
     if row is None:
@@ -135,11 +143,11 @@ def _fmt(ts: float) -> str:
     return repr(float(ts))
 
 
-def _publish(ref: FileRef, payload: dict[str, Any]) -> bool:
+def _publish(ref: FileRef, payload: dict[str, Any], db: Session | None = None) -> bool:
     from app.utils.websocket_notify import send_ws_event_for_file
 
     return send_ws_event_for_file(
-        ref.owner_id, NOTIFICATION_TYPE_POST_PROCESSING_STATUS, payload, file_id=ref.id
+        ref.owner_id, NOTIFICATION_TYPE_POST_PROCESSING_STATUS, payload, file_id=ref.id, db=db
     )
 
 
@@ -152,17 +160,19 @@ def report(
     file_uuid: str | None = None,
     started_at: float | None = None,
     at: float | None = None,
+    db: Session | None = None,
 ) -> bool:
     """Record and push one task's state for one file.
 
     Pass ``ref`` when the caller already resolved the file, else one of ``file_id`` /
     ``file_uuid``. ``started_at`` (server epoch seconds) travels with a terminal state so the
     client can time a task whose start frame it missed. Returns True when the frame was
-    published; never raises.
+    published; never raises. ``db`` is the request's session when an endpoint (or a service it
+    called) reports; a Celery task passes none and the lookups open a short session of their own.
     """
     try:
         if ref is None:
-            ref = resolve_file(file_id=file_id, file_uuid=file_uuid)
+            ref = resolve_file(file_id=file_id, file_uuid=file_uuid, db=db)
         if ref is None:
             return False
         now = time.time() if at is None else at
@@ -185,7 +195,7 @@ def report(
         entry: dict[str, Any] = {"state": state.value, "at": now}
         if started is not None:
             entry["started_at"] = started
-        return _publish(ref, {"file_id": ref.uuid, "tasks": {task.value: entry}})
+        return _publish(ref, {"file_id": ref.uuid, "tasks": {task.value: entry}}, db)
     except Exception as exc:  # boundary: reporting is best-effort and must never break the task
         logger.warning("post-processing status: report failed (%s)", exc, exc_info=True)
         return False

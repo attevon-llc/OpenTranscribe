@@ -317,7 +317,7 @@ def complete_upload(
     # /prepare is re-checked (and dropped if the deployment has since locked model choice)
     # when dispatch reads it back; this checks only a model sent with /complete.
     whisper_model: str | None = require_servable_whisper_model(
-        effective_whisper_model(request.whisper_model, http_request)
+        effective_whisper_model(request.whisper_model, http_request), db
     )
 
     # Everything the storage phase needs, as plain data — then end the read

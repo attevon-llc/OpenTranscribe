@@ -25,6 +25,7 @@ from app.services import youtube_policy
 
 if TYPE_CHECKING:
     from redis import Redis
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -104,8 +105,12 @@ class YouTubeRateLimiter:
                 self._redis = None
         return self._redis
 
-    def check_rate_limit(self, user_id: int) -> tuple[bool, str, int | None]:
+    def check_rate_limit(
+        self, user_id: int, db: Session | None = None
+    ) -> tuple[bool, str, int | None]:
         """Check if user can queue another download.
+
+        ``db`` is the request's session; a caller without one passes none.
 
         Returns:
             (allowed, reason, retry_after_seconds). ``retry_after_seconds`` is
@@ -115,7 +120,7 @@ class YouTubeRateLimiter:
             when it could not be determined (e.g. the zset raced empty between
             the count and this lookup).
         """
-        policy = youtube_policy.current_youtube_policy()
+        policy = youtube_policy.current_youtube_policy(db)
         if not policy.user_rate_limit_enabled:
             return (True, "", None)
 
@@ -195,9 +200,9 @@ class YouTubeRateLimiter:
             logger.warning(f"Failed to compute retry-after for {key}: {e}", exc_info=True)
             return None
 
-    def record_download(self, user_id: int) -> None:
+    def record_download(self, user_id: int, db: Session | None = None) -> None:
         """Record a download attempt with timestamp."""
-        if not youtube_policy.current_youtube_policy().user_rate_limit_enabled:
+        if not youtube_policy.current_youtube_policy(db).user_rate_limit_enabled:
             return
 
         try:
@@ -220,9 +225,9 @@ class YouTubeRateLimiter:
         except (RedisError, OSError, ValueError, TypeError) as e:
             logger.warning(f"Failed to record download: {e}", exc_info=True)
 
-    def get_remaining_quota(self, user_id: int) -> dict:
+    def get_remaining_quota(self, user_id: int, db: Session | None = None) -> dict:
         """Get remaining downloads for user."""
-        policy = youtube_policy.current_youtube_policy()
+        policy = youtube_policy.current_youtube_policy(db)
         if not policy.user_rate_limit_enabled:
             return {
                 "hourly_remaining": -1,  # -1 = unlimited

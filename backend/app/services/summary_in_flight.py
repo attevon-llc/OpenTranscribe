@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import TYPE_CHECKING
 
 from redis.exceptions import RedisError
 
@@ -25,6 +26,9 @@ from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.services.post_processing_status import read_status
 from app.services.post_processing_status import report
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -46,11 +50,14 @@ def summary_in_flight(file_id: int, *, now: float | None = None) -> bool:
     return (time.time() if now is None else now) - float(entry["at"]) < SUMMARY_IN_FLIGHT_MAX_AGE_S
 
 
-def mark_summary_queued(file_id: int) -> None:
-    """Record, just before dispatch, that a summary is queued for the file."""
-    report(PostProcessingTask.SUMMARY, PostProcessingState.QUEUED, file_id=file_id)
+def mark_summary_queued(file_id: int, db: Session | None = None) -> None:
+    """Record, just before dispatch, that a summary is queued for the file.
+
+    ``db`` is the request's session when an endpoint queues the summary.
+    """
+    report(PostProcessingTask.SUMMARY, PostProcessingState.QUEUED, file_id=file_id, db=db)
 
 
-def mark_summary_dispatch_failed(file_id: int) -> None:
+def mark_summary_dispatch_failed(file_id: int, db: Session | None = None) -> None:
     """Undo :func:`mark_summary_queued` when the task could not be queued."""
-    report(PostProcessingTask.SUMMARY, PostProcessingState.FAILED, file_id=file_id)
+    report(PostProcessingTask.SUMMARY, PostProcessingState.FAILED, file_id=file_id, db=db)

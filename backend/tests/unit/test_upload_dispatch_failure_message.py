@@ -34,6 +34,7 @@ def _db_with_row(row):
 )
 def test_stored_message(monkeypatch, exc, expected):
     monkeypatch.setattr("app.utils.task_utils.update_media_file_status", lambda *a, **k: None)
+    monkeypatch.setattr(upload_dispatch, "send_ws_event_for_file", lambda *a, **k: True)
     row = SimpleNamespace(
         last_error_message=None,
         uuid="u-1",

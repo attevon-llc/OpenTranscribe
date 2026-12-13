@@ -192,12 +192,14 @@ def _mark_upload_dispatch_failed(db: Session, file_id: int, user_id: int, exc: E
         )
 
     try:
-        _send_dispatch_failed_ws_event(media_file, user_id, message)
+        _send_dispatch_failed_ws_event(media_file, user_id, message, db)
     except (SQLAlchemyError, ValueError) as ws_err:
         logger.warning(f"WS notification after a dispatch failure failed: {ws_err}", exc_info=True)
 
 
-def _send_dispatch_failed_ws_event(media_file: MediaFile, user_id: int, message: str) -> None:
+def _send_dispatch_failed_ws_event(
+    media_file: MediaFile, user_id: int, message: str, db: Session
+) -> None:
     """Best-effort LIVE gallery push for a post-storage dispatch failure (issue #911).
 
     ``_mark_upload_dispatch_failed``'s Redis cache invalidation is enough for a page
@@ -246,4 +248,5 @@ def _send_dispatch_failed_ws_event(media_file: MediaFile, user_id: int, message:
             "message": message,
         },
         file_id=int(media_file.id),
+        db=db,
     )

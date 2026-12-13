@@ -66,7 +66,7 @@ class TestAlreadyMigratedFileIdsPaginatesPastTermsCap:
         monkeypatch.setattr(
             mig,
             "_count_embeddable_speakers_per_file",
-            lambda ids: {i: embeddable_by_id[i] for i in ids},
+            lambda ids, db=None: {i: embeddable_by_id[i] for i in ids},
         )
         monkeypatch.setattr(mig, "get_speaker_index_v4", lambda: "speakers_v4")
         monkeypatch.setattr(mig, "_ALREADY_MIGRATED_COMPOSITE_PAGE_SIZE", 2)

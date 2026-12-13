@@ -8,7 +8,11 @@ clause; every reader of ``transcript_chunks`` that takes a filter list takes thi
 import logging
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from app.core.constants import FILE_TYPE_MIME_PREFIXES
+from app.db.session_utils import end_read_transaction
+from app.db.session_utils import session_or_own
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.access_filter import access_filter_clause
 from app.services.search.hidden_exclusion import exclude_files_clauses
@@ -21,7 +25,7 @@ logger = logging.getLogger(__name__)
 _COLLECTION_FILTER_UUID_CAP = 65536
 
 
-def _collection_filter_clause(collection_id: int) -> dict[str, Any]:
+def _collection_filter_clause(collection_id: int, db: Session | None = None) -> dict[str, Any]:
     """The search filter for one collection, from its CURRENT membership in Postgres.
 
     The chunk documents' ``collection_ids`` is written only when a file is (re)indexed, and
@@ -32,12 +36,14 @@ def _collection_filter_clause(collection_id: int) -> dict[str, Any]:
     instead, the same way RAG chat resolves its collection scope (``file_uuids`` above).
     An empty collection, including ``collection_visibility.NO_VISIBLE_COLLECTION``, matches
     nothing. Only past ``_COLLECTION_FILTER_UUID_CAP`` members does it fall back to the field.
+
+    ``db`` is the request's session; its read transaction ends before the OpenSearch call.
     """
-    from app.db.session_utils import session_scope
     from app.services.collection_visibility import collection_member_file_uuids
 
-    with session_scope() as db:
-        uuids = collection_member_file_uuids(db, collection_id, _COLLECTION_FILTER_UUID_CAP)
+    with session_or_own(db) as session:
+        uuids = collection_member_file_uuids(session, collection_id, _COLLECTION_FILTER_UUID_CAP)
+        end_read_transaction(session)
     if uuids is None:
         logger.warning(
             "Collection %s has more than %d files; filtering on the indexed collection_ids",
@@ -117,6 +123,7 @@ def facet_selection_clauses(
     date_from: Any | None = None,
     date_to: Any | None = None,
     speaker_field: str = "speaker",
+    db: Session | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """The clauses of each FACETED selection, keyed by facet (``speakers``, ``tags``,
     ``file_type``, ``collection``, ``language``, ``date``); a facet with no selection is absent.
@@ -133,7 +140,7 @@ def facet_selection_clauses(
     if file_type:
         out["file_type"] = [_file_type_filter_clause(file_type)]
     if collection_id is not None:
-        out["collection"] = [_collection_filter_clause(collection_id)]
+        out["collection"] = [_collection_filter_clause(collection_id, db)]
     if language:
         out["language"] = [{"term": {"language": language}}]
     date: list[dict[str, Any]] = []
@@ -188,6 +195,7 @@ def _build_filters(
     plane_clause: dict[str, Any] | None = None,
     speaker_field: str = "speaker",
     include_quarantined: bool = False,
+    db: Session | None = None,
 ) -> list[dict[str, Any]]:
     """Build OpenSearch filter clauses.
 
@@ -216,11 +224,16 @@ def _build_filters(
     ``exclude_file_uuids`` drops the caller's hidden files (issue #1102,
     ``search/hidden_exclusion.py``); the caller leaves it empty for a request
     scoped to files it picked.
+
+    ``db`` is the request's session, for the two Postgres reads a clause needs (the readable
+    organization collections, a collection's members); a worker passes none.
     """
     from app.services.search.tenant_scope import org_filter_clauses
 
     filters: list[dict[str, Any]] = [
-        access_filter_clause(user_id, organization_id, include_quarantined=include_quarantined)
+        access_filter_clause(
+            user_id, organization_id, include_quarantined=include_quarantined, db=db
+        )
     ]
     filters.extend(org_filter_clauses(organization_id))
     # The chunk plane, compatibility-armed, UNLESS a caller passed its own
@@ -246,6 +259,7 @@ def _build_filters(
         date_from=date_from,
         date_to=date_to,
         speaker_field=speaker_field,
+        db=db,
     )
     for facet in ("speakers", "tags", "file_type", "collection", "language"):
         filters.extend(selections.get(facet, []))

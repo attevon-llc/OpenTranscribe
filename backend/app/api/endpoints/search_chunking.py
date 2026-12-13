@@ -31,8 +31,8 @@ from app.utils.client_ip import known_client_ip
 router = APIRouter()
 
 
-def _current() -> SearchChunkingSettings:
-    params = resolve_chunk_params()
+def _current(db: Session) -> SearchChunkingSettings:
+    params = resolve_chunk_params(db)
     return SearchChunkingSettings(
         target_words=params.target_words,
         overlap_words=params.overlap_words,
@@ -47,10 +47,11 @@ def _current() -> SearchChunkingSettings:
 
 @router.get("/chunking", response_model=SearchChunkingSettings)
 def get_chunking(
+    db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_admin_user),
 ) -> SearchChunkingSettings:
     """The chunk size and overlap in force, with their defaults and limits."""
-    return _current()
+    return _current(db)
 
 
 @router.put("/chunking", response_model=SearchChunkingSettings)
@@ -89,4 +90,4 @@ def update_chunking(
         source_ip=known_client_ip(request),
         details={"area": "search", "fields": ["chunk_overlap_words", "chunk_target_words"]},
     )
-    return _current()
+    return _current(db)

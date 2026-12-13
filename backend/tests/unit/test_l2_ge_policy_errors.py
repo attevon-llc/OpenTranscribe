@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi import Depends
@@ -204,11 +205,11 @@ def test_a_per_file_model_the_engine_does_not_serve_is_409(monkeypatch):
         "message": "Install this model before choosing it.",
     }
     with pytest.raises(REFUSAL) as exc:
-        wmc.require_servable_whisper_model("parakeet-tdt-0.6b-v2")
+        wmc.require_servable_whisper_model("parakeet-tdt-0.6b-v2", MagicMock())
     _pin(exc.value, 409, detail)
 
     def route() -> dict:
-        wmc.require_servable_whisper_model("parakeet-tdt-0.6b-v2")
+        wmc.require_servable_whisper_model("parakeet-tdt-0.6b-v2", MagicMock())
         return {}
 
     res = _app_with(route).get("/probe")

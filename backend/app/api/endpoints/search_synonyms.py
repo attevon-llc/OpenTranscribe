@@ -29,6 +29,11 @@ router = APIRouter()
 _CONFLICT = {synonyms.KEY_UNSUPPORTED, synonyms.KEY_NEEDS_REBUILD}
 
 
+def _live_client() -> Any:
+    """The live OpenSearch client (building it does no I/O), as a dependency of its own."""
+    return get_opensearch_client()
+
+
 def _response(state: synonyms.SynonymState) -> SearchSynonymsResponse:
     return SearchSynonymsResponse(
         enabled=state.enabled,
@@ -54,6 +59,8 @@ def put_synonyms(
     body: SearchSynonymsUpdate,
     ctx: RequestContext = Depends(get_current_context),
     current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+    client: Any = Depends(_live_client),
 ) -> Any:
     """Replace the rules and the switch, and reload them into the live index.
 
@@ -67,9 +74,7 @@ def put_synonyms(
     """
     ctx.bypass.require_deployment_scope("Search synonyms")
     try:
-        state = synonyms.apply_state(
-            get_opensearch_client(), enabled=body.enabled, rules=body.rules
-        )
+        state = synonyms.apply_state(client, enabled=body.enabled, rules=body.rules, db=db)
     except SynonymRuleError as exc:
         raise HTTPException(422, detail={"code": exc.code, "line": exc.line}) from exc
     except synonyms.SynonymsUnavailableError as exc:

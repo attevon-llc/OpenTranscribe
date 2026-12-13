@@ -35,6 +35,7 @@ from typing import Any
 
 from opensearchpy.exceptions import NotFoundError
 from opensearchpy.exceptions import OpenSearchException
+from sqlalchemy.orm import Session
 
 from app.core.exceptions import ServiceUnavailableError
 from app.services.opensearch_service import get_opensearch_client
@@ -83,6 +84,7 @@ def list_file_occurrences(
     organization_id: int | None,
     cursor: str | None = None,
     limit: int = DEFAULT_PAGE_SIZE,
+    db: Session | None = None,
     **query_filters: Any,
 ) -> OccurrencePage:
     """One page of every chunk of ``file_uuid`` that matches ``query``.
@@ -97,6 +99,7 @@ def list_file_occurrences(
         organization_id: The active tenant; its space's read alias holds the PIT.
         cursor: The previous page's ``next_cursor``; ``None`` starts the list.
         limit: Matches per page, 1 to :data:`MAX_PAGE_SIZE`.
+        db: The request's session, for the Postgres reads of the filter clauses.
         **query_filters: Filters the query's operators produced (``speaker:`` ...).
 
     Raises:
@@ -120,6 +123,7 @@ def list_file_occurrences(
         file_uuid=file_uuid,
         organization_id=organization_id,
         include_quarantined=True,
+        db=db,
         **query_filters,
     )
     fields = _get_search_fields(False, use_exact=True, sources=_CONTENT)
@@ -150,7 +154,7 @@ def list_file_occurrences(
     else:
         _close_pit(client, pit_id)
     return OccurrencePage(
-        occurrences=_masked(page, query, user_id, organization_id, file_uuid),
+        occurrences=_masked(page, query, user_id, organization_id, file_uuid, db),
         total=total,
         next_cursor=next_cursor,
     )
@@ -202,6 +206,7 @@ def _masked(
     user_id: int,
     organization_id: int | None,
     file_uuid: str,
+    db: Session | None,
 ) -> list[SearchOccurrence]:
     """The page's occurrences with snippets masked under the reader's policy (#86)."""
     occurrences = _process_inner_hits(hits, 0.0, query, assume_keyword_match=True)[0]
@@ -226,5 +231,5 @@ def _masked(
         total_pages=1,
         search_time_ms=0.0,
     )
-    _redact_snippets(holder, user_id, organization_id=organization_id)
+    _redact_snippets(holder, user_id, organization_id=organization_id, db=db)
     return holder.results[0].occurrences

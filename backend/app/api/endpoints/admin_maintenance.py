@@ -20,6 +20,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.roles import ROLE_USER
 from app.db.base import get_db
+from app.db.session_utils import end_read_transaction
 from app.models.user import User
 from app.services import system_settings_service
 from app.services.account_security_service import assert_not_last_super_admin
@@ -162,14 +163,19 @@ def start_data_integrity_check(
 
 @router.get("/data-integrity/status")
 def get_data_integrity_status(
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> dict:
     """Get data integrity check status, last run results, and index overview."""
     from app.tasks.opensearch_integrity_task import get_index_overview
     from app.tasks.opensearch_integrity_task import get_integrity_status
+    from app.tasks.opensearch_integrity_task import get_postgres_counts
 
     status = get_integrity_status()
-    status["index_overview"] = get_index_overview()
+    pg_stats, pg_error = get_postgres_counts(db)
+    # The OpenSearch counts that follow hold no Postgres transaction.
+    end_read_transaction(db)
+    status["index_overview"] = get_index_overview(pg_stats, pg_error)
     return status
 
 

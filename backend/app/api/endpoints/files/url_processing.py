@@ -116,13 +116,14 @@ def _handle_playlist_processing(
 
 
 def _build_transcription_options(
-    request_data: URLProcessingRequest, http_request: Request
+    request_data: URLProcessingRequest, http_request: Request, db: Session
 ) -> dict[str, Any]:
     """Collect the per-file transcription options for a URL import.
 
     Args:
         request_data: The URL processing request.
         http_request: The incoming request (for the deployment-locked model).
+        db: The request's session (the catalog profile the model must be offered under).
 
     Returns:
         Speaker range and Whisper model for the file.
@@ -134,7 +135,7 @@ def _build_transcription_options(
     # a 422 here rather than a silent fallback after the download.
     return {
         "whisper_model": require_servable_whisper_model(
-            effective_whisper_model(request_data.whisper_model, http_request)
+            effective_whisper_model(request_data.whisper_model, http_request), db
         ),
     }
 
@@ -248,10 +249,10 @@ def process_media_url(
         from app.services.youtube_policy import current_youtube_policy
         from app.services.youtube_rate_limiter import youtube_rate_limiter
 
-        rate_limited = current_youtube_policy().user_rate_limit_enabled
+        rate_limited = current_youtube_policy(db).user_rate_limit_enabled
         if rate_limited:
             allowed, reason, retry_after_seconds = youtube_rate_limiter.check_rate_limit(
-                current_user.id
+                current_user.id, db
             )
             if not allowed:
                 headers = (
@@ -264,11 +265,11 @@ def process_media_url(
         # Validate and normalize URL
         normalized_url, media_service = _validate_media_url(request_data.url)
 
-        transcription_options = _build_transcription_options(request_data, http_request)
+        transcription_options = _build_transcription_options(request_data, http_request, db)
 
         # Record download attempt after rate check passes
         if rate_limited:
-            youtube_rate_limiter.record_download(current_user.id)
+            youtube_rate_limiter.record_download(current_user.id, db)
 
         # Handle playlist processing (early return) - currently YouTube only
         if media_service.is_playlist_url(normalized_url):
@@ -323,7 +324,7 @@ def process_media_url(
         )
 
         # Send WebSocket notification
-        notify_file_created(current_user.id, media_file)
+        notify_file_created(current_user.id, media_file, db)
 
         logger.info(f"Created placeholder MediaFile {media_file.id} for media URL processing")
         return MediaFileSchema.model_validate(media_file)
@@ -340,6 +341,7 @@ def process_media_url(
 
 @router.get("/youtube/quota")
 def get_youtube_download_quota(
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Get user's remaining YouTube download quota.
@@ -355,5 +357,5 @@ def get_youtube_download_quota(
     """
     from app.services.youtube_rate_limiter import youtube_rate_limiter
 
-    quota = youtube_rate_limiter.get_remaining_quota(current_user.id)
+    quota = youtube_rate_limiter.get_remaining_quota(current_user.id, db)
     return quota

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from app.services.search.chunk_rebuild_run import RUN_KIND_REBUILD
 from app.services.search.chunk_rebuild_run import RebuildRun
 from app.services.search.chunk_rebuild_run import RebuildState
@@ -27,9 +29,11 @@ _PARAMS = ("target_words", "overlap_words")
 _LIVE_STATES = frozenset({RebuildState.SWAPPED.value, RebuildState.RETIRED.value})
 
 
-def current_chunking(params: ChunkParams | None = None) -> dict[str, Any]:
-    """The chunking in force: the splitter and each value."""
-    params = params or resolve_chunk_params()
+def current_chunking(
+    params: ChunkParams | None = None, *, db: Session | None = None
+) -> dict[str, Any]:
+    """The chunking in force: the splitter and each value (read with ``db`` when given)."""
+    params = params or resolve_chunk_params(db)
     return {
         "splitter": CHUNKER_ID,
         "target_words": {"value": params.target_words},

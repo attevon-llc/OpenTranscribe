@@ -27,10 +27,12 @@ from typing import Any
 from typing import Protocol
 
 from redis.exceptions import RedisError
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import SearchIndexError
 from app.core.redis import get_request_redis
+from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
 from app.services.embeddings.types import PROVIDER_OPENSEARCH
 from app.services.embeddings.types import EmbeddingSpec
@@ -200,8 +202,8 @@ class RunStore(Protocol):
 
     def insert(self, run: RebuildRun) -> bool: ...
     def get(self, run_id: str) -> RebuildRun | None: ...
-    def active(self) -> RebuildRun | None: ...
-    def recent(self, limit: int) -> list[RebuildRun]: ...
+    def active(self, db: Session | None = None) -> RebuildRun | None: ...
+    def recent(self, limit: int, db: Session | None = None) -> list[RebuildRun]: ...
     def update(self, run: RebuildRun) -> None: ...
 
 
@@ -229,15 +231,16 @@ class PostgresRunStore:
             row = queries.get_run(db, uuid_pkg.UUID(run_id))
             return _from_row(row) if row is not None else None
 
-    def active(self) -> RebuildRun | None:
-        with session_scope() as db:
-            row = queries.active_run(db)
+    def active(self, db: Session | None = None) -> RebuildRun | None:
+        """The active run; a request passes its own session (``db``), a worker none."""
+        with session_or_own(db) as session:
+            row = queries.active_run(session)
             return _from_row(row) if row is not None else None
 
-    def recent(self, limit: int) -> list[RebuildRun]:
+    def recent(self, limit: int, db: Session | None = None) -> list[RebuildRun]:
         """The newest ``limit`` runs (history for the status endpoint)."""
-        with session_scope() as db:
-            rows = queries.list_runs(db, before=None, limit=limit)
+        with session_or_own(db) as session:
+            rows = queries.list_runs(session, before=None, limit=limit)
             return [r for r in (_from_row(row) for row in rows) if r is not None]
 
     def update(self, run: RebuildRun) -> None:
@@ -313,9 +316,9 @@ def _from_row(row: Any) -> RebuildRun | None:
 store: RunStore = PostgresRunStore()
 
 
-def recent_runs(limit: int = 10) -> list[RebuildRun]:
+def recent_runs(limit: int = 10, db: Session | None = None) -> list[RebuildRun]:
     """The newest runs, any state (bounded)."""
-    return store.recent(min(max(limit, 1), 50))
+    return store.recent(min(max(limit, 1), 50), db)
 
 
 def save_run(run: RebuildRun) -> None:
@@ -362,9 +365,9 @@ def active_run_id() -> str | None:
     return raw.decode() if isinstance(raw, bytes) else str(raw)
 
 
-def active_run() -> RebuildRun | None:
+def active_run(db: Session | None = None) -> RebuildRun | None:
     """The active run, from the durable record (survives a Redis restart)."""
-    return store.active()
+    return store.active(db)
 
 
 def restore_lease() -> str | None:

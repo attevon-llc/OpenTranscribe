@@ -23,7 +23,7 @@
   const PAGE = 25;
 
   let uses: SupportGrantUse[] = [];
-  let total = 0;
+  let nextCursor: string | null = null;
   let loading = false;
   let failed = false;
   let loadedFor: string | null = null;
@@ -36,23 +36,23 @@
     if (!grantUuid || loadedFor === grantUuid) return;
     loadedFor = grantUuid;
     uses = [];
-    total = 0;
-    void load(0);
+    nextCursor = null;
+    void load(null);
   }
 
   $: syncOpenGrant(isOpen, grant?.uuid);
 
-  async function load(offset: number) {
+  async function load(cursor: string | null) {
     if (!grant) return;
     loading = true;
     failed = false;
     try {
       const page = await SupportAccessApi.listUses(perspective, grant.uuid, {
         limit: PAGE,
-        offset,
+        cursor,
       });
-      uses = offset === 0 ? page.items : [...uses, ...page.items];
-      total = page.total;
+      uses = cursor === null ? page.items : [...uses, ...page.items];
+      nextCursor = page.next_cursor;
     } catch {
       failed = true;
     } finally {
@@ -103,12 +103,12 @@
         </tbody>
       </table>
     </div>
-    {#if uses.length < total}
+    {#if nextCursor !== null}
       <button
         type="button"
         class="btn btn-secondary more"
         disabled={loading}
-        on:click={() => load(uses.length)}
+        on:click={() => load(nextCursor)}
       >
         {$t('supportAccess.loadMore')}
       </button>

@@ -278,11 +278,10 @@ def test_include_legal_holds_does_not_drop_still_quarantined_files(
     assert str(quarantined_file.uuid) in uuids
 
 
-def test_a_short_quarantine_page_reports_its_total_without_a_count_statement(
+def test_a_quarantine_page_issues_no_count_statement(
     client, admin_token_headers, quarantined_file, db_session
 ):
-    """#1337: a short page is the whole list from its offset, so the count is skipped; a full
-    page (``limit=1``) still counts, and both agree on the total."""
+    """The review queue pages by cursor: neither a short nor a full page pays for a count."""
     from tests.query_budget import count_statements
 
     url = "/api/admin/files/quarantined"
@@ -291,7 +290,8 @@ def test_a_short_quarantine_page_reports_its_total_without_a_count_statement(
     with count_statements(db_session.connection()) as full_log:
         full = client.get(url, params={"limit": 1}, headers=admin_token_headers).json()
 
-    assert short["total"] == len(short["files"]) >= 1
+    assert len(short["files"]) >= 1 and short["next_cursor"] is None
+    assert "total" not in short and short["limit"] == 1000
     assert short_log.matching(r"count\(media_file\.id\)") == [], short_log.describe()
-    assert full_log.matching(r"count\(media_file\.id\)"), "control: a full page must count"
-    assert full["total"] == short["total"]
+    assert full_log.matching(r"count\(media_file\.id\)") == [], full_log.describe()
+    assert len(full["files"]) == 1

@@ -11,13 +11,14 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import exists
-from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import contains_eager
 
 from app.core.config import settings
 from app.core.enums import TakedownLinkStatus
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.media import MediaFile
 from app.models.takedown import TakedownNotice
 from app.models.takedown import TakedownNoticeFile
@@ -76,6 +77,14 @@ def notices_out(db: Session, notices: list[TakedownNotice]) -> list[TakedownNoti
     ]
 
 
+#: Newest received first; ``id`` breaks a tie between notices received in one instant.
+NOTICE_KEYSET = Keyset([TakedownNotice.received_at, TakedownNotice.id], ["desc", "desc"])
+#: A caller's own takedowns, newest first, with the link ``id`` as the tie-break.
+OWNER_TAKEDOWN_KEYSET = Keyset(
+    [TakedownNoticeFile.quarantined_at, TakedownNoticeFile.id], ["desc", "desc"]
+)
+
+
 def list_notices(
     db: Session,
     *,
@@ -86,9 +95,13 @@ def list_notices(
     organization_uuid: UUID | None,
     file_uuid: UUID | None,
     limit: int,
-    offset: int,
-) -> tuple[list[TakedownNotice], int]:
-    """Filtered, newest-received-first page of notices plus the unpaginated total."""
+    cursor: str | None,
+) -> tuple[list[TakedownNotice], str | None]:
+    """A filtered keyset page of notices, newest received first, and the cursor after it.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a notice-list cursor (the API answers 422).
+    """
     query = db.query(TakedownNotice)
     if notice_type:
         query = query.filter(TakedownNotice.notice_type == notice_type)
@@ -119,14 +132,11 @@ def list_notices(
         query = query.filter(or_(contested, ~has_links))
     elif status == "resolved":
         query = query.filter(~contested, has_links)
-    total = query.with_entities(func.count(TakedownNotice.id)).scalar() or 0
-    rows = (
-        query.order_by(TakedownNotice.received_at.desc(), TakedownNotice.id.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
-    return rows, int(total)
+    values = NOTICE_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(NOTICE_KEYSET.predicate(values))
+    rows = query.order_by(*NOTICE_KEYSET.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, NOTICE_KEYSET)
 
 
 def export_rows(
@@ -149,23 +159,27 @@ def export_rows(
 
 
 def owner_takedowns(
-    db: Session, owner_uuid: UUID, *, limit: int, offset: int
-) -> tuple[list[OwnerTakedownOut], int]:
+    db: Session, owner_uuid: UUID, *, limit: int, cursor: str | None
+) -> tuple[list[OwnerTakedownOut], str | None]:
     """The owner's own takedown history, selected by the authenticated identity only.
 
     ``owner_uuid`` comes from the session, never from a request parameter. The model that
     is returned has no field for the internal basis, the requester or the handler.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a takedown-history cursor (the API answers 422).
     """
-    base = db.query(TakedownNoticeFile).filter(TakedownNoticeFile.owner_user_uuid == owner_uuid)
-    total = base.with_entities(func.count(TakedownNoticeFile.id)).scalar() or 0
-    links = (
-        base.join(TakedownNotice, TakedownNotice.id == TakedownNoticeFile.notice_id)
+    query = (
+        db.query(TakedownNoticeFile)
+        .filter(TakedownNoticeFile.owner_user_uuid == owner_uuid)
+        .join(TakedownNotice, TakedownNotice.id == TakedownNoticeFile.notice_id)
         .options(contains_eager(TakedownNoticeFile.notice))
-        .order_by(TakedownNoticeFile.quarantined_at.desc(), TakedownNoticeFile.id.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
     )
+    values = OWNER_TAKEDOWN_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(OWNER_TAKEDOWN_KEYSET.predicate(values))
+    rows = query.order_by(*OWNER_TAKEDOWN_KEYSET.order_by()).limit(limit + 1).all()
+    links, next_cursor = split_page(rows, limit, OWNER_TAKEDOWN_KEYSET)
     titles = file_titles(db, (link.file_id for link in links))
     contact = settings.ABUSE_CONTACT_EMAIL or None
     out = []
@@ -186,7 +200,7 @@ def owner_takedowns(
                 abuse_contact_email=None if organization else contact,
             )
         )
-    return out, int(total)
+    return out, next_cursor
 
 
 def live_notice_refs(

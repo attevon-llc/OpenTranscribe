@@ -1,5 +1,14 @@
 <script lang="ts">
-  import OffsetPager from '$components/ui/OffsetPager.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import { resolve } from '$app/paths';
   /**
    * Abuse/DMCA takedown review queue (issue #576).
@@ -45,8 +54,8 @@
   $: isOrg = scope === 'organization';
 
   let files: QueueRow[] = [];
-  let total = 0;
-  let offset = 0;
+  let pages: CursorPages = firstPage();
+  let nextCursor: string | null = null;
   let loading = false;
   let loadFailed = false;
   let releasingUuid: string | null = null;
@@ -56,21 +65,25 @@
   let showLegalHoldsOnly = false;
   let quarantining = false;
 
-  async function load(newOffset = 0) {
+  async function load(target: CursorPages = pages) {
     loading = true;
     loadFailed = false;
     try {
       const params = {
         limit: PAGE_SIZE,
-        offset: newOffset,
+        cursor: currentCursor(target),
         include_legal_holds: showLegalHoldsOnly,
       };
       const result = isOrg
         ? await OrgAdminApi.listQuarantinedFiles(params)
         : await AdminApi.listQuarantinedFiles(params);
+      // A page emptied by releases: step back rather than show an empty table.
+      if (result.files.length === 0 && hasPrevious(target)) {
+        return load(previousPage(target));
+      }
       files = toRows(scope, result.files);
-      total = result.total;
-      offset = newOffset;
+      nextCursor = result.next_cursor;
+      pages = target;
     } catch (err) {
       loadFailed = true;
       toastStore.error(getErrorMessage(err, $t('settings.quarantine.loadFailed')));
@@ -85,7 +98,7 @@
 
   function toggleView() {
     showLegalHoldsOnly = !showLegalHoldsOnly;
-    void load(0);
+    void load(firstPage());
   }
 
   /**
@@ -105,11 +118,10 @@
       } else {
         toastStore.success($t('settings.quarantine.releaseSuccess'));
       }
-      total = Math.max(0, total - 1);
-      await load(offset);
+      await load();
     } catch (err) {
       toastStore.error(getErrorMessage(err, $t('settings.quarantine.releaseFailed')));
-      await load(offset);
+      await load();
     } finally {
       releasingUuid = null;
     }
@@ -180,9 +192,9 @@
   {:else if loadFailed}
     <div class="settings-state-row error">
       <span>{$t('settings.quarantine.loadFailed')}</span>
-      <button class="btn btn-secondary" on:click={() => load(offset)}>{$t('common.retry')}</button>
+      <button class="btn btn-secondary" on:click={() => load()}>{$t('common.retry')}</button>
     </div>
-  {:else if total === 0}
+  {:else if files.length === 0}
     <EmptyState
       title={$t('settings.quarantine.emptyTitle')}
       description={$t('settings.quarantine.emptyMessage')}
@@ -275,7 +287,14 @@
     </table>
     </div>
 
-    <OffsetPager {offset} {total} pageSize={PAGE_SIZE} {loading} onpage={load} />
+    <CursorPager
+      page={pageNumber(pages)}
+      hasPrevious={hasPrevious(pages)}
+      hasNext={nextCursor !== null}
+      {loading}
+      onprevious={() => load(previousPage(pages))}
+      onnext={() => nextCursor && load(nextPage(pages, nextCursor))}
+    />
   {/if}
 </div>
 
@@ -283,7 +302,7 @@
   <QuarantineModal
     isOpen={quarantining}
     chooseFiles
-    on:quarantined={() => load(0)}
+    on:quarantined={() => load(firstPage())}
     on:close={() => (quarantining = false)}
   />
 {/if}

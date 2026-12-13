@@ -403,6 +403,7 @@
         "type": "object"
       },
       "AdminFileSearchResult": {
+        "description": "One keyset page of a picker's matches, newest upload first.\n\n``next_cursor`` goes back as ``cursor`` for the next page (``None``: the last). The\npickers show a short list to choose from and ask for a narrower search, not a next page.",
         "properties": {
           "files": {
             "items": {
@@ -411,14 +412,25 @@
             "title": "Files",
             "type": "array"
           },
-          "total": {
-            "title": "Total",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "files",
-          "total"
+          "limit"
         ],
         "title": "AdminFileSearchResult",
         "type": "object"
@@ -851,6 +863,39 @@
           "guard_trigger_present"
         ],
         "title": "AuditTableIntegrity",
+        "type": "object"
+      },
+      "AuthConfigAuditPage": {
+        "description": "One keyset page of the audit log, newest first; ``next_cursor`` continues it.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuthConfigAuditResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "limit"
+        ],
+        "title": "AuthConfigAuditPage",
         "type": "object"
       },
       "AuthConfigAuditResponse": {
@@ -8061,6 +8106,7 @@
         "type": "object"
       },
       "ErasureLedgerPage": {
+        "description": "One keyset page of the ledger, newest request first; ``next_cursor`` continues it.",
         "properties": {
           "items": {
             "items": {
@@ -8069,24 +8115,25 @@
             "title": "Items",
             "type": "array"
           },
-          "page": {
-            "title": "Page",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
           },
-          "per_page": {
-            "title": "Per Page",
-            "type": "integer"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "items",
-          "total",
-          "page",
-          "per_page"
+          "limit"
         ],
         "title": "ErasureLedgerPage",
         "type": "object"
@@ -8911,6 +8958,7 @@
         "type": "object"
       },
       "GrantPage": {
+        "description": "One keyset page of grants, newest request first; ``next_cursor`` continues it.",
         "properties": {
           "items": {
             "items": {
@@ -8919,19 +8967,30 @@
             "title": "Items",
             "type": "array"
           },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
           "server_time": {
             "format": "date-time",
             "title": "Server Time",
             "type": "string"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
           }
         },
         "required": [
           "items",
-          "total",
+          "limit",
           "server_time"
         ],
         "title": "GrantPage",
@@ -9553,6 +9612,7 @@
         "type": "object"
       },
       "HoldList": {
+        "description": "One keyset page of holds, newest first; ``next_cursor`` goes back as ``cursor``.",
         "properties": {
           "holds": {
             "items": {
@@ -9561,14 +9621,25 @@
             "title": "Holds",
             "type": "array"
           },
-          "total": {
-            "title": "Total",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "holds",
-          "total"
+          "limit"
         ],
         "title": "HoldList",
         "type": "object"
@@ -16162,7 +16233,7 @@
         "type": "object"
       },
       "OrgQuarantinedFilesList": {
-        "description": "Paginated takedown queue of one organization.",
+        "description": "One keyset page of an organization's takedown queue, newest takedown first.\n\nPass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last).",
         "properties": {
           "files": {
             "items": {
@@ -16171,14 +16242,25 @@
             "title": "Files",
             "type": "array"
           },
-          "total": {
-            "title": "Total",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "files",
-          "total"
+          "limit"
         ],
         "title": "OrgQuarantinedFilesList",
         "type": "object"
@@ -16445,23 +16527,34 @@
         "type": "object"
       },
       "OwnerTakedownList": {
-        "description": "The caller's own takedown history.",
+        "description": "One keyset page of the caller's own takedown history, newest takedown first.",
         "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
           "takedowns": {
             "items": {
               "$ref": "#/components/schemas/OwnerTakedownOut"
             },
             "title": "Takedowns",
             "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
           }
         },
         "required": [
           "takedowns",
-          "total"
+          "limit"
         ],
         "title": "OwnerTakedownList",
         "type": "object"
@@ -16785,6 +16878,39 @@
           "created_at"
         ],
         "title": "PendingAccount",
+        "type": "object"
+      },
+      "PendingAccountPage": {
+        "description": "One keyset page of the approval queue, oldest first; ``next_cursor`` continues it.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PendingAccount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "limit"
+        ],
+        "title": "PendingAccountPage",
         "type": "object"
       },
       "PhaseProgressOut": {
@@ -20264,7 +20390,7 @@
         "type": "object"
       },
       "QuarantinedFilesList": {
-        "description": "Paginated list of quarantined files for admin review.",
+        "description": "One keyset page of the takedown review queue, newest takedown first.\n\nPass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last).",
         "properties": {
           "files": {
             "items": {
@@ -20273,14 +20399,25 @@
             "title": "Files",
             "type": "array"
           },
-          "total": {
-            "title": "Total",
+          "limit": {
+            "title": "Limit",
             "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "required": [
           "files",
-          "total"
+          "limit"
         ],
         "title": "QuarantinedFilesList",
         "type": "object"
@@ -27640,23 +27777,34 @@
         "type": "object"
       },
       "TakedownNoticeList": {
-        "description": "A page of notices, newest received first.",
+        "description": "One keyset page of notices, newest received first; ``next_cursor`` continues it.",
         "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
           "notices": {
             "items": {
               "$ref": "#/components/schemas/TakedownNoticeOut"
             },
             "title": "Notices",
             "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
           }
         },
         "required": [
           "notices",
-          "total"
+          "limit"
         ],
         "title": "TakedownNoticeList",
         "type": "object"
@@ -29709,6 +29857,7 @@
         "type": "object"
       },
       "UsePage": {
+        "description": "One keyset page of a grant's use log, newest first; ``next_cursor`` continues it.",
         "properties": {
           "items": {
             "items": {
@@ -29717,19 +29866,30 @@
             "title": "Items",
             "type": "array"
           },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
           "server_time": {
             "format": "date-time",
             "title": "Server Time",
             "type": "string"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
           }
         },
         "required": [
           "items",
-          "total",
+          "limit",
           "server_time"
         ],
         "title": "UsePage",
@@ -31057,6 +31217,39 @@
           }
         },
         "title": "UserMediaSourcesList",
+        "type": "object"
+      },
+      "UserPage": {
+        "description": "One keyset page of accounts; ``next_cursor`` goes back as ``cursor`` (``None``: the last).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/User"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "limit"
+        ],
+        "title": "UserPage",
         "type": "object"
       },
       "UserPrivacyPolicy": {
@@ -33947,7 +34140,7 @@
     },
     "/api/admin/auth-config/audit/{category}": {
       "get": {
-        "description": "Get audit log for configuration changes.\n\nReturns audit log entries for the specified category, ordered by\nmost recent first.\n\nArgs:\n    category: Configuration category to filter by\n    limit: Maximum number of entries to return (default 100)\n    offset: Number of entries to skip for pagination\n\nReturns:\n    List of audit log entries\n\nRaises:\n    HTTPException: 400 if the category is not valid. This route had no\n        category check at all, and ``get_audit_log`` skipped its filter for an\n        unrecognised category — so ``/audit/anything`` returned the ENTIRE\n        audit log, every category, unfiltered.",
+        "description": "Get audit log for configuration changes.\n\nReturns a keyset page of audit log entries for the specified category, ordered by\nmost recent first.\n\nArgs:\n    category: Configuration category to filter by\n    limit: Maximum number of entries to return (default 100)\n    cursor: ``next_cursor`` of the previous page\n\nReturns:\n    One page of audit log entries and the cursor after it\n\nRaises:\n    HTTPException: 400 if the category is not valid. This route had no\n        category check at all, and ``get_audit_log`` skipped its filter for an\n        unrecognised category — so ``/audit/anything`` returned the ENTIRE\n        audit log, every category, unfiltered.",
         "operationId": "get_audit_log_api_admin_auth_config_audit__category__get",
         "parameters": [
           {
@@ -33972,14 +34165,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -33988,11 +34188,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AuthConfigAuditResponse"
-                  },
-                  "title": "Response Get Audit Log Api Admin Auth Config Audit  Category  Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/AuthConfigAuditPage"
                 }
               }
             },
@@ -35329,7 +35525,7 @@
     },
     "/api/admin/files/quarantined": {
       "get": {
-        "description": "List taken-down files for admin review (abuse/DMCA queue).\n\nQuarantined files are hidden from every normal read surface, so this is the\nonly place an admin can see and act on them. Newest takedown first.\n\nBy default this is the takedown QUEUE (``is_quarantined IS TRUE``) only.\n``release(clear_legal_hold=False)`` unquarantines a file (restoring normal\nvisibility) while keeping its legal-hold, which produced a state no endpoint\ncould list at all until ``include_legal_holds=true`` was added (issue #825) --\nan admin who deliberately kept a hold on a released file had no way to find\nit again through the API a review-queue client would use.",
+        "description": "List taken-down files for admin review (abuse/DMCA queue).\n\nQuarantined files are hidden from every normal read surface, so this is the\nonly place an admin can see and act on them. Newest takedown first, paged by keyset cursor\n(``next_cursor`` goes back as ``cursor``; ``null`` is the last page).\n\nBy default this is the takedown QUEUE (``is_quarantined IS TRUE``) only.\n``release(clear_legal_hold=False)`` unquarantines a file (restoring normal\nvisibility) while keeping its legal-hold, which produced a state no endpoint\ncould list at all until ``include_legal_holds=true`` was added (issue #825) --\nan admin who deliberately kept a hold on a released file had no way to find\nit again through the API a review-queue client would use.",
         "operationId": "list_quarantined_files_api_admin_files_quarantined_get",
         "parameters": [
           {
@@ -35345,14 +35541,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -35781,7 +35984,7 @@
     },
     "/api/admin/gdpr/erasures": {
       "get": {
-        "description": "Ledger entries newest first, each with the outcome of its latest receipt.",
+        "description": "Ledger entries newest first (keyset cursor), each with the outcome of its latest receipt.",
         "operationId": "list_erasures_api_admin_gdpr_erasures_get",
         "parameters": [
           {
@@ -35802,25 +36005,32 @@
           },
           {
             "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "per_page",
+            "name": "limit",
             "required": false,
             "schema": {
               "default": 50,
               "maximum": 200,
               "minimum": 1,
-              "title": "Per Page",
+              "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Opaque cursor from the previous next_cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -36188,14 +36398,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -36308,14 +36525,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -39661,7 +39885,7 @@
     },
     "/api/admin/takedown-notices": {
       "get": {
-        "description": "List notices, newest received first, with each notice's derived status.",
+        "description": "List notices, newest received first (keyset cursor), with each notice's derived status.",
         "operationId": "list_takedown_notices_api_admin_takedown_notices_get",
         "parameters": [
           {
@@ -39781,14 +40005,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -40459,7 +40690,7 @@
     },
     "/api/admin/user-approvals": {
       "get": {
-        "description": "List accounts awaiting administrator approval, oldest first.\n\nOldest first because this is a queue: the person who has been waiting longest\nis the one to deal with next. Paginated on the same shape as\n``GET /admin/users``.",
+        "description": "List accounts awaiting administrator approval, oldest first.\n\nOldest first because this is a queue: the person who has been waiting longest\nis the one to deal with next. Paged by keyset cursor like\n``GET /admin/users``.",
         "operationId": "list_pending_accounts_api_admin_user_approvals_get",
         "parameters": [
           {
@@ -40477,16 +40708,21 @@
             }
           },
           {
-            "description": "Number of accounts to skip",
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Number of accounts to skip",
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -40495,11 +40731,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PendingAccount"
-                  },
-                  "title": "Response List Pending Accounts Api Admin User Approvals Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/PendingAccountPage"
                 }
               }
             },
@@ -40659,7 +40891,7 @@
     },
     "/api/admin/users": {
       "get": {
-        "description": "Get users for admin panel with pagination.\n\nDefaults to 200 users which covers most deployments without breaking\nexisting frontend code. Use limit/offset for larger user bases.",
+        "description": "Get users for the admin panel, by name, one keyset page at a time.\n\nPass ``next_cursor`` back as ``cursor`` until it is ``null``.",
         "operationId": "get_admin_users_api_admin_users_get",
         "parameters": [
           {
@@ -40677,16 +40909,21 @@
             }
           },
           {
-            "description": "Number of users to skip",
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Number of users to skip",
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -40695,11 +40932,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/User"
-                  },
-                  "title": "Response Get Admin Users Api Admin Users Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/UserPage"
                 }
               }
             },
@@ -40774,7 +41007,7 @@
     },
     "/api/admin/users/search": {
       "get": {
-        "description": "Advanced user search with filtering and pagination.",
+        "description": "Advanced user search with filtering, by id, one keyset page at a time.",
         "operationId": "admin_search_users_api_admin_users_search_get",
         "parameters": [
           {
@@ -40863,16 +41096,21 @@
             }
           },
           {
-            "description": "Offset for pagination",
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "description": "Offset for pagination",
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -54215,7 +54453,7 @@
     },
     "/api/org-admin/files/quarantined": {
       "get": {
-        "description": "List this organization's taken-down files, newest first.\n\nA file the operator holds is listed (so an administrator can answer \"why did this\nfile vanish\") with ``can_release`` false and without its reason or actor.",
+        "description": "List this organization's taken-down files, newest first, by keyset cursor.\n\nA file the operator holds is listed (so an administrator can answer \"why did this\nfile vanish\") with ``can_release`` false and without its reason or actor.",
         "operationId": "list_org_quarantined_files_api_org_admin_files_quarantined_get",
         "parameters": [
           {
@@ -54231,14 +54469,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           },
           {
@@ -54756,14 +55001,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -54876,14 +55128,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -55827,14 +56086,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -56025,14 +56291,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -62528,14 +62801,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -62802,14 +63082,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -64021,14 +64308,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -66327,7 +66621,7 @@
     },
     "/api/users": {
       "get": {
-        "description": "List users (admin only) with optional pagination.",
+        "description": "List users (admin only), by id, one keyset page at a time.",
         "operationId": "list_users_api_users_get",
         "parameters": [
           {
@@ -66343,14 +66637,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -66359,11 +66660,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/User"
-                  },
-                  "title": "Response List Users Api Users Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/UserPage"
                 }
               }
             },
@@ -66625,14 +66922,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],
@@ -66823,14 +67127,21 @@
             }
           },
           {
+            "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
-            "name": "offset",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque cursor from the previous next_cursor",
+              "title": "Cursor"
             }
           }
         ],

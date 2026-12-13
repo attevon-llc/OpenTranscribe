@@ -26,7 +26,9 @@ vi.mock('$lib/api/supportAccess', () => ({
     listMyGrants: h.listMyGrants,
     revokeGrant: h.revokeGrant,
     searchOrganizations: vi.fn().mockResolvedValue([]),
-    listUses: vi.fn().mockResolvedValue({ items: [], total: 0, server_time: 'x' }),
+    listUses: vi
+      .fn()
+      .mockResolvedValue({ items: [], limit: 25, next_cursor: null, server_time: 'x' }),
   },
 }));
 vi.mock('$lib/api/admin', () => ({ AdminApi: { searchUsers: vi.fn() } }));
@@ -64,7 +66,7 @@ function grant(over: Partial<SupportGrant> = {}): SupportGrant {
   };
 }
 
-const page = (items: SupportGrant[]) => ({ items, total: items.length, server_time: 'x' });
+const page = (items: SupportGrant[]) => ({ items, limit: 25, next_cursor: null, server_time: 'x' });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -80,7 +82,24 @@ describe('SupportAccessStaffPanel', () => {
   it('loads the caller’s own grants first', async () => {
     render(SupportAccessStaffPanel);
     await screen.findByText('Acme');
-    expect(h.listMyGrants).toHaveBeenCalledWith({ scope: 'mine', limit: 25, offset: 0 });
+    expect(h.listMyGrants).toHaveBeenCalledWith({ scope: 'mine', limit: 25, cursor: null });
+  });
+
+  it('Load more sends the cursor of the page before it and appends the rows', async () => {
+    h.listMyGrants
+      .mockResolvedValueOnce({ ...page([grant()]), next_cursor: 'cur-2' })
+      .mockResolvedValueOnce(
+        page([grant({ uuid: 'g2', organization: { uuid: 'o2', name: 'Globex', slug: null } })])
+      );
+    render(SupportAccessStaffPanel);
+    await screen.findByText('Acme');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'supportAccess.loadMore' }));
+
+    expect(await screen.findByText('Globex')).toBeTruthy();
+    expect(h.listMyGrants).toHaveBeenLastCalledWith({ scope: 'mine', limit: 25, cursor: 'cur-2' });
+    expect(screen.getByText('Acme')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'supportAccess.loadMore' })).toBeNull();
   });
 
   it('a plain admin gets a disabled, explained Break glass button and no tabs', async () => {
@@ -102,7 +121,7 @@ describe('SupportAccessStaffPanel', () => {
 
     await fireEvent.click(screen.getByRole('tab', { name: 'supportAccess.tabs.all' }));
     await waitFor(() =>
-      expect(h.listMyGrants).toHaveBeenLastCalledWith({ scope: 'all', limit: 25, offset: 0 })
+      expect(h.listMyGrants).toHaveBeenLastCalledWith({ scope: 'all', limit: 25, cursor: null })
     );
   });
 

@@ -32,12 +32,10 @@
   const FILTERS: GrantStatus[] = ['active', 'denied', 'expired', 'revoked', 'lapsed'];
 
   let pending: SupportGrant[] = [];
-  let pendingTotal = 0;
   let history: SupportGrant[] = [];
-  // How many rows the server has handed us for the current filter, including pending ones
-  // we hide from "All": the next page starts after them, not after what is shown.
-  let historyConsumed = 0;
-  let historyTotal = 0;
+  // Where the next history page starts: after every row the server handed us for the current
+  // filter, including the pending ones we hide from "All".
+  let historyCursor: string | null = null;
   let filter: '' | GrantStatus = '';
   let loading = false;
   let loaded = false;
@@ -53,24 +51,20 @@
     const page = await SupportAccessApi.listRequests(perspective, {
       status: 'pending',
       limit: PENDING_LIMIT,
-      offset: 0,
     });
     pending = page.items;
-    pendingTotal = page.total;
-    dispatch('countchange', page.total);
+    dispatch('countchange', page.items.length);
   }
 
   async function loadHistory(append: boolean) {
-    const offset = append ? historyConsumed : 0;
     const page = await SupportAccessApi.listRequests(perspective, {
       status: filter || undefined,
       limit: PAGE,
-      offset,
+      cursor: append ? historyCursor : null,
     });
     const rows = page.items.filter((g) => g.status !== 'pending');
     history = append ? [...history, ...rows] : rows;
-    historyConsumed = offset + page.items.length;
-    historyTotal = page.total;
+    historyCursor = page.next_cursor;
   }
 
   async function reload(quiet = false) {
@@ -172,7 +166,7 @@
   <section class="block" aria-labelledby="pending-heading-{perspective}">
     <h4 id="pending-heading-{perspective}">
       {$t('supportAccess.section.pending')}
-      {#if pendingTotal > 0}<span class="count">{pendingTotal}</span>{/if}
+      {#if pending.length > 0}<span class="count">{pending.length}</span>{/if}
     </h4>
     {#if pending.length === 0}
       <p class="state">{$t('supportAccess.empty.pending')}</p>
@@ -216,7 +210,7 @@
         }}
       />
     {/if}
-    {#if historyConsumed < historyTotal}
+    {#if historyCursor !== null}
       <button type="button" class="btn btn-secondary more" disabled={loading} on:click={more}>
         {$t('supportAccess.loadMore')}
       </button>

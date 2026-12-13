@@ -559,22 +559,6 @@ class TestAuthConfigAudit:
         assert audit_call.new_value == "***REDACTED***"
         assert "secret" not in str(audit_call.new_value)
 
-    def test_get_audit_log(self, mock_db):
-        """Test getting audit log entries."""
-        mock_audits = [MagicMock(spec=AuthConfigAudit) for _ in range(3)]
-        mock_db.query.return_value.order_by.return_value.offset.return_value.limit.return_value.all.return_value = mock_audits
-
-        result = AuthConfigService.get_audit_log(mock_db, limit=10)
-        assert len(result) == 3
-
-    def test_get_audit_log_by_category(self, mock_db):
-        """Test getting audit log filtered by category."""
-        mock_audits = [MagicMock(spec=AuthConfigAudit)]
-        mock_db.query.return_value.filter.return_value.order_by.return_value.offset.return_value.limit.return_value.all.return_value = mock_audits
-
-        result = AuthConfigService.get_audit_log(mock_db, category="ldap")
-        assert len(result) == 1
-
 
 class TestAuthConfigServiceDelete:
     """Test AuthConfigService delete methods."""

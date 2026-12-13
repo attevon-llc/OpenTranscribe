@@ -120,7 +120,9 @@ class TestSuperAdminReads:
     def test_get_audit_log(self, client, super_admin_token_headers):
         resp = client.get(f"{_BASE}/audit/mfa", headers=super_admin_token_headers)
         assert resp.status_code == 200
-        assert isinstance(resp.json(), list)
+        body = resp.json()
+        assert isinstance(body["items"], list) and body["limit"] == 100
+        assert "next_cursor" in body
 
 
 # --------------------------------------------------------------------------- #

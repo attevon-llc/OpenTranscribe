@@ -29,7 +29,7 @@ describe('MyTakedownsPanel', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("shows the owner's file, the reason they were given and where to dispute it", async () => {
-    get.mockResolvedValue({ data: { takedowns: [item()], total: 1 } } as never);
+    get.mockResolvedValue({ data: { takedowns: [item()], limit: 50, next_cursor: null } } as never);
     render(MyTakedownsPanel);
 
     await waitFor(() => expect(screen.getByText('Board meeting')).toBeInTheDocument());
@@ -44,7 +44,8 @@ describe('MyTakedownsPanel', () => {
     get.mockResolvedValue({
       data: {
         takedowns: [item({ dispute_to: 'organization', abuse_contact_email: null })],
-        total: 1,
+        limit: 50,
+        next_cursor: null,
       },
     } as never);
     render(MyTakedownsPanel);
@@ -57,7 +58,7 @@ describe('MyTakedownsPanel', () => {
 
   it('falls back to "contact your operator" when no abuse address is configured', async () => {
     get.mockResolvedValue({
-      data: { takedowns: [item({ abuse_contact_email: null })], total: 1 },
+      data: { takedowns: [item({ abuse_contact_email: null })], limit: 50, next_cursor: null },
     } as never);
     render(MyTakedownsPanel);
     await waitFor(() =>
@@ -71,7 +72,8 @@ describe('MyTakedownsPanel', () => {
         takedowns: [
           item({ file_title: null, status: 'released', outcome_at: '2026-10-05T00:00:00Z' }),
         ],
-        total: 1,
+        limit: 50,
+        next_cursor: null,
       },
     } as never);
     render(MyTakedownsPanel);
@@ -82,7 +84,7 @@ describe('MyTakedownsPanel', () => {
   });
 
   it('asks for the caller only: no user selector is sent', async () => {
-    get.mockResolvedValue({ data: { takedowns: [], total: 0 } } as never);
+    get.mockResolvedValue({ data: { takedowns: [], limit: 50, next_cursor: null } } as never);
     render(MyTakedownsPanel);
     await waitFor(() => expect(screen.getByText('Nothing taken down')).toBeInTheDocument());
     expect(get).toHaveBeenCalledWith('/takedown-notices/mine', {

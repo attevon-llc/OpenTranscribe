@@ -161,8 +161,9 @@ def test_the_first_super_admin_is_found_without_reading_the_directory(seed_sessi
 def test_the_admin_list_by_id_walks_the_primary_key(seed_session):
     db = seed_session
 
-    assert len(uq.list_users_by_id(db, 0, PAGE)) == PAGE
-    plan = _plan(db, lambda: uq.list_users_by_id(db, 100, PAGE))
+    first, cursor = uq.list_users_by_id(db, None, PAGE)
+    assert len(first) == PAGE and cursor is not None
+    plan = _plan(db, lambda: uq.list_users_by_id(db, cursor, PAGE))
     _reads_one_of(plan, indexes_led_by(db, "user", "id"))
     assert_no_sort(plan)
     assert scanned(plan) < 10 * PAGE + 100, render(plan)
@@ -173,8 +174,9 @@ def test_the_admin_list_by_name_walks_a_total_name_order(seed_session):
     makes it total, so two accounts with one name never swap between page requests."""
     db = seed_session
 
-    assert len(uq.list_users_by_name(db, 0, PAGE)) == PAGE
-    plan = _plan(db, lambda: uq.list_users_by_name(db, 100, PAGE))
+    first, cursor = uq.list_users_by_name(db, None, PAGE)
+    assert len(first) == PAGE and cursor is not None
+    plan = _plan(db, lambda: uq.list_users_by_name(db, cursor, PAGE))
     assert_index_used(plan, NAME_ORDER_INDEX)
     assert_no_sort(plan)
     assert scanned(plan) < 10 * PAGE + 100, render(plan)
@@ -187,22 +189,22 @@ def test_the_approval_queue_reads_its_status_index(seed_session, seed_handle):
         {"u": [h["small_member_a"], h["small_member_b"]]},
     )
 
-    queue = uq.list_users_by_approval_status(db, "pending", 0, PAGE)
+    queue, _ = uq.list_users_by_approval_status(db, "pending", None, PAGE)
     assert {u.id for u in queue} >= {h["small_member_a"], h["small_member_b"]}
-    plan = _plan(db, lambda: uq.list_users_by_approval_status(db, "pending", 0, PAGE))
+    plan = _plan(db, lambda: uq.list_users_by_approval_status(db, "pending", None, PAGE))
     _reads_one_of(plan, indexes_led_by(db, "user", "approval_status"))
     assert scanned(plan) < POINT * 10, render(plan)
 
 
 def test_the_admin_search_pages_in_primary_key_order(seed_session):
-    """With no ``ORDER BY`` an OFFSET page is whatever order the scan returned; ordered by id the
-    page walks the primary key and is the same on every request."""
+    """Ordered by id, a page after a cursor walks the primary key from the cursor and is the
+    same on every request."""
     db = seed_session
 
-    first, total = uq.search_users_paginated(
-        db, text_query=None, role="user", auth_type=None, is_active=True, offset=0, limit=PAGE
+    first, cursor = uq.search_users_paginated(
+        db, text_query=None, role="user", auth_type=None, is_active=True, cursor=None, limit=PAGE
     )
-    assert total >= pw.DIRECTORY_USERS
+    assert cursor is not None and len(first) == PAGE
     assert [u.id for u in first] == sorted(u.id for u in first)
     plan = _plan(
         db,
@@ -212,7 +214,7 @@ def test_the_admin_search_pages_in_primary_key_order(seed_session):
             role="user",
             auth_type=None,
             is_active=True,
-            offset=PAGE,
+            cursor=cursor,
             limit=PAGE,
         ),
     )

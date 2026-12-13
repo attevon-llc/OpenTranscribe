@@ -184,12 +184,12 @@ def list_takedown_notices(
     organization_uuid: UUID | None = None,
     file_uuid: UUID | None = None,
     limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
-    """List notices, newest received first, with each notice's derived status."""
-    rows, total = list_notices(
+    """List notices, newest received first (keyset cursor), with each notice's derived status."""
+    rows, next_cursor = list_notices(
         db,
         status=notice_status,
         notice_type=notice_type.value if notice_type else None,
@@ -198,7 +198,7 @@ def list_takedown_notices(
         organization_uuid=organization_uuid,
         file_uuid=file_uuid,
         limit=limit,
-        offset=offset,
+        cursor=cursor,
     )
     audit_metadata_access(
         db,
@@ -207,7 +207,7 @@ def list_takedown_notices(
         count=len(rows),
         organization_ids=(link.organization_id for n in rows for link in n.files),
     )
-    return TakedownNoticeList(notices=notices_out(db, rows), total=total)
+    return TakedownNoticeList(notices=notices_out(db, rows), limit=limit, next_cursor=next_cursor)
 
 
 @router.get("/takedown-notices/export")

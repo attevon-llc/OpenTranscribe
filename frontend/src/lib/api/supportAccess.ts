@@ -50,9 +50,11 @@ export interface SupportGrant {
   revoked_at: string | null;
 }
 
+/** One keyset page of grants, newest request first; `next_cursor` goes back as `cursor`. */
 export interface GrantPage {
   items: SupportGrant[];
-  total: number;
+  limit: number;
+  next_cursor: string | null;
   server_time: string;
 }
 
@@ -68,7 +70,8 @@ export interface SupportGrantUse {
 
 export interface UsePage {
   items: SupportGrantUse[];
-  total: number;
+  limit: number;
+  next_cursor: string | null;
   server_time: string;
 }
 
@@ -126,7 +129,8 @@ export type TenantPerspective = 'org' | 'workspace';
 export interface ListParams {
   status?: GrantStatus;
   limit: number;
-  offset: number;
+  /** The previous page's `next_cursor`; omitted for the first page. */
+  cursor?: string | null;
 }
 
 const enc = encodeURIComponent;
@@ -143,7 +147,9 @@ function usesPath(perspective: GrantPerspective, uuid: string): string {
 
 export class SupportAccessApi {
   static async listMyGrants(params: ListParams & { scope: 'mine' | 'all' }): Promise<GrantPage> {
-    const response = await axiosInstance.get('/support-access/grants', { params });
+    const response = await axiosInstance.get('/support-access/grants', {
+      params: { ...params, cursor: params.cursor ?? undefined },
+    });
     return response.data;
   }
 
@@ -171,9 +177,11 @@ export class SupportAccessApi {
   static async listUses(
     perspective: GrantPerspective,
     uuid: string,
-    params: { limit: number; offset: number }
+    params: { limit: number; cursor?: string | null }
   ): Promise<UsePage> {
-    const response = await axiosInstance.get(usesPath(perspective, uuid), { params });
+    const response = await axiosInstance.get(usesPath(perspective, uuid), {
+      params: { ...params, cursor: params.cursor ?? undefined },
+    });
     return response.data;
   }
 
@@ -188,7 +196,9 @@ export class SupportAccessApi {
     perspective: TenantPerspective,
     params: ListParams
   ): Promise<GrantPage> {
-    const response = await axiosInstance.get(TENANT_BASE[perspective], { params });
+    const response = await axiosInstance.get(TENANT_BASE[perspective], {
+      params: { ...params, cursor: params.cursor ?? undefined },
+    });
     return response.data;
   }
 

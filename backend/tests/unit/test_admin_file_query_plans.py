@@ -12,8 +12,8 @@ of those is the planner's right answer; what is asserted is the read into the bi
 (``media_file``, ``user``): (a) by its index, (b) never a sequential scan, (c) the tenant in the
 index condition, (d) no spill or JIT (``app_plan``), (e) bounded by the page.
 
-The administrators' page-number routes still page with OFFSET (DB-B5b converts them); they are
-planned as they are.
+The administrators' lists page by keyset cursor: each paged statement is planned for its first
+page and for a page after a cursor.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from app_plan import nodes
 from app_plan import render
 from app_plan import rows_read
 from app_plan import scanned
+from fixtures.cursor_pages import walk_pages
 from plan_worlds import LIBRARY_SEED
 from plan_worlds import index_names_read
 from plan_worlds import indexes_led_by
@@ -108,38 +109,37 @@ def _take_down(db, actor: int) -> tuple[int, int]:
 def test_the_platform_review_list_reads_only_taken_down_files(
     seed_session, seed_handle, include_legal_holds
 ):
-    """``GET /admin/quarantine``: a takedown or a legal hold is rare, so the list is a walk of
-    a partial index that holds only them, never a read of the library."""
+    """``GET /admin/files/quarantined``: a takedown or a legal hold is rare, so a page, the
+    first or the one after a cursor, is a walk of a partial index that holds only them."""
     db, h = seed_session, seed_handle
     quarantined, held = _take_down(db, h["big_a"])
     expected = quarantined + held if include_legal_holds else quarantined
 
-    rows, total = afq.list_quarantined_files(
-        db, include_legal_holds=include_legal_holds, offset=0, limit=PAGE
+    rows, cursor = afq.list_quarantined_files(
+        db, include_legal_holds=include_legal_holds, cursor=None, limit=PAGE
     )
-    assert total == expected and len(rows) == min(PAGE, expected)
+    assert len(rows) == PAGE and cursor is not None
     assert rows[0][0].quarantined_at is not None  # taken-down files lead, newest first
-    for offset in (0, PAGE // 2):
+    for after in (None, cursor):
         for plan in _plans(
             db,
-            lambda o=offset: afq.list_quarantined_files(
-                db, include_legal_holds=include_legal_holds, offset=o, limit=PAGE
+            lambda c=after: afq.list_quarantined_files(
+                db, include_legal_holds=include_legal_holds, cursor=c, limit=PAGE
             ),
         ):
             assert rows_read(plan, "media_file") <= expected + PAGE, render(plan)
 
 
 def test_the_review_list_pages_in_a_total_order(seed_session, seed_handle):
-    """Legal-hold-only rows have no quarantine time: without the id tie-break two OFFSET pages
-    could repeat or skip them."""
+    """Legal-hold-only rows have no quarantine time: without the id tie-break a cursor could
+    repeat or skip them."""
     db, h = seed_session, seed_handle
     quarantined, held = _take_down(db, h["big_a"])
-    seen: list[int] = []
-    for offset in range(0, quarantined + held, 10):
-        rows, _total = afq.list_quarantined_files(
-            db, include_legal_holds=True, offset=offset, limit=10
-        )
-        seen += [int(r[0].id) for r in rows]
+    pages, _cursors = walk_pages(
+        lambda c: afq.list_quarantined_files(db, include_legal_holds=True, cursor=c, limit=10),
+        max_pages=(quarantined + held) // 10 + 2,
+    )
+    seen = [int(r[0].id) for page in pages for r in page]
 
     assert len(seen) == len(set(seen)) == quarantined + held
 
@@ -161,15 +161,16 @@ def test_an_organizations_takedown_list_stays_inside_its_tenant(
         ).scalar_one()
     )
 
-    rows, total = otq.list_taken_down_files(
-        db, org, include_legal_holds=include_legal_holds, offset=0, limit=PAGE
+    rows, cursor = otq.list_taken_down_files(
+        db, org, include_legal_holds=include_legal_holds, cursor=None, limit=PAGE
     )
-    assert total == in_org > 0
+    assert in_org > 0 and len(rows) == min(PAGE, in_org)
+    assert (cursor is not None) == (in_org > PAGE)
     assert {r[0].organization_id for r in rows} == {org}
     for plan in _plans(
         db,
         lambda: otq.list_taken_down_files(
-            db, org, include_legal_holds=include_legal_holds, offset=0, limit=PAGE
+            db, org, include_legal_holds=include_legal_holds, cursor=cursor, limit=PAGE
         ),
     ):
         assert_scope_in_index_cond(plan, "media_file", "organization_id")
@@ -188,7 +189,7 @@ def test_an_organizations_file_picker_reads_only_its_tenant(seed_session, seed_h
     """``/org-admin/holds`` picker: the text match is filtered inside the tenant's files.
 
     A substring (``ILIKE '%x%'``) has no B-tree to use, and each organization here holds 40%
-    of the library, so the count is one pass over at most the table; a per-tenant bound needs
+    of the library, so a page is one pass over at most the table; a per-tenant bound needs
     a trigram index (the open decision in the lane report)."""
     db, h = seed_session, seed_handle
     org = h["org_b"]
@@ -199,14 +200,13 @@ def test_an_organizations_file_picker_reads_only_its_tenant(seed_session, seed_h
     )
     table_rows = int(db.execute(text("SELECT count(*) FROM media_file")).scalar_one())
 
-    matches, total = search_files_for_admin(db, search="lib-12", organization_id=org, limit=PAGE)
-    assert total > PAGE and len(matches) == PAGE
+    matches, cursor = search_files_for_admin(db, search="lib-12", organization_id=org, limit=PAGE)
+    assert cursor is not None and len(matches) == PAGE
     assert all("lib-12" in str(m.file.filename) for m in matches)
     where = [title_or_filename_matches("lib-12"), org_scope_pred(MediaFile.organization_id, org)]
-    assert afq.count_admin_file_matches(db, where) == total
     for call in (
-        lambda: afq.count_admin_file_matches(db, where),
-        lambda: afq.admin_file_match_rows(db, where, offset=0, limit=PAGE),
+        lambda: afq.admin_file_match_rows(db, where, cursor=None, limit=PAGE),
+        lambda: afq.admin_file_match_rows(db, where, cursor=cursor, limit=PAGE),
     ):
         plan = explain_last(db, call, analyze=True)
         looped = [
@@ -267,7 +267,7 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
 
     titles = tnq.file_titles(db, files)
     assert set(titles) == set(files)
-    notices, total = tnq.list_notices(
+    notices, notice_cursor = tnq.list_notices(
         db,
         status="open",
         notice_type=None,
@@ -276,13 +276,17 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
         organization_uuid=org_uuid,
         file_uuid=None,
         limit=PAGE,
-        offset=0,
+        cursor=None,
     )
-    assert total == len(notices) == 2
+    assert notice_cursor is None and len(notices) == 2
     rows, partial = tnq.export_rows(db, received_from=None, received_to=None, cap=PAGE)
     assert len(rows) >= 2 and partial is False
-    mine, mine_total = tnq.owner_takedowns(db, owner_uuid, limit=PAGE, offset=0)
-    assert mine_total == 2 and {t.file_title for t in mine} == set(titles.values())
+    mine, mine_cursor = tnq.owner_takedowns(db, owner_uuid, limit=PAGE, cursor=None)
+    assert (
+        mine_cursor is None
+        and len(mine) == 2
+        and {t.file_title for t in mine} == set(titles.values())
+    )
     refs = tnq.live_notice_refs(db, files)
     assert set(refs) == set(files)
 
@@ -299,10 +303,10 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
             organization_uuid=None,
             file_uuid=None,
             limit=PAGE,
-            offset=0,
+            cursor=None,
         ),
         lambda: tnq.export_rows(db, received_from=None, received_to=None, cap=PAGE),
-        lambda: tnq.owner_takedowns(db, owner_uuid, limit=PAGE, offset=0),
+        lambda: tnq.owner_takedowns(db, owner_uuid, limit=PAGE, cursor=None),
         lambda: tnq.live_notice_refs(db, files),
     ):
         for each in _plans(db, call):
@@ -315,15 +319,15 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
 def test_support_grants_serialise_with_two_key_reads(seed_session, seed_handle):
     db, h = seed_session, seed_handle
 
-    grants = saq.list_grants(db, where=[], status_filter="pending", limit=PAGE, offset=0)
-    assert grants.total == len(grants.items)
+    grants = saq.list_grants(db, where=[], status_filter="pending", limit=PAGE, cursor=None)
+    assert grants.next_cursor is None
     assert saq.find_grant(db, str(uuid_pkg.uuid4())) is None
     assert saq.find_grant(db, "not-a-uuid") is None
     assert saq.to_outs(db, []) == []
     orgs = saq.search_active_organizations(db, "plan-library", PAGE)
     assert {o.id for o in orgs} == {h["org_a"], h["org_b"]}
     for call in (
-        lambda: saq.list_grants(db, where=[], status_filter="active", limit=PAGE, offset=0),
+        lambda: saq.list_grants(db, where=[], status_filter="active", limit=PAGE, cursor=None),
         lambda: saq.find_grant(db, str(uuid_pkg.uuid4())),
         lambda: saq.search_active_organizations(db, "plan", PAGE),
     ):
@@ -338,9 +342,9 @@ def test_a_grants_use_log_is_read_by_its_grant(seed_session, seed_handle):
     grant = SupportAccessGrant(
         id=-1, uuid=uuid_pkg.uuid4(), target_kind="organization", organization_id=h["org_a"]
     )
-    page = saq.list_uses(db, grant, limit=PAGE, offset=0)
-    assert page.total == 0 and page.items == []
-    for each in _plans(db, lambda: saq.list_uses(db, grant, limit=PAGE, offset=0)):
+    page = saq.list_uses(db, grant, limit=PAGE, cursor=None)
+    assert page.next_cursor is None and page.items == []
+    for each in _plans(db, lambda: saq.list_uses(db, grant, limit=PAGE, cursor=None)):
         assert scanned(each) < POINT, render(each)
 
 
@@ -388,9 +392,9 @@ def test_collection_holds_are_read_by_collection_and_file_keys(seed_session, see
     found = chq.find_org_hold(db, org, hold_uuid)
     assert found is not None and found.id == hold_id
     assert chq.find_org_hold(db, h["org_b"], hold_uuid) is None
-    holds, total = chq.list_holds(db, org, limit=PAGE, offset=0)
-    assert total == 1 and holds[0].id == hold_id
-    assert chq.list_platform_holds(db, limit=PAGE, offset=0)[1] == 0
+    holds, cursor = chq.list_holds(db, org, limit=PAGE)
+    assert cursor is None and [h.id for h in holds] == [hold_id]
+    assert chq.list_platform_holds(db, limit=PAGE) == ([], None)
 
     plan = _plan(db, lambda: chq.held_by_collection_hold(db, cid, page))
     _reads_one_of(plan, indexes_led_by(db, "content_hold_file", "media_file_id"))
@@ -399,8 +403,8 @@ def test_collection_holds_are_read_by_collection_and_file_keys(seed_session, see
         lambda: chq.collection_has_active_hold(db, cid),
         lambda: chq.collection_hold_states(db, [cid]),
         lambda: chq.find_org_hold(db, org, hold_uuid),
-        lambda: chq.list_holds(db, org, limit=PAGE, offset=0),
-        lambda: chq.list_platform_holds(db, limit=PAGE, offset=0),
+        lambda: chq.list_holds(db, org, limit=PAGE),
+        lambda: chq.list_platform_holds(db, limit=PAGE),
     ):
         for each in _plans(db, call):
             assert scanned(each) < POINT * 2, render(each)

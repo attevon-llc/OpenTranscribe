@@ -20,6 +20,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.process_auth_settings import prime_process_auth_settings
 from app.core.request_scope import RequestScope
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.auth_config import AuthConfig
 from app.models.auth_config import AuthConfigAudit
 from app.schemas.auth_config_validation import CROSS_FIELD_KEYS
@@ -48,6 +50,13 @@ BOOL_FALSE_VALUES = frozenset({"false", "0", "no", "off", "f", "n"})
 
 #: Ceiling for a single audit-log page. ``?limit=10000000`` used to be honoured.
 MAX_AUDIT_LOG_LIMIT = 500
+
+#: Newest change first, ``id`` as the tie-break (one save writes several rows in one
+#: instant). ``created_at`` only has a default, so its NULLs sort first, PostgreSQL's default
+#: for DESC.
+AUDIT_KEYSET = Keyset(
+    [AuthConfigAudit.created_at, AuthConfigAudit.id], ["desc", "desc"], ["first", None]
+)
 
 #: Marker returned in place of a stored secret. It exists so the admin UI can show
 #: "a value is set" without receiving the value — but it must NEVER be written back
@@ -615,9 +624,9 @@ class AuthConfigService:
         category: str | None = None,
         config_key: str | None = None,
         limit: int = 100,
-        offset: int = 0,
-    ) -> list[AuthConfigAudit]:
-        """Get audit log entries for configuration changes.
+        cursor: str | None = None,
+    ) -> tuple[list[AuthConfigAudit], str | None]:
+        """Get a keyset page of audit log entries for configuration changes, newest first.
 
         Args:
             db: Database session
@@ -625,12 +634,13 @@ class AuthConfigService:
             config_key: Optional specific key filter
             limit: Maximum number of entries to return (clamped to
                 ``MAX_AUDIT_LOG_LIMIT``)
-            offset: Number of entries to skip
+            cursor: The previous page's cursor (``None``: the first page)
 
         Returns:
-            List of audit log entries
+            The page of audit log entries and the cursor after it (``None`` on the last page)
 
         Raises:
+            InvalidCursorError: *cursor* is not an audit-log cursor (the API answers 422).
             ValueError: *category* is not a known category. It used to fall through
                 ``CONFIG_CATEGORIES.get(category, [])`` to an EMPTY key list, which
                 skipped the filter entirely — so ``/audit/anything`` returned the
@@ -650,12 +660,11 @@ class AuthConfigService:
             query = query.filter(AuthConfigAudit.config_key.in_(category_keys))
 
         limit = max(1, min(limit, MAX_AUDIT_LOG_LIMIT))
-        offset = max(0, offset)
-
-        results: list[AuthConfigAudit] = (
-            query.order_by(AuthConfigAudit.created_at.desc()).offset(offset).limit(limit).all()
-        )
-        return results
+        values = AUDIT_KEYSET.parse(cursor)
+        if values is not None:
+            query = query.filter(AUDIT_KEYSET.predicate(values))
+        rows = query.order_by(*AUDIT_KEYSET.order_by()).limit(limit + 1).all()
+        return split_page(rows, limit, AUDIT_KEYSET)
 
     @staticmethod
     def migrate_from_env(db: Session, user_id: int) -> int:

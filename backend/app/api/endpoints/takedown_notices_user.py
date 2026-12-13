@@ -38,10 +38,10 @@ def list_my_takedowns(
     request: Request,
     response: Response,
     limit: int = Query(50, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
     """Takedowns of the caller's own files: why, when, the status, and where to dispute."""
-    takedowns, total = owner_takedowns(db, ctx.user.uuid, limit=limit, offset=offset)
-    return OwnerTakedownList(takedowns=takedowns, total=total)
+    takedowns, next_cursor = owner_takedowns(db, ctx.user.uuid, limit=limit, cursor=cursor)
+    return OwnerTakedownList(takedowns=takedowns, limit=limit, next_cursor=next_cursor)

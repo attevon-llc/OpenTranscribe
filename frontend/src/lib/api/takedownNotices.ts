@@ -43,9 +43,11 @@ export interface TakedownNotice {
   links: TakedownLink[];
 }
 
+/** One keyset page of notices, newest received first; `next_cursor` goes back as `cursor`. */
 export interface TakedownNoticeList {
   notices: TakedownNotice[];
-  total: number;
+  limit: number;
+  next_cursor: string | null;
 }
 
 export interface NewTakedownNotice {
@@ -80,7 +82,8 @@ export interface OwnerTakedown {
 
 export interface OwnerTakedownList {
   takedowns: OwnerTakedown[];
-  total: number;
+  limit: number;
+  next_cursor: string | null;
 }
 
 export type ExportFormat = 'csv' | 'json';
@@ -119,10 +122,10 @@ export class TakedownNoticesApi {
   static async list(params?: {
     status?: 'open' | 'resolved';
     limit?: number;
-    offset?: number;
+    cursor?: string | null;
   }): Promise<TakedownNoticeList> {
     const response = await axiosInstance.get('/admin/takedown-notices', {
-      params: { status: params?.status, limit: params?.limit, offset: params?.offset },
+      params: { status: params?.status, limit: params?.limit, cursor: params?.cursor ?? undefined },
     });
     return response.data;
   }
@@ -175,9 +178,12 @@ export class TakedownNoticesApi {
   }
 
   /** The signed-in user's own takedowns. */
-  static async listMine(params?: { limit?: number; offset?: number }): Promise<OwnerTakedownList> {
+  static async listMine(params?: {
+    limit?: number;
+    cursor?: string | null;
+  }): Promise<OwnerTakedownList> {
     const response = await axiosInstance.get('/takedown-notices/mine', {
-      params: { limit: params?.limit, offset: params?.offset },
+      params: { limit: params?.limit, cursor: params?.cursor ?? undefined },
     });
     return response.data;
   }
@@ -200,7 +206,7 @@ export class TakedownNoticesApi {
         stored !== null
           ? Promise.resolve(stored)
           : TakedownNoticesApi.listMine({ limit: 1 }).then((page) => {
-              const any = page.total > 0;
+              const any = page.takedowns.length > 0;
               if (userKey) writeStoredMine(userKey, now, any);
               return any;
             });

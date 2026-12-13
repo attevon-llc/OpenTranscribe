@@ -42,9 +42,11 @@ export interface OrgQuarantinedFile {
   quarantined_by_display?: string | null;
 }
 
+/** One keyset page of the organization's takedown queue (`null` cursor: the last page). */
 export interface OrgQuarantinedFilesList {
   files: OrgQuarantinedFile[];
-  total: number;
+  limit: number;
+  next_cursor: string | null;
 }
 
 export interface OrgTakedownActionResult {
@@ -178,13 +180,13 @@ export class OrgAdminApi {
   /** This organization's taken-down files, newest first. */
   static async listQuarantinedFiles(params?: {
     limit?: number;
-    offset?: number;
+    cursor?: string | null;
     include_legal_holds?: boolean;
   }): Promise<OrgQuarantinedFilesList> {
     const response = await axiosInstance.get('/org-admin/files/quarantined', {
       params: {
         limit: params?.limit,
-        offset: params?.offset,
+        cursor: params?.cursor ?? undefined,
         include_legal_holds: params?.include_legal_holds,
       },
     });
@@ -242,10 +244,12 @@ export class OrgAdminApi {
   static async listHolds(params?: {
     active_only?: boolean;
     limit?: number;
-    offset?: number;
-  }): Promise<{ holds: OrgHold[]; total: number }> {
-    const response = await axiosInstance.get('/org-admin/holds', { params });
-    return { holds: response.data.holds ?? [], total: response.data.total ?? 0 };
+    cursor?: string | null;
+  }): Promise<{ holds: OrgHold[]; next_cursor: string | null }> {
+    const response = await axiosInstance.get('/org-admin/holds', {
+      params: { ...params, cursor: params?.cursor ?? undefined },
+    });
+    return { holds: response.data.holds ?? [], next_cursor: response.data.next_cursor ?? null };
   }
 
   /** One hold with the files it covers (up to 500). 404 for a hold of another organization. */

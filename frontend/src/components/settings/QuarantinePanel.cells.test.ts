@@ -31,7 +31,9 @@ const css = readFileSync(resolve(__dirname, 'QuarantinePanel.svelte'), 'utf8').s
 
 describe('QuarantinePanel cells', () => {
   const rows = async () => {
-    vi.mocked(axiosInstance.get).mockResolvedValue({ data: { files: [row], total: 1 } } as never);
+    vi.mocked(axiosInstance.get).mockResolvedValue({
+      data: { files: [row], limit: 50, next_cursor: null },
+    } as never);
     const { container } = render(QuarantinePanel, { scope: 'organization' });
     await waitFor(() => expect(container.querySelector('tbody tr')).not.toBeNull());
     return container;

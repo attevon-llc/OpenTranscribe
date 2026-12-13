@@ -125,7 +125,7 @@ function tick(): void {
 async function load(uuid: string): Promise<{ grant: SupportGrant; skewMs: number }> {
   const [grant, page] = await Promise.all([
     SupportAccessApi.getGrant(uuid),
-    SupportAccessApi.listMyGrants({ scope: 'mine', limit: 1, offset: 0 }).catch(() => null),
+    SupportAccessApi.listMyGrants({ scope: 'mine', limit: 1 }).catch(() => null),
   ]);
   const serverMs = page ? Date.parse(page.server_time) : NaN;
   return { grant, skewMs: Number.isNaN(serverMs) ? 0 : serverMs - Date.now() };

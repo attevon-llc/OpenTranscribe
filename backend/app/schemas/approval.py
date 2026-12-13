@@ -35,6 +35,14 @@ class PendingAccount(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PendingAccountPage(BaseModel):
+    """One keyset page of the approval queue, oldest first; ``next_cursor`` continues it."""
+
+    items: list[PendingAccount]
+    limit: int
+    next_cursor: str | None = None
+
+
 class ApprovalDecisionRequest(BaseModel):
     """Optional free-text note recorded in the audit event for the decision."""
 

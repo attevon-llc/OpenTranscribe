@@ -186,7 +186,7 @@ export function initialSystemStats(t: Translate): SystemStats {
  */
 export async function countPendingApprovals(): Promise<number> {
   try {
-    return (await UserApprovalsApi.list()).length;
+    return (await UserApprovalsApi.list()).items.length;
   } catch {
     return 0;
   }
@@ -195,27 +195,47 @@ export async function countPendingApprovals(): Promise<number> {
 /**
  * Support-access requests awaiting this user's decision (issue #1122), across their personal
  * workspace and, for an organization admin, their organization. Zero outside multi-tenant mode.
+ * Counts the first page of 100 per perspective: a pending request lapses on its own, so the
+ * badge never needs a database total.
  */
 export async function countSupportRequests(
   tenancyMulti: boolean,
   orgTab: boolean
 ): Promise<number> {
   if (!tenancyMulti) return 0;
-  const pending = { status: 'pending' as const, limit: 1, offset: 0 };
+  const pending = { status: 'pending' as const, limit: 100 };
   try {
     const pages = await Promise.all([
       SupportAccessApi.listRequests('workspace', pending),
       ...(orgTab ? [SupportAccessApi.listRequests('org', pending)] : []),
     ]);
-    return pages.reduce((sum, page) => sum + page.total, 0);
+    return pages.reduce((sum, page) => sum + page.items.length, 0);
   } catch {
     return 0;
   }
 }
 
+/** Users per request, and the most requests one load makes (50,000 accounts). */
+const ADMIN_USERS_PAGE = 500;
+const ADMIN_USERS_MAX_PAGES = 100;
+
+/**
+ * Every account, by name. The user table filters and sorts client-side, so it needs them all;
+ * the server pages by keyset cursor, and this follows `next_cursor` to the end (a fixed 200
+ * used to cut a larger directory off silently).
+ */
 export async function fetchAdminUsers(): Promise<AdminUserRow[]> {
-  const response = await axiosInstance.get('/admin/users');
-  return response.data;
+  const users: AdminUserRow[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < ADMIN_USERS_MAX_PAGES; page += 1) {
+    const response = await axiosInstance.get('/admin/users', {
+      params: { limit: ADMIN_USERS_PAGE, cursor },
+    });
+    users.push(...response.data.items);
+    if (!response.data.next_cursor) break;
+    cursor = response.data.next_cursor;
+  }
+  return users;
 }
 
 export async function recoverUserFilesRequest(userId: string): Promise<void> {

@@ -15,6 +15,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
 
+from app.db.keyset import Keyset
+from app.db.keyset import after
+from app.db.keyset import split_page
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.organization import Organization
@@ -34,39 +37,43 @@ def takedown_review_pred(*, include_legal_holds: bool) -> ColumnElement[bool]:
     return MediaFile.is_quarantined.expression
 
 
-def list_quarantined_files(
-    db: Session, *, include_legal_holds: bool, offset: int, limit: int
-) -> tuple[list[Any], int]:
-    """``(rows, total)`` of quarantined (and optionally held) files with owner context.
+#: The review queue's order: newest takedown first, files held without one (``quarantined_at``
+#: NULL) after them, ``id`` as the tie-break. ``ix_media_file_takedown_review`` is built in
+#: exactly this order, so a page is a seek in it.
+TAKEDOWN_REVIEW_KEYSET = Keyset(
+    [MediaFile.quarantined_at, MediaFile.id], ["desc", "desc"], ["last", None]
+)
 
-    Each row is ``(MediaFile, owner, quarantined_by, Organization)``, newest takedown first and
-    then by id, so an OFFSET page is the same on every request (legal-hold-only rows have no
-    takedown time and tied before). A short page already tells the total; only a full or
-    empty-past-the-end page pays for a count query.
+
+def takedown_review_keys(row: Any) -> tuple[Any, ...]:
+    """The review order's key values of a ``(MediaFile, ...)`` result row."""
+    return TAKEDOWN_REVIEW_KEYSET.values_of(row[0])
+
+
+def list_quarantined_files(
+    db: Session, *, include_legal_holds: bool, cursor: str | None, limit: int
+) -> tuple[list[Any], str | None]:
+    """A keyset page of quarantined (and optionally held) files with owner context.
+
+    Each row is ``(MediaFile, owner, quarantined_by, Organization)`` in
+    :data:`TAKEDOWN_REVIEW_KEYSET` order, with the cursor after the page (``None`` on the last).
+    A takedown filed while an administrator pages never shifts the next page.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a review-queue cursor (the API answers 422).
     """
     owner_alias = aliased(User)
     quarantined_by_alias = aliased(User)
-    condition = takedown_review_pred(include_legal_holds=include_legal_holds)
-
-    rows = (
-        db.query(MediaFile, owner_alias, quarantined_by_alias, Organization)
-        .filter(condition)
+    stmt = (
+        select(MediaFile, owner_alias, quarantined_by_alias, Organization)
+        .where(takedown_review_pred(include_legal_holds=include_legal_holds))
         .outerjoin(owner_alias, owner_alias.id == MediaFile.user_id)
         .outerjoin(quarantined_by_alias, quarantined_by_alias.id == MediaFile.quarantined_by)
         .outerjoin(Organization, Organization.id == MediaFile.organization_id)
-        .order_by(MediaFile.quarantined_at.desc().nullslast(), MediaFile.id.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
     )
-    if len(rows) < limit and (rows or offset == 0):
-        total = offset + len(rows)
-    else:
-        total = (
-            db.query(MediaFile).filter(condition).with_entities(func.count(MediaFile.id)).scalar()
-            or 0
-        )
-    return rows, total
+    stmt = after(stmt, TAKEDOWN_REVIEW_KEYSET, TAKEDOWN_REVIEW_KEYSET.parse(cursor))
+    rows = db.execute(stmt.order_by(*TAKEDOWN_REVIEW_KEYSET.order_by()).limit(limit + 1)).all()
+    return split_page(rows, limit, TAKEDOWN_REVIEW_KEYSET, values=takedown_review_keys)
 
 
 #: The rows a retention preview lists; its count and size cover every eligible file.
@@ -134,23 +141,32 @@ def retention_eligible_sample(db: Session, eligible: ColumnElement[bool], limit:
     )
 
 
-def count_admin_file_matches(db: Session, where: list[ColumnElement[bool]]) -> int:
-    """How many files satisfy ``where`` (an administrator's picker: text match and tenant)."""
-    return int(db.execute(select(func.count(MediaFile.id)).where(*where)).scalar_one())
+#: The pickers' order: newest upload first, ``id`` as the tie-break. ``upload_time`` only has a
+#: server default, so its NULLs sort first, PostgreSQL's default for DESC.
+ADMIN_FILE_MATCH_KEYSET = Keyset(
+    [MediaFile.upload_time, MediaFile.id], ["desc", "desc"], ["first", None]
+)
 
 
 def admin_file_match_rows(
-    db: Session, where: list[ColumnElement[bool]], *, offset: int, limit: int
-) -> list[Any]:
-    """``(file, owner, organization)`` rows satisfying ``where``, newest upload first."""
-    return list(
-        db.execute(
-            select(MediaFile, User, Organization)
-            .outerjoin(User, User.id == MediaFile.user_id)
-            .outerjoin(Organization, Organization.id == MediaFile.organization_id)
-            .where(*where)
-            .order_by(MediaFile.upload_time.desc(), MediaFile.id.desc())
-            .offset(offset)
-            .limit(limit)
-        ).all()
+    db: Session, where: list[ColumnElement[bool]], *, cursor: str | None, limit: int
+) -> tuple[list[Any], str | None]:
+    """A keyset page of ``(file, owner, organization)`` rows satisfying ``where``, newest first.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a file-picker cursor (the API answers 422).
+    """
+    stmt = (
+        select(MediaFile, User, Organization)
+        .outerjoin(User, User.id == MediaFile.user_id)
+        .outerjoin(Organization, Organization.id == MediaFile.organization_id)
+        .where(*where)
+    )
+    stmt = after(stmt, ADMIN_FILE_MATCH_KEYSET, ADMIN_FILE_MATCH_KEYSET.parse(cursor))
+    rows = db.execute(stmt.order_by(*ADMIN_FILE_MATCH_KEYSET.order_by()).limit(limit + 1)).all()
+    return split_page(
+        rows,
+        limit,
+        ADMIN_FILE_MATCH_KEYSET,
+        values=lambda r: ADMIN_FILE_MATCH_KEYSET.values_of(r[0]),
     )

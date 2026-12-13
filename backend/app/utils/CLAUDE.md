@@ -76,9 +76,9 @@ so keep heavy imports lazy.
   skipped the check; and `require_verified_user` gated on `is_active` while both its name and its
   403 detail said "verification". Authorization is a FastAPI `Depends`
   (`api/endpoints/auth/dependencies.py` for privilege, `uuid_helpers` for resource access).
-- `pagination.py` — `paginate()` replaces the
-  count+offset+limit boilerplate (counts with `order_by(None)`). Plain SQLAlchemy, so services use it;
-  the FastAPI `PageParams` query-parameter dependency lives in `app/api/pagination.py`.
+- Paging is `app/db/keyset.py` (keyset cursors; see `app/db/CLAUDE.md`). The offset/limit
+  `paginate()` helper and the `PageParams` dependency are gone: `OFFSET` repeats or skips rows under
+  concurrent writes, and `scripts/guards/check_sql_layer.py` refuses it.
 - `encryption.py` — AES-256-GCM with legacy Fernet auto-detect. Every stored secret (ASR/LLM
   keys, S3/SMB creds, OIDC refresh/ID tokens) goes through it. New writes are `v4:` (per-secret key
   from `ENCRYPTION_KEY` via HKDF-SHA256, microseconds). `v3:` rows (PBKDF2-SHA256, 600k iterations,

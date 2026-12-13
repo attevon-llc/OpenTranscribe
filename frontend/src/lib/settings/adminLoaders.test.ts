@@ -23,7 +23,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('countPendingApprovals', () => {
   it('counts the queue, and counts 0 when the endpoint refuses (no phantom badge)', async () => {
-    h.approvals.mockResolvedValue([{}, {}, {}]);
+    h.approvals.mockResolvedValue({ items: [{}, {}, {}], limit: 200, next_cursor: null });
     expect(await countPendingApprovals()).toBe(3);
     h.approvals.mockRejectedValue(new Error('403'));
     expect(await countPendingApprovals()).toBe(0);
@@ -37,13 +37,12 @@ describe('countSupportRequests', () => {
   });
 
   it('adds the organization queue only for an org admin', async () => {
-    h.requests.mockResolvedValue({ total: 2 });
+    h.requests.mockResolvedValue({ items: [{}, {}], next_cursor: null });
     expect(await countSupportRequests(true, false)).toBe(2);
     expect(h.requests).toHaveBeenCalledTimes(1);
     expect(h.requests).toHaveBeenCalledWith('workspace', {
       status: 'pending',
-      limit: 1,
-      offset: 0,
+      limit: 100,
     });
     h.requests.mockClear();
     expect(await countSupportRequests(true, true)).toBe(4);
@@ -79,8 +78,23 @@ describe('fetchSystemStats', () => {
 });
 
 describe('simple loaders', () => {
+  it('follows next_cursor until the server says the list is complete', async () => {
+    h.get
+      .mockResolvedValueOnce({ data: { items: [{ id: 1 }], limit: 500, next_cursor: 'c-2' } })
+      .mockResolvedValueOnce({ data: { items: [{ id: 2 }], limit: 500, next_cursor: null } });
+
+    expect(await fetchAdminUsers()).toEqual([{ id: 1 }, { id: 2 }]);
+
+    expect(h.get).toHaveBeenNthCalledWith(1, '/admin/users', {
+      params: { limit: 500, cursor: undefined },
+    });
+    expect(h.get).toHaveBeenNthCalledWith(2, '/admin/users', {
+      params: { limit: 500, cursor: 'c-2' },
+    });
+  });
+
   it('fetches the admin users list and posts the recovery', async () => {
-    h.get.mockResolvedValue({ data: [{ id: 1 }] });
+    h.get.mockResolvedValue({ data: { items: [{ id: 1 }], limit: 500, next_cursor: null } });
     expect(await fetchAdminUsers()).toEqual([{ id: 1 }]);
     h.post.mockResolvedValue({});
     await recoverUserFilesRequest('u-1');

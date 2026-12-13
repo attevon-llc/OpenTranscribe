@@ -273,7 +273,7 @@ Use `get_current_active_user`, not `get_current_user`, on ordinary routes: only 
 Routes declare a Pydantic `response_model` and return it directly; there is no shared success envelope. Responses carry pre-formatted display fields (`formatted_duration`, `display_status`, ...) built by `services/formatting_service.py`.
 
 ### Paginated Lists
-List routes that paginate use `page` / `page_size` query parameters and return a paginated response model (for example `PaginatedMediaFileResponse` for `GET /files`).
+List routes page by keyset cursor: `cursor` + `limit` in, `next_cursor` out (`null` on the last page), opaque and made by `app/db/keyset.py`. A cursor the server did not make is a 422 `invalid_cursor`. No list route takes `page` or `offset` (`tests/unit/test_cursor_paging_contract.py`); the only exception is SCIM, whose `startIndex` is index-based by RFC 7644.
 
 ### Error Response
 ```json

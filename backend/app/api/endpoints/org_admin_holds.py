@@ -102,14 +102,14 @@ def _serialize(
 def list_org_holds(
     active_only: bool = Query(True, description="Only holds that are still in force"),
     limit: int = Query(100, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> Any:
     """This organization's holds, newest first."""
     org_id = org_id_of(ctx)
-    rows, total = list_holds(db, org_id, active_only=active_only, limit=limit, offset=offset)
-    return HoldList(holds=_serialize(db, org_id, rows), total=total)
+    rows, next_cursor = list_holds(db, org_id, active_only=active_only, limit=limit, cursor=cursor)
+    return HoldList(holds=_serialize(db, org_id, rows), limit=limit, next_cursor=next_cursor)
 
 
 @router.get("/files/search", response_model=AdminFileSearchResult)
@@ -119,15 +119,15 @@ def search_org_hold_files(
     response: Response,
     q: str = Query(..., min_length=1, max_length=200, description="Part of a title or file name"),
     limit: int = Query(20, ge=1, le=ADMIN_FILE_SEARCH_MAX),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> Any:
     """This organization's files whose title or file name contains ``q``, for the hold picker."""
-    matches, total = search_files_for_admin(
-        db, search=q.strip(), organization_id=org_id_of(ctx), limit=limit, offset=offset
+    matches, next_cursor = search_files_for_admin(
+        db, search=q.strip(), organization_id=org_id_of(ctx), limit=limit, cursor=cursor
     )
-    return admin_file_search_result(matches, total, with_organization=False)
+    return admin_file_search_result(matches, next_cursor, limit=limit, with_organization=False)
 
 
 @router.get("/{hold_uuid}", response_model=HoldOut)

@@ -54,7 +54,7 @@ class TestTheQueue:
         response = client.get(BASE, headers=admin_token_headers)
 
         assert response.status_code == 200, response.text
-        rows = response.json()
+        rows = response.json()["items"]
         assert str(pending_account.email) in {row["email"] for row in rows}
         # Nothing already decided may appear: the queue is the work list, and a
         # decided account showing up invites a second, conflicting decision.
@@ -65,7 +65,7 @@ class TestTheQueue:
     ):
         """ "Someone signed up" and "an IdP minted this" are different decisions."""
         response = client.get(BASE, headers=admin_token_headers)
-        row = next(r for r in response.json() if r["email"] == str(pending_account.email))
+        row = next(r for r in response.json()["items"] if r["email"] == str(pending_account.email))
 
         assert row["auth_type"] == "oidc"
         assert row["role"] == "user"
@@ -76,7 +76,7 @@ class TestTheQueue:
         self, client, admin_token_headers, normal_user
     ):
         response = client.get(BASE, headers=admin_token_headers)
-        assert str(normal_user.email) not in {row["email"] for row in response.json()}
+        assert str(normal_user.email) not in {row["email"] for row in response.json()["items"]}
 
 
 class TestDecisions:

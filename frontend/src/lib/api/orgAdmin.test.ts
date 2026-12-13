@@ -16,12 +16,12 @@ describe('OrgAdminApi (issue #1253)', () => {
   });
 
   it('lists from the organization path with the paging params', async () => {
-    get.mockResolvedValue({ data: { files: [], total: 0 } } as never);
+    get.mockResolvedValue({ data: { files: [], limit: 10, next_cursor: null } } as never);
 
-    await OrgAdminApi.listQuarantinedFiles({ limit: 10, offset: 20, include_legal_holds: true });
+    await OrgAdminApi.listQuarantinedFiles({ limit: 10, cursor: 'c-2', include_legal_holds: true });
 
     expect(get).toHaveBeenCalledWith('/org-admin/files/quarantined', {
-      params: { limit: 10, offset: 20, include_legal_holds: true },
+      params: { limit: 10, cursor: 'c-2', include_legal_holds: true },
     });
   });
 
@@ -75,14 +75,14 @@ describe('OrgAdminApi (issue #1253)', () => {
   });
 
   it('lists holds with the active-only filter and unwraps the page', async () => {
-    get.mockResolvedValue({ data: { holds: [{ uuid: 'h-1' }], total: 3 } } as never);
+    get.mockResolvedValue({ data: { holds: [{ uuid: 'h-1' }], next_cursor: 'c-2' } } as never);
 
-    const result = await OrgAdminApi.listHolds({ active_only: false, limit: 200 });
+    const result = await OrgAdminApi.listHolds({ active_only: false, limit: 50, cursor: 'c-1' });
 
     expect(get).toHaveBeenCalledWith('/org-admin/holds', {
-      params: { active_only: false, limit: 200 },
+      params: { active_only: false, limit: 50, cursor: 'c-1' },
     });
-    expect(result).toEqual({ holds: [{ uuid: 'h-1' }], total: 3 });
+    expect(result).toEqual({ holds: [{ uuid: 'h-1' }], next_cursor: 'c-2' });
   });
 
   it('places a hold with the body as given and releases with only a reason', async () => {

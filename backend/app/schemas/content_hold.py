@@ -103,8 +103,11 @@ class HoldOut(BaseModel):
 
 
 class HoldList(BaseModel):
+    """One keyset page of holds, newest first; ``next_cursor`` goes back as ``cursor``."""
+
     holds: list[HoldOut]
-    total: int
+    limit: int
+    next_cursor: str | None = None
 
 
 FileAvailability = Literal["available", "trashed", "quarantined"]
@@ -128,5 +131,12 @@ class AdminFileHit(BaseModel):
 
 
 class AdminFileSearchResult(BaseModel):
+    """One keyset page of a picker's matches, newest upload first.
+
+    ``next_cursor`` goes back as ``cursor`` for the next page (``None``: the last). The
+    pickers show a short list to choose from and ask for a narrower search, not a next page.
+    """
+
     files: list[AdminFileHit]
-    total: int
+    limit: int
+    next_cursor: str | None = None

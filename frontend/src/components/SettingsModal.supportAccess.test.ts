@@ -70,7 +70,12 @@ beforeEach(() => {
   resetAppStores();
   settingsModalStore.reset();
   mockAxios.get.mockResolvedValue({ data: {} });
-  supportApi.listRequests.mockResolvedValue({ items: [], total: 0, server_time: 'x' });
+  supportApi.listRequests.mockResolvedValue({
+    items: [],
+    limit: 100,
+    next_cursor: null,
+    server_time: 'x',
+  });
   mockUserSettingsApi.getRecordingSettings.mockResolvedValue(RECORDING_SETTINGS);
 });
 
@@ -146,7 +151,12 @@ describe('support-access requests nav row (everyone decides for their own worksp
   });
 
   it('badges the row with the pending count and counts only the personal workspace without the org role', async () => {
-    supportApi.listRequests.mockResolvedValue({ items: [], total: 3, server_time: 'x' });
+    supportApi.listRequests.mockResolvedValue({
+      items: [{}, {}, {}],
+      limit: 100,
+      next_cursor: null,
+      server_time: 'x',
+    });
     setUser('user');
     setMode('multi');
     const container = await open();
@@ -158,8 +168,7 @@ describe('support-access requests nav row (everyone decides for their own worksp
     });
     expect(supportApi.listRequests).toHaveBeenCalledWith('workspace', {
       status: 'pending',
-      limit: 1,
-      offset: 0,
+      limit: 100,
     });
     expect(supportApi.listRequests).not.toHaveBeenCalledWith('org', expect.anything());
   });

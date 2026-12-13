@@ -57,7 +57,7 @@ const hold = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.listHolds.mockResolvedValue({ holds: [hold()], total: 1 });
+  api.listHolds.mockResolvedValue({ holds: [hold()], next_cursor: null });
   collectionsApi.list.mockResolvedValue([{ uuid: COLLECTION, name: 'Matter 14' }]);
 });
 
@@ -83,7 +83,7 @@ describe('LegalHoldsPanel (organization scope, the default)', () => {
     expect(screen.getByText('CASE-42')).toBeInTheDocument();
     expect(screen.getByText('by Ada Admin')).toBeInTheDocument();
     expect(screen.getByText('In force')).toBeInTheDocument();
-    expect(api.listHolds).toHaveBeenCalledWith({ active_only: true, limit: 200 });
+    expect(api.listHolds).toHaveBeenCalledWith({ active_only: true, limit: 50, cursor: null });
   });
 
   it('shows the files a hold covers on request, by title, and hides them again', async () => {
@@ -106,17 +106,38 @@ describe('LegalHoldsPanel (organization scope, the default)', () => {
     expect(screen.queryByText('Retail review')).toBeNull();
   });
 
+  it('pages by cursor: Next asks for the page the server pointed to, Previous returns', async () => {
+    api.listHolds.mockImplementation(async (params: { cursor?: string | null }) =>
+      params.cursor
+        ? { holds: [hold({ uuid: 'h-2', reason: 'Second page hold' })], next_cursor: null }
+        : { holds: [hold()], next_cursor: 'cur-2' }
+    );
+    render(LegalHoldsPanel);
+    await screen.findByText('Privileged litigation hold');
+
+    await fireEvent.click(screen.getByTestId('cursor-pager-next'));
+
+    expect(await screen.findByText('Second page hold')).toBeInTheDocument();
+    expect(api.listHolds).toHaveBeenLastCalledWith({
+      active_only: true,
+      limit: 50,
+      cursor: 'cur-2',
+    });
+    await fireEvent.click(screen.getByTestId('cursor-pager-previous'));
+    expect(await screen.findByText('Privileged litigation hold')).toBeInTheDocument();
+  });
+
   it('says so when nothing is held', async () => {
-    api.listHolds.mockResolvedValue({ holds: [], total: 0 });
+    api.listHolds.mockResolvedValue({ holds: [], next_cursor: null });
     render(LegalHoldsPanel);
     expect(await screen.findByText('No legal holds in force.')).toBeInTheDocument();
   });
 
   it('asks for released holds too and offers no Release button on them', async () => {
-    api.listHolds.mockResolvedValueOnce({ holds: [hold()], total: 1 });
+    api.listHolds.mockResolvedValueOnce({ holds: [hold()], next_cursor: null });
     api.listHolds.mockResolvedValueOnce({
       holds: [hold(), hold({ uuid: 'h-2', active: false, released_at: '2026-10-26T12:00:00Z' })],
-      total: 2,
+      next_cursor: null,
     });
     render(LegalHoldsPanel);
     await screen.findByText('In force');
@@ -124,7 +145,11 @@ describe('LegalHoldsPanel (organization scope, the default)', () => {
     await fireEvent.click(screen.getByLabelText('Show released holds'));
 
     await waitFor(() =>
-      expect(api.listHolds).toHaveBeenLastCalledWith({ active_only: false, limit: 200 })
+      expect(api.listHolds).toHaveBeenLastCalledWith({
+        active_only: false,
+        limit: 50,
+        cursor: null,
+      })
     );
     expect(await screen.findByText('Released')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Release' })).toHaveLength(1);
@@ -227,7 +252,7 @@ describe('LegalHoldsPanel (platform scope)', () => {
   beforeEach(() => {
     adminApi.listHolds.mockResolvedValue({
       holds: [hold({ authority: 'platform', organization_uuid: null })],
-      total: 1,
+      next_cursor: null,
     });
   });
 
@@ -236,7 +261,7 @@ describe('LegalHoldsPanel (platform scope)', () => {
     adminApi.releaseHold.mockResolvedValue(hold({ active: false }));
     render(LegalHoldsPanel, { scope: 'platform' });
     await screen.findByText('Collection: Matter 14');
-    expect(adminApi.listHolds).toHaveBeenCalledWith({ active_only: true, limit: 200 });
+    expect(adminApi.listHolds).toHaveBeenCalledWith({ active_only: true, limit: 50, cursor: null });
 
     await fireEvent.click(screen.getByRole('button', { name: 'Place a hold' }));
     await screen.findByText('Place a legal hold');

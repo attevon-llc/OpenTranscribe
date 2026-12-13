@@ -195,6 +195,14 @@ class User(UserInDB):
     pass
 
 
+class UserPage(BaseModel):
+    """One keyset page of accounts; ``next_cursor`` goes back as ``cursor`` (``None``: the last)."""
+
+    items: list[User]
+    limit: int
+    next_cursor: str | None = None
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str

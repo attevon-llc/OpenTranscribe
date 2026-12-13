@@ -408,10 +408,14 @@ class QuarantinedFile(BaseModel):
 
 
 class QuarantinedFilesList(BaseModel):
-    """Paginated list of quarantined files for admin review."""
+    """One keyset page of the takedown review queue, newest takedown first.
+
+    Pass ``next_cursor`` back as ``cursor`` for the next page (``None``: the last).
+    """
 
     files: list[QuarantinedFile]
-    total: int
+    limit: int
+    next_cursor: str | None = None
 
 
 class MediaRevocationObject(BaseModel):

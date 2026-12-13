@@ -20,7 +20,9 @@ export const settingsAxiosMock = (instance: object) => ({
 
 /** `$lib/api/userApprovals` with an empty queue. */
 export const userApprovalsMock = () => ({
-  UserApprovalsApi: { list: vi.fn().mockResolvedValue([]) },
+  UserApprovalsApi: {
+    list: vi.fn().mockResolvedValue({ items: [], limit: 200, next_cursor: null }),
+  },
   isAlreadyDecided: () => false,
 });
 

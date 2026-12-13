@@ -380,7 +380,7 @@ def test_break_glass_needs_ticket_and_typed_confirmation(
     listing = requests.get(
         f"{backend_url}/api/support-access/grants",
         headers=admin,
-        params={"scope": "mine", "limit": "50", "offset": "0", "status": "active"},
+        params={"scope": "mine", "limit": "50", "status": "active"},
         timeout=30,
     )
     for grant in listing.json().get("items", []):

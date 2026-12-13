@@ -56,7 +56,6 @@ class _FakeQuery:
         self.filtered = False
         self.filter_args: list[Any] = []
         self.limit_used: int | None = None
-        self.offset_used: int | None = None
 
     def filter(self, *args, **kwargs) -> _FakeQuery:
         self.filtered = True
@@ -67,10 +66,6 @@ class _FakeQuery:
         return self._first_result
 
     def order_by(self, *args) -> _FakeQuery:
-        return self
-
-    def offset(self, value: int) -> _FakeQuery:
-        self.offset_used = value
         return self
 
     def limit(self, value: int) -> _FakeQuery:
@@ -347,7 +342,7 @@ class TestAuditLogScoping:
             endpoint.get_audit_log(
                 category="anything",
                 limit=100,
-                offset=0,
+                cursor=None,
                 db=_FakeSession(),
                 current_user=_FakeUser(),
             )
@@ -392,15 +387,16 @@ class TestAuditLogScoping:
             }
 
         assert _constraints("limit") == {"ge": 1, "le": MAX_AUDIT_LOG_LIMIT}
-        assert _constraints("offset")["ge"] == 0
+        assert "offset" not in inspect.signature(endpoint.get_audit_log).parameters
+        assert "cursor" in inspect.signature(endpoint.get_audit_log).parameters
 
     def test_service_clamps_an_absurd_limit(self):
         db = _FakeSession()
 
-        AuthConfigService.get_audit_log(db=db, category="mfa", limit=10_000_000, offset=-5)
+        AuthConfigService.get_audit_log(db=db, category="mfa", limit=10_000_000)
 
-        assert db.query_obj.limit_used == MAX_AUDIT_LOG_LIMIT
-        assert db.query_obj.offset_used == 0
+        # One row past the clamped page tells the service whether another page exists.
+        assert db.query_obj.limit_used == MAX_AUDIT_LOG_LIMIT + 1
 
 
 # --------------------------------------------------------------------------- #

@@ -151,21 +151,21 @@ def _display(user: User | None, is_member: bool) -> str:
 )
 def list_org_quarantined_files(
     limit: int = Query(100, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     include_legal_holds: bool = Query(
         False, description="Also include released files that remain under legal hold."
     ),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> OrgQuarantinedFilesList:
-    """List this organization's taken-down files, newest first.
+    """List this organization's taken-down files, newest first, by keyset cursor.
 
     A file the operator holds is listed (so an administrator can answer "why did this
     file vanish") with ``can_release`` false and without its reason or actor.
     """
     org_id = _org_id(ctx)
-    rows, total = list_taken_down_files(
-        db, org_id, include_legal_holds=include_legal_holds, offset=offset, limit=limit
+    rows, next_cursor = list_taken_down_files(
+        db, org_id, include_legal_holds=include_legal_holds, cursor=cursor, limit=limit
     )
 
     files = []
@@ -192,7 +192,7 @@ def list_org_quarantined_files(
                 else None
             )
         files.append(OrgQuarantinedFile(**fields))
-    return OrgQuarantinedFilesList(files=files, total=total)
+    return OrgQuarantinedFilesList(files=files, limit=limit, next_cursor=next_cursor)
 
 
 # One budget shared by both POSTs, keyed by scope rather than by URL: the limiter's default

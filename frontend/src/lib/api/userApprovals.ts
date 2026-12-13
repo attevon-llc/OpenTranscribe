@@ -25,6 +25,13 @@ export interface PendingAccount {
   created_at: string;
 }
 
+/** One keyset page of the queue, oldest first; `next_cursor` goes back as `cursor`. */
+export interface PendingAccountPage {
+  items: PendingAccount[];
+  limit: number;
+  next_cursor: string | null;
+}
+
 /** The account's state after a decision. */
 export interface ApprovalDecisionResponse {
   uuid: string;
@@ -48,10 +55,17 @@ export function isAlreadyDecided(error: unknown): boolean {
 }
 
 export class UserApprovalsApi {
-  /** The pending queue, oldest first — the person waiting longest is next. */
-  static async list(limit: number = 200, offset: number = 0): Promise<PendingAccount[]> {
+  /**
+   * One page of the pending queue, oldest first — the person waiting longest is next. A queue
+   * drains as it is worked, so the panel reloads the first page after every decision instead of
+   * paging.
+   */
+  static async list(
+    limit: number = 200,
+    cursor: string | null = null
+  ): Promise<PendingAccountPage> {
     const response = await axiosInstance.get('/admin/user-approvals', {
-      params: { limit, offset },
+      params: { limit, cursor: cursor ?? undefined },
     });
     return response.data;
   }

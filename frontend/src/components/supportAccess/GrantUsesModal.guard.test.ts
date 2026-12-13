@@ -17,7 +17,7 @@ const grantTwo = { uuid: 'grant-2' } as SupportGrant;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listUses.mockResolvedValue({ items: [], total: 0, server_time: 'x' });
+  listUses.mockResolvedValue({ items: [], limit: 25, next_cursor: null, server_time: 'x' });
 });
 
 describe('GrantUsesModal load guard', () => {

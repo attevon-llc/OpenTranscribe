@@ -44,10 +44,11 @@ class ErasureLedgerItem(BaseModel):
 
 
 class ErasureLedgerPage(BaseModel):
+    """One keyset page of the ledger, newest request first; ``next_cursor`` continues it."""
+
     items: list[ErasureLedgerItem]
-    total: int
-    page: int
-    per_page: int
+    limit: int
+    next_cursor: str | None = None
 
 
 class IgnoredIndices(BaseModel):

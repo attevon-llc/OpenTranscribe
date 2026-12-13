@@ -277,6 +277,7 @@ def _summary_search_payload(
     q: str,
     page: int,
     page_size: int,
+    db: Session,
     *,
     speakers: list[str] | None = None,
     tags: list[str] | None = None,
@@ -297,7 +298,9 @@ def _summary_search_payload(
 
     ``redaction_cfg`` is the caller's policy, resolved by the handler BEFORE it releases
     the request transaction; this function makes only the OpenSearch round trip and the
-    per-leaf masking, so it takes no session (concurrency audit F4).
+    per-leaf masking. ``db`` is the request's session, lent to the filter builder for its
+    Postgres reads (a collection's members, the readable collections); it is never opened
+    here, so the leg sees what the request sees (concurrency audit F4).
 
     Since #963 this queries the OpenSearch summary plane
     (``services/search/summary_search.search_summaries`` ->
@@ -388,6 +391,7 @@ def _summary_search_payload(
             page=page,
             page_size=page_size,
             redaction_cfg=redaction_cfg,
+            db=db,
             include_quarantined=unavailable_list_exempt(ctx.bypass),
             speakers=speakers,
             tags=tags,

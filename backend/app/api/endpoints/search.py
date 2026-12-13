@@ -196,7 +196,7 @@ def search_transcripts(
         # OpenSearch as raw strings.
         try:
             summary_payload = _summary_search_payload(
-                redaction_cfg, ctx, search_text, page, page_size, **filter_kwargs
+                redaction_cfg, ctx, search_text, page, page_size, db, **filter_kwargs
             )
         except (HTTPException, DomainError) as e:
             # Issue #760, §6: a masking outage must not blank the whole page

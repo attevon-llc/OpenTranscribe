@@ -80,6 +80,31 @@ def test_every_file_sits_in_one_collection_of_its_own_tenant(seed_session):
     assert misplaced == 0
 
 
+def test_no_collection_and_no_group_is_empty(seed_session, seed_handle):
+    """Membership is dealt round-robin inside each tenant: an empty collection or group would
+    make a plan test's "its members" read nothing and prove nothing."""
+    db, h = seed_session, seed_handle
+    empty_collections = _count(
+        db,
+        "SELECT count(*) FROM collection c WHERE c.name LIKE 'lib-%' "
+        "AND NOT EXISTS (SELECT 1 FROM collection_member m WHERE m.collection_id = c.id)",
+    )
+    empty_groups = _count(
+        db,
+        "SELECT count(*) FROM user_group g WHERE g.name LIKE 'lib-group-%' "
+        "AND NOT EXISTS (SELECT 1 FROM user_group_member m WHERE m.group_id = g.id)",
+    )
+    in_group_a = _count(
+        db,
+        "SELECT count(*) FROM user_group_member WHERE group_id = :g AND user_id = :u",
+        g=h["group_a"],
+        u=h["small_member_a"],
+    )
+
+    assert _count(db, "SELECT count(*) FROM collection WHERE name LIKE 'lib-%'") > 0
+    assert (empty_collections, empty_groups, in_group_a) == (0, 0, 1)
+
+
 def test_the_handle_names_a_shared_file_and_a_restricted_collection(seed_session, seed_handle):
     db, h = seed_session, seed_handle
     shared = _count(
@@ -130,15 +155,23 @@ def test_every_file_has_its_transcription_task_in_the_state_its_status_implies(s
         "SELECT count(*) FROM task t JOIN media_file m ON m.id = t.media_file_id "
         "WHERE t.task_type = 'summarization' AND m.storage_path LIKE 'plan-lib/%'",
     )
-    even_completed = _count(
+    every_second_completed = _count(
         db,
-        "SELECT count(*) FROM media_file WHERE storage_path LIKE 'plan-lib/%' "
-        "AND status = 'completed' AND id % 2 = 0",
+        "SELECT count(*) FROM (SELECT status, "
+        "row_number() OVER (PARTITION BY user_id ORDER BY id) AS rn FROM media_file "
+        "WHERE storage_path LIKE 'plan-lib/%') f WHERE status = 'completed' AND rn % 2 = 0",
+    )
+    owners_without_one = _count(
+        db,
+        "SELECT count(DISTINCT m.user_id) FROM media_file m WHERE m.storage_path LIKE 'plan-lib/%' "
+        "AND m.user_id NOT IN (SELECT x.user_id FROM task t JOIN media_file x "
+        "ON x.id = t.media_file_id WHERE t.task_type = 'summarization')",
     )
 
     assert set(by_state) == {"completed/completed", "processing/in_progress", "error/failed"}
     assert sum(by_state.values()) == files
-    assert summaries == even_completed > 0
+    assert summaries == every_second_completed > 0
+    assert owners_without_one == 0, "every owner has summarized files"
 
 
 def test_indexes_led_by_names_the_scope_indexes_and_refuses_a_column_with_none(seed_session):

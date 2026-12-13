@@ -43,9 +43,10 @@ Use it from a plan module::
 - **Collections.** Per owner and tenant: ``BIG_ORG_COLLECTIONS`` organization collections for
   a heavy owner (every tenth ``restricted``), ``BIG_PERSONAL_COLLECTIONS`` personal ones, two
   for a light owner in each tenant they upload into. Every file sits in one collection of its
-  owner in its own tenant.
+  owner in its own tenant, dealt round-robin in upload order, so no collection is empty.
 - **Groups and shares.** ``GROUPS_PER_ORG`` groups per organization holding that
-  organization's light members and some directory users. Each heavy owner shares 20 of their
+  organization's light members and some directory users, dealt round-robin so every group
+  has members (``group_a`` holds ``small_member_a``). Each heavy owner shares 20 of their
   organization collections with light members and 10 with groups; light personal owners share
   a personal collection with each other.
 - **Tags.** ``ORG_TAGS`` per organization, ``PERSONAL_TAGS`` per owner with personal files; two
@@ -56,8 +57,8 @@ Use it from a plan module::
   in a hundred has lost its file (``media_file_id`` NULL, as a destroy leaves it).
 - **Tasks.** One ``transcription`` row per file, in the state its file's status implies
   (``completed``, ``in_progress`` or ``failed``), created a minute after the upload, and a
-  ``summarization`` row for every second completed file: ``task`` grows with the library, as the
-  pipeline leaves it.
+  ``summarization`` row for every second completed file of each owner, in upload order:
+  ``task`` grows with the library, as the pipeline leaves it.
 - **Sessions and MFA.** ``refresh_token`` rows the way rotation leaves them: thousands per heavy
   owner, a few live, half revoked but not yet expired, half expired and not yet swept;
   ``user_mfa`` for every third account.
@@ -366,9 +367,14 @@ def _collections(
         orgs=[r[1] for r in rows],
         counts=[r[2] for r in rows],
     )
+    # Rank each file inside its owner's tenant, not among all the owner's files: the owner
+    # rank skips every tenth value in a tenant (every tenth upload is personal), which left
+    # one collection in ten of each tenant empty.
     _exec(
         conn,
-        f"WITH f AS ({_RANKED_FILES}), "
+        "WITH f AS (SELECT id, user_id, organization_id, "
+        "row_number() OVER (PARTITION BY user_id, organization_id ORDER BY id) AS rn "
+        f"FROM media_file WHERE storage_path LIKE '{_FILES}'), "
         "c AS (SELECT id, user_id, coalesce(organization_id, 0) AS org, "
         "row_number() OVER (PARTITION BY user_id, organization_id ORDER BY id) - 1 AS k, "
         "count(*) OVER (PARTITION BY user_id, organization_id) AS cnt "
@@ -407,11 +413,14 @@ def _groups_and_shares(
         "WITH g AS (SELECT id, organization_id, "
         "row_number() OVER (PARTITION BY organization_id ORDER BY id) - 1 AS k "
         "FROM user_group WHERE name LIKE 'lib-group-%'), "
-        "m AS (SELECT * FROM unnest(CAST(:orgs AS integer[]), CAST(:users AS integer[])) "
+        # The ordinal counts inside each organization: one counted over both alternates
+        # between them, so every member of one landed in the odd-numbered groups only.
+        "m AS (SELECT org, uid, row_number() OVER (PARTITION BY org ORDER BY n) - 1 AS r "
+        "FROM unnest(CAST(:orgs AS integer[]), CAST(:users AS integer[])) "
         "WITH ORDINALITY AS m(org, uid, n)) "
         "INSERT INTO user_group_member (uuid, group_id, user_id, role, source) "
         "SELECT gen_random_uuid(), g.id, m.uid, 'member', 'manual' FROM m "
-        "JOIN g ON g.organization_id = m.org AND g.k = m.n % :n",
+        "JOIN g ON g.organization_id = m.org AND g.k = m.r % :n",
         orgs=[m[0] for m in members],
         users=[m[1] for m in members],
         n=GROUPS_PER_ORG,
@@ -539,8 +548,11 @@ def _chat(conn: Connection, owners: list[tuple[int, int | None, int]], big: set[
 
 
 def _tasks(conn: Connection) -> None:
+    # "Every second" counts in the owner's upload order: uploads interleave the owners, so
+    # all of one owner's file ids share a parity and ``id % 2`` gave half the owners none.
     _exec(
         conn,
+        f"WITH f AS ({_RANKED_FILES}) "
         "INSERT INTO task (id, user_id, media_file_id, task_type, status, progress, created_at, "
         "updated_at, completed_at, error_message) "
         "SELECT 'plan-lib-' || k.kind || '-' || m.id, m.user_id, m.id, k.kind, "
@@ -548,10 +560,10 @@ def _tasks(conn: Connection) -> None:
         "ELSE 'failed' END, CASE WHEN m.status = 'processing' THEN 0.5 ELSE 1.0 END, "
         "m.upload_time + k.after, m.upload_time + k.after, m.completed_at, "
         "CASE WHEN m.status = 'error' THEN 'plan-world failure' END "
-        "FROM media_file m CROSS JOIN (VALUES ('transcription', interval '1 minute'), "
+        "FROM media_file m JOIN f ON f.id = m.id "
+        "CROSS JOIN (VALUES ('transcription', interval '1 minute'), "
         "('summarization', interval '4 minutes')) AS k(kind, after) "
-        f"WHERE m.storage_path LIKE '{_FILES}' "
-        "AND (k.kind = 'transcription' OR (m.status = 'completed' AND m.id % 2 = 0)) "
+        "WHERE k.kind = 'transcription' OR (m.status = 'completed' AND f.rn % 2 = 0) "
         "ORDER BY m.id, k.kind DESC",
     )
 

@@ -20,6 +20,7 @@ Run as a script by the seeding: ``python lldap_accounts.py <lldap base url>``.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import urllib.request
 from collections.abc import Callable
@@ -28,6 +29,8 @@ from typing import Any
 from ldap_fixture_users import FIXTURE_USERS
 from ldap_fixture_users import LLDAP_ADMIN_PASSWORD
 from ldap_fixture_users import LLDAP_ADMIN_USER
+from ldap_fixture_users import LLDAP_BASE_DN
+from ldap_fixture_users import LLDAP_BIND_DN
 
 #: ``urllib.request.urlopen``'s shape: a request in, a response with ``read()`` out.
 Opener = Callable[..., Any]
@@ -110,6 +113,37 @@ def ensure_fixture_accounts(base_url: str, opener: Opener = urllib.request.urlop
                 graphql(base_url, token, _ADD_TO_GROUP, variables, opener)
                 done.append(f"{user.uid} in {name}")
     return done
+
+
+def seed_fixture_accounts(
+    base_url: str, ldap_port: int, opener: Opener = urllib.request.urlopen
+) -> None:
+    """Create the missing accounts, then set every fixture password (``ldappasswd``, plain LDAP).
+
+    For a test that needs the accounts to exist and bind: ``scripts/lib/dev-test-overlays.sh``
+    does the same before pytest starts, but a run that starts the stack with
+    ``./opentr.sh start dev --with-ldap-test`` and calls pytest directly never passes through it.
+    Idempotent. ``ldappasswd`` (``ldap-utils``) reaches the overlay's host-only plaintext port,
+    which is for seeding and nothing else; the backend itself binds over verified LDAPS.
+    """
+    ensure_fixture_accounts(base_url, opener)
+    for user in FIXTURE_USERS:
+        subprocess.run(
+            [
+                "ldappasswd",
+                "-H",
+                f"ldap://localhost:{ldap_port}",
+                "-D",
+                LLDAP_BIND_DN,
+                "-w",
+                LLDAP_ADMIN_PASSWORD,
+                "-s",
+                user.password,
+                f"uid={user.uid},ou=people,{LLDAP_BASE_DN}",
+            ],
+            check=True,
+            capture_output=True,
+        )
 
 
 def main(argv: list[str], opener: Opener = urllib.request.urlopen) -> int:

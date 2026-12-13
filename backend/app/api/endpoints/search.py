@@ -195,9 +195,26 @@ def search_transcripts(
         # `date_from`/`date_to` were validated as ISO 8601 above, then reach
         # OpenSearch as raw strings.
         try:
-            summary_payload = _summary_search_payload(
-                redaction_cfg, ctx, search_text, page, page_size, **filter_kwargs
-            )
+            # The handler makes the call, as for the transcript leg above: `db` is lent to
+            # the filter builder, which ends its read transaction before OpenSearch.
+            from app.services.redaction.summary_redaction import SummaryMaskingUnavailableError
+            from app.services.search.summary_search import search_summaries
+
+            try:
+                summary_result = search_summaries(
+                    search_text,
+                    ctx.user.id,
+                    organization_id=ctx.org_id,
+                    page=page,
+                    page_size=page_size,
+                    redaction_cfg=redaction_cfg,
+                    db=db,
+                    include_quarantined=include_quarantined,
+                    **filter_kwargs,
+                )
+            except SummaryMaskingUnavailableError as e:
+                raise HTTPException(status_code=503, detail=str(e)) from e
+            summary_payload = _summary_search_payload(summary_result)
         except (HTTPException, DomainError) as e:
             # Issue #760, §6: a masking outage must not blank the whole page
             # when more than one source was requested — only the summary leg

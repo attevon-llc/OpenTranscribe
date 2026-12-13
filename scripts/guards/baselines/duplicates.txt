@@ -1,4 +1,3 @@
-backend/app/api/endpoints/search_helpers.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/auth/audit.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/auth/oidc/config.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/auth/saml/config.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
@@ -15,7 +14,7 @@ backend/app/services/llm_reasoning.py	1	pre-existing duplicated blocks of 100+ t
 backend/app/services/search/chunking_service.py	8	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/services/search/hybrid_search_service.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/services/search/indexing_service.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/search/summary_plane_search.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+backend/app/services/search/summary_plane_search.py	2	the filter-kwarg signature repeated in search_summaries and HybridSearchService; removing the third copy (search_helpers._summary_search_payload, baseline 3 deleted) turned one three-way group into two pairs, so this file counts 2 for a net lower total
 backend/app/services/search/summary_search.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/services/user_deletion_service.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/app/utils/task_utils.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

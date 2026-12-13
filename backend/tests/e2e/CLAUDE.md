@@ -124,9 +124,11 @@ Four more rules from issue #1222:
   `pytest-synth-<hex10>`, `pytest-searchqual-<hex10>` or `e2e-owned-<hex10>`:
   `INJECTED_TEST_SEED_SHAPE` in `cleanup-test-data.py` is how a killed run's files are found, and
   `unit/test_cleanup_test_data_injected_and_bench.py` fails on an unregistered `seed = f"..."`.
-- **An overlay the stack already runs is not the test's to stop** (`e2e/idp_overlay.py`): a
-  fixture that starts LLDAP/Keycloak records whether it did, and teardown stops or removes only
-  those (`unit/test_idp_overlay_lifecycle.py`).
+- **An IdP overlay is started by the stack, never by a test** (`e2e/idp_overlay.py`): a fixture
+  that needs LLDAP/Keycloak calls `require_overlay`, which fails with the exact
+  `./opentr.sh start dev [--fresh NAME] --with-<flag>` line when nothing listens. A bare
+  `docker compose` in a test exits 1 on a `--fresh` stack and skips the other overlays
+  (`unit/test_idp_overlay_required.py`).
 - **A docker build in a test labels its image** (`ot-test-artifact=1` plus a per-test
   `ot-test-build=<hex>`) and removes images by that label in a `finally`: never by bare name,
   never a prune.

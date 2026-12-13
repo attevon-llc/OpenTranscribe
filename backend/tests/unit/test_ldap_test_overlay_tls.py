@@ -93,8 +93,8 @@ class TestComposeWiring:
         assert ldaps[0].startswith("127.0.0.1:${LDAP_TEST_LDAPS_PORT:-6360}")
 
     def test_the_overlay_file_stays_valid_when_started_standalone(self):
-        """``idp_overlay.start_overlay`` runs ``docker compose -f`` on this file alone, and
-        compose rejects a service that has neither ``image`` nor ``build``."""
+        """The file is also valid to start on its own, and compose rejects a service that has
+        neither ``image`` nor ``build``."""
         services = _load(LLDAP_COMPOSE)["services"]
         assert set(services) == {"lldap"}
         assert "image" in services["lldap"]
@@ -109,6 +109,24 @@ class TestComposeWiring:
             assert target == BACKEND_CA_PATH, name
             assert mode == "ro", name
 
+    def test_the_trust_overlay_gives_the_backend_its_ldap_settings(self):
+        """A --fresh stack has no owner `.env`: the overlay supplies every LDAP_* the login needs
+        (RR13: the backend logged `LDAPSocketOpenError: invalid server address` without them)."""
+        from app.core.settings_identity import IdentitySettings
+
+        services = _load(TRUST_COMPOSE)["services"]
+        for name in ("backend", "celery-cpu-worker"):
+            env = _env(services[name])
+            assert env["LDAP_ENABLED"] == "true", name
+            assert env["LDAP_SERVER"] == "ldaps://lldap-test", name
+            assert env["LDAP_PORT"] == "6360", name
+            assert env["LDAP_USE_SSL"] == "true", name
+            assert env["LDAP_CA_CERT_FILE"] == BACKEND_CA_PATH, name
+            assert env["LDAP_BIND_DN"] == "uid=admin,ou=people,dc=example,dc=com", name
+            assert env["LDAP_SEARCH_BASE"] == "dc=example,dc=com", name
+            unknown = set(env) - set(IdentitySettings.model_fields)
+            assert not unknown, f"{name}: not LDAP settings the backend reads: {sorted(unknown)}"
+
     def test_the_trust_overlay_never_switches_verification_off(self):
         text = TRUST_COMPOSE.read_text(encoding="utf-8") + LLDAP_COMPOSE.read_text(encoding="utf-8")
         assert not re.search(r"SKIP_VERIFY", text, re.IGNORECASE)
@@ -122,9 +140,9 @@ class TestOpentrWiring:
         )
         assert match, "the LDAP overlay helper no longer issues the LDAP test certificate"
         assert tuple(match.group(1).split()) == SANS
-        e2e_sans = re.search(r"LLDAP_TEST_CERT_SANS = \(([^)]*)\)", e2e_source)
-        assert e2e_sans
-        assert tuple(re.findall(r'"([^"]+)"', e2e_sans.group(1))) == SANS
+        assert "issue-test-server-cert" not in e2e_source, (
+            "the e2e must not issue the certificate itself; opentr.sh does, before compose starts"
+        )
 
     def test_both_start_paths_load_the_trust_overlay_after_the_lldap_one(self, opentr_source):
         # start_app and reset_and_init each add the overlay; a path that forgot the trust file

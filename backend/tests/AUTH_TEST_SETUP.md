@@ -70,7 +70,9 @@ on `localhost:6360` (certificate from the repo test CA, issued by
 `scripts/pki/issue-test-server-cert.sh`) and keeps plaintext `ldap://localhost:3890` for
 host-side seeding only. The backend refuses plaintext binds and verifies the certificate, so it
 connects with `LDAP_SERVER=ldaps://lldap-test`, `LDAP_PORT=6360` and
-`LDAP_CA_CERT_FILE=/etc/opentranscribe/ldap-test-ca.crt` (mounted by the trust overlay).
+`LDAP_CA_CERT_FILE=/etc/opentranscribe/ldap-test-ca.crt` (mounted by the trust overlay). The trust
+overlay sets these, and the rest of the LDAP seed values, in the backend's environment itself; a
+`--fresh` stack needs nothing from `.env`.
 
 The same command creates the test users (via
 `scripts/lib/dev-test-overlays.sh`'s `seed_ldap_fixture_users`) already does this, reading the

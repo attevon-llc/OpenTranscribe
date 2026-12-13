@@ -24,11 +24,14 @@ import pytest
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import assert_scope_in_index_cond
+from app_plan import explain_last
 from app_plan import render
 from app_plan import scanned
+from library_plan import assert_pick_scoped
 from library_plan import plan_of
 from library_plan import plans_of
 from library_plan import reads_one_of
+from library_plan import scanned_beyond
 from library_plan import sql_ids
 from plan_worlds import LIBRARY_SEED
 from plan_worlds import indexes_led_by
@@ -47,6 +50,17 @@ PLAN_SEED = LIBRARY_SEED
 PAGE = 50
 #: A point read (one file, one collection) may touch this many rows at any node.
 POINT = 10
+
+
+def _a_point_read_of_the_shares(db, call) -> dict[str, Any]:
+    """A point read that consults ``collection_share``: bounded beyond the small tables, and,
+    with sequential scans priced out, every share found by its collection in an index condition
+    (so the read stays keyed when a deployment's shares outgrow a page or two)."""
+    plan: dict[str, Any] = plan_of(db, call)
+    assert scanned_beyond(plan) < POINT, render(plan)
+    forced = explain_last(db, call, forced=True)
+    assert_scope_in_index_cond(forced, "collection_share", "collection_id")
+    return plan
 
 
 # --- files ----------------------------------------------------------------------------------
@@ -72,12 +86,11 @@ def test_the_best_share_on_a_file_starts_from_its_collection_membership(seed_ses
 
     assert pq.best_share_rank_on_file(db, h["shared_file_a"], h["small_member_a"]) > 0
     assert pq.best_share_rank_on_file(db, h["shared_file_a"], h["directory_a"]) == 0
-    plan = plan_of(
+    plan = _a_point_read_of_the_shares(
         db, lambda: pq.best_share_rank_on_file(db, h["shared_file_a"], h["small_member_a"])
     )
     reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")
-    assert scanned(plan) < POINT, render(plan)
 
 
 def test_the_pending_removal_check_reads_no_big_table(seed_session, seed_handle):
@@ -93,10 +106,11 @@ def test_who_can_reach_a_file_is_read_through_its_membership(seed_session, seed_
     reach = pq.users_with_file_access(db, h["shared_file_a"])
     assert sorted(reach) == sorted({h["big_a"], h["small_member_a"]})
     assert pq.users_with_file_access(db, -1) == []
-    plan = plan_of(db, lambda: pq.users_with_file_access(db, h["shared_file_a"]))
+    plan = _a_point_read_of_the_shares(
+        db, lambda: pq.users_with_file_access(db, h["shared_file_a"])
+    )
     reads_one_of(plan, indexes_led_by(db, "collection_member", "media_file_id"))
     assert_no_seq_scan(plan, "collection_member")
-    assert scanned(plan) < POINT, render(plan)
 
 
 def test_who_can_reach_a_file_is_one_statement_however_many_groups_share_it(
@@ -169,6 +183,89 @@ def test_a_personal_callers_readable_files_are_index_driven(seed_session, seed_h
     assert len(ids) > len(owned)  # control: the personal share reaches another owner's files
     plan = plan_of(db, readable)
     reads_one_of(plan, indexes_led_by(db, "media_file", "user_id"))
+
+
+def _share_only_files(db, h: dict[str, Any]) -> tuple[int, int, int]:
+    """Three of ``big_a``'s files that ``small_member_a`` cannot read, then two made readable
+    by ONE route each: ``(user-shared, group-shared, still unreadable)``.
+
+    The files come from ``restricted_collection_a`` (restricted, not shared with the member), and
+    each share goes through a new restricted collection, so the organization route reaches
+    neither: only the share arm under test can. Rolled back with the test.
+    """
+    me, owner, org = h["small_member_a"], h["big_a"], h["org_a"]
+    user_shared, group_shared, unreadable = sql_ids(
+        db,
+        "SELECT media_file_id FROM collection_member WHERE collection_id = :c "
+        "ORDER BY media_file_id LIMIT 3",
+        c=h["restricted_collection_a"],
+    )
+    db.execute(
+        text(
+            "WITH c AS (INSERT INTO collection (uuid, name, user_id, organization_id, visibility) "
+            "VALUES (gen_random_uuid(), 'among-user', :owner, :org, 'restricted'), "
+            "(gen_random_uuid(), 'among-group', :owner, :org, 'restricted') RETURNING id, name), "
+            "g AS (INSERT INTO user_group (uuid, name, owner_id, organization_id) "
+            "VALUES (gen_random_uuid(), 'among-group', :owner, :org) RETURNING id), "
+            "gm AS (INSERT INTO user_group_member (uuid, group_id, user_id, role, source) "
+            "SELECT gen_random_uuid(), g.id, :me, 'member', 'manual' FROM g), "
+            "m AS (INSERT INTO collection_member (uuid, collection_id, media_file_id) "
+            "SELECT gen_random_uuid(), c.id, CASE c.name WHEN 'among-user' THEN :uf ELSE :gf END "
+            "FROM c) "
+            "INSERT INTO collection_share (uuid, collection_id, shared_by_id, target_type, "
+            "target_user_id, target_group_id, permission) "
+            "SELECT gen_random_uuid(), c.id, :owner, "
+            "CASE c.name WHEN 'among-user' THEN 'user' ELSE 'group' END, "
+            "CASE c.name WHEN 'among-user' THEN CAST(:me AS integer) END, "
+            "CASE c.name WHEN 'among-group' THEN (SELECT id FROM g) END, 'viewer' FROM c"
+        ),
+        {"owner": owner, "org": org, "me": me, "uf": user_shared, "gf": group_shared},
+    )
+    return user_shared, group_shared, unreadable
+
+
+def test_a_pick_scoped_readable_set_keeps_each_route_and_reads_only_the_picks(
+    seed_session, seed_handle
+):
+    """``accessible_file_ids_subquery(..., among=)``: each route still admits its pick, a pick
+    no route admits is still dropped, the answer equals the whole readable set cut to the picks,
+    and the statement reads about as many rows as there are picks, not the readable set."""
+    from app.models.media import MediaFile
+
+    db, h = seed_session, seed_handle
+    me, org = h["small_member_a"], h["org_a"]
+    user_shared, group_shared, unreadable = _share_only_files(db, h)
+    owned = sql_ids(
+        db,
+        "SELECT id FROM media_file WHERE user_id = :u AND organization_id = :o ORDER BY id LIMIT 1",
+        u=me,
+        o=org,
+    )[0]
+    other_tenant = sql_ids(
+        db, "SELECT id FROM media_file WHERE organization_id = :o ORDER BY id LIMIT 1", o=h["org_b"]
+    )[0]
+    routes = {
+        "owned": owned,
+        "user share": user_shared,
+        "group share": group_shared,
+        "organization collection": h["org_file_a"],
+    }
+    picks = [*routes.values(), unreadable, other_tenant]
+    among = select(MediaFile.id).where(MediaFile.id.in_(picks))
+
+    def scoped() -> set[int]:
+        sub = pq.accessible_file_ids_subquery(me, org, among=among)
+        return {int(i) for i in db.execute(select(sub)).scalars()}
+
+    everything = {
+        int(i) for i in db.execute(select(pq.accessible_file_ids_subquery(me, org))).scalars()
+    }
+    for route, file_id in routes.items():
+        assert file_id in everything, f"control: the {route} route admits its pick"
+    assert unreadable not in everything and other_tenant not in everything
+    assert scoped() == everything & set(picks) == set(routes.values())
+
+    assert_pick_scoped(db, plan_of(db, scoped), me, len(picks))
 
 
 def test_the_files_in_a_tenant_scope_a_speaker_read_by_its_owner(seed_session, seed_handle):
@@ -285,13 +382,13 @@ def test_one_collection_rank_is_a_primary_key_probe(seed_session, seed_handle):
     uuid = db.execute(text("SELECT uuid FROM collection WHERE id = :c"), {"c": restricted}).scalar()
     assert pq.collection_id_by_uuid(db, uuid) == restricted
     by_id = indexes_led_by(db, "collection", "id")
-    for call in (
-        lambda: pq.collection_rank(db, restricted, h["small_member_a"]),
-        lambda: pq.collection_tenant(db, restricted),
-    ):
-        plan = plan_of(db, call)
-        reads_one_of(plan, by_id)
-        assert scanned(plan) < POINT, render(plan)
+    plan = _a_point_read_of_the_shares(
+        db, lambda: pq.collection_rank(db, restricted, h["small_member_a"])
+    )
+    reads_one_of(plan, by_id)
+    plan = plan_of(db, lambda: pq.collection_tenant(db, restricted))
+    reads_one_of(plan, by_id)
+    assert scanned(plan) < POINT, render(plan)
     plan = plan_of(db, lambda: pq.collection_id_by_uuid(db, uuid))
     reads_one_of(plan, indexes_led_by(db, "collection", "uuid"))
 

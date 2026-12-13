@@ -30,6 +30,7 @@ from app_plan import rows_read
 from app_plan import scanned
 from library_plan import BIG_TABLES
 from library_plan import READY_FILES
+from library_plan import assert_pick_scoped
 from library_plan import plan_of
 from library_plan import reads_one_of
 from library_plan import sql_ids
@@ -188,7 +189,7 @@ def test_the_reachable_pick_count_reads_the_picks_by_uuid(seed_session, seed_han
     assert count(picks + theirs) == len(picks)
     plan = plan_of(db, lambda: count(picks + theirs))
     reads_one_of(plan, indexes_led_by(db, "media_file", "uuid"))
-    assert scanned(plan) < 10 * len(picks + theirs), render(plan)
+    assert_pick_scoped(db, plan, h["big_a"], len(picks + theirs))
 
 
 def test_projects_and_preferences_are_read_by_their_owner(seed_session, seed_handle):
@@ -301,5 +302,12 @@ def test_linking_an_answer_and_reading_a_pages_takedowns(seed_session, seed_hand
     db.execute(text("UPDATE media_file SET is_quarantined = true WHERE uuid = :u"), {"u": picks[0]})
     assert msq.quarantined_source_message_ids(db, page) == {message}
     plan = plan_of(db, lambda: msq.quarantined_source_message_ids(db, page))
-    reads_one_of(plan, indexes_led_by(db, "chat_message_source", "message_id"))
+    # Either side of the join may lead: the page's sources by message, or the files under
+    # takedown (a partial index) and their sources by file. Both are keyed and bounded; which
+    # one is cheaper depends on how many files are quarantined, so the plan may name either.
+    keyed = indexes_led_by(db, "chat_message_source", "message_id") | indexes_led_by(
+        db, "chat_message_source", "media_file_id"
+    )
+    reads_one_of(plan, keyed)
+    assert rows_read(plan, "chat_message_source") <= 10 * len(page), render(plan)
     assert scanned(plan) < 10 * len(page), render(plan)

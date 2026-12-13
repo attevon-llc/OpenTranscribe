@@ -28,6 +28,7 @@ from app_plan import render
 from app_plan import rows_read
 from app_plan import scanned
 from library_plan import READY_FILES
+from library_plan import assert_pick_scoped
 from library_plan import plan_of
 from library_plan import plans_of
 from library_plan import reads_one_of
@@ -108,7 +109,7 @@ def test_explicit_picks_keep_only_what_the_caller_may_read(seed_session, seed_ha
     assert resolve(True) == set(own)  # a service account reads only its own files
     plan = plan_of(db, lambda: resolve(False))
     reads_one_of(plan, indexes_led_by(db, "media_file", "uuid"))
-    assert scanned(plan) < 10 * len(picks), render(plan)
+    assert_pick_scoped(db, plan, me, len(picks))
 
 
 def test_a_collection_and_a_tag_resolve_through_their_members(seed_session, seed_handle):
@@ -224,4 +225,4 @@ def test_a_dated_period_reads_the_scoped_files_by_uuid(seed_session, seed_handle
     assert len(plans) == 2  # the dated files, then the undated count
     for plan in plans:
         reads_one_of(plan, indexes_led_by(db, "media_file", "uuid"))
-        assert scanned(plan) < 10 * len(picks), render(plan)
+        assert_pick_scoped(db, plan, h["big_a"], len(picks))

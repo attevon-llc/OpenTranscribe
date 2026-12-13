@@ -152,8 +152,15 @@ def _accessible_scoped_files(
     from app.models.media import MediaFile
     from app.services.permission_service import PermissionService
 
+    # A resolved scope names its files: the readable set is then built over those candidates
+    # only, not over every file the caller may read.
+    among = (
+        None
+        if file_uuids is None
+        else select(MediaFile.id).where(MediaFile.uuid.in_(list(file_uuids)))
+    )
     accessible = PermissionService.get_accessible_file_ids_subquery(
-        db, user_id, organization_id=organization_id
+        db, user_id, organization_id=organization_id, among=among
     )
     predicate = MediaFile.id.in_(select(accessible.c[0])) & available_pred()
     if file_uuids is not None:

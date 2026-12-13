@@ -35,6 +35,8 @@ from tests.fixtures.tag_world import make_user
 pytestmark = pytest.mark.unit
 
 _TASKS = [t.value for t in LLMTask]
+#: Owners whose assignments sit beside the seeded user's, so ``user_id`` is selective.
+OTHER_OWNERS = 400
 
 
 def _seed(conn: Connection) -> dict[str, Any]:
@@ -62,6 +64,23 @@ def _seed(conn: Connection) -> dict[str, Any]:
         session.commit()
         for task, config in zip(LLMTask, configs, strict=True):
             task_queries.set_assignment(session, user.id, task, config.id)
+        session.commit()
+        # Other owners' assignments: with one user's five rows, ``user_id`` filters nothing and
+        # every index of the table costs the same, so the plan named whichever the planner
+        # happened to price lowest (a full scan of the connection index, filtered).
+        session.execute(
+            text(
+                'WITH u AS (INSERT INTO "user" (email, hashed_password, full_name) '
+                "SELECT 'plan-llm-' || n || '-' || :tag || '@example.com', 'x', 'plan llm' "
+                "FROM generate_series(1, :owners) n RETURNING id), "
+                "c AS (INSERT INTO user_llm_settings (user_id, name, provider, model_name) "
+                "SELECT id, 'plan-other', 'ollama', 'm' FROM u RETURNING id, user_id) "
+                "INSERT INTO llm_task_assignment (user_id, task, llm_config_id) "
+                "SELECT c.user_id, t.task, c.id FROM c CROSS JOIN unnest(CAST(:tasks AS text[])) "
+                "AS t(task)"
+            ),
+            {"owners": OTHER_OWNERS, "tag": uuid.uuid4().hex[:8], "tasks": _TASKS},
+        )
         session.commit()
         session.execute(
             text(

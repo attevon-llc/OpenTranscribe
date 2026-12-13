@@ -109,8 +109,10 @@ def mark_orphaned_messages(db: Session) -> int:
 def quarantined_source_message_ids(db: Session, message_ids: Iterable[int]) -> set[int]:
     """The subset of ``message_ids`` that drew on a recording now under takedown.
 
-    One query for a whole page (``uq_chat_message_source_message_file`` by its leading column,
-    then the ``media_file`` primary key).
+    One query for a whole page. Either side may lead: the page's sources by
+    ``uq_chat_message_source_message_file`` then the ``media_file`` primary key, or, while few
+    files are under takedown, ``ix_media_file_is_quarantined`` then the sources by
+    ``ix_chat_message_source_file``.
     """
     ids = list(message_ids)
     if not ids:

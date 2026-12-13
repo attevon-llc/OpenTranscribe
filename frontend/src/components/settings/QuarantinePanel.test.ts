@@ -49,7 +49,7 @@ const operatorRow = () => {
 };
 
 const cursorOfCall = (index: number) =>
-  (get.mock.calls[index][1] as { params?: { cursor?: string } } | undefined)?.params?.cursor;
+  (get.mock.calls[index]?.[1] as { params?: { cursor?: string } } | undefined)?.params?.cursor;
 
 describe('QuarantinePanel, organization scope (issue #1253)', () => {
   beforeEach(() => {

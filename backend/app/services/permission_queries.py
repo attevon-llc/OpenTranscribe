@@ -149,25 +149,30 @@ def accessible_file_ids_subquery(user_id: int, organization_id: OrgScope) -> Sub
     owned = select(MediaFile.id).where(*owned_where)
 
     share_where: list[Any] = [
-        or_(
-            CollectionShare.target_user_id == user_id,
-            CollectionShare.target_group_id.in_(_user_group_ids(user_id).scalar_subquery()),
-        ),
         ~exists(
             owners_pending_removal().where(ErasureLedgerEntry.subject_user_id == MediaFile.user_id)
         ),
     ]
     if org_pred is not None:
         share_where.append(org_pred)
-    shared = (
-        select(CollectionMember.media_file_id)
-        .join(MediaFile, MediaFile.id == CollectionMember.media_file_id)
-        .join(CollectionShare, CollectionShare.collection_id == CollectionMember.collection_id)
-        .where(*share_where)
-    )
+
+    def _shared(target: ColumnElement[bool]) -> Select[Any]:
+        return (
+            select(CollectionMember.media_file_id)
+            .join(MediaFile, MediaFile.id == CollectionMember.media_file_id)
+            .join(CollectionShare, CollectionShare.collection_id == CollectionMember.collection_id)
+            .where(target, *share_where)
+        )
+
+    # One arm per share target, not ``target_user_id = X OR target_group_id IN (...)``: the
+    # OR with a subquery cannot use the share indexes and is estimated at half the shares, so
+    # the planner hashed every file of the tenant (7,880 rows for a personal caller) instead
+    # of probing the few the shares name (PostgreSQL docs, "Combining Multiple Indexes").
+    shared_user = _shared(CollectionShare.target_user_id == user_id)
+    shared_group = _shared(CollectionShare.target_group_id.in_(_user_group_ids(user_id)))
 
     via_org_collection = org_collection_file_ids_stmt(user_id, organization_id)
-    return union_all(owned, shared, via_org_collection).subquery()
+    return union_all(owned, shared_user, shared_group, via_org_collection).subquery()
 
 
 def users_with_file_access(db: Session, file_id: int) -> list[int]:

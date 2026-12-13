@@ -14,6 +14,14 @@ Configure auth via Admin UI (Settings → Authentication); DB config takes prece
 ./opentr.sh start prod --build --with-pki    # PKI/mTLS at https://localhost:5182 (prod-only — Vite can't do mTLS)
 ```
 
+`--with-ldap-test` also sets the backend's LDAP settings itself (`docker-compose.ldap-test-trust.yml`:
+`LDAP_ENABLED`, `LDAP_SERVER=ldaps://lldap-test`, `LDAP_PORT`, `LDAP_CA_CERT_FILE`, bind DN and
+search base, as seed values the admin UI's stored keys still override), so a `--fresh` stack needs
+nothing from `.env`. The e2e fixtures never start an IdP (`backend/tests/e2e/idp_overlay.py` fails
+with the `./opentr.sh start dev [--fresh NAME] --with-<flag>` line); `TestLDAPLogin` and
+`test_ldap_oidc.py` create the LLDAP accounts and set their passwords themselves
+(`lldap_accounts.seed_fixture_accounts`, needs `ldap-utils`), so a direct pytest call works.
+
 The auth e2e driver takes the same isolation: `scripts/run-auth-e2e.sh --fresh <name>` targets
 the `otfresh-<name>` stack, starts any missing IdP overlay inside that project, and points the
 tests at the ports it publishes. Without `--fresh` it drives the live dev stack, and a stock

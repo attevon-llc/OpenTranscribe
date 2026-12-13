@@ -1,89 +1,62 @@
-"""Start an IdP overlay (LLDAP / Keycloak) for a test session, and give back only what it took.
+"""Require an IdP overlay (LLDAP / Keycloak) that the stack under test already runs.
 
-``test_ldap_oidc.py`` brings the two identity providers up itself when nothing is listening.
-The stack may already have them, though: ``run-dev-tests.sh`` and ``./opentr.sh start dev
---with-ldap-test`` start them as part of the stack and own their teardown. The rule here is
-**leave things as the test found them**:
-
-* the port was already open  -> the stack (or an operator) owns it; touch nothing, ever;
-* it was closed and the service had NO container -> the test created it, so ``down`` it
-  (containers and the network, never ``-v``: a named volume may predate this run and holds
-  state this module cannot prove is ours);
-* it was closed but a STOPPED container existed -> the test merely started someone else's
-  container, so ``stop`` it again and leave it where it was.
-
-Only compose files named explicitly are passed to docker, always with ``-p <project>`` (the
-stack under test: ``COMPOSE_PROJECT_NAME``, else the one ``scripts/lib/stack_target.py``
-resolves) -- never a bare ``docker compose`` or a name grep -- so another project's containers
-are out of reach by construction.
+``test_ldap_oidc.py`` used to start the overlays itself with a bare ``docker compose -p <project>
+-f <overlay>.yml up -d``. That skips the stack's other overlays and the pre-built Keycloak image
+(it exited 1 on a ``--fresh`` stack in RR13), which is exactly what the root ``CLAUDE.md`` forbids:
+start, stop and recreate go through ``./opentr.sh``. The overlay's lifecycle belongs to
+whoever started the stack (``./opentr.sh start dev --with-ldap-test``, ``scripts/run-dev-tests.sh``,
+``scripts/run-auth-e2e.sh``); a test only checks that the IdP is there and, when it is not, fails
+with the exact command that brings it up.
 """
 
 from __future__ import annotations
 
 import os
-import subprocess
 from collections.abc import Callable
-from dataclasses import dataclass
-from pathlib import Path
 
 from tests.stack_preflight import load_stack_target
 
+FRESH_PROJECT_PREFIX = "otfresh-"
 
-@dataclass(frozen=True)
-class OverlayHandle:
-    """What ``start_overlay`` did, so ``stop_overlay`` can undo exactly that."""
 
-    compose_file: str
-    services: tuple[str, ...]
-    cwd: Path
-    started_by_test: bool
-    container_existed: bool
-    project: str = ""
+class OverlayNotRunningError(AssertionError):
+    """The IdP overlay a test needs is not listening."""
 
 
 def _project() -> str:
-    """The compose project the overlay belongs to: the exported one, else the resolved stack's."""
+    """The compose project under test: the exported one, else the resolved stack's."""
     explicit = os.environ.get("COMPOSE_PROJECT_NAME")
     if explicit:
         return explicit
     return str(load_stack_target().resolve().project)
 
 
-def _compose(cwd: Path, project: str, compose_file: str, *args: str, check: bool = True):
-    return subprocess.run(
-        ["docker", "compose", "-p", project, "-f", compose_file, *args],
-        cwd=str(cwd),
-        check=check,
-        capture_output=True,
-        text=True,
+def start_command(flag: str, project: str) -> str:
+    """The ``./opentr.sh`` line that starts overlay ``--with-<flag>`` for ``project``'s stack."""
+    fresh = (
+        f" --fresh {project[len(FRESH_PROJECT_PREFIX) :]}"
+        if project.startswith(FRESH_PROJECT_PREFIX)
+        else ""
     )
+    return f"./opentr.sh start dev{fresh} --with-{flag}"
 
 
-def start_overlay(
-    compose_file: str,
-    services: tuple[str, ...],
-    *,
-    cwd: Path,
-    port: int,
-    is_open: Callable[[str, int], bool],
-) -> OverlayHandle:
-    """Ensure the overlay is up; record whether this call is what brought it up."""
+def require_overlay(
+    flag: str, *, port: int, is_open: Callable[[str, int], bool], project: str | None = None
+) -> None:
+    """Return when something listens on ``port``; otherwise fail naming the start command.
+
+    Args:
+        flag: The ``--with-<flag>`` name of the overlay (``ldap-test``, ``keycloak-test``).
+        port: The host port the overlay publishes for this stack.
+        is_open: ``(host, port) -> bool`` probe.
+        project: The compose project; resolved from the environment when omitted.
+    """
     if is_open("localhost", port):
-        return OverlayHandle(compose_file, services, cwd, False, True)
-    project = _project()
-    existing = _compose(cwd, project, compose_file, "ps", "-a", "-q", *services, check=False)
-    existed = bool(existing.stdout.strip())
-    _compose(cwd, project, compose_file, "up", "-d", *services)
-    return OverlayHandle(compose_file, services, cwd, True, existed, project)
-
-
-def stop_overlay(handle: OverlayHandle) -> None:
-    """Undo ``start_overlay``. A no-op unless the test is what started the overlay."""
-    if not handle.started_by_test:
         return
-    if handle.container_existed:
-        _compose(
-            handle.cwd, handle.project, handle.compose_file, "stop", *handle.services, check=False
-        )
-    else:
-        _compose(handle.cwd, handle.project, handle.compose_file, "down", check=False)
+    command = start_command(flag, project or _project())
+    raise OverlayNotRunningError(
+        f"the {flag} overlay is not listening on localhost:{port}. Start it through the "
+        f"stack's own script, with the overlays it already runs added to the same call: "
+        f"{command} (or scripts/run-dev-tests.sh / scripts/run-auth-e2e.sh, which do it)."
+    )

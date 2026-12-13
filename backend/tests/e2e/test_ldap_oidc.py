@@ -31,23 +31,19 @@ import json
 import os
 import re
 import socket
-import subprocess
-import time
 import urllib.parse
 import urllib.request
-from pathlib import Path
 from typing import cast
 
 import pytest
-from idp_overlay import start_overlay
-from idp_overlay import stop_overlay
+from idp_overlay import require_overlay
 from ldap_fixture_users import LDAP_ADMIN
 from ldap_fixture_users import LDAP_NEGATIVE
 from ldap_fixture_users import LDAP_REGULAR
 from ldap_fixture_users import LLDAP_ADMIN_PASSWORD
 from ldap_fixture_users import LLDAP_BASE_DN
 from ldap_fixture_users import LLDAP_BIND_DN
-from lldap_accounts import ensure_fixture_accounts
+from lldap_accounts import seed_fixture_accounts
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
@@ -78,8 +74,6 @@ LLDAP_LDAP_PORT = int(os.environ.get("LLDAP_LDAP_PORT", "3890"))
 LLDAP_BACKEND_HOST = "lldap-test"
 LLDAPS_BACKEND_PORT = 6360
 LLDAP_BACKEND_CA_FILE = "/etc/opentranscribe/ldap-test-ca.crt"
-LLDAP_TEST_CERT_SCRIPT = "scripts/pki/issue-test-server-cert.sh"
-LLDAP_TEST_CERT_SANS = ("DNS:lldap-test", "DNS:lldap", "DNS:localhost", "IP:127.0.0.1")
 KEYCLOAK_URL = os.environ.get("KEYCLOAK_URL", "http://localhost:8180")
 KEYCLOAK_PORT = urllib.parse.urlsplit(KEYCLOAK_URL).port or 8180
 # What the BACKEND uses: the compose service name, which resolves inside every project's
@@ -162,17 +156,6 @@ def _keycloak_ready() -> bool:
             return bool(resp.status == 200)
     except OSError:
         return False
-
-
-def _wait_keycloak_ready(timeout_s: float = 180.0) -> None:
-    """Poll Keycloak readiness with a bounded deadline (management port 9000 is not published)."""
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        if _keycloak_ready():
-            return
-        # Kept (issue #431): poll interval between readiness probes, no page involved.
-        time.sleep(2)
-    pytest.fail(f"Keycloak not ready within {timeout_s:.0f}s")
 
 
 def _app_oidc_enabled(backend_url: str) -> bool:
@@ -276,87 +259,16 @@ def _keycloak_api_get(path: str, token: str) -> dict | list:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def ensure_lldap_running(request):
-    """Ensure LLDAP container is running and has test users."""
-    project_root = Path(__file__).resolve().parents[3]
-
-    # The overlay bind-mounts a server certificate, and compose would create a missing source
-    # as an empty directory. opentr.sh issues it for stack starts; do the same (idempotent) for
-    # the standalone start below.
-    if not _is_port_open("localhost", LLDAP_LDAP_PORT):
-        subprocess.run(
-            [str(project_root / LLDAP_TEST_CERT_SCRIPT), "ldap-test", *LLDAP_TEST_CERT_SANS],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-
-    # Started here only when nothing is listening; the handle remembers whether this fixture
-    # is what brought it up so teardown puts back exactly that (see idp_overlay).
-    handle = start_overlay(
-        "docker-compose.ldap-test.yml",
-        (),
-        cwd=project_root,
-        port=LLDAP_LDAP_PORT,
-        is_open=_is_port_open,
-    )
-    # Registered BEFORE the readiness wait so a failed start is undone too. A no-op when the
-    # port was already open: the stack owns that overlay and its teardown.
-    request.addfinalizer(lambda: stop_overlay(handle))
-    if handle.started_by_test:
-        # Wait for LLDAP to be ready
-        for _ in range(20):
-            if _is_port_open("localhost", LLDAP_LDAP_PORT):
-                break
-            # Kept (issue #431): polling a container's TCP port from a session fixture with
-            # no Playwright page — no locator exists to wait on.
-            time.sleep(1)
-        else:
-            pytest.fail("LLDAP failed to start within 20 seconds")
-
-    # The accounts, groups and memberships, created where missing (one helper, shared with the
-    # gate's pre-pytest seeding: scripts/lib/dev-test-overlays.sh).
-    ensure_fixture_accounts(LLDAP_URL)
-
-    # Set passwords via ldappasswd
-    for uid, pw in [
-        (LDAP_ADMIN_USER, LDAP_ADMIN_PASSWORD),
-        (LDAP_REGULAR_USER, LDAP_REGULAR_PASSWORD),
-        (LDAP_NEGATIVE_USER, LDAP_NEGATIVE_PASSWORD),
-    ]:
-        subprocess.run(
-            [
-                "ldappasswd",
-                "-H",
-                f"ldap://localhost:{LLDAP_LDAP_PORT}",
-                "-D",
-                LLDAP_BIND_DN,
-                "-w",
-                LLDAP_ADMIN_PASSWORD,
-                "-s",
-                pw,
-                f"uid={uid},ou=people,{LLDAP_BASE_DN}",
-            ],
-            check=True,
-            capture_output=True,
-        )
+def ensure_lldap_running():
+    """Require LLDAP (started by the stack, never here) and give it the fixture accounts."""
+    require_overlay("ldap-test", port=LLDAP_LDAP_PORT, is_open=_is_port_open)
+    seed_fixture_accounts(LLDAP_URL, LLDAP_LDAP_PORT)
 
 
 @pytest.fixture(scope="session", autouse=True)
-def ensure_keycloak_running(request, base_url: str, backend_url: str):
-    """Ensure Keycloak container is running and has test realm/users."""
-    project_root = Path(__file__).resolve().parents[3]
-
-    handle = start_overlay(
-        "docker-compose.keycloak.yml",
-        ("keycloak",),
-        cwd=project_root,
-        port=KEYCLOAK_PORT,
-        is_open=_is_port_open,
-    )
-    request.addfinalizer(lambda: stop_overlay(handle))
-    if handle.started_by_test:
-        _wait_keycloak_ready()
+def ensure_keycloak_running(base_url: str, backend_url: str):
+    """Require Keycloak (started by the stack, never here) and give it the test realm/users."""
+    require_overlay("keycloak-test", port=KEYCLOAK_PORT, is_open=_is_port_open)
 
     token = _keycloak_admin_token()
 

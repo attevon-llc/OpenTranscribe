@@ -28,10 +28,13 @@ Run:
     DISPLAY=:13 pytest backend/tests/e2e/test_auth_buttons.py -v --headed
 """
 
+import os
+import socket
 from typing import cast
 
 import pytest
 from ldap_fixture_users import LDAP_ADMIN
+from lldap_accounts import seed_fixture_accounts
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS
@@ -293,7 +296,27 @@ class TestLocalLogin:
 # ===== LDAP Login Tests =====
 
 
+@pytest.fixture(scope="class")
+def lldap_fixture_accounts():
+    """Create the LLDAP fixture accounts and set their passwords when the overlay is up.
+
+    A stack started with ``./opentr.sh start dev --with-ldap-test`` and a direct pytest call never
+    passes through ``scripts/lib/dev-test-overlays.sh``'s seeding, and the login below then binds
+    an account that has no password. Idempotent. No overlay listening means nothing to seed: the
+    tests report that themselves (``/api/auth/methods`` says LDAP is off).
+    """
+    if not gate_enabled("RUN_AUTH_E2E"):
+        return
+    port = int(os.environ.get("LLDAP_LDAP_PORT", "3890"))
+    with socket.socket() as probe:
+        probe.settimeout(2.0)
+        if probe.connect_ex(("localhost", port)) != 0:
+            return
+    seed_fixture_accounts(os.environ.get("LLDAP_URL", "http://localhost:17170"), port)
+
+
 @pytest.mark.ldap
+@pytest.mark.usefixtures("lldap_fixture_accounts")
 class TestLDAPLogin:
     """Test LDAP login flow through the browser.
 

@@ -1,17 +1,44 @@
-# Trust the LLDAP test overlay's certificate (loaded WITH docker-compose.ldap-test.yml by
+# Wire the backend to the LLDAP test overlay (loaded WITH docker-compose.ldap-test.yml by
 # `./opentr.sh start ... --with-ldap-test`; never on its own).
 #
 # Kept apart from docker-compose.ldap-test.yml because that file is also started
-# standalone (backend/tests/e2e/idp_overlay.py), and a file that extends `backend:`
-# without an image is not a valid compose project by itself.
+# standalone, and a file that extends `backend:` without an image is not a valid compose
+# project by itself.
 #
-# Only the services that open an LDAP connection need the CA: backend (login and the
-# admin "Test connection") and celery-cpu-worker (directory sync). Verification stays ON;
-# the CA is mounted read-only and named in the admin LDAP settings (ldap_ca_cert_file).
+# Two things the backend needs to log an LDAP user in against this IdP, both set HERE so a
+# `--fresh` stack needs nothing from the owner's `.env`:
+#   - the CA that signed LLDAP's certificate (verification stays ON), mounted read-only into
+#     the services that open LDAP connections: backend (login and the admin "Test connection")
+#     and celery-cpu-worker (directory sync);
+#   - the LDAP_* seed values (config reference: backend/app/core/settings_identity.py, "seed
+#     values; the admin UI's stored keys win"). With no stored LDAP settings they connect the
+#     backend to ldaps://lldap-test:6360 and enable LDAP; an admin who saves settings in the UI
+#     (test_ldap_oidc.py does) still overrides them.
+# The bind account and password are LLDAP's published test bootstrap admin
+# (docker-compose.ldap-test.yml), a throwaway IdP reachable only on loopback.
+x-ldap-test-env: &ldap-test-env
+  LDAP_ENABLED: "true"
+  LDAP_SERVER: ldaps://lldap-test
+  LDAP_PORT: "6360"
+  LDAP_USE_SSL: "true"
+  LDAP_USE_TLS: "false"
+  LDAP_CA_CERT_FILE: /etc/opentranscribe/ldap-test-ca.crt
+  LDAP_BIND_DN: uid=admin,ou=people,dc=example,dc=com
+  LDAP_BIND_PASSWORD: admin_password
+  LDAP_SEARCH_BASE: dc=example,dc=com
+  LDAP_USERNAME_ATTR: uid
+  LDAP_EMAIL_ATTR: mail
+  LDAP_NAME_ATTR: cn
+  LDAP_USER_SEARCH_FILTER: "(uid={username})"
+  LDAP_GROUP_ATTR: ""
+  LDAP_ADMIN_USERS: ldap-admin
+
 services:
   backend:
+    environment: *ldap-test-env
     volumes:
       - ./scripts/pki/test-certs/servers/ldap-test/ca.crt:/etc/opentranscribe/ldap-test-ca.crt:ro
   celery-cpu-worker:
+    environment: *ldap-test-env
     volumes:
       - ./scripts/pki/test-certs/servers/ldap-test/ca.crt:/etc/opentranscribe/ldap-test-ca.crt:ro

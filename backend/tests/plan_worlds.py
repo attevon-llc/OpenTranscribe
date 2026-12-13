@@ -30,7 +30,8 @@ Use it from a plan module::
   owner's rows are physically clustered.
 - **Speakers.** ``SPEAKERS_PER_FILE`` per file (``SPEAKER_00``..``SPEAKER_09``); speaker 0 of
   every seventh file is linked to one of its owner's profiles (``PROFILES_BIG`` per heavy
-  owner, ``PROFILES_SMALL`` per light owner).
+  owner, ``PROFILES_SMALL`` per light owner), dealt so each profile's files mix personal,
+  organization, trashed and unfinished ones as the owner's files do.
 - **Identities.** Every profile-linked speaker carries its profile's name as ``display_name``
   and is verified; speaker 2 of every ``SUGGESTED_EVERY``-th file (an organization file:
   ``rn % 20 = 1``) holds an unverified, medium-confidence suggestion (``Suggested 0``..
@@ -256,7 +257,10 @@ def _speakers(conn: Connection, owners: list[tuple[int, int | None, int]], big: 
         "INSERT INTO speaker (uuid, user_id, media_file_id, name, profile_id) "
         "SELECT gen_random_uuid(), f.user_id, f.id, 'SPEAKER_' || lpad(s::text, 2, '0'), "
         "CASE WHEN s = 0 AND f.rn % 7 = 0 THEN (SELECT p.id FROM prof p "
-        "WHERE p.user_id = f.user_id AND p.k = (f.rn / 7) % p.c) END "
+        # (m + m / c) % c, not m % c: with m % c a profile's files were rn = 7k + 7c*j, all one
+        # residue mod 100, so every one of profile 1's files was personal (rn % 10 = 0) and every
+        # one of profile 2's trashed (rn % 100 = 7). Shifting by one each lap mixes the classes.
+        "WHERE p.user_id = f.user_id AND p.k = ((f.rn / 7) + (f.rn / 7) / p.c) % p.c) END "
         "FROM f CROSS JOIN generate_series(0, :last) AS s ORDER BY f.id, s",
         last=SPEAKERS_PER_FILE - 1,
     )

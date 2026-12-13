@@ -178,3 +178,24 @@ def test_indexes_led_by_names_the_scope_indexes_and_refuses_a_column_with_none(s
     assert indexes_led_by(seed_session, "refresh_token", "user_id")
     with pytest.raises(AssertionError, match="no index"):
         indexes_led_by(seed_session, "refresh_token", "user_agent")
+
+
+def test_every_profile_of_an_organization_owner_appears_on_an_available_organization_file(
+    seed_session,
+):
+    """A profile's appearances span its owner's file classes. Dealt by ``rn / 7 % c`` they did
+    not: profiles 1, 11, 21, ... sat only on personal files and profile 2 only on trashed ones,
+    so a tenant-scoped or availability-filtered read of them found nothing."""
+    profiles = _count(
+        seed_session,
+        "SELECT count(*) FROM speaker_profile p WHERE p.organization_id IS NOT NULL",
+    )
+    covered = _count(
+        seed_session,
+        "SELECT count(DISTINCT s.profile_id) FROM speaker s JOIN media_file f "
+        "ON f.id = s.media_file_id JOIN speaker_profile p ON p.id = s.profile_id "
+        "WHERE p.organization_id IS NOT NULL AND f.organization_id = p.organization_id "
+        "AND f.deleted_at IS NULL AND f.status = 'completed'",
+    )
+    assert profiles > 0
+    assert covered == profiles

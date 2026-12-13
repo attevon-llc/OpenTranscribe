@@ -268,8 +268,29 @@ def test_group_membership_reads_are_keyed_by_group_and_member(seed_session, seed
     ):
         plan = _plan(db, per_member)
         assert_scope_in_index_cond(plan, "user_group_member", "user_id")
+    # The world's 20 groups are one page, which a sequential scan rightly reads whole; a
+    # directory of 20,000 accounts that make groups is what the owner's index is for.
+    _groups_of_directory_accounts(db)
     plan = _plan(db, lambda: group_queries.group_name_taken(db, h["big_a"], "lib-group-1"))
     _reads_one_of(plan, indexes_led_by(db, "user_group", "owner_id"))
+    assert_scope_in_index_cond(plan, "user_group", "owner_id")
+
+
+#: Groups the directory accounts own in ``test_group_membership_reads_are_keyed_...`` (one each).
+DIRECTORY_GROUPS = 2_000
+
+
+def _groups_of_directory_accounts(db) -> None:
+    made = db.execute(
+        text(
+            "INSERT INTO user_group (uuid, name, owner_id) "
+            "SELECT gen_random_uuid(), 'plan-dir-group-' || u.id, u.id FROM \"user\" u "
+            "WHERE u.email LIKE 'plan-lib-dir-%' ORDER BY u.id LIMIT :n"
+        ),
+        {"n": DIRECTORY_GROUPS},
+    ).rowcount
+    assert made == DIRECTORY_GROUPS
+    db.execute(text("ANALYZE user_group"))
 
 
 def test_group_mapping_reads_touch_no_big_table(seed_session, seed_handle):
@@ -302,13 +323,39 @@ def test_a_service_account_is_found_among_the_directory_by_its_index(seed_sessio
     assert_index_used(plan, "ix_user_service_account_uuid")
 
 
-def test_a_service_accounts_in_flight_files_read_its_status_index(seed_session, seed_handle):
-    db, owner = seed_session, seed_handle["big_a"]
+def _in_flight(db, owner: int | None) -> int:
+    scope = "" if owner is None else "AND user_id = :u "
+    return int(
+        _scalar(
+            db,
+            "SELECT count(*) FROM media_file WHERE status IN "
+            f"('pending', 'queued', 'downloading', 'processing', 'cancelling') {scope}",
+            u=owner,
+        )
+    )
 
-    assert service_token_queries.count_in_flight_files(db, owner) > 0
-    plan = _plan(db, lambda: service_token_queries.count_in_flight_files(db, owner))
-    assert_index_used(plan, "idx_media_file_user_status_upload")
+
+def test_a_service_accounts_in_flight_files_read_its_status_index(seed_session, seed_handle):
+    """An account's in-flight count never reads its finished library.
+
+    An ordinary account owns a sliver of the platform's queue, and its count is a probe of the
+    ``(user_id, status)`` index. A heavy owner here holds 40% of the queue, and the planner
+    rightly reads the platform's in-flight rows by ``status`` instead (2.5x its own, far below
+    its 20,000 files): asserted as that bound, not as an index name.
+    """
+    db, h = seed_session, seed_handle
+    light, heavy = h["small_member_a"], h["big_a"]
+
+    assert 0 < service_token_queries.count_in_flight_files(db, light) <= _in_flight(db, light)
+    plan = _plan(db, lambda: service_token_queries.count_in_flight_files(db, light))
     assert_scope_in_index_cond(plan, "media_file", "user_id")
+    assert_scope_in_index_cond(plan, "media_file", "status")
+    assert rows_read(plan, "media_file") <= _in_flight(db, light), render(plan)
+
+    assert 0 < service_token_queries.count_in_flight_files(db, heavy) <= _in_flight(db, heavy)
+    plan = _plan(db, lambda: service_token_queries.count_in_flight_files(db, heavy))
+    assert_scope_in_index_cond(plan, "media_file", "status")
+    assert rows_read(plan, "media_file") <= _in_flight(db, None), render(plan)
 
 
 def test_token_writes_and_lookups_touch_no_big_table(seed_session, seed_handle):

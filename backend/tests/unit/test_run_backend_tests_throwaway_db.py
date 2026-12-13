@@ -559,3 +559,98 @@ def test_any_other_docker_run_failure_is_not_retried(fake_repo: Path) -> None:
     assert rc == 3, out
     assert len(_published_ports(fake_repo)) == 1
     assert "no such image" in out
+
+
+# --- tmpfs sizing: the library world does not fit the default ------------------------------------
+
+#: Mirrors scripts/lib/throwaway-pg.sh: the default, plus one library copy for the template, one
+#: for the build renamed into it, and one per xdist worker.
+_BASE_MB = 2048
+_COPY_MB = 512
+
+
+def _tmpfs_size(root: Path) -> str:
+    match = re.search(r"--tmpfs /var/lib/postgresql/data:rw,size=(\S+)", _run_call(root))
+    assert match, _run_call(root)
+    return match.group(1)
+
+
+def _plan_modules(root: Path) -> None:
+    unit = root / "backend" / "tests" / "unit"
+    unit.mkdir(parents=True)
+    (unit / "test_lib_plans.py").write_text(
+        "import plan_worlds\n\nPLAN_SEED = plan_worlds.LIBRARY_SEED\n"
+    )
+    (unit / "test_small_plans.py").write_text("PLAN_SEED = Seed(_seed)\n")
+    (unit / "test_plain.py").write_text("def test_x():\n    assert True\n")
+
+
+@pytest.mark.parametrize(
+    ("args", "workers"),
+    [
+        (("-n", "4"), 4),
+        (("-n3",), 3),
+        (("--numprocesses=5",), 5),
+        (("--numprocesses", "2"), 2),
+        (("-n", "0"), 1),
+    ],
+)
+def test_a_library_world_run_gets_a_copy_per_worker(
+    fake_repo: Path, args: tuple[str, ...], workers: int
+) -> None:
+    _plan_modules(fake_repo)
+    rc, out = _run(
+        fake_repo,
+        "--throwaway-db",
+        *args,
+        "tests/unit/test_lib_plans.py",
+        OT_TEST_PG_TMPFS_SIZE="",
+    )
+    assert rc == 0, out
+    assert _tmpfs_size(fake_repo) == f"{_BASE_MB + (workers + 2) * _COPY_MB}m"
+    assert f"library world selected, {workers} xdist worker(s)" in out
+
+
+def test_a_node_id_and_the_default_selection_count_as_their_files(fake_repo: Path) -> None:
+    _plan_modules(fake_repo)
+    rc, out = _run(
+        fake_repo,
+        "--throwaway-db",
+        "-n",
+        "1",
+        "tests/unit/test_lib_plans.py::test_x",
+        OT_TEST_PG_TMPFS_SIZE="",
+    )
+    assert rc == 0, out
+    assert _tmpfs_size(fake_repo) == f"{_BASE_MB + 3 * _COPY_MB}m"
+
+
+def test_no_selection_is_the_whole_tree_with_every_cpu(fake_repo: Path) -> None:
+    _plan_modules(fake_repo)
+    rc, out = _run(fake_repo, "--throwaway-db", OT_TEST_PG_TMPFS_SIZE="")
+    assert rc == 0, out
+    cpus = len(os.sched_getaffinity(0))  # what nproc reports
+    assert _tmpfs_size(fake_repo) == f"{_BASE_MB + (cpus + 2) * _COPY_MB}m"
+
+
+@pytest.mark.parametrize("selected", ["tests/unit/test_small_plans.py", "tests/unit/test_plain.py"])
+def test_a_run_without_the_library_world_keeps_the_default(fake_repo: Path, selected: str) -> None:
+    _plan_modules(fake_repo)
+    rc, out = _run(fake_repo, "--throwaway-db", "-n", "4", selected, OT_TEST_PG_TMPFS_SIZE="")
+    assert rc == 0, out
+    assert _tmpfs_size(fake_repo) == "2g"
+    assert "library world selected" not in out
+
+
+def test_an_explicit_size_always_wins(fake_repo: Path) -> None:
+    _plan_modules(fake_repo)
+    rc, out = _run(
+        fake_repo,
+        "--throwaway-db",
+        "-n",
+        "4",
+        "tests/unit/test_lib_plans.py",
+        OT_TEST_PG_TMPFS_SIZE="3g",
+    )
+    assert rc == 0, out
+    assert _tmpfs_size(fake_repo) == "3g"

@@ -63,8 +63,10 @@ class MediaFile(OwnerSinceMixin, Base):
     __tablename__ = "media_file"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    # No index=True: the UNIQUE constraint's own index (media_file_uuid_key) serves every uuid
+    # lookup, and v501 dropped the plain duplicate beside it.
     uuid: Mapped[uuid_pkg.UUID] = mapped_column(
-        UUID(as_uuid=True), unique=True, nullable=False, default=uuid7, index=True
+        UUID(as_uuid=True), unique=True, nullable=False, default=uuid7
     )
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("user.id"), nullable=False)
     # Cloud-edition seam: tenant scope (NULL = personal). Written by the cloud layer.

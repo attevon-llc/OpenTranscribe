@@ -90,6 +90,63 @@ tpg_port_is_stock() {
     ((port >= STOCK_PORT_LOW && port <= STOCK_PORT_HIGH))
 }
 
+# The library world (backend/tests/plan_worlds.py LIBRARY_SEED) does not fit the 2 GB default.
+# Measured 2026-12-13 on a run of the auth and admin plan modules: the seed template is 392 MB, every
+# module copies it (CREATE DATABASE ... STRATEGY WAL_LOG, so the copy is also written to pg_wal, which
+# reached 1.0 GB), and the data directory held 2.2 GB with one template and three copies. So: the
+# default, plus 512 MB (392 MB rounded up for the rows a test writes) for the template, the copy a
+# build renames into it, and one copy per xdist worker, each of which holds its module's copy at once.
+TPG_LIBRARY_COPY_MB=512
+TPG_BASE_TMPFS_MB=2048
+
+# tpg_pytest_workers <pytest args...> -> the xdist worker count those args run with. `-n auto` (or
+# `logical`, or no -n at all: pyproject's addopts carry `-n auto`) is every CPU this process may use.
+tpg_pytest_workers() {
+    local n="auto" prev=""
+    for arg in "$@"; do
+        case "$prev" in -n | --numprocesses) n="$arg" ;; esac
+        case "$arg" in
+            -n?*) n="${arg#-n}" ;;
+            --numprocesses=*) n="${arg#--numprocesses=}" ;;
+        esac
+        prev="$arg"
+    done
+    case "$n" in
+        auto | logical) nproc ;;
+        0) echo 1 ;;
+        *[!0-9]* | "") nproc ;;
+        *) echo "$n" ;;
+    esac
+}
+
+# tpg_selects_library_world <backend_dir> <pytest args...> -> 0 when a test file those args select
+# declares `PLAN_SEED = ... LIBRARY_SEED`. The selection is every argument that names an existing
+# path under <backend_dir> (a node id's `::` part dropped); none at all means the default, tests/.
+tpg_selects_library_world() {
+    local backend_dir="$1" arg path paths=()
+    shift
+    for arg in "$@"; do
+        [[ "$arg" == -* ]] && continue
+        path="${arg%%::*}"
+        [[ -e "$backend_dir/$path" ]] && paths+=("$backend_dir/$path")
+    done
+    ((${#paths[@]})) || paths=("$backend_dir/tests")
+    grep -rqE --include='*.py' '^PLAN_SEED[[:space:]]*=.*LIBRARY_SEED' "${paths[@]}" 2>/dev/null
+}
+
+# tpg_size_tmpfs <backend_dir> <pytest args...> -> sets TPG_TMPFS_SIZE for what the run selects,
+# unless OT_TEST_PG_TMPFS_SIZE was given (an explicit size always wins). tmpfs is a ceiling, not a
+# reservation: only what Postgres writes takes memory.
+tpg_size_tmpfs() {
+    local backend_dir="$1" workers
+    shift
+    [[ -n "${OT_TEST_PG_TMPFS_SIZE:-}" ]] && return 0
+    tpg_selects_library_world "$backend_dir" "$@" || return 0
+    workers="$(tpg_pytest_workers "$@")"
+    TPG_TMPFS_SIZE="$((TPG_BASE_TMPFS_MB + (workers + 2) * TPG_LIBRARY_COPY_MB))m"
+    echo ">> library world selected, ${workers} xdist worker(s): tmpfs ${TPG_TMPFS_SIZE}" >&2
+}
+
 # tpg_proc_start <pid> -> the kernel start time (clock ticks) of <pid>, empty when it is gone.
 # Paired with the pid so a recycled pid is not mistaken for the original runner.
 tpg_proc_start() {

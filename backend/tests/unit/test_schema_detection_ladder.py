@@ -266,6 +266,7 @@ _MODERN_BASE_TABLES = _ORPHANS | {
     "user_diarization_settings",
 }
 _MODERN_BASE_MARKERS = {
+    ("index", "idx_media_file_uuid"),
     col("media_file", "requested_min_speakers"),
     col("watch_source", "min_speakers"),
     ("data", "v483_drop_speaker_count_inputs"),
@@ -287,7 +288,10 @@ _MODERN_CHAIN: list[Step] = [
         "v369_superuser_role_invariant",
         markers={("constraint", "ck_user_superuser_matches_role")},
     ),
-    step("v370_add_media_file_quarantine", markers={col("media_file", "is_quarantined")}),
+    step(
+        "v370_add_media_file_quarantine",
+        markers={col("media_file", "is_quarantined"), ("index", "ix_media_file_is_quarantined")},
+    ),
     step(
         "v371_repair_cloud_seams_columns",
         markers={col("media_file", "pre_quarantine_status"), col("user", "external_id")},
@@ -594,6 +598,10 @@ _MODERN_CHAIN: list[Step] = [
         "v500_add_pg_trgm_extension",
         markers={("proc", "show_trgm")},
     ),
+    step(
+        "v501_drop_redundant_media_file_indexes",
+        drop_markers={("index", "idx_media_file_uuid"), ("index", "ix_media_file_is_quarantined")},
+    ),
 ]
 
 
@@ -694,8 +702,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 96
-    assert len(pinned) == 140
+    assert len(_MODERN_CHAIN) == 97
+    assert len(pinned) == 141
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -821,7 +829,8 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_setting", "search.chunk_target_words"),  # v497
         ("has_constraint", "ck_speaker_profile_consent_state", None, False),  # v498
         ("has_constraint", "ck_dsr_extension", None, False),  # v499
-        ("has_function", "show_trgm"),  # v500, the last probe
+        ("has_function", "show_trgm"),  # v500
+        ("has_index", "ix_media_file_is_quarantined", "media_file"),  # v501, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

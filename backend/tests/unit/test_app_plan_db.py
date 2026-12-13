@@ -70,9 +70,8 @@ def test_a_uuid_array_parameter_is_explained_as_the_driver_sent_it(db_session):
 
     plan = explain_last(db_session, lambda: db_session.execute(stmt, params).all(), forced=True)
 
-    # The plan is of the query the driver ran: both uuids sit in the index condition. Which of
-    # the two indexes on media_file.uuid (media_file_uuid_key, idx_media_file_uuid) serves it
-    # is the planner's coin toss between equal costs, so it is not asserted.
+    # The plan is of the query the driver ran: both uuids sit in the index condition. Which
+    # index on media_file.uuid serves it is the schema's business, so it is not asserted.
     assert_scope_in_index_cond(plan, "media_file", "uuid")
     conds = " ".join(n.get("Index Cond", "") for n in nodes(plan))
     assert all(u in conds for u in params["uuids"]), render(plan)

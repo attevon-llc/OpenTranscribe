@@ -193,12 +193,24 @@ def _active_hold_covers_file() -> ColumnElement[bool]:
     )
 
 
+def _platform_flag() -> ColumnElement[bool]:
+    """SQL predicate: the takedown's platform flag is set.
+
+    The bare boolean, not ``IS TRUE`` (the column is NOT NULL, so they agree): the bare column
+    implies the predicate ``is_quarantined OR legal_hold`` of the partial takedown review
+    indexes (``app/db/list_indexes.py``), so the rare flagged rows are read from them; the
+    planner cannot prove that implication from ``legal_hold IS TRUE`` and scans ``media_file``
+    (PostgreSQL 17, "Partial Indexes").
+    """
+    return MediaFile.legal_hold.expression
+
+
 def held_pred() -> ColumnElement[bool]:
     """SQL predicate: the ``MediaFile`` row is held by the platform or by an organization.
 
     A platform ``content_hold`` row is covered by the same EXISTS as an organization's.
     """
-    return or_(MediaFile.legal_hold.is_(True), _active_hold_covers_file())
+    return or_(_platform_flag(), _active_hold_covers_file())
 
 
 def not_held_pred() -> ColumnElement[bool]:
@@ -221,7 +233,7 @@ def held_file_ids() -> CompoundSelect[tuple[int]]:
     """
     return (
         select(MediaFile.id)
-        .where(MediaFile.legal_hold.is_(True))
+        .where(_platform_flag())
         .union(
             select(ContentHoldFile.media_file_id)
             .join(ContentHold, ContentHold.id == ContentHoldFile.hold_id)

@@ -12,7 +12,6 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement
 from sqlalchemy import exists
-from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
@@ -28,6 +27,7 @@ from app.models.content_hold import ContentHoldFile
 from app.models.media import MediaFile
 from app.schemas.content_hold import HoldSummary
 from app.services.hold_guard import HoldState
+from app.services.hold_guard import held_file_ids
 from app.services.hold_guard import hold_state
 from app.services.hold_guard import hold_states
 from app.services.hold_guard import revealed_uuids
@@ -56,25 +56,22 @@ def held_member_file_ids(
 ) -> list[int]:
     """Up to ``limit`` files of the collection that anyone holds, lowest id first.
 
-    One statement: ``EXISTS`` against the unreleased holds that list the file
-    (``content_hold_file``) and against the platform flag (``media_file.legal_hold``), probed
-    per member through the collection's ``(collection_id, media_file_id)`` index. Nothing is
-    loaded into Python but the held ids themselves, so a collection of any size is checked with
-    a result that never exceeds ``limit``.
+    One statement: the collection's members, read through its ``collection_id`` index, kept when
+    they are in :func:`~app.services.hold_guard.held_file_ids` (the platform flag's rare rows
+    from the partial takedown review index, UNION the files of unreleased holds), a hashed
+    semi-join rather than a per-member probe. The guard is the one definition of "held", so a
+    new hold source reaches this check too. Nothing is loaded into Python but the held ids
+    themselves, so a collection of any size is checked with a result that never exceeds
+    ``limit``.
     """
-    on_hold = exists().where(
-        ContentHoldFile.media_file_id == CollectionMember.media_file_id,
-        ContentHold.id == ContentHoldFile.hold_id,
-        ContentHold.released_at.is_(None),
-    )
-    platform_held = exists().where(
-        MediaFile.id == CollectionMember.media_file_id, MediaFile.legal_hold.is_(True)
-    )
     return [
         int(i)
         for i in db.scalars(
             select(CollectionMember.media_file_id)
-            .where(CollectionMember.collection_id == collection_id, or_(on_hold, platform_held))
+            .where(
+                CollectionMember.collection_id == collection_id,
+                CollectionMember.media_file_id.in_(held_file_ids()),
+            )
             .order_by(CollectionMember.media_file_id, CollectionMember.id)
             .limit(limit)
         )

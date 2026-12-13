@@ -60,9 +60,9 @@ Use it from a plan module::
   (``completed``, ``in_progress`` or ``failed``), created a minute after the upload, and a
   ``summarization`` row for every second completed file of each owner, in upload order:
   ``task`` grows with the library, as the pipeline leaves it.
-- **Sessions and MFA.** ``refresh_token`` rows the way rotation leaves them: thousands per heavy
-  owner, a few live, half revoked but not yet expired, half expired and not yet swept;
-  ``user_mfa`` for every third account.
+- **Sessions and MFA.** ``refresh_token`` rows the way rotation and the sweep leave them:
+  thousands per heavy owner, a few live, one in ``EXPIRED_EVERY`` expired and not yet swept, the
+  rest revoked but not yet expired; ``user_mfa`` for every third account.
 
 The collection, membership and session counts are what plan modules extend: one that needs a new
 table filled adds a statement here (the key follows this file, so the template rebuilds once).
@@ -110,6 +110,12 @@ SESSIONS_BIG = 3_000
 SESSIONS_SMALL = 20
 ACTIVE_SESSIONS_BIG = 10
 ACTIVE_SESSIONS_SMALL = 2
+#: One spent session row in this many has expired and waits for the sweep: the daily
+#: ``auth.cleanup_expired_refresh_tokens`` deletes expired rows, and a row lives
+#: ``JWT_REFRESH_TOKEN_EXPIRE_DAYS`` (7) days, so at most one day's expiries in eight sit unswept.
+#: A world where most rows are expired makes ``expires_at > now()`` look selective, and the
+#: planner reads every unexpired session of the platform instead of the user's live ones.
+EXPIRED_EVERY = 8
 
 #: Every time the world writes is fixed, so the template is not rebuilt daily.
 BASE_TIME = "2026-01-01 00:00:00+00"
@@ -587,9 +593,9 @@ def _sessions(conn: Connection, ids: dict[str, int], big: set[int]) -> None:
         "created_at, last_activity_at, absolute_expires_at, user_agent, ip_address) "
         "SELECT o.uid, encode(sha256(convert_to('plan-lib-' || o.uid || '-' || n, 'UTF8')), "
         "'hex'), gen_random_uuid()::text, "
-        "CASE WHEN n <= o.active OR n % 2 = 0 THEN CAST(:future AS timestamptz) "
+        "CASE WHEN n <= o.active OR n % :expired_every <> 0 THEN CAST(:future AS timestamptz) "
         "ELSE t.at + interval '7 days' END, "
-        "CASE WHEN n > o.active AND n % 2 = 0 THEN t.at + interval '1 hour' END, "
+        "CASE WHEN n > o.active AND n % :expired_every <> 0 THEN t.at + interval '1 hour' END, "
         "t.at, t.at, CASE WHEN n <= o.active THEN CAST(:future AS timestamptz) "
         "ELSE t.at + interval '30 days' END, 'plan-world', '10.0.0.1' "
         "FROM unnest(CAST(:uids AS integer[]), CAST(:counts AS integer[]), "
@@ -602,6 +608,7 @@ def _sessions(conn: Connection, ids: dict[str, int], big: set[int]) -> None:
         active=[p[2] for p in plan],
         base=BASE_TIME,
         future=FUTURE_TIME,
+        expired_every=EXPIRED_EVERY,
     )
     _exec(
         conn,

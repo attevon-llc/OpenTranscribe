@@ -1,7 +1,8 @@
-"""Schema detection, v498 onward: privacy rights (issue #1132), then v500's trigram extension.
+"""Schema detection, v498 onward: privacy rights (issue #1132), v500's trigram extension, v501.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
-subject request log and the privacy export job table; v500 the ``pg_trgm`` extension. This era
+subject request log and the privacy export job table; v500 the ``pg_trgm`` extension; v501 drops
+two redundant ``media_file`` indexes. This era
 builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
 ``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
 newest-first ladder (``ladder.py``), and its first arm is the top of it.
@@ -27,6 +28,7 @@ class PrivacyRightsFacts:
     has_consent_record: bool
     has_dsr_and_export: bool
     has_pg_trgm: bool
+    has_redundant_media_file_indexes: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -42,6 +44,10 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         # the extension defines (``app.db.trigram_indexes.EXTENSION``); the GIN indexes are built
         # after the upgrade and never probed.
         has_pg_trgm=cat.has_function("show_trgm"),
+        # v501: drops two redundant ``media_file`` indexes and leaves nothing to key on, so the
+        # arm keys on their ABSENCE (the v486 shape): either one still there means not yet.
+        has_redundant_media_file_indexes=cat.has_index("idx_media_file_uuid", table="media_file")
+        or cat.has_index("ix_media_file_is_quarantined", table="media_file"),
     )
 
 
@@ -60,7 +66,13 @@ def matches_v500(f: SchemaFacts) -> bool:
     return matches_v499(f) and f.privacy.has_pg_trgm
 
 
+def matches_v501(f: SchemaFacts) -> bool:
+    """v501 leaves no marker: both indexes it drops must be gone."""
+    return matches_v500(f) and not f.privacy.has_redundant_media_file_indexes
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v501, "v501_drop_redundant_media_file_indexes"),
     (matches_v500, "v500_add_pg_trgm_extension"),
     (matches_v499, "v499_add_data_subject_request_and_export"),
     (matches_v498, "v498_add_voiceprint_consent_record"),

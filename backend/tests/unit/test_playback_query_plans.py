@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
+from app_plan import assert_scope_in_index_cond
 from app_plan import explain_last
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -66,7 +67,7 @@ def test_the_per_request_access_check_is_one_index_scan_on_the_uuid(seed_session
     )
 
     assert_no_seq_scan(plan, "media_file")
-    assert_index_used(plan, "idx_media_file_uuid")
+    assert_scope_in_index_cond(plan, "media_file", "uuid")
 
 
 def test_the_legacy_rendition_page_is_served_by_an_index(db_session):
@@ -92,7 +93,7 @@ def test_the_pre_render_lookup_is_one_index_scan_on_the_uuid(seed_session):
     )
 
     assert_no_seq_scan(plan, "media_file")
-    assert_index_used(plan, "idx_media_file_uuid")
+    assert_scope_in_index_cond(plan, "media_file", "uuid")
 
 
 def test_the_pre_render_page_walks_the_primary_key(seed_session):

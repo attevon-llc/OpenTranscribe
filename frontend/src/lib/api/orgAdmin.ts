@@ -244,10 +244,12 @@ export class OrgAdminApi {
   static async listHolds(params?: {
     active_only?: boolean;
     limit?: number;
-    offset?: number;
-  }): Promise<{ holds: OrgHold[]; total: number }> {
-    const response = await axiosInstance.get('/org-admin/holds', { params });
-    return { holds: response.data.holds ?? [], total: response.data.total ?? 0 };
+    cursor?: string | null;
+  }): Promise<{ holds: OrgHold[]; next_cursor: string | null }> {
+    const response = await axiosInstance.get('/org-admin/holds', {
+      params: { ...params, cursor: params?.cursor ?? undefined },
+    });
+    return { holds: response.data.holds ?? [], next_cursor: response.data.next_cursor ?? null };
   }
 
   /** One hold with the files it covers (up to 500). 404 for a hold of another organization. */

@@ -200,17 +200,17 @@ def test_release_keeps_the_record_and_a_second_release_is_a_409(client, gov, ope
     with gov.acting_as(operator, org=None):
         released = client.post(f"{HOLDS}/{hold_uuid}/release", json={"reason": REASON})
         again = client.post(f"{HOLDS}/{hold_uuid}/release", json={"reason": REASON})
-        active = gov.own_platform_listing(client.get(HOLDS).json(), active_only=True)
+        active = gov.own_platform_listing(client.get(HOLDS).json())
         history = gov.own_platform_listing(
-            client.get(HOLDS, params={"active_only": "false"}).json(), active_only=False
+            client.get(HOLDS, params={"active_only": "false"}).json()
         )
     assert released.status_code == status.HTTP_200_OK, released.text
     assert released.json()["active"] is False and released.json()["release_reason"] == REASON
     assert released.json()["released_by_display"] == operator.full_name
     assert again.status_code == status.HTTP_409_CONFLICT
     assert not hold_state(gov.db, f.id).held and freed == [f.uuid]
-    assert active == {"holds": [], "total": 0}
-    assert [h["uuid"] for h in history["holds"]] == [hold_uuid] and history["total"] == 1
+    assert active == {"holds": []}
+    assert [h["uuid"] for h in history["holds"]] == [hold_uuid]
 
 
 def test_a_file_an_organization_also_holds_stays_held_after_the_platform_release(
@@ -278,12 +278,10 @@ def test_an_organizations_hold_is_a_404_here_and_never_listed(client, gov, opera
     ).hold
     gov.db.commit()
     with gov.acting_as(operator, org=None):
-        listed = gov.own_platform_listing(
-            client.get(HOLDS, params={"active_only": "false"}).json(), active_only=False
-        )
+        listed = gov.own_platform_listing(client.get(HOLDS, params={"active_only": "false"}).json())
         read = client.get(f"{HOLDS}/{org_hold.uuid}")
         released = client.post(f"{HOLDS}/{org_hold.uuid}/release", json={"reason": REASON})
-    assert listed == {"holds": [], "total": 0}
+    assert listed == {"holds": []}
     assert read.status_code == released.status_code == status.HTTP_404_NOT_FOUND
     assert REASON not in read.text + released.text
     gov.db.refresh(org_hold)

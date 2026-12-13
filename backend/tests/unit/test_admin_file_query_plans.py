@@ -189,7 +189,7 @@ def test_an_organizations_file_picker_reads_only_its_tenant(seed_session, seed_h
     """``/org-admin/holds`` picker: the text match is filtered inside the tenant's files.
 
     A substring (``ILIKE '%x%'``) has no B-tree to use, and each organization here holds 40%
-    of the library, so the count is one pass over at most the table; a per-tenant bound needs
+    of the library, so a page is one pass over at most the table; a per-tenant bound needs
     a trigram index (the open decision in the lane report)."""
     db, h = seed_session, seed_handle
     org = h["org_b"]
@@ -200,14 +200,13 @@ def test_an_organizations_file_picker_reads_only_its_tenant(seed_session, seed_h
     )
     table_rows = int(db.execute(text("SELECT count(*) FROM media_file")).scalar_one())
 
-    matches, total = search_files_for_admin(db, search="lib-12", organization_id=org, limit=PAGE)
-    assert total > PAGE and len(matches) == PAGE
+    matches, cursor = search_files_for_admin(db, search="lib-12", organization_id=org, limit=PAGE)
+    assert cursor is not None and len(matches) == PAGE
     assert all("lib-12" in str(m.file.filename) for m in matches)
     where = [title_or_filename_matches("lib-12"), org_scope_pred(MediaFile.organization_id, org)]
-    assert afq.count_admin_file_matches(db, where) == total
     for call in (
-        lambda: afq.count_admin_file_matches(db, where),
-        lambda: afq.admin_file_match_rows(db, where, offset=0, limit=PAGE),
+        lambda: afq.admin_file_match_rows(db, where, cursor=None, limit=PAGE),
+        lambda: afq.admin_file_match_rows(db, where, cursor=cursor, limit=PAGE),
     ):
         plan = explain_last(db, call, analyze=True)
         looped = [
@@ -389,9 +388,9 @@ def test_collection_holds_are_read_by_collection_and_file_keys(seed_session, see
     found = chq.find_org_hold(db, org, hold_uuid)
     assert found is not None and found.id == hold_id
     assert chq.find_org_hold(db, h["org_b"], hold_uuid) is None
-    holds, total = chq.list_holds(db, org, limit=PAGE, offset=0)
-    assert total == 1 and holds[0].id == hold_id
-    assert chq.list_platform_holds(db, limit=PAGE, offset=0)[1] == 0
+    holds, cursor = chq.list_holds(db, org, limit=PAGE)
+    assert cursor is None and [h.id for h in holds] == [hold_id]
+    assert chq.list_platform_holds(db, limit=PAGE) == ([], None)
 
     plan = _plan(db, lambda: chq.held_by_collection_hold(db, cid, page))
     _reads_one_of(plan, indexes_led_by(db, "content_hold_file", "media_file_id"))
@@ -400,8 +399,8 @@ def test_collection_holds_are_read_by_collection_and_file_keys(seed_session, see
         lambda: chq.collection_has_active_hold(db, cid),
         lambda: chq.collection_hold_states(db, [cid]),
         lambda: chq.find_org_hold(db, org, hold_uuid),
-        lambda: chq.list_holds(db, org, limit=PAGE, offset=0),
-        lambda: chq.list_platform_holds(db, limit=PAGE, offset=0),
+        lambda: chq.list_holds(db, org, limit=PAGE),
+        lambda: chq.list_platform_holds(db, limit=PAGE),
     ):
         for each in _plans(db, call):
             assert scanned(each) < POINT * 2, render(each)

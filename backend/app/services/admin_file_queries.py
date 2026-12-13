@@ -141,23 +141,32 @@ def retention_eligible_sample(db: Session, eligible: ColumnElement[bool], limit:
     )
 
 
-def count_admin_file_matches(db: Session, where: list[ColumnElement[bool]]) -> int:
-    """How many files satisfy ``where`` (an administrator's picker: text match and tenant)."""
-    return int(db.execute(select(func.count(MediaFile.id)).where(*where)).scalar_one())
+#: The pickers' order: newest upload first, ``id`` as the tie-break. ``upload_time`` only has a
+#: server default, so its NULLs sort first, PostgreSQL's default for DESC.
+ADMIN_FILE_MATCH_KEYSET = Keyset(
+    [MediaFile.upload_time, MediaFile.id], ["desc", "desc"], ["first", None]
+)
 
 
 def admin_file_match_rows(
-    db: Session, where: list[ColumnElement[bool]], *, offset: int, limit: int
-) -> list[Any]:
-    """``(file, owner, organization)`` rows satisfying ``where``, newest upload first."""
-    return list(
-        db.execute(
-            select(MediaFile, User, Organization)
-            .outerjoin(User, User.id == MediaFile.user_id)
-            .outerjoin(Organization, Organization.id == MediaFile.organization_id)
-            .where(*where)
-            .order_by(MediaFile.upload_time.desc(), MediaFile.id.desc())
-            .offset(offset)
-            .limit(limit)
-        ).all()
+    db: Session, where: list[ColumnElement[bool]], *, cursor: str | None, limit: int
+) -> tuple[list[Any], str | None]:
+    """A keyset page of ``(file, owner, organization)`` rows satisfying ``where``, newest first.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a file-picker cursor (the API answers 422).
+    """
+    stmt = (
+        select(MediaFile, User, Organization)
+        .outerjoin(User, User.id == MediaFile.user_id)
+        .outerjoin(Organization, Organization.id == MediaFile.organization_id)
+        .where(*where)
+    )
+    stmt = after(stmt, ADMIN_FILE_MATCH_KEYSET, ADMIN_FILE_MATCH_KEYSET.parse(cursor))
+    rows = db.execute(stmt.order_by(*ADMIN_FILE_MATCH_KEYSET.order_by()).limit(limit + 1)).all()
+    return split_page(
+        rows,
+        limit,
+        ADMIN_FILE_MATCH_KEYSET,
+        values=lambda r: ADMIN_FILE_MATCH_KEYSET.values_of(r[0]),
     )

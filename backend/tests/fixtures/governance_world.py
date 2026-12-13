@@ -21,7 +21,6 @@ from sqlalchemy.orm import Session
 
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
-from app.models.content_hold import AUTHORITY_PLATFORM
 from app.models.content_hold import ContentHold
 from app.models.media import MediaFile
 from app.models.organization import Organization
@@ -72,17 +71,9 @@ class GovWorld:
         """Hold records created since this world was built."""
         return [h for h in self.db.query(ContentHold).all() if str(h.uuid) not in self.prior_holds]
 
-    def own_platform_listing(self, listed: dict, *, active_only: bool) -> dict:
+    def own_platform_listing(self, listed: dict) -> dict:
         """A platform hold listing with the records that predate this world taken out of it."""
-        prior = sum(
-            1
-            for authority, active in self.prior_holds.values()
-            if authority == AUTHORITY_PLATFORM and (active or not active_only)
-        )
-        return {
-            "holds": [h for h in listed["holds"] if h["uuid"] not in self.prior_holds],
-            "total": listed["total"] - prior,
-        }
+        return {"holds": [h for h in listed["holds"] if h["uuid"] not in self.prior_holds]}
 
     def join(self, user: User, org: Organization | None = None, role: str = "org:member") -> None:
         self.db.add(

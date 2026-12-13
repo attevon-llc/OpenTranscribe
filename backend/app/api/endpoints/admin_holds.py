@@ -102,12 +102,12 @@ def _serialize(db: Session, rows: list[ContentHold], *, with_files: bool = False
 def list_admin_holds(
     active_only: bool = Query(True, description="Only holds that are still in force"),
     limit: int = Query(100, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
     """The platform's legal holds, newest first. Organization holds are never listed here."""
-    rows, total = list_platform_holds(db, active_only=active_only, limit=limit, offset=offset)
+    rows, next_cursor = list_platform_holds(db, active_only=active_only, limit=limit, cursor=cursor)
     audit_metadata_access(
         db,
         current_user,
@@ -115,7 +115,7 @@ def list_admin_holds(
         count=len(rows),
         organization_ids=tenants_of(db, rows),
     )
-    return HoldList(holds=_serialize(db, rows), total=total)
+    return HoldList(holds=_serialize(db, rows), limit=limit, next_cursor=next_cursor)
 
 
 @router.get("/files/search", response_model=AdminFileSearchResult)
@@ -125,13 +125,13 @@ def search_admin_hold_files(
     response: Response,
     q: str = Query(..., min_length=1, max_length=200, description="Part of a title or file name"),
     limit: int = Query(20, ge=1, le=ADMIN_FILE_SEARCH_MAX),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> Any:
     """Files of any tenant whose title or file name contains ``q``, for the hold and takedown pickers."""
-    matches, total = search_files_for_admin(
-        db, search=q.strip(), organization_id=UNSCOPED, limit=limit, offset=offset
+    matches, next_cursor = search_files_for_admin(
+        db, search=q.strip(), organization_id=UNSCOPED, limit=limit, cursor=cursor
     )
     audit_metadata_access(
         db,
@@ -140,7 +140,7 @@ def search_admin_hold_files(
         count=len(matches),
         organization_ids=(m.file.organization_id for m in matches),
     )
-    return admin_file_search_result(matches, total, with_organization=True)
+    return admin_file_search_result(matches, next_cursor, limit=limit, with_organization=True)
 
 
 @router.get("/{hold_uuid}", response_model=HoldOut)

@@ -12,7 +12,7 @@ every row.
 The text match is the gallery's own (:func:`title_or_filename_matches`, which
 ``services/file_list_filters.apply_search_filter`` also uses), the tenant gate is
 ``permission_service.org_scope_pred``, the hold badge is ``content_hold_queries`` and the trash
-and takedown state is ``file_availability``, the two statements are ``admin_file_queries``: no predicate here is a second copy of one elsewhere.
+and takedown state is ``file_availability``, the statement is ``admin_file_queries``: no predicate here is a second copy of one elsewhere.
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ from app.schemas.content_hold import AdminFileSearchResult
 from app.schemas.content_hold import FileAvailability
 from app.schemas.content_hold import HoldSummary
 from app.services.admin_file_queries import admin_file_match_rows
-from app.services.admin_file_queries import count_admin_file_matches
 from app.services.content_hold_queries import list_hold_summaries
 from app.services.file_availability import index_availability
 from app.services.permission_service import org_scope_pred
@@ -77,9 +76,9 @@ def search_files_for_admin(
     search: str,
     organization_id: OrgScope,
     limit: int,
-    offset: int = 0,
-) -> tuple[list[AdminFileMatch], int]:
-    """Files whose title or name contains ``search``, newest upload first, and the total.
+    cursor: str | None = None,
+) -> tuple[list[AdminFileMatch], str | None]:
+    """Files whose title or name contains ``search``, newest upload first, and the next cursor.
 
     Args:
         db: Session.
@@ -87,20 +86,24 @@ def search_files_for_admin(
         organization_id: An organization's id for its administrator, ``UNSCOPED`` for an
             instance administrator (every tenant).
         limit: Page size, capped at :data:`ADMIN_FILE_SEARCH_MAX`.
-        offset: Rows to skip.
+        cursor: The previous page's cursor (``None``: the first page).
 
     Returns:
-        The page of matches and the number of matching files.
+        The page of matches and the cursor after it (``None`` on the last page).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a picker cursor (the API answers 422).
     """
     if not search:
-        return [], 0  # whitespace only: a picker asks for something, never for everything
+        return [], None  # whitespace only: a picker asks for something, never for everything
     where = [title_or_filename_matches(search)]
     tenant = org_scope_pred(MediaFile.organization_id, organization_id)
     if tenant is not None:
         where.append(tenant)
 
-    total = count_admin_file_matches(db, where)
-    rows = admin_file_match_rows(db, where, offset=offset, limit=min(limit, ADMIN_FILE_SEARCH_MAX))
+    rows, next_cursor = admin_file_match_rows(
+        db, where, cursor=cursor, limit=min(limit, ADMIN_FILE_SEARCH_MAX)
+    )
     holds = list_hold_summaries(db, (int(f.id) for f, _owner, _org in rows))
     return [
         AdminFileMatch(
@@ -111,11 +114,11 @@ def search_files_for_admin(
             hold=holds[int(f.id)],
         )
         for f, owner, org in rows
-    ], total
+    ], next_cursor
 
 
 def admin_file_search_result(
-    matches: list[AdminFileMatch], total: int, *, with_organization: bool
+    matches: list[AdminFileMatch], next_cursor: str | None, *, limit: int, with_organization: bool
 ) -> AdminFileSearchResult:
     """The wire shape; an organization's own search leaves its (single) organization out."""
     return AdminFileSearchResult(
@@ -132,5 +135,6 @@ def admin_file_search_result(
             )
             for m in matches
         ],
-        total=total,
+        limit=limit,
+        next_cursor=next_cursor,
     )

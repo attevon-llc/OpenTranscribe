@@ -79,7 +79,7 @@ def test_an_org_admin_finds_every_members_file_in_the_organization(client, gov, 
     assert by_uuid[str(taken_down.uuid)]["availability"] == "quarantined"
     assert by_uuid[str(alices.uuid)]["availability"] == "available"
     assert by_uuid[str(alices.uuid)]["organization_name"] is None  # its own organization
-    assert response.json()["total"] == 3
+    assert response.json()["next_cursor"] is None
 
 
 def test_an_org_admin_cannot_find_another_organizations_or_a_personal_file(
@@ -93,7 +93,7 @@ def test_an_org_admin_cannot_find_another_organizations_or_a_personal_file(
         response = client.get(ORG_SEARCH, params={"q": word})
 
     assert _uuids(response) == {str(mine.uuid)}
-    assert response.json()["total"] == 1
+    assert response.json()["next_cursor"] is None
 
 
 def test_a_platform_admin_finds_any_tenants_file_with_its_organization(client, gov, operator, word):
@@ -165,8 +165,8 @@ def test_pages_are_capped_and_a_blank_query_returns_nothing(client, gov, operato
 
     assert too_big.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert len(page.json()["files"]) == 2
-    assert page.json()["total"] == 3
-    assert blank.json() == {"files": [], "total": 0}
+    assert page.json()["next_cursor"] is not None and page.json()["limit"] == 2
+    assert blank.json() == {"files": [], "limit": 20, "next_cursor": None}
 
 
 def test_both_search_routes_answer_200_with_the_real_limiter_on(

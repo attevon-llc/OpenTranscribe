@@ -254,7 +254,7 @@ def test_another_organizations_hold_is_a_404_to_read_and_release(client, gov, ho
         listed = client.get(HOLDS).json()
         read = client.get(f"{HOLDS}/{theirs}")
         released = client.post(f"{HOLDS}/{theirs}/release", json={"reason": REASON})
-    assert listed["total"] == 0 and listed["holds"] == []
+    assert listed["next_cursor"] is None and listed["holds"] == []
     assert read.status_code == status.HTTP_404_NOT_FOUND
     assert released.status_code == status.HTTP_404_NOT_FOUND
     assert hold_state(gov.db, foreign_file.id).held, "the foreign hold is untouched"
@@ -277,8 +277,8 @@ def test_release_frees_the_file_notifies_the_sweep_and_keeps_the_record(
     assert again.status_code == status.HTTP_409_CONFLICT
     assert not hold_state(gov.db, f.id).held
     assert freed == [f.uuid]
-    assert active["total"] == 0
-    assert [h["uuid"] for h in history["holds"]] == [hold_uuid] and history["total"] == 1
+    assert active["holds"] == []
+    assert [h["uuid"] for h in history["holds"]] == [hold_uuid]
 
 
 def test_releasing_one_of_two_holds_does_not_free_the_file_or_notify(client, gov, holds_on, freed):
@@ -314,7 +314,7 @@ def test_a_platform_hold_never_appears_on_the_organization_screen(client, gov, h
         read = client.get(f"{HOLDS}/{platform.uuid}")
         released = client.post(f"{HOLDS}/{platform.uuid}/release", json={"reason": REASON})
         page = client.get(f"/api/files/{f.uuid}").json()["hold"]
-    assert [h["uuid"] for h in listed["holds"]] == [own["uuid"]] and listed["total"] == 1
+    assert [h["uuid"] for h in listed["holds"]] == [own["uuid"]]
     assert own["authority"] == "organization"
     assert own["organization_uuid"] == str(gov.org.uuid)
     assert read.status_code == released.status_code == status.HTTP_404_NOT_FOUND

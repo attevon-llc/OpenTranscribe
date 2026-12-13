@@ -52,9 +52,9 @@ def _hold(gov, *files, authority=AUTHORITY_PLATFORM, collection=None) -> Content
     return hold
 
 
-def _listing(rows: list[ContentHold], total: int) -> dict:
+def _listing(rows: list[ContentHold], _next_cursor: str | None) -> dict:
     """``list_platform_holds``'s answer in the shape ``GovWorld.own_platform_listing`` reads."""
-    return {"holds": [{"uuid": str(h.uuid)} for h in rows], "total": total}
+    return {"holds": [{"uuid": str(h.uuid)} for h in rows]}
 
 
 def test_a_platform_hold_is_held_by_the_platform_and_kept_apart_from_organization_uuids(gov):
@@ -158,18 +158,15 @@ def test_the_organization_list_never_shows_a_platform_hold_and_the_platform_list
     released.released_at = datetime.now(UTC)
     gov.db.commit()
 
-    org_rows, org_total = list_holds(gov.db, gov.org.id, active_only=False)
-    assert [h.uuid for h in org_rows] == [o.uuid] and org_total == 1
+    org_rows, org_cursor = list_holds(gov.db, gov.org.id, active_only=False)
+    assert [h.uuid for h in org_rows] == [o.uuid] and org_cursor is None
 
     # Released platform holds of earlier runs stay in a shared database (see GovWorld.prior_holds).
-    active = gov.own_platform_listing(_listing(*list_platform_holds(gov.db)), active_only=True)
-    assert active == {"holds": [{"uuid": str(p.uuid)}], "total": 1}
-    everything = gov.own_platform_listing(
-        _listing(*list_platform_holds(gov.db, active_only=False)), active_only=False
-    )
-    assert everything == {
-        "holds": [{"uuid": str(released.uuid)}, {"uuid": str(p.uuid)}],
-        "total": 2,
-    }
-    page, _ = list_platform_holds(gov.db, active_only=False, limit=1, offset=1)
-    assert [h.uuid for h in page] == [p.uuid]
+    active = gov.own_platform_listing(_listing(*list_platform_holds(gov.db)))
+    assert active == {"holds": [{"uuid": str(p.uuid)}]}
+    everything = gov.own_platform_listing(_listing(*list_platform_holds(gov.db, active_only=False)))
+    assert everything == {"holds": [{"uuid": str(released.uuid)}, {"uuid": str(p.uuid)}]}
+    first, cursor = list_platform_holds(gov.db, active_only=False, limit=1)
+    page, last = list_platform_holds(gov.db, active_only=False, limit=1, cursor=cursor)
+    assert [h.uuid for h in first] == [released.uuid]
+    assert [h.uuid for h in page] == [p.uuid] and last is None

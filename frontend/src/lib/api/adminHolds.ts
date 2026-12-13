@@ -11,8 +11,8 @@ export interface HoldsApi {
   listHolds(params?: {
     active_only?: boolean;
     limit?: number;
-    offset?: number;
-  }): Promise<{ holds: OrgHold[]; total: number }>;
+    cursor?: string | null;
+  }): Promise<{ holds: OrgHold[]; next_cursor: string | null }>;
   getHold(holdUuid: string): Promise<OrgHold & { files: OrgHeldFile[] }>;
   placeHold(body: OrgHoldCreate): Promise<OrgHold>;
   releaseHold(holdUuid: string, reason: string): Promise<OrgHold>;
@@ -21,8 +21,10 @@ export interface HoldsApi {
 export const AdminHoldsApi: HoldsApi = {
   /** Operator holds, newest first. `active_only` defaults to true on the server. */
   async listHolds(params) {
-    const response = await axiosInstance.get('/admin/holds', { params });
-    return { holds: response.data.holds ?? [], total: response.data.total ?? 0 };
+    const response = await axiosInstance.get('/admin/holds', {
+      params: { ...params, cursor: params?.cursor ?? undefined },
+    });
+    return { holds: response.data.holds ?? [], next_cursor: response.data.next_cursor ?? null };
   },
 
   /** One operator hold with the files it covers (up to 500). */

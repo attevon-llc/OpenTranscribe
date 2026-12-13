@@ -15,9 +15,14 @@ from datetime import timedelta
 
 import pytest
 
+from app.core.tenancy import UNSCOPED
 from app.db.keyset import InvalidCursorError
+from app.models.content_hold import AUTHORITY_ORGANIZATION
+from app.models.content_hold import ContentHold
 from app.services import admin_file_queries as afq
+from app.services import content_hold_queries as chq
 from app.services import org_takedown_queries as otq
+from app.services.admin_file_search import search_files_for_admin
 from tests.fixtures.cursor_pages import walk_pages
 from tests.fixtures.tag_world import make_file
 from tests.fixtures.tag_world import make_org
@@ -114,3 +119,74 @@ def test_a_review_queue_cursor_from_another_list_is_refused(db_session):
         afq.list_quarantined_files(
             db_session, include_legal_holds=False, cursor=encode_cursor([1]), limit=LIMIT
         )
+
+
+# --- the file pickers -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("tied", [False, True], ids=["distinct", "tied-on-time"])
+def test_the_file_picker_walks_every_match_once(db_session, tied):
+    owner = make_user(db_session, "owner")
+    needle = f"pickerneedle{make_user(db_session, 'x').id}"
+    expected = []
+    for n in range(SEEDED):
+        row = make_file(db_session, owner)
+        row.title = f"{needle} {n}"
+        row.upload_time = STAMP if tied else STAMP + timedelta(minutes=n)
+        expected.append(row)
+    db_session.commit()
+
+    pages, cursors = walk_pages(
+        lambda cursor: search_files_for_admin(
+            db_session, search=needle, organization_id=UNSCOPED, limit=LIMIT, cursor=cursor
+        )
+    )
+
+    assert [len(p) for p in pages] == [LIMIT, LIMIT, SEEDED - 2 * LIMIT]
+    assert cursors[-1] is None
+    newest_first = sorted(expected, key=lambda r: (r.upload_time, r.id), reverse=True)
+    assert [m.file.id for page in pages for m in page] == [r.id for r in newest_first]
+
+
+def test_a_picker_cursor_from_another_list_is_refused(db_session):
+    from app.db.keyset import encode_cursor
+
+    with pytest.raises(InvalidCursorError):
+        search_files_for_admin(
+            db_session, search="x", organization_id=UNSCOPED, limit=LIMIT, cursor=encode_cursor([1])
+        )
+
+
+# --- legal holds ----------------------------------------------------------------------------
+
+
+def test_an_organizations_holds_walk_newest_first_with_every_hold_once(db_session):
+    org, other = make_org(db_session, "a"), make_org(db_session, "b")
+    ids = []
+    for _ in range(SEEDED):
+        hold = ContentHold(
+            organization_id=org.id,
+            authority=AUTHORITY_ORGANIZATION,
+            scope="file",
+            reason="pending litigation matter",
+        )
+        db_session.add(hold)
+        db_session.flush()
+        ids.append(int(hold.id))
+    db_session.add(
+        ContentHold(
+            organization_id=other.id,
+            authority=AUTHORITY_ORGANIZATION,
+            scope="file",
+            reason="another organization",
+        )
+    )
+    db_session.commit()
+
+    pages, cursors = walk_pages(
+        lambda cursor: chq.list_holds(db_session, org.id, limit=LIMIT, cursor=cursor)
+    )
+
+    assert [len(p) for p in pages] == [LIMIT, LIMIT, SEEDED - 2 * LIMIT]
+    assert cursors[-1] is None
+    assert [int(h.id) for page in pages for h in page] == sorted(ids, reverse=True)

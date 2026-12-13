@@ -75,14 +75,14 @@ describe('OrgAdminApi (issue #1253)', () => {
   });
 
   it('lists holds with the active-only filter and unwraps the page', async () => {
-    get.mockResolvedValue({ data: { holds: [{ uuid: 'h-1' }], total: 3 } } as never);
+    get.mockResolvedValue({ data: { holds: [{ uuid: 'h-1' }], next_cursor: 'c-2' } } as never);
 
-    const result = await OrgAdminApi.listHolds({ active_only: false, limit: 200 });
+    const result = await OrgAdminApi.listHolds({ active_only: false, limit: 50, cursor: 'c-1' });
 
     expect(get).toHaveBeenCalledWith('/org-admin/holds', {
-      params: { active_only: false, limit: 200 },
+      params: { active_only: false, limit: 50, cursor: 'c-1' },
     });
-    expect(result).toEqual({ holds: [{ uuid: 'h-1' }], total: 3 });
+    expect(result).toEqual({ holds: [{ uuid: 'h-1' }], next_cursor: 'c-2' });
   });
 
   it('places a hold with the body as given and releases with only a reason', async () => {

@@ -11,11 +11,13 @@ from collections.abc import Iterable
 from uuid import UUID
 
 from sqlalchemy import ColumnElement
-from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
 
+from app.db.keyset import Keyset
+from app.db.keyset import after
+from app.db.keyset import split_page
 from app.models.content_hold import AUTHORITY_ORGANIZATION
 from app.models.content_hold import AUTHORITY_PLATFORM
 from app.models.content_hold import ContentHold
@@ -59,40 +61,48 @@ def held_by_collection_hold(db: Session, collection_id: int, file_ids: Iterable[
     }
 
 
+#: Newest hold first; ``id`` is the primary key, so the order is total on its own.
+HOLD_KEYSET = Keyset([ContentHold.id], ["desc"])
+
+
 def list_holds(
-    db: Session, org_id: int, *, active_only: bool = True, limit: int = 100, offset: int = 0
-) -> tuple[list[ContentHold], int]:
-    """The organization's holds, newest first, with the total.
+    db: Session,
+    org_id: int,
+    *,
+    active_only: bool = True,
+    limit: int = 100,
+    cursor: str | None = None,
+) -> tuple[list[ContentHold], str | None]:
+    """A keyset page of the organization's holds, newest first, and the cursor after it.
 
     A platform hold has no organization, so it never appears here.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a hold-list cursor (the API answers 422).
     """
-    return _page(db, [ContentHold.organization_id == org_id], active_only, limit, offset)
+    return _page(db, [ContentHold.organization_id == org_id], active_only, limit, cursor)
 
 
 def list_platform_holds(
-    db: Session, *, active_only: bool = True, limit: int = 100, offset: int = 0
-) -> tuple[list[ContentHold], int]:
-    """The platform's own holds (any tenant's files), newest first, with the total."""
-    return _page(db, [ContentHold.authority == AUTHORITY_PLATFORM], active_only, limit, offset)
+    db: Session, *, active_only: bool = True, limit: int = 100, cursor: str | None = None
+) -> tuple[list[ContentHold], str | None]:
+    """A keyset page of the platform's own holds (any tenant's files), newest first."""
+    return _page(db, [ContentHold.authority == AUTHORITY_PLATFORM], active_only, limit, cursor)
 
 
 def _page(
-    db: Session, where: list[ColumnElement[bool]], active_only: bool, limit: int, offset: int
-) -> tuple[list[ContentHold], int]:
+    db: Session,
+    where: list[ColumnElement[bool]],
+    active_only: bool,
+    limit: int,
+    cursor: str | None,
+) -> tuple[list[ContentHold], str | None]:
     if active_only:
         where.append(ContentHold.released_at.is_(None))
-    total = int(db.execute(select(func.count(ContentHold.id)).where(*where)).scalar() or 0)
-    rows = list(
-        db.execute(
-            select(ContentHold)
-            .options(selectinload(ContentHold.collection))
-            .where(*where)
-            .order_by(ContentHold.id.desc())
-            .limit(limit)
-            .offset(offset)
-        ).scalars()
-    )
-    return rows, total
+    stmt = select(ContentHold).options(selectinload(ContentHold.collection)).where(*where)
+    stmt = after(stmt, HOLD_KEYSET, HOLD_KEYSET.parse(cursor))
+    rows = list(db.execute(stmt.order_by(*HOLD_KEYSET.order_by()).limit(limit + 1)).scalars())
+    return split_page(rows, limit, HOLD_KEYSET)
 
 
 def hold_summary(

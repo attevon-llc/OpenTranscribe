@@ -19,6 +19,16 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import HoldExplainer from '$components/legal-hold/HoldExplainer.svelte';
   import PlaceHoldDialog from '$components/legal-hold/PlaceHoldDialog.svelte';
+  import CursorPager from '$components/ui/CursorPager.svelte';
+  import {
+    currentCursor,
+    firstPage,
+    hasPrevious,
+    nextPage,
+    pageNumber,
+    previousPage,
+    type CursorPages,
+  } from '$lib/paging/cursorPages';
   import type { OrgHeldFile, OrgHold } from '$lib/api/orgAdmin';
   import {
     HOLD_REASON_MAX,
@@ -39,7 +49,8 @@
   $: reasonHelpKey = scope === 'platform' ? 'holds.platform.reasonHelp' : 'holds.reasonHelp';
 
   let holds: OrgHold[] = [];
-  let total = 0;
+  let pages: CursorPages = firstPage();
+  let nextCursor: string | null = null;
   let loading = true;
   let showReleased = false;
   let placing = false;
@@ -53,12 +64,23 @@
 
   $: releaseReasonValid = holdReasonValid(releaseReason);
 
-  async function load() {
+  const PAGE_SIZE = 50;
+
+  async function load(target: CursorPages = pages) {
     loading = true;
     try {
-      const result = await api.listHolds({ active_only: !showReleased, limit: 200 });
+      const result = await api.listHolds({
+        active_only: !showReleased,
+        limit: PAGE_SIZE,
+        cursor: currentCursor(target),
+      });
+      // A page emptied by releases: step back rather than show an empty list.
+      if (result.holds.length === 0 && hasPrevious(target)) {
+        return load(previousPage(target));
+      }
       holds = result.holds;
-      total = result.total;
+      nextCursor = result.next_cursor;
+      pages = target;
     } catch (error) {
       console.error('Failed to load legal holds:', error);
       toastStore.error($t('holds.loadError'));
@@ -103,7 +125,9 @@
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    void load();
+  });
 </script>
 
 <div class="holds" data-testid="legal-holds-panel" data-scope={scope}>
@@ -116,7 +140,11 @@
   <div class="toolbar">
     <button class="btn btn-primary" type="button" on:click={() => (placing = true)}>{$t('holds.place')}</button>
     <label class="show-released">
-      <input type="checkbox" bind:checked={showReleased} on:change={load} />
+      <input
+        type="checkbox"
+        bind:checked={showReleased}
+        on:change={() => load(firstPage())}
+      />
       {$t('holds.showReleased')}
     </label>
   </div>
@@ -196,16 +224,21 @@
         </tbody>
       </table>
     </div>
-    {#if total > holds.length}
-      <p class="sub">{holds.length} / {total}</p>
-    {/if}
   {/if}
+  <CursorPager
+    page={pageNumber(pages)}
+    hasPrevious={hasPrevious(pages)}
+    hasNext={nextCursor !== null}
+    {loading}
+    onprevious={() => load(previousPage(pages))}
+    onnext={() => nextCursor && load(nextPage(pages, nextCursor))}
+  />
 </div>
 
 <PlaceHoldDialog
   isOpen={placing}
   placer={scope}
-  on:placed={load}
+  on:placed={() => load(firstPage())}
   on:close={() => (placing = false)}
 />
 

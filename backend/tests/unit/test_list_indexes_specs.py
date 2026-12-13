@@ -27,6 +27,26 @@ SPECS = {
         "CREATE INDEX CONCURRENTLY ix_media_file_user_upload_time_id "
         "ON media_file (user_id, upload_time, id)",
     ),
+    list_indexes.GALLERY_USER_COMPLETED: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_user_completed_at_id "
+        "ON media_file (user_id, completed_at, id)",
+    ),
+    list_indexes.GALLERY_USER_FILENAME: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_user_filename_id "
+        "ON media_file (user_id, filename, id)",
+    ),
+    list_indexes.GALLERY_USER_DURATION: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_user_duration_id "
+        "ON media_file (user_id, duration, id)",
+    ),
+    list_indexes.GALLERY_USER_FILE_SIZE: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_user_file_size_id "
+        "ON media_file (user_id, file_size, id)",
+    ),
     list_indexes.TRASH_USER: (
         MediaFile,
         "CREATE INDEX CONCURRENTLY ix_media_file_trash_user "
@@ -99,6 +119,17 @@ def test_the_runner_builds_every_list_index():
         assert name in source, name
     assert set(list_indexes.MEDIA_FILE_LIST_INDEXES) == {
         list_indexes.GALLERY_USER_UPLOAD,
+        list_indexes.GALLERY_USER_COMPLETED,
+        list_indexes.GALLERY_USER_FILENAME,
+        list_indexes.GALLERY_USER_DURATION,
+        list_indexes.GALLERY_USER_FILE_SIZE,
         list_indexes.TRASH_USER,
         list_indexes.TRASH_ORG,
     }
+
+
+def test_every_gallery_sort_has_its_owner_index():
+    from app.services.file_route_queries import _GALLERY_SORTS
+
+    led = {s.columns[1] for s in list_indexes.MEDIA_FILE_LIST_INDEXES if s.columns[0] == "user_id"}
+    assert set(_GALLERY_SORTS) <= led, sorted(set(_GALLERY_SORTS) - led)

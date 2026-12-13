@@ -21,6 +21,22 @@ GALLERY_USER_UPLOAD = IndexSpec(
     "ix_media_file_user_upload_time_id", "media_file", ("user_id", "upload_time", "id")
 )
 
+#: ``GET /files`` "mine" in each other sort of the gallery's menu (``file_route_queries.
+#: _GALLERY_SORTS``). Without them a heavy owner's every keyset page read all of their files and
+#: sorted them (``tests/unit/test_gallery_query_plans.py``).
+GALLERY_USER_COMPLETED = IndexSpec(
+    "ix_media_file_user_completed_at_id", "media_file", ("user_id", "completed_at", "id")
+)
+GALLERY_USER_FILENAME = IndexSpec(
+    "ix_media_file_user_filename_id", "media_file", ("user_id", "filename", "id")
+)
+GALLERY_USER_DURATION = IndexSpec(
+    "ix_media_file_user_duration_id", "media_file", ("user_id", "duration", "id")
+)
+GALLERY_USER_FILE_SIZE = IndexSpec(
+    "ix_media_file_user_file_size_id", "media_file", ("user_id", "file_size", "id")
+)
+
 #: ``GET /files/trash`` for a member (their own trash) ...
 TRASH_USER = IndexSpec(
     "ix_media_file_trash_user",
@@ -37,7 +53,15 @@ TRASH_ORG = IndexSpec(
     where="deleted_at IS NOT NULL",
 )
 
-MEDIA_FILE_LIST_INDEXES = (GALLERY_USER_UPLOAD, TRASH_USER, TRASH_ORG)
+MEDIA_FILE_LIST_INDEXES = (
+    GALLERY_USER_UPLOAD,
+    GALLERY_USER_COMPLETED,
+    GALLERY_USER_FILENAME,
+    GALLERY_USER_DURATION,
+    GALLERY_USER_FILE_SIZE,
+    TRASH_USER,
+    TRASH_ORG,
+)
 
 #: ``GET /chat/conversations``: most recently active first. The expression must be the one the
 #: query sorts on, ``coalesce(last_message_at, created_at)``, or the planner cannot match it.

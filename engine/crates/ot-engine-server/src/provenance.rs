@@ -246,8 +246,9 @@ mod tests {
     /// and no longer counts it as provisional, and the WARN no longer names it.
     #[test]
     fn a_key_the_operator_file_sets_is_reported_as_the_operator_s() {
-        // Above the 13 123 MB the profile commits with Parakeet and Whisper pinned (GS-R R6).
-        let l = loaded("a6000-48g", "[]", Some("[gpu]\nvram_budget_mb = 14000\n"));
+        // Above the 15 966 MB the profile commits with Parakeet, Whisper and the streaming model
+        // pinned (GS-R R6).
+        let l = loaded("a6000-48g", "[]", Some("[gpu]\nvram_budget_mb = 17000\n"));
         let h = health_with(&l.config, &l.operator_values);
         let values = &h["profile_values"];
         let layer = values["operator"]["gpu.vram_budget_mb"].as_str().unwrap();

@@ -323,7 +323,7 @@ fn check_names_the_operator_file_for_a_derived_key_it_sets() {
     let file = write(
         &dir,
         "sweep.toml",
-        "[gpu]\nprofile = \"a6000-48g\"\nvram_budget_mb = 14000\n",
+        "[gpu]\nprofile = \"a6000-48g\"\nvram_budget_mb = 17000\n",
     );
     let out = engine(&["config", "check", file.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));

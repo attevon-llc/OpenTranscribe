@@ -13,9 +13,10 @@
 //! - the device PCM arena (`gpu.pcm_arena_mb`, the base profile's 512) is taken where the budget
 //!   holds the pinned speakrs lease, headroom, the arena and the lazy Whisper's smallest lane; a
 //!   smaller card keeps 0 (its windows are featurised on the host);
-//! - Parakeet v3 and the Whisper slot are pinned (loaded at start, never evicted for room) on a
-//!   24 GB class card (`PINNED_FROM_MB` and up) whose budget holds every pinned lease, headroom,
-//!   the arena and the live diarizer's copy; a smaller card keeps them lazy;
+//! - Parakeet v3, the Whisper slot and the live streaming model (`live.streaming.weights_mb`) are
+//!   pinned (loaded at start, never evicted for room) on a 24 GB class card (`PINNED_FROM_MB` and
+//!   up) whose budget holds every pinned lease, headroom, the arena and the live diarizer's copy;
+//!   a smaller card keeps them lazy;
 //! - the live diarizer's own copy of the speakrs models (`live.diar.workspace_mb`) is kept only
 //!   where its lease fits beside the pinned leases and the lazy Whisper; on a smaller card it is
 //!   off (0: live ticks share the batch copy), or no recognition job could ever load Whisper.
@@ -205,6 +206,14 @@ impl DerivedProfile {
                 );
             }
         }
+        if place.pinned {
+            on(
+                ["live", "streaming", "residency"],
+                "pinned".into(),
+                &mut sources,
+                &mut out,
+            );
+        }
         if let Some(lease) = place.whisper {
             for (key, value) in [
                 ("weights_mb", lease.weights_mb),
@@ -305,8 +314,9 @@ impl Placement {
             0
         };
         let (whisper_full, whisper_smallest) = figures(arena_mb > 0);
+        let streaming = mb(defaults, "live.streaming.weights_mb");
         let pinned = card.total_mb >= PINNED_FROM_MB
-            && fixed + arena_mb + live + parakeet + whisper_full <= budget;
+            && fixed + arena_mb + live + parakeet + whisper_full + streaming <= budget;
         let live_copy = pinned || fixed + arena_mb + live + whisper_smallest <= budget;
         Self {
             arena_mb,

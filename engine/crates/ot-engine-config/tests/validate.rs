@@ -74,6 +74,25 @@ fn the_live_diarizer_copy_counts_against_the_budget() {
     );
 }
 
+/// A pinned streaming model is loaded at start, so its `live.streaming.weights_mb` is committed
+/// like any pinned lease; lazy it commits nothing, and with no streaming slot there is no model
+/// to hold.
+#[test]
+fn a_pinned_streaming_model_counts_against_the_budget_and_a_lazy_one_does_not() {
+    let wide = OVER_BUDGET.replace("= 300", "= 5000");
+    let lazy = check_file(operator(&wide).path()).unwrap();
+    assert_eq!(lazy.budget.committed_mb, Some(370));
+    let pinned = format!("{wide}[live.streaming]\nresidency = \"pinned\"\nweights_mb = 2358\n");
+    let loaded = check_file(operator(&pinned).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370 + 2358));
+    let no_slots = pinned.replace("[live]\n", "[live]\nmax_streams = 0\n");
+    let loaded = check_file(operator(&no_slots).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370));
+    let tight = pinned.replace("= 5000", "= 2700");
+    let err = check_file(operator(&tight).path()).unwrap_err().to_string();
+    assert!(err.contains("over budget") && err.contains("2728"), "{err}");
+}
+
 /// The live reserve is committed from the start: `reserved_streams` sessions of `stream_vram_mb`,
 /// `max_streams` of them when unset (4 x 15 MB shipped), never more than the live slots.
 #[test]

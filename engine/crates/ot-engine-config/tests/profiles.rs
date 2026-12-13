@@ -102,8 +102,8 @@ fn an_rtx_4090_starts_on_a_derived_provisional_profile() {
 
 /// The derived rule's optional leases (review plan R6): the 512 MiB PCM arena where the budget
 /// holds it beside the pinned speakrs lease and the smallest lazy Whisper lane, and Parakeet v3 and
-/// the Whisper slot pinned on a 24 GB class card whose budget holds every pinned lease, headroom,
-/// the arena and the live copy. All typed provisional.
+/// the Whisper slot and the live streaming model pinned on a 24 GB class card whose budget holds
+/// every pinned lease, headroom, the arena and the live copy. All typed provisional.
 #[test]
 fn a_derived_24_gb_card_takes_the_arena_and_pins_parakeet_and_whisper() {
     use ot_engine_config::Residency;
@@ -114,8 +114,10 @@ fn a_derived_24_gb_card_takes_the_arena_and_pins_parakeet_and_whisper() {
     assert_eq!(c.models.whisper_large_v3_turbo.residency, Residency::Pinned);
     assert_eq!(c.models.parakeet_tdt_0_6b_v2.residency, Residency::Lazy);
     assert_eq!(c.live.diar.workspace_mb, 870, "the live copy fits");
+    assert_eq!(c.live.streaming.residency, Residency::Pinned);
     for key in [
         "gpu.pcm_arena_mb",
+        "live.streaming.residency",
         "models.parakeet-tdt-0_6b-v3.residency",
         "models.whisper-large-v3-turbo.residency",
     ] {
@@ -126,10 +128,10 @@ fn a_derived_24_gb_card_takes_the_arena_and_pins_parakeet_and_whisper() {
         );
     }
     // 928 headroom + 512 arena + (33 + 3791) speakrs + (181 + 559) gender + 903 live copy + 3780
-    // Parakeet + 2852 Whisper + 60 live reserve (4 sessions x 15 MiB).
+    // Parakeet + 2852 Whisper + 60 live reserve (4 sessions x 15 MiB) + 2358 streaming model.
     assert_eq!(
         loaded.budget.committed_mb,
-        Some(928 + 512 + 3824 + 740 + 903 + 3780 + 2852 + 60)
+        Some(928 + 512 + 3824 + 740 + 903 + 3780 + 2852 + 60 + 2358)
     );
 }
 
@@ -146,6 +148,14 @@ fn a_derived_16_gb_card_takes_the_arena_only_and_an_8_gb_card_neither() {
         sixteen.config.models.parakeet_tdt_0_6b_v3.residency,
         Residency::Lazy
     );
+    assert_eq!(sixteen.config.live.streaming.residency, Residency::Lazy);
+    assert!(
+        !sixteen
+            .config
+            .gpu
+            .class_sources
+            .contains_key("live.streaming.residency")
+    );
     let eight = load_on(gpu("NVIDIA GeForce RTX 4060", 7_940, (8, 9), 24), "[]").unwrap();
     let c = &eight.config;
     assert_eq!(eight.budget.budget_mb, Some(7694));
@@ -154,6 +164,7 @@ fn a_derived_16_gb_card_takes_the_arena_only_and_an_8_gb_card_neither() {
     assert_eq!(c.live.diar.workspace_mb, 0, "no live copy");
     assert_eq!(c.models.parakeet_tdt_0_6b_v3.residency, Residency::Lazy);
     assert_eq!(c.models.whisper_large_v3_turbo.residency, Residency::Lazy);
+    assert_eq!(c.live.streaming.residency, Residency::Lazy);
     assert!(!c.gpu.class_sources.contains_key("gpu.pcm_arena_mb"));
     assert!(
         !c.gpu
@@ -402,6 +413,37 @@ fn every_shipped_profile_starts_with_nothing_pending() {
             loaded.budget.budget_mb.unwrap(),
         );
         assert!(committed <= budget, "{name}: {committed} of {budget} MB");
+    }
+}
+
+/// The owner's rule (2026-12-13): the live streaming model (2358 MiB) is pinned resident on the
+/// profiles of 24 GB and up and lazy below, so a first session on a big card never waits for the
+/// load. Each profile's committed sum is asserted, so a lease moving shows here.
+#[test]
+fn the_streaming_model_is_pinned_from_24_gb_up_and_lazy_below() {
+    use ot_engine_config::Residency::{Lazy, Pinned};
+    // (profile, residency, committed MiB, budget MiB)
+    for (name, want, committed, budget) in [
+        ("rtx3080ti-12g", Lazy, 6967, 11_908),
+        ("t4-16g", Lazy, 6967, 14_885),
+        ("a10g-24g", Pinned, 13_599 + 2358, 22_028),
+        ("l4-24g", Pinned, 13_599 + 2358, 22_321),
+        ("a6000-48g", Pinned, 13_608 + 2358, 47_620),
+    ] {
+        let loaded = shipped(name).unwrap();
+        assert_eq!(loaded.config.live.streaming.residency, want, "{name}");
+        assert_eq!(loaded.config.live.streaming.weights_mb, 2358, "{name}");
+        assert_eq!(loaded.budget.committed_mb, Some(committed), "{name}");
+        assert_eq!(loaded.budget.budget_mb, Some(budget), "{name}");
+        assert_eq!(
+            loaded
+                .config
+                .gpu
+                .class_sources
+                .contains_key("live.streaming.residency"),
+            want == Pinned,
+            "{name}"
+        );
     }
 }
 

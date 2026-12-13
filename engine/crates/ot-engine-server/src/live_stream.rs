@@ -10,10 +10,12 @@
 //! `auto` falls through to the re-decode engines; nothing advertises a streaming slot that cannot
 //! be served.
 //!
-//! Each lookahead sessions run at is a lazy model of the card's registry ([`RegistryStreaming`]):
-//! it loads when a session's first audio needs it, its weights leased from the card's VRAM
-//! governor like every other model's, and is given back once no session holds it and it has been
-//! idle (the card's idle reaper, or another model needing the room).
+//! Each lookahead sessions run at is a model of the card's registry ([`RegistryStreaming`]), its
+//! weights leased from the card's VRAM governor like every other model's. With
+//! `live.streaming.residency = "lazy"` it loads when a session's first audio needs it and is given
+//! back once no session holds it and it has been idle (the card's idle reaper, or another model
+//! needing the room). With `"pinned"` the default lookahead's model loads at start and stays, so a
+//! first session never waits for the load; other lookaheads stay lazy.
 //!
 //! Docs: <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingModel.html>,
 //! <https://docs.rs/scriptrs/0.5.1/scriptrs/struct.StreamingConfig.html>.
@@ -21,6 +23,8 @@
 use std::path::{Path, PathBuf};
 
 use ot_engine_config::{EngineConfig, LiveStreamingPrecision, LiveStreamingSet};
+use ot_engine_gpu::Residency;
+use ot_engine_gpu::registry::residency;
 
 use crate::models::manifest::Manifest;
 use crate::models::provision::{self, State};
@@ -50,6 +54,9 @@ pub struct StreamingSettings {
     pub max_batch: usize,
     /// Device bytes the weights are leased for while the model is loaded.
     pub weights_bytes: u64,
+    /// `Pinned`: the model loads when it is registered and is never evicted. Only the default
+    /// lookahead is pinned (`for_lookahead`); the others a session may ask for stay lazy.
+    pub residency: Residency,
 }
 
 /// The settings `[live.streaming]` gives, a stream per `live.max_streams` slot.
@@ -66,6 +73,24 @@ pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
         max_streams,
         max_batch: max_batch.min(max_streams.max(1)),
         weights_bytes: s.weights_mb.saturating_mul(MIB),
+        residency: residency(s.residency),
+    }
+}
+
+impl StreamingSettings {
+    /// These settings for the model of `lookahead`: pinned only when it is the default one, since
+    /// each lookahead is its own copy of the weights and the budget commits one.
+    #[must_use]
+    pub fn for_lookahead(&self, lookahead: usize) -> Self {
+        Self {
+            lookahead,
+            residency: if lookahead == self.lookahead {
+                self.residency
+            } else {
+                Residency::Lazy
+            },
+            ..self.clone()
+        }
     }
 }
 
@@ -351,6 +376,7 @@ mod tests {
             precision: LiveStreamingPrecision::Fp32,
             max_batch: 2,
             weights_mb: 1_000,
+            residency: ot_engine_config::Residency::Pinned,
             batch_window_ms: 0,
             tick_deadline_ms: 500,
         };
@@ -358,6 +384,7 @@ mod tests {
         assert_eq!(s.set, LiveStreamingSet::Nemotron35);
         assert_eq!(s.dir, Path::new("/elsewhere/set"));
         assert_eq!((s.lookahead, s.max_streams, s.max_batch), (13, 8, 2));
+        assert_eq!(s.residency, Residency::Pinned);
         assert_eq!(s.precision, LiveStreamingPrecision::Fp32);
         assert_eq!(s.weights_bytes, 1_000 * MIB);
     }
@@ -471,5 +498,17 @@ mod tests {
             let err = provisioned(set, &dir).unwrap_err();
             assert!(err.contains("models verify"), "{err}");
         }
+    }
+    /// Only the default lookahead's model is pinned: each lookahead is its own copy of the weights
+    /// and the budget commits one.
+    #[test]
+    fn only_the_default_lookahead_keeps_the_configured_pin() {
+        let mut cfg = config(4);
+        cfg.live.streaming.residency = ot_engine_config::Residency::Pinned;
+        let s = settings(&cfg);
+        assert_eq!(s.residency, Residency::Pinned);
+        assert_eq!(s.for_lookahead(s.lookahead).residency, Residency::Pinned);
+        assert_eq!(s.for_lookahead(0).residency, Residency::Lazy);
+        assert_eq!(s.for_lookahead(0).lookahead, 0);
     }
 }

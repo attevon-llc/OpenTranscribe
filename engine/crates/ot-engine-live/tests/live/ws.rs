@@ -248,8 +248,9 @@ async fn with_every_slot_held_a_session_gets_busy_then_1013_and_the_slot_frees_o
 /// Refuses every session for want of VRAM.
 struct NoVram;
 
+#[async_trait::async_trait]
 impl SessionAdmission for NoVram {
-    fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason> {
+    async fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason> {
         Err(BusyReason::Vram)
     }
 }

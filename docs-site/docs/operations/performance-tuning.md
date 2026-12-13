@@ -65,7 +65,7 @@ The local model can also be chosen in the admin UI, which takes precedence over 
 
 ### Memory on the card
 
-The engine leases VRAM to each model from one budget (Whisper, Parakeet, speaker detection, alignment, embeddings, the text models), evicts idle models (background work first, live sessions last) when another needs room, and gives memory back when another process on the card exits. A job that cannot fit is refused before it decodes, with the figures in the log. Playback transcodes on the card's hardware encoder lease their own small amounts through the same governor.
+The engine leases VRAM to each model from one budget (Whisper, Parakeet, speaker detection, alignment, embeddings, the text models), evicts idle models (background work first, live sessions last) when another needs room, and gives memory back when another process on the card exits. A job that cannot fit is refused before it decodes, with the figures in the log. Playback transcodes on the card's hardware encoder lease their own small amounts through the same governor. Live sessions have a small reserve of that budget batch work cannot take, and batch work gives way when a session needs more ([Live capacity](./live-capacity.md#live-sessions-beside-batch-jobs)).
 
 ### Concurrent Processing
 

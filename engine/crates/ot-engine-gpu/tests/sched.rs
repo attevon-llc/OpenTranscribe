@@ -42,56 +42,58 @@ fn cap(max: u32, session_mb: u64, gov: &Arc<EvictingGovernor>) -> Arc<LiveOpenCa
             max_sessions: max,
             session_bytes: session_mb * MIB,
             model: ModelId::new("live"),
+            yield_wait: Duration::ZERO,
         },
         g,
+        None,
     )
 }
 
-#[test]
-fn a_session_past_the_slot_count_is_refused_with_a_reason() {
+#[tokio::test]
+async fn a_session_past_the_slot_count_is_refused_with_a_reason() {
     let gov = floor_governor();
     let cap = cap(2, 15, &gov);
-    let _a = cap.admit().unwrap();
-    let _b = cap.admit().unwrap();
-    let err = cap.admit().unwrap_err();
+    let _a = cap.admit().await.unwrap();
+    let _b = cap.admit().await.unwrap();
+    let err = cap.admit().await.unwrap_err();
     assert!(matches!(err, LiveRefusal::AtCapacity { open: 2, max: 2 }));
     assert_eq!(err.code(), "live_at_capacity");
     assert!(err.to_string().contains("2 of 2"));
     assert_eq!(cap.open(), 2);
 }
 
-#[test]
-fn a_dropped_permit_frees_its_slot_and_its_lease() {
+#[tokio::test]
+async fn a_dropped_permit_frees_its_slot_and_its_lease() {
     let gov = floor_governor();
     let cap = cap(1, 15, &gov);
-    let p = cap.admit().unwrap();
+    let p = cap.admit().await.unwrap();
     assert_eq!(gov.snapshot().leased_workspace_bytes, 15 * MIB);
     drop(p);
     assert_eq!(cap.open(), 0);
     assert_eq!(gov.snapshot().leased_workspace_bytes, 0);
-    assert!(cap.admit().is_ok());
+    assert!(cap.admit().await.is_ok());
 }
 
-#[test]
-fn the_governor_refuses_a_session_the_card_cannot_hold_and_no_slot_leaks() {
+#[tokio::test]
+async fn the_governor_refuses_a_session_the_card_cannot_hold_and_no_slot_leaks() {
     let gov = floor_governor();
     // Models take all but 20 MiB of the 7000 MiB usable on the floor card.
     let _weights = gov
         .lease_weights(&ModelId::new("asr"), 6_980 * MIB, Residency::Pinned)
         .unwrap();
     let cap = cap(8, 15, &gov);
-    let _one = cap.admit().unwrap();
-    let err = cap.admit().unwrap_err();
-    assert!(matches!(err, LiveRefusal::NoVram(_)));
+    let _one = cap.admit().await.unwrap();
+    let err = cap.admit().await.unwrap_err();
+    assert!(matches!(err, LiveRefusal::NoVram { .. }));
     assert_eq!(err.code(), "live_no_vram");
     assert_eq!(cap.open(), 1, "the refused session must not hold a slot");
 }
 
-#[test]
-fn zero_slots_admit_nothing() {
+#[tokio::test]
+async fn zero_slots_admit_nothing() {
     let gov = floor_governor();
     assert!(matches!(
-        cap(0, 15, &gov).admit(),
+        cap(0, 15, &gov).admit().await,
         Err(LiveRefusal::AtCapacity { open: 0, max: 0 })
     ));
 }
@@ -104,8 +106,8 @@ async fn the_gate_is_open_exactly_while_a_session_is() {
     let mut rx = cap.subscribe();
     let task = tokio::spawn(drive_gates(cap.subscribe(), vec![Arc::clone(&gate)]));
     assert!(!gate.live_open());
-    let a = cap.admit().unwrap();
-    let b = cap.admit().unwrap();
+    let a = cap.admit().await.unwrap();
+    let b = cap.admit().await.unwrap();
     rx.changed().await.unwrap();
     tokio::task::yield_now().await;
     assert!(gate.live_open());
@@ -162,6 +164,7 @@ proptest! {
     fn no_batch_exceeds_the_cap_while_a_session_is_open(steps in steps()) {
         let gov = floor_governor();
         let cap = cap(3, 15, &gov);
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let gate = Gate::default();
         let mut b = batcher();
         let now = Instant::now();
@@ -169,7 +172,7 @@ proptest! {
         let mut next = 0u32;
         for s in steps {
             match s {
-                Step::Open => { if let Ok(p) = cap.admit() { permits.push(p); } }
+                Step::Open => { if let Ok(p) = rt.block_on(cap.admit()) { permits.push(p); } }
                 Step::Close => { permits.pop(); }
                 Step::Submit(n) => for _ in 0..n {
                     let sub = Submission {
@@ -596,7 +599,7 @@ async fn the_loop_sets_every_gate_each_window_and_restores_them_when_the_cap_is_
         vec![Arc::clone(&gate), Arc::clone(&other)],
         Arc::clone(&sink) as Arc<dyn ControlSink>,
     ));
-    let permit = cap.admit().unwrap();
+    let permit = cap.admit().await.unwrap();
     tokio::task::yield_now().await;
     feed(&aimd, "live", 10, 400);
     tokio::time::advance(aimd.window()).await;
@@ -643,7 +646,7 @@ async fn the_loop_judges_nothing_while_no_session_is_open() {
 #[tokio::test(start_paused = true)]
 async fn a_stalled_loop_does_not_judge_the_missed_windows_at_once() {
     let (cap, aimd, gate) = control_rig(aimd_cfg(16, 1));
-    let _permit = cap.admit().unwrap();
+    let _permit = cap.admit().await.unwrap();
     let task = tokio::spawn(drive_control(
         Arc::clone(&aimd),
         cap.subscribe(),

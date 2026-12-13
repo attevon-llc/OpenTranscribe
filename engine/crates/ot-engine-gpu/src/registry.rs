@@ -44,6 +44,10 @@
 //!   idle memory is evicted (whatever its minimum residency: the unit is running now) and the
 //!   unit is retried once; a second OOM fails that unit alone, as a retryable busy answer. A
 //!   workspace that does not fit evicts idle memory the same way before it is refused.
+//! - **Live sessions come first** (`registry/live_yield.rs`): a live session beyond the live reserve on a
+//!   full card unloads idle memory whatever its hold, halves the batch caps of models at work,
+//!   and takes the workspace of the next unit that ends instead of letting it be cached. A unit
+//!   that runs is never stopped.
 //! - **Load order** (`registry.load_order`): a model listed earlier never loads after one listed
 //!   later, which is how "Parakeet loads last" (S7's workaround for scriptrs' caches sizing
 //!   themselves from free memory) is enforced.
@@ -59,6 +63,7 @@
 
 mod error;
 mod health;
+mod live_yield;
 mod policy;
 mod reaper;
 mod regrow;
@@ -235,6 +240,9 @@ struct Entry {
     waiting: Option<wait_log::Waiting>,
     /// When the model was last reloaded to grow its lease ([`regrow`]).
     regrown_at: Option<Instant>,
+    /// Items in the model's last unit: what a live session halves its batch cap below
+    /// (`registry/live_yield.rs`). 0 before its first unit.
+    unit_class: u32,
 }
 
 type Entries = BTreeMap<ModelId, Entry>;
@@ -399,6 +407,7 @@ impl ModelRegistry {
                 failure: None,
                 waiting: None,
                 regrown_at: None,
+                unit_class: 0,
             },
         );
         Ok(())
@@ -871,7 +880,13 @@ impl ModelRegistry {
         })
     }
 
+    /// Keeps a finished unit's workspace on the model for its next unit, unless a live session
+    /// is waiting for room: then it is given back at once (`registry/live_yield.rs`).
     fn cache_workspace(&self, id: &ModelId, workspace: Lease) {
+        if self.0.gov.live_claimed() > 0 {
+            drop(workspace);
+            return;
+        }
         if let Some(e) = self.0.lock().get_mut(id) {
             e.workspace = Some(workspace);
         }

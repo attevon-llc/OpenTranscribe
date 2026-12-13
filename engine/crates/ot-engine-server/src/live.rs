@@ -38,6 +38,7 @@ use tokio_util::task::TaskTracker;
 use tonic::transport::{Channel, Endpoint};
 
 use ot_engine_gpu::Governor;
+use ot_engine_gpu::sched::BatchYield;
 use ot_engine_live::service::SessionAdmission;
 
 use crate::gpu_glue::CardLedger;
@@ -150,10 +151,15 @@ pub(crate) fn mount(
     if !config.live.enabled() {
         return None;
     }
+    let governor = deps.card.map(|c| Arc::clone(&c.governor));
     match build(config, metrics, secret, deps) {
         Ok(m) => Some(m),
         Err(e) => {
             tracing::error!(error = %e, "live sessions are off");
+            // No session will use the live reserve: batch work gets it back.
+            if let Some(g) = governor {
+                g.set_live_reserve(0);
+            }
             None
         }
     }
@@ -215,8 +221,12 @@ fn build(
     let counts = slot_counts(cfg, streaming);
     let slots = SlotTable::new(counts, idle);
     let cap = card.map(|c| {
+        // The card opened with the configured reserve; the slots served may be fewer.
+        c.governor
+            .set_live_reserve(crate::live_cap::reserve_bytes(cfg, &counts));
         let governor: Arc<dyn Governor> = c.governor.clone();
-        let cap = CardCap::new(cfg, &counts, &governor);
+        let batch: Arc<dyn BatchYield> = Arc::new(c.registry.clone());
+        let cap = CardCap::new(cfg, &counts, &governor, Some(batch));
         Arc::new(match &aimd {
             Some(a) => cap.with_control(Arc::clone(a), config, metrics),
             None => cap,

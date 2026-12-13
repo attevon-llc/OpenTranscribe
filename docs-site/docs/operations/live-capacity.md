@@ -142,6 +142,25 @@ labels on time while a batch queue runs:
   leases 903 MB and `ot-engine config check` counts it in the pinned sum. Set it to `0` to keep one copy of the weights: ticks then queue on the
   batch runner and can wait for the unit in flight (seconds for a long recording). The engine
   refuses to start when the ledger cannot hold the lease; lower it, or set `0`, on a small card.
+- **Live memory is reserved, and batch work makes room.** The engine holds
+  `live.reserved_streams` × `live.stream_vram_mb` of the card for live sessions from the moment it
+  opens the card (4 × 15 = 60 MB shipped; `reserved_streams` is `max_streams` when unset, at most
+  every live slot, lowered at start to the slots the engine actually serves). Batch jobs use the
+  rest of the budget and can never take it, so that many sessions open even while a batch queue
+  fills the card or another process grows. `ot-engine config check` counts the reserve in the
+  committed sum. A session beyond the reserve on a full card makes batch work give way, in this
+  order, and stops as soon as it fits:
+  1. idle models (and workspaces no unit is using) are unloaded, whatever their minimum residency;
+  2. every model with batch work halves its batch size, so its next unit needs less memory;
+  3. it waits up to `live.yield_wait_ms` (`2000` shipped) for a running batch unit to finish. No
+     batch job can take that memory meanwhile, and the unit's memory goes to the session instead
+     of being kept for the next unit.
+
+  Nothing running is stopped: every step acts on idle memory or on the next unit. Only when all
+  three fail is the session told **busy (vram)**, and the engine logs `live session refused` with
+  what was tried (models unloaded, batch sizes halved, how long it waited). This is the
+  priority-with-preemption shape of Kubernetes' Pod Priority and Preemption and of vLLM's
+  scheduler under KV-cache pressure, applied at batch unit boundaries.
 - **Read the effect** on the engine's `/metrics`: `ot_engine_live_chunk_latency_seconds` (a live
   window, queued to answered), `ot_engine_live_diar_tick_seconds` (a live diarization tick), and
   `ot_engine_model_queue_seconds{class="live"}`.

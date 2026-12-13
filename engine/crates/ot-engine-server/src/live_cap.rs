@@ -3,6 +3,11 @@
 //! The cap itself is `ot_engine_gpu::sched`; this adapts it to `ot-engine-live`'s
 //! [`SessionAdmission`], which cannot depend on the GPU crate.
 //!
+//! Up to `live.reserved_streams` sessions are admitted from the governor's live reserve whatever
+//! batch work holds; a session beyond it on a full card makes the card's batch work give way
+//! (idle models evicted, batch caps halved, a bounded wait for a unit to end) before it is refused
+//! `busy` (vram) (`ot_engine_gpu::sched`'s `yielding` module).
+//!
 //! With `live.control = "aimd"` the card also runs the live control loop beside the
 //! gate: it shrinks the batch share while live latency is over its budget, fed by the live
 //! engines' tick latencies ([`observe_tick`]), and reports to `ot_engine_sched_*`.
@@ -19,8 +24,8 @@ use ot_engine_gpu::batcher::LiveShare;
 use ot_engine_gpu::governor::Governor;
 use ot_engine_gpu::runner::Gate;
 use ot_engine_gpu::sched::{
-    Adjust, Aimd, AimdConfig, ControlSink, LatencyRecorder, LiveOpenCap, LiveOpenCapConfig,
-    LiveRefusal, Signal, drive_control, drive_gates,
+    Adjust, Aimd, AimdConfig, BatchYield, ControlSink, LatencyRecorder, LiveOpenCap,
+    LiveOpenCapConfig, LiveRefusal, Signal, drive_control, drive_gates,
 };
 use ot_engine_live::asr::streaming::TickObserver;
 use ot_engine_live::protocol::{BusyReason, LiveEngineKind};
@@ -43,6 +48,17 @@ pub(crate) fn slot_counts(cfg: &LiveConfig, streaming: bool) -> [(LiveEngineKind
         (LiveEngineKind::Parakeet, cfg.max_redecode_sessions.parakeet),
         (LiveEngineKind::Whisper, cfg.max_redecode_sessions.whisper),
     ]
+}
+
+/// The live reserve for the slots this engine serves ([`slot_counts`]): `live.reserved_streams`
+/// sessions (`max_streams` when unset), never more than those slots, of `live.stream_vram_mb`.
+pub(crate) fn reserve_bytes(cfg: &LiveConfig, slots: &[(LiveEngineKind, u32)]) -> u64 {
+    let served = slots
+        .iter()
+        .fold(0_u32, |sum, (_, n)| sum.saturating_add(*n));
+    u64::from(cfg.reserved_sessions().min(served))
+        .saturating_mul(cfg.stream_vram_mb)
+        .saturating_mul(MIB)
 }
 
 /// The cap over the card's governor, with the gate of its runners.
@@ -165,11 +181,13 @@ impl ControlSink for SchedMetrics {
 
 impl CardCap {
     /// A cap admitting up to `slots` sessions in total ([`slot_counts`]), each leasing
-    /// `live.stream_vram_mb` from `governor`.
+    /// `live.stream_vram_mb` from `governor` (from its live reserve first); `batch` (the card's
+    /// model registry) gives way to a session beyond the reserve.
     pub(crate) fn new(
         cfg: &LiveConfig,
         slots: &[(LiveEngineKind, u32)],
         governor: &Arc<dyn Governor>,
+        batch: Option<Arc<dyn BatchYield>>,
     ) -> Self {
         let max_sessions = slots
             .iter()
@@ -180,8 +198,10 @@ impl CardCap {
                     max_sessions,
                     session_bytes: cfg.stream_vram_mb.saturating_mul(MIB),
                     model: ModelId::new("live-session"),
+                    yield_wait: Duration::from_millis(cfg.yield_wait_ms),
                 },
                 Arc::clone(governor),
+                batch,
             ),
             gate: governor.live_gate(),
             control: None,
@@ -228,14 +248,15 @@ impl CardCap {
     }
 }
 
+#[async_trait::async_trait]
 impl SessionAdmission for CardCap {
-    fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason> {
-        match self.cap.admit() {
+    async fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason> {
+        match self.cap.admit().await {
             Ok(permit) => Ok(Box::new(permit)),
             Err(e) => {
                 tracing::info!(code = e.code(), reason = %e, "live session refused");
                 Err(match e {
-                    LiveRefusal::NoVram(_) => BusyReason::Vram,
+                    LiveRefusal::NoVram { .. } => BusyReason::Vram,
                     _ => BusyReason::LiveSlots,
                 })
             }
@@ -282,26 +303,71 @@ mod tests {
         Arc::new(EvictingGovernor::new(budget, probe).unwrap())
     }
 
-    #[test]
-    fn the_cap_is_the_sum_of_the_slots_of_every_engine_kind_and_says_why_it_refuses() {
+    #[tokio::test]
+    async fn the_cap_is_the_sum_of_the_slots_of_every_engine_kind_and_says_why_it_refuses() {
         let cfg = live(15);
-        let cap = CardCap::new(&cfg, &slot_counts(&cfg, true), &governor(1_000));
-        let held: Vec<_> = (0..3).map(|_| cap.admit().unwrap()).collect();
-        assert!(matches!(cap.admit(), Err(BusyReason::LiveSlots)));
+        let cap = CardCap::new(&cfg, &slot_counts(&cfg, true), &governor(1_000), None);
+        let mut held = Vec::new();
+        for _ in 0..3 {
+            held.push(cap.admit().await.unwrap());
+        }
+        assert!(matches!(cap.admit().await, Err(BusyReason::LiveSlots)));
         drop(held);
         assert!(
-            cap.admit().is_ok(),
+            cap.admit().await.is_ok(),
             "a session that ended gave its slot back"
         );
     }
 
+    #[tokio::test]
+    async fn a_session_the_card_cannot_hold_is_refused_for_its_memory() {
+        // Three slots, no reserve, but the budget holds one session of 40 MiB.
+        let mut cfg = live(40);
+        cfg.reserved_streams = Some(0);
+        let cap = CardCap::new(&cfg, &slot_counts(&cfg, true), &governor(50), None);
+        let _first = cap.admit().await.unwrap();
+        assert!(matches!(cap.admit().await, Err(BusyReason::Vram)));
+    }
+
+    /// The reserve covers the slots this engine serves: `reserved_streams` (`max_streams` when
+    /// unset), at most every served slot.
     #[test]
-    fn a_session_the_card_cannot_hold_is_refused_for_its_memory() {
-        // Three slots, but the budget holds one session of 40 MiB.
-        let cfg = live(40);
-        let cap = CardCap::new(&cfg, &slot_counts(&cfg, true), &governor(50));
-        let _first = cap.admit().unwrap();
-        assert!(matches!(cap.admit(), Err(BusyReason::Vram)));
+    fn the_reserve_follows_the_served_slots() {
+        let mut cfg = live(15);
+        cfg.max_streams = 4;
+        assert_eq!(reserve_bytes(&cfg, &slot_counts(&cfg, true)), 4 * 15 * MIB);
+        // No streaming set: two re-decode slots served, so two sessions reserved.
+        assert_eq!(reserve_bytes(&cfg, &slot_counts(&cfg, false)), 2 * 15 * MIB);
+        cfg.reserved_streams = Some(1);
+        assert_eq!(reserve_bytes(&cfg, &slot_counts(&cfg, true)), 15 * MIB);
+        cfg.reserved_streams = Some(0);
+        assert_eq!(reserve_bytes(&cfg, &slot_counts(&cfg, true)), 0);
+    }
+
+    /// The wave's refusal (RTX 3080 Ti, Dec 13): batch leases filled the budget and the NVML
+    /// sampler shrank it under them. A session inside the reserve is still admitted.
+    #[tokio::test]
+    async fn a_reserved_session_is_admitted_beside_a_full_batch_load() {
+        let cfg = live(15);
+        let slots = slot_counts(&cfg, true);
+        let budget = VramBudget {
+            vram_budget_mb: 1_000,
+            headroom_mb: 0,
+            reserved_external_mb: 0,
+            pcm_arena_mb: 0,
+        };
+        let gov = Arc::new(
+            EvictingGovernor::new(budget, Arc::new(FakeProbe::new(64 * GIB, 64 * GIB))).unwrap(),
+        );
+        gov.set_live_reserve(reserve_bytes(&cfg, &slots));
+        let _batch = gov
+            .lease_workspace(&ModelId::new("batch"), gov.available_bytes())
+            .unwrap();
+        gov.observe_external(100 * MIB);
+        let dyn_gov: Arc<dyn Governor> = gov.clone();
+        let cap = CardCap::new(&cfg, &slots, &dyn_gov, None);
+        let _reserved = cap.admit().await.unwrap();
+        assert!(matches!(cap.admit().await, Err(BusyReason::Vram)));
     }
 
     #[test]
@@ -318,9 +384,15 @@ mod tests {
         // `max_streams` set but the set not provisioned: no streaming slot is offered or counted.
         let slots = slot_counts(&cfg, false);
         assert_eq!(slots[0], (LiveEngineKind::NvidiaStreaming, 0));
-        let cap = CardCap::new(&cfg, &slots, &governor(1_000));
-        let held: Vec<_> = (0..2).map(|_| cap.admit().unwrap()).collect();
-        assert!(matches!(cap.admit(), Err(BusyReason::LiveSlots)));
+        let cap = CardCap::new(&cfg, &slots, &governor(1_000), None);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let held: Vec<_> = (0..2).map(|_| rt.block_on(cap.admit()).unwrap()).collect();
+        assert!(matches!(
+            rt.block_on(cap.admit()),
+            Err(BusyReason::LiveSlots)
+        ));
         drop(held);
     }
 
@@ -391,9 +463,9 @@ mod tests {
         let metrics = Arc::new(EngineMetrics::default());
         let aimd = control(&config.live).unwrap().unwrap();
         let rec = aimd.recorder("nvidia_streaming").unwrap();
-        let cap = CardCap::new(&config.live, &slot_counts(&config.live, true), &gov)
+        let cap = CardCap::new(&config.live, &slot_counts(&config.live, true), &gov, None)
             .with_control(aimd, &config, &metrics);
-        let _session = cap.admit().unwrap();
+        let _session = cap.admit().await.unwrap();
         for _ in 0..10 {
             rec.record(Duration::from_millis(400));
         }

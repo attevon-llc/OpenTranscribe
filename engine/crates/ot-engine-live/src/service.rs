@@ -72,13 +72,15 @@ impl LiveSettings {
 /// Admission of one more session beyond the sequence slots: the engine's VRAM cap. It lives in
 /// `ot-engine-server` because the GPU layer must not be a dependency of this crate (the layering
 /// test). The returned guard is held for the life of the session.
+#[async_trait::async_trait]
 pub trait SessionAdmission: Send + Sync {
-    /// Admit a session, or say why `busy`.
+    /// Admit a session, or say why `busy`. It may wait a bounded time for batch work to give
+    /// memory back (`live.yield_wait_ms`); the session's slot is held meanwhile.
     ///
     /// # Errors
     ///
     /// The [`BusyReason`] the client is told.
-    fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason>;
+    async fn admit(&self) -> Result<Box<dyn Send + Sync>, BusyReason>;
 }
 
 /// The live service of one engine process.

@@ -20,7 +20,7 @@ fn operator(text: &str) -> NamedTempFile {
 }
 
 /// A fully resolved over-budget layer: 100 + 200 + 0 + 50 + 20 = 370 > 300. The live diarizer's
-/// own copy is off, so its lease is not in the sum.
+/// own copy and the live reserve are off, so neither is in the sum.
 const OVER_BUDGET: &str = "\
 [gpu]
 vram_budget_mb = 300
@@ -32,6 +32,8 @@ workspace_mb = 200
 [models.gender.vram]
 weights_mb = 0
 workspace_mb = 0
+[live]
+reserved_streams = 0
 [live.diar]
 workspace_mb = 0
 ";
@@ -70,6 +72,45 @@ fn the_live_diarizer_copy_counts_against_the_budget() {
         Some(70),
         "no diarization, no lease"
     );
+}
+
+/// The live reserve is committed from the start: `reserved_streams` sessions of `stream_vram_mb`,
+/// `max_streams` of them when unset (4 x 15 MB shipped), never more than the live slots.
+#[test]
+fn the_live_reserve_counts_against_the_budget() {
+    let unset = OVER_BUDGET
+        .replace("= 300", "= 1000")
+        .replace("reserved_streams = 0\n", "");
+    let loaded = check_file(operator(&unset).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370 + 4 * 15));
+    assert_eq!(loaded.config.live.reserved_sessions(), 4);
+    let two = unset.replace("[live]\n", "[live]\nreserved_streams = 2\n");
+    let loaded = check_file(operator(&two).path()).unwrap();
+    assert_eq!(loaded.budget.committed_mb, Some(370 + 2 * 15));
+    // Above `max_streams` reserves re-decode sessions too: 4 streams + 2 + 1 re-decode slots.
+    let seven = unset.replace("[live]\n", "[live]\nreserved_streams = 7\n");
+    assert_eq!(
+        check_file(operator(&seven).path())
+            .unwrap()
+            .budget
+            .committed_mb,
+        Some(370 + 7 * 15)
+    );
+    let eight = unset.replace("[live]\n", "[live]\nreserved_streams = 8\n");
+    let err = check_file(operator(&eight).path()).unwrap_err().to_string();
+    assert!(err.contains("live.reserved_streams"), "{err}");
+    let over = unset.replace("= 1000", "= 429");
+    let err = check_file(operator(&over).path()).unwrap_err().to_string();
+    assert!(err.contains("the live reserve (60)"), "{err}");
+}
+
+#[test]
+fn live_yield_wait_ms_is_bounded() {
+    let long = OVER_BUDGET
+        .replace("= 300", "= 400")
+        .replace("[live]\n", "[live]\nyield_wait_ms = 30001\n");
+    let err = check_file(operator(&long).path()).unwrap_err().to_string();
+    assert!(err.contains("live.yield_wait_ms"), "{err}");
 }
 
 #[test]
@@ -611,7 +652,8 @@ fn the_gate_card_budget_counts_the_live_diarizer_copy_and_still_fits() {
         without + copy,
         "the copy is in the committed sum"
     );
-    assert_eq!((budget, committed, lazy), (11_908, 6_907, 2_852));
+    // 6907 before the live reserve (WFIX5), plus 4 sessions x 15 MiB.
+    assert_eq!((budget, committed, lazy), (11_908, 6_967, 2_852));
     assert!(
         committed + lazy <= budget,
         "{committed} + {lazy} > {budget}"

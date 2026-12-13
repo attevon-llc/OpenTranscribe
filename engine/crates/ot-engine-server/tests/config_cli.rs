@@ -89,19 +89,20 @@ fn the_measured_3080ti_profile_lists_nothing_pending_and_fits_its_budget() {
     let stdout = text(&out.stdout);
     assert!(!stdout.contains("pending"), "{stdout}");
     assert!(
-        stdout.contains("vram budget: 6907 of 11908 MB committed, 9759 MB with the lazy Whisper"),
+        stdout.contains("vram budget: 6967 of 11908 MB committed, 9819 MB with the lazy Whisper"),
         "{stdout}"
     );
 }
 
-/// A budget the pinned models (with the live diarizer's own copy of speakrs) fit, but not the
-/// lazy Whisper even at its smallest lane (1545 + 559 = 2104 MB): 6907 + 2104 = 9011 MB.
+/// A budget the pinned models (with the live diarizer's own copy of speakrs) and the live reserve
+/// (60 MB) fit, but not the lazy Whisper even at its smallest lane (1545 + 559 = 2104 MB):
+/// 6967 + 2104 = 9071 MB.
 #[test]
 fn check_rejects_a_budget_the_lazy_whisper_can_never_load_under() {
     let dir = tempfile::tempdir().unwrap();
     let body = std::fs::read_to_string(profile("rtx3080ti-12g"))
         .unwrap()
-        .replace("vram_budget_mb = 11908", "vram_budget_mb = 9000");
+        .replace("vram_budget_mb = 11908", "vram_budget_mb = 9060");
     let out = engine(&[
         "config",
         "check",
@@ -110,8 +111,8 @@ fn check_rejects_a_budget_the_lazy_whisper_can_never_load_under() {
     assert_eq!(out.status.code(), Some(2), "{}", text(&out.stdout));
     let stderr = text(&out.stderr);
     assert!(stderr.contains("could never load"), "{stderr}");
-    assert!(stderr.contains("9011"), "{stderr}");
-    let fits = body.replace("vram_budget_mb = 9000", "vram_budget_mb = 9011");
+    assert!(stderr.contains("9071"), "{stderr}");
+    let fits = body.replace("vram_budget_mb = 9060", "vram_budget_mb = 9071");
     let out = engine(&[
         "config",
         "check",

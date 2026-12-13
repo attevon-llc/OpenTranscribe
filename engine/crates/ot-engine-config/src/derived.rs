@@ -296,7 +296,8 @@ impl Placement {
             + weights
             + mb(derived, "models.speakrs-community1.vram.workspace_mb")
             + mb(defaults, "models.gender.vram.weights_mb")
-            + mb(defaults, "models.gender.vram.workspace_mb");
+            + mb(defaults, "models.gender.vram.workspace_mb")
+            + live_reserve_mb(defaults);
         let wanted_arena = mb(base, "gpu.pcm_arena_mb");
         let arena_mb = if fixed + wanted_arena + figures(true).1 <= budget {
             wanted_arena
@@ -314,6 +315,23 @@ impl Placement {
             whisper: lease(arena_mb > 0),
         }
     }
+}
+
+/// The live reserve the shipped `[live]` section commits (`LiveConfig::reserve_mb`): the reserved
+/// sessions (`reserved_streams`, `max_streams` when unset, at most the slots) times
+/// `stream_vram_mb`.
+fn live_reserve_mb(defaults: &toml::Table) -> u64 {
+    let slots = mb(defaults, "live.max_streams")
+        + mb(defaults, "live.max_redecode_sessions.parakeet")
+        + mb(defaults, "live.max_redecode_sessions.whisper");
+    let reserved = lookup(
+        defaults,
+        &["live".to_owned(), "reserved_streams".to_owned()],
+    )
+    .and_then(toml::Value::as_integer)
+    .and_then(|v| u64::try_from(v).ok())
+    .unwrap_or_else(|| mb(defaults, "live.max_streams"));
+    reserved.min(slots) * mb(defaults, "live.stream_vram_mb")
 }
 
 /// A whole-MiB value of a table, 0 when absent.

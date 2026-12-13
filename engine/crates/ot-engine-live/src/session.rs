@@ -146,7 +146,7 @@ pub(crate) async fn run(
     };
     let mut report = None;
     let ending = match start {
-        Ok(start) => match open_session(&svc, &claims, &token, &start, &sink) {
+        Ok(start) => match open_session(&svc, &claims, &token, &start, &sink).await {
             Ok(open) => {
                 let mut running = Running::new(&svc, &claims, &token, sink.clone(), open);
                 let ending = running.run(&mut rx, &ctl_tx, &registration).await;
@@ -382,7 +382,7 @@ fn measured_ring(svc: &LiveService, sink: &EventSink, kind: LiveEngineKind) -> A
     ring
 }
 
-fn open_session(
+async fn open_session(
     svc: &LiveService,
     claims: &LiveClaims,
     token: &str,
@@ -412,12 +412,10 @@ fn open_session(
         .reserve(kind, &claims.sid, Instant::now())
         .map_err(|_| busy(BusyReason::LiveSlots))?;
     svc.publish_slots();
-    let permit = svc
-        .admission
-        .as_ref()
-        .map(|a| a.admit())
-        .transpose()
-        .map_err(&busy)?;
+    let permit = match &svc.admission {
+        Some(a) => Some(a.admit().await.map_err(&busy)?),
+        None => None,
+    };
     let ring = measured_ring(svc, sink, kind);
     let cfg = AsrSessionCfg {
         session_uuid: claims.sid.clone(),

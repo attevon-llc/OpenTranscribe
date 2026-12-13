@@ -23,6 +23,15 @@ pub struct LiveConfig {
     /// Device memory one live session holds (its streaming state), MiB. Each admitted session
     /// leases this from the VRAM governor; about 15 MiB per stream at FP16 (scriptrs).
     pub stream_vram_mb: u64,
+    /// Live sessions whose `stream_vram_mb` the governor holds for live at all times, so that
+    /// many are admitted whatever batch work leases. Unset: `max_streams`. At most the slot
+    /// count; read it through [`LiveConfig::reserved_sessions`].
+    #[serde(default)]
+    pub reserved_streams: Option<u32>,
+    /// How long a session beyond the reserve, on a full card, waits for a batch unit to give its
+    /// memory back (after idle models were evicted and batch caps halved) before it is refused
+    /// `busy` (vram).
+    pub yield_wait_ms: u64,
     /// Sequence slots of the re-decode engines.
     pub max_redecode_sessions: RedecodeSessions,
     /// Whether the slot counts were measured on this card or are a derivation.
@@ -431,6 +440,30 @@ impl LiveConfig {
         self.max_streams > 0
             || self.max_redecode_sessions.parakeet > 0
             || self.max_redecode_sessions.whisper > 0
+    }
+
+    /// Every configured live slot: streaming and re-decode.
+    #[must_use]
+    pub const fn total_slots(&self) -> u32 {
+        self.max_streams
+            .saturating_add(self.max_redecode_sessions.parakeet)
+            .saturating_add(self.max_redecode_sessions.whisper)
+    }
+
+    /// The sessions the live reserve holds memory for: `reserved_streams`, `max_streams` when
+    /// unset, never more than the configured slots.
+    #[must_use]
+    pub fn reserved_sessions(&self) -> u32 {
+        self.reserved_streams
+            .unwrap_or(self.max_streams)
+            .min(self.total_slots())
+    }
+
+    /// The live reserve, MiB: [`Self::reserved_sessions`] times `stream_vram_mb`. Committed on
+    /// the card from the start, so it is a term of the budget check.
+    #[must_use]
+    pub fn reserve_mb(&self) -> u64 {
+        u64::from(self.reserved_sessions()).saturating_mul(self.stream_vram_mb)
     }
 }
 

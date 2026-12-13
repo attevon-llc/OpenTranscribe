@@ -21,7 +21,7 @@ use ot_encoder::Output;
 use ot_encoder::audio::AudioBatch;
 use ot_encoder::cpu::{Compute, Cpu};
 use ot_encoder::export::{ExportOptions, describe_encoder, export_encoder};
-use ot_encoder::families::wav2vec2::{device_bytes, padded_kernel, scratch_lens};
+use ot_encoder::families::wav2vec2::{device_bytes, padded_kernel, plan, scratch_lens};
 use ot_encoder::head::Head;
 use ot_encoder::layout::w2v;
 use ot_encoder::manifest::WeightDtype;
@@ -332,16 +332,28 @@ fn the_description_and_device_bytes_match_the_export() -> TestResult {
                 }
             })
             .sum();
-        let [wave, wide, mid, x] = scratch_lens(&exported, &audio, exported.max_seq_length);
-        let proj = match &exported.head {
-            Head::MeanClassify { proj, .. } => *proj,
+        // One scratch serves every pass shape: the largest of each buffer over every `class`
+        // clips of a bucket, and the length and pooled buffers are sized for the largest class.
+        let buckets = plan::buckets(audio.sampling_rate as usize, exported.max_seq_length);
+        let mut most = [0usize; 4];
+        for key in plan::keys(&buckets) {
+            let one = scratch_lens(&exported, &audio, key.bucket);
+            for (m, n) in most.iter_mut().zip(one) {
+                *m = (*m).max(key.class * n);
+            }
+        }
+        let [wave, wide, mid, x] = most;
+        let top = *plan::CLASSES.last().ok_or("no classes")?;
+        let pooled = match &exported.head {
+            Head::MeanClassify { proj, .. } => top * proj,
             _ => 0,
         };
         let halves: usize = [wave, wide, mid, mid, x, x]
             .iter()
             .map(|n| (*n).max(1))
             .sum();
-        let want = 2 * (weights + halves) + 4 + 4 * proj.max(1);
+        // Halves of the weights and the scratch, two u32 length buffers of `top`, f32 pooled.
+        let want = 2 * (weights + halves) + 2 * 4 * top + 4 * pooled.max(1);
         assert_eq!(device_bytes(&described)?, want as u64, "{name}");
         assert!(
             !exported.tensors.is_empty(),

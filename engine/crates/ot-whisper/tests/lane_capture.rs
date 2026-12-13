@@ -54,8 +54,9 @@ fn shape(loaded: &Loaded, groups: usize, capture: bool) -> LaneShape {
         patience: 1.0,
     };
     if capture {
-        shape.capture_heads = loaded.weights.manifest().alignment_heads.len();
-        shape.replay_rows = shape.replay_rows_needed();
+        shape = shape
+            .aligning(loaded.weights.manifest().alignment_heads.len())
+            .capturing_decode();
     }
     shape
 }
@@ -64,8 +65,14 @@ fn lane(
     loaded: &Loaded,
     capture: bool,
 ) -> TestResult<WhisperLane<HostLane<ModelStepper<'_>>, usize>> {
+    lane_of(loaded, shape(loaded, 2, capture))
+}
+
+fn lane_of(
+    loaded: &Loaded,
+    shape: LaneShape,
+) -> TestResult<WhisperLane<HostLane<ModelStepper<'_>>, usize>> {
     let search = search(loaded, 1)?;
-    let shape = shape(loaded, 2, capture);
     let rules = LaneRules::of(&search.rules);
     let stepper = ModelStepper::new(&loaded.model, shape.rows(), shape.positions).with_memo(memo());
     let heads = loaded.weights.manifest().alignment_heads.clone();
@@ -179,8 +186,11 @@ fn a_captured_decode_is_the_reference_attention_of_every_fed_position() -> TestR
     Ok(())
 }
 
+/// A decode is captured only in a lane that holds decode-capture rows (the AlignAtt lanes: an
+/// aligning lane runs its alignment in passes of its own and holds none), and only for one greedy
+/// window that is not also aligned.
 #[test]
-fn only_a_greedy_window_without_a_replay_captures() -> TestResult {
+fn only_a_greedy_window_in_a_lane_with_capture_rows_captures() -> TestResult {
     let loaded = loaded()?;
     let oracle = greedy_oracle()?;
     let input: Arc<[f32]> = features(oracle.sequences[0].input)?.into();
@@ -211,8 +221,17 @@ fn only_a_greedy_window_without_a_replay_captures() -> TestResult {
     };
     let both = refused(window(search(loaded, 1)?, Some(replay)), &mut capturing)?;
     assert!(both.contains("not both"), "{both}");
+    capturing
+        .admit(window(search(loaded, 1)?, None))
+        .map_err(|r| r.error)?;
+
+    // No heads and no rows, and heads without rows (an aligning lane): both refuse the capture.
+    let heads = loaded.weights.manifest().alignment_heads.len();
     let mut plain = lane(loaded, false)?;
     let none = refused(window(search(loaded, 1)?, None), &mut plain)?;
-    assert!(none.contains("captures no alignment heads"), "{none}");
+    assert!(none.contains("no decode-capture rows"), "{none}");
+    let mut aligning = lane_of(loaded, shape(loaded, 2, false).aligning(heads))?;
+    let rowless = refused(window(search(loaded, 1)?, None), &mut aligning)?;
+    assert!(rowless.contains("no decode-capture rows"), "{rowless}");
     Ok(())
 }

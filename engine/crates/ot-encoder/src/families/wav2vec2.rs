@@ -154,7 +154,7 @@ pub fn device_bytes(manifest: &Manifest) -> Result<u64, EncoderError> {
         _ => 0,
     };
     let top = plan::CLASSES[plan::CLASSES.len() - 1];
-    let bytes = 2 * (weights + halves) + 2 * 4 * top + 4 * top * proj.max(1);
+    let bytes = 2 * (weights + halves) + 2 * 4 * top + 4 * (top * proj).max(1);
     Ok(bytes as u64)
 }
 

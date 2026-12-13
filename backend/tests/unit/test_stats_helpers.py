@@ -56,6 +56,7 @@ import uuid as uuid_pkg
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from unittest.mock import MagicMock
 
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -901,7 +902,7 @@ class TestGetModelsInfo:
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
         monkeypatch.setattr(settings, "LLM_PROVIDER", "")
 
-        result = get_models_info()
+        result = get_models_info(MagicMock())
 
         assert result["whisper"] == {
             "name": "large-v3-test",
@@ -919,10 +920,10 @@ class TestGetModelsInfo:
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
         monkeypatch.setattr(
             "app.services.search.settings_service.get_search_embedding_model",
-            lambda: "sentence-transformers/all-MiniLM-L6-v2",
+            lambda db=None: "sentence-transformers/all-MiniLM-L6-v2",
         )
 
-        result = get_models_info()
+        result = get_models_info(MagicMock())
 
         assert result["search_embedding"]["name"] == "all-MiniLM-L6-v2"
         assert "sentence-transformers/all-MiniLM-L6-v2" in result["search_embedding"]["description"]
@@ -934,14 +935,14 @@ class TestGetModelsInfo:
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", True)
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_MODEL", "fallback/model")
 
-        def _boom():
+        def _boom(db=None):
             raise OperationalError("SELECT 1", {}, Exception("db unavailable"))
 
         monkeypatch.setattr(
             "app.services.search.settings_service.get_search_embedding_model", _boom
         )
 
-        result = get_models_info()
+        result = get_models_info(MagicMock())
 
         assert result["search_embedding"]["name"] == "model"
         assert "fallback/model" in result["search_embedding"]["description"]
@@ -951,7 +952,7 @@ class TestGetModelsInfo:
 
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
 
-        result = get_models_info()
+        result = get_models_info(MagicMock())
 
         assert "search_embedding" not in result
 
@@ -962,7 +963,7 @@ class TestGetModelsInfo:
         monkeypatch.setattr(settings, "LLM_PROVIDER", "openai")
         monkeypatch.setattr(settings, "OPENAI_MODEL_NAME", "gpt-4o")
 
-        result = get_models_info()
+        result = get_models_info(MagicMock())
 
         assert result["llm"] == {
             "name": "gpt-4o",
@@ -979,7 +980,7 @@ class TestGetModelsInfo:
         monkeypatch.setattr(settings, "LLM_PROVIDER", "anthropic")
         monkeypatch.setattr(settings, "ANTHROPIC_MODEL_NAME", "")
 
-        result = get_models_info()
+        result = get_models_info(MagicMock())
 
         assert result["llm"]["name"] == "User-configured"
         assert result["llm"]["description"] == "Anthropic LLM Provider"
@@ -990,7 +991,7 @@ class TestGetModelsInfo:
         monkeypatch.setattr(settings, "OPENSEARCH_NEURAL_SEARCH_ENABLED", False)
         monkeypatch.setattr(settings, "LLM_PROVIDER", "")
 
-        result = get_models_info()
+        result = get_models_info(MagicMock())
 
         assert "llm" not in result
 

@@ -180,6 +180,7 @@ def search_transcripts(
             organization_id=ctx.org_id,
             sources=transcript_sources if explicit_sources else None,
             include_quarantined=include_quarantined,
+            db=db,
             **filter_kwargs,
         )
 
@@ -370,6 +371,7 @@ def search_match_count(
             organization_id=ctx.org_id,
             is_admin=unavailable_list_exempt(ctx.bypass),
             exclude_file_uuids=hidden,
+            db=db,
             **count_filters,
         )
     except SearchCountUnavailableError as e:
@@ -422,6 +424,7 @@ def search_suggestions(
         organization_id=ctx.org_id,
         is_admin=unavailable_list_exempt(ctx.bypass),
         exclude_file_uuids=hidden,
+        db=db,
     )
 
 
@@ -455,6 +458,7 @@ def search_did_you_mean(
             organization_id=ctx.org_id,
             include_quarantined=unavailable_list_exempt(ctx.bypass),
             exclude_file_uuids=hidden,
+            db=db,
         )
     }
 
@@ -493,6 +497,7 @@ def get_search_facets(
         organization_id=ctx.org_id,
         is_admin=unavailable_list_exempt(ctx.bypass),
         exclude_file_uuids=hidden,
+        db=db,
         **filter_kwargs,
     )
     facets["collections"] = label_collection_buckets(

@@ -47,6 +47,8 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.redaction.summary_redaction import _UNMASKED_TOP_LEVEL_KEYS
 from app.services.redaction.summary_redaction import mask_summary_leaf
@@ -155,12 +157,14 @@ def search_summaries(
     title_filter: str | None = None,
     file_uuid: str | None = None,
     exclude_file_uuids: list[str] | None = None,
+    db: Session | None = None,
 ) -> SummarySearchResult:
     """Hybrid (BM25 + kNN) search over the OpenSearch summary plane (issue #963).
 
-    Takes no database session, on purpose: the endpoint resolves the redaction config
-    first and releases its request transaction before this OpenSearch round trip
-    (concurrency audit F4). Access control, the trash and the quarantine are enforced by
+    ``db`` is the request's session, used only for the Postgres reads of the filter clauses
+    (the readable collections, a collection's members); each ends its read transaction before
+    the OpenSearch round trip (concurrency audit F4). The endpoint resolves the redaction
+    config first. Access control, the trash and the quarantine are enforced by
     :meth:`HybridSearchService._build_filters`'s ACL clause inside the
     OpenSearch query (``accessible_user_ids``/org terms and the
     ``availability`` field) — the same authority the transcript leg uses,
@@ -216,6 +220,7 @@ def search_summaries(
         file_uuid=file_uuid,
         include_quarantined=include_quarantined,
         exclude_file_uuids=exclude_file_uuids,
+        db=db,
     )
 
     results: list[SummaryHit] = []

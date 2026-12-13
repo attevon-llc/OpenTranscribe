@@ -49,7 +49,11 @@ import html
 import logging
 import re
 
+from sqlalchemy.orm import Session
+
 from app.core.redaction_config import EffectiveRedactionConfig
+from app.db.session_utils import end_read_transaction
+from app.db.session_utils import session_or_own
 from app.services.redaction.config import MASKABLE_CATEGORIES
 from app.services.search.search_types import SearchResponse
 
@@ -262,28 +266,35 @@ WITHHELD_SNIPPET = "[redacted — masking unavailable]"
 
 
 def _resolve_redaction_config(
-    user_id: int, organization_id: int | None = None
+    user_id: int, organization_id: int | None = None, db: Session | None = None
 ) -> EffectiveRedactionConfig | None:
-    """Resolve the requesting user's redaction policy in its own short session.
+    """Resolve the requesting user's redaction policy, read-only and short.
+
+    Reads through ``db`` (the request's session) when given, else in a short session of its
+    own; either way the read transaction ends before any masking runs.
 
     Args:
         user_id: The requesting user (matches ``_redact_snippets``'s subject).
         organization_id: The requester's active tenant scope, threaded into
             ``resolve_effective_config`` so a registered per-org redaction
             floor (issue #982/#987) is actually consulted (#988).
+        db: The request's session, or ``None`` for a caller without one.
 
     Returns:
         The effective config, or ``None`` when it could not be resolved at all
         (DB unreachable, etc.) — never raises; ``_redact_snippets`` then withholds
         the snippets rather than breaking the search request.
     """
-    from app.db.session_utils import session_scope
     from app.services.redaction.config import resolve_effective_config
 
     try:
-        with session_scope() as db:
-            return resolve_effective_config(db, user_id, organization_id=organization_id)
+        with session_or_own(db) as session:
+            cfg = resolve_effective_config(session, user_id, organization_id=organization_id)
+            end_read_transaction(session)
+            return cfg
     except Exception:  # a config read must not break search
+        if db is not None:
+            db.rollback()  # the request goes on using this session
         logger.exception("Redaction config unavailable for search snippet masking")
         return None
 
@@ -299,6 +310,7 @@ def _redact_snippets(
     user_id: int,
     cfg: EffectiveRedactionConfig | None | _NotGiven = _NOT_GIVEN,
     organization_id: int | None = None,
+    db: Session | None = None,
 ) -> None:
     """Mask this page's snippets under the requesting user's redaction policy.
 
@@ -314,8 +326,9 @@ def _redact_snippets(
     batching and the detector gate are all its problem. This method owns two
     decisions:
 
-    - **Where the session ends.** ``cfg`` is resolved in its own short session
-      (:func:`_resolve_redaction_config`), closed before any masking runs, so a
+    - **Where the session ends.** ``cfg`` is resolved in a short read on ``db`` (the
+      request's session; a caller without one gets a session of its own,
+      :func:`_resolve_redaction_config`), ended before any masking runs, so a
       ~1 s Presidio pass never holds ``ACCESS SHARE`` open — the defect
       ``scripts/audit-session-lifetime.py`` exists to catch.
     - **Failing CLOSED, once.** Neither an unresolvable config (``cfg is
@@ -334,9 +347,10 @@ def _redact_snippets(
             be resolved at all. Omitted (``_NOT_GIVEN``, the default, which is
             what ``search()`` does) it is resolved here for this request.
         organization_id: The requester's tenant, for that resolution (#988).
+        db: The request's session, for that resolution.
     """
     if isinstance(cfg, _NotGiven):
-        cfg = _resolve_redaction_config(user_id, organization_id=organization_id)
+        cfg = _resolve_redaction_config(user_id, organization_id=organization_id, db=db)
 
     occurrences = [
         occ

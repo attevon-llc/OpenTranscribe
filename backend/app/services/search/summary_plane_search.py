@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.constants import SEARCH_MAX_SNIPPETS_PER_FILE
@@ -52,6 +53,7 @@ def search_summary_plane(
     file_uuid: str | None = None,
     include_quarantined: bool = False,
     exclude_file_uuids: list[str] | None = None,
+    db: Session | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """Search the summary plane of ``transcript_chunks`` (issue #963).
 
@@ -75,6 +77,8 @@ def search_summary_plane(
 
     ``exclude_file_uuids`` (the caller's hidden files, issue #1102) is a
     pre-filter for the same reason.
+
+    ``db`` is the request's session, for the Postgres reads of the filter clauses.
 
     Returns:
         ``(hits, total)`` where each hit is a raw dict:
@@ -109,6 +113,7 @@ def search_summary_plane(
         plane_clause=summary_plane_clause(),
         speaker_field="speakers",
         include_quarantined=include_quarantined,
+        db=db,
     )
 
     clean_query = query.strip() if query else ""

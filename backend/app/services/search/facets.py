@@ -23,6 +23,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from app.core.config import settings
 from app.core.constants import FILE_TYPE_MIME_PREFIXES
 from app.core.exceptions import ServiceUnavailableError
@@ -158,9 +160,13 @@ def get_facets(
     organization_id: int | None = None,
     is_admin: bool = False,
     exclude_file_uuids: list[str] | None = None,
+    db: Session | None = None,
     **filters: Any,
 ) -> dict[str, list[dict[str, Any]]]:
     """File counts per facet for ``query``, within the caller's scope and current selections.
+
+    ``db`` is the request's session, for the readable-collection and collection-member
+    lookups of the filters; a worker passes none.
 
     ``filters`` are the keyword filters of ``GET /search``: the faceted ones
     (``_SELECTION_KEYS``) become selections, the rest (``_SCOPE_KEYS``) narrow every facet.
@@ -194,10 +200,11 @@ def get_facets(
         organization_id=organization_id,
         exclude_file_uuids=exclude_file_uuids,
         include_quarantined=is_admin,
+        db=db,
         **{k: v for k, v in filters.items() if k in _SCOPE_KEYS},
     )
     selections = facet_selection_clauses(
-        **{k: v for k, v in filters.items() if k in _SELECTION_KEYS}
+        db=db, **{k: v for k, v in filters.items() if k in _SELECTION_KEYS}
     )
     body = build_facet_body(query, scope_filters, selections)
     try:

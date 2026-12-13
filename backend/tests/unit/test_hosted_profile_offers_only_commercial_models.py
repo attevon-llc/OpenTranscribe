@@ -9,6 +9,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 from typing import cast
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -110,7 +111,7 @@ def test_the_provider_catalog_hides_crisperwhisper_when_hosted(monkeypatch, host
 def test_a_hosted_per_file_choice_of_crisperwhisper_is_a_403(monkeypatch, hosted):
     monkeypatch.setattr("app.utils.lite_mode.refuse_on_lite", lambda _code: None)
     with pytest.raises(AccessDeniedError) as err:
-        model_choice.require_servable_whisper_model(CRISPER)
+        model_choice.require_servable_whisper_model(CRISPER, MagicMock())
     assert err.value.status_code == 403
     detail = err.value.detail
     assert isinstance(detail, dict)
@@ -120,4 +121,4 @@ def test_a_hosted_per_file_choice_of_crisperwhisper_is_a_403(monkeypatch, hosted
 def test_the_alias_of_crisperwhisper_is_refused_too(monkeypatch, hosted):
     monkeypatch.setattr("app.utils.lite_mode.refuse_on_lite", lambda _code: None)
     with pytest.raises(AccessDeniedError):
-        model_choice.require_servable_whisper_model("crisperwhisper")
+        model_choice.require_servable_whisper_model("crisperwhisper", MagicMock())

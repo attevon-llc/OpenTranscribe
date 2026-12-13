@@ -43,7 +43,7 @@ def _notify_admins(db: Session, *, status: str, message: str, event_type: str = 
     from app.services.notification_service import send_task_notification
 
     for user_id in _admin_user_ids(db):
-        send_task_notification(user_id, event_type, status=status, message=message)
+        send_task_notification(user_id, event_type, status=status, message=message, db=db)
 
 
 def collect_warnings(result: dict[str, Any]) -> list[str]:

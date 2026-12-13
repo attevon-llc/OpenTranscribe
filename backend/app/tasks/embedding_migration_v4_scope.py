@@ -10,11 +10,13 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 from redis.exceptions import RedisError
+from sqlalchemy.orm import Session
 
 from app.core.constants import SPEAKER_SHORT_SEGMENT_MIN_DURATION
 from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
+from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.embedding_mode_service import EmbeddingModeService
@@ -94,12 +96,16 @@ def get_migration_status() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _count_embeddable_speakers_per_file(file_ids: list[int]) -> dict[int, int]:
+def _count_embeddable_speakers_per_file(
+    file_ids: list[int], db: Session | None = None
+) -> dict[int, int]:
     """Count speakers that the pipeline will produce embeddings for, per file.
 
     Any speaker with at least one segment >= SPEAKER_SHORT_SEGMENT_MIN_DURATION
     is counted (the extraction fell back to that lower threshold when a speaker's
     longest merged segment was below SPEAKER_SEGMENT_MIN_DURATION).
+
+    ``db`` is the request's session when an endpoint asks; a task passes none.
     """
     from sqlalchemy import distinct
     from sqlalchemy import func as sa_func
@@ -110,9 +116,9 @@ def _count_embeddable_speakers_per_file(file_ids: list[int]) -> dict[int, int]:
     if not file_ids:
         return {}
 
-    with session_scope() as db:
+    with session_or_own(db) as session:
         rows = (
-            db.query(Speaker.media_file_id, sa_func.count(distinct(Speaker.id)))
+            session.query(Speaker.media_file_id, sa_func.count(distinct(Speaker.id)))
             .join(
                 TranscriptSegment,
                 (TranscriptSegment.speaker_id == Speaker.id)
@@ -132,7 +138,7 @@ def _count_embeddable_speakers_per_file(file_ids: list[int]) -> dict[int, int]:
 _ALREADY_MIGRATED_COMPOSITE_PAGE_SIZE = 10000
 
 
-def _get_already_migrated_file_ids() -> set[int]:
+def _get_already_migrated_file_ids(db: Session | None = None) -> set[int]:
     """Return set of media_file_id values fully migrated in the v4 index.
 
     Raises:
@@ -190,7 +196,7 @@ def _get_already_migrated_file_ids() -> set[int]:
     if not v4_counts:
         return set()
 
-    embeddable_counts = _count_embeddable_speakers_per_file(list(v4_counts.keys()))
+    embeddable_counts = _count_embeddable_speakers_per_file(list(v4_counts.keys()), db)
 
     fully_migrated: set[int] = set()
     partial_count = 0

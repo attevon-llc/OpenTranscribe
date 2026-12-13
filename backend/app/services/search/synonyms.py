@@ -29,7 +29,6 @@ from sqlalchemy.orm import Session
 from app.core.constants import SEARCH_SYNONYMS_DIR
 from app.core.constants import SEARCH_SYNONYMS_FILE_NAME
 from app.core.constants import SEARCH_SYNONYMS_SETTING_KEY
-from app.db.session_utils import session_scope
 from app.services.search import chunk_index_topology as topology
 from app.services.search.synonym_analysis import SYNONYM_SEARCH_ANALYZER
 from app.services.search.synonym_analysis import synonyms_supported
@@ -181,12 +180,13 @@ def apply_state(
     *,
     enabled: bool,
     rules: Sequence[str],
+    db: Session,
     directory: Path | None = None,
 ) -> SynonymState:
     """Validate, write the file, reload the analyzer, then save; undo the file on failure.
 
-    Holds no database session while the file is written and OpenSearch is called: the save at
-    the end opens its own short one.
+    Touches ``db`` (the request's session) only for the save at the end, so no transaction is
+    open while the file is written and OpenSearch is called.
 
     Raises:
         SynonymRuleError: a rule the filter would misread, or too many rules.
@@ -204,11 +204,10 @@ def apply_state(
     except SynonymsUnavailableError:
         _write_atomically(target, previous or render_rule_file(enabled=False, rules=()))
         raise
-    with session_scope() as db:
-        set_setting(
-            db,
-            SEARCH_SYNONYMS_SETTING_KEY,
-            json.dumps({"enabled": state.enabled, "rules": list(state.rules)}),
-            "Instance-wide search synonyms (enabled flag and Solr-format rules)",
-        )
+    set_setting(
+        db,
+        SEARCH_SYNONYMS_SETTING_KEY,
+        json.dumps({"enabled": state.enabled, "rules": list(state.rules)}),
+        "Instance-wide search synonyms (enabled flag and Solr-format rules)",
+    )
     return state

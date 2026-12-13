@@ -137,3 +137,119 @@ def test_a_manual_rediarize_checks_the_gate_and_plan_on_the_given_session(monkey
         reprocess_dispatch._dispatch_manual_rediarize("f", 4, downstream_tasks=None, db=db)
 
     assert seen == {"gate": db, "plan": db}
+
+
+def test_the_acl_clause_reads_the_readable_collections_through_the_given_session():
+    from app.services.search.access_filter import access_filter_clause
+
+    db = db_returning([])
+    with patch(
+        "app.services.collection_visibility.org_readable_collection_ids", return_value=[4, 9]
+    ) as readable:
+        clause = access_filter_clause(3, 11, db=db)
+
+    assert readable.call_args.args[0] is db
+    should = clause["bool"]["filter"][0]["bool"]["should"]
+    assert {"terms": {"collection_ids": [4, 9]}} in should
+    db.commit.assert_called_once_with()  # the read ends before the OpenSearch call
+
+
+def test_a_personal_acl_clause_reads_nothing():
+    from app.services.search.access_filter import access_filter_clause
+
+    db = db_returning([])
+
+    access_filter_clause(3, None, db=db)
+
+    assert db.method_calls == []
+
+
+def test_the_collection_filter_reads_its_members_through_the_given_session():
+    from app.services.search.filters import _collection_filter_clause
+
+    db = db_returning([])
+    with patch(
+        "app.services.collection_visibility.collection_member_file_uuids", return_value=["f-1"]
+    ) as members:
+        clause = _collection_filter_clause(8, db)
+
+    assert members.call_args.args[0] is db
+    assert clause == {"terms": {"file_uuid": ["f-1"]}}
+
+
+def test_build_filters_hands_its_session_to_both_clause_readers():
+    from app.services.search import filters
+
+    db = db_returning([])
+    seen: list[object] = []
+
+    def members(session: object, _collection_id: int, _cap: int) -> list[str]:
+        seen.append(session)
+        return ["f-1"]
+
+    def readable(session: object, _user: int, _org: int) -> list[int]:
+        seen.append(session)
+        return [4]
+
+    with (
+        patch("app.services.collection_visibility.org_readable_collection_ids", readable),
+        patch("app.services.collection_visibility.collection_member_file_uuids", members),
+    ):
+        clauses = filters._build_filters(
+            3, None, None, None, None, collection_id=8, organization_id=11, db=db
+        )
+
+    assert seen == [db, db]
+    assert {"terms": {"file_uuid": ["f-1"]}} in clauses
+
+
+def test_the_snippet_redaction_policy_is_read_through_the_given_session():
+    from app.services.search.snippet_redaction import _resolve_redaction_config
+
+    db = db_returning([])
+    sentinel = object()
+    with patch(
+        "app.services.redaction.config.resolve_effective_config", return_value=sentinel
+    ) as resolve:
+        assert _resolve_redaction_config(3, 11, db) is sentinel
+
+    assert resolve.call_args.args[0] is db
+
+
+def test_an_unreadable_redaction_policy_rolls_the_borrowed_session_back():
+    from app.services.search.snippet_redaction import _resolve_redaction_config
+
+    db = db_returning([])
+    with patch(
+        "app.services.redaction.config.resolve_effective_config", side_effect=RuntimeError("down")
+    ):
+        assert _resolve_redaction_config(3, 11, db) is None
+
+    db.rollback.assert_called_once_with()
+
+
+def test_the_synonym_save_goes_through_the_request_session(tmp_path, monkeypatch):
+    from app.services.search import synonyms
+
+    saved: list[object] = []
+    monkeypatch.setattr(synonyms, "synonyms_supported", lambda: True)
+    monkeypatch.setattr(synonyms, "refresh_search_analyzers", lambda _client: None)
+    monkeypatch.setattr(
+        synonyms, "set_setting", lambda db, _key, _value, _description=None: saved.append(db)
+    )
+    db = db_returning([])
+
+    synonyms.apply_state(MagicMock(), enabled=True, rules=["a, b"], db=db, directory=tmp_path)
+
+    assert saved == [db]
+
+
+def test_the_embeddable_speaker_count_reads_through_the_given_session():
+    from app.tasks.embedding_migration_v4_scope import _count_embeddable_speakers_per_file
+
+    db = MagicMock()
+    db.query.return_value.join.return_value.filter.return_value.group_by.return_value.all.return_value = [
+        (5, 2)
+    ]
+
+    assert _count_embeddable_speakers_per_file([5], db) == {5: 2}

@@ -79,15 +79,13 @@ def test_run_summary_names_the_indices_that_could_not_be_swept():
 
 def test_integrity_counts_flag_unavailable_postgres_counts(caplog):
     client = _client()
+    db = MagicMock()
+    db.query.side_effect = OperationalError("select", {}, Exception("pg down"))
     with (
         patch("app.services.opensearch_service.get_opensearch_client", return_value=client),
-        patch(
-            "app.db.session_utils.session_scope",
-            side_effect=OperationalError("select", {}, Exception("pg down")),
-        ),
         caplog.at_level(logging.ERROR),
     ):
-        status = sweeper.get_index_overview()
+        status = sweeper.get_index_overview(*sweeper.get_postgres_counts(db))
     assert status["pg_stats"] == {}
     assert status["pg_stats_error"]
     assert any(r.exc_info for r in caplog.records)

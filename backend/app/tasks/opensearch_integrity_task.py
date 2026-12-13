@@ -18,6 +18,7 @@ from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.config import settings
@@ -570,11 +571,54 @@ def get_integrity_counts() -> dict[str, Any]:
     return run_orphan_cleanup(dry_run=True)
 
 
-def get_index_overview() -> dict[str, Any]:
+def get_postgres_counts(db: Session) -> tuple[dict[str, int], str | None]:
+    """File and speaker counts from Postgres, on the caller's session.
+
+    Returns:
+        ``(counts, error)``; ``error`` is a sentence when the counts could not be read, and
+        ``counts`` then holds whatever was read before the failure.
+    """
+    pg_stats: dict[str, int] = {}
+    try:
+        from app.models.media import FileStatus
+        from app.models.media import MediaFile
+        from app.models.speaker import Speaker
+
+        pg_stats["completed_files"] = (
+            db.query(MediaFile.id).filter(MediaFile.status == FileStatus.COMPLETED).count()
+        )
+        # "Active" = files with actual media (not failed downloads or cancelled)
+        excluded = {
+            FileStatus.ERROR,
+            FileStatus.CANCELLED,
+            FileStatus.QUEUED,
+            FileStatus.ORPHANED,
+        }
+        pg_stats["active_files"] = (
+            db.query(MediaFile.id).filter(MediaFile.status.notin_(excluded)).count()
+        )
+        pg_stats["speakers"] = db.query(Speaker.id).count()
+    except SQLAlchemyError as e:
+        db.rollback()  # the request goes on using this session
+        logger.exception(f"Failed to get PG counts: {e}")
+        return pg_stats, "PostgreSQL counts are unavailable"
+    return pg_stats, None
+
+
+def get_index_overview(
+    pg_stats: dict[str, int], pg_stats_error: str | None = None
+) -> dict[str, Any]:
     """Return document count breakdowns for all OpenSearch indices.
 
     For speaker indices, breaks down by document type (speakers, profiles, clusters).
     For other indices, returns total count with a description.
+
+    Takes no session: the caller reads the Postgres counts first (:func:`get_postgres_counts`)
+    and hands them in, so no transaction is open while OpenSearch is asked.
+
+    Args:
+        pg_stats: The Postgres counts, shown beside the index counts for context.
+        pg_stats_error: Set when those counts could not be read.
 
     Returns:
         Dict with per-index stats including type breakdowns.
@@ -686,35 +730,7 @@ def get_index_overview() -> dict[str, Any]:
         sum_entry["error"] = "Document counts are unavailable"
     indices.append(sum_entry)
 
-    # Also get PG counts for context
-    pg_stats: dict[str, int] = {}
-    try:
-        from app.db.session_utils import session_scope
-        from app.models.media import FileStatus
-        from app.models.media import MediaFile
-        from app.models.speaker import Speaker
-
-        with session_scope() as db:
-            pg_stats["completed_files"] = (
-                db.query(MediaFile.id).filter(MediaFile.status == FileStatus.COMPLETED).count()
-            )
-            # "Active" = files with actual media (not failed downloads or cancelled)
-            excluded = {
-                FileStatus.ERROR,
-                FileStatus.CANCELLED,
-                FileStatus.QUEUED,
-                FileStatus.ORPHANED,
-            }
-            pg_stats["active_files"] = (
-                db.query(MediaFile.id).filter(MediaFile.status.notin_(excluded)).count()
-            )
-            pg_stats["speakers"] = db.query(Speaker.id).count()
-    except SQLAlchemyError as e:
-        logger.exception(f"Failed to get PG counts: {e}")
-        return {
-            "indices": indices,
-            "pg_stats": pg_stats,
-            "pg_stats_error": "PostgreSQL counts are unavailable",
-        }
-
-    return {"indices": indices, "pg_stats": pg_stats}
+    result: dict[str, Any] = {"indices": indices, "pg_stats": pg_stats}
+    if pg_stats_error:
+        result["pg_stats_error"] = pg_stats_error
+    return result

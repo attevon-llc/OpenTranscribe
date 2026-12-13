@@ -23,14 +23,22 @@ surface, not a review one).
 import logging
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from app.core.constants import MAX_VISIBLE_COLLECTION_TERMS
+from app.db.session_utils import end_read_transaction
+from app.db.session_utils import session_or_own
 from app.services.search.availability_field import unavailable_term
 
 logger = logging.getLogger(__name__)
 
 
 def access_filter_clause(
-    user_id: int, organization_id: int | None, *, include_quarantined: bool = False
+    user_id: int,
+    organization_id: int | None,
+    *,
+    include_quarantined: bool = False,
+    db: Session | None = None,
 ) -> dict[str, Any]:
     """The ``filter`` clause matching the chunks ``user_id`` may read in the tenant scope.
 
@@ -40,23 +48,23 @@ def access_filter_clause(
     """
     return {
         "bool": {
-            "filter": [_acl_clause(user_id, organization_id)],
+            "filter": [_acl_clause(user_id, organization_id, db)],
             "must_not": [unavailable_term(include_quarantined=include_quarantined)],
         }
     }
 
 
-def _acl_clause(user_id: int, organization_id: int | None) -> dict[str, Any]:
+def _acl_clause(user_id: int, organization_id: int | None, db: Session | None) -> dict[str, Any]:
     """Who may read: the per-file term, or it OR the caller's readable organization collections."""
     by_user: dict[str, Any] = {"terms": {"accessible_user_ids": [user_id]}}
     if organization_id is None:
         return by_user
 
-    from app.db.session_utils import session_scope
     from app.services.collection_visibility import org_readable_collection_ids
 
-    with session_scope() as db:
-        collection_ids = org_readable_collection_ids(db, user_id, organization_id)
+    with session_or_own(db) as session:
+        collection_ids = org_readable_collection_ids(session, user_id, organization_id)
+        end_read_transaction(session)
     if not collection_ids:
         return by_user
     if len(collection_ids) > MAX_VISIBLE_COLLECTION_TERMS:

@@ -15,6 +15,7 @@ import logging
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
+from sqlalchemy.orm import Session
 
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.opensearch_service import client as _client
@@ -32,6 +33,7 @@ def assistance_scope_filter(
     *,
     include_quarantined: bool,
     exclude_file_uuids: list[str] | None,
+    db: Session | None = None,
 ) -> list[dict[str, Any]]:
     """The filter list every assistance reader (autocomplete, did-you-mean) ANDs into its query.
 
@@ -44,7 +46,9 @@ def assistance_scope_filter(
     from app.services.search.tenant_scope import org_filter_clauses
 
     return [
-        access_filter_clause(user_id, organization_id, include_quarantined=include_quarantined),
+        access_filter_clause(
+            user_id, organization_id, include_quarantined=include_quarantined, db=db
+        ),
         *org_filter_clauses(organization_id),
         chunk_plane_clause(),
         *exclude_files_clauses(exclude_file_uuids),
@@ -58,6 +62,7 @@ def get_suggestions(
     organization_id: int | None = None,
     is_admin: bool = False,
     exclude_file_uuids: list[str] | None = None,
+    db: Session | None = None,
 ) -> list[dict[str, Any]]:
     """Get auto-complete suggestions.
 
@@ -70,6 +75,7 @@ def get_suggestions(
             speakers are suggested. Trashed files' never are.
         exclude_file_uuids: The caller's hidden files (issue #1102), dropped from
             both legs.
+        db: The request's session, for the readable-collection lookup of the scope filter.
 
     Returns:
         List of suggestion dicts with type, text, and optional metadata.
@@ -89,6 +95,7 @@ def get_suggestions(
         organization_id,
         include_quarantined=is_admin,
         exclude_file_uuids=exclude_file_uuids,
+        db=db,
     )
 
     try:

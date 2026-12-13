@@ -22,6 +22,7 @@ from app.core.db_overload import reraise_db_overload
 from app.core.exceptions import DomainError
 from app.core.redis import get_request_redis
 from app.db.base import get_db
+from app.db.session_utils import end_read_transaction
 from app.models.user import User
 from app.services.embedding_mode_service import EmbeddingModeService
 from app.services.migration_file_queries import completed_file_count
@@ -55,13 +56,15 @@ def _compute_ground_truth_status(db: Session) -> dict | None:
         return None
 
     # Only count files that actually have embeddable speakers
-    embeddable_counts = _count_embeddable_speakers_per_file(completed_ids)
+    embeddable_counts = _count_embeddable_speakers_per_file(completed_ids, db)
+    # The OpenSearch aggregation behind the next call holds no Postgres transaction.
+    end_read_transaction(db)
     migratable_ids = {fid for fid, count in embeddable_counts.items() if count > 0}
 
     if not migratable_ids:
         return None
 
-    already_migrated_ids = _get_already_migrated_file_ids()
+    already_migrated_ids = _get_already_migrated_file_ids(db)
     migrated_count = len(migratable_ids & already_migrated_ids)
 
     remaining = len(migratable_ids) - migrated_count
@@ -98,10 +101,10 @@ def get_migration_status(
     the index fields; ``mode_info``/``progress``/``stalled`` are always present
     (mode defaults to v4, progress to the not-running envelope).
     """
-    from app.tasks.embedding_migration_v4_scope import get_migration_status
+    from app.tasks.embedding_migration_v4_scope import get_migration_status as read_status
 
     try:
-        status = get_migration_status()
+        status = read_status()
 
         # Add mode info
         status["mode_info"] = EmbeddingModeService.get_mode_info()

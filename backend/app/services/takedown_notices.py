@@ -14,6 +14,7 @@ import logging
 
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
@@ -35,6 +36,7 @@ def notify_owner_takedown(
     reason: str,
     origin: TakedownOrigin = TakedownOrigin.PLATFORM,
     link_uuid: str | None = None,
+    db: Session | None = None,
 ) -> None:
     """Send the file OWNER the DMCA §512(g) takedown notice. Never raises.
 
@@ -91,12 +93,15 @@ def notify_owner_takedown(
                 "origin": origin.value,
                 "link_uuid": link_uuid,
             },
+            db=db,
         )
     except (SQLAlchemyError, RedisError, OSError) as e:  # the notice must never break the takedown
         logger.warning(f"Owner takedown notification failed for file {file.id}: {e}", exc_info=True)
 
 
-def notify_owner_release(file: MediaFile, *, link_uuid: str | None = None) -> None:
+def notify_owner_release(
+    file: MediaFile, *, link_uuid: str | None = None, db: Session | None = None
+) -> None:
     """Notify the file OWNER that a taken-down file was restored. Never raises.
 
     Counterpart of :func:`notify_owner_takedown` — sent after a successful
@@ -120,6 +125,7 @@ def notify_owner_release(file: MediaFile, *, link_uuid: str | None = None) -> No
                 "filename": display_name,
                 "link_uuid": link_uuid,
             },
+            db=db,
         )
     except (SQLAlchemyError, RedisError, OSError) as e:  # the notice must never break the release
         logger.warning(f"Owner release notification failed for file {file.id}: {e}", exc_info=True)

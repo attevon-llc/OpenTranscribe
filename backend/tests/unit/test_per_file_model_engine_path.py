@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 from typing import cast
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -51,7 +52,7 @@ def _downloaded(monkeypatch, *, complete: bool) -> None:
 
 def test_a_downloaded_parakeet_model_is_accepted(engine_path, monkeypatch):
     _downloaded(monkeypatch, complete=True)
-    assert choice.require_servable_whisper_model(PARAKEET) == PARAKEET
+    assert choice.require_servable_whisper_model(PARAKEET, MagicMock()) == PARAKEET
 
 
 @pytest.mark.usefixtures("unserved_model")
@@ -60,14 +61,14 @@ def test_a_downloaded_model_the_engine_does_not_serve_is_a_400(engine_path, monk
     """Even with its files on disk: the engine would refuse the job at transcription time."""
     _downloaded(monkeypatch, complete=True)
     with pytest.raises(InvalidInputError) as caught:
-        choice.require_servable_whisper_model(model)
+        choice.require_servable_whisper_model(model, MagicMock())
     assert caught.value.status_code == 400
     assert cast(dict[str, Any], caught.value.detail)["code"] == "local_model_not_served"
 
 
 def test_an_unknown_model_is_a_400(engine_path):
     with pytest.raises(InvalidInputError) as caught:
-        choice.require_servable_whisper_model("someone/else-ct2")
+        choice.require_servable_whisper_model("someone/else-ct2", MagicMock())
     assert caught.value.status_code == 400
     assert cast(dict[str, Any], caught.value.detail)["code"] == "unknown_local_model"
 
@@ -75,13 +76,13 @@ def test_an_unknown_model_is_a_400(engine_path):
 def test_a_model_that_is_not_downloaded_is_a_409(engine_path, monkeypatch):
     _downloaded(monkeypatch, complete=False)
     with pytest.raises(ConflictError) as caught:
-        choice.require_servable_whisper_model(PARAKEET)
+        choice.require_servable_whisper_model(PARAKEET, MagicMock())
     assert caught.value.status_code == 409
     assert cast(dict[str, Any], caught.value.detail)["code"] == "local_model_not_installed"
 
 
 def test_no_model_means_the_users_setting(engine_path):
-    assert choice.require_servable_whisper_model(None) is None
+    assert choice.require_servable_whisper_model(None, MagicMock()) is None
 
 
 def test_the_alias_reads_and_writes_the_stored_column():
@@ -150,7 +151,7 @@ def test_a_downloaded_model_of_the_whisper_family_is_accepted(
 ):
     """Every Whisper model the engine serves on demand is a valid per-file choice."""
     _downloaded(monkeypatch, complete=True)
-    assert choice.require_servable_whisper_model(model) == expected
+    assert choice.require_servable_whisper_model(model, MagicMock()) == expected
 
 
 def test_a_retry_replays_a_stored_whisper_model_the_engine_serves_as_itself():

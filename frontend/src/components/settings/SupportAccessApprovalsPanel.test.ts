@@ -25,7 +25,7 @@ vi.mock('$lib/api/supportAccess', () => ({
 }));
 
 import SupportAccessApprovalsPanel from './SupportAccessApprovalsPanel.svelte';
-import type { GrantStatus, SupportGrant } from '$lib/api/supportAccess';
+import type { GrantStatus, GrantStatusFilter, SupportGrant } from '$lib/api/supportAccess';
 
 function grant(uuid: string, status: GrantStatus, over: Partial<SupportGrant> = {}): SupportGrant {
   return {
@@ -54,10 +54,14 @@ function grant(uuid: string, status: GrantStatus, over: Partial<SupportGrant> = 
 
 const page = (items: SupportGrant[]) => ({ items, limit: 25, next_cursor: null, server_time: 'x' });
 
+/** Answers as the server does: `history` is every state but pending, filtered server-side. */
 function wireList(pending: SupportGrant[], history: SupportGrant[] = []) {
   h.listRequests.mockImplementation(
-    async (_perspective: string, params: { status?: GrantStatus }) =>
-      params.status === 'pending' ? page(pending) : page([...pending, ...history])
+    async (_perspective: string, params: { status?: GrantStatusFilter }) => {
+      if (params.status === 'pending') return page(pending);
+      if (params.status === 'history') return page(history);
+      return page(history.filter((g) => g.status === params.status));
+    }
   );
 }
 

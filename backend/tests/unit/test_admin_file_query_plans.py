@@ -328,6 +328,7 @@ def test_support_grants_serialise_with_two_key_reads(seed_session, seed_handle):
     assert {o.id for o in orgs} == {h["org_a"], h["org_b"]}
     for call in (
         lambda: saq.list_grants(db, where=[], status_filter="active", limit=PAGE, cursor=None),
+        lambda: saq.list_grants(db, where=[], status_filter="history", limit=PAGE, cursor=None),
         lambda: saq.find_grant(db, str(uuid_pkg.uuid4())),
         lambda: saq.search_active_organizations(db, "plan", PAGE),
     ):

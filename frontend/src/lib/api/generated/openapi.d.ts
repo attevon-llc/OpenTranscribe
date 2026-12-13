@@ -42069,7 +42069,7 @@ export interface operations {
     list_org_grants_api_org_admin_support_access_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
+                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed" | "history") | null;
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
@@ -45712,7 +45712,7 @@ export interface operations {
         parameters: {
             query?: {
                 scope?: "mine" | "all";
-                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
+                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed" | "history") | null;
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
@@ -48329,7 +48329,7 @@ export interface operations {
     list_my_workspace_grants_api_users_me_support_access_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
+                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed" | "history") | null;
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;

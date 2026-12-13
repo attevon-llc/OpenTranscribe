@@ -31,7 +31,7 @@ pytestmark = pytest.mark.unit
 # --- support access ------------------------------------------------------------------------------
 
 
-def _grant(db, org_id: int, n: int, tied: bool) -> SupportAccessGrant:
+def _grant(db, org_id: int, n: int, tied: bool, decision: str | None = None) -> SupportAccessGrant:
     row = SupportAccessGrant(
         target_kind="organization",
         organization_id=org_id,
@@ -40,6 +40,7 @@ def _grant(db, org_id: int, n: int, tied: bool) -> SupportAccessGrant:
         reason="paging test, a reason of ten characters or more",
         requested_duration_minutes=60,
         requested_at=stamp(n, tied),
+        decision=decision,
     )
     db.add(row)
     db.flush()
@@ -66,6 +67,32 @@ def test_support_grants_walk_every_grant_once_newest_request_first(db_session, t
     pages, cursors = walk_pages(fetch)
 
     newest_first = sorted(rows, key=lambda r: (r.requested_at, r.id), reverse=True)
+    assert_exact(pages, cursors, [str(r.uuid) for r in newest_first])
+
+
+def test_the_history_filter_pages_past_newer_pending_requests(db_session):
+    """Wave Dec-13: the History list filtered pending out in the client, so 60 newer pending
+    requests filled whole pages and the panel showed "No past requests." beside a Load more
+    that added nothing. ``status=history`` filters in SQL: every page is decided rows only."""
+    org = make_org(db_session, "h")
+    decided = [_grant(db_session, org.id, n, False, decision="denied") for n in range(SEEDED)]
+    for n in range(3 * LIMIT):
+        _grant(db_session, org.id, 1000 + n, False)
+    db_session.commit()
+
+    def fetch(cursor):
+        page = saq.list_grants(
+            db_session,
+            where=[SupportAccessGrant.organization_id == org.id],
+            status_filter="history",
+            limit=LIMIT,
+            cursor=cursor,
+        )
+        return [g.uuid for g in page.items], page.next_cursor
+
+    pages, cursors = walk_pages(fetch)
+
+    newest_first = sorted(decided, key=lambda r: (r.requested_at, r.id), reverse=True)
     assert_exact(pages, cursors, [str(r.uuid) for r in newest_first])
 
 

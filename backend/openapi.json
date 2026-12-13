@@ -55989,7 +55989,8 @@
                     "denied",
                     "expired",
                     "revoked",
-                    "lapsed"
+                    "lapsed",
+                    "history"
                   ],
                   "type": "string"
                 },
@@ -62704,7 +62705,8 @@
                     "denied",
                     "expired",
                     "revoked",
-                    "lapsed"
+                    "lapsed",
+                    "history"
                   ],
                   "type": "string"
                 },
@@ -66825,7 +66827,8 @@
                     "denied",
                     "expired",
                     "revoked",
-                    "lapsed"
+                    "lapsed",
+                    "history"
                   ],
                   "type": "string"
                 },

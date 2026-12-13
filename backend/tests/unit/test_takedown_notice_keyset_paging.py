@@ -33,9 +33,12 @@ pytestmark = pytest.mark.unit
 
 
 def _notice(db, n: int, tied: bool, **fields) -> TakedownNotice:
+    # A notice from a requester carries their reference: only an operator action has none
+    # (``ck_takedown_notice_operator_action_has_no_requester``).
     row = TakedownNotice(
         notice_type="dmca",
         received_at=stamp(n, tied),
+        requester_reference=f"paging-test-{n}",
         basis="paging test notice",
         **fields,
     )

@@ -187,12 +187,15 @@ def test_batched_eviction_revokes_each_surplus_session_exactly_once(db_session, 
         for i in range(25)
     ]
     newest_five = {str(r.jti) for r in rows[:5]}
+    # Read before counting: the seeding commits expired ``normal_user``, and reading its id
+    # inside the block would count the ORM's reload of the user as a statement of the sweep.
+    user_id = normal_user.id
 
     batches: list[list[str]] = []
     with count_statements(db_session.connection()) as big:
-        batches.append(enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=10))
+        batches.append(enforce_session_ceiling(db_session, user_id, 5, batch_limit=10))
     for _ in range(2):
-        batches.append(enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=10))
+        batches.append(enforce_session_ceiling(db_session, user_id, 5, batch_limit=10))
     db_session.commit()
 
     assert [len(b) for b in batches] == [10, 10, 0]
@@ -201,8 +204,8 @@ def test_batched_eviction_revokes_each_surplus_session_exactly_once(db_session, 
     assert _active_jtis(db_session, normal_user) == newest_five
 
     with count_statements(db_session.connection()) as small:
-        enforce_session_ceiling(db_session, normal_user.id, 5, batch_limit=10)
-    assert big.count == small.count == 1
+        enforce_session_ceiling(db_session, user_id, 5, batch_limit=10)
+    assert big.count == small.count == 1, (big.describe(), small.describe())
 
 
 # ── 5. rotation must not evict other sessions ──────────────────────────────────────

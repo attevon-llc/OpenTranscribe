@@ -193,7 +193,8 @@ max_queue_delay_us = 0
 
 [live]
 # PROVISIONAL, not measured on this card: the slot counts are the ones derived in defaults.toml
-# (`max_redecode_sessions`, from this card's batch rows above) and `max_streams` is 0. Measure them
+# (`max_redecode_sessions`, from this card's batch rows above) and `max_streams` is their 4, whose
+# 4 x 15 MiB the live reserve holds beside batch work (`live.reserved_streams`). Measure them
 # with `ot-engine-bench live-capacity --profile rtx3080ti-12g` on the idle card, then replace this
 # line with `"measured"` and the date, row and command that measured the slots.
 capacity_source = "provisional"

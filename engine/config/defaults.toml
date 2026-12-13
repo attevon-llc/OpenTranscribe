@@ -823,6 +823,21 @@ max_streams = 4
 # session the card cannot hold is refused `busy` (vram). About 15 MiB per stream (scriptrs
 # streaming state at FP16, S10 in the live transcription prior-art notes); S7 re-measures it.
 stream_vram_mb = 15
+# The live reserve: the governor holds `reserved_streams` x `stream_vram_mb` for live sessions from
+# the moment the card opens (4 x 15 = 60 MiB here), so that many sessions are admitted whatever
+# batch work leases, even after another process's growth shrinks the budget (the NVML sampler).
+# Batch leases use everything else and may not take it; the budget check (`config check`) counts
+# it as committed. Unset: `max_streams`. 0 reserves nothing; at most every live slot
+# (`max_streams` plus `max_redecode_sessions`). The engine lowers it to the slots it serves (a
+# streaming set that is not provisioned serves none of `max_streams`).
+# reserved_streams = 4
+# A session beyond the reserve on a full card makes batch work give way, in order: idle models
+# are evicted (whatever their minimum residency), the batch caps of models at work are halved, and
+# it waits this long, ms, for a running batch unit to end and give its memory back (no batch lease
+# may take that memory meanwhile). Nothing running is stopped. Only then is it refused `busy`
+# (vram). 2 s, PROVISIONAL: long enough for a batch unit of the S14 rows to end, short enough that
+# opening a session never stalls noticeably; the wave's live-under-batch run measures it.
+yield_wait_ms = 2000
 # Re-decode sessions per engine (Parakeet, Whisper): live out of the box on every GPU profile,
 # which inherits this row (the cpu profile sets 0). PROVISIONAL, NOT MEASURED: G0 row S6b
 # (`spike-redecode`, the v0.8.0 live transcription design notes) has not run, so no card has a

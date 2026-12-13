@@ -18,7 +18,8 @@ mod live;
 pub struct BudgetSummary {
     /// `gpu.vram_budget_mb`, if known.
     pub budget_mb: Option<u64>,
-    /// Pinned weights + workspaces + arena + headroom + external reservation, if all known.
+    /// Pinned weights + workspaces + arena + headroom + external reservation + the live
+    /// reserve, if all known.
     pub committed_mb: Option<u64>,
     /// What the lazy native Whisper takes when its first job loads it, beyond `committed_mb`, if
     /// this process serves recognition on the card and the figure is known.
@@ -764,6 +765,7 @@ fn budget(
         g.reserved_external_mb.value().copied(),
         Some(g.pcm_arena_mb),
         live_diar_copy(c, diarization),
+        Some(c.live.reserve_mb()),
     ];
     let committed_mb = terms.into_iter().chain(pinned).sum::<Option<u64>>();
     if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
@@ -774,12 +776,14 @@ fn budget(
             budget,
             format!(
                 "over budget: pinned weights + workspaces ({} MB) + pcm_arena_mb ({}) + headroom_mb ({}) \
-                 + reserved_external_mb ({}) = {committed} MB",
+                 + reserved_external_mb ({}) + the live reserve ({}) = {committed} MB",
                 committed - g.pcm_arena_mb - g.headroom_mb.value().copied().unwrap_or(0)
-                    - g.reserved_external_mb.value().copied().unwrap_or(0),
+                    - g.reserved_external_mb.value().copied().unwrap_or(0)
+                    - c.live.reserve_mb(),
                 g.pcm_arena_mb,
                 g.headroom_mb.value().copied().unwrap_or(0),
                 g.reserved_external_mb.value().copied().unwrap_or(0),
+                c.live.reserve_mb(),
             ),
         );
     }

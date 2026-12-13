@@ -239,6 +239,15 @@ fn live_endpoint(k: &mut Checker<'_>, e: &LiveEndpointConfig) {
 pub(super) fn live(k: &mut Checker<'_>, l: &LiveConfig) {
     k.range("live.max_streams", l.max_streams.into(), 0, 1024);
     k.range("live.stream_vram_mb", l.stream_vram_mb, 1, 1024);
+    if let Some(reserved) = l.reserved_streams {
+        k.range(
+            "live.reserved_streams",
+            reserved.into(),
+            0,
+            l.total_slots().into(),
+        );
+    }
+    k.range("live.yield_wait_ms", l.yield_wait_ms, 0, 30_000);
     live_streaming(k, &l.streaming, l.max_streams > 0);
     let r = &l.max_redecode_sessions;
     k.range(

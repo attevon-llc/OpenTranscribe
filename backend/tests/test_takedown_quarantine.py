@@ -31,6 +31,7 @@ import json
 import uuid as uuid_pkg
 
 import pytest
+from fixtures.cursor_pages import api_rows
 from redis.exceptions import RedisError
 
 from app.core.enums import FileStatus
@@ -362,9 +363,10 @@ class TestCollectionCountsExcludeQuarantined:
         assert resp.status_code == 200
         headers = {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
-        listing = client.get("/api/collections?ownership=mine", headers=headers)
-        assert listing.status_code == 200
-        counts = {c["name"]: c["media_count"] for c in listing.json()}
+        listing = api_rows(
+            client, "/api/collections", params={"ownership": "mine"}, headers=headers
+        )
+        counts = {c["name"]: c["media_count"] for c in listing}
         assert counts[coll.name] == 1  # quarantined member hidden from the count
 
     def test_collection_media_listing_hides_quarantined(self, client, world):

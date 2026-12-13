@@ -12,6 +12,7 @@ as the caller, and keeps a control (the named people still see it) so a pass can
 from __future__ import annotations
 
 import pytest
+from fixtures.cursor_pages import api_rows
 from sqlalchemy import select
 
 from app.models.audit_outbox import AuditOutbox
@@ -35,9 +36,9 @@ def restricted(gov):
 
 
 def _names(client, ownership: str) -> set[str]:
-    response = client.get("/api/collections", params={"ownership": ownership})
-    assert response.status_code == 200, response.text
-    return {row["name"] for row in response.json()}
+    return {
+        row["name"] for row in api_rows(client, "/api/collections", params={"ownership": ownership})
+    }
 
 
 @pytest.mark.parametrize("ownership", ["mine", "shared", "all"])
@@ -423,7 +424,7 @@ def test_create_restricted_and_the_ui_flag(client, gov):
         assert created.status_code == 200, created.text
         body = created.json()
         assert (body["visibility"], body["can_change_visibility"]) == ("restricted", True)
-        listed = {row["name"]: row for row in client.get("/api/collections").json()}
+        listed = {row["name"]: row for row in api_rows(client, "/api/collections")}
         assert listed["Bob's matter"]["can_change_visibility"] is True
     with gov.acting_as(gov.alice):
         assert "Bob's matter" not in _names(client, "all")
@@ -434,7 +435,7 @@ def test_create_restricted_and_the_ui_flag(client, gov):
 def test_a_plain_member_cannot_change_visibility_of_a_colleagues_collection(client, gov):
     collection = gov.collection(gov.alice, name="Alice's open one")
     with gov.acting_as(gov.bob):
-        row = {r["name"]: r for r in client.get("/api/collections").json()}["Alice's open one"]
+        row = {r["name"]: r for r in api_rows(client, "/api/collections")}["Alice's open one"]
     assert row["can_change_visibility"] is False
     assert row["visibility"] == "organization"
     assert collection.visibility == "organization"

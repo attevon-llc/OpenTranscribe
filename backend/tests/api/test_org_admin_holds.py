@@ -14,6 +14,7 @@ import uuid as uuid_pkg
 
 import pytest
 from fastapi import status
+from fixtures.cursor_pages import api_rows
 from sqlalchemy import select
 
 from app.auth.audit import audit_logger
@@ -392,7 +393,7 @@ def test_the_collection_list_marks_a_held_collection(client, gov, holds_on):
     held, free = gov.collection(gov.alice, name="held one"), gov.collection(gov.alice, name="free")
     _place(client, gov, scope="collection", collection_uuid=str(held.uuid))
     with gov.acting_as(gov.alice):
-        rows = {c["name"]: c["hold"]["held"] for c in client.get("/api/collections").json()}
+        rows = {c["name"]: c["hold"]["held"] for c in api_rows(client, "/api/collections")}
     assert rows["held one"] is True and rows["free"] is False
 
 

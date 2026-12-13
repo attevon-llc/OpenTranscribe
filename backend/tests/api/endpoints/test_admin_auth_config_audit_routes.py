@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import pytest
 from fastapi import status
+from fixtures.cursor_pages import api_rows
 
 from app.services import auth_config_keys
+from app.services.auth_config_service import MAX_AUDIT_LOG_LIMIT
 
 BASE = "/api/admin/auth-config"
 
@@ -87,6 +89,14 @@ def test_every_route_requires_authentication(client, method, path, body):
 # ---------------------------------------------------------------------------
 # GET /audit/{category}
 # ---------------------------------------------------------------------------
+def _all_entries(client, headers, category: str) -> list[dict]:
+    """Every audit row of ``category``, walked across the route's cursor pages."""
+    rows: list[dict] = api_rows(
+        client, f"{BASE}/audit/{category}", params={"limit": MAX_AUDIT_LOG_LIMIT}, headers=headers
+    )
+    return rows
+
+
 def _change_a_setting(client, headers, value: str) -> None:
     """Write one auth-config value, which produces exactly one audit row."""
     response = client.put(f"{BASE}/{CATEGORY}", headers=headers, json={CHANGED_KEY: value})
@@ -107,9 +117,7 @@ def test_audit_records_the_change_with_its_value_and_its_author(
     """
     _change_a_setting(client, super_admin_token_headers, "OT-Audit-Probe")
 
-    response = client.get(f"{BASE}/audit/{CATEGORY}", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    entries = response.json()
+    entries = _all_entries(client, super_admin_token_headers, CATEGORY)
     mine = [e for e in entries if e["new_value"] == "OT-Audit-Probe"]
     assert len(mine) == 1
     entry = mine[0]
@@ -129,9 +137,9 @@ def test_audit_does_not_leak_a_change_into_a_sibling_category(client, super_admi
     """
     _change_a_setting(client, super_admin_token_headers, "OT-Audit-Isolation")
 
-    response = client.get(f"{BASE}/audit/{OTHER_CATEGORY}", headers=super_admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    values = [e["new_value"] for e in response.json()]
+    values = [
+        e["new_value"] for e in _all_entries(client, super_admin_token_headers, OTHER_CATEGORY)
+    ]
     assert "OT-Audit-Isolation" not in values
 
 
@@ -165,15 +173,23 @@ def test_audit_limit_is_bounded_at_the_wire(client, super_admin_token_headers):
 
 
 def test_audit_respects_the_page_size(client, super_admin_token_headers):
-    """``limit`` really pages: two changes, one row asked for, one row returned."""
+    """``limit`` really pages: two changes, one row asked for, one row and a cursor returned."""
     _change_a_setting(client, super_admin_token_headers, "OT-Audit-Page-1")
     _change_a_setting(client, super_admin_token_headers, "OT-Audit-Page-2")
 
-    response = client.get(
-        f"{BASE}/audit/{CATEGORY}", params={"limit": 1}, headers=super_admin_token_headers
+    url = f"{BASE}/audit/{CATEGORY}"
+    first = client.get(url, params={"limit": 1}, headers=super_admin_token_headers)
+    assert first.status_code == status.HTTP_200_OK
+    page = first.json()
+    assert (len(page["items"]), page["limit"]) == (1, 1)
+    assert page["next_cursor"] is not None, "a second change exists, so a next page must"
+    second = client.get(
+        url, params={"limit": 1, "cursor": page["next_cursor"]}, headers=super_admin_token_headers
     )
-    assert response.status_code == status.HTTP_200_OK
-    assert len(response.json()) == 1
+    assert second.status_code == status.HTTP_200_OK
+    rest = second.json()["items"]
+    assert len(rest) == 1
+    assert rest[0]["uuid"] != page["items"][0]["uuid"], "the cursor moved past the first row"
 
 
 # ---------------------------------------------------------------------------

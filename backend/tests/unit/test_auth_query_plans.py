@@ -44,6 +44,7 @@ from app.services import group_queries
 from app.services import invitation_queries
 from app.services import mfa_queries
 from app.services import service_token_queries
+from tests.query_budget import count_at_two_sizes
 
 pytestmark = pytest.mark.unit
 
@@ -211,13 +212,14 @@ def test_configuration_and_invitation_reads_touch_no_big_table(seed_session, see
     db.flush()
 
     assert [
-        c.config_key for c in auth_config_queries.list_configs_in_category(db, "plan-world")
+        c.config_key
+        for c in auth_config_queries.configs_by_category(db, ["plan-world"])["plan-world"]
     ] == [key]
     assert list(auth_config_queries.get_configs_by_keys(db, [key, "absent"])) == [key]
     assert f"{key}@example.com" in {
         i.email for i in invitation_queries.list_invitations(db, include_inactive=False)
     }
-    _plan(db, lambda: auth_config_queries.list_configs_in_category(db, "plan-world"))
+    _plan(db, lambda: auth_config_queries.configs_by_category(db, ["plan-world"]))
     _plan(db, lambda: auth_config_queries.get_configs_by_keys(db, [key]))
     _plan(db, lambda: invitation_queries.list_invitations(db, include_inactive=False))
     _plan(db, lambda: invitation_queries.list_invitations(db, include_inactive=True))
@@ -324,3 +326,28 @@ def test_token_writes_and_lookups_touch_no_big_table(seed_session, seed_handle):
         lambda: service_token_queries.set_replaced_by(db, -1, -2),
     ):
         _plan(db, call)
+
+
+def test_the_category_listing_costs_one_statement_for_any_number_of_categories(
+    seed_session, seed_handle
+):
+    from app.models.auth_config import AuthConfig
+
+    db = seed_session
+    tag = uuid_pkg.uuid4().hex[:8]
+    categories = [f"budget-{tag}-{i}" for i in range(12)]
+    for category in categories:
+        db.add(AuthConfig(config_key=f"{category}-key", category=category, config_value="1"))
+    db.flush()
+    result: dict[str, list[AuthConfig]] = {}
+
+    def call(size: int) -> None:
+        result.clear()
+        result.update(auth_config_queries.configs_by_category(db, categories[:size]))
+
+    def control(size: int) -> None:
+        assert len(result) == size and all(len(rows) == 1 for rows in result.values()), (
+            f"control: {len(result)} categories answered, {size} asked"
+        )
+
+    count_at_two_sizes(call, db.connection(), budget=1, control=control)

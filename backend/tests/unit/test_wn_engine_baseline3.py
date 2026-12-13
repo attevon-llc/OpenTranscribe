@@ -9,7 +9,9 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -207,3 +209,235 @@ def test_the_request_reads_the_staged_file_and_presigns_nothing(
     )
     assert request.source.HasField("scratch_path")
     assert request.source.scratch_path == "/scratch/a.wav"
+
+
+def _assigned_result(*words: tuple[str, float, float], speaker: str = "SPEAKER_01"):
+    """A JobResult whose transcript is only in ``assigned_segments``, as the chunked engine's is."""
+    from app.engine_client._gen import engine_pb2 as pb
+
+    assigned = [
+        pb.AssignedWord(word=w, start_s=start, end_s=end, speaker=speaker)
+        for w, start, end in words
+    ]
+    return pb.JobResult(
+        assigned_segments=[
+            pb.AssignedSegment(
+                text="".join(w for w, _, _ in words),
+                start_s=words[0][1],
+                end_s=words[-1][2],
+                speaker=speaker,
+                words=assigned,
+            )
+        ]
+    )
+
+
+def _same_of(a: object, b: object) -> dict[str, Any]:
+    same: dict[str, Any] = engine_baseline3._same(
+        engine_baseline3._hyp(a, "r"), engine_baseline3._hyp(b, "r")
+    )
+    return same
+
+
+def test_two_results_with_the_same_assigned_words_and_turns_are_identical() -> None:
+    a = _assigned_result((" Hi", 1.0, 1.4), (" there", 1.5, 1.9))
+    got = _same_of(a, _assigned_result((" Hi", 1.0, 1.4), (" there", 1.5, 1.9)))
+    assert got["identical"] is True
+    assert (got["words"], got["turns"], got["words_moved"]) == (2, 1, 0)
+
+
+def test_a_word_that_moved_is_not_identical_though_job_result_segments_are_empty() -> None:
+    """The old comparison read ``JobResult.segments``, empty on this engine, so it said "identical,
+    0 words" for any two results."""
+    a = _assigned_result((" Hi", 1.0, 1.4), (" there", 1.5, 1.9))
+    b = _assigned_result((" Hi", 1.0, 1.4), (" there", 8.5, 8.9))
+    assert not a.segments
+    assert not b.segments
+    got = _same_of(a, b)
+    assert got["identical"] is False
+    assert got["text_identical"] is True
+    assert got["words"] == 2
+    assert got["words_moved"] == 1
+    assert got["max_start_shift_s"] == pytest.approx(7.0)
+
+
+def test_a_changed_word_or_turn_is_not_identical() -> None:
+    a = _assigned_result((" Hi", 1.0, 1.4), (" there", 1.5, 1.9))
+    text = _same_of(a, _assigned_result((" Hi", 1.0, 1.4), (" where", 1.5, 1.9)))
+    assert (text["identical"], text["text_identical"]) == (False, False)
+    turns = _same_of(
+        a, _assigned_result((" Hi", 1.0, 1.4), (" there", 1.5, 1.9), speaker="SPEAKER_02")
+    )
+    assert turns["identical"] is False
+    assert turns["text_identical"] is True
+    assert turns["turns_identical"] is False
+
+
+def test_a_recording_with_no_words_is_a_failure_not_an_identical_one() -> None:
+    from app.engine_client._gen import engine_pb2 as pb
+
+    empty = _same_of(pb.JobResult(), pb.JobResult())
+    failures = engine_baseline3.identity_failures({"a": empty})
+    assert failures == ["a: the transcript has no words, so nothing was compared"]
+
+
+class _BusyError(Exception):
+    def __init__(self, retry_after_s: float | None) -> None:
+        super().__init__("queue_full")
+        self.retry_after_s = retry_after_s
+
+
+def _clock() -> tuple[list[float], object, object]:
+    slept: list[float] = []
+    now = [0.0]
+
+    def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        now[0] += seconds
+
+    return slept, sleep, lambda: now[0]
+
+
+def test_a_refused_job_is_offered_again_after_the_engines_delay() -> None:
+    slept, sleep, now = _clock()
+    refusals = [_BusyError(2.5), _BusyError(None), _BusyError(0.5)]
+
+    def attempt() -> str:
+        if refusals:
+            raise refusals.pop(0)
+        return "admitted"
+
+    got = engine_baseline3.admitted(
+        attempt, _BusyError, sleep=sleep, now=now, jitter=lambda _w: 0.0
+    )
+    assert got == "admitted"
+    assert slept == [2.5, engine_baseline3.DEFAULT_RETRY_AFTER_S, 0.5]
+
+
+def test_a_job_the_engine_keeps_refusing_is_raised_when_the_deadline_would_pass() -> None:
+    slept, sleep, now = _clock()
+
+    def attempt() -> str:
+        raise _BusyError(4.0)
+
+    with pytest.raises(_BusyError):
+        engine_baseline3.admitted(
+            attempt, _BusyError, give_up_s=10.0, sleep=sleep, now=now, jitter=lambda _w: 0.0
+        )
+    assert slept == [4.0, 4.0]
+
+
+def test_an_error_that_is_not_a_refusal_is_not_retried() -> None:
+    slept, sleep, now = _clock()
+
+    def attempt() -> str:
+        raise ValueError("bad media")
+
+    with pytest.raises(ValueError, match="bad media"):
+        engine_baseline3.admitted(attempt, _BusyError, sleep=sleep, now=now)
+    assert slept == []
+
+
+class _FakeEngine:
+    """An engine whose queue takes ``capacity`` jobs; it refuses the rest as ``queue_full``."""
+
+    def __init__(self, capacity: int, busy: Callable[..., Exception]) -> None:
+        import threading
+
+        self.capacity = capacity
+        self.busy = busy
+        self.lock = threading.Condition()
+        self.attempts = 0
+        self.inflight = 0
+        self.peak = 0
+        self.refused = 0
+        self.admitted = 0
+        self.recordings = 6
+
+    def capacity_features(self) -> frozenset[str]:
+        return frozenset({"jobs.asr", "jobs.assembly", "jobs.assembly.assigned", "jobs.diarize"})
+
+    def submit(self, request: object, timeout_s: float):
+        import threading
+        from types import SimpleNamespace
+
+        from app.engine_client._gen import engine_pb2 as pb
+
+        with self.lock:
+            if threading.current_thread() is not threading.main_thread():
+                self.attempts += 1
+            self.lock.notify_all()
+            if self.inflight >= self.capacity:
+                self.refused += 1
+                raise self.busy(retry_after_s=0.01)
+            self.inflight += 1
+            self.admitted += 1
+            self.peak = max(self.peak, self.inflight)
+        try:
+            if threading.current_thread() is not threading.main_thread():
+                # The concurrent phase: hold the admitted jobs until every recording has tried
+                # once, so the queue really is full when the others arrive.
+                with self.lock:
+                    self.lock.wait_for(lambda: self.attempts >= self.recordings, timeout=30)
+            yield SimpleNamespace(HasField=lambda name: name == "result", result=pb.JobResult())
+        finally:
+            with self.lock:
+                self.inflight -= 1
+
+
+def test_the_concurrent_phase_waits_for_queue_room_and_still_writes_run_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from app.engine_client import client as client_module
+    from app.engine_client.errors import EngineBusyError
+
+    engine = _FakeEngine(capacity=2, busy=EngineBusyError)
+
+    class Client:
+        def __init__(self, *_a: object, **_k: object) -> None:
+            pass
+
+        def capacity(self) -> frozenset[str]:
+            return engine.capacity_features()
+
+        def submit(self, request: object, timeout_s: float):
+            return engine.submit(request, timeout_s)
+
+    class NoVram:
+        def __init__(self, *_a: object) -> None:
+            pass
+
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> int:
+            return 123
+
+    monkeypatch.setattr(client_module, "EngineClient", Client)
+    monkeypatch.setattr(engine_baseline3, "VramPeak", NoVram)
+    secret = tmp_path / "secret"
+    secret.write_text("s\n")
+    out = tmp_path / "out"
+    names = [f"rec{i}" for i in range(6)]
+    args = engine_baseline3.argparse.Namespace(
+        grpc="x",
+        secret_file=secret,
+        gpu=1,
+        engine_pid=1,
+        audio=[f"{n}=/scratch/{n}.wav" for n in names],
+        family="whisper",
+        model="whisper-large-v3-turbo",
+        allow_reroute=False,
+        out=out,
+        align_languages="",
+    )
+    assert engine_baseline3.cmd_run(args) == 0
+    run = json.loads((out / "run.json").read_text())
+    assert sorted(run["modes"]["concurrent"]["walls_s"]) == sorted(names)
+    assert run["modes"]["concurrent"]["failed"] == {}
+    assert run["peak_vram_mib"] == 123
+    assert engine.peak <= 2, "more jobs ran than the queue holds"
+    assert engine.refused > 0, "the test never hit queue_full"
+    assert sorted(p.stem for p in (out / "results" / "concurrent").glob("*.pb")) == sorted(names)

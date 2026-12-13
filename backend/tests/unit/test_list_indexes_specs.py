@@ -1,4 +1,4 @@
-"""The keyset list indexes: their DDL, the model declarations, and the runner that builds them.
+"""The runner-built list and lookup indexes: their DDL, the model declarations, the runner.
 
 Pure (no database): the plan tests of each list family prove the planner uses them.
 """
@@ -12,11 +12,13 @@ import pytest
 from sqlalchemy import Table
 
 from app.db import list_indexes
+from app.db import lookup_indexes
 from app.db import migrations
 from app.models.chat import ChatConversation
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
+from app.models.user import User
 from app.models.watch_source import WatchSourceFile
 
 pytestmark = pytest.mark.unit
@@ -133,3 +135,68 @@ def test_every_gallery_sort_has_its_owner_index():
 
     led = {s.columns[1] for s in list_indexes.MEDIA_FILE_LIST_INDEXES if s.columns[0] == "user_id"}
     assert set(_GALLERY_SORTS) <= led, sorted(set(_GALLERY_SORTS) - led)
+
+
+#: The other runner-built indexes the listing plan tests proved: not (scope, sort, id) shaped.
+OTHER_SPECS = {
+    list_indexes.USER_NAME_ORDER: (
+        User,
+        'CREATE INDEX CONCURRENTLY ix_user_lower_full_name_id ON "user" ((lower(full_name)), id)',
+    ),
+    list_indexes.TAKEDOWN_REVIEW: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_takedown_review ON media_file "
+        "(quarantined_at DESC NULLS LAST, id DESC) WHERE is_quarantined OR legal_hold",
+    ),
+    list_indexes.ORG_TAKEDOWN_REVIEW: (
+        MediaFile,
+        "CREATE INDEX CONCURRENTLY ix_media_file_org_takedown_review ON media_file "
+        "(organization_id, quarantined_at DESC NULLS LAST, id DESC) "
+        "WHERE is_quarantined OR legal_hold",
+    ),
+    lookup_indexes.USER_LOWER_EMAIL: (
+        User,
+        'CREATE INDEX CONCURRENTLY ix_user_lower_email ON "user" ((lower(email)))',
+    ),
+    lookup_indexes.USER_SUPER_ADMIN: (
+        User,
+        'CREATE INDEX CONCURRENTLY ix_user_super_admin_id ON "user" (id) '
+        "WHERE role = 'super_admin'",
+    ),
+}
+
+
+@pytest.mark.parametrize("spec", list(OTHER_SPECS), ids=lambda s: s.name)
+def test_each_lookup_and_review_index_has_its_ddl_and_the_model_declares_it(spec):
+    model, sql = OTHER_SPECS[spec]
+    assert spec.create_sql() == sql
+    assert spec.name in {i.name for i in cast(Table, model.__table__).indexes}
+
+
+def test_the_runner_builds_the_lookup_and_review_indexes():
+    source = inspect.getsource(migrations._retry_concurrent_indexes)
+    for name in ("TAKEDOWN_REVIEW_INDEXES", "USER_NAME_ORDER", "USER_LOOKUP_INDEXES"):
+        assert name in source, name
+    assert set(list_indexes.TAKEDOWN_REVIEW_INDEXES) == {
+        list_indexes.TAKEDOWN_REVIEW,
+        list_indexes.ORG_TAKEDOWN_REVIEW,
+    }
+    assert set(lookup_indexes.USER_LOOKUP_INDEXES) == {
+        lookup_indexes.USER_LOWER_EMAIL,
+        lookup_indexes.USER_SUPER_ADMIN,
+    }
+
+
+@pytest.mark.parametrize("with_holds", [True, False])
+def test_the_review_lists_filter_on_the_review_index_predicate(with_holds):
+    """Word for word the index predicate (or, takedowns only, one arm that implies it)."""
+    from sqlalchemy.dialects import postgresql
+
+    from app.services.admin_file_queries import takedown_review_pred
+
+    compiled = str(
+        takedown_review_pred(include_legal_holds=with_holds).compile(dialect=postgresql.dialect())
+    ).replace("media_file.", "")
+    where = list_indexes.TAKEDOWN_REVIEW.where
+    assert where is not None and where == list_indexes.ORG_TAKEDOWN_REVIEW.where
+    assert compiled == (where if with_holds else where.split(" OR ")[0])

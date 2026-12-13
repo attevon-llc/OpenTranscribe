@@ -98,3 +98,29 @@ SPEAKER_USER_NUMBER = IndexSpec(
         "id",
     ),
 )
+
+#: ``GET /admin/users?sort=name``: ``lower(full_name), id``, the order ``user_queries.
+#: list_users_by_name`` pages in. The expression must be the query's, ``lower(full_name)``.
+USER_NAME_ORDER = IndexSpec("ix_user_lower_full_name_id", "user", ("(lower(full_name))", "id"))
+
+#: The takedown review lists (``admin_file_queries.takedown_review_pred``): newest takedown
+#: first, legal-hold-only rows (no takedown time) last, then id. Partial on the predicate the
+#: lists filter on, so they hold only the rare taken-down and held files; ``is_quarantined``
+#: alone implies it, so the takedowns-only list uses them too (PostgreSQL 17, "Partial
+#: Indexes"). ``DESC NULLS LAST`` is spelled out: the order is not a backward scan of the
+#: ascending default (https://www.postgresql.org/docs/17/indexes-ordering.html).
+TAKEDOWN_REVIEW = IndexSpec(
+    "ix_media_file_takedown_review",
+    "media_file",
+    ("quarantined_at DESC NULLS LAST", "id DESC"),
+    where="is_quarantined OR legal_hold",
+)
+#: ... and an organization administrator's, inside the organization.
+ORG_TAKEDOWN_REVIEW = IndexSpec(
+    "ix_media_file_org_takedown_review",
+    "media_file",
+    ("organization_id", "quarantined_at DESC NULLS LAST", "id DESC"),
+    where="is_quarantined OR legal_hold",
+)
+
+TAKEDOWN_REVIEW_INDEXES = (TAKEDOWN_REVIEW, ORG_TAKEDOWN_REVIEW)

@@ -536,6 +536,20 @@ class MediaFile(OwnerSinceMixin, Base):
         Index("ix_media_file_user_filename_id", "user_id", "filename", "id"),
         Index("ix_media_file_user_duration_id", "user_id", "duration", "id"),
         Index("ix_media_file_user_file_size_id", "user_id", "file_size", "id"),
+        # The takedown review lists (admin_file_queries.takedown_review_pred).
+        Index(
+            "ix_media_file_takedown_review",
+            text("quarantined_at DESC NULLS LAST"),
+            text("id DESC"),
+            postgresql_where=text("is_quarantined OR legal_hold"),
+        ),
+        Index(
+            "ix_media_file_org_takedown_review",
+            "organization_id",
+            text("quarantined_at DESC NULLS LAST"),
+            text("id DESC"),
+            postgresql_where=text("is_quarantined OR legal_hold"),
+        ),
         Index(
             "ix_media_file_trash_user",
             "user_id",

@@ -5863,6 +5863,7 @@
   "settings.lockedAccounts.lockoutDisabled": "Die Kontosperrung ist für diese Installation deaktiviert.",
   "settings.lockedAccounts.degradedStoreBanner": "Läuft auf dem In-Memory-Sperrspeicher — diese Liste zeigt nur diesen Serverprozess, nicht die gesamte Installation.",
   "settings.lockedAccounts.noneLocked": "Derzeit sind keine Konten gesperrt.",
+  "settings.lockedAccounts.malformedRecords": "Nicht lesbare Sperrdatensätze übersprungen (hier nicht aufgeführt): {{count}}. Details stehen im Serverprotokoll.",
   "settings.lockedAccounts.columnIdentifier": "Kennung",
   "settings.lockedAccounts.columnAccount": "Konto",
   "settings.lockedAccounts.columnLockedUntil": "Gesperrt bis",

@@ -196,7 +196,7 @@ def admin_list_locked_accounts(
     (J-A2): a reset whose target an admin cannot see would be worse than a
     listing a super_admin-only tier would otherwise require.
     """
-    accounts, next_cursor, lockout_enabled = lockout_list_locked_accounts(
+    accounts, next_cursor, lockout_enabled, malformed = lockout_list_locked_accounts(
         cursor, limit, include_unlocked=include_unlocked
     )
 
@@ -234,6 +234,7 @@ def admin_list_locked_accounts(
         lockout_enabled=lockout_enabled,
         store_backend=lockout_current_store_kind(),
         truncated=next_cursor is not None,
+        malformed_records=malformed,
     )
 
 

@@ -5777,6 +5777,7 @@
   "settings.lockedAccounts.lockoutDisabled": "이 배포에서는 계정 잠금이 비활성화되어 있습니다.",
   "settings.lockedAccounts.degradedStoreBanner": "인메모리 잠금 저장소로 동작 중입니다 — 이 목록은 전체 배포가 아닌 이 서버 프로세스만 반영합니다.",
   "settings.lockedAccounts.noneLocked": "현재 잠긴 계정이 없습니다.",
+  "settings.lockedAccounts.malformedRecords": "읽을 수 없는 잠금 기록을 건너뛰었습니다(여기에 표시되지 않음): {{count}}개. 서버 로그를 확인하세요.",
   "settings.lockedAccounts.columnIdentifier": "식별자",
   "settings.lockedAccounts.columnAccount": "계정",
   "settings.lockedAccounts.columnLockedUntil": "잠금 해제 시점",

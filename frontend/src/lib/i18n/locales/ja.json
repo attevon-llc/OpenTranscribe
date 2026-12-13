@@ -5769,6 +5769,7 @@
   "settings.lockedAccounts.lockoutDisabled": "このデプロイメントではアカウントロックが無効になっています。",
   "settings.lockedAccounts.degradedStoreBanner": "インメモリのロックストアで動作しています — この一覧はこのサーバープロセスのみを反映しており、デプロイメント全体ではありません。",
   "settings.lockedAccounts.noneLocked": "現在ロックされているアカウントはありません。",
+  "settings.lockedAccounts.malformedRecords": "読み取れないロックアウト記録をスキップしました(ここには表示されません): {{count}} 件。詳細はサーバーのログを確認してください。",
   "settings.lockedAccounts.columnIdentifier": "識別子",
   "settings.lockedAccounts.columnAccount": "アカウント",
   "settings.lockedAccounts.columnLockedUntil": "ロック解除予定",

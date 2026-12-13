@@ -189,7 +189,12 @@ def build_world(
 
         from app.auth import lockout
 
-        lockout._get_store().set(lockout._lockout_key(world.email.lower()), "{}")
+        # A well-formed record through the app's own writer (with its TTL): a bare "{}" with no
+        # expiry outlived any run whose erasure did not reach this stage, and one such value
+        # 500'd GET /admin/locked-accounts for the whole stack (wave Dec-13).
+        lockout._save_record(
+            lockout.LockoutRecord(identifier=world.email.lower(), failed_attempts=1)
+        )
         return world
     finally:
         db.close()
@@ -202,6 +207,10 @@ def cleanup(world: World) -> None:
     from app.services.opensearch_service import get_opensearch_client
 
     opensearch_client = get_opensearch_client()
+    with contextlib.suppress(Exception):
+        from app.auth import lockout_admin
+
+        lockout_admin.erase_identifier(world.email)
     for bucket, key in world.objects:
         with contextlib.suppress(Exception):
             minio_client.remove_object(bucket, key)

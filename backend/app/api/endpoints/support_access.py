@@ -56,7 +56,8 @@ from app.services.support_access_queries import to_out
 
 logger = logging.getLogger(__name__)
 
-GrantStatusQuery = Literal["pending", "active", "denied", "expired", "revoked", "lapsed"]
+#: ``history`` is every state except ``pending`` (the tenant panel's History list).
+GrantStatusQuery = Literal["pending", "active", "denied", "expired", "revoked", "lapsed", "history"]
 
 
 def require_multi_tenant(

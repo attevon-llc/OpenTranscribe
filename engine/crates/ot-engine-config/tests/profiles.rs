@@ -125,19 +125,20 @@ fn a_derived_24_gb_card_takes_the_arena_and_pins_parakeet_and_whisper() {
             "{key}"
         );
     }
-    // 928 headroom + 512 arena + (33 + 2698) speakrs + (181 + 559) gender + 903 live copy + 3780
+    // 928 headroom + 512 arena + (33 + 3791) speakrs + (181 + 559) gender + 903 live copy + 3780
     // Parakeet + 2852 Whisper.
     assert_eq!(
         loaded.budget.committed_mb,
-        Some(928 + 512 + 2731 + 740 + 903 + 3780 + 2852)
+        Some(928 + 512 + 3824 + 740 + 903 + 3780 + 2852)
     );
 }
 
-/// A 16 GB card takes the arena but stays lazy; an 8 GB card takes the arena too now that speakrs
-/// and the gender classifier lease what they measured, but keeps lazy models and no live copy,
-/// with the smallest Whisper lane the only thing its budget must hold.
+/// A 16 GB card takes the arena but stays lazy. An 8 GB card (a 7694 MB budget) keeps lazy models,
+/// no live copy and no arena: beside headroom, speakrs' live-beside-batch lease (3824 MB) and the
+/// gender classifier (740 MB), 5492 MB, the budget holds the smallest Whisper lane (2104 MB) but
+/// not that lane and the 512 MB arena as well.
 #[test]
-fn a_derived_16_gb_card_takes_the_arena_only_and_an_8_gb_card_too() {
+fn a_derived_16_gb_card_takes_the_arena_only_and_an_8_gb_card_neither() {
     use ot_engine_config::Residency;
     let sixteen = load_on(gpu("Quadro RTX 5000", 16_384, (7, 5), 48), "[]").unwrap();
     assert_eq!(sixteen.config.gpu.pcm_arena_mb, 512);
@@ -147,10 +148,13 @@ fn a_derived_16_gb_card_takes_the_arena_only_and_an_8_gb_card_too() {
     );
     let eight = load_on(gpu("NVIDIA GeForce RTX 4060", 7_940, (8, 9), 24), "[]").unwrap();
     let c = &eight.config;
-    assert_eq!(c.gpu.pcm_arena_mb, 512);
+    assert_eq!(eight.budget.budget_mb, Some(7694));
+    assert_eq!(eight.budget.committed_mb, Some(928 + 3824 + 740));
+    assert_eq!(c.gpu.pcm_arena_mb, 0);
+    assert_eq!(c.live.diar.workspace_mb, 0, "no live copy");
     assert_eq!(c.models.parakeet_tdt_0_6b_v3.residency, Residency::Lazy);
     assert_eq!(c.models.whisper_large_v3_turbo.residency, Residency::Lazy);
-    assert!(c.gpu.class_sources.contains_key("gpu.pcm_arena_mb"));
+    assert!(!c.gpu.class_sources.contains_key("gpu.pcm_arena_mb"));
     assert!(
         !c.gpu
             .class_sources

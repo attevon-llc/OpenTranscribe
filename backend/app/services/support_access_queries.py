@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from sqlalchemy import ColumnElement
 from sqlalchemy import and_
+from sqlalchemy import not_
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -127,6 +128,12 @@ def _status_clause(state: str, now: datetime) -> ColumnElement[bool]:
     cutoff = now - timedelta(hours=SUPPORT_ACCESS_PENDING_EXPIRY_HOURS)
     live = g.revoked_at.is_(None)
     undecided = and_(live, g.decision.is_(None), g.grant_mode == "approved")
+    pending = and_(undecided, g.requested_at > cutoff)
+    if state == "history":
+        # Every state but pending: the tenant's History list. Filtering pending out in the
+        # client left pages that were all pending empty while next_cursor still pointed on, so
+        # the panel showed "No past requests." beside a Load more that added nothing.
+        return not_(pending)
     if state == "revoked":
         return g.revoked_at.is_not(None)
     if state == "denied":
@@ -137,7 +144,7 @@ def _status_clause(state: str, now: datetime) -> ColumnElement[bool]:
         return and_(live, approved_like, g.expires_at <= now)
     if state == "lapsed":
         return and_(undecided, g.requested_at <= cutoff)
-    return and_(undecided, g.requested_at > cutoff)  # pending
+    return pending
 
 
 #: Newest request first; ``id`` breaks a tie between two requests made in one instant.

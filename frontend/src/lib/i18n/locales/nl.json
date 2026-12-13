@@ -5863,6 +5863,7 @@
   "settings.lockedAccounts.lockoutDisabled": "Accountvergrendeling is uitgeschakeld voor deze installatie.",
   "settings.lockedAccounts.degradedStoreBanner": "De in-memory-opslag voor vergrendelingen is actief: deze lijst toont alleen dit serverproces, niet de volledige installatie.",
   "settings.lockedAccounts.noneLocked": "Er zijn momenteel geen accounts vergrendeld.",
+  "settings.lockedAccounts.malformedRecords": "Onleesbare vergrendelingsrecords overgeslagen (hier niet getoond): {{count}}. Zie het serverlogboek.",
   "settings.lockedAccounts.columnIdentifier": "Identificatie",
   "settings.lockedAccounts.columnAccount": "Account",
   "settings.lockedAccounts.columnLockedUntil": "Vergrendeld tot",

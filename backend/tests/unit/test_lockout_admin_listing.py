@@ -166,9 +166,9 @@ class TestIterLockoutRecordsMemory:
     def test_pages_are_sorted_bounded_and_chained_by_cursor(self, memory):
         _seed(memory, "c@x", "a@x", "e@x", "b@x", "d@x")
 
-        page1, cur1 = lockout_admin.iter_lockout_records(None, 2)
-        page2, cur2 = lockout_admin.iter_lockout_records(cur1, 2)
-        page3, cur3 = lockout_admin.iter_lockout_records(cur2, 2)
+        page1, cur1, _ = lockout_admin.iter_lockout_records(None, 2)
+        page2, cur2, _ = lockout_admin.iter_lockout_records(cur1, 2)
+        page3, cur3, _ = lockout_admin.iter_lockout_records(cur2, 2)
 
         assert [r.identifier for r in page1] == ["a@x", "b@x"]
         assert cur1 == "2"
@@ -180,7 +180,7 @@ class TestIterLockoutRecordsMemory:
     def test_a_page_that_exactly_exhausts_the_keyspace_has_no_next_cursor(self, memory):
         _seed(memory, "a@x", "b@x")
 
-        records, cursor = lockout_admin.iter_lockout_records(None, 2)
+        records, cursor, _ = lockout_admin.iter_lockout_records(None, 2)
 
         assert len(records) == 2
         assert cursor is None
@@ -188,7 +188,7 @@ class TestIterLockoutRecordsMemory:
     def test_cursor_zero_string_starts_from_the_beginning(self, memory):
         _seed(memory, "a@x", "b@x")
 
-        records, _ = lockout_admin.iter_lockout_records("0", 5)
+        records, _, _ = lockout_admin.iter_lockout_records("0", 5)
 
         assert [r.identifier for r in records] == ["a@x", "b@x"]
 
@@ -197,19 +197,19 @@ class TestIterLockoutRecordsMemory:
         memory.set("celery-task-meta-1", "{}")
         memory.set("oidc_state:abc", "{}")
 
-        records, cursor = lockout_admin.iter_lockout_records(None, 10)
+        records, cursor, _ = lockout_admin.iter_lockout_records(None, 10)
 
         assert [r.identifier for r in records] == ["a@x"]
         assert cursor is None
 
     def test_an_empty_store_yields_nothing(self, memory):
-        assert lockout_admin.iter_lockout_records(None, 10) == ([], None)
+        assert lockout_admin.iter_lockout_records(None, 10) == ([], None, 0)
 
     def test_a_blank_value_is_skipped_but_still_consumes_its_slot(self, memory):
         _seed(memory, "a@x", "c@x")
         memory.set(_key("b@x"), "")
 
-        records, cursor = lockout_admin.iter_lockout_records(None, 2)
+        records, cursor, _ = lockout_admin.iter_lockout_records(None, 2)
 
         assert [r.identifier for r in records] == ["a@x"]
         assert cursor == "2"
@@ -220,7 +220,7 @@ class TestIterLockoutRecordsRedis:
         _seed(redis_store, "a@x")
         redis_store.data["celery-task-meta-1"] = "{}"
 
-        records, cursor = lockout_admin.iter_lockout_records(None, 10)
+        records, cursor, _ = lockout_admin.iter_lockout_records(None, 10)
 
         assert [r.identifier for r in records] == ["a@x"]
         assert cursor is None
@@ -231,9 +231,9 @@ class TestIterLockoutRecordsRedis:
     def test_a_supplied_cursor_resumes_the_scan_and_the_next_cursor_is_returned(self, redis_store):
         _seed(redis_store, "a@x", "b@x", "c@x", "d@x", "e@x")
 
-        page1, cur1 = lockout_admin.iter_lockout_records(None, 2)
-        page2, cur2 = lockout_admin.iter_lockout_records(cur1, 2)
-        page3, cur3 = lockout_admin.iter_lockout_records(cur2, 2)
+        page1, cur1, _ = lockout_admin.iter_lockout_records(None, 2)
+        page2, cur2, _ = lockout_admin.iter_lockout_records(cur1, 2)
+        page3, cur3, _ = lockout_admin.iter_lockout_records(cur2, 2)
 
         assert [r.identifier for r in page1] == ["a@x", "b@x"]
         assert cur1 == "2"
@@ -253,7 +253,7 @@ class TestIterLockoutRecordsRedis:
         raw = _dump(LockoutRecord(identifier="a@x", failed_attempts=2)).encode()
         redis_store.data[_key("a@x")] = raw
 
-        records, _ = lockout_admin.iter_lockout_records(None, 5)
+        records, _, _ = lockout_admin.iter_lockout_records(None, 5)
 
         assert [(r.identifier, r.failed_attempts) for r in records] == [("a@x", 2)]
 
@@ -268,7 +268,7 @@ class TestIterLockoutRecordsRedis:
 
         monkeypatch.setattr(redis_store, "mget", racing_mget)
 
-        records, _ = lockout_admin.iter_lockout_records(None, 5)
+        records, _, _ = lockout_admin.iter_lockout_records(None, 5)
 
         assert [r.identifier for r in records] == ["b@x"]
 
@@ -281,7 +281,7 @@ class TestIterLockoutRecordsRedis:
 
         monkeypatch.setattr(redis_store, "scan", endless_scan)
 
-        records, cursor = lockout_admin.iter_lockout_records(None, 5)
+        records, cursor, _ = lockout_admin.iter_lockout_records(None, 5)
 
         assert records == []
         assert len(calls) == lockout_admin._SCAN_BATCH_MAX_ROUNDS
@@ -295,7 +295,7 @@ class TestIterLockoutRecordsRedis:
         monkeypatch.setattr(lockout, "_cas_script_client", None)
         _seed(fake, "a@x", "b@x", "c@x")
 
-        records, cursor = lockout_admin.iter_lockout_records(None, 2)
+        records, cursor, _ = lockout_admin.iter_lockout_records(None, 2)
 
         assert [r.identifier for r in records] == ["a@x", "b@x"]
         assert len(fake.scan_calls) == 2
@@ -334,7 +334,7 @@ class TestListLockedAccounts:
         return memory
 
     def test_by_default_only_currently_locked_accounts_are_listed(self, populated):
-        accounts, cursor, enabled = lockout_admin.list_locked_accounts()
+        accounts, cursor, enabled, _ = lockout_admin.list_locked_accounts()
 
         assert [a["identifier"] for a in accounts] == ["locked@x"]
         assert cursor is None
@@ -344,7 +344,7 @@ class TestListLockedAccounts:
         record = _locked("locked@x")
         populated.set(_key("locked@x"), _dump(record))
 
-        (info,), _, _ = lockout_admin.list_locked_accounts()
+        (info,), _, _, _ = lockout_admin.list_locked_accounts()
 
         assert info == {
             "identifier": "locked@x",
@@ -359,7 +359,7 @@ class TestListLockedAccounts:
         }
 
     def test_include_unlocked_lists_every_record_with_the_right_lock_flag(self, populated):
-        accounts, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
+        accounts, _, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
 
         assert {a["identifier"]: a["is_locked"] for a in accounts} == {
             "expired@x": False,
@@ -370,8 +370,8 @@ class TestListLockedAccounts:
     def test_with_enforcement_off_nobody_is_reported_locked(self, populated):
         publish_process_auth_setting("account_lockout_enabled", False)
 
-        default, _, enabled = lockout_admin.list_locked_accounts()
-        everything, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
+        default, _, enabled, _ = lockout_admin.list_locked_accounts()
+        everything, _, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
 
         assert enabled is False
         assert default == []
@@ -382,8 +382,8 @@ class TestListLockedAccounts:
         for name in ("a@x", "b@x", "c@x"):
             memory.set(_key(name), _dump(_locked(name)))
 
-        first, cursor, _ = lockout_admin.list_locked_accounts(limit=2)
-        second, cursor2, _ = lockout_admin.list_locked_accounts(cursor=cursor, limit=2)
+        first, cursor, _, _ = lockout_admin.list_locked_accounts(limit=2)
+        second, cursor2, _, _ = lockout_admin.list_locked_accounts(cursor=cursor, limit=2)
 
         assert [a["identifier"] for a in first] == ["a@x", "b@x"]
         assert cursor == "2"
@@ -394,7 +394,7 @@ class TestListLockedAccounts:
         for i in range(101):
             memory.set(_key(f"u{i:03d}@x"), _dump(_locked(f"u{i:03d}@x")))
 
-        accounts, cursor, _ = lockout_admin.list_locked_accounts()
+        accounts, cursor, _, _ = lockout_admin.list_locked_accounts()
 
         assert len(accounts) == 100
         assert cursor == "100"
@@ -614,8 +614,8 @@ class TestALockExpiringExactlyNowIsNotLocked:
     def test_the_listing_does_not_report_it_locked(self, memory, frozen_clock):
         memory.set(_key("u@x"), _dump(_expiring_exactly_now("u@x")))
 
-        default, _, _ = lockout_admin.list_locked_accounts()
-        everything, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
+        default, _, _, _ = lockout_admin.list_locked_accounts()
+        everything, _, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
 
         assert default == []
         assert [a["is_locked"] for a in everything] == [False]
@@ -641,7 +641,7 @@ class TestIterLockoutRecordsEmptyScanKey:
 
         monkeypatch.setattr(redis_store, "scan", scan_with_blank)
 
-        records, _ = lockout_admin.iter_lockout_records(None, 5)
+        records, _, _ = lockout_admin.iter_lockout_records(None, 5)
 
         assert redis_store.mget_calls == [["", _key("a@x")]]
         assert [r.identifier for r in records] == ["a@x"]

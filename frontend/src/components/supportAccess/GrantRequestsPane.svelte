@@ -33,8 +33,8 @@
 
   let pending: SupportGrant[] = [];
   let history: SupportGrant[] = [];
-  // Where the next history page starts: after every row the server handed us for the current
-  // filter, including the pending ones we hide from "All".
+  // The server excludes pending rows from "All" (status=history), so every history page is
+  // dense: a page of only pending requests used to render empty beside a Load more button.
   let historyCursor: string | null = null;
   let filter: '' | GrantStatus = '';
   let loading = false;
@@ -58,12 +58,11 @@
 
   async function loadHistory(append: boolean) {
     const page = await SupportAccessApi.listRequests(perspective, {
-      status: filter || undefined,
+      status: filter || 'history',
       limit: PAGE,
       cursor: append ? historyCursor : null,
     });
-    const rows = page.items.filter((g) => g.status !== 'pending');
-    history = append ? [...history, ...rows] : rows;
+    history = append ? [...history, ...page.items] : page.items;
     historyCursor = page.next_cursor;
   }
 
@@ -195,9 +194,7 @@
         </select>
       </label>
     </div>
-    {#if history.length === 0}
-      <p class="state">{$t('supportAccess.empty.history')}</p>
-    {:else}
+    {#if history.length > 0}
       <GrantList
         grants={history}
         perspective="approver"
@@ -209,6 +206,8 @@
           logOpen = true;
         }}
       />
+    {:else if historyCursor === null}
+      <p class="state">{$t('supportAccess.empty.history')}</p>
     {/if}
     {#if historyCursor !== null}
       <button type="button" class="btn btn-secondary more" disabled={loading} on:click={more}>

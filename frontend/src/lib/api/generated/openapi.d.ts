@@ -19741,13 +19741,21 @@ export interface components {
          *     state) -- a listing built on the in-memory fallback is that replica's view,
          *     not the deployment's. ``truncated`` covers a scan that hit its page budget
          *     without exhausting the keyspace, so "0 locked accounts" from a truncated
-         *     page is never rendered as "all clear".
+         *     page is never rendered as "all clear". ``malformed_records`` counts the
+         *     records on this page that could not be read: they are skipped (one corrupt
+         *     value used to fail the whole listing with a 500) but never dropped silently
+         *     or shown as unlocked.
          */
         LockedAccountsList: {
             /** Accounts */
             accounts: components["schemas"]["LockedAccount"][];
             /** Lockout Enabled */
             lockout_enabled: boolean;
+            /**
+             * Malformed Records
+             * @default 0
+             */
+            malformed_records: number;
             /** Next Cursor */
             next_cursor?: string | null;
             /** Store Backend */
@@ -42061,7 +42069,7 @@ export interface operations {
     list_org_grants_api_org_admin_support_access_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
+                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed" | "history") | null;
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
@@ -45704,7 +45712,7 @@ export interface operations {
         parameters: {
             query?: {
                 scope?: "mine" | "all";
-                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
+                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed" | "history") | null;
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
@@ -48321,7 +48329,7 @@ export interface operations {
     list_my_workspace_grants_api_users_me_support_access_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed") | null;
+                status?: ("pending" | "active" | "denied" | "expired" | "revoked" | "lapsed" | "history") | null;
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;

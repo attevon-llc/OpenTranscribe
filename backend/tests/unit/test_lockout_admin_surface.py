@@ -149,7 +149,7 @@ def test_paging_visits_every_record_once_in_key_order(monkeypatch, memory, backe
     seen: list[str] = []
     cursor = None
     for _ in range(4):
-        page, cursor = lockout_admin.iter_lockout_records(cursor, 2)
+        page, cursor, _ = lockout_admin.iter_lockout_records(cursor, 2)
         seen.extend(r.identifier for r in page)
         if cursor is None:
             break
@@ -163,12 +163,12 @@ def test_listing_hides_unlocked_records_unless_asked(memory) -> None:
     _put(memory, "expired@example.com", locked_for=timedelta(minutes=-1))
     _put(memory, "never@example.com", locked_for=None)
 
-    accounts, next_cursor, enabled = lockout_admin.list_locked_accounts()
+    accounts, next_cursor, enabled, _ = lockout_admin.list_locked_accounts()
     assert [a["identifier"] for a in accounts] == ["locked@example.com"]
     assert accounts[0]["is_locked"] is True
     assert (next_cursor, enabled) == (None, True)
 
-    everything, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
+    everything, _, _, _ = lockout_admin.list_locked_accounts(include_unlocked=True)
     assert sorted(a["identifier"] for a in everything) == [
         "expired@example.com",
         "locked@example.com",
@@ -185,7 +185,7 @@ def test_listing_reports_nothing_locked_while_lockout_is_disabled(memory) -> Non
     _put(memory, "locked@example.com", locked_for=timedelta(minutes=10))
     publish_process_auth_setting("account_lockout_enabled", False)
 
-    accounts, _, enabled = lockout_admin.list_locked_accounts()
+    accounts, _, enabled, _ = lockout_admin.list_locked_accounts()
     assert (accounts, enabled) == ([], False)
 
 

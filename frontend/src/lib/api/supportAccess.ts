@@ -126,8 +126,11 @@ export type GrantPerspective = 'staff' | 'org' | 'workspace';
 /** Perspectives that can list and decide requests (staff list their own via `listMyGrants`). */
 export type TenantPerspective = 'org' | 'workspace';
 
+/** A list filter: one state, or `history` (every state but pending, filtered by the server). */
+export type GrantStatusFilter = GrantStatus | 'history';
+
 export interface ListParams {
-  status?: GrantStatus;
+  status?: GrantStatusFilter;
   limit: number;
   /** The previous page's `next_cursor`; omitted for the first page. */
   cursor?: string | null;

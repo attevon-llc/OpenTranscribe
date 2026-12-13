@@ -23,6 +23,8 @@
   let nextCursor: string | null = null;
   let lockoutEnabled = true;
   let storeBackend: 'redis' | 'memory' = 'redis';
+  // Unreadable records across the loaded pages: the list is incomplete, so say so.
+  let malformedRecords = 0;
   let loading = false;
   let loadFailed = false;
   let resettingIdentifier: string | null = null;
@@ -33,6 +35,7 @@
     try {
       const result = await AdminApi.listLockedAccounts({ cursor, limit: 50 });
       accounts = append ? [...accounts, ...result.accounts] : result.accounts;
+      malformedRecords = (append ? malformedRecords : 0) + result.malformed_records;
       nextCursor = result.next_cursor;
       lockoutEnabled = result.lockout_enabled;
       storeBackend = result.store_backend;
@@ -120,10 +123,19 @@
       </div>
     {/if}
 
-    {#if accounts.length === 0}
-      <div class="settings-state-row empty">
-        <span>{$t('settings.lockedAccounts.noneLocked')}</span>
+    {#if malformedRecords > 0}
+      <div class="degraded-banner" role="status">
+        {$t('settings.lockedAccounts.malformedRecords', { count: malformedRecords })}
       </div>
+    {/if}
+
+    {#if accounts.length === 0}
+      <!-- "Nobody is locked" only when every record was read and there is no next page. -->
+      {#if nextCursor === null && malformedRecords === 0}
+        <div class="settings-state-row empty">
+          <span>{$t('settings.lockedAccounts.noneLocked')}</span>
+        </div>
+      {/if}
     {:else}
       <table class="locked-accounts-table">
         <thead>
@@ -170,12 +182,12 @@
           {/each}
         </tbody>
       </table>
+    {/if}
 
-      {#if nextCursor}
-        <button class="btn btn-secondary load-more-btn" disabled={loading} on:click={() => loadPage(nextCursor, true)}>
-          {loading ? $t('common.loading') : $t('common.loadMore')}
-        </button>
-      {/if}
+    {#if nextCursor}
+      <button class="btn btn-secondary load-more-btn" disabled={loading} on:click={() => loadPage(nextCursor, true)}>
+        {loading ? $t('common.loading') : $t('common.loadMore')}
+      </button>
     {/if}
   {/if}
 </div>

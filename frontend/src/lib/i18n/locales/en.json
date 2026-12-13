@@ -5863,6 +5863,7 @@
   "settings.lockedAccounts.lockoutDisabled": "Account lockout is disabled for this deployment.",
   "settings.lockedAccounts.degradedStoreBanner": "Running on the in-memory lockout store — this list reflects only this server process, not the full deployment.",
   "settings.lockedAccounts.noneLocked": "No accounts are currently locked.",
+  "settings.lockedAccounts.malformedRecords": "Unreadable lockout records skipped (not shown here): {{count}}. See the server log.",
   "settings.lockedAccounts.columnIdentifier": "Identifier",
   "settings.lockedAccounts.columnAccount": "Account",
   "settings.lockedAccounts.columnLockedUntil": "Locked until",

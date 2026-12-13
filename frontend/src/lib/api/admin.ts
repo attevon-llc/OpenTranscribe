@@ -117,6 +117,8 @@ export interface LockedAccountsList {
   lockout_enabled: boolean;
   store_backend: 'redis' | 'memory';
   truncated: boolean;
+  /** Records on this page the server could not read: skipped, never shown as unlocked. */
+  malformed_records: number;
 }
 
 export interface LockoutResetResult {

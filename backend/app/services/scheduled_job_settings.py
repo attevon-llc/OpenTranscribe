@@ -8,33 +8,17 @@ defaults and per-service validation stay in each service.
 
 from __future__ import annotations
 
-import contextlib
 import json
-from collections.abc import Iterator
 from collections.abc import Mapping
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.core.env import parse_bool
+from app.db.session_utils import session_or_own as session_scope
 from app.services import system_settings_service as sss
 from app.utils.encryption import decrypt_api_key
 from app.utils.encryption import encrypt_api_key
-
-
-@contextlib.contextmanager
-def session_scope(db: Session | None) -> Iterator[Session]:
-    """Yield the passed session, or a short-lived one that is closed after use."""
-    if db is not None:
-        yield db
-        return
-    from app.db.base import SessionLocal
-
-    own = SessionLocal()
-    try:
-        yield own
-    finally:
-        own.close()
 
 
 def bool_value(vals: Mapping[str, str | None], key: str, default: bool) -> bool:

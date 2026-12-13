@@ -44,3 +44,5 @@ declare const __APP_VERSION__: string;
 declare const __BUILD_TIME__: string;
 /** Commit the bundle was built from (`abc1234`), or `unknown` when the build was not told. */
 declare const __GIT_SHA__: string;
+/** True only in the cloud build (`VITE_DEPLOYMENT_EDITION=cloud`); a `define` literal so Rollup folds cloud-only branches. */
+declare const __CLOUD_EDITION__: boolean;

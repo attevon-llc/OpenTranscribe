@@ -220,6 +220,11 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: {
+      // Literal, not import.meta.env: Rollup folds `false ? import(...) : x` in every module, but
+      // does not inline an exported const across modules (https://vite.dev/config/shared-options.html#define).
+      __CLOUD_EDITION__: JSON.stringify(
+        (process.env.VITE_DEPLOYMENT_EDITION ?? env.VITE_DEPLOYMENT_EDITION) === 'cloud'
+      ),
       'import.meta.env.PROD': JSON.stringify(mode === 'production'),
       'import.meta.env.DEV': JSON.stringify(mode !== 'production'),
       // Build identity, so the bundle knows which version of itself it is. Without

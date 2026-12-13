@@ -15,6 +15,16 @@ import { hasSectionPrefetch, prefetchSectionData } from '$lib/settings/sectionDa
 /** A dynamic import of a Svelte component module. */
 export type ComponentLoader = () => Promise<{ default: Component<never> }>;
 
+/** Resolves to an inert component: the community build ships no cloud panels (see `cloudSection`). */
+const emptySection: ComponentLoader = () => import('$lib/settings/EmptySection.svelte');
+
+/**
+ * Cloud-only sections. `__CLOUD_EDITION__` is a build-time literal (vite `define`), so the
+ * ternary folds and Rollup drops the cloud `import()` and its chunk from the community bundle.
+ */
+const cloudSection = (load: ComponentLoader): ComponentLoader =>
+  __CLOUD_EDITION__ ? load : emptySection;
+
 export const sectionLoaders = {
   profile: () => import('$components/settings/UserProfileSettings.svelte'),
   audioExtraction: () => import('$components/settings/AudioExtractionSettings.svelte'),
@@ -61,9 +71,9 @@ export const sectionLoaders = {
   fileStatusSection: () => import('$components/settings/FileStatusSection.svelte'),
   fileStatus: () => import('$components/settings/FileStatusSettings.svelte'),
   taskHealth: () => import('$components/settings/AdminTaskHealthPanel.svelte'),
-  billing: () => import('$lib/cloud/components/BillingPanel.svelte'),
-  usage: () => import('$lib/cloud/components/UsageDashboard.svelte'),
-  team: () => import('$lib/cloud/components/TeamManagement.svelte'),
+  billing: cloudSection(() => import('$lib/cloud/components/BillingPanel.svelte')),
+  usage: cloudSection(() => import('$lib/cloud/components/UsageDashboard.svelte')),
+  team: cloudSection(() => import('$lib/cloud/components/TeamManagement.svelte')),
   voiceprintUpgrade: () => import('$components/settings/VoiceprintUpgradeSettings.svelte'),
   dataIntegrity: () => import('$components/settings/DataIntegritySettings.svelte'),
   dataManagement: () => import('$components/settings/DataManagementSection.svelte'),

@@ -11,7 +11,6 @@
   import UsageBadge from "$lib/cloud/components/UsageBadge.svelte";
   import UpgradeButton from "$lib/cloud/components/UpgradeButton.svelte";
   import { isCloudEdition } from "$lib/edition";
-  import { refreshUsage, refreshBilling } from "$lib/cloud";
 
   // Import the centralized notification panel store
   import { showNotificationsPanel, toggleNotificationsPanel } from '$stores/notificationsPanel';
@@ -322,8 +321,10 @@
     // Cloud edition: prime the usage/billing stores so the navbar badge +
     // upgrade CTA render. Best-effort — failures leave the badge hidden.
     if (isCloudEdition) {
-      refreshUsage().catch(() => {});
-      refreshBilling().catch(() => {});
+      // Dynamic, so the community build (isCloudEdition folded to false) drops the seam module.
+      void import('$lib/cloud')
+        .then((cloud) => Promise.all([cloud.refreshUsage(), cloud.refreshBilling()]))
+        .catch(() => {});
     }
   });
 

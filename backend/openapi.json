@@ -11897,7 +11897,7 @@
         "type": "object"
       },
       "LockedAccountsList": {
-        "description": "Paginated locked-accounts listing.\n\n``lockout_enabled`` is on the response, not implied by an empty list -- the\ndeleted ``get_all_locked_accounts`` returned ``[]`` when the feature was\noff, indistinguishable from \"nobody is locked\". ``store_backend`` reports\nwhich storage this PROCESS is reading (issue #810's known-real degraded\nstate) -- a listing built on the in-memory fallback is that replica's view,\nnot the deployment's. ``truncated`` covers a scan that hit its page budget\nwithout exhausting the keyspace, so \"0 locked accounts\" from a truncated\npage is never rendered as \"all clear\".",
+        "description": "Paginated locked-accounts listing.\n\n``lockout_enabled`` is on the response, not implied by an empty list -- the\ndeleted ``get_all_locked_accounts`` returned ``[]`` when the feature was\noff, indistinguishable from \"nobody is locked\". ``store_backend`` reports\nwhich storage this PROCESS is reading (issue #810's known-real degraded\nstate) -- a listing built on the in-memory fallback is that replica's view,\nnot the deployment's. ``truncated`` covers a scan that hit its page budget\nwithout exhausting the keyspace, so \"0 locked accounts\" from a truncated\npage is never rendered as \"all clear\". ``malformed_records`` counts the\nrecords on this page that could not be read: they are skipped (one corrupt\nvalue used to fail the whole listing with a 500) but never dropped silently\nor shown as unlocked.",
         "properties": {
           "accounts": {
             "items": {
@@ -11909,6 +11909,12 @@
           "lockout_enabled": {
             "title": "Lockout Enabled",
             "type": "boolean"
+          },
+          "malformed_records": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Malformed Records",
+            "type": "integer"
           },
           "next_cursor": {
             "anyOf": [

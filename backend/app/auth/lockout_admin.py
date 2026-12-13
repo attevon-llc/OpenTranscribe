@@ -11,6 +11,7 @@ import json
 import logging
 from datetime import UTC
 from datetime import datetime
+from typing import NamedTuple
 from typing import TypedDict
 
 from app.auth import lockout_store
@@ -181,7 +182,51 @@ def current_store_kind() -> str:
 _SCAN_BATCH_MAX_ROUNDS = 20
 
 
-def iter_lockout_records(cursor: str | None, limit: int) -> tuple[list[LockoutRecord], str | None]:
+class LockoutScan(NamedTuple):
+    """One page of :func:`iter_lockout_records`."""
+
+    records: list[LockoutRecord]
+    next_cursor: str | None
+    #: Keys on this page whose value is not a readable record; skipped, logged and counted.
+    malformed: int
+
+
+class LockedAccountsPage(NamedTuple):
+    """One page of :func:`list_locked_accounts`."""
+
+    accounts: list[LockoutInfo]
+    next_cursor: str | None
+    lockout_enabled: bool
+    #: Records on this page that could not be read (never reported as "not locked").
+    malformed: int
+
+
+def _parse_listed_record(key: str, raw: str) -> LockoutRecord | None:
+    """Parse one scanned value, or return ``None`` (with a masked warning) if it is unreadable.
+
+    A record that is not JSON, not an object, lacks a field the dataclass requires (a ``{}``
+    value raised ``TypeError`` and took the whole admin listing down with a 500), carries a field
+    it does not know, or holds a ``locked_until`` that is not an ISO timestamp is unreadable. The
+    caller counts it, so the listing says some records were skipped instead of reading as
+    complete; it is never reinterpreted as an unlocked account.
+    """
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            record = LockoutRecord.from_dict(data)
+            record.get_locked_until_datetime()
+            return record
+        reason = f"a JSON {type(data).__name__}, not an object"
+    except (ValueError, TypeError) as e:
+        reason = f"{type(e).__name__}: {e}"
+    logger.warning(
+        f"Skipping unreadable lockout record for {mask_identifier(key[len(LOCKOUT_PREFIX) :])} "
+        f"({reason})"
+    )
+    return None
+
+
+def iter_lockout_records(cursor: str | None, limit: int) -> LockoutScan:
     """Cursor-scan the lockout keyspace, bounded to ``limit`` records per page.
 
     Issue #570 (§A.2): the deleted ``get_all_locked_accounts`` used
@@ -197,11 +242,22 @@ def iter_lockout_records(cursor: str | None, limit: int) -> tuple[list[LockoutRe
         limit: Maximum number of records to return in this page.
 
     Returns:
-        ``(records, next_cursor)`` — ``next_cursor`` is ``None`` when the scan
-        has exhausted the keyspace.
+        A :class:`LockoutScan`. ``next_cursor`` is ``None`` when the scan has exhausted the
+        keyspace; ``malformed`` counts the unreadable values skipped on this page.
     """
     store = _get_store()
     records: list[LockoutRecord] = []
+    malformed = 0
+
+    def _take(key: str, raw: str | None) -> None:
+        nonlocal malformed
+        if not raw:
+            return
+        record = _parse_listed_record(key, raw)
+        if record is None:
+            malformed += 1
+        else:
+            records.append(record)
 
     if isinstance(store, InMemoryLockoutStore):
         with store._lock:
@@ -209,12 +265,10 @@ def iter_lockout_records(cursor: str | None, limit: int) -> tuple[list[LockoutRe
             start = int(cursor) if cursor else 0
             page_keys = all_keys[start : start + limit]
             for key in page_keys:
-                data = store._data.get(key)
-                if data:
-                    records.append(LockoutRecord.from_dict(json.loads(data)))
+                _take(key, store._data.get(key))
             next_start = start + len(page_keys)
             next_cursor = str(next_start) if next_start < len(all_keys) else None
-        return records, next_cursor
+        return LockoutScan(records, next_cursor, malformed)
 
     # Redis: native SCAN. `count` is a hint, not a hard cap, so loop until this
     # page has `limit` records or the cursor comes back to 0 (scan exhausted) —
@@ -233,14 +287,11 @@ def iter_lockout_records(cursor: str | None, limit: int) -> tuple[list[LockoutRe
 
     page_keys = found_keys[:limit]
     if page_keys:
-        values = store.mget(page_keys)
-        for value in values:
-            decoded = _decode_stored(value)
-            if decoded:
-                records.append(LockoutRecord.from_dict(json.loads(decoded)))
+        for key, value in zip(page_keys, store.mget(page_keys), strict=True):
+            _take(key, _decode_stored(value))
 
     next_cursor = str(redis_cursor) if redis_cursor != 0 else None
-    return records, next_cursor
+    return LockoutScan(records, next_cursor, malformed)
 
 
 def list_locked_accounts(
@@ -248,7 +299,7 @@ def list_locked_accounts(
     limit: int = 100,
     *,
     include_unlocked: bool = False,
-) -> tuple[list[LockoutInfo], str | None, bool]:
+) -> LockedAccountsPage:
     """List currently-locked (or, with ``include_unlocked``, all recent) records.
 
     Issue #570 (§A.4.1). Reads each scanned record once and builds its
@@ -266,12 +317,13 @@ def list_locked_accounts(
             account, not the default queue view.
 
     Returns:
-        ``(accounts, next_cursor, lockout_enabled)``.
+        A :class:`LockedAccountsPage`; ``malformed`` counts the records on this page that
+        could not be read and are therefore absent from ``accounts``.
     """
     lockout_enabled = get_process_auth_settings().account_lockout_enabled
     now = datetime.now(UTC)
 
-    scanned, next_cursor = iter_lockout_records(cursor, limit)
+    scanned, next_cursor, malformed = iter_lockout_records(cursor, limit)
 
     accounts: list[LockoutInfo] = []
     for record in scanned:
@@ -293,7 +345,7 @@ def list_locked_accounts(
             }
         )
 
-    return accounts, next_cursor, lockout_enabled
+    return LockedAccountsPage(accounts, next_cursor, lockout_enabled, malformed)
 
 
 class LockoutResetOutcome(TypedDict):

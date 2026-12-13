@@ -63,7 +63,7 @@ describe('GrantRequestsPane history', () => {
     render(GrantRequestsPane, { props: { perspective: 'org' } });
 
     expect(await screen.findByText('Grantee 2')).toBeTruthy();
-    expect(historyCalls()[0][1]).toEqual({ status: 'history', limit: 25, cursor: null });
+    expect(historyCalls().at(0)?.[1]).toEqual({ status: 'history', limit: 25, cursor: null });
   });
 
   it('shows the empty state only when the history is empty AND there is no next page', async () => {
@@ -84,7 +84,7 @@ describe('GrantRequestsPane history', () => {
 
     await fireEvent.click(more);
     expect(await screen.findByText('Grantee 3')).toBeTruthy();
-    expect(historyCalls()[1][1]).toEqual({ status: 'history', limit: 25, cursor: 'cur-2' });
+    expect(historyCalls().at(1)?.[1]).toEqual({ status: 'history', limit: 25, cursor: 'cur-2' });
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'supportAccess.loadMore' })).toBeNull()
     );

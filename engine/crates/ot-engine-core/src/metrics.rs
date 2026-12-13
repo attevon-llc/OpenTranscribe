@@ -15,7 +15,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicI64, AtomicU64};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use prometheus_client::metrics::counter::Counter;
 use prometheus_client::metrics::family::{Family, MetricConstructor};
@@ -68,6 +68,31 @@ fn batch_buckets() -> Histogram {
 type HistFamily<L> = Family<L, Histogram, Buckets>;
 type FloatGauge = Gauge<f64, AtomicU64>;
 type FloatCounter = Counter<f64, AtomicU64>;
+
+/// One model's row of `/healthz` `vram_leases`: what the card's ledger holds for it and, where
+/// the engine knows it, what it measured the model to take.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeaseRow {
+    /// The registry id (`cuda-context` for the process's own context, which no lease holds).
+    pub model: String,
+    /// The precision it runs in, when the configuration says.
+    pub precision: Option<String>,
+    /// What its leases sum to, MiB (0 for the context).
+    pub leased_mib: u64,
+    /// What it was measured to take, MiB. `None` where the engine has no measurement: only
+    /// speakrs (the lease watch) and the CUDA context (at start) are measured.
+    pub measured_mib: Option<u64>,
+}
+
+/// Where `/healthz` reads the lease table from: the card's ledger, registered once it opens.
+#[derive(Clone)]
+struct LeaseSource(Arc<dyn Fn() -> Vec<LeaseRow> + Send + Sync>);
+
+impl std::fmt::Debug for LeaseSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("LeaseSource")
+    }
+}
 
 /// Every engine metric. Cheap to share behind an `Arc`; each field is a
 /// handle that clones to the same series.
@@ -164,6 +189,8 @@ pub struct EngineMetrics {
     pub tune_file: Family<TuneFileLabels, Counter>,
     /// The models on the card now, by registry id (`/healthz` `resident_models`).
     resident: Mutex<BTreeSet<String>>,
+    /// The ledger's lease table (`/healthz` `vram_leases`); none until a card is open.
+    lease_source: Mutex<Option<LeaseSource>>,
     /// `ot_engine_role_state{role,state}`: 1 for the state each configured role is in, 0 for
     /// the others (a state set, as kube-state-metrics' `*_status_phase`).
     pub role_state: Family<RoleStateLabels, Gauge>,
@@ -251,6 +278,7 @@ impl EngineMetrics {
             tune_file: Family::default(),
             whisper_check_seconds: Family::new_with_constructor(Buckets(fast_seconds_buckets)),
             resident: Mutex::default(),
+            lease_source: Mutex::default(),
             role_state: Family::default(),
             vram_bytes: Family::default(),
             vram_lease_error_bytes: Family::default(),
@@ -690,6 +718,25 @@ impl EngineMetrics {
             .iter()
             .cloned()
             .collect()
+    }
+
+    /// Registers where `/healthz` reads the per-model lease table from (the card's ledger).
+    pub fn set_lease_source(&self, source: impl Fn() -> Vec<LeaseRow> + Send + Sync + 'static) {
+        *self
+            .lease_source
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(LeaseSource(Arc::new(source)));
+    }
+
+    /// The lease table now, one row per model the ledger holds memory for; empty without a card.
+    #[must_use]
+    pub fn lease_rows(&self) -> Vec<LeaseRow> {
+        let source = self
+            .lease_source
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        source.map_or_else(Vec::new, |s| (s.0)())
     }
 
     /// Renders the Prometheus text exposition format (version 0.0.4).

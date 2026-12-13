@@ -118,6 +118,7 @@ async fn healthz(State(s): State<Arc<Shared>>) -> Json<serde_json::Value> {
         "features": s.features.names(),
         "loaded_models": s.loaded_models(),
         "resident_models": s.metrics.resident_models(),
+        "vram_leases": crate::vram_table::json(&s.metrics.lease_rows()),
         "roles": RoleHealth::json(&s.roles.report()),
     });
     if let Some(fields) = body.as_object_mut() {

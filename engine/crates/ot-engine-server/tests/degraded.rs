@@ -101,3 +101,68 @@ async fn unreaped_decoder_children_make_the_engine_not_ready_until_they_are_gone
     let _ = stop.send(());
     done.await.unwrap();
 }
+
+/// `/healthz` lists, for each model the card's ledger holds memory for, its precision, what it
+/// leases and what was measured; without a card it lists none.
+#[tokio::test]
+async fn healthz_lists_the_ledgers_per_model_leases() {
+    use ot_engine_core::metrics::LeaseRow;
+
+    let seen: Arc<Mutex<Option<Arc<EngineMetrics>>>> = Arc::default();
+    let slot = Arc::clone(&seen);
+    let secret = Secret::from_bytes(SECRET.as_bytes()).unwrap();
+    let bound = serve::bind(settings(), secret, move |ctx, _| {
+        *slot.lock().unwrap() = Some(Arc::clone(ctx.metrics));
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let http = bound.http_addr().unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let done = tokio::spawn(bound.run(async move {
+        let _ = stopped.await;
+    }));
+    let metrics = seen.lock().unwrap().take().unwrap();
+    for _ in 0..200 {
+        if http_get(http, "/readyz", None).await.0 == 200 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let leases = |body: &str| -> serde_json::Value {
+        serde_json::from_str::<serde_json::Value>(body).unwrap()["vram_leases"].clone()
+    };
+    assert_eq!(
+        leases(&http_get(http, "/healthz", None).await.1),
+        serde_json::json!([]),
+        "no card, no leases"
+    );
+
+    metrics.set_lease_source(|| {
+        vec![
+            LeaseRow {
+                model: "speakrs-community1".into(),
+                precision: Some("segmentation fp32, embedding tf32".into()),
+                leased_mib: 3000,
+                measured_mib: Some(2698),
+            },
+            LeaseRow {
+                model: "gender".into(),
+                precision: Some("fp16".into()),
+                leased_mib: 480,
+                measured_mib: None,
+            },
+        ]
+    });
+    assert_eq!(
+        leases(&http_get(http, "/healthz", None).await.1),
+        serde_json::json!([
+            {"model": "speakrs-community1", "precision": "segmentation fp32, embedding tf32",
+             "leased_mib": 3000, "measured_mib": 2698},
+            {"model": "gender", "precision": "fp16", "leased_mib": 480, "measured_mib": null},
+        ])
+    );
+
+    let _ = stop.send(());
+    done.await.unwrap();
+}

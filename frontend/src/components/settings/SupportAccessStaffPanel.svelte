@@ -30,7 +30,7 @@
 
   let scope: 'mine' | 'all' = 'mine';
   let grants: SupportGrant[] = [];
-  let total = 0;
+  let nextCursor: string | null = null;
   let loading = false;
   let loaded = false;
   let loadFailed = false;
@@ -52,11 +52,14 @@
   async function load(quiet = false, append = false) {
     if (!quiet) loading = true;
     try {
-      const offset = append ? grants.length : 0;
       const limit = append ? PAGE : Math.min(100, Math.max(PAGE, grants.length));
-      const page = await SupportAccessApi.listMyGrants({ scope, limit, offset });
+      const page = await SupportAccessApi.listMyGrants({
+        scope,
+        limit,
+        cursor: append ? nextCursor : null,
+      });
       grants = append ? [...grants, ...page.items] : page.items;
-      total = page.total;
+      nextCursor = page.next_cursor;
       loadFailed = false;
     } catch (err: unknown) {
       if (!quiet) {
@@ -104,7 +107,6 @@
 
   function onCreated(event: CustomEvent<SupportGrant>) {
     grants = [event.detail, ...grants];
-    total += 1;
   }
 
   async function startFromBreakGlass(event: CustomEvent<SupportGrant>) {
@@ -182,7 +184,7 @@
         logOpen = true;
       }}
     />
-    {#if grants.length < total}
+    {#if nextCursor !== null}
       <button type="button" class="btn btn-secondary more" disabled={loading} on:click={() => load(false, true)}>
         {$t('supportAccess.loadMore')}
       </button>

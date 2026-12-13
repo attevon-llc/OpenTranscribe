@@ -195,19 +195,21 @@ export async function countPendingApprovals(): Promise<number> {
 /**
  * Support-access requests awaiting this user's decision (issue #1122), across their personal
  * workspace and, for an organization admin, their organization. Zero outside multi-tenant mode.
+ * Counts the first page of 100 per perspective: a pending request lapses on its own, so the
+ * badge never needs a database total.
  */
 export async function countSupportRequests(
   tenancyMulti: boolean,
   orgTab: boolean
 ): Promise<number> {
   if (!tenancyMulti) return 0;
-  const pending = { status: 'pending' as const, limit: 1, offset: 0 };
+  const pending = { status: 'pending' as const, limit: 100 };
   try {
     const pages = await Promise.all([
       SupportAccessApi.listRequests('workspace', pending),
       ...(orgTab ? [SupportAccessApi.listRequests('org', pending)] : []),
     ]);
-    return pages.reduce((sum, page) => sum + page.total, 0);
+    return pages.reduce((sum, page) => sum + page.items.length, 0);
   } catch {
     return 0;
   }

@@ -19,19 +19,19 @@ describe('SupportAccessApi paths, verbs and bodies', () => {
       status: 'pending',
       scope: 'all',
       limit: 25,
-      offset: 50,
+      cursor: 'cur-2',
     });
     expect(mockInstance.get).toHaveBeenCalledWith('/support-access/grants', {
-      params: { status: 'pending', scope: 'all', limit: 25, offset: 50 },
+      params: { status: 'pending', scope: 'all', limit: 25, cursor: 'cur-2' },
     });
     expect(out).toEqual({ marker: 'get' });
     expect(out).toEqual({ marker: 'get' });
   });
 
   it('listMyGrants omits an unset status filter', async () => {
-    const out = await SupportAccessApi.listMyGrants({ scope: 'mine', limit: 25, offset: 0 });
+    const out = await SupportAccessApi.listMyGrants({ scope: 'mine', limit: 25 });
     expect(mockInstance.get).toHaveBeenCalledWith('/support-access/grants', {
-      params: { scope: 'mine', limit: 25, offset: 0 },
+      params: { scope: 'mine', limit: 25 },
     });
     expect(out).toEqual({ marker: 'get' });
   });
@@ -88,8 +88,10 @@ describe('SupportAccessApi paths, verbs and bodies', () => {
     ['org', `/org-admin/support-access/${UUID}/uses`],
     ['workspace', `/users/me/support-access/${UUID}/uses`],
   ] as const)('listUses(%s) hits %s with paging', async (perspective, path) => {
-    const out = await SupportAccessApi.listUses(perspective, UUID, { limit: 25, offset: 25 });
-    expect(mockInstance.get).toHaveBeenCalledWith(path, { params: { limit: 25, offset: 25 } });
+    const out = await SupportAccessApi.listUses(perspective, UUID, { limit: 25, cursor: 'cur-2' });
+    expect(mockInstance.get).toHaveBeenCalledWith(path, {
+      params: { limit: 25, cursor: 'cur-2' },
+    });
     expect(out).toEqual({ marker: 'get' });
   });
 
@@ -108,10 +110,9 @@ describe('SupportAccessApi paths, verbs and bodies', () => {
     const out = await SupportAccessApi.listRequests(perspective, {
       status: 'active',
       limit: 25,
-      offset: 0,
     });
     expect(mockInstance.get).toHaveBeenCalledWith(path, {
-      params: { status: 'active', limit: 25, offset: 0 },
+      params: { status: 'active', limit: 25 },
     });
     expect(out).toEqual({ marker: 'get' });
   });

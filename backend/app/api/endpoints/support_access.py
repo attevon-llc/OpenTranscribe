@@ -120,7 +120,7 @@ def list_my_grants(
     scope: Literal["mine", "all"] = Query("mine"),
     status_filter: GrantStatusQuery | None = Query(None, alias="status"),
     limit: int = Query(25, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> GrantPage:
@@ -131,7 +131,7 @@ def list_my_grants(
             raise HTTPException(status_code=403, detail="super_admin required for scope=all")
     else:
         where.append(SupportAccessGrant.grantee_user_id == current_user.id)
-    return list_grants(db, where=where, status_filter=status_filter, limit=limit, offset=offset)
+    return list_grants(db, where=where, status_filter=status_filter, limit=limit, cursor=cursor)
 
 
 @router.get("/targets/organizations", response_model=list[OrgTargetOut])
@@ -166,14 +166,14 @@ def get_grant(
 def get_grant_uses(
     grant_uuid: str,
     limit: int = Query(25, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> UsePage:
     grant = _require_grant(db, grant_uuid)
     if not _visible_to_staff(grant, current_user):
         raise _not_found()
-    return list_uses(db, grant, limit=limit, offset=offset)
+    return list_uses(db, grant, limit=limit, cursor=cursor)
 
 
 @router.post("/grants/{grant_uuid}/revoke", response_model=SupportGrantOut)
@@ -220,23 +220,23 @@ def _org_grant(db: Session, grant_uuid: str, ctx: RequestContext) -> SupportAcce
 def list_org_grants(
     status_filter: GrantStatusQuery | None = Query(None, alias="status"),
     limit: int = Query(25, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> GrantPage:
     where = [SupportAccessGrant.organization_id == ctx.org_id]
-    return list_grants(db, where=where, status_filter=status_filter, limit=limit, offset=offset)
+    return list_grants(db, where=where, status_filter=status_filter, limit=limit, cursor=cursor)
 
 
 @org_router.get("/{grant_uuid}/uses", response_model=UsePage)
 def list_org_grant_uses(
     grant_uuid: str,
     limit: int = Query(25, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> UsePage:
-    return list_uses(db, _org_grant(db, grant_uuid, ctx), limit=limit, offset=offset)
+    return list_uses(db, _org_grant(db, grant_uuid, ctx), limit=limit, cursor=cursor)
 
 
 @org_router.post("/{grant_uuid}/approve", response_model=SupportGrantOut)
@@ -279,23 +279,23 @@ def _my_grant(db: Session, grant_uuid: str, user: User) -> SupportAccessGrant:
 def list_my_workspace_grants(
     status_filter: GrantStatusQuery | None = Query(None, alias="status"),
     limit: int = Query(25, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> GrantPage:
     where = [SupportAccessGrant.subject_user_id == current_user.id]
-    return list_grants(db, where=where, status_filter=status_filter, limit=limit, offset=offset)
+    return list_grants(db, where=where, status_filter=status_filter, limit=limit, cursor=cursor)
 
 
 @me_router.get("/{grant_uuid}/uses", response_model=UsePage)
 def list_my_workspace_grant_uses(
     grant_uuid: str,
     limit: int = Query(25, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> UsePage:
-    return list_uses(db, _my_grant(db, grant_uuid, current_user), limit=limit, offset=offset)
+    return list_uses(db, _my_grant(db, grant_uuid, current_user), limit=limit, cursor=cursor)
 
 
 @me_router.post("/{grant_uuid}/approve", response_model=SupportGrantOut)

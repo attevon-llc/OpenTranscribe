@@ -13,6 +13,8 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.constants import SUPPORT_ACCESS_PENDING_EXPIRY_HOURS
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.organization import Organization
 from app.models.support_access import SupportAccessGrant
 from app.models.support_access import SupportAccessUse
@@ -138,39 +140,49 @@ def _status_clause(state: str, now: datetime) -> ColumnElement[bool]:
     return and_(undecided, g.requested_at > cutoff)  # pending
 
 
+#: Newest request first; ``id`` breaks a tie between two requests made in one instant.
+GRANT_KEYSET = Keyset([SupportAccessGrant.requested_at, SupportAccessGrant.id], ["desc", "desc"])
+#: Newest use first, by the same rule.
+USE_KEYSET = Keyset([SupportAccessUse.occurred_at, SupportAccessUse.id], ["desc", "desc"])
+
+
 def list_grants(
     db: Session,
     *,
     where: list,
     status_filter: str | None,
     limit: int,
-    offset: int,
+    cursor: str | None,
 ) -> GrantPage:
-    """Newest-first page of grants matching ``where``, optionally filtered by status."""
+    """A keyset page of grants matching ``where``, newest request first, optionally by status.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a grant-list cursor (the API answers 422).
+    """
     now = datetime.now(UTC)
     query = db.query(SupportAccessGrant).filter(*where)
     if status_filter:
         query = query.filter(_status_clause(status_filter, now))
-    total = query.count()
-    rows = (
-        query.order_by(SupportAccessGrant.requested_at.desc(), SupportAccessGrant.id.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
-    return GrantPage(items=to_outs(db, rows), total=total, server_time=now)
+    values = GRANT_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(GRANT_KEYSET.predicate(values))
+    rows = query.order_by(*GRANT_KEYSET.order_by()).limit(limit + 1).all()
+    page, next_cursor = split_page(rows, limit, GRANT_KEYSET)
+    return GrantPage(items=to_outs(db, page), limit=limit, next_cursor=next_cursor, server_time=now)
 
 
-def list_uses(db: Session, grant: SupportAccessGrant, *, limit: int, offset: int) -> UsePage:
-    """Newest-first page of the grant's use rows."""
+def list_uses(db: Session, grant: SupportAccessGrant, *, limit: int, cursor: str | None) -> UsePage:
+    """A keyset page of the grant's use rows, newest first.
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a use-log cursor (the API answers 422).
+    """
     query = db.query(SupportAccessUse).filter(SupportAccessUse.grant_id == grant.id)
-    total = query.count()
-    rows = (
-        query.order_by(SupportAccessUse.occurred_at.desc(), SupportAccessUse.id.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
+    values = USE_KEYSET.parse(cursor)
+    if values is not None:
+        query = query.filter(USE_KEYSET.predicate(values))
+    rows = query.order_by(*USE_KEYSET.order_by()).limit(limit + 1).all()
+    page, next_cursor = split_page(rows, limit, USE_KEYSET)
     items = [
         SupportGrantUseOut.model_validate(
             {
@@ -182,9 +194,9 @@ def list_uses(db: Session, grant: SupportAccessGrant, *, limit: int, offset: int
                 "need": u.need,
             }
         )
-        for u in rows
+        for u in page
     ]
-    return UsePage(items=items, total=total, server_time=datetime.now(UTC))
+    return UsePage(items=items, limit=limit, next_cursor=next_cursor, server_time=datetime.now(UTC))
 
 
 def find_grant(db: Session, grant_uuid: str) -> SupportAccessGrant | None:

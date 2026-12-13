@@ -56,8 +56,11 @@ class SupportGrantOut(BaseModel):
 
 
 class GrantPage(BaseModel):
+    """One keyset page of grants, newest request first; ``next_cursor`` continues it."""
+
     items: list[SupportGrantOut]
-    total: int
+    limit: int
+    next_cursor: str | None = None
     server_time: datetime
 
 
@@ -71,8 +74,11 @@ class SupportGrantUseOut(BaseModel):
 
 
 class UsePage(BaseModel):
+    """One keyset page of a grant's use log, newest first; ``next_cursor`` continues it."""
+
     items: list[SupportGrantUseOut]
-    total: int
+    limit: int
+    next_cursor: str | None = None
     server_time: datetime
 
 

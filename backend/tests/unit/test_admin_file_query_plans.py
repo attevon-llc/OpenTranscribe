@@ -315,15 +315,15 @@ def test_takedown_notices_resolve_their_files_by_key(seed_session, seed_handle):
 def test_support_grants_serialise_with_two_key_reads(seed_session, seed_handle):
     db, h = seed_session, seed_handle
 
-    grants = saq.list_grants(db, where=[], status_filter="pending", limit=PAGE, offset=0)
-    assert grants.total == len(grants.items)
+    grants = saq.list_grants(db, where=[], status_filter="pending", limit=PAGE, cursor=None)
+    assert grants.next_cursor is None
     assert saq.find_grant(db, str(uuid_pkg.uuid4())) is None
     assert saq.find_grant(db, "not-a-uuid") is None
     assert saq.to_outs(db, []) == []
     orgs = saq.search_active_organizations(db, "plan-library", PAGE)
     assert {o.id for o in orgs} == {h["org_a"], h["org_b"]}
     for call in (
-        lambda: saq.list_grants(db, where=[], status_filter="active", limit=PAGE, offset=0),
+        lambda: saq.list_grants(db, where=[], status_filter="active", limit=PAGE, cursor=None),
         lambda: saq.find_grant(db, str(uuid_pkg.uuid4())),
         lambda: saq.search_active_organizations(db, "plan", PAGE),
     ):
@@ -338,9 +338,9 @@ def test_a_grants_use_log_is_read_by_its_grant(seed_session, seed_handle):
     grant = SupportAccessGrant(
         id=-1, uuid=uuid_pkg.uuid4(), target_kind="organization", organization_id=h["org_a"]
     )
-    page = saq.list_uses(db, grant, limit=PAGE, offset=0)
-    assert page.total == 0 and page.items == []
-    for each in _plans(db, lambda: saq.list_uses(db, grant, limit=PAGE, offset=0)):
+    page = saq.list_uses(db, grant, limit=PAGE, cursor=None)
+    assert page.next_cursor is None and page.items == []
+    for each in _plans(db, lambda: saq.list_uses(db, grant, limit=PAGE, cursor=None)):
         assert scanned(each) < POINT, render(each)
 
 

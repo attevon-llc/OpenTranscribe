@@ -49,6 +49,12 @@ CURSOR_ROUTES: list[tuple[str, str, str | None]] = [
     ("/api/org-admin/holds", "cursor", "next_cursor"),
     ("/api/admin/holds/files/search", "cursor", "next_cursor"),
     ("/api/org-admin/holds/files/search", "cursor", "next_cursor"),
+    ("/api/support-access/grants", "cursor", "next_cursor"),
+    ("/api/support-access/grants/{grant_uuid}/uses", "cursor", "next_cursor"),
+    ("/api/org-admin/support-access", "cursor", "next_cursor"),
+    ("/api/org-admin/support-access/{grant_uuid}/uses", "cursor", "next_cursor"),
+    ("/api/users/me/support-access", "cursor", "next_cursor"),
+    ("/api/users/me/support-access/{grant_uuid}/uses", "cursor", "next_cursor"),
 ]
 
 

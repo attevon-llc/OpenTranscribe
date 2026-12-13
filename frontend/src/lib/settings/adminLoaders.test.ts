@@ -37,13 +37,12 @@ describe('countSupportRequests', () => {
   });
 
   it('adds the organization queue only for an org admin', async () => {
-    h.requests.mockResolvedValue({ total: 2 });
+    h.requests.mockResolvedValue({ items: [{}, {}], next_cursor: null });
     expect(await countSupportRequests(true, false)).toBe(2);
     expect(h.requests).toHaveBeenCalledTimes(1);
     expect(h.requests).toHaveBeenCalledWith('workspace', {
       status: 'pending',
-      limit: 1,
-      offset: 0,
+      limit: 100,
     });
     h.requests.mockClear();
     expect(await countSupportRequests(true, true)).toBe(4);

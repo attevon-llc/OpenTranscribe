@@ -52,7 +52,7 @@ function grant(uuid: string, status: GrantStatus, over: Partial<SupportGrant> = 
   };
 }
 
-const page = (items: SupportGrant[]) => ({ items, total: items.length, server_time: 'x' });
+const page = (items: SupportGrant[]) => ({ items, limit: 25, next_cursor: null, server_time: 'x' });
 
 function wireList(pending: SupportGrant[], history: SupportGrant[] = []) {
   h.listRequests.mockImplementation(
@@ -66,7 +66,7 @@ beforeEach(() => {
   h.approve.mockResolvedValue(grant('g1', 'active'));
   h.deny.mockResolvedValue(grant('g1', 'denied'));
   h.revokeGrant.mockResolvedValue(grant('g1', 'revoked'));
-  h.listUses.mockResolvedValue({ items: [], total: 0, server_time: 'x' });
+  h.listUses.mockResolvedValue({ items: [], limit: 25, next_cursor: null, server_time: 'x' });
   wireList([grant('g1', 'pending')]);
 });
 
@@ -195,7 +195,7 @@ describe('SupportAccessApprovalsPanel', () => {
       await screen.findByRole('button', { name: 'supportAccess.action.viewLog Sam Support' })
     );
     await waitFor(() =>
-      expect(h.listUses).toHaveBeenCalledWith('workspace', 'a1', { limit: 25, offset: 0 })
+      expect(h.listUses).toHaveBeenCalledWith('workspace', 'a1', { limit: 25, cursor: null })
     );
   });
 });

@@ -70,7 +70,8 @@ function grantWithServerTime(g: Record<string, unknown>, serverOffsetMs: number)
   h.getGrant.mockResolvedValue(g);
   h.listMyGrants.mockResolvedValue({
     items: [],
-    total: 0,
+    limit: 1,
+    next_cursor: null,
     server_time: new Date(Date.now() + serverOffsetMs).toISOString(),
   });
 }
@@ -314,7 +315,8 @@ describe('supportSession.restoring (reload hold)', () => {
     h.getGrant.mockReturnValue(new Promise((resolve) => (release = resolve)));
     h.listMyGrants.mockResolvedValue({
       items: [],
-      total: 0,
+      limit: 1,
+      next_cursor: null,
       server_time: new Date().toISOString(),
     });
 

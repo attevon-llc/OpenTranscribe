@@ -67,11 +67,13 @@ def test_quarantined_speakers_title_absent_from_inbox(
     assert "inbox_quarantine_probe" not in response.text
 
 
-def test_total_and_pages_exclude_the_quarantined_speaker_too(
+def test_total_and_paging_exclude_the_quarantined_speaker_too(
     client, user_token_headers, normal_user, db_session
 ):
-    """The important half: total AND pages must exclude it too, not just the
-    page's item list — the exclusion must run BEFORE `.count()`."""
+    """The important half: the total AND the cursor must exclude it too, not just the
+    page's item list — the exclusion must run BEFORE the count and the page cut. With
+    ``per_page=1`` a counted-but-hidden speaker would leave a ``next_cursor`` to an empty
+    page."""
     _make_unverified_speaker(db_session, normal_user, is_quarantined=True)
 
     response = client.get(
@@ -81,7 +83,7 @@ def test_total_and_pages_exclude_the_quarantined_speaker_too(
     assert response.status_code == status.HTTP_200_OK, response.text
     payload = response.json()
     assert payload["total"] == 0
-    assert payload["pages"] == 1
+    assert payload["next_cursor"] is None
     assert payload["items"] == []
 
 

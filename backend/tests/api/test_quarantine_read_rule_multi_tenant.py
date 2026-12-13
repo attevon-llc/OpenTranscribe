@@ -12,6 +12,7 @@ import uuid
 
 import pytest
 from fastapi import status
+from fixtures.cursor_pages import api_rows
 from fixtures.media_rows import add_collection
 
 from app.core.config import settings
@@ -70,22 +71,27 @@ def quarantined_world(db_session, admin_user):
     return media_file, speaker, segment, collection
 
 
-def test_collection_detail_hides_the_member_from_an_unreached_admin(
+def _collection_members(client, headers, collection) -> list[str]:
+    """The files the collection's media page lists (the detail carries no files any more)."""
+    detail = client.get(f"/api/collections/{collection.uuid}", headers=headers)
+    assert detail.status_code == status.HTTP_200_OK, detail.text
+    rows = api_rows(client, f"/api/collections/{collection.uuid}/media", headers=headers)
+    return [f["uuid"] for f in rows]
+
+
+def test_collection_media_hides_the_member_from_an_unreached_admin(
     client, admin_token_headers, quarantined_world, multi_mode
 ):
     _file, _speaker, _segment, collection = quarantined_world
-    response = client.get(f"/api/collections/{collection.uuid}", headers=admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK, response.text
-    assert response.json()["media_files"] == []
+    assert _collection_members(client, admin_token_headers, collection) == []
 
 
-def test_collection_detail_lists_the_member_for_a_single_mode_admin(
+def test_collection_media_lists_the_member_for_a_single_mode_admin(
     client, admin_token_headers, quarantined_world, single_mode
 ):
     media_file, _speaker, _segment, collection = quarantined_world
-    response = client.get(f"/api/collections/{collection.uuid}", headers=admin_token_headers)
-    assert response.status_code == status.HTTP_200_OK, response.text
-    assert [f["uuid"] for f in response.json()["media_files"]] == [str(media_file.uuid)]
+    members = _collection_members(client, admin_token_headers, collection)
+    assert members == [str(media_file.uuid)]
 
 
 def test_cluster_media_preview_is_refused_for_an_unreached_admin(

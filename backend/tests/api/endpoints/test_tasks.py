@@ -49,9 +49,9 @@ def test_list_tasks(client, user_token_headers):
     response = client.get("/api/tasks", headers=user_token_headers)
     assert response.status_code == 200
     data = response.json()
-    assert "items" in data
+    assert set(data) == {"items", "limit", "next_cursor", "has_more"}
     assert isinstance(data["items"], list)
-    assert "total" in data
+    assert data["has_more"] is (data["next_cursor"] is not None)
 
 
 def test_list_tasks_unauthorized(client):

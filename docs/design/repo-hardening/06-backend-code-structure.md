@@ -28,7 +28,10 @@ consistent design: each module has one concern, there is no dead code, and the l
    no `api` import in services). Enforce it with `import-linter` contracts in pre-commit.
 3. **Split by concern, not by line count.** Each large module gets a split plan. `constants.py` splits by domain.
 4. **Delete dead code** in the same lane that proves it is dead (with the guards for decorators, string dispatch and `__all__`).
-5. **Strict typing:** move toward mypy `strict` per package, with a ratchet of packages that pass.
+5. **Search filter arguments as one parameter object.** The transcript and summary search legs repeat the same
+   long filter-argument list (`summary_plane_search.py` duplicates baseline raised 1 to 2 on 2026-12-13 when a
+   three-way clone was split). One typed filter object removes the clones and lets that baseline fall.
+6. **Strict typing:** move toward mypy `strict` per package, with a ratchet of packages that pass.
 
 ## Lanes
 - BE-1: audit (read-only).

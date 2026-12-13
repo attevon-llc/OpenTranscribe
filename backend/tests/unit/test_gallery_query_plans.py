@@ -412,14 +412,17 @@ def test_a_personal_callers_accessible_view_is_index_driven(seed_session, seed_h
 
 
 def test_an_org_wide_view_walks_upload_order_inside_the_tenant(seed_session, seed_handle):
-    """The ``sees_all`` branch (an organization grant): every file of the tenant, newest first."""
+    """The ``sees_all`` branch (an organization grant): every file of the tenant, newest first.
+
+    The grant holder is a light member: the tenant's newest uploads are all the heavy owner's,
+    so the page shows files the caller does not own."""
     db, h = seed_session, seed_handle
-    admin = h["big_a"]
+    admin = h["small_member_a"]
 
     rows, cursor, _total = _gallery(db, admin, h["org_a"], sees_all=True)
     assert len(rows) == PAGE and cursor is not None
     assert {r.organization_id for r in rows} == {h["org_a"]}
-    assert len({r.user_id for r in rows}) > 1  # control: not only the caller's own files
+    assert any(r.user_id != admin for r in rows)  # control: not only the caller's own files
     for page_cursor in (None, cursor):
         plan = _page_plan(
             db, lambda c=page_cursor: _gallery(db, admin, h["org_a"], sees_all=True, cursor=c)

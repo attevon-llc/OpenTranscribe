@@ -83,6 +83,23 @@ def _point(db, call, led_by: set[str]) -> None:
     assert scanned(plan) < POINT, render(plan)
 
 
+def _indexes_holding(db, table: str, column: str) -> set[str]:
+    """The valid indexes of ``table`` with ``column`` among their key columns: an index-only
+    count by status reads ``status`` from any of them, not only the one it leads."""
+    rows = db.execute(
+        text(
+            "SELECT i.relname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid "
+            "JOIN pg_class t ON t.oid = x.indrelid JOIN pg_attribute a ON a.attrelid = t.oid "
+            "AND a.attnum = ANY(x.indkey::int2[]) WHERE t.relname = :t AND a.attname = :c "
+            "AND x.indisvalid"
+        ),
+        {"t": table, "c": column},
+    )
+    names = {str(r[0]) for r in rows}
+    assert names, f"no index of {table} holds {column}"
+    return names
+
+
 def _one(db, sql: str, **params) -> Any:
     return db.execute(text(sql), params).scalar_one()
 
@@ -171,8 +188,15 @@ def test_the_recent_list_is_a_bounded_walk_of_the_upload_index(seed_session, see
 
     assert len(recent()) == ufq.RECENT_LIMIT
     plan = _plan(db, recent)
-    _reads_one_of(plan, indexes_led_by(db, "media_file", "user_id"))
-    assert_scope_in_index_cond(plan, "media_file", "user_id")
+    # Only the heavy owners upload inside the window, and this one holds 40% of the library:
+    # the planner walks either its owner index or the upload-time index from the window's
+    # start. Both are an ordered index walk that an index condition bounds.
+    walked = indexes_led_by(db, "media_file", "user_id") | indexes_led_by(
+        db, "media_file", "upload_time"
+    )
+    _reads_one_of(plan, walked)
+    scans = [n for n in nodes(plan) if n.get("Relation Name") == "media_file"]
+    assert scans and all(n.get("Index Cond") for n in scans), render(plan)
     assert scanned(plan) < 10 * ufq.RECENT_LIMIT, render(plan)
 
 
@@ -296,7 +320,7 @@ def test_the_health_counts_are_answered_from_the_status_index(seed_session, call
     assert_no_seq_scan(plan, table)
     only = [n for n in nodes(plan) if n["Node Type"] == "Index Only Scan"]
     assert only, render(plan)
-    assert {n["Index Name"] for n in only} & indexes_led_by(db, table, "status"), render(plan)
+    assert {n["Index Name"] for n in only} & _indexes_holding(db, table, "status"), render(plan)
 
 
 # --- GET /tasks ------------------------------------------------------------------------------

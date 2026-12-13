@@ -148,7 +148,11 @@ def test_case_insensitive_email_lookups_use_the_lower_email_index(seed_session, 
 
 def test_the_first_super_admin_is_found_without_reading_the_directory(seed_session, seed_handle):
     db, h = seed_session, seed_handle
-    db.execute(text("UPDATE \"user\" SET role = 'super_admin' WHERE id = :u"), {"u": h["big_b"]})
+    # ``ck_user_superuser_matches_role``: the flag moves with the role, as promotion moves it.
+    db.execute(
+        text("UPDATE \"user\" SET role = 'super_admin', is_superuser = true WHERE id = :u"),
+        {"u": h["big_b"]},
+    )
 
     found = uq.get_first_super_admin(db)
     assert found is not None and found.role == "super_admin"
@@ -303,7 +307,10 @@ def test_scim_groups_and_their_members_are_index_reads(seed_session, seed_handle
     assert total >= 1 and h["group_a"] in {g.id for g in rows}
     plan = _plan(db, lambda: sq.get_group_members(db, h["group_a"]))
     assert_scope_in_index_cond(plan, "user_group_member", "group_id")
-    assert rows_read(plan, "user") <= len(members), render(plan)
+    # The members' accounts by key: a merge join walks the primary key only up to the
+    # highest member id, a nested loop probes each; either stays far under the directory.
+    _reads_one_of(plan, indexes_led_by(db, "user", "id"))
+    assert rows_read(plan, "user") < pw.DIRECTORY_USERS // 10, render(plan)
     _plan(db, lambda: sq.get_groups_of_user(db, members[0].id))
     _point(db, lambda: sq.get_group_by_uuid(db, str(group[0])))
     _plan(db, lambda: sq.list_groups_page(db, None, 0, PAGE))

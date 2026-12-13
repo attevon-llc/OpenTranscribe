@@ -26,8 +26,8 @@ There is no SQL bootstrap file: the legacy `database/init_db.sql` was removed in
   `PgCatalog` = `sqlalchemy.inspect` for columns, one bound `pg_catalog` query per name;
   only a data-only revision's `DETECT_SQL` uses `has_row`); the test fake implements it too.
 - `base.py` — `engine`, `SessionLocal`, `Base`, `get_db()`, `build_libpq_options()`.
-  `session_utils.py` — `session_scope()` (the contextmanager tasks use),
-  `get_refreshed_object`.
+  `session_utils.py` — `session_scope()` (tasks), `session_or_own(db)` (a route passes its session, a worker
+  none), `get_refreshed_object`. One session per request: `tests/unit/test_request_paths_use_one_session.py`.
 - `keyset.py` — the one keyset (seek) paging helper, never `OFFSET` (`list_indexes.py`: the `(scope, sort, id)` indexes of the user-facing keyset lists, the admin name order and the partial takedown review indexes; `lookup_indexes.py`: `lower(email)` and the super-admin partial index on `user`; all built by `_retry_concurrent_indexes`, no revision, each proved by a natural plan test; `trigram_indexes.py`: the four `gin_trgm_ops` GIN indexes behind the `ILIKE '%x%'` pickers and user searches, `IndexSpec.requires_extension` skips them with a warning until v500's `pg_trgm` exists); `README.md` — layering prose, the keyset section and the **SQL layer** rules (what may hold SQL outside `app/db`, how to leave `baselines/sql_layer.txt`).
 
 ## Adding a schema change

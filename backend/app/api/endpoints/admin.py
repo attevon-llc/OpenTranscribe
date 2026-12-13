@@ -30,7 +30,7 @@ from app.services import removed_member_service
 from app.services.account_security_service import DeletedUser
 from app.services.account_security_service import assert_not_last_super_admin
 from app.services.account_security_service import audit_user_deleted
-from app.services.user_lookup import list_users_by_name
+from app.services.user_queries import list_users_by_name
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.

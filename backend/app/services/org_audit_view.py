@@ -2,7 +2,7 @@
 
 An audit event stores ids only: no name, title or text (``services/content_audit``). The
 organization admin's screen needs something a person can read, so the labels are resolved
-HERE, at read time, from Postgres and only for what the organization may know:
+HERE, at read time, from Postgres (the statements are ``org_audit_queries``) and only for what the organization may know:
 
 * an actor or target is named only while they are still a MEMBER of the organization; a person
   who left, or who was never a member (a platform operator, a failed login), stays an id;
@@ -17,54 +17,15 @@ the row it describes.
 from __future__ import annotations
 
 from typing import Any
-from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.models.media import MediaFile
-from app.models.organization import OrganizationMembership
-from app.models.user import User
 from app.services.collection_visibility import visible_collections_by_uuid
+from app.services.org_audit_queries import member_labels
+from app.services.org_audit_queries import org_file_labels
 
 RESOURCE_MEDIA_FILE = "media_file"
 RESOURCE_COLLECTION = "collection"
-
-
-def member_id_for_uuid(db: Session, org_id: int, user_uuid: UUID | str) -> int | None:
-    """The user id behind ``user_uuid`` if that user is a member of ``org_id``, else ``None``.
-
-    An unknown uuid and a non-member's uuid answer the same, so the caller's refusal is not an
-    oracle for who exists on the platform.
-    """
-    row = (
-        db.query(User.id)
-        .join(OrganizationMembership, OrganizationMembership.user_id == User.id)
-        .filter(OrganizationMembership.organization_id == org_id, User.uuid == str(user_uuid))
-        .first()
-    )
-    return int(row[0]) if row else None
-
-
-def org_member_user_ids(db: Session, org_id: int) -> list[int]:
-    """The user ids of every member of ``org_id`` (the audit-scope set)."""
-    rows = (
-        db.query(OrganizationMembership.user_id)
-        .filter(OrganizationMembership.organization_id == org_id)
-        .all()
-    )
-    return [int(r[0]) for r in rows]
-
-
-def member_labels(db: Session, org_id: int, user_ids: set[int]) -> dict[int, str]:
-    if not user_ids:
-        return {}
-    rows = (
-        db.query(User.id, User.full_name, User.email)
-        .join(OrganizationMembership, OrganizationMembership.user_id == User.id)
-        .filter(OrganizationMembership.organization_id == org_id, User.id.in_(user_ids))
-        .all()
-    )
-    return {int(r[0]): str(r[1] or r[2]) for r in rows}
 
 
 def _resource_labels(
@@ -72,11 +33,8 @@ def _resource_labels(
 ) -> dict[tuple[str, str], str]:
     labels: dict[tuple[str, str], str] = {}
     if wanted.get(RESOURCE_MEDIA_FILE):
-        for row in db.query(MediaFile.uuid, MediaFile.title, MediaFile.filename).filter(
-            MediaFile.organization_id == org_id,
-            MediaFile.uuid.in_(wanted[RESOURCE_MEDIA_FILE]),
-        ):
-            labels[(RESOURCE_MEDIA_FILE, str(row[0]))] = str(row[1] or row[2] or "")
+        for file_uuid, label in org_file_labels(db, org_id, wanted[RESOURCE_MEDIA_FILE]):
+            labels[(RESOURCE_MEDIA_FILE, file_uuid)] = label
     if wanted.get(RESOURCE_COLLECTION):
         # Through the one visibility statement: a collection the viewer may not see (a restricted
         # one they are not named on) is as absent here as it is everywhere else.

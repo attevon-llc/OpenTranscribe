@@ -63,11 +63,12 @@ def test_task_rows_carry_active_task_id_and_respect_file_filter(db_session):
     _task(db_session, me, two)
     db_session.commit()
 
-    rows = tq.task_rows_with_active_id(db_session, me, UNSCOPED, NONE)
-    assert {r.media_file_id for r in rows} == {one.id, two.id}
     only_one = tq.task_rows_with_active_id(db_session, me, UNSCOPED, NONE, file_id=one.id)
     assert [r.id for r in only_one] == [first.id]
     assert only_one[0].active_task_id == first.id
+    only_two = tq.task_rows_with_active_id(db_session, me, UNSCOPED, NONE, file_id=two.id)
+    assert [r.media_file_id for r in only_two] == [two.id]
+    assert only_two[0].active_task_id is None
 
 
 def test_find_task_row_is_owner_scoped_unless_bypass_sees_all(db_session):

@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import ColumnElement
 from sqlalchemy import func
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
 
 from app.models.media import MediaFile
 from app.models.organization import OrganizationMembership
 from app.models.user import User
+from app.services.admin_file_queries import takedown_review_pred
 
 
 def find_org_file(db: Session, file_uuid: UUID, org_id: int) -> MediaFile | None:
@@ -32,9 +31,7 @@ def list_taken_down_files(
     Each row is ``(file, owner, actor, owner_membership_id, actor_membership_id)``; the two
     membership ids are ``None`` once that person is no longer a member of the organization.
     """
-    condition: ColumnElement[bool] = MediaFile.is_quarantined.is_(True)
-    if include_legal_holds:
-        condition = or_(condition, MediaFile.legal_hold.is_(True))
+    condition = takedown_review_pred(include_legal_holds=include_legal_holds)
     scoped = (MediaFile.organization_id == org_id, condition)
 
     total = db.query(func.count(MediaFile.id)).filter(*scoped).scalar() or 0

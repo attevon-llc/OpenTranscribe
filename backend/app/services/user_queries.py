@@ -97,8 +97,18 @@ def list_users_by_id(db: Session, offset: int, limit: int) -> list[User]:
 
 
 def list_users_by_name(db: Session, offset: int, limit: int) -> list[User]:
-    """A page of accounts ordered by case-insensitive full name."""
-    return db.query(User).order_by(func.lower(User.full_name)).offset(offset).limit(limit).all()
+    """A page of accounts ordered by case-insensitive full name, then id.
+
+    The id makes the order total: two accounts with one name could otherwise swap between two
+    page requests and one of them be shown twice and the other never.
+    """
+    return (
+        db.query(User)
+        .order_by(func.lower(User.full_name), User.id)
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
 
 
 def list_users_by_approval_status(
@@ -163,8 +173,12 @@ def search_users_paginated(
     offset: int,
     limit: int,
 ) -> tuple[list[Any], int]:
-    """``(rows, total)`` for the admin user search; every filter is optional."""
-    q = db.query(User)
+    """``(rows, total)`` for the admin user search, by id; every filter is optional.
+
+    Ordered by id: with no ORDER BY an OFFSET page is whatever order the scan produced, so
+    consecutive pages could overlap or skip accounts.
+    """
+    q = db.query(User).order_by(User.id)
     if text_query:
         q = q.filter(
             or_(User.email.ilike(f"%{text_query}%"), User.full_name.ilike(f"%{text_query}%"))

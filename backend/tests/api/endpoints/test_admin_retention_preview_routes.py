@@ -174,7 +174,7 @@ def test_preview_excludes_error_files_unless_asked_for(
 def test_preview_deletes_nothing(client, admin_token_headers, admin_user, db_session):
     """ "Dry run" is the whole contract of this route.
 
-    Catches ``_get_retention_eligible_files`` being followed by the real delete
+    Catches the eligibility read (``_retention_eligible``) being followed by the real delete
     helper (they live in the same module and take the same arguments) — an operator
     checking the impact of a window would destroy the files they were still
     deciding about.

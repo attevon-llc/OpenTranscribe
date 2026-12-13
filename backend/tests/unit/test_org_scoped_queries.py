@@ -7,7 +7,7 @@ import uuid
 from app.models.content_hold import ContentHold
 from app.services.content_hold_queries import find_org_hold
 from app.services.content_hold_queries import org_files_by_uuid
-from app.services.org_audit_view import org_member_user_ids
+from app.services.org_audit_queries import org_member_user_ids
 from app.services.org_takedown_queries import find_org_file
 from app.services.org_takedown_queries import list_taken_down_files
 from app.services.privacy import policy_admin

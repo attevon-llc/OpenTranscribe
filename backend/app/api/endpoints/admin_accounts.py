@@ -48,9 +48,9 @@ from app.services.account_security_service import audit_password_change
 from app.services.account_security_service import audit_role_change
 from app.services.account_security_service import enforce_password_policy
 from app.services.account_security_service import revoke_all_sessions
-from app.services.user_lookup import get_user_by_lower_email
-from app.services.user_lookup import get_user_by_uuid
-from app.services.user_lookup import get_users_by_lower_emails
+from app.services.user_queries import get_user_by_lower_email
+from app.services.user_queries import get_user_by_uuid
+from app.services.user_queries import get_users_by_lower_emails
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.

@@ -75,10 +75,7 @@ backend/app/scripts/verify_redaction.py (orm_query)	3	pre-existing SQL outside t
 backend/app/services/account_lifecycle_service.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/account_purge.py (orm_query)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/account_security_service.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/admin_file_queries.py (offset)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/admin_file_search.py (core_builder)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/admin_file_search.py (execute)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/admin_file_search.py (offset)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
+backend/app/services/admin_file_queries.py (offset)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/ai_insights_companion.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/analytics_service.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/asr/factory.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -143,8 +140,6 @@ backend/app/services/file_cleanup_service.py (core_builder)	3	pre-existing SQL o
 backend/app/services/file_cleanup_service.py (execute)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_cleanup_service.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_cleanup_service.py (text)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/file_list_filters.py (core_builder)	5	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/file_list_filters.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_provenance.py (execute)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_provenance.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/file_provenance.py (text)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -179,7 +174,6 @@ backend/app/services/opensearch_service/client.py (orm_query)	1	pre-existing SQL
 backend/app/services/opensearch_service/repair.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/opensearch_service/speaker_maintenance.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/opensearch_service/speaker_metadata.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/org_audit_view.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/org_content_transfer.py (core_builder)	7	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/org_content_transfer.py (execute)	8	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/org_content_transfer.py (orm_query)	6	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
@@ -342,8 +336,7 @@ backend/app/services/trash_service.py (execute)	3	pre-existing SQL outside the r
 backend/app/services/trash_service.py (orm_query)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/usage_service.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/user_deletion_service.py (orm_query)	29	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/user_lookup.py (offset)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/user_lookup.py (orm_query)	17	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
+backend/app/services/user_queries.py (offset)	3	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/uuid_helpers.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/video_processing_service.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/video_subtitle_burn.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

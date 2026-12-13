@@ -21,6 +21,22 @@ GALLERY_USER_UPLOAD = IndexSpec(
     "ix_media_file_user_upload_time_id", "media_file", ("user_id", "upload_time", "id")
 )
 
+#: ``GET /files`` "mine" in each other sort of the gallery's menu (``file_route_queries.
+#: _GALLERY_SORTS``). Without them a heavy owner's every keyset page read all of their files and
+#: sorted them (``tests/unit/test_gallery_query_plans.py``).
+GALLERY_USER_COMPLETED = IndexSpec(
+    "ix_media_file_user_completed_at_id", "media_file", ("user_id", "completed_at", "id")
+)
+GALLERY_USER_FILENAME = IndexSpec(
+    "ix_media_file_user_filename_id", "media_file", ("user_id", "filename", "id")
+)
+GALLERY_USER_DURATION = IndexSpec(
+    "ix_media_file_user_duration_id", "media_file", ("user_id", "duration", "id")
+)
+GALLERY_USER_FILE_SIZE = IndexSpec(
+    "ix_media_file_user_file_size_id", "media_file", ("user_id", "file_size", "id")
+)
+
 #: ``GET /files/trash`` for a member (their own trash) ...
 TRASH_USER = IndexSpec(
     "ix_media_file_trash_user",
@@ -37,7 +53,15 @@ TRASH_ORG = IndexSpec(
     where="deleted_at IS NOT NULL",
 )
 
-MEDIA_FILE_LIST_INDEXES = (GALLERY_USER_UPLOAD, TRASH_USER, TRASH_ORG)
+MEDIA_FILE_LIST_INDEXES = (
+    GALLERY_USER_UPLOAD,
+    GALLERY_USER_COMPLETED,
+    GALLERY_USER_FILENAME,
+    GALLERY_USER_DURATION,
+    GALLERY_USER_FILE_SIZE,
+    TRASH_USER,
+    TRASH_ORG,
+)
 
 #: ``GET /chat/conversations``: most recently active first. The expression must be the one the
 #: query sorts on, ``coalesce(last_message_at, created_at)``, or the planner cannot match it.
@@ -74,3 +98,29 @@ SPEAKER_USER_NUMBER = IndexSpec(
         "id",
     ),
 )
+
+#: ``GET /admin/users?sort=name``: ``lower(full_name), id``, the order ``user_queries.
+#: list_users_by_name`` pages in. The expression must be the query's, ``lower(full_name)``.
+USER_NAME_ORDER = IndexSpec("ix_user_lower_full_name_id", "user", ("(lower(full_name))", "id"))
+
+#: The takedown review lists (``admin_file_queries.takedown_review_pred``): newest takedown
+#: first, legal-hold-only rows (no takedown time) last, then id. Partial on the predicate the
+#: lists filter on, so they hold only the rare taken-down and held files; ``is_quarantined``
+#: alone implies it, so the takedowns-only list uses them too (PostgreSQL 17, "Partial
+#: Indexes"). ``DESC NULLS LAST`` is spelled out: the order is not a backward scan of the
+#: ascending default (https://www.postgresql.org/docs/17/indexes-ordering.html).
+TAKEDOWN_REVIEW = IndexSpec(
+    "ix_media_file_takedown_review",
+    "media_file",
+    ("quarantined_at DESC NULLS LAST", "id DESC"),
+    where="is_quarantined OR legal_hold",
+)
+#: ... and an organization administrator's, inside the organization.
+ORG_TAKEDOWN_REVIEW = IndexSpec(
+    "ix_media_file_org_takedown_review",
+    "media_file",
+    ("organization_id", "quarantined_at DESC NULLS LAST", "id DESC"),
+    where="is_quarantined OR legal_hold",
+)
+
+TAKEDOWN_REVIEW_INDEXES = (TAKEDOWN_REVIEW, ORG_TAKEDOWN_REVIEW)

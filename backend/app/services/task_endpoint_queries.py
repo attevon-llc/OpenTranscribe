@@ -44,13 +44,14 @@ def task_rows_with_active_id(
     current_user: User,
     organization_id: OrgScope,
     bypass: PlatformBypass,
-    file_id: int | None = None,
+    file_id: int,
 ) -> list[Any]:
-    """The visible task rows, each carrying its file's ``active_task_id``, oldest first per file.
+    """One visible file's task rows, each carrying the file's ``active_task_id``, oldest first.
 
-    Joins through ``MediaFile`` rather than passing an ``IN`` list of file ids so the cost
-    does not scale with the caller's library size. The quarantine exclusion is applied here
-    independently of ``visible_files_query``, because this query joins ``MediaFile`` itself.
+    ``file_id`` is required: without it this read every task row of every visible file (tens
+    of thousands for a heavy owner) and no caller needs that. The quarantine exclusion is
+    applied here independently of ``visible_files_query``, because this query joins
+    ``MediaFile`` itself.
     """
     query = (
         db.query(
@@ -66,12 +67,13 @@ def task_rows_with_active_id(
             MediaFile.active_task_id,
         )
         .join(MediaFile, TaskModel.media_file_id == MediaFile.id)
-        .filter(visible_in_tenant(current_user, organization_id, bypass))
-        .order_by(TaskModel.media_file_id, TaskModel.created_at)
+        .filter(
+            TaskModel.media_file_id == file_id,
+            visible_in_tenant(current_user, organization_id, bypass),
+        )
+        .order_by(TaskModel.created_at, TaskModel.id)
     )
     query = exclude_unavailable(query, include_quarantined=unavailable_list_exempt(bypass))
-    if file_id is not None:
-        query = query.filter(TaskModel.media_file_id == file_id)
     rows: list[Any] = query.all()
     return rows
 
@@ -131,9 +133,14 @@ def get_task(db: Session, task_id: str) -> TaskModel | None:
 
 
 def task_status_counts(db: Session) -> Any:
-    """One row: total tasks and the count in each of the four task states."""
+    """One row: total tasks and the count in each of the four task states.
+
+    ``count(*)``, not ``count(id)``: the statement then reads ``status`` alone, which the narrow
+    status index holds, so the planner answers it with an index-only scan instead of reading
+    every row of ``task`` (PostgreSQL 17, "Index-Only Scans and Covering Indexes").
+    """
     return db.query(
-        func.count(TaskModel.id).label("total"),
+        func.count().label("total"),
         func.count(case((TaskModel.status == TASK_STATUS_PENDING, 1))).label("pending"),
         func.count(case((TaskModel.status == TASK_STATUS_IN_PROGRESS, 1))).label("in_progress"),
         func.count(case((TaskModel.status == TASK_STATUS_COMPLETED, 1))).label("completed"),
@@ -142,9 +149,12 @@ def task_status_counts(db: Session) -> Any:
 
 
 def file_status_counts(db: Session) -> Any:
-    """One row: total files and the count in each of the four reported file states."""
+    """One row: total files and the count in each of the four reported file states.
+
+    ``count(*)`` for the reason given in :func:`task_status_counts`.
+    """
     return db.query(
-        func.count(MediaFile.id).label("total"),
+        func.count().label("total"),
         func.count(case((MediaFile.status == FileStatus.PENDING, 1))).label("pending"),
         func.count(case((MediaFile.status == FileStatus.PROCESSING, 1))).label("processing"),
         func.count(case((MediaFile.status == FileStatus.COMPLETED, 1))).label("completed"),

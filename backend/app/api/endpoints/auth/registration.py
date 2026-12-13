@@ -32,7 +32,7 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
-from app.services.user_lookup import get_user_by_email
+from app.services.user_queries import get_user_by_email
 
 router = APIRouter()
 

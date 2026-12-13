@@ -529,8 +529,27 @@ class MediaFile(OwnerSinceMixin, Base):
             "OR (deleted_at IS NOT NULL AND purge_after IS NOT NULL AND trash_origin IS NOT NULL)",
             name="ck_media_file_trash_state",
         ),
-        # Keyset list orders (gallery "mine", the trash); built by ``app/db/list_indexes.py``.
+        # Keyset list orders (gallery "mine" in each sort, the trash); built by
+        # ``app/db/list_indexes.py``.
         Index("ix_media_file_user_upload_time_id", "user_id", "upload_time", "id"),
+        Index("ix_media_file_user_completed_at_id", "user_id", "completed_at", "id"),
+        Index("ix_media_file_user_filename_id", "user_id", "filename", "id"),
+        Index("ix_media_file_user_duration_id", "user_id", "duration", "id"),
+        Index("ix_media_file_user_file_size_id", "user_id", "file_size", "id"),
+        # The takedown review lists (admin_file_queries.takedown_review_pred).
+        Index(
+            "ix_media_file_takedown_review",
+            text("quarantined_at DESC NULLS LAST"),
+            text("id DESC"),
+            postgresql_where=text("is_quarantined OR legal_hold"),
+        ),
+        Index(
+            "ix_media_file_org_takedown_review",
+            "organization_id",
+            text("quarantined_at DESC NULLS LAST"),
+            text("id DESC"),
+            postgresql_where=text("is_quarantined OR legal_hold"),
+        ),
         Index(
             "ix_media_file_trash_user",
             "user_id",

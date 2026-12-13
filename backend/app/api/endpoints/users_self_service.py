@@ -42,7 +42,7 @@ from app.services.account_security_service import enforce_password_policy
 from app.services.account_security_service import notify_email_changed
 from app.services.account_security_service import reissue_current_session
 from app.services.account_security_service import revoke_all_sessions
-from app.services.user_lookup import get_user_by_email
+from app.services.user_queries import get_user_by_email
 
 logger = logging.getLogger(__name__)
 

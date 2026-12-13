@@ -59,19 +59,16 @@ router = APIRouter()
 def _latest_task_by_file(
     db: Session,
     current_user: User,
-    file_id: int | None = None,
+    file_id: int,
     organization_id: OrgScope = UNSCOPED,
     bypass: PlatformBypass = PlatformBypass.none(),
 ) -> dict[int, Any]:
-    """Map ``media_file_id`` to the task row that represents the file's current work.
+    """Map the file's id to the task row that represents its current work.
 
     A file accumulates one task row per pipeline stage (transcription,
     summarization, speaker_embedding, ...), so "the" task for a file is the one
     the pipeline is currently running — ``MediaFile.active_task_id`` — falling
     back to the most recently created row once that clears.
-
-    Joins through ``MediaFile`` rather than passing an ``IN`` list of file ids so
-    the query cost does not scale with the caller's library size.
     """
     rows = task_rows_with_active_id(db, current_user, organization_id, bypass, file_id)
 

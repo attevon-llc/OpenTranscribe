@@ -58,7 +58,7 @@ from app.services.content_hold_queries import list_holds
 from app.services.content_hold_queries import org_files_by_uuid
 from app.services.content_hold_records import hold_records
 from app.services.content_hold_records import people_of
-from app.services.org_audit_view import member_labels
+from app.services.org_audit_queries import member_labels
 from app.services.request_context import RequestContext
 
 logger = logging.getLogger(__name__)

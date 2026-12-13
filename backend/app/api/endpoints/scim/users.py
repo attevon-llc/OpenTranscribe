@@ -39,7 +39,7 @@ from app.schemas.scim import user_resource
 from app.services import scim_service
 from app.services.scim_queries import get_groups_of_user
 from app.services.scim_queries import list_users_page
-from app.services.user_lookup import get_user_by_uuid
+from app.services.user_queries import get_user_by_uuid
 from app.utils.uuid_parse import parse_uuid_or_none
 
 router = APIRouter()

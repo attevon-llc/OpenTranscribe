@@ -54,6 +54,10 @@ Use it from a plan module::
   and two per light owner, each in the owner's main tenant. Each assistant message names two
   of its owner's first 200 files in ``chat_message_source`` (the first cited); one source row
   in a hundred has lost its file (``media_file_id`` NULL, as a destroy leaves it).
+- **Tasks.** One ``transcription`` row per file, in the state its file's status implies
+  (``completed``, ``in_progress`` or ``failed``), created a minute after the upload, and a
+  ``summarization`` row for every second completed file: ``task`` grows with the library, as the
+  pipeline leaves it.
 - **Sessions and MFA.** ``refresh_token`` rows the way rotation leaves them: thousands per heavy
   owner, a few live, half revoked but not yet expired, half expired and not yet swept;
   ``user_mfa`` for every third account.
@@ -534,6 +538,24 @@ def _chat(conn: Connection, owners: list[tuple[int, int | None, int]], big: set[
     )
 
 
+def _tasks(conn: Connection) -> None:
+    _exec(
+        conn,
+        "INSERT INTO task (id, user_id, media_file_id, task_type, status, progress, created_at, "
+        "updated_at, completed_at, error_message) "
+        "SELECT 'plan-lib-' || k.kind || '-' || m.id, m.user_id, m.id, k.kind, "
+        "CASE m.status WHEN 'completed' THEN 'completed' WHEN 'processing' THEN 'in_progress' "
+        "ELSE 'failed' END, CASE WHEN m.status = 'processing' THEN 0.5 ELSE 1.0 END, "
+        "m.upload_time + k.after, m.upload_time + k.after, m.completed_at, "
+        "CASE WHEN m.status = 'error' THEN 'plan-world failure' END "
+        "FROM media_file m CROSS JOIN (VALUES ('transcription', interval '1 minute'), "
+        "('summarization', interval '4 minutes')) AS k(kind, after) "
+        f"WHERE m.storage_path LIKE '{_FILES}' "
+        "AND (k.kind = 'transcription' OR (m.status = 'completed' AND m.id % 2 = 0)) "
+        "ORDER BY m.id, k.kind DESC",
+    )
+
+
 def _sessions(conn: Connection, ids: dict[str, int], big: set[int]) -> None:
     plan: list[tuple[int, int, int]] = []
     for name, uid in ids.items():
@@ -593,6 +615,7 @@ def _library(conn: Connection) -> dict[str, Any]:
     extra = _groups_and_shares(conn, ids, org_a, org_b)
     _tags(conn, owners, org_a, org_b)
     _chat(conn, owners, big)
+    _tasks(conn)
     _sessions(conn, ids, big)
     big_a = ids["big-a"]
     member_a = ids["small-000"]

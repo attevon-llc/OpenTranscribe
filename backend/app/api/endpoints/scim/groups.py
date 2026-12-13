@@ -50,8 +50,8 @@ from app.services import scim_service
 from app.services.scim_queries import get_group_by_uuid
 from app.services.scim_queries import get_group_members
 from app.services.scim_queries import list_groups_page
-from app.services.user_lookup import get_first_super_admin
-from app.services.user_lookup import get_users_by_uuids
+from app.services.user_queries import get_first_super_admin
+from app.services.user_queries import get_users_by_uuids
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

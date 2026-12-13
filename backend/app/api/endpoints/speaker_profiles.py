@@ -41,9 +41,9 @@ from app.services.request_context import RequestContext
 from app.services.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_profile_activity import touch_profile_interaction
 from app.services.speaker_profile_queries import list_profiles
+from app.services.speaker_profile_queries import media_file_ids_linked_to
 from app.services.speaker_profile_queries import profile_ids_owned_by
 from app.services.speaker_profile_queries import profile_media_instance_counts
-from app.services.speaker_profile_queries import speakers_linked_to
 from app.services.speaker_profile_queries import users_with_ids
 from app.services.speaker_profile_rename import apply_profile_name_to_speakers
 from app.services.speaker_profile_rename import held_member_count
@@ -498,7 +498,7 @@ def delete_speaker_profile(
         # any member's file is held (legal-hold freeze).
         refuse_if_frozen(
             db,
-            {s.media_file_id for s in speakers_linked_to(db, profile.id)},
+            media_file_ids_linked_to(db, profile.id),
             actor=current_user,
             action="profile_delete",
         )

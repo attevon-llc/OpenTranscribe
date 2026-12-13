@@ -642,3 +642,28 @@ def test_a_page_of_profile_counts_costs_the_same_statements_for_any_page_size(
         assert len(result) == size, f"control: {len(result)} profiles counted, {size} asked"
 
     count_at_two_sizes(call, db.connection(), budget=3, control=control)
+
+
+def test_a_profiles_files_are_the_distinct_file_ids_read_by_the_profile_index(
+    seed_session, seed_handle
+):
+    db, h = seed_session, seed_handle
+    profile = sql_one(
+        db,
+        "SELECT profile_id FROM speaker WHERE user_id = :o AND profile_id IS NOT NULL "
+        "GROUP BY profile_id ORDER BY count(*) DESC, profile_id LIMIT 1",
+        o=h["big_a"],
+    )
+    expected = set(
+        sql_ids(
+            db,
+            "SELECT DISTINCT media_file_id FROM speaker WHERE profile_id = :p",
+            p=profile,
+        )
+    )
+    found = spq.media_file_ids_linked_to(db, profile)
+    assert found == expected and len(found) > 1
+    assert len(found) == len({s.media_file_id for s in spq.speakers_linked_to(db, profile)})
+    plan = plan_of(db, lambda: spq.media_file_ids_linked_to(db, profile))
+    reads_one_of(plan, indexes_led_by(db, "speaker", "profile_id"))
+    assert_no_seq_scan(plan, BIG_TABLES)

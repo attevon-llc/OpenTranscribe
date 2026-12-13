@@ -125,7 +125,7 @@ def test_search_clause_adds_the_collection_arm_for_a_member_only(gov, org_files,
     from app.services.search.access_filter import access_filter_clause
 
     by_user = {"terms": {"accessible_user_ids": [gov.bob.id]}}
-    assert access_filter_clause(gov.bob.id, gov.org.id) == _not_trashed(
+    assert access_filter_clause(gov.bob.id, gov.org.id, db=gov.db) == _not_trashed(
         {
             "bool": {
                 "should": [by_user, {"terms": {"collection_ids": [org_files.collection.id]}}],
@@ -134,9 +134,9 @@ def test_search_clause_adds_the_collection_arm_for_a_member_only(gov, org_files,
         }
     )
     # Personal scope and a non-member get today's per-file term and nothing wider.
-    assert access_filter_clause(gov.bob.id, None) == _not_trashed(by_user)
+    assert access_filter_clause(gov.bob.id, None, db=gov.db) == _not_trashed(by_user)
     outsider = {"terms": {"accessible_user_ids": [gov.outsider.id]}}
-    assert access_filter_clause(gov.outsider.id, gov.org.id) == _not_trashed(outsider)
+    assert access_filter_clause(gov.outsider.id, gov.org.id, db=gov.db) == _not_trashed(outsider)
 
 
 def test_search_clause_drops_the_arm_above_the_term_cap(
@@ -146,7 +146,7 @@ def test_search_clause_drops_the_arm_above_the_term_cap(
 
     monkeypatch.setattr(access_filter, "MAX_VISIBLE_COLLECTION_TERMS", 0)
     with caplog.at_level("WARNING", logger=access_filter.logger.name):
-        clause = access_filter.access_filter_clause(gov.bob.id, gov.org.id)
+        clause = access_filter.access_filter_clause(gov.bob.id, gov.org.id, db=gov.db)
     assert clause == _not_trashed({"terms": {"accessible_user_ids": [gov.bob.id]}})
     assert "falls back to per-file access" in caplog.text
 
@@ -161,6 +161,7 @@ def test_hybrid_filters_use_the_same_clause(gov, org_files, bridged_session):
         date_from=None,
         date_to=None,
         organization_id=gov.org.id,
+        db=gov.db,
     )
     arm = {"terms": {"collection_ids": [org_files.collection.id]}}
     acls = [inner for f in filters for inner in f.get("bool", {}).get("filter", [])]

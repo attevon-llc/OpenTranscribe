@@ -9,7 +9,7 @@
  * lazily per segment, once.
  */
 import axiosInstance from '$lib/axios';
-import { fetchAllPages } from '$lib/paging/fetchAllPages';
+import { fetchAllPages } from '$lib/paging/cursorPages';
 import { buildWordIndex, type WordIndex, type WordTuple } from '$lib/transcriptCore/wordIndex';
 import { MAX_SEGMENT_PAGE_SIZE } from './segmentSync';
 import { redactParams } from './segmentPaging';

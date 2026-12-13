@@ -529,10 +529,6 @@ class Analytics(AnalyticsBase, UUIDBaseSchema):
     version: str | None = None
 
 
-class CollectionResponse(Collection):
-    media_files: list[MediaFile] | None = []
-
-
 class SubtitleValidationResult(BaseModel):
     """Result of subtitle validation."""
 

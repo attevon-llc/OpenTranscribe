@@ -123,18 +123,6 @@ def test_a_usable_prompt_is_a_point_read(seed_session, seed_handle):
     assert scanned(plan) < POINT, render(plan)
 
 
-def test_a_collections_detail_reads_its_members_by_the_collection_index(seed_session, seed_handle):
-    db, h = seed_session, seed_handle
-    cid = h["shared_collection_a"]
-    members = _members(db, cid)
-
-    detail = cq.load_collection_detail(db, cid)
-    assert detail is not None and len(detail.collection_members) == members > 0
-    plan = _plan(db, lambda: cq.load_collection_detail(db, cid))
-    _reads_one_of(plan, indexes_led_by(db, "collection_member", "collection_id"))
-    assert rows_read(plan, "media_file") <= members, render(plan)
-
-
 def test_one_collections_member_ids_and_shares_are_index_reads(seed_session, seed_handle):
     db, h = seed_session, seed_handle
     cid = h["shared_collection_a"]

@@ -5364,7 +5364,10 @@ export interface paths {
         };
         /**
          * Get Collection
-         * @description Get a specific collection with its media files.
+         * @description Get a specific collection (its header, not its files).
+         *
+         *     The files are paged by ``GET /collections/{uuid}/media``, which applies the quarantine,
+         *     hide and legal-hold rules in SQL; this route never loads the members.
          *
          *     Uses PermissionService: any user with viewer+ permission can access.
          *     Tenant-gated via ctx.org_id (issue #262d) — out-of-scope collections 403.
@@ -16239,58 +16242,6 @@ export interface components {
             limit: number;
             /** Next Cursor */
             next_cursor: string | null;
-        };
-        /** CollectionResponse */
-        CollectionResponse: {
-            /**
-             * Can Change Visibility
-             * @default false
-             */
-            can_change_visibility: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Default Prompt Id */
-            default_prompt_id?: string | null;
-            /** Default Prompt Name */
-            default_prompt_name?: string | null;
-            /** Description */
-            description?: string | null;
-            hold?: components["schemas"]["HoldSummary"];
-            /**
-             * Is Public
-             * @default false
-             */
-            is_public: boolean;
-            /**
-             * Media Files
-             * @default []
-             */
-            media_files: components["schemas"]["MediaFile"][] | null;
-            /** Name */
-            name: string;
-            /** Source */
-            source?: string | null;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** User Id */
-            user_id?: string | null;
-            /**
-             * Uuid
-             * Format: uuid
-             */
-            uuid: string;
-            /**
-             * Visibility
-             * @default organization
-             * @enum {string}
-             */
-            visibility: "organization" | "restricted";
         };
         /** CollectionUpdate */
         CollectionUpdate: {
@@ -36105,10 +36056,7 @@ export interface operations {
     };
     get_collection_api_collections__collection_uuid__get: {
         parameters: {
-            query?: {
-                /** @description Your hidden files: 'exclude' (default), 'include', or 'only' (issue #1102) */
-                hidden?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 collection_uuid: string;
@@ -36123,7 +36071,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CollectionResponse"];
+                    "application/json": components["schemas"]["Collection"];
                 };
             };
             /** @description Validation Error */

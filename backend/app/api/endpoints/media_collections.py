@@ -16,7 +16,6 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
-from fastapi import Query
 from fastapi import Request
 from fastapi import status
 from sqlalchemy.orm import Session
@@ -44,18 +43,14 @@ from app.schemas.collection import CollectionCreate
 from app.schemas.collection import CollectionPage
 from app.schemas.collection import CollectionUpdate
 from app.schemas.collection import CollectionVisibilityUpdate
-from app.schemas.media import CollectionResponse
-from app.schemas.media import MediaFile as MediaFileSchema
 from app.services import audit_outbox
 from app.services.collection_queries import collection_member_file_ids
 from app.services.collection_queries import collection_name_taken_for_creator
 from app.services.collection_queries import collection_name_taken_in_tenant_of
-from app.services.collection_queries import load_collection_detail
 from app.services.collection_visibility import members_without_access
 from app.services.content_audit import AuditedResource
 from app.services.content_audit import stage_content_event
 from app.services.content_hold_queries import collection_has_active_hold
-from app.services.hidden_media_service import HIDDEN_MODE_PATTERN
 from app.services.permission_service import PermissionService
 from app.services.request_context import RequestContext
 from app.services.uuid_helpers import get_collection_by_uuid_with_permission
@@ -152,19 +147,17 @@ def create_collection(
 # ============================================================================
 
 
-@router.get("/{collection_uuid}", response_model=CollectionResponse)
+@router.get("/{collection_uuid}", response_model=CollectionSchema)
 def get_collection(
     collection_uuid: str,
-    hidden: str = Query(
-        "exclude",
-        pattern=HIDDEN_MODE_PATTERN,
-        description="Your hidden files: 'exclude' (default), 'include', or 'only' (issue #1102)",
-    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
     ctx: RequestContext = Depends(get_current_context),
-) -> CollectionResponse:
-    """Get a specific collection with its media files.
+) -> CollectionSchema:
+    """Get a specific collection (its header, not its files).
+
+    The files are paged by ``GET /collections/{uuid}/media``, which applies the quarantine,
+    hide and legal-hold rules in SQL; this route never loads the members.
 
     Uses PermissionService: any user with viewer+ permission can access.
     Tenant-gated via ctx.org_id (issue #262d) — out-of-scope collections 403.
@@ -173,35 +166,7 @@ def get_collection(
         db, collection_uuid, current_user.id, organization_id=ctx.org_id
     )
 
-    # Reload with joined data
-    reloaded_collection = load_collection_detail(db, collection.id)
-
-    if reloaded_collection is None:
-        raise HTTPException(status_code=404, detail="Collection not found")
-
-    collection = reloaded_collection
-
-    # Extract media files from collection members. Abuse/DMCA: quarantined
-    # files are hidden from every read surface for non-admins — collection
-    # detail included (matches the gallery, search, and per-file 404 gate).
-    from app.services.file_availability import is_unavailable_for
-    from app.services.hidden_media_service import hidden_file_ids_among
-
-    available = [
-        member.media_file
-        for member in collection.collection_members
-        if not is_unavailable_for(ctx.bypass, member.media_file)
-    ]
-    # The caller's own hide rows (issue #1102), the same default the member list applies.
-    media_files = available
-    if hidden != "include":
-        hidden_ids = hidden_file_ids_among(db, current_user.id, (f.id for f in available))
-        want_hidden = hidden == "only"
-        media_files = [f for f in available if (f.id in hidden_ids) == want_hidden]
-
-    # Build response with prompt info
-    result = CollectionResponse.model_validate(collection)
-    result.media_files = [MediaFileSchema.model_validate(f) for f in media_files]
+    result = CollectionSchema.model_validate(collection)
     prompt_uuid, prompt_name = _get_prompt_info(collection)
     result.default_prompt_id = prompt_uuid
     result.default_prompt_name = prompt_name

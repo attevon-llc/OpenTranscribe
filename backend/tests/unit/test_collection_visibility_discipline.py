@@ -135,10 +135,6 @@ ALLOWLIST: dict[str, str] = {
         "A: restricted to the ids query_syntax_apply derived from visible_collection_ids, in the "
         "same statement"
     ),
-    "services/collection_queries.py::load_collection_detail": (
-        "A: reloads, with its members, the collection get_collection_by_uuid_with_permission "
-        "already authorized for this caller"
-    ),
     "services/summary_prompt_queries.py::linked_collection_rows": (
         "O: lists the collections linked to the caller's own prompts and filters on "
         "Collection.user_id == the caller, so it can only show collections they created"

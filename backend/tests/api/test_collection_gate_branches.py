@@ -88,13 +88,18 @@ def test_for_files_names_only_the_callers_own_collections(client, gov):
         assert _names(client, "/api/collections/for-files", **params) == [shared.name]
 
 
-def test_collection_detail_hides_a_quarantined_member(client, gov):
+def test_collection_detail_carries_no_files_and_the_media_page_hides_a_quarantined_member(
+    client, gov
+):
     collection = gov.collection(gov.alice, org=None)
     visible = gov.file(gov.alice, org=None)
     gov.put(collection, visible, gov.file(gov.alice, org=None, is_quarantined=True))
     with gov.acting_as(gov.alice, org=None):
-        body = client.get(f"/api/collections/{collection.uuid}").json()
-    assert [f["uuid"] for f in body["media_files"]] == [str(visible.uuid)]
+        detail = client.get(f"/api/collections/{collection.uuid}").json()
+        page = client.get(f"/api/collections/{collection.uuid}/media").json()
+    assert detail["uuid"] == str(collection.uuid)
+    assert "media_files" not in detail
+    assert [f["uuid"] for f in page["items"]] == [str(visible.uuid)]
 
 
 def test_rename_may_reuse_a_name_held_in_another_tenant(client, gov):

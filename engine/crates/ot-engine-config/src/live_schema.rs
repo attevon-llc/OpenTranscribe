@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::models_schema::Residency;
+
 /// Live sessions. Infrastructure only: the user-facing
 /// switches are DB-backed settings on the API side. A slot count of 0 serves no live session
 /// on that engine kind; with every count 0 the `/v1/live` route is not mounted.
@@ -152,6 +154,11 @@ pub struct LiveStreamingConfig {
     pub max_batch: u32,
     /// Device memory the weights are leased for while the model is loaded, MiB.
     pub weights_mb: u64,
+    /// `pinned`: the default lookahead's model loads at start and is never evicted, so a session
+    /// opens without waiting for the load; its `weights_mb` is committed against the card's
+    /// budget. `lazy`: loaded on the first session, given back when idle. Other lookaheads are
+    /// always lazy.
+    pub residency: Residency,
     /// How long a complete chunk waits for other sessions' chunks to join its `process` call,
     /// ms; 0 processes every chunk as soon as it is complete.
     pub batch_window_ms: u32,

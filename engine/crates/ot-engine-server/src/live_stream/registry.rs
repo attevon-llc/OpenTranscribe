@@ -1,6 +1,7 @@
-//! The streaming model as a lazy model of the card's registry: the same load, lease and eviction
+//! The streaming model as a model of the card's registry: the same load, lease and eviction
 //! path every batch model takes ([`ModelRegistry`]), so the streaming weights are counted by the
-//! card's VRAM governor, loaded on first use, and given back when idle.
+//! card's VRAM governor. Lazy (`live.streaming.residency`): loaded on first use and given back
+//! when idle. Pinned: loaded when registered and never evicted.
 //!
 //! - A session **claims** the model when it opens ([`Claim`]): the registry's room check (a card
 //!   that can never hold the weights answers `busy`, `vram`) and a [`WorkGuard`], so the model is
@@ -21,7 +22,7 @@ use std::any::Any;
 use std::marker::PhantomData;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ot_engine_asr::parakeet::words::Token;
 use ot_engine_core::Class;
@@ -41,6 +42,9 @@ use super::{READY_LEAD_SAMPLES, StreamingSettings, chunk_samples};
 pub fn model_id(set: &str, lookahead: usize) -> ModelId {
     ModelId::new(&format!("{set}-lookahead-{lookahead}"))
 }
+
+/// The longest pause between two tries while a pinned model waits for room at start.
+const PINNED_LOAD_POLL: Duration = Duration::from_millis(250);
 
 /// The loader a model is opened with: blocking, on the thread that asked for it first.
 type Load<M> = Box<dyn Fn() -> Result<M, LoadError> + Send + Sync>;
@@ -103,12 +107,13 @@ impl<M> std::fmt::Debug for RegistryStreaming<M> {
     }
 }
 
-/// Registers the streaming model of `settings` (its lookahead and weights lease) with `registry`,
-/// lazy and in the live class, to be loaded by `load`; nothing loads here.
+/// Registers the streaming model of `settings` (its lookahead, weights lease and residency) with
+/// `registry`, in the live class, to be loaded by `load`. A lazy model loads nothing here; a pinned
+/// one loads now, waiting for room like every other pinned model at start.
 ///
 /// # Errors
 ///
-/// The model of this lookahead is already registered.
+/// The model of this lookahead is already registered, or a pinned one cannot be loaded.
 pub fn register<M: Send + Sync + 'static>(
     registry: &ModelRegistry,
     settings: &StreamingSettings,
@@ -120,7 +125,7 @@ pub fn register<M: Send + Sync + 'static>(
         .register_as(
             ModelSpec {
                 id: id.clone(),
-                residency: Residency::Lazy,
+                residency: settings.residency,
                 loader: Arc::new(StreamingLoader {
                     bytes: settings.weights_bytes,
                     load: Box::new(load),
@@ -129,7 +134,12 @@ pub fn register<M: Send + Sync + 'static>(
             Class::Live,
         )
         .map_err(|e| e.to_string())?;
-    tracing::info!(model = %id, weights_bytes = settings.weights_bytes, "streaming model registered (loads on first use)");
+    if settings.residency == Residency::Pinned {
+        registry
+            .acquire_waiting(&id, registry.now(), PINNED_LOAD_POLL)
+            .map_err(|e| format!("the pinned streaming model {id} did not load: {e}"))?;
+    }
+    tracing::info!(model = %id, weights_bytes = settings.weights_bytes, residency = ?settings.residency, "streaming model registered");
     Ok(RegistryStreaming {
         registry: registry.clone(),
         id,
@@ -410,6 +420,7 @@ mod tests {
             max_streams: 4,
             max_batch: 4,
             weights_bytes: weights_mb * MIB,
+            residency: Residency::Lazy,
         }
     }
 
@@ -451,6 +462,43 @@ mod tests {
         );
         assert_eq!(card.governor.snapshot().leased_weights_bytes, 2_358 * MIB);
         assert_eq!(s.process(&mut [&mut a, &mut b]).unwrap(), 2);
+    }
+
+    /// A pinned model loads when it is registered, before any session, and no idle sweep takes it
+    /// back; a model that cannot be held at start fails the registration instead of loading later.
+    #[test]
+    fn a_pinned_model_loads_at_registration_and_is_never_evicted() {
+        let card = card(4_000);
+        let loads = Arc::clone(&card.loads);
+        let id = model_id("nemotron-speech-streaming-en-0_6b", 6);
+        let pinned = StreamingSettings {
+            residency: Residency::Pinned,
+            ..settings(6, 2_358)
+        };
+        let s = register(&card.registry, &pinned, None, move || {
+            loads.fetch_add(1, Ordering::SeqCst);
+            Ok(Fake {
+                chunk: chunk_samples(6),
+            })
+        })
+        .unwrap();
+        assert_eq!(
+            card.loads.load(Ordering::SeqCst),
+            1,
+            "loaded before a claim"
+        );
+        assert_eq!(card.registry.state(&id), Some(ModelState::Ready));
+        assert_eq!(card.governor.snapshot().leased_weights_bytes, 2_358 * MIB);
+        assert!(card.registry.evict_idle(Duration::ZERO).is_empty());
+        let claim = s.hold().unwrap();
+        drop(s.open_stream(&claim, None).unwrap());
+        drop(claim);
+        assert!(card.registry.evict_idle(Duration::ZERO).is_empty());
+        assert_eq!(
+            card.loads.load(Ordering::SeqCst),
+            1,
+            "one copy, still loaded"
+        );
     }
 
     /// In the server a session's claim starts the load on the blocking pool, so the model is

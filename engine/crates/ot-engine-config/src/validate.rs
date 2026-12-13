@@ -766,6 +766,7 @@ fn budget(
         Some(g.pcm_arena_mb),
         live_diar_copy(c, diarization),
         Some(c.live.reserve_mb()),
+        Some(pinned_streaming_mb(c)),
     ];
     let committed_mb = terms.into_iter().chain(pinned).sum::<Option<u64>>();
     if let (Some(budget), Some(committed)) = (budget_mb, committed_mb)
@@ -792,6 +793,17 @@ fn budget(
         budget_mb,
         committed_mb,
         lazy_asr_mb,
+    }
+}
+
+/// The streaming model's weights lease, MiB, when it is pinned and has slots: loaded at start, so
+/// committed like any pinned lease. Lazy, or with no slot, it commits nothing.
+fn pinned_streaming_mb(c: &EngineConfig) -> u64 {
+    let s = &c.live.streaming;
+    if s.residency == Residency::Pinned && c.live.max_streams > 0 {
+        s.weights_mb
+    } else {
+        0
     }
 }
 

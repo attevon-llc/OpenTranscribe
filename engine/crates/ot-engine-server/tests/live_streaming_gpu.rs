@@ -165,6 +165,7 @@ fn parity(set: LiveStreamingSet, dir_env: &str, ref_env: &str, lookahead: u32, l
         max_streams: 1,
         max_batch: 1,
         weights_bytes: 0,
+        residency: ot_engine_gpu::Residency::Lazy,
     };
     let make: BackendFactory<ScriptrsStreaming> =
         Box::new(move |_| ScriptrsStreaming::load(&settings));

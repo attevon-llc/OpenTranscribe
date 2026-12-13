@@ -108,10 +108,11 @@ pub(crate) fn engines(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Vec<Arc<dyn 
     engines
 }
 
-/// The NVIDIA streaming engine on the converted set. Each lookahead sessions run at is a lazy
-/// model of the card's registry, registered the first time a session asks for it, held loaded
-/// while sessions use it and given back by the card's idle reaper (`text.idle_evict_s`, the one
-/// idle limit of the card) or when another model needs the room. Its endpointer leases the VAD
+/// The NVIDIA streaming engine on the converted set. Each lookahead sessions run at is a model of
+/// the card's registry, registered the first time a session asks for it (the default one at
+/// start). Lazy (`live.streaming.residency`), it is held loaded while sessions use it and given
+/// back by the card's idle reaper (`text.idle_evict_s`, the one idle limit of the card) or when
+/// another model needs the room; pinned, the default lookahead's model loads at start and stays. Its endpointer leases the VAD
 /// models of the first loaded recogniser.
 #[cfg(feature = "parakeet")]
 fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAsr>, String> {
@@ -148,8 +149,7 @@ fn streaming(cfg: &EngineConfig, deps: LiveAsrDeps<'_>) -> Result<Arc<dyn LiveAs
     let languages = live_stream::languages(settings.set);
     let registry = registry.clone();
     let make: BackendFactory<_> = Box::new(move |lookahead| {
-        let mut at = settings.clone();
-        at.lookahead = usize::try_from(lookahead).unwrap_or(usize::MAX);
+        let at = settings.for_lookahead(usize::try_from(lookahead).unwrap_or(usize::MAX));
         let load = at.clone();
         live_stream::register(&registry, &at, reaper.clone(), move || {
             ScriptrsStreaming::load(&load).map_err(|e| LoadError::Failed(e.to_string()))

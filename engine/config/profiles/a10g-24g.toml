@@ -119,6 +119,13 @@ max_queue_delay_us = 0
 # writes, which sets `capacity_source = "measured"` with the date and command beside the slots.
 capacity_source = "provisional"
 
+[live.streaming]
+# PROVISIONAL, derived: pinned because this is a 24 GB class card whose budget holds every pinned
+# lease, headroom, the arena, the live diarizer's copy and the streaming model's 2358 MiB. Owner
+# decision 2026-12-13: a cold first session on the 3080 Ti waits about 1.1 s for the load plus about
+# 1.2 s for room under batch load; pinning removes that wait.
+residency = "pinned"
+
 [gpu.class_sources]
 # Typed provenance of the derived values above (see the header).
 "decode.concurrency" = "provisional"
@@ -126,6 +133,7 @@ capacity_source = "provisional"
 "gpu.pcm_arena_mb" = "provisional"
 "gpu.reserved_external_mb" = "provisional"
 "gpu.vram_budget_mb" = "provisional"
+"live.streaming.residency" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.max_batch" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.max_queue_delay_us" = "provisional"
 "models.parakeet-tdt-0_6b-v2.batching.preferred_batch_sizes" = "provisional"

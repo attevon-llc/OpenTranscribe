@@ -44,9 +44,10 @@ class _RecordingSession:
 def run(monkeypatch):
     """Label one speaker; returns the ordered log of reads, writes, commits and the rebuild."""
     from app.services import opensearch_service
+    from app.services import permission_queries
     from app.services import speaker_cleanup
     from app.services import speaker_identity_rules
-    from app.services import speaker_lookups
+    from app.services import speaker_lookup_queries
 
     log: list[str] = []
 
@@ -68,8 +69,8 @@ def run(monkeypatch):
             log.append("read:privacy")
             return SimpleNamespace(enabled=True)
 
-    monkeypatch.setattr(speaker_lookups, "file_organization_id", _read("org", None))
-    monkeypatch.setattr(speaker_lookups, "speaker_file_id", _read("file", 21))
+    monkeypatch.setattr(permission_queries, "file_organization_id", _read("org", None))
+    monkeypatch.setattr(speaker_lookup_queries, "speaker_file_id", _read("file", 21))
     monkeypatch.setattr(workflow, "PrivacyView", _Privacy)
     monkeypatch.setattr(workflow, "touch_profile_interaction", _write("touch"))
     monkeypatch.setattr(workflow, "record_human_identity", _write("identity"))
@@ -87,7 +88,7 @@ def run(monkeypatch):
 
     def _run(existing_profile: Any):
         monkeypatch.setattr(
-            speaker_lookups, "profile_by_name_pattern", _read("profile", existing_profile)
+            speaker_lookup_queries, "profile_by_name_pattern", _read("profile", existing_profile)
         )
         speaker = SimpleNamespace(
             id=7, uuid="spk-7", user_id=3, media_file_id=21, profile_id=None, verified=False

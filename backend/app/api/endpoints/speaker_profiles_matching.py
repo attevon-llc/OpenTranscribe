@@ -17,7 +17,8 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.speaker import Speaker
 from app.models.user import User
-from app.services import speaker_lookups
+from app.services import file_route_queries
+from app.services import speaker_lookup_queries
 from app.services.opensearch_service import update_speaker_collections
 from app.services.permission_service import PermissionService
 from app.services.privacy.redact_view import PrivacyView
@@ -197,7 +198,7 @@ def _get_embedding_suggestions(
 
     # Get speaker object to extract UUID
 
-    speaker = speaker_lookups.speaker_by_id(db, speaker_id)
+    speaker = speaker_lookup_queries.speaker_by_id(db, speaker_id)
     if not speaker:
         return suggestions
 
@@ -272,7 +273,7 @@ def _get_llm_suggestions(
         and speaker.suggestion_source == "llm_analysis"
     ):
         # Check if suggested_name matches any accessible profiles
-        suggested_profile = speaker_lookups.profile_named_like(
+        suggested_profile = speaker_lookup_queries.profile_named_like(
             db,
             speaker.suggested_name,
             accessible_profile_ids=accessible_profile_ids,
@@ -340,7 +341,7 @@ def get_speaker_profile_suggestions(
             return []
 
         # Get media file for audio processing
-        media_file = speaker_lookups.file_by_id(db, speaker.media_file_id)
+        media_file = file_route_queries.get_file_by_id(db, speaker.media_file_id)
         if not media_file:
             return []
 

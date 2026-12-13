@@ -11,7 +11,7 @@ from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerMatch
 from app.models.speaker import SpeakerProfile
 from app.services import speaker_label_queries
-from app.services import speaker_lookups
+from app.services import speaker_lookup_queries
 
 
 def _file(db, owner, *, organization_id=None) -> MediaFile:
@@ -51,29 +51,30 @@ def _profile(db, owner, name) -> SpeakerProfile:
 def test_speaker_and_file_lookups_answer_none_for_missing_rows(db_session, normal_user):
     mf = _file(db_session, normal_user)
     spk = _speaker(db_session, normal_user, mf)
-    assert speaker_lookups.speaker_by_id(db_session, spk.id) is spk
-    assert speaker_lookups.speaker_file_id(db_session, spk.id) == mf.id
-    assert speaker_lookups.file_filename(db_session, mf.id) == mf.filename
-    assert speaker_lookups.file_uuid(db_session, mf.id) == str(mf.uuid)
-    assert speaker_lookups.file_organization_id(db_session, mf.id) is None
+    assert speaker_lookup_queries.speaker_by_id(db_session, spk.id) is spk
+    assert speaker_lookup_queries.speaker_file_id(db_session, spk.id) == mf.id
+    assert speaker_lookup_queries.file_filename(db_session, mf.id) == mf.filename
+    assert speaker_lookup_queries.file_uuid(db_session, mf.id) == str(mf.uuid)
     missing = 2_000_000_000
-    assert speaker_lookups.speaker_by_id(db_session, missing) is None
-    assert speaker_lookups.speaker_file_id(db_session, missing) is None
-    assert speaker_lookups.file_filename(db_session, missing) is None
-    assert speaker_lookups.file_uuid(db_session, missing) is None
-    assert speaker_lookups.profile_uuid(db_session, missing) is None
+    assert speaker_lookup_queries.speaker_by_id(db_session, missing) is None
+    assert speaker_lookup_queries.speaker_file_id(db_session, missing) is None
+    assert speaker_lookup_queries.file_filename(db_session, missing) is None
+    assert speaker_lookup_queries.file_uuid(db_session, missing) is None
+    assert speaker_lookup_queries.profile_uuid(db_session, missing) is None
 
 
 def test_speakers_by_id_keys_rows_by_id(db_session, normal_user):
     mf = _file(db_session, normal_user)
     a, b = _speaker(db_session, normal_user, mf), _speaker(db_session, normal_user, mf)
-    found = speaker_lookups.speakers_by_id(db_session, [a.id, b.id])
+    found = speaker_lookup_queries.speakers_by_id(db_session, [a.id, b.id])
     assert found == {a.id: a, b.id: b}
 
 
 def test_profile_name_lookups_differ_in_how_they_compare(db_session, normal_user):
     prof = _profile(db_session, normal_user, "Ada Lovelace")
-    look = speaker_lookups
+    look = speaker_lookup_queries
+    assert look.profile_by_id(db_session, prof.id) is prof
+    assert look.profile_uuid(db_session, prof.id) == str(prof.uuid)
     assert look.profile_by_exact_name(db_session, normal_user.id, "Ada Lovelace", None) is prof
     assert look.profile_by_exact_name(db_session, normal_user.id, "ada lovelace", None) is None
     assert look.profile_by_name_pattern(db_session, normal_user.id, "ada lovelace", None) is prof
@@ -86,11 +87,13 @@ def test_profile_name_lookups_ignore_another_tenant(db_session, normal_user):
     _profile(db_session, normal_user, "Grace")
     other_tenant = 2_000_000_001
     assert (
-        speaker_lookups.profile_by_exact_name(db_session, normal_user.id, "Grace", other_tenant)
+        speaker_lookup_queries.profile_by_exact_name(
+            db_session, normal_user.id, "Grace", other_tenant
+        )
         is None
     )
     assert (
-        speaker_lookups.profile_id_by_lowercased_name(
+        speaker_lookup_queries.profile_id_by_lowercased_name(
             db_session, normal_user.id, "grace", other_tenant
         )
         is None
@@ -102,7 +105,7 @@ def test_profile_named_like_falls_back_to_own_profiles_without_an_accessible_lis
 ):
     mine = _profile(db_session, normal_user, "Marie Curie")
     theirs = _profile(db_session, admin_user, "Marie Antoinette")
-    find = speaker_lookups.profile_named_like
+    find = speaker_lookup_queries.profile_named_like
     assert find(db_session, "curie", accessible_profile_ids=None, user_id=normal_user.id) is mine
     assert (
         find(db_session, "antoinette", accessible_profile_ids=None, user_id=normal_user.id) is None
@@ -118,7 +121,7 @@ def test_speaker_labels_for_profile_lists_linked_speakers(db_session, normal_use
     mf = _file(db_session, normal_user)
     linked = _speaker(db_session, normal_user, mf, profile_id=prof.id, display_name="Linus T")
     _speaker(db_session, normal_user, mf)
-    assert speaker_lookups.speaker_labels_for_profile(db_session, prof.id) == [
+    assert speaker_lookup_queries.speaker_labels_for_profile(db_session, prof.id) == [
         (linked.uuid, "Linus T")
     ]
 
@@ -132,9 +135,11 @@ def test_clusters_promoted_to_holding_requires_promotion_and_membership(db_sessi
     db_session.flush()
     spk.cluster_id = cluster.id
     db_session.flush()
-    assert speaker_lookups.clusters_promoted_to_holding(db_session, prof.id, spk.id) == [cluster]
+    assert speaker_lookup_queries.clusters_promoted_to_holding(db_session, prof.id, spk.id) == [
+        cluster
+    ]
     other = _profile(db_session, normal_user, "Elsewhere")
-    assert speaker_lookups.clusters_promoted_to_holding(db_session, other.id, spk.id) == []
+    assert speaker_lookup_queries.clusters_promoted_to_holding(db_session, other.id, spk.id) == []
 
 
 def test_speaker_match_for_pair_uses_the_ordered_pair(db_session, normal_user):
@@ -144,8 +149,8 @@ def test_speaker_match_for_pair_uses_the_ordered_pair(db_session, normal_user):
     match = SpeakerMatch(speaker1_id=lo, speaker2_id=hi, confidence=0.9)
     db_session.add(match)
     db_session.flush()
-    assert speaker_lookups.speaker_match_for_pair(db_session, lo, hi) is match
-    assert speaker_lookups.speaker_match_for_pair(db_session, hi, lo) is None
+    assert speaker_lookup_queries.speaker_match_for_pair(db_session, lo, hi) is match
+    assert speaker_lookup_queries.speaker_match_for_pair(db_session, hi, lo) is None
 
 
 def test_reassign_transcript_segments_moves_only_the_source_speakers_segments(
@@ -161,7 +166,7 @@ def test_reassign_transcript_segments_moves_only_the_source_speakers_segments(
     ]
     db_session.add_all(segs)
     db_session.flush()
-    speaker_lookups.reassign_transcript_segments(db_session, src.id, dst.id)
+    speaker_lookup_queries.reassign_transcript_segments(db_session, src.id, dst.id)
     db_session.expire_all()
     assert [s.speaker_id for s in segs] == [dst.id, dst.id, bystander.id]
 

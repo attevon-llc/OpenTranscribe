@@ -15,7 +15,8 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.schemas.speaker import SpeakerUpdate
-from app.services import speaker_lookups
+from app.services import permission_queries
+from app.services import speaker_lookup_queries
 from app.services.opensearch_service import update_speaker_display_name
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.permission_service import org_scope_pred
@@ -112,12 +113,12 @@ def auto_create_or_assign_profile(
     """
     # The tenant of the speaker's file: a voiceprint only ever joins a profile
     # of the same tenant (None = personal; always None in the community edition).
-    speaker_org_id = speaker_lookups.file_organization_id(db, speaker.media_file_id)
+    speaker_org_id = permission_queries.file_organization_id(db, speaker.media_file_id)
 
     # The same-named profile of this user in the speaker's tenant, if any. Names
     # are unique per user per tenant (v430), so another tenant's profile of that
     # name is neither linked nor in the way of creating one here.
-    existing_profile = speaker_lookups.profile_by_name_pattern(
+    existing_profile = speaker_lookup_queries.profile_by_name_pattern(
         db, speaker.user_id, display_name.strip(), speaker_org_id
     )
 
@@ -219,7 +220,7 @@ def auto_create_or_assign_profile(
 
 def _voiceprints_enabled(db: Session, speaker_id: int) -> bool:
     """Whether the privacy policy lets a voice be folded into an aggregate for this speaker."""
-    file_id = speaker_lookups.speaker_file_id(db, speaker_id)
+    file_id = speaker_lookup_queries.speaker_file_id(db, speaker_id)
     return file_id is not None and PrivacyView(db).voiceprints(int(file_id)).enabled
 
 
@@ -274,7 +275,7 @@ def _handle_speaker_labeling_workflow(
         dict with 'auto_applied_count' and 'suggested_count' keys
     """
     # Auto-create profile if needed and assign speaker to it
-    speaker = speaker_lookups.speaker_by_id(db, speaker_id)
+    speaker = speaker_lookup_queries.speaker_by_id(db, speaker_id)
     if not speaker:
         logger.warning(f"Speaker {speaker_id} disappeared before retroactive matching")
         return {"auto_applied_count": 0, "suggested_count": 0}
@@ -316,7 +317,7 @@ def _clear_video_cache_for_speaker(media_file_id: int) -> None:
         # Read phase: the filename, and nothing else. The scope closes before the
         # five MinIO deletes below, so no transaction spans them.
         with session_scope() as db:
-            filename = speaker_lookups.file_filename(db, media_file_id)
+            filename = speaker_lookup_queries.file_filename(db, media_file_id)
         if filename is None:
             logger.warning(f"Media file {media_file_id} not found for cache clearing")
             return
@@ -362,7 +363,7 @@ def _handle_update_profile_action(
 
     # ``organization_id`` is the tenant of the speaker's file: only a profile of
     # that tenant is renamed through it.
-    profile = speaker_lookups.owned_profile_in_scope(
+    profile = speaker_lookup_queries.owned_profile_in_scope(
         db,
         profile_id,
         current_user.id,
@@ -393,7 +394,7 @@ def _load_profile_speaker_names(db: Session, profile_id: int) -> list[tuple[str,
     here rather than in the push loop, so the returned length is the number of
     documents that will actually be written.
     """
-    rows = speaker_lookups.speaker_labels_for_profile(db, profile_id)
+    rows = speaker_lookup_queries.speaker_labels_for_profile(db, profile_id)
     return [(str(uuid_), str(name)) for uuid_, name in rows if name]
 
 
@@ -482,7 +483,7 @@ def _get_speaker_profile_uuid(speaker: Speaker, db: Session) -> str | None:
     if speaker.profile:
         return str(speaker.profile.uuid)
 
-    return speaker_lookups.profile_uuid(db, speaker.profile_id)
+    return speaker_lookup_queries.profile_uuid(db, speaker.profile_id)
 
 
 def _load_speaker_profile_sync_payload(
@@ -528,6 +529,6 @@ def _get_media_file_uuid(speaker: Speaker, db: Session) -> str | None:
         return str(speaker.media_file.uuid)
 
     if speaker.media_file_id:
-        return speaker_lookups.file_uuid(db, speaker.media_file_id)
+        return speaker_lookup_queries.file_uuid(db, speaker.media_file_id)
 
     return None

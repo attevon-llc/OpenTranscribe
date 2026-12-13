@@ -25,8 +25,9 @@ from app.api.endpoints.speakers_profile_workflow import _voiceprints_enabled
 from app.core.db_overload import reraise_db_overload
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerMatch
+from app.services import permission_queries
 from app.services import speaker_label_queries
-from app.services import speaker_lookups
+from app.services import speaker_lookup_queries
 from app.services.embedding_mode_service import voiceprint_model_id
 from app.services.opensearch_service import get_speaker_embedding
 from app.services.privacy import policy as privacy_policy
@@ -74,7 +75,7 @@ def _get_profile_uuid(db: Session, profile_id: int | None) -> str | None:
     """Get the UUID string for a profile by its ID."""
     if not profile_id:
         return None
-    return speaker_lookups.profile_uuid(db, profile_id)
+    return speaker_lookup_queries.profile_uuid(db, profile_id)
 
 
 def _speaker_sync_document(db: Session, speaker: Speaker) -> dict[str, Any]:
@@ -297,7 +298,7 @@ def _persist_match_results(
     if not scored:
         return auto_applied_count, suggested_count, documents
 
-    rows = speaker_lookups.speakers_by_id(db, [m["id"] for m in scored])
+    rows = speaker_lookup_queries.speakers_by_id(db, [m["id"] for m in scored])
 
     for match in scored:
         speaker = rows.get(match["id"])
@@ -394,7 +395,9 @@ def _snapshot_trigger(db: Session, updated_speaker: Speaker) -> dict[str, Any]:
         "display_name": str(updated_speaker.display_name) if updated_speaker.display_name else None,
         "profile_id": int(updated_speaker.profile_id) if updated_speaker.profile_id else None,
         # Candidates are confined to the tenant of the labeled speaker's file.
-        "organization_id": speaker_lookups.file_organization_id(db, updated_speaker.media_file_id),
+        "organization_id": permission_queries.file_organization_id(
+            db, updated_speaker.media_file_id
+        ),
         "profile_uuid": _get_profile_uuid(
             db, int(updated_speaker.profile_id) if updated_speaker.profile_id else None
         ),
@@ -589,7 +592,7 @@ def store_speaker_match(speaker1_id: int, speaker2_id: int, confidence: float, d
     larger_id = max(speaker1_id, speaker2_id)
 
     # Check if match already exists
-    existing_match = speaker_lookups.speaker_match_for_pair(db, smaller_id, larger_id)
+    existing_match = speaker_lookup_queries.speaker_match_for_pair(db, smaller_id, larger_id)
 
     if existing_match:
         # Update confidence if higher

@@ -24,30 +24,20 @@ all, needed a second gate.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.service_accounts import is_service_account
 from app.core import chat_defaults
 from app.core.exceptions import ConflictError
 from app.core.exceptions import DomainError
 from app.core.exceptions import InvalidInputError
-from app.models.collection import CollectionMember
-from app.models.media import MediaFile
-from app.models.tag import FileTag
-from app.models.tag import Tag
 from app.schemas.chat import ChatScope
+from app.services.chat import scope_queries
 from app.services.chat.conversation_queries import reachable_file_count
-from app.services.file_availability import exclude_unavailable
-from app.services.hidden_media_service import exclude_hidden_for
 from app.services.hidden_media_service import hidden_uuids
 from app.services.request_context import RequestContext
-from app.services.uuid_helpers import get_file_by_uuid_with_permission
-
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Query
 
 logger = logging.getLogger(__name__)
 
@@ -106,78 +96,29 @@ def available_scope_file_count(db: Session, ctx: RequestContext, scope: ChatScop
     )
 
 
-def _visible_files_query(db: Session, ctx: RequestContext) -> Query[Any]:
-    """Base query over files the caller may read, in their tenant scope.
-
-    Every caller still joins through, or filters by, an already-authorized
-    relation — an accessible collection, an accessible-files subquery, or an
-    explicit permission check — so this alone is never the whole access rule.
-    It used to take an ``owned_only`` flag restricting to the caller's own
-    files for the context-size estimator's "all transcripts" branch; that
-    branch now counts through the same accessible-files subquery every other
-    axis in this module uses (see ``count_scope_files``), so nothing calls it
-    with ``owned_only`` any more and the flag was deleted rather than left as
-    a second, unused way to say the same thing.
-    """
-    query = db.query(MediaFile.uuid).filter(MediaFile.status == "completed")
-
-    if ctx.org_id is not None:
-        query = query.filter(MediaFile.organization_id == ctx.org_id)
-    else:
-        query = query.filter(MediaFile.organization_id.is_(None))
-
-    # Unavailable (trashed or quarantined) files are invisible here to EVERYONE, admins
-    # included. Quarantine has no exemption here
-    # exception, unlike the review surfaces (issue #262g originally carved one
-    # out; a later adversarial review removed it). Chat is a retrieval surface,
-    # not a review one (see this module's docstring and `_resolve_explicit_files`
-    # below), and `evidence.py`'s phase-3.5 `_drop_quarantined_hits` already drops
-    # a quarantined file's hits for an admin's unscoped turn unconditionally. An
-    # admin-only bypass HERE — reachable only through the collection/tag axes and
-    # `count_scope_files`'s "All transcripts" estimate — would disagree with that
-    # unconditional drop and with the explicit-file axis, which has never had an
-    # admin bypass (see `_resolve_explicit_files`): three axes admitting a
-    # quarantined file into scope while the fourth (phase 3.5) always removes it
-    # is the exact "two access rules disagreeing" shape this module's admin
-    # bypasses were already removed for. Admins keep the ordinary admin review
-    # UI (`GET /admin/files/quarantined`) for quarantined content.
-    query = exclude_unavailable(query)
-
-    return query
-
-
 def _resolve_explicit_files(db: Session, ctx: RequestContext, file_uuids: list[str]) -> set[str]:
-    """Permission-check each explicitly selected file, skipping inaccessible ones.
+    """The explicitly selected files the caller may read; inaccessible ones are skipped.
 
-    ``is_admin`` is deliberately **not** threaded through to the permission
-    check, even for a caller who genuinely is an admin. The admin bypass in
-    ``get_file_by_uuid_with_permission`` exists for the *review* surfaces
-    (file detail/stream/download) and has no counterpart in the chat
-    retrieval plane: ``hybrid_search_service._build_filters`` gates every
-    OpenSearch read on ``accessible_user_ids`` with no admin arm at all. Scope
-    resolution used to pass the caller's real admin flag through, so a file an
-    admin has neither ownership nor a share of would resolve HERE and then
-    retrieve nothing — a silent, unexplained empty answer, not a leak, but the
-    exact shape of one: two access rules for the same file that disagree.
-    Resolving as an ordinary user makes this axis agree with what retrieval
-    can actually serve. Admins keep the ordinary review path (the admin UI)
-    for quarantined content; chat is a retrieval surface, not a review one.
+    One statement for every pick (``scope_queries.explicit_file_uuids``): it was one
+    ``get_file_by_uuid_with_permission`` call, several statements, per pick. The rule is that
+    function's without a platform bypass, and that is deliberate: the admin bypass exists for
+    the *review* surfaces (file detail/stream/download) and has no counterpart in the chat
+    retrieval plane, where ``hybrid_search_service._build_filters`` gates every OpenSearch read
+    on ``accessible_user_ids`` with no admin arm. A file an admin neither owns nor was shared
+    would resolve here and then retrieve nothing: a silent empty answer, two access rules for
+    the same file that disagree. Admins keep the review UI for quarantined content; chat is a
+    retrieval surface, not a review one.
     """
-    resolved: set[str] = set()
-    for file_uuid in file_uuids:
-        try:
-            media_file = get_file_by_uuid_with_permission(
-                db,
-                file_uuid,
-                ctx.user.id,
-                organization_id=ctx.org_id,
-            )
-        except DomainError:
-            logger.info("Chat scope: skipping inaccessible file %s", file_uuid)
-            continue
-        if media_file.status != "completed":
-            continue
-        resolved.add(str(media_file.uuid))
+    resolved = scope_queries.explicit_file_uuids(
+        db,
+        file_uuids,
+        user_id=ctx.user.id,
+        organization_id=ctx.org_id,
+        owned_only=is_service_account(ctx.user),
+    )
+    skipped = len(set(file_uuids)) - len(resolved)
+    if skipped:
+        logger.info("Chat scope: skipped %d inaccessible or unfinished file(s)", skipped)
     return resolved
 
 
@@ -206,19 +147,13 @@ def _resolve_collections(db: Session, ctx: RequestContext, collection_uuids: lis
     if not allowed_ids:
         return set()
 
-    rows = (
-        _visible_files_query(db, ctx)
-        .join(CollectionMember, CollectionMember.media_file_id == MediaFile.id)
-        .filter(CollectionMember.collection_id.in_(allowed_ids))
-        .all()
-    )
-    return {str(row[0]) for row in rows}
+    return scope_queries.collection_file_uuids(db, allowed_ids, organization_id=ctx.org_id)
 
 
 def _resolve_tags(db: Session, ctx: RequestContext, tag_names: list[str]) -> set[str]:
     """Expand tags to every file the caller can READ that carries them.
 
-    Routed through ``get_accessible_file_ids_subquery`` — the same sharing rule
+    Routed through the accessible-files subquery — the same sharing rule
     ``endpoints/tags.py:_visible_to`` and every owner-scoped listing use, which
     already covers owned files plus collections shared directly and via groups,
     and applies the tenant gate. This axis used to filter on
@@ -237,28 +172,17 @@ def _resolve_tags(db: Session, ctx: RequestContext, tag_names: list[str]) -> set
     was already stale). A collection or an explicit file is named by uuid; a
     tag name is a wide net, and giving admins a tenant-wide one here would
     resolve tags their own tag picker (``_visible_to``) never shows them.
-    Admins do NOT keep quarantine visibility here either: ``_visible_files_
-    query`` excludes a quarantined file for every caller, admin included.
+    Admins do NOT keep quarantine visibility here either: ``scope_queries._visible_files``
+    excludes a quarantined file for every caller, admin included.
     """
     if not tag_names:
         return set()
 
-    from app.services.permission_service import PermissionService
-
-    accessible_files = PermissionService.get_accessible_file_ids_subquery(
-        db, ctx.user.id, organization_id=ctx.org_id
-    )
     # A tag is a wide net, not a pick: the caller's hidden files stay out of it (issue
     # #1102), exactly as they stay out of the tag's file list. A file picked by uuid is kept.
-    rows = exclude_hidden_for(
-        _visible_files_query(db, ctx)
-        .join(FileTag, FileTag.media_file_id == MediaFile.id)
-        .join(Tag, Tag.id == FileTag.tag_id)
-        .filter(Tag.name.in_(tag_names))
-        .filter(MediaFile.id.in_(select(accessible_files))),
-        ctx.user.id,
-    ).all()
-    return {str(row[0]) for row in rows}
+    return scope_queries.tag_file_uuids(
+        db, tag_names, user_id=ctx.user.id, organization_id=ctx.org_id
+    )
 
 
 def resolve_scope_file_uuids(
@@ -361,17 +285,9 @@ def count_scope_files(db: Session, ctx: RequestContext, scope: ChatScope) -> int
         # fix; the LEAK half would be reporting files the caller cannot read,
         # which this cannot do — it is the identical rule retrieval's
         # `accessible_user_ids` term enforces, not a wider one).
-        from app.services.permission_service import PermissionService
-
-        accessible = PermissionService.get_accessible_file_ids_subquery(
-            db, ctx.user.id, organization_id=ctx.org_id
-        )
         # Hidden files are left out of "All transcripts" (issue #1102), so count them out.
-        return int(
-            exclude_hidden_for(
-                _visible_files_query(db, ctx).filter(MediaFile.id.in_(select(accessible))),
-                ctx.user.id,
-            ).count()
+        return scope_queries.accessible_file_count(
+            db, user_id=ctx.user.id, organization_id=ctx.org_id
         )
 
     # Count without enforcing the 500-file ceiling: the estimator exists to WARN

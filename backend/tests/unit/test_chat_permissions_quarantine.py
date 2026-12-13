@@ -3,7 +3,7 @@
 Quarantine is not an OpenSearch filter field — `api/endpoints/search.py`'s
 `_drop_quarantined_search_hits` post-filters the search UI's results in
 Postgres for exactly that reason. Chat had no equivalent: an explicitly-scoped
-turn is protected by `context_resolver._visible_files_query` (which excludes
+turn is protected by `scope_queries._visible_files` (which excludes
 `is_quarantined` files for EVERY caller, admin included — the admin bypass this
 docstring used to describe was itself removed in the pass that added the tests
 below, see `test_scope_resolution_has_no_admin_bypass_on_any_axis`), but an
@@ -418,7 +418,7 @@ def test_count_scope_files_matches_retrieval_for_an_admin_with_a_quarantined_fil
 ):
     """Finding #6: `count_scope_files`'s "All transcripts" estimate must not
     over-count relative to what retrieval will actually search. Before the
-    fix, this counted through `_visible_files_query`'s admin-bypassing branch
+    fix, this counted through `_visible_files`'s admin-bypassing branch
     while phase 3.5 dropped the same file unconditionally — the estimate said
     2 while the turn would search 1."""
     from app.schemas.chat import ChatScope

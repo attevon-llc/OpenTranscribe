@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from sqlalchemy import case
+from sqlalchemy import exists
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import contains_eager
 from sqlalchemy.orm import joinedload
@@ -377,21 +379,19 @@ def get_cluster_detail(
     member_speakers = [m.speaker for m in members if m.speaker]
     redact_speaker_rows(self._privacy, member_speakers)
 
-    # Check which members have transcript segments (= playable
-    # via source media URL + seek to segment timestamps).
+    # Which members have transcript segments (= playable via source media URL + seek to
+    # segment timestamps). Existence only: one index probe per member, where counting read
+    # every segment of every member.
     member_speaker_ids = [int(m.speaker.id) for m in members if m.speaker]
     members_with_segments: set[int] = set()
     if member_speaker_ids:
-        from sqlalchemy import func as sa_func
-
-        seg_rows = (
-            self.db.query(TranscriptSegment.speaker_id)
-            .filter(TranscriptSegment.speaker_id.in_(member_speaker_ids))
-            .group_by(TranscriptSegment.speaker_id)
-            .having(sa_func.count() > 0)
-            .all()
-        )
-        members_with_segments = {r[0] for r in seg_rows if r[0] is not None}
+        has_segment = exists().where(TranscriptSegment.speaker_id == Speaker.id)
+        members_with_segments = {
+            int(sid)
+            for sid in self.db.scalars(
+                select(Speaker.id).where(Speaker.id.in_(member_speaker_ids), has_segment)
+            )
+        }
 
     member_items = []
     for m in members:

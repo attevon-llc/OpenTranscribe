@@ -370,6 +370,10 @@ trap teardown_overlays EXIT
 # falls through to local auth, and feeds ldap-admin's PROGRESSIVE lockout bucket — the exact
 # escalation the comment above warns about, caused by the fix for it.
 LDAP_FIXTURE_USERS_PY="${REPO_ROOT:-.}/backend/tests/e2e/ldap_fixture_users.py"
+# The accounts must EXIST before lldap_set_password can set them: on a new lldap volume (every
+# --fresh stack) LLDAP v0.6.3 answers the password registration of a missing user with 400
+# (`auth/opaque/register/start`, wave Dec-13). This creates the missing ones over GraphQL.
+LLDAP_ACCOUNTS_PY="${REPO_ROOT:-.}/backend/tests/e2e/lldap_accounts.py"
 
 # lldap documents `lldap healthcheck` ("Test whether the LDAP and GraphQL server are responsive",
 # the same command its Docker HEALTHCHECK runs). A freshly started container accepts `docker exec`
@@ -408,7 +412,23 @@ seed_ldap_fixture_users() {
              "${LDAP_SEED_READY_TIMEOUT:-60}s — seeding anyway so the real error is shown" >&2
     fi
 
-    local admin_user="" admin_pass="" kind uid pass ok=true seeded=() err="" out=""
+    # The host side of lldap's HTTP port (a --fresh stack offsets it), for the GraphQL calls.
+    local api_url="" published="" out=""
+    published="$(docker port "$container" 17170/tcp 2>/dev/null | head -n 1)"
+    if [[ -n "$published" ]]; then
+        api_url="http://${published/0.0.0.0/127.0.0.1}"
+    fi
+    if [[ -z "$api_url" ]]; then
+        echo -e "${YELLOW}==>${NC} lldap in $container publishes no 17170 port — cannot" \
+             "create the fixture accounts; setting passwords of whatever exists" >&2
+    elif ! out="$("$VENV_PY" "$LLDAP_ACCOUNTS_PY" "$api_url" 2>&1)"; then
+        echo -e "${YELLOW}==>${NC} could not create the LDAP fixture accounts in $container:" \
+             "${out:-<no output>}" >&2
+    else
+        echo -e "${YELLOW}==>${NC} LDAP fixture accounts: ${out}"
+    fi
+
+    local admin_user="" admin_pass="" kind uid pass ok=true seeded=() err=""
     while IFS=$'\t' read -r kind uid pass; do
         [[ "$kind" == "ADMIN" ]] && { admin_user="$uid"; admin_pass="$pass"; }
     done <<< "$records"

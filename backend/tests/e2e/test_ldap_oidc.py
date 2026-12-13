@@ -45,9 +45,9 @@ from ldap_fixture_users import LDAP_ADMIN
 from ldap_fixture_users import LDAP_NEGATIVE
 from ldap_fixture_users import LDAP_REGULAR
 from ldap_fixture_users import LLDAP_ADMIN_PASSWORD
-from ldap_fixture_users import LLDAP_ADMIN_USER
 from ldap_fixture_users import LLDAP_BASE_DN
 from ldap_fixture_users import LLDAP_BIND_DN
+from lldap_accounts import ensure_fixture_accounts
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
@@ -101,7 +101,6 @@ LDAP_ADMIN_EMAIL = LDAP_ADMIN.email
 LDAP_ADMIN_PASSWORD = LDAP_ADMIN.password
 
 LDAP_REGULAR_USER = LDAP_REGULAR.uid
-LDAP_REGULAR_EMAIL = LDAP_REGULAR.email
 LDAP_REGULAR_PASSWORD = LDAP_REGULAR.password
 
 # A real LLDAP account that is NEVER logged in successfully, reserved for the
@@ -112,7 +111,6 @@ LDAP_REGULAR_PASSWORD = LDAP_REGULAR.password
 # progressive. Because this uid never authenticates successfully, the app never provisions
 # a local User for it, so its bucket belongs to no account and locking it costs nothing.
 LDAP_NEGATIVE_USER = LDAP_NEGATIVE.uid
-LDAP_NEGATIVE_EMAIL = LDAP_NEGATIVE.email
 LDAP_NEGATIVE_PASSWORD = LDAP_NEGATIVE.password
 
 KC_ADMIN_USER = "kc-admin"
@@ -175,39 +173,6 @@ def _wait_keycloak_ready(timeout_s: float = 180.0) -> None:
         # Kept (issue #431): poll interval between readiness probes, no page involved.
         time.sleep(2)
     pytest.fail(f"Keycloak not ready within {timeout_s:.0f}s")
-
-
-def _lldap_graphql(query: str, token: str) -> dict:
-    """Execute a GraphQL query against LLDAP."""
-    data = json.dumps({"query": query}).encode()
-    req = urllib.request.Request(
-        f"{LLDAP_URL}/api/graphql",
-        data=data,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-        },
-    )
-    resp = urllib.request.urlopen(req)
-    return cast(dict, json.loads(resp.read()))
-
-
-def _lldap_get_token() -> str:
-    """Get LLDAP admin JWT token."""
-    data = json.dumps(
-        {
-            "username": LLDAP_ADMIN_USER,
-            "password": LLDAP_ADMIN_PASSWORD,
-        }
-    ).encode()
-    req = urllib.request.Request(
-        f"{LLDAP_URL}/auth/simple/login",
-        data=data,
-        headers={"Content-Type": "application/json"},
-    )
-    resp = urllib.request.urlopen(req)
-    result = cast(dict, json.loads(resp.read()))
-    return cast(str, result["token"])
 
 
 def _app_oidc_enabled(backend_url: str) -> bool:
@@ -349,32 +314,9 @@ def ensure_lldap_running(request):
         else:
             pytest.fail("LLDAP failed to start within 20 seconds")
 
-    # Create test users and groups via GraphQL
-    token = _lldap_get_token()
-
-    # Create groups (ignore errors if they exist)
-    for group_name in ["Admins", "Users"]:
-        try:
-            _lldap_graphql(
-                f'mutation {{ createGroup(name: "{group_name}") {{ id }} }}',
-                token,
-            )
-        except Exception:
-            pass
-
-    # Create users (ignore errors if they exist)
-    for uid, email, name in [
-        (LDAP_ADMIN_USER, LDAP_ADMIN_EMAIL, "LDAP Admin"),
-        (LDAP_REGULAR_USER, LDAP_REGULAR_EMAIL, "LDAP Regular User"),
-        (LDAP_NEGATIVE_USER, LDAP_NEGATIVE_EMAIL, "LDAP Negative Fixture"),
-    ]:
-        try:
-            _lldap_graphql(
-                f'mutation {{ createUser(user: {{id: "{uid}", email: "{email}", displayName: "{name}"}}) {{ id }} }}',
-                token,
-            )
-        except Exception:
-            pass
+    # The accounts, groups and memberships, created where missing (one helper, shared with the
+    # gate's pre-pytest seeding: scripts/lib/dev-test-overlays.sh).
+    ensure_fixture_accounts(LLDAP_URL)
 
     # Set passwords via ldappasswd
     for uid, pw in [
@@ -398,27 +340,6 @@ def ensure_lldap_running(request):
             check=True,
             capture_output=True,
         )
-
-    # Get group IDs
-    result = _lldap_graphql("{ groups { id displayName } }", token)
-    group_ids = {g["displayName"]: g["id"] for g in result["data"]["groups"]}
-
-    # Assign group memberships
-    if "Admins" in group_ids and "Users" in group_ids:
-        admin_gid = group_ids["Admins"]
-        users_gid = group_ids["Users"]
-        for uid, gids in [
-            (LDAP_ADMIN_USER, [admin_gid, users_gid]),
-            (LDAP_REGULAR_USER, [users_gid]),
-        ]:
-            for gid in gids:
-                try:
-                    _lldap_graphql(
-                        f'mutation {{ addUserToGroup(userId: "{uid}", groupId: {gid}) {{ ok }} }}',
-                        token,
-                    )
-                except Exception:
-                    pass
 
 
 @pytest.fixture(scope="session", autouse=True)

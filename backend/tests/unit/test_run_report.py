@@ -131,7 +131,18 @@ def _write_run(
 
 
 @pytest.fixture
-def world(tmp_path: Path) -> dict[str, Path]:
+def whisper_normaliser() -> None:
+    """Skip where transformers is absent: every scored report normalises with its Whisper
+    ``EnglishTextNormalizer`` (``score_asr_parity``), the normaliser the published WERs use. The
+    gate image deliberately lacks transformers, so those tests are also ``host_venv_only``."""
+    pytest.importorskip(
+        "transformers.models.whisper.english_normalizer",
+        reason="the Whisper normaliser needs transformers (host venv only)",
+    )
+
+
+@pytest.fixture
+def world(tmp_path: Path, whisper_normaliser: None) -> dict[str, Path]:
     refs = _write_refs(tmp_path, ["R1", "R2", "R3"])
     base = _write_run(
         tmp_path, "base", {"R1": 1, "R2": 2, "R3": 0, "R4": 0}, {"R1": 10, "R2": 20, "R3": 30, "R4": 20},
@@ -158,6 +169,7 @@ def _md(world: dict[str, Path]) -> str:
     return (world["root"] / "out" / "report.md").read_text()
 
 
+@pytest.mark.host_venv_only
 def test_report_numbers_equal_the_scorer_cli(world: dict[str, Path]) -> None:
     report = _report(world, "new")
     cli = world["root"] / "cli.json"
@@ -189,6 +201,7 @@ def test_report_numbers_equal_the_scorer_cli(world: dict[str, Path]) -> None:
     assert summary["der_025"] == pytest.approx(0.0, abs=1e-9)
 
 
+@pytest.mark.host_venv_only
 def test_comparison_deltas_have_the_right_sign_and_size(world: dict[str, Path]) -> None:
     report = _report(world, "base", "new")
     rows = {(c["metric"], c["other"]): c["delta"] for c in report["comparison"]}
@@ -200,6 +213,7 @@ def test_comparison_deltas_have_the_right_sign_and_size(world: dict[str, Path]) 
     assert "+6.7 pp" not in md
 
 
+@pytest.mark.host_venv_only
 def test_unlabelled_recording_gets_speed_only(world: dict[str, Path]) -> None:
     report = _report(world, "new")
     rec = {r["id"]: r for r in report["runs"][0]["recordings"]}["R4"]
@@ -215,6 +229,7 @@ def test_unlabelled_recording_gets_speed_only(world: dict[str, Path]) -> None:
     assert report["runs"][0]["summary"]["scored"] == 3
 
 
+@pytest.mark.host_venv_only
 def test_missing_vram_is_not_measured_and_present_vram_is_read(world: dict[str, Path]) -> None:
     report = _report(world, "base", "new")
     base, new = report["runs"]
@@ -225,6 +240,7 @@ def test_missing_vram_is_not_measured_and_present_vram_is_read(world: dict[str, 
     assert "base: card memory peaked at 2,500 MiB" in md
 
 
+@pytest.mark.host_venv_only
 def test_missing_inputs_print_not_measured_never_zero(world: dict[str, Path]) -> None:
     report = _report(world, "base")
     base = report["runs"][0]
@@ -268,6 +284,7 @@ class _Cells(html.parser.HTMLParser):
             self.cells[-1] += data
 
 
+@pytest.mark.host_venv_only
 def test_html_and_markdown_carry_the_same_numbers(world: dict[str, Path]) -> None:
     _report(world, "base", "new")
     out = world["root"] / "out"
@@ -278,6 +295,7 @@ def test_html_and_markdown_carry_the_same_numbers(world: dict[str, Path]) -> Non
     assert "prefers-color-scheme: dark" in (out / "report.html").read_text()
 
 
+@pytest.mark.host_venv_only
 def test_paper_macro_and_report_show_the_same_wer(world: dict[str, Path], tmp_path: Path) -> None:
     report = _report(world, "new")
     # the paper's pipeline reads the same score file the report read
@@ -296,7 +314,10 @@ def test_paper_macro_and_report_show_the_same_wer(world: dict[str, Path], tmp_pa
     assert f"{wer * 100:.2f} %" in _md(world)
 
 
-def test_non_ami_icsi_runs_are_labelled_local_only(tmp_path: Path) -> None:
+@pytest.mark.host_venv_only
+def test_non_ami_icsi_runs_are_labelled_local_only(
+    tmp_path: Path, whisper_normaliser: None
+) -> None:
     refs = _write_refs(tmp_path, ["R1"], corpus="devclip")
     run = _write_run(tmp_path, "dev", {"R1": 0}, {"R1": 20.0}, speakers=True, vram=False)
     out = tmp_path / "out"
@@ -307,6 +328,7 @@ def test_non_ami_icsi_runs_are_labelled_local_only(tmp_path: Path) -> None:
     assert "paper-eligible (AMI/ICSI only)" not in md
 
 
+@pytest.mark.host_venv_only
 def test_ami_runs_are_paper_eligible_and_carry_the_licence(world: dict[str, Path]) -> None:
     report = _report(world, "new")
     assert report["runs"][0]["eligibility"] == "paper-eligible (AMI/ICSI only)"

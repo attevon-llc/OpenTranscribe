@@ -38,8 +38,25 @@ def test_the_mode_is_a_real_engine_mode_and_not_the_default() -> None:
     chosen = tomllib.loads(OPERATOR.read_text(encoding="utf-8"))["models"][TABLE]["mode"]
     assert default == "cuda", "the default diarization mode must stay cuda"
     assert chosen in MODES and chosen != default
-    schema = (ROOT / "engine/crates/ot-engine-config/src/schema.rs").read_text(encoding="utf-8")
-    assert f'#[serde(rename = "{chosen}")]' in schema, "the engine does not know this mode"
+    assert f'#[serde(rename = "{chosen}")]' in _speakrs_mode_enum(), (
+        "the engine does not know this mode"
+    )
+
+
+def _speakrs_mode_enum() -> str:
+    """The body of the engine's ``SpeakrsMode`` enum, wherever the config crate keeps it.
+
+    Read from the enum itself, not a whole file: another enum (``TextDevice``) also renames a
+    variant ``cuda``, and the enum has moved file before (``schema.rs`` to ``models_schema.rs``).
+    """
+    found = []
+    for path in sorted((ROOT / "engine/crates/ot-engine-config/src").rglob("*.rs")):
+        source = path.read_text(encoding="utf-8")
+        start = source.find("pub enum SpeakrsMode {")
+        if start >= 0:
+            found.append(source[start : source.index("\n}", start)])
+    assert len(found) == 1, f"expected one SpeakrsMode enum in the config crate, found {len(found)}"
+    return found[0]
 
 
 def test_the_overlay_serves_with_that_operator_file_and_mounts_it_read_only() -> None:

@@ -77,7 +77,13 @@ The same command creates the test users (via
 passwords from `backend/tests/e2e/ldap_fixture_users.py` — prefer that over the loop below, which
 is here to show the mechanism:
 
+The accounts must exist first: on a new lldap volume LLDAP v0.6.3 answers the password
+registration of a missing user with `400 Bad Request` (`auth/opaque/register/start`).
+`backend/tests/e2e/lldap_accounts.py <lldap base url>` creates the missing accounts, groups and
+memberships over GraphQL; the seeding runs it first.
+
 ```bash
+backend/venv/bin/python backend/tests/e2e/lldap_accounts.py http://localhost:17170
 # Reset passwords for test users, from the single source of truth
 backend/venv/bin/python backend/tests/e2e/ldap_fixture_users.py \
   | awk -F'\t' '$1=="USER"{print $2, $3}' \

@@ -385,15 +385,30 @@ def test_a_members_accessible_view_builds_its_set_once_and_pages_on_top(
 
 
 def test_a_personal_callers_accessible_view_is_index_driven(seed_session, seed_handle):
-    """Personal scope has no organization route: owned plus personal shares only."""
+    """Personal scope has no organization route: owned plus personal shares only. The shares
+    drive the read: each share's members are probed by key, never every personal file of the
+    instance hashed against them (the OR of the two share targets did that, 7,880 rows)."""
     db, h = seed_session, seed_handle
     me = h["small_personal"]
+    reachable = int(
+        db.execute(
+            text(
+                "SELECT count(*) FROM media_file WHERE organization_id IS NULL AND (user_id = :u "
+                "OR id IN (SELECT m.media_file_id FROM collection_member m JOIN collection_share s "
+                "ON s.collection_id = m.collection_id WHERE s.target_user_id = :u))"
+            ),
+            {"u": me},
+        ).scalar_one()
+    )
 
     rows, _cursor, _total = _gallery(db, me, None, ownership="all")
     assert rows and len({r.user_id for r in rows}) > 1  # control: the share reaches a neighbour
     plan = _page_plan(db, lambda: _gallery(db, me, None, ownership="all"))
     _no_per_row_subplan(plan)
-    _bounded_page(plan)
+    assert_no_seq_scan(plan, BIG_TABLES)
+    # Each reachable file is read at most twice (its arm, then the page's probe), plus a page.
+    assert rows_read(plan, "media_file") <= 2 * reachable + PAGE, render(plan)
+    assert reachable < PAGE_BOUND, "control: a personal caller reaches a few hundred files"
 
 
 def test_an_org_wide_view_walks_upload_order_inside_the_tenant(seed_session, seed_handle):

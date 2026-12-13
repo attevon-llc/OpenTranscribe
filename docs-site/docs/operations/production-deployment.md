@@ -329,6 +329,34 @@ PG_MAINTENANCE_WORK_MEM=512MB
 PG_MAX_CONNECTIONS=300
 ```
 
+### Required Extension: `pg_trgm`
+
+The administrators' file pickers (title and file name), the admin account search and the share
+picker match a typed fragment anywhere in a column. OpenTranscribe serves them with trigram indexes
+(`pg_trgm`, GIN `gin_trgm_ops`) on `media_file.filename`, `media_file.title`, `user.email` and
+`user.full_name`, so a search reads the matching rows instead of the whole table.
+
+- **The bundled PostgreSQL** (the compose `postgres` service) ships the extension. Nothing to do:
+  the migration step runs `CREATE EXTENSION IF NOT EXISTS pg_trgm`, then the backend builds the
+  four indexes with `CREATE INDEX CONCURRENTLY` after the upgrade, so writes are not blocked.
+- **A managed or external PostgreSQL** must allow the extension before you upgrade. `pg_trgm` is a
+  *trusted* extension (PostgreSQL 13 and later), so the database owner may create it without
+  superuser rights. Amazon RDS and Aurora PostgreSQL, Google Cloud SQL for PostgreSQL and Azure
+  Database for PostgreSQL all support it; on Azure, add `PG_TRGM` to the `azure.extensions`
+  server parameter first. If the role that runs the migration cannot create it, the migration
+  stops with the database's error; run `CREATE EXTENSION pg_trgm;` once as a privileged role and
+  start again.
+- The extension is only an index accelerator. If it is missing, the four indexes are skipped
+  (the backend logs a warning on every start naming it) and searches still return the same rows,
+  slowly on a large library.
+- A search term shorter than three characters has no trigram and cannot use these indexes. It is
+  still answered, one keyset page at a time.
+
+```sql
+-- check, as any role
+SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_trgm';
+```
+
 ### Connection Security
 
 - PostgreSQL's host port is published on `127.0.0.1` only (`POSTGRES_PORT`, default 5176), so it is not reachable from the network.

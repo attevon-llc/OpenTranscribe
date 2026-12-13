@@ -91,11 +91,7 @@ impl<'r> DeviceModel<'r> {
         let plans = match &options.tune {
             None => InvariantPlans::new(rows, None, None),
             Some(tune) => {
-                let key = TuneKey {
-                    device: gpu.context().name()?,
-                    cublaslt_version: gpu.cublaslt_version()?,
-                    model: weights.digest().to_owned(),
-                };
+                let key = TuneKey::for_gpu(gpu, weights.digest().to_owned())?;
                 InvariantPlans::new(rows, Some(TuneTable::open(&tune.models, key)), tune.tuning)
             }
         };
@@ -103,6 +99,16 @@ impl<'r> DeviceModel<'r> {
             return Err(DeviceError::Shape(
                 "an INT8 export needs ot-whisper's `int8` feature (cudakit's INT8 operands)".into(),
             ));
+        }
+        if let Some(origin) = plans.origin() {
+            options.observer.tune_file(&origin);
+            match &origin {
+                Origin::Stale(why) => tracing::warn!(
+                    why,
+                    "the tune file is not valid for this card, build or model: GEMM algorithms are chosen again and the file is replaced"
+                ),
+                origin => tracing::info!(?origin, "tune file"),
+            }
         }
         let device_weights = DeviceWeights::upload(runtime.stream(), weights)?;
         options.observer.transfer(

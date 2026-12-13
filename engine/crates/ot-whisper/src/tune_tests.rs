@@ -6,11 +6,13 @@ use crate::cuda::rows::Site;
 use super::*;
 
 fn key(version: usize) -> TuneKey {
-    TuneKey {
-        device: "NVIDIA GeForce RTX 3080 Ti".to_owned(),
-        cublaslt_version: version,
-        model: "0123456789abcdef0123456789abcdef".to_owned(),
-    }
+    TuneKey::new(
+        "NVIDIA GeForce RTX 3080 Ti".to_owned(),
+        "a1b2c3d4e5f60718293a4b5c6d7e8f90".to_owned(),
+        "8.6".to_owned(),
+        version,
+        "0123456789abcdef0123456789abcdef".to_owned(),
+    )
 }
 
 /// The entry name of a product at `rows`: the whole spec, as the per-row-count plans name it.
@@ -22,10 +24,93 @@ fn spec(rows: usize) -> String {
 }
 
 #[test]
-fn the_file_name_carries_device_version_and_model() {
+fn the_file_name_carries_device_capability_card_version_and_model() {
     assert_eq!(
         key(130_400).file_name(),
-        "nvidia_geforce_rtx_3080_ti-130400-0123456789abcdef.json"
+        "nvidia_geforce_rtx_3080_ti-sm86-a1b2c3d4-130400-0123456789abcdef.json"
+    );
+}
+
+/// Saves one algorithm under `saved`, copies that file over the name `wanted` looks for (as a
+/// restored backup or a copied volume would), and returns how `wanted` found it.
+fn found_under(saved: &TuneKey, wanted: &TuneKey) -> (Origin, Option<MatmulAlgo>) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut old = TuneTable::open(dir.path(), saved.clone());
+    old.record(spec(8), MatmulAlgo([7; 8]));
+    old.save().unwrap();
+    if saved.path(dir.path()) != wanted.path(dir.path()) {
+        std::fs::copy(saved.path(dir.path()), wanted.path(dir.path())).unwrap();
+    }
+    let table = TuneTable::open(dir.path(), wanted.clone());
+    (table.origin().clone(), table.get(&spec(8)))
+}
+
+#[test]
+fn a_file_of_another_card_capability_or_build_is_never_applied() {
+    let base = key(1);
+    let other_card = TuneKey {
+        card: "ffffffffffffffffffffffffffffffff".to_owned(),
+        ..base.clone()
+    };
+    let other_capability = TuneKey {
+        capability: "8.9".to_owned(),
+        ..base.clone()
+    };
+    let other_build = TuneKey {
+        build: "0.0.0-other".to_owned(),
+        ..base.clone()
+    };
+    let other_model = TuneKey {
+        model: "fedcba9876543210fedcba9876543210".to_owned(),
+        ..base.clone()
+    };
+    for wanted in [other_card, other_capability, other_build, other_model] {
+        let (origin, algo) = found_under(&base, &wanted);
+        assert!(matches!(origin, Origin::Stale(_)), "{wanted:?}: {origin:?}");
+        assert_eq!(algo, None, "{wanted:?} reused a stale algorithm");
+    }
+    // The same key reuses the saved choice: what a restart on the same card does.
+    let (origin, algo) = found_under(&base, &base);
+    assert_eq!(origin, Origin::Loaded(1));
+    assert_eq!(algo, Some(MatmulAlgo([7; 8])));
+}
+
+#[test]
+fn the_build_in_a_key_is_this_crates_version() {
+    assert_eq!(key(1).build, env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
+fn a_truncated_file_is_stale_and_the_next_save_replaces_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut good = TuneTable::open(dir.path(), key(1));
+    good.record(spec(8), MatmulAlgo([5; 8]));
+    good.save().unwrap();
+    let path = key(1).path(dir.path());
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, &text[..text.len() / 2]).unwrap();
+
+    let mut table = TuneTable::open(dir.path(), key(1));
+    assert!(
+        matches!(table.origin(), Origin::Stale(_)),
+        "{:?}",
+        table.origin()
+    );
+    assert!(table.is_empty());
+    table.record(spec(8), MatmulAlgo([6; 8]));
+    assert!(table.save().unwrap());
+    assert_eq!(
+        TuneTable::open(dir.path(), key(1)).get(&spec(8)),
+        Some(MatmulAlgo([6; 8]))
+    );
+    let leftovers: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(
+        leftovers.len(),
+        1,
+        "a temporary file stayed behind: {leftovers:?}"
     );
 }
 

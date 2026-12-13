@@ -66,6 +66,7 @@ ot_engine_sched_adjust_total direction
 ot_engine_sched_batch_cap model
 ot_engine_stage_inflight stage
 ot_engine_stage_seconds stage
+ot_engine_tune_file_total model,outcome
 ot_engine_vad_busy_seconds
 ot_engine_vad_cpu_seconds
 ot_engine_vad_thread_cpus

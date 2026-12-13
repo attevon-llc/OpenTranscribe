@@ -148,11 +148,7 @@ mod tests {
     fn table(dir: &std::path::Path) -> TuneTable {
         TuneTable::open(
             dir,
-            TuneKey {
-                device: "d".to_owned(),
-                cublaslt_version: 1,
-                model: "m".to_owned(),
-            },
+            TuneKey::new("d".into(), "c".into(), "8.6".into(), 1, "m".into()),
         )
     }
 

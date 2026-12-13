@@ -197,6 +197,20 @@ label_enum!(
 );
 
 label_enum!(
+    /// How a model's persisted GEMM tune file was found when it loaded
+    /// (`ot_engine_tune_file_total{outcome}`).
+    TuneOutcome {
+        /// No file: every product is tuned and the file written.
+        Missing => "missing",
+        /// The file matched the card, build, library and model, and its algorithms are used.
+        Loaded => "loaded",
+        /// The file was for another card, build, library or model, or unreadable: ignored and
+        /// replaced, so the algorithms (and the output bits) may differ from the last start's.
+        Stale => "stale",
+    }
+);
+
+label_enum!(
     /// A part of a Whisper model's device-thread time around a lane check
     /// (`ot_engine_whisper_check_seconds{phase}`).
     WhisperCheckPhase {
@@ -627,6 +641,10 @@ label_set!(ModelFailureLabels {
 label_set!(WhisperStepLabels {
     model: ModelLabel,
     kind: WhisperStepKind
+});
+label_set!(TuneFileLabels {
+    model: ModelLabel,
+    outcome: TuneOutcome
 });
 label_set!(WhisperCheckLabels {
     model: ModelLabel,

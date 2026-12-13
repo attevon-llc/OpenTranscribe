@@ -10,11 +10,14 @@
 //! | [`ModelObserver::transfer`] | `ot_engine_h2d_bytes_total{kind}`, `ot_engine_d2h_bytes_total{kind}` (`TransferMeter`), kind by [`TransferKind::engine_label`] |
 //! | [`ModelObserver::exec`] | `ot_engine_model_compute_seconds{model,op,phase="infer"}`, `ot_engine_model_batch_size{model,op}`, `ot_engine_model_exec_count_total{model,op}`, `ot_engine_model_inference_count_total{model,op}` |
 //! | [`ModelObserver::check_phase`] | `ot_engine_whisper_check_seconds{model,phase}`, phase by [`CheckPhase::as_str`] |
+//! | [`ModelObserver::tune_file`] | `ot_engine_tune_file_total{model,outcome}` |
 //! | [`ModelObserver::group_steps`] | `ot_engine_whisper_lane_group_steps_total{model,kind}`, kind by [`StepKind::as_str`] |
 //!
 //! The bench reads a [`TransferCounts`].
 
 use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::tune::Origin;
 
 /// Which way a copy went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -193,6 +196,13 @@ pub trait ModelObserver: Send + Sync + std::fmt::Debug {
     /// `seconds` of host wall time the device thread spent in `phase`.
     fn check_phase(&self, phase: CheckPhase, seconds: f64) {
         let _ = (phase, seconds);
+    }
+
+    /// How the model's tune file was found when it loaded. A [`Origin::Stale`] file (another
+    /// card, build or library version, or unreadable) is replaced, so the model's GEMM
+    /// algorithms are chosen again and its output bits may differ from the last start's.
+    fn tune_file(&self, origin: &Origin) {
+        let _ = origin;
     }
 }
 

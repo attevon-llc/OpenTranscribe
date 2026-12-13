@@ -449,11 +449,7 @@ mod tests {
     #[test]
     fn a_bias_key_without_an_entry_takes_the_algorithm_of_its_plain_product() {
         let dir = tempfile::tempdir().unwrap();
-        let tune = TuneKey {
-            device: "d".to_owned(),
-            cublaslt_version: 1,
-            model: "m".to_owned(),
-        };
+        let tune = TuneKey::new("d".into(), "c".into(), "8.6".into(), 1, "m".into());
         let mut table = TuneTable::open(dir.path(), tune);
         let with = ProductKey::of(Site::Decoder, &biased(5));
         let plain = with.without_bias().unwrap();
@@ -466,11 +462,7 @@ mod tests {
         // The plain product never borrows from a biased one.
         let mut other = TuneTable::open(
             dir.path(),
-            TuneKey {
-                device: "e".to_owned(),
-                cublaslt_version: 1,
-                model: "m".to_owned(),
-            },
+            TuneKey::new("e".into(), "c".into(), "8.6".into(), 1, "m".into()),
         );
         other.record(with.to_string(), MatmulAlgo([5; 8]));
         assert_eq!(stored_algo(&other, &plain), None);

@@ -159,6 +159,9 @@ pub struct EngineMetrics {
     /// `ot_engine_whisper_check_seconds{model,phase}`: a Whisper model's device-thread time
     /// around its lane checks, by phase.
     pub whisper_check_seconds: HistFamily<WhisperCheckLabels>,
+    /// `ot_engine_tune_file_total{model,outcome}`: how a model's persisted GEMM tune file was
+    /// found at load. A `stale` file means the algorithms were chosen again.
+    pub tune_file: Family<TuneFileLabels, Counter>,
     /// The models on the card now, by registry id (`/healthz` `resident_models`).
     resident: Mutex<BTreeSet<String>>,
     /// `ot_engine_role_state{role,state}`: 1 for the state each configured role is in, 0 for
@@ -245,6 +248,7 @@ impl EngineMetrics {
             model_evictions: Family::default(),
             registry_wait_seconds: Family::new_with_constructor(Buckets(seconds_buckets)),
             whisper_lane_group_steps: Family::default(),
+            tune_file: Family::default(),
             whisper_check_seconds: Family::new_with_constructor(Buckets(fast_seconds_buckets)),
             resident: Mutex::default(),
             role_state: Family::default(),
@@ -470,6 +474,11 @@ impl EngineMetrics {
             "whisper_lane_group_steps",
             "Group-steps a Whisper decode lane spent, by kind (prompt, search; replay is retired and reads 0)",
             self.whisper_lane_group_steps.clone(),
+        );
+        r.register(
+            "tune_file",
+            "How a model's persisted GEMM tune file was found at load (loaded, missing, stale)",
+            self.tune_file.clone(),
         );
         r.register(
             "whisper_check_seconds",

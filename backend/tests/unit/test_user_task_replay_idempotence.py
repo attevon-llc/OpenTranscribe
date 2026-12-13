@@ -239,6 +239,8 @@ def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
 def test_every_replayable_user_task_is_pinned_by_a_test_here():
     pinned = {
         "update_file_access_index",
+        # test_collection_access_reindex_task.py: a second walk rewrites the same files.
+        "update_file_access_index_for_collection",
         "update_file_tags_index",
         "propagate_speaker_rename",
         "propagate_title_rename",

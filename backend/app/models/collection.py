@@ -113,15 +113,24 @@ class Collection(OwnerSinceMixin, Base):
 
     # Relationships
     user: Mapped["User | None"] = relationship("User", back_populates="collections")
+    # ``passive_deletes``: ``collection_member.collection_id`` is ON DELETE CASCADE, so deleting
+    # a collection is one DELETE and the database removes the members. Without it the ORM loads
+    # every member and issues one DELETE per row, which grows with the collection.
     collection_members: Mapped[list["CollectionMember"]] = relationship(
-        "CollectionMember", back_populates="collection", cascade="all, delete-orphan"
+        "CollectionMember",
+        back_populates="collection",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
     default_summary_prompt: Mapped["SummaryPrompt | None"] = relationship(
         "SummaryPrompt", foreign_keys=[default_summary_prompt_id]
     )
     # Sharing relationships
     shares: Mapped[list["CollectionShare"]] = relationship(
-        "CollectionShare", back_populates="collection", cascade="all, delete-orphan"
+        "CollectionShare",
+        back_populates="collection",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 

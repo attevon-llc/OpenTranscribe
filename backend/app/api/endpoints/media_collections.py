@@ -44,19 +44,19 @@ from app.schemas.collection import CollectionPage
 from app.schemas.collection import CollectionUpdate
 from app.schemas.collection import CollectionVisibilityUpdate
 from app.services import audit_outbox
-from app.services.collection_queries import collection_member_file_ids
 from app.services.collection_queries import collection_name_taken_for_creator
 from app.services.collection_queries import collection_name_taken_in_tenant_of
 from app.services.collection_visibility import members_without_access
 from app.services.content_audit import AuditedResource
 from app.services.content_audit import stage_content_event
 from app.services.content_hold_queries import collection_has_active_hold
+from app.services.content_hold_queries import held_member_file_ids
 from app.services.permission_service import PermissionService
 from app.services.request_context import RequestContext
 from app.services.uuid_helpers import get_collection_by_uuid_with_permission
 from app.services.uuid_helpers import get_collection_by_uuid_with_sharing
 from app.services.uuid_helpers import require_resource_owner
-from app.tasks.search_file_field_tasks import update_file_access_index
+from app.tasks.search_file_field_tasks import update_file_access_index_for_collection
 from app.utils.websocket_notify import send_ws_event
 
 logger = logging.getLogger(__name__)
@@ -356,16 +356,22 @@ def delete_collection(
             action="delete_collection",
         )
 
-    # Capture the members before the cascade removes them; reindex after the commit so the
-    # rewrite reads the collection as gone.
-    file_ids = collection_member_file_ids(db, collection.id)
-    # Deleting the collection would take a held member out of it (legal-hold freeze).
-    refuse_if_frozen(db, file_ids, actor=current_user, action="delete_collection")
+    # Deleting the collection would take a held member out of it (legal-hold freeze). One
+    # EXISTS statement finds the held members (at most HELD_MEMBERS_REPORTED of them), so the
+    # check never loads the member list.
+    refuse_if_frozen(
+        db,
+        held_member_file_ids(db, int(collection.id)),
+        actor=current_user,
+        action="delete_collection",
+    )
 
+    # The database cascades the members away, so the reindex cannot read them afterwards: the
+    # worker finds the stale files from the search documents that still list this id.
+    collection_id = int(collection.id)
     db.delete(collection)
     db.commit()
-    if file_ids:
-        update_file_access_index.delay(file_ids)
+    update_file_access_index_for_collection.delay(collection_id, collection_deleted=True)
 
     return {"message": "Collection deleted successfully"}
 

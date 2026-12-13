@@ -148,6 +148,7 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/search_availability_task.py::availability_reconcile",
             "tasks/org_content_transfer_task.py::restamp",
             "tasks/search_file_field_tasks.py::update_file_access_index",
+            "tasks/search_file_field_tasks.py::update_file_access_index_for_collection",
             "tasks/search_file_field_tasks.py::update_file_tags_index",
             "tasks/search_file_field_tasks.py::index_file_summary",
             "tasks/search_index_sweep_task.py::search_index_sweep_task",

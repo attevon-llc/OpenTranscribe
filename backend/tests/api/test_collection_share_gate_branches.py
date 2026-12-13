@@ -68,13 +68,15 @@ def test_a_group_cannot_be_shared_the_same_collection_twice(client, gov):
         assert client.post(url, json=body).status_code == 400
 
 
-def test_each_share_change_reindexes_the_members_and_notifies(client, gov, monkeypatch):
+def test_each_share_change_reindexes_the_collection_and_notifies(client, gov, monkeypatch):
     from app.api.endpoints import media_collections_shares as shares
 
-    reindexed: list[list[int]] = []
+    reindexed: list[int] = []
     notified: list[tuple[int, str]] = []
     monkeypatch.setattr(
-        shares.update_file_access_index, "delay", lambda ids: reindexed.append(list(ids))
+        shares.update_file_access_index_for_collection,
+        "delay",
+        lambda collection_id: reindexed.append(collection_id),
     )
     monkeypatch.setattr(
         shares, "send_ws_event", lambda uid, kind, _data: notified.append((uid, kind))
@@ -91,7 +93,7 @@ def test_each_share_change_reindexes_the_members_and_notifies(client, gov, monke
         share = f"{base}/{_share_uuid(gov, collection)}"
         assert client.put(share, json={"permission": "editor"}).status_code == 200
         assert client.delete(share).status_code == 204
-    assert reindexed == [[media_file.id]] * 3
+    assert reindexed == [collection.id] * 3
     assert notified[:2] == [
         (gov.bob.id, NOTIFICATION_TYPE_COLLECTION_SHARED),
         (gov.bob.id, NOTIFICATION_TYPE_COLLECTION_SHARE_UPDATED),

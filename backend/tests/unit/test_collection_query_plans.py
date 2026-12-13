@@ -123,17 +123,56 @@ def test_a_usable_prompt_is_a_point_read(seed_session, seed_handle):
     assert scanned(plan) < POINT, render(plan)
 
 
-def test_one_collections_member_ids_and_shares_are_index_reads(seed_session, seed_handle):
+def test_one_collections_member_page_and_shares_are_index_reads(seed_session, seed_handle):
     db, h = seed_session, seed_handle
     cid = h["shared_collection_a"]
     by_collection = indexes_led_by(db, "collection_member", "collection_id")
+    total = _members(db, cid)
+    assert total > 5, "the world must hold enough members to need a second page"
 
-    assert len(cq.collection_member_file_ids(db, cid)) == _members(db, cid)
+    first = cq.collection_member_file_id_page(db, cid, after_file_id=None, limit=5)
+    second = cq.collection_member_file_id_page(db, cid, after_file_id=first[-1], limit=5)
+    assert len(first) == 5 and first == sorted(first)
+    assert second and second[0] > first[-1]
     assert cq.collection_has_shares(db, cid) is True
-    plan = _plan(db, lambda: cq.collection_member_file_ids(db, cid))
-    _reads_one_of(plan, by_collection)
-    assert_scope_in_index_cond(plan, "collection_member", "collection_id")
+    for after in (None, first[-1]):
+        plan = _plan(
+            db,
+            lambda after=after: cq.collection_member_file_id_page(
+                db, cid, after_file_id=after, limit=5
+            ),
+        )
+        _reads_one_of(plan, by_collection)
+        assert_scope_in_index_cond(plan, "collection_member", "collection_id")
+        assert rows_read(plan, "collection_member") <= 5 + POINT, render(plan)
     _plan(db, lambda: cq.collection_has_shares(db, cid))
+
+
+def test_the_held_member_probe_reads_the_collections_members_by_index(seed_session, seed_handle):
+    from app.services.content_hold_queries import held_member_file_ids
+
+    db, h = seed_session, seed_handle
+    cid = h["shared_collection_a"]
+    assert held_member_file_ids(db, cid, limit=5) == []
+    plan = _plan(db, lambda: held_member_file_ids(db, cid, limit=5))
+    _reads_one_of(plan, indexes_led_by(db, "collection_member", "collection_id"))
+    assert_scope_in_index_cond(plan, "collection_member", "collection_id")
+
+    held = _ids(
+        db,
+        "SELECT media_file_id FROM collection_member WHERE collection_id = :c "
+        "ORDER BY media_file_id LIMIT 2",
+        c=cid,
+    )
+    savepoint = db.begin_nested()
+    try:
+        db.execute(
+            text("UPDATE media_file SET legal_hold = true WHERE id = ANY(:ids)"), {"ids": held}
+        )
+        assert held_member_file_ids(db, cid, limit=5) == held
+        assert held_member_file_ids(db, cid, limit=1) == held[:1]
+    finally:
+        savepoint.rollback()
 
 
 # --- listing ---------------------------------------------------------------------------------

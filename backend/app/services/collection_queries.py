@@ -79,14 +79,21 @@ def collection_name_taken_in_tenant_of(db: Session, collection: Collection, name
     )
 
 
-def collection_member_file_ids(db: Session, collection_id: int) -> list[int]:
-    """Ids of every file in the collection."""
-    return [
-        cm.media_file_id
-        for cm in db.query(CollectionMember.media_file_id)
-        .filter(CollectionMember.collection_id == collection_id)
-        .all()
-    ]
+def collection_member_file_id_page(
+    db: Session, collection_id: int, *, after_file_id: int | None, limit: int
+) -> list[int]:
+    """Up to ``limit`` member file ids of the collection past ``after_file_id``, ascending.
+
+    Keyset on ``media_file_id`` over ``_collection_member_uc (collection_id, media_file_id)``:
+    a worker walks a collection of any size in bounded pages, resuming from the last id it saw.
+    """
+    query = db.query(CollectionMember.media_file_id).filter(
+        CollectionMember.collection_id == collection_id
+    )
+    if after_file_id is not None:
+        query = query.filter(CollectionMember.media_file_id > after_file_id)
+    ordered = query.order_by(CollectionMember.media_file_id, CollectionMember.id)
+    return [row[0] for row in ordered.limit(limit).all()]
 
 
 def collection_has_shares(db: Session, collection_id: int) -> bool:

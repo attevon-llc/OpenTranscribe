@@ -112,20 +112,26 @@ def test_rename_may_reuse_a_name_held_in_another_tenant(client, gov):
         assert client.put(url, json={"name": taken.name}).status_code == 400
 
 
-def test_deleting_a_collection_reindexes_its_members(client, gov, monkeypatch):
+def test_deleting_a_collection_reindexes_by_collection_id(client, gov, monkeypatch):
     from app.api.endpoints import media_collections
 
-    sent: list[list[int]] = []
+    sent: list[tuple[tuple, dict]] = []
     monkeypatch.setattr(
-        media_collections.update_file_access_index, "delay", lambda ids: sent.append(list(ids))
+        media_collections.update_file_access_index_for_collection,
+        "delay",
+        lambda *args, **kwargs: sent.append((args, kwargs)),
     )
     full, empty = gov.collection(gov.alice), gov.collection(gov.alice)
-    media_file = gov.file(gov.alice)
-    gov.put(full, media_file)
+    gov.put(full, gov.file(gov.alice))
     with gov.acting_as(gov.alice):
         assert client.delete(f"/api/collections/{empty.uuid}").status_code == 200
         assert client.delete(f"/api/collections/{full.uuid}").status_code == 200
-    assert sent == [[media_file.id]]
+    # Only the id travels: the worker finds the members, and after the cascade it does so
+    # from the index, which the ``collection_deleted`` flag tells it.
+    assert sent == [
+        ((empty.id,), {"collection_deleted": True}),
+        ((full.id,), {"collection_deleted": True}),
+    ]
 
 
 def test_personal_collection_refuses_the_callers_own_org_file(client, gov):

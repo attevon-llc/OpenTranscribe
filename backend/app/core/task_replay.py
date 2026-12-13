@@ -88,6 +88,7 @@ REPLAYABLE_TASKS: frozenset[str] = frozenset(
         # names that a finished run has already replaced), so a second run converges.
         # Pinned by tests/unit/test_user_task_replay_idempotence.py.
         "update_file_access_index",
+        "update_file_access_index_for_collection",
         "update_file_tags_index",
         "propagate_speaker_rename",
         "propagate_title_rename",

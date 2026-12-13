@@ -7,6 +7,8 @@ without re-embedding the transcript; the transcript indexer itself lives in
 """
 
 import logging
+from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
@@ -79,6 +81,99 @@ def _rebuild_on_conflicts(response: dict[str, Any], file_id: int, what: str) -> 
     return outcome is not None and outcome is not ReindexDispatch.FAILED
 
 
+#: File ids per page of a collection-wide ACL rewrite: one Postgres page, one pass.
+ACCESS_REINDEX_PAGE = 200
+
+
+@dataclass
+class _AccessPass:
+    """What one or more ACL-rewrite passes did, for the task result."""
+
+    updated: int = 0
+    files: int = 0
+    errors: int = 0
+    missing_file_ids: list[int] = field(default_factory=list)
+    rebuild_queued: list[int] = field(default_factory=list)
+
+    def merge(self, other: "_AccessPass") -> None:
+        self.updated += other.updated
+        self.files += other.files
+        self.errors += other.errors
+        self.missing_file_ids += other.missing_file_ids
+        self.rebuild_queued += other.rebuild_queued
+
+    def as_result(self) -> dict[str, Any]:
+        result: dict[str, Any] = {
+            "status": "success",
+            "updated": self.updated,
+            "files": self.files,
+            "errors": self.errors,
+        }
+        if self.missing_file_ids:
+            result["missing_file_ids"] = self.missing_file_ids
+        if self.rebuild_queued:
+            result["rebuild_queued"] = self.rebuild_queued
+        return result
+
+
+def _rewrite_access(client: Any, file_ids: list[int]) -> _AccessPass:
+    """Rewrite ``accessible_user_ids`` and ``collection_ids`` on each file's documents.
+
+    A file that fails is counted and logged, never raised, so one bad file does not stop the
+    rest. ``get_users_with_file_access`` always seeds the set with the file's own owner, so an
+    empty result means the ``MediaFile`` row itself could not be resolved: a real error,
+    reported in ``missing_file_ids`` rather than skipped as a successful no-op.
+    """
+    from app.db.session_utils import session_scope
+    from app.models.collection import CollectionMember
+    from app.services.permission_service import PermissionService
+
+    outcome = _AccessPass(files=len(file_ids))
+    for file_id in file_ids:
+        try:
+            with session_scope() as db:
+                accessible_ids = PermissionService.get_users_with_file_access(db, file_id)
+                collection_ids = [
+                    int(cid)
+                    for (cid,) in db.query(CollectionMember.collection_id).filter(
+                        CollectionMember.media_file_id == file_id
+                    )
+                ]
+
+            if not accessible_ids:
+                outcome.errors += 1
+                outcome.missing_file_ids.append(file_id)
+                logger.warning(
+                    f"File {file_id} could not be resolved while computing access; "
+                    "access index NOT updated for it"
+                )
+                continue
+
+            file_updated, rebuilt = _rewrite_file_documents(
+                client,
+                int(file_id),
+                assignments=(
+                    "ctx._source.accessible_user_ids = params.ids; "
+                    "ctx._source.collection_ids = params.cids"
+                ),
+                params={"ids": accessible_ids, "cids": collection_ids},
+                what="Access index update",
+                refresh=True,
+            )
+            outcome.updated += file_updated
+            if rebuilt:
+                outcome.rebuild_queued.append(int(file_id))
+            logger.debug(
+                f"Updated accessible_user_ids for file {file_id}: "
+                f"{file_updated} chunks, {len(accessible_ids)} users"
+            )
+
+        except (OpenSearchException, SQLAlchemyError) as e:
+            outcome.errors += 1
+            logger.error(f"Failed to update access index for file {file_id}: {e}", exc_info=True)
+    return outcome
+
+
 @celery_app.task(
     name="update_file_access_index",
     priority=UtilityPriority.ROUTINE,
@@ -111,10 +206,7 @@ def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
         caller can tell "this file has no rights to propagate" apart from "we
         never touched this file's ACL."
     """
-    from app.db.session_utils import session_scope
-    from app.models.collection import CollectionMember
     from app.services.opensearch_service import get_opensearch_client
-    from app.services.permission_service import PermissionService
 
     if not file_ids:
         return {"status": "skipped", "reason": "no_file_ids"}
@@ -124,59 +216,7 @@ def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
         logger.warning("OpenSearch client not available, skipping access index update")
         return {"status": "skipped", "reason": "no_opensearch"}
 
-    updated = 0
-    errors = 0
-    missing_file_ids: list[int] = []
-    rebuild_queued: list[int] = []
-
-    for file_id in file_ids:
-        try:
-            # Compute all user IDs with access to this file
-            with session_scope() as db:
-                accessible_ids = PermissionService.get_users_with_file_access(db, file_id)
-                collection_ids = [
-                    int(cid)
-                    for (cid,) in db.query(CollectionMember.collection_id).filter(
-                        CollectionMember.media_file_id == file_id
-                    )
-                ]
-
-            if not accessible_ids:
-                # get_users_with_file_access always seeds the set with the file's
-                # own owner, so an empty result means the MediaFile row itself
-                # could not be resolved — a real error, not "zero accessible
-                # users." A bare `continue` here used to be indistinguishable
-                # from a successful no-op update.
-                errors += 1
-                missing_file_ids.append(file_id)
-                logger.warning(
-                    f"File {file_id} could not be resolved while computing access; "
-                    "access index NOT updated for it"
-                )
-                continue
-
-            file_updated, rebuilt = _rewrite_file_documents(
-                client,
-                int(file_id),
-                assignments=(
-                    "ctx._source.accessible_user_ids = params.ids; "
-                    "ctx._source.collection_ids = params.cids"
-                ),
-                params={"ids": accessible_ids, "cids": collection_ids},
-                what="Access index update",
-                refresh=True,
-            )
-            updated += file_updated
-            if rebuilt:
-                rebuild_queued.append(int(file_id))
-            logger.debug(
-                f"Updated accessible_user_ids for file {file_id}: "
-                f"{file_updated} chunks, {len(accessible_ids)} users"
-            )
-
-        except (OpenSearchException, SQLAlchemyError) as e:
-            errors += 1
-            logger.error(f"Failed to update access index for file {file_id}: {e}", exc_info=True)
+    outcome = _rewrite_access(client, file_ids)
 
     # Unconditional — including when errors > 0. A chat retrieval cache entry is
     # keyed ACL-blind (see retrieval_cache.cache_key), so an ACL rewrite here is
@@ -190,20 +230,89 @@ def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
     bump_corpus_version()
 
     logger.info(
-        f"Access index update complete: {updated} chunks updated across "
-        f"{len(file_ids)} files, {errors} errors"
+        f"Access index update complete: {outcome.updated} chunks updated across "
+        f"{outcome.files} files, {outcome.errors} errors"
     )
-    result: dict[str, Any] = {
-        "status": "success",
-        "updated": updated,
-        "files": len(file_ids),
-        "errors": errors,
-    }
-    if missing_file_ids:
-        result["missing_file_ids"] = missing_file_ids
-    if rebuild_queued:
-        result["rebuild_queued"] = rebuild_queued
-    return result
+    return outcome.as_result()
+
+
+@celery_app.task(
+    name="update_file_access_index_for_collection",
+    priority=UtilityPriority.ROUTINE,
+    max_retries=3,
+    default_retry_delay=10,
+)
+def update_file_access_index_for_collection(
+    collection_id: int, collection_deleted: bool = False
+) -> dict[str, Any]:
+    """Reindex the ACL fields of every file in one collection, a page at a time.
+
+    The request carries only the collection id: it no longer loads every member id and ships
+    the list through the broker. The worker walks the members by keyset
+    (``collection_member_file_id_page``) and rewrites each page with the same pass
+    ``update_file_access_index`` runs.
+
+    A deleted collection has no member rows left (``ON DELETE CASCADE``), so the walk reads
+    the search index instead: every file whose documents still list the collection id is
+    exactly the set whose ``accessible_user_ids`` and ``collection_ids`` are stale. A file
+    added to the collection a moment earlier and not yet indexed under it is covered by the
+    add's own ``update_file_access_index``, which re-reads Postgres when it runs.
+
+    Args:
+        collection_id: Integer id of the collection whose files are rewritten.
+        collection_deleted: True when the collection row is already gone.
+
+    Returns:
+        The same stats as ``update_file_access_index``, or ``status: skipped`` when there is no
+        OpenSearch client.
+    """
+    from app.db.session_utils import session_scope
+    from app.services.collection_queries import collection_member_file_id_page
+    from app.services.opensearch_service import get_opensearch_client
+    from app.services.search.collection_file_index import indexed_file_ids_page
+
+    client = get_opensearch_client()
+    if not client:
+        logger.warning("OpenSearch client not available, skipping collection access update")
+        return {"status": "skipped", "reason": "no_opensearch"}
+
+    def page_of_members(after: int | None) -> list[int]:
+        with session_scope() as db:
+            return collection_member_file_id_page(
+                db, collection_id, after_file_id=after, limit=ACCESS_REINDEX_PAGE
+            )
+
+    def page_of_indexed(after: int | None) -> list[int]:
+        return indexed_file_ids_page(
+            client, collection_id, after_file_id=after, size=ACCESS_REINDEX_PAGE
+        )
+
+    next_page = page_of_indexed if collection_deleted else page_of_members
+    outcome = _AccessPass()
+    after: int | None = None
+    while True:
+        try:
+            page = next_page(after)
+        except (OpenSearchException, SQLAlchemyError) as e:
+            outcome.errors += 1
+            logger.error(f"Could not page collection {collection_id} files: {e}", exc_info=True)
+            break
+        if not page:
+            break
+        outcome.merge(_rewrite_access(client, page))
+        after = page[-1]
+        if len(page) < ACCESS_REINDEX_PAGE:
+            break
+
+    # Bumped once, after every page, for the reason given in ``update_file_access_index``.
+    from app.services.chat.retrieval_cache import bump_corpus_version
+
+    bump_corpus_version()
+    logger.info(
+        f"Collection {collection_id} access update complete: {outcome.updated} chunks across "
+        f"{outcome.files} files, {outcome.errors} errors"
+    )
+    return outcome.as_result()
 
 
 @celery_app.task(

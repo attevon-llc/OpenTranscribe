@@ -66,6 +66,7 @@ def test_the_index_updates_ride_the_utility_queue():
     routes = celery_app.conf.task_routes
     assert routes["update_file_tags_index"] == {"queue": "utility"}
     assert routes["update_file_access_index"] == {"queue": "utility"}
+    assert routes["update_file_access_index_for_collection"] == {"queue": "utility"}
     assert update_file_tags_index.name == "update_file_tags_index"
 
 

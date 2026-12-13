@@ -255,16 +255,17 @@ impl DeviceDecoder {
             // A lane that only aligns has no capture rows and passes no capture: its alignment
             // runs in passes with their own buffers (`super::pass`).
             let mut capture_views = step.aligner.as_deref_mut().and_then(|a| {
-                let geometry = (a.replay_rows, a.heads, a.pitch);
+                let geometry = (a.capture_rows, a.stride, a.heads, a.pitch);
                 let align = a.align.as_mut()?.as_view_mut();
                 Some((a.aslot.as_view(), align, geometry))
             });
             let capture =
                 capture_views
                     .as_mut()
-                    .map(|(aslot, align, (replay_rows, heads, pitch))| Capture {
+                    .map(|(aslot, align, (rows, stride, heads, pitch))| Capture {
                         aslot,
-                        replay_rows: *replay_rows,
+                        rows: *rows,
+                        stride: *stride,
                         heads: *heads,
                         pitch: *pitch,
                         align,

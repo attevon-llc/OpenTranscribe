@@ -85,7 +85,7 @@ fn aligning_shape() -> LaneShape {
         d_model: 1,
         capture_heads: 0,
         frames: FRAMES,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     }
     .aligning(1)

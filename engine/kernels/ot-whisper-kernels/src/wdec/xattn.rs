@@ -79,12 +79,14 @@ pub fn wdec_cross_scores(
 /// The probabilities of one chunk from every chunk's statistics, `p = round(exp(S - m) / Σ)`,
 /// and their weighted sum of the chunk's values into `part[r][head][chunk]` `[64]` FP32, for each
 /// live row of a group, the chunk's values read once for the group. When a
-/// row has `CAPTURE`, `r < replay_rows` and `aslot[layer · heads + head] = k >= 0`, the
-/// probabilities also go to row `(r · positions + pos[r]) · capture_heads + k` of `align`, rows
-/// of `align_pitch` FP16 values.
+/// row has `CAPTURE`, `capture_stride` divides `r`, `a = r / capture_stride < capture_rows` and
+/// `aslot[layer · heads + head] = k >= 0`, the probabilities also go to row
+/// `(a · positions + pos[r]) · capture_heads + k` of `align`, rows of `align_pitch` FP16 values.
+/// A stride of 1 captures every row (an alignment pass); a stride of `width`, each group's first
+/// row (a lane's decode capture, one capture row per group).
 ///
 /// Buffers as `wdec_cross_scores`; `aslot` `[layers · heads]` (empty for no capture), `align`
-/// `[replay_rows][positions][capture_heads][align_pitch]`. Grid `(chunks, d / 64, rows / width)`,
+/// `[capture_rows][positions][capture_heads][align_pitch]`. Grid `(chunks, d / 64, rows / width)`,
 /// [`super::ATTN_THREADS`] threads. M `cross_pv` (`whisper.cu:407`), widened to a group.
 #[kernel]
 #[expect(
@@ -108,7 +110,8 @@ pub fn wdec_cross_pv(
     layers: u32,
     layer: u32,
     positions: u32,
-    replay_rows: u32,
+    capture_rows: u32,
+    capture_stride: u32,
     capture_heads: u32,
     align_pitch: u32,
 ) {
@@ -138,7 +141,8 @@ pub fn wdec_cross_pv(
     };
     let capture = cross::Capture {
         positions: positions as usize,
-        replay_rows: replay_rows as usize,
+        rows: capture_rows as usize,
+        stride: capture_stride as usize,
         heads: capture_heads as usize,
         pitch: align_pitch as usize,
     };

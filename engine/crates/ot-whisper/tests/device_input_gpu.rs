@@ -246,7 +246,7 @@ fn fifty_load_evict_cycles_return_to_the_floor_and_the_footprint_covers_the_lane
     let dims = loaded.model.dims();
     let heads = loaded.weights.manifest().alignment_heads.clone();
     let post = loaded.weights.manifest().word_timing.post();
-    let mut wanted = LaneShape {
+    let wanted = LaneShape {
         groups: 4,
         width: 5,
         positions: dims.max_target_positions,
@@ -254,10 +254,9 @@ fn fifty_load_evict_cycles_return_to_the_floor_and_the_footprint_covers_the_lane
         d_model: dims.d_model,
         capture_heads: heads.len(),
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: true,
         patience: 1.0,
     };
-    wanted.replay_rows = wanted.replay_rows_needed();
     let rules = LaneRules::of(&logit_rules(&loaded.weights)?);
     let context = runtime.gpu().context();
     let free = || -> TestResult<u64> {

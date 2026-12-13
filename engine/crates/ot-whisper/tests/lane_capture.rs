@@ -50,7 +50,7 @@ fn shape(loaded: &Loaded, groups: usize, capture: bool) -> LaneShape {
         d_model: dims.d_model,
         capture_heads: 0,
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     };
     if capture {

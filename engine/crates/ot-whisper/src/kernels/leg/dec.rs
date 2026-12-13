@@ -36,8 +36,8 @@ pub const LAYERS: usize = 2;
 pub const LAYER: usize = 1;
 /// Token embedding rows.
 const VOCAB: usize = 4096;
-/// Replay rows with a capture buffer, capture heads, and the capture line pitch.
-const REPLAY_ROWS: usize = 2;
+/// Capture rows of the buffer, capture heads, and the capture line pitch.
+const CAPTURE_ROWS: usize = 2;
 const CAPTURE_HEADS: usize = 2;
 const PITCH: usize = 1504;
 
@@ -82,7 +82,8 @@ pub fn shared_history(s: &StepShape, pos: &[i32]) -> Vec<i32> {
 }
 
 /// The lane of a case with groups of `width`: its shape, and each row's position and flags, at
-/// mixed positions (0 and 447 included) with a done row, an idle row and capture on two rows.
+/// mixed positions (0 and 447 included) with a done row, an idle row and capture on rows 0 and
+/// 1 and on the first row of group 1.
 #[must_use]
 pub fn lane_rows(width: usize) -> (StepShape, Vec<i32>, Vec<u32>) {
     let rows = GROUPS * width;
@@ -105,6 +106,7 @@ pub fn lane_rows(width: usize) -> (StepShape, Vec<i32>, Vec<u32>) {
         flags[1] |= flag::CAPTURE;
         flags[2] |= flag::DONE;
         flags[3] = 0;
+        flags[width] |= flag::CAPTURE;
     }
     (shape, pos, flags)
 }
@@ -385,7 +387,11 @@ impl<'a> Case<'a> {
         let mut aslot = vec![-1i32; LAYERS * s.heads()];
         aslot[LAYER * s.heads() + 3] = 0;
         aslot[LAYER * s.heads() + 17] = 1;
-        let align_len = REPLAY_ROWS * POSITIONS * CAPTURE_HEADS * PITCH;
+        // W = 5 captures as a lane's decode does, one row per group (stride W: rows 0 and 5,
+        // row 1 skipped); the others as an alignment pass does, every row (stride 1: rows 0
+        // and 1, row W past the buffer).
+        let stride = if s.width == 5 { s.width } else { 1 };
+        let align_len = CAPTURE_ROWS * POSITIONS * CAPTURE_HEADS * PITCH;
         let mut align = vec![-1.0f32; align_len];
         let mut want = vec![0.0; s.rows * D];
         reference::cross_attn(
@@ -398,7 +404,8 @@ impl<'a> Case<'a> {
             },
             Some(&mut reference::Capture {
                 aslot: &aslot,
-                replay_rows: REPLAY_ROWS,
+                rows: CAPTURE_ROWS,
+                stride,
                 heads: CAPTURE_HEADS,
                 pitch: PITCH,
                 align: &mut align,
@@ -439,7 +446,8 @@ impl<'a> Case<'a> {
             let mut align_view = align_dev.as_view_mut();
             let mut capture = Capture {
                 aslot: &aslot_view,
-                replay_rows: REPLAY_ROWS,
+                rows: CAPTURE_ROWS,
+                stride,
                 heads: CAPTURE_HEADS,
                 pitch: PITCH,
                 align: &mut align_view,

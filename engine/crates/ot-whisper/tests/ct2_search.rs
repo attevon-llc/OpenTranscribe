@@ -379,7 +379,7 @@ fn run_lanes(
         d_model: 1,
         capture_heads: 0,
         frames: 0,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 2.0,
     };
     let mut results = BTreeMap::new();

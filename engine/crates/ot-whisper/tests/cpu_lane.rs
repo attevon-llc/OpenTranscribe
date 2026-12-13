@@ -77,7 +77,7 @@ fn shape(loaded: &Loaded, (groups, width): (usize, usize)) -> LaneShape {
         d_model: dims.d_model,
         capture_heads: 0,
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     }
 }

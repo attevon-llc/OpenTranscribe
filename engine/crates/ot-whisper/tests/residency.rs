@@ -57,7 +57,7 @@ fn turbo() -> Dims {
 /// A beam-5 lane of `groups` groups that aligns every group.
 fn shape(groups: usize) -> LaneShape {
     let d = turbo();
-    let mut s = LaneShape {
+    LaneShape {
         groups,
         width: 5,
         positions: d.max_target_positions,
@@ -65,11 +65,9 @@ fn shape(groups: usize) -> LaneShape {
         d_model: d.d_model,
         capture_heads: 6,
         frames: d.max_source_positions,
-        replay_rows: 0,
+        decode_capture: true,
         patience: 1.0,
-    };
-    s.replay_rows = s.replay_rows_needed();
-    s
+    }
 }
 
 fn footprint(s: &LaneShape) -> Result<LaneFootprint, DeviceError> {
@@ -126,7 +124,7 @@ fn a_refused_lease_shrinks_the_lane_to_half_the_groups_and_retries_once() -> R {
         Ok::<_, Build<DeviceError>>(s.groups)
     })?;
     assert_eq!(leased.shape.groups, 4);
-    assert_eq!(leased.shape.replay_rows, shape(4).replay_rows);
+    assert_eq!(leased.shape.capture_rows(), shape(4).capture_rows());
     // The refusal came before any allocation: only the smaller lane was built.
     assert_eq!(tried, [4]);
     assert_eq!(workspace_leased(&gov), four);

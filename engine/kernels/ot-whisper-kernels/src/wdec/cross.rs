@@ -345,10 +345,12 @@ pub(super) unsafe fn scores(
     }
 }
 
-/// Where [`pv`] writes captured probabilities.
+/// Where [`pv`] writes captured probabilities: lane row `r` to capture row `r / stride`, for
+/// the rows `stride` divides, below `rows` capture rows.
 pub(super) struct Capture {
     pub(super) positions: usize,
-    pub(super) replay_rows: usize,
+    pub(super) rows: usize,
+    pub(super) stride: usize,
     pub(super) heads: usize,
     pub(super) pitch: usize,
 }
@@ -512,9 +514,15 @@ pub(super) unsafe fn pv(
                 // launcher checks `part` holds `rows · heads · chunks · 64` values.
                 unsafe { *part.get_unchecked_mut(at) = s };
             }
-            if call.capture >> k & 1 != 0 && row < capture.replay_rows && index < aslot.len() {
+            if call.capture >> k & 1 != 0
+                && capture.stride > 0
+                && row.is_multiple_of(capture.stride)
+                && row / capture.stride < capture.rows
+                && index < aslot.len()
+            {
                 let slot = aslot[index];
-                let line = (row * capture.positions + call.pos[k] as usize) * capture.heads;
+                let line = (row / capture.stride * capture.positions + call.pos[k] as usize)
+                    * capture.heads;
                 let mut jj = tid;
                 while slot >= 0 && (slot as usize) < capture.heads && jj < n {
                     let at = (line + slot as usize) * capture.pitch + j0 + jj;

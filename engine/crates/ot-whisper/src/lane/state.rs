@@ -135,10 +135,10 @@ pub struct LaneShape {
     pub capture_heads: usize,
     /// Encoder positions (1,500).
     pub frames: usize,
-    /// Rows `A` with decode-capture buffers (AlignAtt only: [`Self::capturing_decode`]); 0 for a
-    /// lane that only aligns, whose passes hold their own buffers. A group's first row captures
-    /// its decode below it.
-    pub replay_rows: usize,
+    /// Whether each group keeps a decode-capture row (AlignAtt only: [`Self::capturing_decode`]);
+    /// false for a lane that only aligns, whose passes hold their own buffers. Only a group's
+    /// first row captures, so the lane holds one capture row per group ([`Self::capture_rows`]).
+    pub decode_capture: bool,
     /// Beam patience (CTranslate2's `patience`, at least 1).
     pub patience: f32,
 }
@@ -156,7 +156,7 @@ impl LaneShape {
             d_model: dims.d_model,
             capture_heads: 0,
             frames: dims.max_source_positions,
-            replay_rows: 0,
+            decode_capture: false,
             patience: 1.0,
         }
     }
@@ -170,11 +170,11 @@ impl LaneShape {
         self
     }
 
-    /// This lane with a capture row for each group's first row, so a greedy window can capture
-    /// its decode (AlignAtt reads the decoder's attention while it decodes).
+    /// This lane with a capture row for each group, so a greedy window can capture its decode
+    /// (AlignAtt reads the decoder's attention while it decodes).
     #[must_use]
     pub fn capturing_decode(mut self) -> Self {
-        self.replay_rows = self.replay_rows_needed();
+        self.decode_capture = true;
         self
     }
 
@@ -210,11 +210,14 @@ impl LaneShape {
         spans
     }
 
-    /// Capture rows a lane needs for every group: each group's first row, as only rows below
-    /// `replay_rows` capture.
+    /// Decode-capture rows the lane holds: one per group when it captures its decode, else 0.
+    /// Only a group's first row is ever flagged `CAPTURE` (a greedy window decodes on it alone,
+    /// and the search kernels clear the flag on every row they write), and its capture is read
+    /// back by group, so row `g` of the buffer is group `g`'s: the step writes lane row `r` to
+    /// capture row `r / W` when `W` divides `r` (`wdec_cross_pv`'s capture stride).
     #[must_use]
-    pub fn replay_rows_needed(&self) -> usize {
-        self.groups.saturating_sub(1) * self.width + 1
+    pub fn capture_rows(&self) -> usize {
+        if self.decode_capture { self.groups } else { 0 }
     }
 
     /// Whether a window of every group can be aligned: alignment heads are set.
@@ -223,11 +226,11 @@ impl LaneShape {
         self.capture_heads > 0 && self.groups > 0
     }
 
-    /// Whether a greedy window of every group can capture its decode: the lane aligns and every
-    /// group's first row has a capture buffer.
+    /// Whether a greedy window of every group can capture its decode: the lane aligns and keeps
+    /// a capture row per group.
     #[must_use]
     pub fn captures_decode(&self) -> bool {
-        self.aligns() && self.replay_rows >= self.replay_rows_needed()
+        self.aligns() && self.decode_capture
     }
 
     /// The span that covers groups `0..=last`: the next power of two, at most `G` (scriptrs'
@@ -300,10 +303,10 @@ impl LaneLayout {
             (
                 "align",
                 Elem::F16,
-                shape.replay_rows * t * shape.capture_heads,
+                shape.capture_rows() * t * shape.capture_heads,
                 shape.frames,
             ),
-            ("tprob", Elem::F32, shape.replay_rows, t),
+            ("tprob", Elem::F32, shape.capture_rows(), t),
             ("step", Elem::U32, 1, 1),
         ];
         let mut offset = 0;
@@ -350,7 +353,7 @@ mod tests {
             d_model: 1280,
             capture_heads: 6,
             frames: 1500,
-            replay_rows: 0,
+            decode_capture: false,
             patience: 1.0,
         }
     }
@@ -358,7 +361,7 @@ mod tests {
     #[test]
     fn every_buffer_and_row_is_16_byte_aligned_and_none_overlap() {
         let layout = LaneLayout::new(LaneShape {
-            replay_rows: 3,
+            decode_capture: true,
             patience: 1.5,
             ..turbo(3, 5)
         });
@@ -407,11 +410,19 @@ mod tests {
 
     #[test]
     fn a_capture_row_of_turbo_is_the_planned_8_1_mb() {
-        let layout = LaneLayout::new(LaneShape {
-            replay_rows: 1,
-            ..turbo(1, 1)
-        });
+        let layout = LaneLayout::new(turbo(1, 1).capturing_decode());
         let align = layout.buffer("align").map(Buffer::bytes);
         assert_eq!(align, Some(448 * 6 * 1504 * 2)); // 1500 frames padded to 1504 per row
+    }
+
+    #[test]
+    fn a_capturing_lane_holds_one_capture_row_per_group_whatever_its_width() {
+        for (groups, width) in [(1, 1), (3, 1), (8, 5), (6, 8)] {
+            let plain = turbo(groups, width);
+            assert_eq!(plain.capture_rows(), 0);
+            let capturing = plain.capturing_decode();
+            assert_eq!(capturing.capture_rows(), groups, "{groups} x {width}");
+            assert!(capturing.captures_decode());
+        }
     }
 }

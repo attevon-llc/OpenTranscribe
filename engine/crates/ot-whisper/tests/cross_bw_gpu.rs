@@ -60,8 +60,8 @@ const FRAMES: usize = 1500;
 const BEAM: usize = 5;
 /// Most K/V slots a large-v3 case allocates (245.8 MB each); further groups share them.
 const LARGE_SLOTS: usize = 8;
-/// Replay rows with a capture buffer, capture heads and the capture line pitch.
-const REPLAY_ROWS: usize = 2;
+/// Capture rows (stride 1: the first two rows), capture heads and the capture line pitch.
+const CAPTURE_ROWS: usize = 2;
 const CAPTURE_HEADS: usize = 2;
 const PITCH: usize = 1504;
 /// Where a slot does not exist: the kernels write NaN for the group.
@@ -122,7 +122,7 @@ impl Case {
         let rows = groups * width;
         let slots = groups.min(max_slots);
         let mut flags = vec![flag::ACTIVE; rows];
-        for f in flags.iter_mut().take(REPLAY_ROWS) {
+        for f in flags.iter_mut().take(CAPTURE_ROWS) {
             *f |= flag::CAPTURE;
         }
         Self {
@@ -264,7 +264,7 @@ struct Written {
 
 impl Written {
     fn new(stream: &Arc<CudaStream>, case: &Case) -> Self {
-        let lines = REPLAY_ROWS * POSITIONS * CAPTURE_HEADS * PITCH;
+        let lines = CAPTURE_ROWS * POSITIONS * CAPTURE_HEADS * PITCH;
         Self {
             scratch: CrossScratch::new(stream, case.rows(), D / 64, case.frames).unwrap(),
             out: stream.alloc_zeros(case.rows() * D).unwrap(),
@@ -318,7 +318,8 @@ fn step_once(
     let mut align = written.align.as_view_mut();
     let mut capture = Capture {
         aslot: &aslot,
-        replay_rows: REPLAY_ROWS,
+        rows: CAPTURE_ROWS,
+        stride: 1,
         heads: CAPTURE_HEADS,
         pitch: PITCH,
         align: &mut align,

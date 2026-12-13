@@ -386,7 +386,8 @@ impl DeviceAligner {
                 },
                 capture: Some(Capture {
                     aslot: &aslot,
-                    replay_rows: m,
+                    rows: m,
+                    stride: 1,
                     heads,
                     pitch,
                     align: &mut capture,

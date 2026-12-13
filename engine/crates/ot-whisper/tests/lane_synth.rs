@@ -75,7 +75,7 @@ fn run_lane(
         d_model: dims.d_model,
         capture_heads: 0,
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     };
     let rules = LaneRules::of(&search.rules);
@@ -194,7 +194,7 @@ fn the_lane_picks_the_most_likely_language_with_its_soft_max_probability() -> Te
         d_model: dims.d_model,
         capture_heads: 0,
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     };
     let stepper = ModelStepper::new(model, shape.rows(), shape.positions);

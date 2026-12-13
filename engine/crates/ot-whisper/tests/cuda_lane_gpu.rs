@@ -115,7 +115,7 @@ fn shape(loaded: &Loaded, groups: usize, width: usize) -> LaneShape {
         d_model: dims.d_model,
         capture_heads: 0,
         frames: dims.max_source_positions,
-        replay_rows: 0,
+        decode_capture: false,
         patience: 1.0,
     }
 }
@@ -509,7 +509,8 @@ fn an_aligning_only_lane_decodes_as_the_plain_lane_inside_its_footprint() -> Tes
     let heads = manifest.alignment_heads.clone();
     let aligning = shape(loaded, groups, width).aligning(heads.len());
     assert_eq!(
-        aligning.replay_rows, 0,
+        aligning.capture_rows(),
+        0,
         "an aligning lane has no capture rows"
     );
     let rules = LaneRules::of(&search.rules);

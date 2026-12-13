@@ -34,21 +34,26 @@ pub struct Cross<'a> {
     pub xslot: &'a CudaView<'a, i32>,
 }
 
-/// Where the alignment heads' probabilities of rows with `CAPTURE` go: row `r < replay_rows` at
-/// position `p`, capture head `aslot[layer · heads + head] = k >= 0`, to line
-/// `(r · positions + p) · heads + k` of `align`, lines of `pitch` FP16 values (the lane's `align`
-/// buffer, [`crate::lane::state`]).
+/// Where the alignment heads' probabilities of rows with `CAPTURE` go: lane row `r` that `stride`
+/// divides, with `a = r / stride < rows`, at position `p`, capture head
+/// `aslot[layer · heads + head] = k >= 0`, to line `(a · positions + p) · heads + k` of `align`,
+/// lines of `pitch` FP16 values. Stride 1 captures every row (an alignment pass's buffer,
+/// `cuda::pass`); stride `width` each group's first row (a lane's decode capture, one row per
+/// group, `cuda::align`).
 #[derive(Debug)]
 pub struct Capture<'a, 'b> {
     /// Capture head of each `(layer, head)`, or -1, `[layers · heads]`.
     pub aslot: &'a CudaView<'a, i32>,
-    /// Replay rows with a capture buffer.
-    pub replay_rows: usize,
+    /// Capture rows the buffer holds.
+    pub rows: usize,
+    /// Lane rows per capture row, at least 1: row `r` captures to row `r / stride` when
+    /// `stride` divides it.
+    pub stride: usize,
     /// Capture heads per position.
     pub heads: usize,
     /// FP16 values per line, at least the frame count.
     pub pitch: usize,
-    /// The buffer, `[replay_rows][positions][heads][pitch]`.
+    /// The buffer, `[rows][positions][heads][pitch]`.
     pub align: &'b mut CudaViewMut<'b, u16>,
 }
 
@@ -142,7 +147,7 @@ fn check_cross(cross: &Cross<'_>, shape: &StepShape) -> Result<usize, Error> {
     Ok(layout.frames.div_ceil(CHUNK))
 }
 
-/// FP16 values a [`Capture`] buffer holds, `[replay_rows][positions][heads][pitch]`: exactly
+/// FP16 values a [`Capture`] buffer holds, `[rows][positions][heads][pitch]`: exactly
 /// what [`DecoderStep::cross_attn`] requires of `align`. Zero rows make an empty buffer, which the
 /// device allocator refuses, so a lane with no capture rows passes no [`Capture`] at all.
 ///
@@ -150,12 +155,12 @@ fn check_cross(cross: &Cross<'_>, shape: &StepShape) -> Result<usize, Error> {
 ///
 /// [`Error::DimensionOverflow`] when the count overflows.
 pub fn capture_len(
-    replay_rows: usize,
+    rows: usize,
     positions: usize,
     heads: usize,
     pitch: usize,
 ) -> Result<usize, Error> {
-    element_count("wdec align", &[replay_rows, positions, heads, pitch])
+    element_count("wdec align", &[rows, positions, heads, pitch])
 }
 
 /// Checks a capture against the step: `(aslot, align)` pointers, lengths and the three values.
@@ -165,20 +170,19 @@ fn check_capture(capture: &Capture<'_, '_>, shape: &StepShape, frames: usize) ->
         shape.layers * shape.heads(),
         capture.aslot.len(),
     )?;
-    if capture.pitch < frames || capture.replay_rows > shape.lane_rows {
+    let spans = capture
+        .rows
+        .checked_mul(capture.stride)
+        .filter(|n| capture.stride > 0 && *n <= shape.lane_rows);
+    if capture.pitch < frames || spans.is_none() {
         return Err(Error::DimensionOverflow {
-            context: "wdec capture: pitch below the frames, or more replay rows than the lane",
+            context: "wdec capture: pitch below the frames, a zero stride, or capture rows past the lane",
             value: capture.pitch,
         });
     }
     check_len(
         "wdec capture align",
-        capture_len(
-            capture.replay_rows,
-            shape.positions,
-            capture.heads,
-            capture.pitch,
-        )?,
+        capture_len(capture.rows, shape.positions, capture.heads, capture.pitch)?,
         capture.align.len(),
     )
 }
@@ -331,18 +335,20 @@ impl DecoderStep {
         after(SCORES)?;
 
         let (null, empty) = (0u64, 0u64);
-        let (capture_rows, capture_heads, pitch, aslot_len, align_len) = match &capture {
+        let (capture_rows, stride, capture_heads, pitch, aslot_len, align_len) = match &capture {
             Some(c) => (
-                c.replay_rows,
+                c.rows,
+                c.stride,
                 c.heads,
                 c.pitch,
                 c.aslot.len(),
                 c.align.len(),
             ),
-            None => (0, 0, 0, 0, 0),
+            None => (0, 1, 0, 0, 0, 0),
         };
         let capture_values = [
-            u32_of("replay rows", capture_rows)?,
+            u32_of("capture rows", capture_rows)?,
+            u32_of("capture stride", stride)?,
             u32_of("capture heads", capture_heads)?,
             u32_of("align pitch", pitch)?,
         ];
@@ -379,8 +385,8 @@ impl DecoderStep {
         }
         // SAFETY: `wdec_cross_pv(scores: &[f32], stat: &[f32], pos: &[i32], flags: &[u32],
         // xslot: &[i32], xkv: &[u32], aslot: &[i32], part: DisjointSlice<f32>, align:
-        // DisjointSlice<u16>, d, frames, width, slots, layers, layer, positions, replay_rows,
-        // capture_heads, align_pitch: u32)`, each slice as pointer and u64 length. Without a
+        // DisjointSlice<u16>, d, frames, width, slots, layers, layer, positions, capture_rows,
+        // capture_stride, capture_heads, align_pitch: u32)`, each slice as pointer and u64 length. Without a
         // capture `aslot` and `align` are empty, so the kernel writes no probability; with one
         // they were checked against the step. The scores and statistics were written by the
         // launch before on the same stream.

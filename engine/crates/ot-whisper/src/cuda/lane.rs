@@ -380,12 +380,11 @@ impl LaneDevice for CudaLane<'_, '_> {
         out: &mut HeadAttention,
     ) -> Result<(), LaneError> {
         let stream = self.model.runtime().stream();
-        let row = group * self.buffers.shape.width;
         let aligner = self
             .aligner
             .as_mut()
             .ok_or_else(|| LaneError::Fit("the lane captures no alignment heads".into()))?;
-        aligner.read_capture(stream, row, positions, out)?;
+        aligner.read_capture(stream, group, positions, out)?;
         self.model.observer().transfer(
             Direction::D2h,
             TransferKind::Alignment,

@@ -246,7 +246,8 @@ def iter_lockout_records(cursor: str | None, limit: int) -> LockoutScan:
 
     Args:
         cursor: Opaque cursor from a previous call, or ``None``/``"0"`` to start.
-        limit: Maximum number of records to return in this page.
+        limit: Records a page aims for. A Redis SCAN round may return more (COUNT is a hint), and
+            the page keeps them all, because the cursor has already moved past them.
 
     Returns:
         A :class:`LockoutScan`. ``next_cursor`` is ``None`` when the scan has exhausted the
@@ -292,7 +293,10 @@ def iter_lockout_records(cursor: str | None, limit: int) -> LockoutScan:
         if redis_cursor == 0:
             break
 
-    page_keys = found_keys[:limit]
+    # Keep every key the rounds returned: the cursor has already moved past all of them, so
+    # trimming to `limit` would drop records no later page can reach. A page may therefore
+    # hold more than `limit` records.
+    page_keys = found_keys
     if page_keys:
         for key, value in zip(page_keys, store.mget(page_keys), strict=True):
             _take(key, _decode_stored(value))

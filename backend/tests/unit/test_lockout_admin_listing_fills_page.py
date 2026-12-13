@@ -109,3 +109,17 @@ def test_the_scan_budget_bounds_one_call_and_leaves_a_cursor(monkeypatch):
 
     assert page.accounts == []
     assert page.next_cursor is not None
+
+
+def test_redis_listing_keeps_every_key_a_scan_window_returned_beyond_the_limit(monkeypatch):
+    # Redis documents COUNT as a hint: a SCAN round may return more keys than asked. The cursor
+    # has already moved past all of them, so a page that keeps only the first `limit` keys never
+    # lists the rest (GC14: 1 of 3 locked accounts shown, next_cursor null).
+    redis = _FakeRedis(page_size=400)
+    _fill(redis.data, unlocked=300, locked=3)
+    _use(monkeypatch, redis)
+
+    page = lockout_admin.list_locked_accounts(None, 10)
+
+    assert [a["identifier"] for a in page.accounts] == [f"z{i:05d}@x" for i in range(3)]
+    assert page.next_cursor is None

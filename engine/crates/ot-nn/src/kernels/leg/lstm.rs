@@ -2,7 +2,7 @@
 //! GLiNER's width (384) on the schedules it takes (both directions together, one after the other,
 //! several launches per direction, `W_hh` forced to global memory) and at 128, 512 and 768 (whose
 //! weights outgrow shared memory); then the whole layer with its input projection plan at
-//! gliner-pii-base's shape; then the speech-head entry ([`head`]).
+//! gliner-pii-base's shape; then the speech-head entry (the private `head` module).
 
 mod head;
 

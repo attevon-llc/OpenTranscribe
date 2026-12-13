@@ -162,13 +162,13 @@ mod tests {
         let snap = snapshot(vec![
             lease("whisper-large-v3-turbo", LeaseKind::Weights, 3068),
             lease("speakrs-community1", LeaseKind::Weights, 33),
-            lease("speakrs-community1", LeaseKind::Workspace, 2967),
-            lease("gender", LeaseKind::Weights, 480),
+            lease("speakrs-community1", LeaseKind::Workspace, 2698),
+            lease("gender", LeaseKind::Weights, 740),
         ]);
         let table = rows(&snap, &config(), 0, 0);
         let by = |m: &str| table.iter().find(|r| r.model == m).unwrap();
         assert_eq!(table.len(), 3);
-        assert_eq!(by("speakrs-community1").leased_mib, 3000);
+        assert_eq!(by("speakrs-community1").leased_mib, 2731);
         assert_eq!(
             by("speakrs-community1").precision.as_deref(),
             Some("segmentation fp32, embedding tf32")
@@ -177,19 +177,19 @@ mod tests {
             by("whisper-large-v3-turbo").precision.as_deref(),
             Some("fp16")
         );
-        assert_eq!(by("gender").leased_mib, 480);
+        assert_eq!(by("gender").leased_mib, 740);
     }
 
     #[test]
     fn only_speakrs_and_the_context_carry_a_measurement_and_a_model_without_one_says_null() {
         let snap = snapshot(vec![
-            lease("speakrs-community1", LeaseKind::Weights, 3000),
-            lease("gender", LeaseKind::Weights, 480),
+            lease("speakrs-community1", LeaseKind::Weights, 2731),
+            lease("gender", LeaseKind::Weights, 740),
         ]);
-        // The lease watch reads 2698 MiB taken against 3000 leased: error -302 MiB.
-        let table = rows(&snap, &config(), -302 * MIB.cast_signed(), 253 * MIB);
+        // The lease watch reads 2482 MiB taken against 2731 leased: error -249 MiB.
+        let table = rows(&snap, &config(), -249 * MIB.cast_signed(), 253 * MIB);
         let by = |m: &str| table.iter().find(|r| r.model == m).unwrap();
-        assert_eq!(by("speakrs-community1").measured_mib, Some(2698));
+        assert_eq!(by("speakrs-community1").measured_mib, Some(2482));
         assert_eq!(by("gender").measured_mib, None);
         assert_eq!(by(CONTEXT_ROW).measured_mib, Some(253));
         assert_eq!(by(CONTEXT_ROW).leased_mib, 0, "the context is in no lease");

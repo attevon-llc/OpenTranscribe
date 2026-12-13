@@ -75,17 +75,20 @@ weights_mb = 33
 # shipped (benchmark/results/v080/perf-ab/B-r2, 24 AMI and ICSI recordings, 17.1 h, solo then
 # concurrent): the high-water mark was 3154 MiB (4158 leased, error -1052770584 B), and 3058 MiB in
 # probe-B. That figure still held the gender classifier, which loaded after speakrs and leased
-# nothing: 456 MiB at its peak (GPUM, docs/benchmark-results/v080/gpum/README.md, "The speakrs
-# lease"). The classifier now leases for itself (`[models.gender.vram]`, 502 MiB), so
-# speakrs' share is 3154 - 456 = 2698 MiB, and the lease is that plus 10 % (the margin at which the
-# engine counts an overrun, `ot_engine_vram_overrun_total`): 2968, rounded up to 3000 MiB in all
-# (33 of weights, the rest below). The CUDA context (253 MiB on this card, `context_mib` in the log
-# at start) is in no lease: it is opened before any model and sits in `gpu.headroom_mb`. Replaces
-# 4125 (M-4, 2026-12-08), which was read from live-capacity cells with the batch background
-# running beside live sessions and charged every unleased allocation to speakrs. The first
-# value, 2593 (S1, 2026-12-05, `spike-speakrs-diarize --math tf32`, NVML 100 ms), was the
-# diarization path alone.
-workspace_mb = 2967
+# nothing: measured by the same card with and without it, the engine process is 672 MiB larger at
+# ready with it (5540 against 4868 MiB, nvidia-smi, vramfit runs `withgender` and `nogender`,
+# 2026-12-13). The classifier now leases for itself (`[models.gender.vram]`), so speakrs' share is
+# 3154 - 672 = 2482 MiB, and the lease is that plus 10 % (the margin at which the engine counts an
+# overrun, `ot_engine_vram_overrun_total`): 2730.2, so 2731 MiB in all (33 of weights, the rest
+# below). With the gender row out, the lease watch reads 1899 MiB over three AMI recordings
+# (55 min) on the same build, and the figure grows with audio and concurrency, which is why the
+# lease is the 24-recording peak, not that one. The CUDA context (253 MiB on this card,
+# `context_mib` in the log at start) is in no lease: it is opened before any model and sits in
+# `gpu.headroom_mb`. Replaces 4125 (M-4, 2026-12-08), which was read from live-capacity cells with
+# the batch background running beside live sessions and charged every unleased allocation to
+# speakrs. The first value, 2593 (S1, 2026-12-05, `spike-speakrs-diarize --math tf32`, NVML
+# 100 ms), was the diarization path alone.
+workspace_mb = 2698
 
 [models.speakrs-community1.diar]
 # S1, 2026-12-05, measured by `spike-speakrs-diarize ... --math tf32 --batch-files 1` (two runs:

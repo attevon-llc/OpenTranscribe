@@ -253,17 +253,18 @@ dir = "/models/engine/gender/ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee"
 max_clip_seconds = 20.0
 
 [models.gender.vram]
-# 2026-12-13, measured by the process growth around the model's load on the RTX 3080 Ti (GPUM,
-# docs/benchmark-results/v080/gpum/README.md, "The speakrs lease": 416 MiB loaded, 456 MiB at the
-# peak of a 66-minute file), plus 10 % (the margin at which the engine counts an overrun): 502
-# MiB in all. It was inside speakrs' lease until this row; the model is the same on every card.
-# The weights are the FP16 export of the 378,302,360 B FP32 checkpoint, 181 MiB. The engine
-# refuses a set whose shapes, its scratch and the libraries' memory need more than the two rows
-# (`ot_engine_diar::gender_model::leased_bytes`). Where the model runs on the CPU the profile
+# 2026-12-13, measured by the engine process on the RTX 3080 Ti at ready with and without the
+# model (nvidia-smi, vramfit runs `withgender` 5540 MiB and `nogender` 4868 MiB): 672 MiB, plus
+# 10 % (the margin at which the engine counts an overrun): 740 MiB in all. It was inside speakrs'
+# lease until this row (and the 416 MiB of GPUM, 2026-12-06, was stale: the pass scratch has
+# grown since); the model is the same on every card. The weights are the FP16 export of the
+# 378,302,360 B FP32 checkpoint, 181 MiB. The engine refuses a set whose shapes, its scratch and
+# the libraries' memory need more than the two rows (689 MiB,
+# `ot_engine_diar::gender_model::leased_bytes`). Where the model runs on the CPU the profile
 # sets both to 0.
 weights_mb = 181
-# Scratch of the longest clip and the libraries' memory: 502 - 181 MiB.
-workspace_mb = 321
+# Scratch of the longest clip and the libraries' memory: 740 - 181 MiB.
+workspace_mb = 559
 
 [models.align]
 # Word re-timing by wav2vec2 CTC forced alignment (docs/design/v080_alignment_flag_plan.md): off

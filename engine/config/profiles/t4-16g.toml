@@ -41,8 +41,8 @@ embedding_math = "fp32"
 [models.speakrs-community1.vram]
 # PROVISIONAL, derived: copied from the 3080 Ti (the pinned networks' size, card-independent).
 weights_mb = 33
-# PROVISIONAL, derived: copied from the 3080 Ti (3000 MiB in all, its measured peak plus 10 %).
-workspace_mb = 2967
+# PROVISIONAL, derived: copied from the 3080 Ti (2731 MiB in all, its measured peak plus 10 %).
+workspace_mb = 2698
 
 [models.speakrs-community1.diar]
 # PROVISIONAL, derived: copied from the 3080 Ti (one file per unit; batching files bought nothing).

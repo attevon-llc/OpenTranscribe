@@ -143,13 +143,13 @@ async fn healthz_lists_the_ledgers_per_model_leases() {
             LeaseRow {
                 model: "speakrs-community1".into(),
                 precision: Some("segmentation fp32, embedding tf32".into()),
-                leased_mib: 3000,
-                measured_mib: Some(2698),
+                leased_mib: 2731,
+                measured_mib: Some(2482),
             },
             LeaseRow {
                 model: "gender".into(),
                 precision: Some("fp16".into()),
-                leased_mib: 480,
+                leased_mib: 740,
                 measured_mib: None,
             },
         ]
@@ -158,8 +158,8 @@ async fn healthz_lists_the_ledgers_per_model_leases() {
         leases(&http_get(http, "/healthz", None).await.1),
         serde_json::json!([
             {"model": "speakrs-community1", "precision": "segmentation fp32, embedding tf32",
-             "leased_mib": 3000, "measured_mib": 2698},
-            {"model": "gender", "precision": "fp16", "leased_mib": 480, "measured_mib": null},
+             "leased_mib": 2731, "measured_mib": 2482},
+            {"model": "gender", "precision": "fp16", "leased_mib": 740, "measured_mib": null},
         ])
     );
 

@@ -554,8 +554,9 @@ fn the_gate_card_profile_reserves_no_external_memory() {
 /// speakrs' lease is what the diarization models take on the card, measured, plus the margin at
 /// which the engine counts an overrun (10 %). The engine's own lease watch read a 3154 MiB
 /// high-water mark over 24 AMI and ICSI recordings (17.1 h; benchmark/results/v080/perf-ab/B-r2)
-/// that still held the gender classifier, 456 MiB at its peak (GPUM, 2026-12-06), which now leases
-/// for itself: 3154 - 456 = 2698 MiB for speakrs alone. The CUDA context is in no lease.
+/// that still held the gender classifier, 672 MiB (the engine process at ready with and without
+/// it, 2026-12-13), which now leases for itself: 3154 - 672 = 2482 MiB for speakrs alone. The
+/// CUDA context is in no lease.
 #[test]
 fn the_gate_card_speakrs_lease_is_its_measured_peak_plus_the_overrun_margin() {
     let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -566,15 +567,15 @@ fn the_gate_card_speakrs_lease_is_its_measured_peak_plus_the_overrun_margin() {
         *vram.weights_mb.value().unwrap(),
         *vram.workspace_mb.value().unwrap(),
     );
-    assert_eq!((weights, workspace), (33, 2967));
-    // Measured peak 2698 MiB (B-r2's 3154 less the gender classifier's 456), plus 10 %.
+    assert_eq!((weights, workspace), (33, 2698));
+    // Measured peak 2482 MiB (B-r2's 3154 less the gender classifier's 672), plus 10 %.
     let lease = weights + workspace;
     assert!(
-        lease * 10 >= 2698 * 11,
+        lease * 10 >= 2482 * 11,
         "the lease is below the measured peak plus the overrun margin: {lease}"
     );
     assert!(
-        lease <= 2698 * 12 / 10,
+        lease <= 2482 * 12 / 10,
         "the lease is more than 20 % over what the lease watch measured: {lease}"
     );
 }
@@ -610,7 +611,7 @@ fn the_gate_card_budget_counts_the_live_diarizer_copy_and_still_fits() {
         without + copy,
         "the copy is in the committed sum"
     );
-    assert_eq!((budget, committed, lazy), (11_908, 5_845, 3_167));
+    assert_eq!((budget, committed, lazy), (11_908, 5_814, 3_167));
     assert!(
         committed + lazy <= budget,
         "{committed} + {lazy} > {budget}"

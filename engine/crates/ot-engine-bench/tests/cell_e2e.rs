@@ -164,6 +164,15 @@ fn vram_file(dir: &Path, mib: u64) -> PathBuf {
     path
 }
 
+/// Replaces the sampler's reading in one rename, so the cell never reads a truncated, empty file
+/// between `write`'s truncate and its write (the GC14 push-tier flake: "cannot parse integer from
+/// empty string").
+fn write_reading(path: &Path, mib: u64) {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, (mib * MIB).to_string()).unwrap();
+    std::fs::rename(&tmp, path).unwrap();
+}
+
 fn engine_log(s: &Setup) -> String {
     std::fs::read_to_string(s.dir.path().join("cell.engine.log")).unwrap_or_default()
 }
@@ -229,9 +238,9 @@ async fn the_vram_peak_is_the_highest_reading_during_the_run() {
     let raise = vram.clone();
     let spike = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(1500)).await;
-        std::fs::write(&raise, (9100 * MIB).to_string()).unwrap();
+        write_reading(&raise, 9100);
         tokio::time::sleep(Duration::from_millis(400)).await;
-        std::fs::write(&raise, (6000 * MIB).to_string()).unwrap();
+        write_reading(&raise, 6000);
     });
     let out = tokio::task::spawn_blocking(move || cmd.output().unwrap())
         .await

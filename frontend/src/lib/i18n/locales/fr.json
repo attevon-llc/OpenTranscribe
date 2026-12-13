@@ -5949,6 +5949,7 @@
   "settings.lockedAccounts.lockoutDisabled": "Le verrouillage de compte est désactivé pour ce déploiement.",
   "settings.lockedAccounts.degradedStoreBanner": "Le stockage de verrouillage en mémoire est utilisé : cette liste ne reflète que ce processus serveur, et non l'ensemble du déploiement.",
   "settings.lockedAccounts.noneLocked": "Aucun compte n'est actuellement verrouillé.",
+  "settings.lockedAccounts.malformedRecords": "Enregistrements de verrouillage illisibles ignorés (non affichés ici) : {{count}}. Consultez le journal du serveur.",
   "settings.lockedAccounts.columnIdentifier": "Identifiant",
   "settings.lockedAccounts.columnAccount": "Compte",
   "settings.lockedAccounts.columnLockedUntil": "Verrouillé jusqu'à",

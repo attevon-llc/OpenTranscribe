@@ -5949,6 +5949,7 @@
   "settings.lockedAccounts.lockoutDisabled": "O bloqueio de contas está desativado nesta implantação.",
   "settings.lockedAccounts.degradedStoreBanner": "Executando no armazenamento de bloqueio em memória — esta lista reflete apenas este processo do servidor, não toda a implantação.",
   "settings.lockedAccounts.noneLocked": "Nenhuma conta está bloqueada no momento.",
+  "settings.lockedAccounts.malformedRecords": "Registros de bloqueio ilegíveis ignorados (não exibidos aqui): {{count}}. Consulte os registros do servidor.",
   "settings.lockedAccounts.columnIdentifier": "Identificador",
   "settings.lockedAccounts.columnAccount": "Conta",
   "settings.lockedAccounts.columnLockedUntil": "Bloqueada até",

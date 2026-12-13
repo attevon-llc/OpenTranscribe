@@ -6207,6 +6207,7 @@
   "settings.lockedAccounts.lockoutDisabled": "قفل الحسابات معطّل في هذا النشر.",
   "settings.lockedAccounts.degradedStoreBanner": "يعمل النظام على مخزن قفل في الذاكرة — تعكس هذه القائمة عملية الخادم هذه فقط، وليس النشر بأكمله.",
   "settings.lockedAccounts.noneLocked": "لا توجد حسابات مقفلة حاليًا.",
+  "settings.lockedAccounts.malformedRecords": "تم تخطي سجلات قفل غير قابلة للقراءة (غير معروضة هنا): {{count}}. راجع سجل الخادم.",
   "settings.lockedAccounts.columnIdentifier": "المعرّف",
   "settings.lockedAccounts.columnAccount": "الحساب",
   "settings.lockedAccounts.columnLockedUntil": "مقفل حتى",

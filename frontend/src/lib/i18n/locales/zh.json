@@ -5777,6 +5777,7 @@
   "settings.lockedAccounts.lockoutDisabled": "此部署已禁用账户锁定。",
   "settings.lockedAccounts.degradedStoreBanner": "当前运行在内存锁定存储上，此列表仅反映该服务器进程的状态，而非整个部署。",
   "settings.lockedAccounts.noneLocked": "当前没有账户被锁定。",
+  "settings.lockedAccounts.malformedRecords": "已跳过无法读取的锁定记录(此处未列出):{{count}} 条。请查看服务器日志。",
   "settings.lockedAccounts.columnIdentifier": "标识符",
   "settings.lockedAccounts.columnAccount": "账户",
   "settings.lockedAccounts.columnLockedUntil": "锁定至",

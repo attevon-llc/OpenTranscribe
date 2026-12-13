@@ -5949,6 +5949,7 @@
   "settings.lockedAccounts.lockoutDisabled": "Il blocco account è disabilitato per questa installazione.",
   "settings.lockedAccounts.degradedStoreBanner": "In esecuzione sull'archivio di blocco in memoria — questo elenco riflette solo questo processo server, non l'intera installazione.",
   "settings.lockedAccounts.noneLocked": "Nessun account è attualmente bloccato.",
+  "settings.lockedAccounts.malformedRecords": "Record di blocco illeggibili ignorati (non mostrati qui): {{count}}. Consultare il registro del server.",
   "settings.lockedAccounts.columnIdentifier": "Identificatore",
   "settings.lockedAccounts.columnAccount": "Account",
   "settings.lockedAccounts.columnLockedUntil": "Bloccato fino al",

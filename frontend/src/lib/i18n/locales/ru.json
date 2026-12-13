@@ -6028,6 +6028,7 @@
   "settings.lockedAccounts.lockoutDisabled": "Блокировка учётных записей отключена для этого развёртывания.",
   "settings.lockedAccounts.degradedStoreBanner": "Используется хранилище блокировок в памяти — этот список отражает только текущий серверный процесс, а не всё развёртывание.",
   "settings.lockedAccounts.noneLocked": "Заблокированных учётных записей сейчас нет.",
+  "settings.lockedAccounts.malformedRecords": "Пропущено нечитаемых записей блокировки (здесь не показаны): {{count}}. Подробности в журнале сервера.",
   "settings.lockedAccounts.columnIdentifier": "Идентификатор",
   "settings.lockedAccounts.columnAccount": "Учётная запись",
   "settings.lockedAccounts.columnLockedUntil": "Заблокирована до",

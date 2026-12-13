@@ -33,6 +33,7 @@ from typing import Any
 
 from celery.exceptions import Retry
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.enums import LLMTask
@@ -232,6 +233,7 @@ def send_summary_notification(
     summary_data: dict[str, Any] | str | None = None,
     duration_seconds: float | None = None,
     extra: dict[str, Any] | None = None,
+    db: Session | None = None,
 ) -> bool:
     """Send summary status notification via WebSocket."""
     from app.services.notification_service import send_task_notification
@@ -250,6 +252,7 @@ def send_summary_notification(
         file_id=file_id,
         progress=progress,
         extra=extra,
+        db=db,
     )
 
 

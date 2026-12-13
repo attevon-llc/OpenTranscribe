@@ -301,7 +301,9 @@ def test_lite_never_offers_this_server_as_a_speaker_detector(
     ("model", "repo"),
     [("tiny", "Systran/faster-whisper-tiny"), ("base.en", "Systran/faster-whisper-base.en")],
 )
-def test_lite_refuses_a_per_file_whisper_model(pipeline_env, engine_serves, model, repo):
+def test_lite_refuses_a_per_file_whisper_model(
+    db_session, pipeline_env, engine_serves, model, repo
+):
     """The one chokepoint upload (prepare/complete/URL) and reprocess call (A7)."""
 
     from app.core.exceptions import ConflictError
@@ -309,14 +311,16 @@ def test_lite_refuses_a_per_file_whisper_model(pipeline_env, engine_serves, mode
 
     # The full-image control serves only a catalog model the engine serves (#1246).
     serve(engine_serves, model)
-    assert require_servable_whisper_model(model) == model  # full image: the engine serves it
+    assert (
+        require_servable_whisper_model(model, db_session) == model
+    )  # full image: the engine serves it
 
     pipeline_env("lite")
     with pytest.raises(ConflictError) as refused:
-        require_servable_whisper_model(model)
+        require_servable_whisper_model(model, db_session)
     assert refused.value.status_code == status.HTTP_409_CONFLICT
     assert detail_dict(refused.value) == {"code": LOCAL_ASR, "message": ISSUE_MESSAGES[LOCAL_ASR]}
-    assert require_servable_whisper_model(None) is None  # no model: the cloud provider
+    assert require_servable_whisper_model(None, db_session) is None  # no model: the cloud provider
 
 
 # --- re-runs: refused before anything is cleared -------------------------------------------

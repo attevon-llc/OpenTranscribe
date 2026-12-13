@@ -38,8 +38,12 @@ from __future__ import annotations
 
 import enum
 import logging
+from typing import TYPE_CHECKING
 
 from app.core.constants import TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +80,7 @@ def queue_transcript_reindex(
     file_uuid: str,
     user_id: int,
     priority: int | None = None,
+    db: Session | None = None,
 ) -> ReindexDispatch:
     """Queue a debounced full re-index of one file's transcript content.
 
@@ -94,6 +99,8 @@ def queue_transcript_reindex(
         priority: Optional Celery priority for the queued task (lower runs first). Left
             unset, the task's own default applies; the recovery sweep passes the retry
             priority so a file that already waited out a failure is not queued behind new work.
+        db: The request's session when an endpoint calls this (the status report reads the file
+            through it); a Celery task passes none.
 
     Returns:
         ``QUEUED`` when a re-index was newly queued, ``ALREADY_PENDING`` when one is
@@ -124,7 +131,7 @@ def queue_transcript_reindex(
             f"Queued debounced re-index for file {file_uuid} "
             f"(fires in {TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS}s)"
         )
-        _report_queued(file_id)
+        _report_queued(file_id, db)
         return ReindexDispatch.QUEUED
     except Exception:  # a dispatch failure must not break the mutation
         logger.exception(f"Could not queue transcript re-index for file {file_uuid}")
@@ -133,14 +140,14 @@ def queue_transcript_reindex(
         return ReindexDispatch.FAILED
 
 
-def _report_queued(file_id: int) -> None:
+def _report_queued(file_id: int, db: Session | None) -> None:
     """The file's search index is outstanding again until the queued rebuild reports."""
     from app.core.enums import PostProcessingState
     from app.core.enums import PostProcessingTask
     from app.services import post_processing_status
 
     post_processing_status.report(
-        PostProcessingTask.SEARCH_INDEXING, PostProcessingState.QUEUED, file_id=file_id
+        PostProcessingTask.SEARCH_INDEXING, PostProcessingState.QUEUED, file_id=file_id, db=db
     )
 
 
@@ -230,6 +237,7 @@ def dispatch_transcript_reindex(
     file_uuid: str,
     user_id: int,
     priority: int | None = None,
+    db: Session | None = None,
 ) -> bool:
     """:func:`queue_transcript_reindex` for callers that only need "was one queued now".
 
@@ -239,7 +247,7 @@ def dispatch_transcript_reindex(
     """
     return (
         queue_transcript_reindex(
-            file_id=file_id, file_uuid=file_uuid, user_id=user_id, priority=priority
+            file_id=file_id, file_uuid=file_uuid, user_id=user_id, priority=priority, db=db
         )
         is ReindexDispatch.QUEUED
     )

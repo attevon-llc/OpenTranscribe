@@ -151,6 +151,7 @@ def queue_topic_extraction_with_summary(
         file_id=file_id,
         status="queued",
         message="AI tag and collection suggestions have been queued",
+        db=db,
     )
     logger.info("Queued topic extraction alongside the summary for file %s", file_id)
     return TopicCompanion.QUEUED

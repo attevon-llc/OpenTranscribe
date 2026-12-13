@@ -65,7 +65,7 @@ def _require_served_catalog_model(model: str) -> str:
     return entry.id
 
 
-def require_servable_whisper_model(model: str | None) -> str | None:
+def require_servable_whisper_model(model: str | None, db: Session) -> str | None:
     """Return ``model`` if the pipeline can run it, else raise a 4xx.
 
     ``None`` (use the deployment's model) always passes. Call it on the value that survives
@@ -75,6 +75,8 @@ def require_servable_whisper_model(model: str | None) -> str | None:
     Lite transcribes in the cloud only (#1228): ANY per-file Whisper model is a local
     transcription it cannot run, so it is refused here (409 ``local_asr_unavailable``),
     before an upload is dispatched or a reprocess deletes anything.
+
+    ``db`` is the request's session: the catalog profile the model must be offered under.
     """
     if not model:
         return model
@@ -83,5 +85,5 @@ def require_servable_whisper_model(model: str | None) -> str | None:
     refuse_on_lite("local_asr_unavailable")
     named = local_asr_catalog.find(model)
     if named is not None:
-        require_offered(named)
+        require_offered(named, db)
     return _require_served_catalog_model(model)

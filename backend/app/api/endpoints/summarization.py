@@ -216,7 +216,7 @@ def _start_summarization(
     """Queue the summary (and its topic companion) and report what was started."""
     try:
         # Declared before the dispatch: a request that arrives next must already see it.
-        mark_summary_queued(file_id)
+        mark_summary_queued(file_id, db)
         try:
             task = summarize_transcript_task.delay(
                 file_uuid=file_uuid,
@@ -225,7 +225,7 @@ def _start_summarization(
             )
         except Exception:
             # Without this the file would read as "summary queued" and refuse every retry.
-            mark_summary_dispatch_failed(file_id)
+            mark_summary_dispatch_failed(file_id, db)
             raise
 
         logger.info(
@@ -240,6 +240,7 @@ def _start_summarization(
             file_id,
             "queued",
             f"AI summary {'regeneration' if request.force_regenerate else 'generation'} has been queued for processing",
+            db=db,
         )
 
         # A file transcribed before any LLM existed also never had topic extraction, so the

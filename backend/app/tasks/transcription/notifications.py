@@ -2,8 +2,10 @@ import logging
 
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.enums import TranscriptionStage
+from app.db.session_utils import session_or_own
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
@@ -34,11 +36,11 @@ def _invalidate_user_files(user_id: int) -> None:
         logger.debug("Cache invalidation after status change failed", exc_info=True)
 
 
-def get_file_metadata(file_id: int) -> dict:
-    """Get basic file metadata for notifications."""
+def get_file_metadata(file_id: int, db: Session | None = None) -> dict:
+    """Get basic file metadata for notifications (on ``db`` when the caller is a request)."""
     try:
-        with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+        with session_or_own(db) as session:
+            media_file = session.query(MediaFile).filter(MediaFile.id == file_id).first()
             if media_file:
                 return {
                     "file_uuid": str(media_file.uuid),  # Include UUID
@@ -47,6 +49,8 @@ def get_file_metadata(file_id: int) -> dict:
                     "file_size": media_file.file_size,
                 }
     except SQLAlchemyError:
+        if db is not None:
+            db.rollback()  # the request goes on using this session
         logger.warning("Failed to get file metadata for file %s", file_id, exc_info=True)
 
     # Return minimal data if query fails

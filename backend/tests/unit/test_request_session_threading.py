@@ -12,35 +12,21 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy.orm import Session
 
 from app.core.embedding_models import OPENSEARCH_DEFAULT_MODEL
-from app.db import session_utils
+from tests.unit._request_session import db_returning
+from tests.unit._request_session import forbid_private_sessions
 
 
 @pytest.fixture(autouse=True)
 def no_private_session(monkeypatch) -> None:
-    def refuse(*_a: Any, **_k: Any) -> None:
-        raise AssertionError("a helper opened a session of its own inside the request")
-
-    monkeypatch.setattr(session_utils, "SessionLocal", refuse)
-    monkeypatch.setattr(session_utils, "session_scope", refuse)
-
-
-def _db_returning(rows: list[Any]) -> MagicMock:
-    db = MagicMock(spec=Session)
-    query = db.query.return_value
-    query.filter.return_value = query
-    query.distinct.return_value = query
-    query.all.return_value = rows
-    query.first.return_value = rows[0] if rows else None
-    return db
+    forbid_private_sessions(monkeypatch)
 
 
 def test_owners_of_files_reads_through_the_given_session():
     from app.services.search.reindex_scope import owners_of_files
 
-    db = _db_returning([(3, "u-1"), (3, "u-2"), (5, "u-3")])
+    db = db_returning([(3, "u-1"), (3, "u-2"), (5, "u-3")])
 
     assert owners_of_files(db, ["u-1", "u-2", "u-3"]) == {3: ["u-1", "u-2"], 5: ["u-3"]}
     db.commit.assert_called_once_with()  # the read transaction ends before any slow work
@@ -49,7 +35,7 @@ def test_owners_of_files_reads_through_the_given_session():
 def test_dispatch_reindex_reads_the_owner_list_through_the_given_session():
     from app.services.search.model_switch import dispatch_reindex_for_every_owner
 
-    db = _db_returning([(3,), (5,)])
+    db = db_returning([(3,), (5,)])
     task = MagicMock()
     task.delay.return_value.id = "t"
 
@@ -66,7 +52,7 @@ def test_dispatch_reindex_reads_the_owner_list_through_the_given_session():
 def test_embedding_settings_read_through_the_given_session():
     from app.services.search.settings_service import get_search_embedding_settings
 
-    db = _db_returning([])
+    db = db_returning([])
 
     model, dimension = get_search_embedding_settings(db)
 

@@ -52,6 +52,7 @@ from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.db.session_utils import session_or_own
 from app.models.media import MediaFile
 from app.services.search.availability_field import AVAILABLE
 from app.services.search.availability_field import QUARANTINED
@@ -244,13 +245,21 @@ def unavailable_file_states(db: Session) -> dict[int, str]:
 # --- WebSocket notification form --------------------------------------------------------------
 
 
+def _release(db: Session | None) -> None:
+    """Roll back a borrowed session whose statement failed, so its owner can go on using it."""
+    if db is not None:
+        db.rollback()
+
+
 def _suppressed(deleted_at: Any, quarantined: bool, *, recipient_is_admin: bool) -> bool:
     if deleted_at is not None:
         return True
     return quarantined and not recipient_is_admin
 
 
-def is_notification_suppressed(file_id: int, recipient_user_id: int) -> bool:
+def is_notification_suppressed(
+    file_id: int, recipient_user_id: int, db: Session | None = None
+) -> bool:
     """Whether a file-scoped task notification to ``recipient_user_id`` must be dropped.
 
     Consulted by ``notification_service.send_task_notification`` before it attaches file
@@ -262,17 +271,16 @@ def is_notification_suppressed(file_id: int, recipient_user_id: int) -> bool:
     Deliberately does NOT cover the §512(g) takedown/release owner notices: those pass the file's
     identity in ``extra``, never as ``file_id``, so the owner always learns of their takedown.
 
-    Opens its OWN short session (it runs deep inside a Celery task's notification call) and
-    **fails CLOSED**: a DB error suppresses the notification. A missed event is one live-update
+    Reads through ``db`` when the caller is a request (one session per request); a Celery task
+    passes none and a short session of its own is opened. **Fails CLOSED**: a DB error
+    suppresses the notification. A missed event is one live-update
     frame the SPA reconciles on its next poll; a leaked one is a filename disclosure. Logged at
     WARNING so a persistent DB problem stays visible.
     """
     try:
-        from app.db.session_utils import session_scope
-
-        with session_scope() as db:
+        with session_or_own(db) as session:
             row = (
-                db.query(MediaFile.deleted_at, MediaFile.is_quarantined)
+                session.query(MediaFile.deleted_at, MediaFile.is_quarantined)
                 .filter(MediaFile.id == file_id)
                 .first()
             )
@@ -281,9 +289,10 @@ def is_notification_suppressed(file_id: int, recipient_user_id: int) -> bool:
             if row[0] is None and not row[1]:
                 return False
             return _suppressed(
-                row[0], bool(row[1]), recipient_is_admin=is_review_admin(db, recipient_user_id)
+                row[0], bool(row[1]), recipient_is_admin=is_review_admin(session, recipient_user_id)
             )
     except SQLAlchemyError as e:  # fail CLOSED, see docstring
+        _release(db)
         logger.warning(
             f"Notification suppression check failed for file {file_id}; "
             f"suppressing as a precaution: {e}",
@@ -293,7 +302,7 @@ def is_notification_suppressed(file_id: int, recipient_user_id: int) -> bool:
 
 
 def is_notification_suppressed_for_uuid(
-    file_uuid: str | uuid_pkg.UUID, recipient_user_id: int
+    file_uuid: str | uuid_pkg.UUID, recipient_user_id: int, db: Session | None = None
 ) -> bool:
     """UUID-keyed twin of :func:`is_notification_suppressed` (most tasks hold only a uuid).
 
@@ -306,11 +315,9 @@ def is_notification_suppressed_for_uuid(
         if normalized is None:
             return True
 
-        from app.db.session_utils import session_scope
-
-        with session_scope() as db:
+        with session_or_own(db) as session:
             row = (
-                db.query(MediaFile.deleted_at, MediaFile.is_quarantined)
+                session.query(MediaFile.deleted_at, MediaFile.is_quarantined)
                 .filter(MediaFile.uuid == normalized)
                 .first()
             )
@@ -319,9 +326,10 @@ def is_notification_suppressed_for_uuid(
             if row[0] is None and not row[1]:
                 return False
             return _suppressed(
-                row[0], bool(row[1]), recipient_is_admin=is_review_admin(db, recipient_user_id)
+                row[0], bool(row[1]), recipient_is_admin=is_review_admin(session, recipient_user_id)
             )
     except SQLAlchemyError as e:  # fail CLOSED, see docstring
+        _release(db)
         logger.warning(
             f"Notification suppression check failed for file {file_uuid}; "
             f"suppressing as a precaution: {e}",
@@ -331,7 +339,7 @@ def is_notification_suppressed_for_uuid(
 
 
 def filter_suppressed_file_uuids(
-    file_uuids: Sequence[str | uuid_pkg.UUID], recipient_user_id: int
+    file_uuids: Sequence[str | uuid_pkg.UUID], recipient_user_id: int, db: Session | None = None
 ) -> list[str]:
     """The disclosable subset of ``file_uuids`` for ``recipient_user_id``, in input order.
 
@@ -356,16 +364,14 @@ def filter_suppressed_file_uuids(
         if not parsed:
             return []
 
-        from app.db.session_utils import session_scope
-
-        with session_scope() as db:
+        with session_or_own(db) as session:
             rows = (
-                db.query(MediaFile.uuid, MediaFile.deleted_at, MediaFile.is_quarantined)
+                session.query(MediaFile.uuid, MediaFile.deleted_at, MediaFile.is_quarantined)
                 .filter(MediaFile.uuid.in_(parsed.values()))
                 .all()
             )
             state_by_key = {str(row[0]): (row[1], bool(row[2])) for row in rows}
-            recipient_is_admin = is_review_admin(db, recipient_user_id)
+            recipient_is_admin = is_review_admin(session, recipient_user_id)
 
         visible: list[str] = []
         for raw in candidates:
@@ -380,6 +386,7 @@ def filter_suppressed_file_uuids(
             visible.append(key)
         return visible
     except SQLAlchemyError as e:  # fail CLOSED, see docstring
+        _release(db)
         logger.warning(
             f"Batch notification suppression check failed for {len(candidates)} file(s); "
             f"suppressing all as a precaution: {e}",

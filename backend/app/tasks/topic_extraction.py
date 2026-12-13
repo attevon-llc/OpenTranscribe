@@ -30,6 +30,7 @@ from typing import Any
 from celery.exceptions import Retry
 from kombu.exceptions import OperationalError as BrokerUnavailableError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.enums import LLMTask
@@ -69,6 +70,7 @@ def send_topic_extraction_notification(
     suggestion_id: str | None = None,
     duration_seconds: float | None = None,
     extra: dict[str, Any] | None = None,
+    db: Session | None = None,
 ) -> bool:
     """Send AI suggestion extraction status notification via WebSocket."""
     from app.services.notification_service import send_task_notification
@@ -86,6 +88,7 @@ def send_topic_extraction_notification(
         message=message,
         file_id=file_id,
         extra=extra,
+        db=db,
     )
 
 

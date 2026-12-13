@@ -207,7 +207,7 @@ async def prepare_upload(
     # The capability resolver may query the database; keep it off the event loop.
     requested_whisper_model = await run_in_threadpool(
         lambda: require_servable_whisper_model(
-            effective_whisper_model(request.whisper_model, http_request)
+            effective_whisper_model(request.whisper_model, http_request), db
         )
     )
     try:

@@ -25,6 +25,7 @@ from app.core.youtube_defaults import YOUTUBE_RATE_LIMIT_MAX
 from app.core.youtube_defaults import YOUTUBE_RATE_LIMIT_MIN
 from app.core.youtube_defaults import YOUTUBE_RECOVERY_BATCH_MAX
 from app.core.youtube_defaults import YOUTUBE_RECOVERY_BATCH_MIN
+from app.db.session_utils import session_or_own
 from app.services.system_settings_service import get_setting_bool
 from app.services.system_settings_service import get_setting_int
 from app.services.system_settings_service import set_setting
@@ -114,23 +115,21 @@ def get_youtube_policy(db: Session) -> YoutubePolicy:
     )
 
 
-def current_youtube_policy() -> YoutubePolicy:
-    """The policy for callers that hold no session (rate limiter, Celery tasks).
+def current_youtube_policy(db: Session | None = None) -> YoutubePolicy:
+    """The policy, on the caller's session when it has one (a request), else on its own.
 
-    A database outage yields the coded defaults, which are the conservative policy, rather
-    than turning the outage into an error in a download path that does not otherwise need it.
+    The rate limiter and Celery tasks hold no session and pass none. A database outage yields
+    the coded defaults, which are the conservative policy, rather than turning the outage into
+    an error in a download path that does not otherwise need it.
     """
     from sqlalchemy.exc import SQLAlchemyError
 
-    from app.db.base import SessionLocal
-
     try:
-        db = SessionLocal()
-        try:
-            return get_youtube_policy(db)
-        finally:
-            db.close()
+        with session_or_own(db) as session:
+            return get_youtube_policy(session)
     except SQLAlchemyError:
+        if db is not None:
+            db.rollback()  # the request goes on using this session
         logger.warning("YouTube policy unreadable; using the coded defaults", exc_info=True)
         return DEFAULT_POLICY
 

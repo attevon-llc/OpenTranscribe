@@ -234,7 +234,8 @@ def reprocess_media_file(
     whisper_model = require_servable_whisper_model(
         effective_whisper_model(
             reprocess_request.whisper_model if reprocess_request else None, http_request
-        )
+        ),
+        db,
     )
 
     return process_file_reprocess(

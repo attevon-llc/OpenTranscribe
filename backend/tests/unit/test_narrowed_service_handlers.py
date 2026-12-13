@@ -77,7 +77,7 @@ def policy_on(monkeypatch):
     monkeypatch.setattr(
         youtube_rate_limiter.youtube_policy,
         "current_youtube_policy",
-        lambda: MagicMock(user_rate_limit_enabled=True),
+        lambda _db=None: MagicMock(user_rate_limit_enabled=True),
     )
 
 

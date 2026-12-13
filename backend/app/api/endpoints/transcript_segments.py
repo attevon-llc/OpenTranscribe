@@ -358,6 +358,7 @@ def update_segment_speaker(
             file_id=media_file.id,
             file_uuid=str(media_file.uuid),
             user_id=int(media_file.user_id),
+            db=db,
         )
 
     # Reported last: the reassignment and its reindex have already gone through.

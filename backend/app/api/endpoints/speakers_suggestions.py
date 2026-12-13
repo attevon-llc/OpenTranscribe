@@ -109,6 +109,7 @@ def verify_speaker_identification(
                 "speaker_updated",
                 _verify_notification_data,
                 file_uuid=media_file_uuid,
+                db=db,
             )
         else:
             send_ws_event(current_user.id, "speaker_updated", _verify_notification_data)
@@ -175,6 +176,7 @@ def confirm_speaker_gender(
             "speaker_updated",
             _gender_notification_data,
             file_uuid=media_file_uuid,
+            db=db,
         )
     else:
         send_ws_event(current_user.id, "speaker_updated", _gender_notification_data)

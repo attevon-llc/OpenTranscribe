@@ -23,6 +23,7 @@ import uuid as uuid_pkg
 from collections.abc import Sequence
 
 from redis.exceptions import RedisError
+from sqlalchemy.orm import Session
 
 from app.core.redis import get_request_redis
 
@@ -135,6 +136,7 @@ def send_ws_event_for_file(
     file_id: int | None = None,
     file_uuid: str | uuid_pkg.UUID | None = None,
     file_uuids: Sequence[str | uuid_pkg.UUID] | None = None,
+    db: Session | None = None,
 ) -> bool:
     """Quarantine-aware twin of :func:`send_ws_event` for a file-scoped event.
 
@@ -167,6 +169,8 @@ def send_ws_event_for_file(
             caller holds.
         file_uuid: The MediaFile's UUID, when that's what the caller holds.
         file_uuids: Multiple MediaFile UUIDs this one event names; see above.
+        db: The request's session when an endpoint (or a service it called) sends the event,
+            so the availability check reads through it; a Celery task passes none.
 
     Returns:
         True if published, False if suppressed OR the underlying publish
@@ -194,12 +198,12 @@ def send_ws_event_for_file(
     from app.services import file_availability
 
     if file_id is not None:
-        suppressed = file_availability.is_notification_suppressed(file_id, user_id)
+        suppressed = file_availability.is_notification_suppressed(file_id, user_id, db)
     elif file_uuid is not None:
-        suppressed = file_availability.is_notification_suppressed_for_uuid(file_uuid, user_id)
+        suppressed = file_availability.is_notification_suppressed_for_uuid(file_uuid, user_id, db)
     else:
         assert file_uuids is not None  # narrowed by the selector-count check above
-        visible = file_availability.filter_suppressed_file_uuids(file_uuids, user_id)
+        visible = file_availability.filter_suppressed_file_uuids(file_uuids, user_id, db)
         suppressed = len(visible) != len(list(file_uuids))
 
     if suppressed:

@@ -510,6 +510,30 @@ fn cancel_drops_pending_and_stops_the_cursor() {
     );
 }
 
+/// RR13 step 5d: a job refused for memory is submitted again by the client under the same id
+/// while a slice of the ended run is still on the device. The retry gets its own windows; it
+/// used to join the cancelled run's backlog, and its stream closed with no window answered.
+#[test]
+fn a_retry_of_a_cancelled_job_id_gets_its_own_windows() {
+    let r = rig_with(0, one_word, |c| {
+        c.max_slices_in_flight = 1;
+        c.slices_in_flight_per_job = 1;
+    });
+    let first = CancellationToken::new();
+    let _ended = submit_with(&r, (7, 1, 3, 1), first.clone());
+    r.scheduler.wait_for_calls(1);
+    first.cancel();
+    let mut retry = submit_with(&r, (7, 2, 2, 1), CancellationToken::new());
+    r.scheduler.answer(0);
+    r.scheduler.wait_for_calls(2);
+    assert_eq!(r.scheduler.calls()[1].job, 2, "{:?}", r.scheduler.calls());
+    r.scheduler.answer(1);
+    assert_eq!(next(&mut retry).unwrap().index, 0);
+    r.scheduler.wait_for_calls(3);
+    r.scheduler.answer(2);
+    assert_eq!(next(&mut retry).unwrap().index, 1);
+}
+
 #[test]
 fn a_failed_slice_reports_its_index_and_frees_its_place() {
     let r = rig_with(0, one_word, |c| {

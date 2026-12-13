@@ -45,6 +45,17 @@ TPG_SERVER_SETTINGS=(
     -c max_wal_senders=0
     -c scram_iterations=1
     -c maintenance_work_mem=512MB
+    # The planner's settings are production's, not Postgres's stock ones: docker-compose.yml starts
+    # the database with these, and a plan test asserts the plan the app gets. Stock
+    # random_page_cost=4 and work_mem=4MB price index probes and hashes differently, so a plan test
+    # judged a plan production never runs (2026-12-13: a hash join over every media_file row where
+    # production probes the primary key). Kept equal to the compose command by
+    # tests/unit/test_run_backend_tests_throwaway_db.py.
+    -c random_page_cost=1.1
+    -c effective_cache_size=1GB
+    -c work_mem=16MB
+    -c effective_io_concurrency=200
+    -c default_statistics_target=100
 )
 TPG_READY_TIMEOUT="${OT_TEST_PG_READY_TIMEOUT:-120}"
 # Bound on retries after losing the probe-then-bind race to a concurrent run.

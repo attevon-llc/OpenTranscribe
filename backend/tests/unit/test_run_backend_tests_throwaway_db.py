@@ -227,6 +227,43 @@ def test_server_runs_with_the_throwaway_only_speed_settings(fake_repo: Path, set
     assert f" -c {setting}" in _run_call(fake_repo)
 
 
+#: Settings of the compose postgres command that do NOT change a plan, so the throwaway server
+#: may differ: memory and WAL sizing, connection count, and maintenance_work_mem (set higher here
+#: for faster index builds). Every other ``-c`` there is a planner input and must match.
+NOT_PLANNER = frozenset(
+    {
+        "shared_buffers",
+        "maintenance_work_mem",
+        "max_connections",
+        "wal_buffers",
+        "checkpoint_completion_target",
+    }
+)
+
+
+def _compose_planner_settings() -> dict[str, str]:
+    """``name -> value`` of each planner ``-c`` of the compose postgres command (its default when
+    the value is ``${VAR:-default}``)."""
+    compose = (REPO_ROOT / "docker-compose.yml").read_text()
+    settings = {
+        name: (default or literal)
+        for name, default, literal in re.findall(r"-c (\w+)=(?:\$\{\w+:-([^}]+)\}|(\S+))", compose)
+    }
+    planner = {k: v for k, v in settings.items() if k not in NOT_PLANNER}
+    assert {"random_page_cost", "effective_cache_size", "work_mem"} <= set(planner), settings
+    return planner
+
+
+@pytest.mark.parametrize("setting", sorted(_compose_planner_settings()))
+def test_server_plans_with_the_production_planner_settings(fake_repo: Path, setting: str) -> None:
+    """A plan test asserts the plan production gets, so the throwaway server prices plans with
+    the values ``docker-compose.yml`` starts the real database with, not Postgres's stock ones."""
+    rc, out = _run(fake_repo, "--throwaway-db", "tests/x.py")
+    assert rc == 0, out
+    expected = _compose_planner_settings()[setting]
+    assert f" -c {setting}={expected} " in _run_call(fake_repo) + " "
+
+
 def test_server_keeps_synchronous_commit_on(fake_repo: Path) -> None:
     rc, out = _run(fake_repo, "--throwaway-db", "tests/x.py")
     assert rc == 0, out

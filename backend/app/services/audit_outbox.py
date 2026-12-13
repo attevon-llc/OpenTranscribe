@@ -367,8 +367,11 @@ def update_stuck_gauge(db: Session | None = None) -> int | None:
         return None
 
 
-def refresh_stuck_gauge() -> None:
-    """:func:`update_stuck_gauge` at most once per ``JOB_METRICS_TTL_SECONDS`` (issue #1001)."""
+def refresh_stuck_gauge(db: Session) -> None:
+    """:func:`update_stuck_gauge` at most once per ``JOB_METRICS_TTL_SECONDS`` (issue #1001).
+
+    ``db`` is the scrape request's session.
+    """
     global _gauge_refreshed_at
     from app.core.backup_metrics import JOB_METRICS_TTL_SECONDS
 
@@ -379,4 +382,4 @@ def refresh_stuck_gauge() -> None:
         ):
             return
         _gauge_refreshed_at = now
-    update_stuck_gauge()
+    update_stuck_gauge(db)

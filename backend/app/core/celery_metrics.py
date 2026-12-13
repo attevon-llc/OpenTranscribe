@@ -68,6 +68,7 @@ from typing import Any
 import redis
 from kombu.exceptions import KombuError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.env import env_int
 from app.core.metrics import celery_queue_depth
@@ -264,7 +265,7 @@ def update_queue_depths() -> None:
         celery_queue_oldest_message_age_seconds.labels(queue=name).set(counts["oldest_pending_age"])
 
 
-def _count_in_flight(file_uuids: list[str]) -> int:
+def _count_in_flight(db: Session, file_uuids: list[str]) -> int:
     """How many of ``file_uuids`` are not in a terminal status (issue #1162).
 
     The requeue counter is cleared when a file's status becomes terminal; this is the second
@@ -274,22 +275,22 @@ def _count_in_flight(file_uuids: list[str]) -> int:
     if not file_uuids:
         return 0
     from app.core.infra_requeue_reset import TERMINAL_FILE_STATUSES
-    from app.db.session_utils import session_scope
     from app.models.media import MediaFile
 
-    with session_scope() as db:
-        return int(
-            db.query(MediaFile.id)
-            .filter(
-                MediaFile.uuid.in_(file_uuids),
-                MediaFile.status.notin_(TERMINAL_FILE_STATUSES),
-            )
-            .count()
+    return int(
+        db.query(MediaFile.id)
+        .filter(
+            MediaFile.uuid.in_(file_uuids),
+            MediaFile.status.notin_(TERMINAL_FILE_STATUSES),
         )
+        .count()
+    )
 
 
-def update_transcription_lease_metrics() -> None:
+def update_transcription_lease_metrics(db: Session) -> None:
     """Refresh the two transcription-recovery alert gauges (full ``/metrics`` page only).
+
+    ``db`` is the scrape request's session.
 
     ``transcription_runs_without_lease``: non-terminal transcription runs that are neither
     running nor queued -- what recovery exists to fix, so it should read 0.
@@ -302,17 +303,15 @@ def update_transcription_lease_metrics() -> None:
         from app.core.task_liveness import RunState
         from app.core.task_liveness import files_requeued_at_least
         from app.core.task_liveness import probe_runs
-        from app.db.session_utils import session_scope
         from app.models.media import Task
 
-        with session_scope() as db:
-            run_ids = [
-                str(row[0])
-                for row in db.query(Task.id).filter(
-                    Task.task_type == TRANSCRIPTION_TASK_TYPE,
-                    Task.status.in_(["pending", "in_progress"]),
-                )
-            ]
+        run_ids = [
+            str(row[0])
+            for row in db.query(Task.id).filter(
+                Task.task_type == TRANSCRIPTION_TASK_TYPE,
+                Task.status.in_(["pending", "in_progress"]),
+            )
+        ]
         runs = probe_runs(run_ids)
         if all(run.state != RunState.UNKNOWN for run in runs.values()):
             dead = sum(1 for run in runs.values() if run.state == RunState.DEAD)
@@ -320,6 +319,7 @@ def update_transcription_lease_metrics() -> None:
         threshold = env_int("TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD", 3, minimum=1, clamp=True)
         requeued = files_requeued_at_least(threshold)
         if requeued is not None:
-            transcription_files_infra_requeued.set(_count_in_flight(requeued))
+            transcription_files_infra_requeued.set(_count_in_flight(db, requeued))
     except _SCRAPE_ERRORS as exc:  # scrape must never fail on a backing store
+        db.rollback()  # the next projection shares this session
         logger.warning("Transcription lease metrics skipped: %s", exc, exc_info=True)

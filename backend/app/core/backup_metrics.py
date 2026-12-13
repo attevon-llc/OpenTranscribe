@@ -97,11 +97,10 @@ def _sync_run_counters(vals: dict[str, str | None]) -> None:
     )
 
 
-def update_backup_metrics(db: Session | None = None) -> None:
+def update_backup_metrics(db: Session) -> None:
     """Refresh backup gauges/counters from persisted run state (best-effort).
 
-    ``db`` lets tests pass their savepoint session; production scrapes open a
-    short-lived session.
+    ``db`` is the scrape request's session.
     """
     try:
         from app.services import backup_config
@@ -115,16 +114,7 @@ def update_backup_metrics(db: Session | None = None) -> None:
             backup_config.KEY_ENABLED,
             backup_config.KEY_SCHEDULE,
         ]
-        if db is not None:
-            vals = sss.get_settings_map(db, keys)
-        else:
-            from app.db.base import SessionLocal
-
-            own = SessionLocal()
-            try:
-                vals = sss.get_settings_map(own, keys)
-            finally:
-                own.close()
+        vals = sss.get_settings_map(db, keys)
 
         last_success = vals.get(backup_config.KEY_LAST_SUCCESS_AT)
         if last_success:
@@ -139,10 +129,11 @@ def update_backup_metrics(db: Session | None = None) -> None:
         _sync_run_counters(vals)
         backup_stale_after_seconds.set(backup_config.stale_after_seconds(vals))
     except _SCRAPE_ERRORS as exc:  # scrape must never fail on DB issues
+        db.rollback()  # the next projection shares this session
         logger.warning("Backup metric sampling skipped: %s", exc, exc_info=True)
 
 
-def update_media_mirror_metrics(db: Session | None = None) -> None:
+def update_media_mirror_metrics(db: Session) -> None:
     """Refresh media-mirror gauges/counters from persisted run state (#242, best-effort).
 
     Same sample-at-scrape projection as ``update_backup_metrics``: the mirror runs in
@@ -160,16 +151,7 @@ def update_media_mirror_metrics(db: Session | None = None) -> None:
             mm.KEY_RUNS_SUCCESS,
             mm.KEY_RUNS_FAILURE,
         ]
-        if db is not None:
-            vals = sss.get_settings_map(db, keys)
-        else:
-            from app.db.base import SessionLocal
-
-            own = SessionLocal()
-            try:
-                vals = sss.get_settings_map(own, keys)
-            finally:
-                own.close()
+        vals = sss.get_settings_map(db, keys)
 
         last_success = vals.get(mm.KEY_LAST_SUCCESS_AT)
         if last_success:
@@ -198,53 +180,40 @@ def update_media_mirror_metrics(db: Session | None = None) -> None:
             vals,
         )
     except _SCRAPE_ERRORS as exc:  # scrape must never fail on DB issues
+        db.rollback()  # the next projection shares this session
         logger.warning("Media mirror metric sampling skipped: %s", exc, exc_info=True)
 
 
-def update_search_indexing_metrics(db: Session | None = None) -> None:
+def update_search_indexing_metrics(db: Session) -> None:
     """Refresh ``search_indexing_files_awaiting_reindex`` from the database (#1182)."""
     try:
         from app.core.metrics import search_indexing_files_awaiting_reindex
         from app.services.search.index_retry import count_files_awaiting_index
 
-        if db is not None:
-            count = count_files_awaiting_index(db)
-        else:
-            from app.db.base import SessionLocal
-
-            own = SessionLocal()
-            try:
-                count = count_files_awaiting_index(own)
-            finally:
-                own.close()
+        count = count_files_awaiting_index(db)
         search_indexing_files_awaiting_reindex.set(count)
     except _SCRAPE_ERRORS as exc:  # scrape must never fail on DB issues
+        db.rollback()  # the next projection shares this session
         logger.warning("Search indexing metric sampling skipped: %s", exc, exc_info=True)
 
 
-def update_task_row_metrics(db: Session | None = None) -> None:
+def update_task_row_metrics(db: Session) -> None:
     """Refresh ``task_rows_superseded_active`` from the database (#1185)."""
     try:
         from app.core.metrics import task_rows_superseded_active
         from app.services.task_row_supersede import count_superseded_active_rows
 
-        if db is not None:
-            count = count_superseded_active_rows(db)
-        else:
-            from app.db.base import SessionLocal
-
-            own = SessionLocal()
-            try:
-                count = count_superseded_active_rows(own)
-            finally:
-                own.close()
+        count = count_superseded_active_rows(db)
         task_rows_superseded_active.set(count)
     except _SCRAPE_ERRORS as exc:  # scrape must never fail on DB issues
+        db.rollback()  # the next projection shares this session
         logger.warning("Task row metric sampling skipped: %s", exc, exc_info=True)
 
 
-def refresh_job_metrics() -> None:
+def refresh_job_metrics(db: Session) -> None:
     """Run the job-state projections if the last run is older than the TTL.
+
+    ``db`` is the scrape request's session, shared by all four projections.
 
     The timestamp is claimed under the lock BEFORE the DB reads, so concurrent
     scrapes that arrive together trigger one refresh, not one each.
@@ -256,7 +225,7 @@ def refresh_job_metrics() -> None:
         if _last_refresh_at is not None and 0 <= now - _last_refresh_at < JOB_METRICS_TTL_SECONDS:
             return
         _last_refresh_at = now
-    update_backup_metrics()
-    update_media_mirror_metrics()
-    update_search_indexing_metrics()
-    update_task_row_metrics()
+    update_backup_metrics(db)
+    update_media_mirror_metrics(db)
+    update_search_indexing_metrics(db)
+    update_task_row_metrics(db)

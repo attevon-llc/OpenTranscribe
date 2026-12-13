@@ -7,7 +7,8 @@ means a threshold of one. Falling back to the default silently turned "none" int
 
 from __future__ import annotations
 
-import contextlib
+from typing import Any
+from typing import cast
 
 import pytest
 
@@ -16,7 +17,6 @@ import pytest
 def test_requeue_alert_threshold_below_one_is_one(monkeypatch, raw):
     from app.core import celery_metrics
     from app.core import task_liveness
-    from app.db import session_utils
 
     class _Query:
         def filter(self, *args, **kwargs):
@@ -26,18 +26,13 @@ def test_requeue_alert_threshold_below_one_is_one(monkeypatch, raw):
         def query(self, *args):
             return _Query()
 
-    @contextlib.contextmanager
-    def _scope():
-        yield _Db()
-
     seen: list[int] = []
     monkeypatch.setenv("TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD", raw)
-    monkeypatch.setattr(session_utils, "session_scope", _scope)
     monkeypatch.setattr(task_liveness, "probe_runs", lambda ids: {})
     monkeypatch.setattr(
         task_liveness, "files_requeued_at_least", lambda threshold: seen.append(threshold)
     )
 
-    celery_metrics.update_transcription_lease_metrics()
+    celery_metrics.update_transcription_lease_metrics(cast(Any, _Db()))
 
     assert seen == [1]

@@ -227,6 +227,19 @@ stages:
         # `SKIP_VISUAL_BASELINE_FRESHNESS=true` is the recorded opt-out.
         severity: blocking
 
+      - id: dependency-audit-clean
+        description: >-
+          The locked dependencies of THIS tree carry no critical/high npm advisory (frontend,
+          docs-site, repo root), no pip-audit finding in any shipped backend requirements file and
+          no cargo-deny advisory in any Rust workspace (scripts/dependency-audit.py). It audits the
+          tree being released, not GitHub's alerts for the default branch, which lag a release
+          branch in both directions. Exceptions live in security/dependency-audit-allowlist.yaml
+          with a reason and an expiry date.
+        # blocking, including when an audit could not run (no network, no pip-audit, no
+        # cargo-deny): a tool that did not run is not a pass. `SKIP_DEPENDENCY_AUDIT=true` is the
+        # recorded opt-out.
+        severity: blocking
+
   # ─── CVE coverage of the artifacts about to be published. ───────────────
   scan:
     description: Every published container, on every architecture leg, was actually looked at

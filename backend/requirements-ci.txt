@@ -68,6 +68,7 @@ flower==2.2.0
 psycopg2==2.9.13
 minio==7.2.20
 imohash==1.1.0
+mmh3==5.3.1  # via imohash — see requirements.txt (issue #492)
 
 opensearch-py==3.2.0
 httpx==0.28.1
@@ -115,6 +116,8 @@ meeteval==0.4.3
 # Watch sources
 watchdog==7.1.0
 smbprotocol==1.17.0
+pyspnego==0.12.4  # via smbprotocol — see requirements.txt (issue #492)
+idna==3.20  # via requests, httpx, anyio, yarl — see requirements.txt (issue #492)
 msal==1.39.0
 
 # Test tooling (mirrors the test section of requirements-dev.txt)
@@ -146,7 +149,7 @@ import-linter==2.17  # unit/test_import_contracts.py runs lint-imports and fails
 starlette==1.10.0
 anyio==4.16.0
 fsspec==2026.9.0
-filelock==4.2.12
+filelock==4.3.3
 protobuf==7.36.2
 typer==0.25.1
 tokenizers==0.22.2

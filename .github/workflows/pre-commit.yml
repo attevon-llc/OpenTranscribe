@@ -306,7 +306,7 @@ jobs:
   # Resolves every backend requirements file with `pip install --dry-run` (nothing is
   # installed, no torch download beyond metadata) and fails on ResolutionImpossible. No
   # other job resolves requirements.txt: backend-tests installs requirements-ci.txt, and
-  # security-scan.yml's pip-audit is non-blocking. That gap let `typer==0.27.3` sit beside
+  # dependency-audit.yml's pip-audit reads the pins without resolving them. That gap let `typer==0.27.3` sit beside
   # `huggingface-hub==1.17.0` (which caps typer<0.26) so the prod file could not be
   # installed. It also fails when requirements-lite/-ci resolve a different version of any
   # package requirements.txt resolves (CI testing starlette 1.10 while the image ships 1.9).

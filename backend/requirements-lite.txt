@@ -3,6 +3,7 @@
 # task-module import (including celery-cloud-asr-worker) fails without it.
 imohash==1.1.0
 mmh3==5.3.1  # via imohash — see requirements.txt for the version-drift note (issue #492)
+idna==3.20  # via requests, httpx, anyio, yarl — see requirements.txt (issue #492)
 # fastapi capped <0.137: 0.137+ stops flattening include_router prefixes into
 # scope["route"].path — breaks route-templated metrics labels (see requirements.txt)
 fastapi==0.136.3
@@ -105,7 +106,7 @@ json-repair==0.64.9
 starlette==1.10.0
 anyio==4.16.0
 fsspec==2026.9.0
-filelock==4.2.12
+filelock==4.3.3
 protobuf==7.36.2
 typer==0.25.1
 botocore==1.44.6

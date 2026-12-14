@@ -23,6 +23,7 @@ rules:
       # action format. The two lint hooks cannot both pass on any spelling; `./` is the form
       # GitHub documents and every runner supports. Drop this entry when actionlint accepts `$/`
       # and switch the workflows over.
+      - dependency-audit.yml
       - dependency-review.yml
       - deploy-docs.yml
       - engine.yml

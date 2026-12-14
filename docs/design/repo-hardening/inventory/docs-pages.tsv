@@ -1,0 +1,131 @@
+page	section	target_section	lines	words	h2	images	table_rows	first_pass	flags
+authentication/email-delivery.md	authentication	Authentication	144	1252	6	0	13	keep	UI page without a screenshot
+authentication/groups.md	authentication	Authentication	158	960	4	0	18	keep	UI page without a screenshot
+authentication/ldap.md	authentication	Authentication	225	1596	10	0	46	trim to budget	UI page without a screenshot
+authentication/oidc.md	authentication	Authentication	289	2069	12	0	40	trim to budget	UI page without a screenshot
+authentication/overview.md	authentication	Authentication	430	3416	14	0	63	split or cut	UI page without a screenshot
+authentication/pki.md	authentication	Authentication	182	1337	8	0	28	keep	UI page without a screenshot
+authentication/proxy.md	authentication	Authentication	119	910	6	0	12	keep	UI page without a screenshot
+authentication/saml.md	authentication	Authentication	102	740	7	0	27	keep	UI page without a screenshot
+authentication/service-tokens.md	authentication	Authentication	157	1223	7	0	20	keep	UI page without a screenshot
+compliance/admin-guide.md	compliance	Privacy, legal and compliance	125	1013	6	0	19	keep	-
+compliance/data-inventory.md	compliance	Privacy, legal and compliance	74	1401	3	0	20	keep	-
+compliance/data-subject-requests.md	compliance	Privacy, legal and compliance	116	1205	7	0	18	keep	-
+compliance/index.md	compliance	Privacy, legal and compliance	56	411	4	0	14	keep	-
+compliance/presets.md	compliance	Privacy, legal and compliance	108	885	4	0	24	keep	-
+compliance/templates/consent-wording.md	compliance	Privacy, legal and compliance	60	559	4	0	5	keep	-
+compliance/templates/dpia-template.md	compliance	Privacy, legal and compliance	80	787	5	0	29	keep	-
+compliance/templates/privacy-notice-template.md	compliance	Privacy, legal and compliance	84	582	1	0	11	keep	-
+compliance/templates/records-of-processing-template.md	compliance	Privacy, legal and compliance	103	542	4	0	53	keep	-
+compliance/templates/retention-schedule-template.md	compliance	Privacy, legal and compliance	51	413	3	0	14	keep	-
+compliance/user-guide.md	compliance	Privacy, legal and compliance	79	656	5	0	0	keep	-
+configuration/embedding-migration.md	configuration	Models and integrations	25	230	0	0	0	merge candidate	names removed engine x1
+configuration/environment-variables.md	configuration	Reference	1350	11272	31	0	205	split or cut	names removed engine x12
+configuration/legal-processing-gate.md	configuration	Privacy, legal and compliance	82	604	5	0	9	keep	-
+configuration/multi-gpu-scaling.md	configuration	Deploy and operate	127	960	7	0	0	keep	-
+configuration/neural-search-setup.md	configuration	Models and integrations	436	3315	12	0	20	split or cut	-
+configuration/nginx-setup.md	configuration	Deploy and operate	177	756	9	0	16	keep	-
+configuration/password-policy.md	configuration	Authentication	191	1610	5	0	34	keep	-
+developer-guide/architecture.md	developer-guide	Developers	338	2376	9	0	10	trim to budget	names removed engine x7
+developer-guide/code-quality.md	developer-guide	Developers	173	1853	9	1	25	keep	-
+developer-guide/contributing.md	developer-guide	Developers	160	1305	7	0	20	keep	-
+developer-guide/diarization-boundary-correction.md	developer-guide	Developers	263	1720	7	0	12	trim to budget	names removed engine x2
+developer-guide/diarization-internals.md	developer-guide	Developers	70	921	1	0	13	keep	names removed engine x6
+developer-guide/engine-kernels.md	developer-guide	Developers	330	5003	10	2	63	trim to budget	names removed engine x2
+developer-guide/ffmpeg-wasm-build.md	developer-guide	Developers	133	1199	8	0	4	keep	-
+developer-guide/full-test-matrix.md	developer-guide	Developers	562	7649	12	0	71	split or cut	names removed engine x2
+developer-guide/neural-search-internals.md	developer-guide	Developers	29	265	2	0	5	merge candidate	-
+developer-guide/object-store-decision.md	developer-guide	Developers	104	934	6	0	12	keep	-
+developer-guide/performance-testing.md	developer-guide	Developers	249	1989	9	0	0	trim to budget	-
+developer-guide/pki-testing.md	developer-guide	Developers	87	591	3	0	6	keep	-
+developer-guide/privacy-controls-internals.md	developer-guide	Developers	736	8022	11	0	75	split or cut	-
+developer-guide/rag-chat.md	developer-guide	Developers	282	2284	8	0	33	trim to budget	-
+developer-guide/rag-design-and-validation.md	developer-guide	Developers	456	5252	7	0	86	split or cut	-
+developer-guide/rag-evaluation.md	developer-guide	Developers	174	1464	8	0	16	keep	-
+developer-guide/releasing.md	developer-guide	Developers	821	9038	16	0	62	split or cut	names removed engine x1
+developer-guide/roadmap.md	developer-guide	Developers	418	3891	14	0	5	split or cut	names removed engine x3
+developer-guide/speaker-index-aliases.md	developer-guide	Developers	42	330	2	0	0	keep	names removed engine x1
+developer-guide/telemetry-receiver.md	developer-guide	Developers	21	189	0	0	0	merge candidate	-
+developer-guide/testing.md	developer-guide	Developers	702	6052	13	0	58	split or cut	-
+developer-guide/transcript-documents.md	developer-guide	Developers	108	1022	3	0	16	keep	-
+developer-guide/watch-sources.md	developer-guide	Developers	286	2196	11	0	0	trim to budget	-
+faq.md	(top)	Get started	511	4234	10	0	0	split or cut	names removed engine x11
+features/authentication.md	features	Authentication	65	521	5	0	8	keep	UI page without a screenshot
+features/boundary-correction.md	features	Using the app	118	1096	5	0	5	keep	names removed engine x3; UI page without a screenshot
+features/bring-your-own-model.md	features	Models and integrations	234	2354	7	9	38	trim to budget	-
+features/content-redaction.md	features	Using the app	210	2063	8	0	12	trim to budget	UI page without a screenshot
+features/document-export.md	features	Using the app	64	649	4	0	7	keep	UI page without a screenshot
+features/llm-integration.md	features	Models and integrations	266	2245	8	0	16	trim to budget	UI page without a screenshot
+features/local-transcription-models.md	features	Models and integrations	175	3796	12	0	35	keep	names removed engine x5; UI page without a screenshot
+features/model-precision.md	features	Models and integrations	139	1290	7	0	12	keep	UI page without a screenshot
+features/pipeline-optimization.md	features	Models and integrations	205	1820	6	0	29	trim to budget	names removed engine x34; UI page without a screenshot
+features/privacy-controls.md	features	Using the app	200	2136	8	0	30	keep	UI page without a screenshot
+features/rag-chat.md	features	Using the app	126	1104	7	3	16	keep	-
+features/speaker-diarization.md	features	Using the app	405	3386	12	0	6	split or cut	names removed engine x25; UI page without a screenshot
+features/transcript-import.md	features	Using the app	77	723	5	0	6	keep	UI page without a screenshot
+features/transcription.md	features	Using the app	277	2616	11	0	19	trim to budget	names removed engine x7; UI page without a screenshot
+features/usage-tracking.md	features	Administration	117	809	6	0	12	keep	UI page without a screenshot
+features/watch-sources.md	features	Using the app	40	296	2	0	5	keep	UI page without a screenshot
+getting-started/first-transcription.md	getting-started	Get started	272	1577	10	10	0	trim to budget	names removed engine x1
+getting-started/introduction.md	getting-started	Get started	57	587	5	0	0	keep	names removed engine x1; UI page without a screenshot
+getting-started/quick-start.md	getting-started	Get started	132	940	8	0	0	keep	UI page without a screenshot
+getting-started/screenshots.mdx	getting-started	Get started	542	4891	15	3	0	split or cut	-
+installation/_generated/images.md	installation	Get started	16	274	0	0	12	keep (generated)	-
+installation/_generated/model-licences.md	installation	Get started	27	506	0	0	23	keep (generated)	-
+installation/_generated/provider-speakers.md	installation	Get started	28	249	0	0	24	keep (generated)	names removed engine x3
+installation/_generated/validity-matrix.md	installation	Get started	25	421	0	0	16	keep (generated)	names removed engine x10
+installation/deployment-variants.md	installation	Deploy and operate	272	2579	9	0	30	trim to budget	names removed engine x13
+installation/docker-compose.md	installation	Get started	490	2356	12	0	0	split or cut	-
+installation/gpu-setup.md	installation	Get started	297	1663	11	0	6	trim to budget	-
+installation/hardware-requirements.md	installation	Get started	268	1747	11	0	26	trim to budget	-
+installation/offline-installation.md	installation	Deploy and operate	116	834	9	0	0	keep	-
+installation/small-business-lan.md	installation	Administration	202	1596	11	0	0	trim to budget	-
+installation/troubleshooting.md	installation	Get started	498	1847	10	0	0	split or cut	-
+legal/legal-documents.md	legal	Privacy, legal and compliance	106	831	7	0	22	keep	-
+legal/third-party-licenses.md	legal	Privacy, legal and compliance	89	1682	5	0	29	keep	names removed engine x5
+operations/audit-integrity.md	operations	Privacy, legal and compliance	211	1928	11	0	19	trim to budget	-
+operations/backup-audit.md	operations	Administration	134	1557	7	0	15	keep	-
+operations/backup-restore.md	operations	Get started	811	5658	10	0	24	split or cut	-
+operations/deployment-configuration.md	operations	Deploy and operate	224	2192	6	0	35	trim to budget	names removed engine x1
+operations/embedding-spaces.md	operations	Models and integrations	178	1732	8	0	34	keep	-
+operations/embeddings-server.md	operations	Models and integrations	87	707	4	0	8	keep	-
+operations/engine-preview.md	operations	Models and integrations	430	5600	9	0	56	split or cut	-
+operations/fips-mode.md	operations	Privacy, legal and compliance	154	1145	5	0	7	keep	-
+operations/fresh-deployments.md	operations	Deploy and operate	131	972	4	0	0	keep	-
+operations/gdpr-erasure.md	operations	Privacy, legal and compliance	188	2043	6	0	24	keep	-
+operations/live-capacity.md	operations	Deploy and operate	192	2376	5	0	21	keep	-
+operations/monitoring.md	operations	Deploy and operate	685	6252	12	0	156	split or cut	names removed engine x1
+operations/object-storage.md	operations	Deploy and operate	299	2437	7	0	24	trim to budget	-
+operations/org-content-transfer.md	operations	Administration	74	979	0	1	0	keep	-
+operations/performance-tuning.md	operations	Deploy and operate	459	3990	11	0	95	split or cut	names removed engine x2
+operations/production-deployment.md	operations	Deploy and operate	1032	6428	14	0	74	split or cut	-
+operations/prompt-engineering.md	operations	Using the app	492	2657	10	0	23	split or cut	-
+operations/public-demo.md	operations	Deploy and operate	476	4537	14	0	31	split or cut	-
+operations/runbooks.md	operations	Deploy and operate	1071	5402	16	0	11	split or cut	names removed engine x4
+operations/scaling-and-sizing.md	operations	Deploy and operate	117	982	7	0	19	keep	-
+operations/security-hardening.md	operations	Deploy and operate	479	3468	10	0	43	split or cut	-
+operations/storage-recovery.md	operations	Administration	108	831	4	0	7	keep	-
+operations/support-access.md	operations	Administration	102	869	6	0	5	keep	-
+operations/telemetry.md	operations	Deploy and operate	157	1260	10	1	10	keep	names removed engine x1
+operations/upgrading-to-0-6-x.md	operations	Get started	483	5155	9	0	25	split or cut	names removed engine x10
+operations/upgrading-to-0-7-0.md	operations	Get started	1227	12607	12	0	87	split or cut	names removed engine x5
+operations/upgrading.md	operations	Get started	420	2945	7	0	0	split or cut	-
+operations/verify-images.md	operations	Deploy and operate	104	774	5	0	0	keep	-
+user-guide/admin-authentication-settings.md	user-guide	Authentication	268	2912	3	0	47	trim to budget	names removed engine x1; UI page without a screenshot
+user-guide/admin-panel.md	user-guide	Administration	193	1928	10	3	15	keep	names removed engine x2
+user-guide/admin-search-and-data.md	user-guide	Administration	243	1942	7	2	24	trim to budget	names removed engine x2
+user-guide/ai-summarization.md	user-guide	Using the app	246	1386	11	4	0	trim to budget	-
+user-guide/chatting-with-transcripts.md	user-guide	Using the app	257	2044	12	4	26	trim to budget	-
+user-guide/collections.md	user-guide	Using the app	111	837	7	0	0	keep	UI page without a screenshot
+user-guide/erase-my-account.md	user-guide	Using the app	63	521	5	1	0	keep	-
+user-guide/legal-holds.md	user-guide	Administration	212	2229	5	4	20	trim to budget	-
+user-guide/live-transcription.md	user-guide	Using the app	107	1000	6	0	10	keep	UI page without a screenshot
+user-guide/notifications-and-about.md	user-guide	Using the app	99	823	3	1	12	keep	-
+user-guide/playing-media.md	user-guide	Using the app	65	643	4	0	7	keep	UI page without a screenshot
+user-guide/search-and-filters.md	user-guide	Using the app	169	1701	8	4	10	keep	-
+user-guide/speaker-management.md	user-guide	Using the app	247	2157	9	3	0	trim to budget	names removed engine x3
+user-guide/tags.md	user-guide	Using the app	154	1370	9	2	10	keep	-
+user-guide/trash.md	user-guide	Using the app	85	688	7	2	12	keep	-
+user-guide/uploading-files.md	user-guide	Using the app	502	4545	11	6	48	split or cut	names removed engine x8
+user-guide/watch-sources.md	user-guide	Using the app	202	1785	7	0	13	trim to budget	UI page without a screenshot
+user-guide/without-an-ai-model.md	user-guide	Using the app	117	876	5	0	15	keep	names removed engine x2; UI page without a screenshot

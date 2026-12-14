@@ -1,0 +1,524 @@
+name	state	readers	first_pass_class	reason
+ALERTMANAGER_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ALERTMANAGER_WEBHOOK_TOKEN	commented	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ANTHROPIC_API_KEY	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+BACKEND_BIND_HOST	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+BACKEND_IMAGE	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+BACKEND_LITE_IMAGE	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+BACKEND_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+BACKUP_HOST_PATH	active	compose+backend+shell+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+BACKUP_MIRROR_HOST_PATH	active	compose+backend+shell+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+COMPOSE_PROJECT_NAME	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+CONTAINER_UID_GID	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+DEMO_USER_PASSWORD	commented	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+DEPLOYMENT_MODE	active	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+DOCS_BIND_HOST	active	compose	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+DOCS_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+EMBEDDINGS_A_PORT	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+EMBEDDINGS_B_PORT	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+EMBEDDINGS_C_PORT	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+EMBEDDINGS_GPU_DEVICE_ID	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+EMBEDDINGS_TOKENIZATION_WORKERS	commented	compose	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ENCRYPTION_KEY	active	backend+shell+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ENGINE_GPU_DEVICE_ID	commented	compose+backend+engine+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ENGINE_GPU_DEVICE_IDS	commented	shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ENGINE_MODELS_DIR	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ENGINE_SHARED_MODELS_DIR	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ENGINE_SHARED_VOLUME_PATH	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ENVIRONMENT	commented	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+FLOWER_PASSWORD	active	compose+backend+shell+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+FLOWER_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+FRONTEND_BIND_HOST	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+FRONTEND_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+GPU_DEVICE_ID	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+GRAFANA_PASSWORD	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+GRAFANA_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+HUGGINGFACE_TOKEN	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+INITIAL_ADMIN_PASSWORD	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+JWT_SECRET_KEY	active	backend+shell+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+LDAP_BIND_DN	commented	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+LDAP_BIND_PASSWORD	commented	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+LDAP_PORT	commented	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_CONSOLE_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_HOST	active	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_KMS_AUTO_ENCRYPTION	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_KMS_SECRET_KEY	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_NAS_PATH	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_PORT	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_ROOT_PASSWORD	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MINIO_ROOT_USER	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+MODEL_CACHE_DIR	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+NGINX_CERT_KEY	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+NGINX_HTTPS_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+NGINX_HTTP_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENAI_API_KEY	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENROUTER_API_KEY	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENSEARCH_ADMIN_PASSWORD	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENSEARCH_ADMIN_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENSEARCH_DATA_PATH	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENSEARCH_HOST	active	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENSEARCH_JAVA_OPTS	active	compose	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENSEARCH_PASSWORD	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OPENSEARCH_PORT	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OT_ENGINE_IMAGE	commented	compose+engine+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OT_ENGINE_LITE_IMAGE	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OT_ENGINE_SECRET_FILE	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OT_IMAGE_TAG	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+OT_LIVE_PUBLIC_KEYS_DIR	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+PASSWORD_MAX_AGE_DAYS	commented	compose-env+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+PASSWORD_POLICY_ENABLED	commented	backend+shell+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+PKI_CA_CERT_PATH	commented	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+PKI_HTTP_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_APP_PASSWORD	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_APP_USER	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_DATA_PATH	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_DB	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_HOST	active	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_PASSWORD	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_PORT	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_SSLMODE	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+POSTGRES_USER	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+PROMETHEUS_PORT	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+REDIS_HOST	active	compose-env+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+REDIS_PASSWORD	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+REDIS_PORT	active	compose+backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+REDIS_URL	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+SEARCH_EMBEDDING_REMOTE_API_KEY	active	compose+backend+engine	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+SEARCH_SYNONYMS_HOST_DIR	commented	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+TOKEN_REVOCATION_ENABLED	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+VLLM_API_KEY	active	backend+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+WATCH_HOST_PATH	active	compose+shell	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
+ASSEMBLYAI_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+AUDIT_LOG_FALLBACK_PATH	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+AWS_SECRET_ACCESS_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+AZURE_SPEECH_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+DEEPGRAM_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+GEMINI_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+GLADIA_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+GROQ_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+JWT_ACCESS_TOKEN_EXPIRE_MINUTES	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+JWT_REFRESH_TOKEN_EXPIRE_DAYS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+MFA_TOKEN_EXPIRE_MINUTES	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+MINIO_PUBLIC_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+OIDC_CLIENT_SECRET	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+OT_ENGINE_GRPC_PORT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_BLOCKLIST_ENABLED	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_BLOCKLIST_PATH	commented	backend+frontend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_CONTEXT_WORDS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_HIBP_ENABLED	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_HIBP_TIMEOUT_SECONDS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_HIBP_URL	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_HISTORY_COUNT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_MAX_LENGTH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_MIN_LENGTH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_POLICY_PROFILE	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_REQUIRE_DIGIT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_REQUIRE_LOWERCASE	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_REQUIRE_SPECIAL	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PASSWORD_REQUIRE_UPPERCASE	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PIPELINE_SCRATCH_DIR	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+POSTGRES_APP_ROLE_PROVISION	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PROXY_SHARED_SECRET	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+PYANNOTE_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+SAML_SP_PRIVATE_KEY	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+SMTP_PASSWORD	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+SMTP_PORT	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+SPEECHMATICS_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+STORAGE_PUBLIC_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+TINFOIL_API_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+WATCH_TEMP_DIR	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+WORKER_METRICS_PORT	commented	backend+frontend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
+ABUSE_CONTACT_EMAIL	active	backend	b-admin-ui	read only by the backend
+ACCOUNT_INACTIVE_DAYS	active	backend	b-admin-ui	read only by the backend
+ACCOUNT_LOCKOUT_DURATION_MINUTES	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+ACCOUNT_LOCKOUT_ENABLED	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+ACCOUNT_LOCKOUT_PROGRESSIVE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+ACCOUNT_LOCKOUT_THRESHOLD	commented	compose-env+backend+shell	b-admin-ui	auth config key: already Database > .env > default
+ALLOW_INSECURE_COOKIES	commented	backend+frontend	b-admin-ui	backend reader plus scripts
+ALLOW_OPEN_REGISTRATION	commented	backend+frontend	b-admin-ui	auth config key: already Database > .env > default
+ALLOW_UNENCRYPTED_OBJECT_STORE	commented	backend+shell	b-admin-ui	backend reader plus scripts
+ANTHROPIC_BASE_URL	active	backend	b-admin-ui	read only by the backend
+ANTHROPIC_MODEL_NAME	active	backend+shell	b-admin-ui	backend reader plus scripts
+API_THREADPOOL_SIZE	commented	backend	b-admin-ui	read only by the backend
+ASSEMBLYAI_MODEL	active	backend	b-admin-ui	read only by the backend
+AUDIT_LOG_ASYNC_INDEXING	active	backend	b-admin-ui	read only by the backend
+AUDIT_LOG_ENABLED	active	backend+shell	b-admin-ui	backend reader plus scripts
+AUDIT_LOG_FALLBACK_ENABLED	active	backend	b-admin-ui	read only by the backend
+AUDIT_LOG_FORMAT	active	backend+shell	b-admin-ui	backend reader plus scripts
+AUDIT_LOG_RETENTION_DAYS	active	backend	b-admin-ui	read only by the backend
+AUDIT_LOG_TO_OPENSEARCH	active	backend+shell	b-admin-ui	backend reader plus scripts
+AWS_ACCESS_KEY_ID	active	backend	b-admin-ui	read only by the backend
+AWS_ASR_MODEL	active	backend	b-admin-ui	read only by the backend
+AWS_REGION	active	backend	b-admin-ui	read only by the backend
+AWS_TRANSCRIBE_BUCKET	active	backend+shell	b-admin-ui	backend reader plus scripts
+AWS_TRANSCRIBE_BUCKET_OWNER	active	backend	b-admin-ui	read only by the backend
+AZURE_ASR_MODEL	active	backend	b-admin-ui	read only by the backend
+AZURE_SPEECH_REGION	active	backend	b-admin-ui	read only by the backend
+BEDROCK_MAX_ATTEMPTS	active	backend	b-admin-ui	read only by the backend
+BEDROCK_MODEL_NAME	active	backend	b-admin-ui	read only by the backend
+BEDROCK_REGION	active	backend+frontend	b-admin-ui	backend reader plus scripts
+BEDROCK_RETRY_MODE	active	backend	b-admin-ui	read only by the backend
+BROKER_ORPHAN_MAX_REQUEUES	active	backend	b-admin-ui	read only by the backend
+BROKER_ORPHAN_STALE_SECONDS	active	backend	b-admin-ui	read only by the backend
+BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS	active	backend	b-admin-ui	read only by the backend
+BROKER_ORPHAN_UNTRACKED_STALE_SECONDS	active	backend	b-admin-ui	read only by the backend
+CACHE_BUCKET_NAME	active	backend+shell	b-admin-ui	backend reader plus scripts
+CELERY_HARD_TIME_LIMIT	active	backend	b-admin-ui	read only by the backend
+CELERY_PROC_ALIVE_TIMEOUT	active	backend	b-admin-ui	read only by the backend
+CELERY_REDIS_CONNECT_TIMEOUT	active	backend	b-admin-ui	read only by the backend
+CELERY_REDIS_SOCKET_TIMEOUT	active	backend	b-admin-ui	read only by the backend
+CELERY_REDIS_SSL_CERT_REQS	active	backend	b-admin-ui	read only by the backend
+CELERY_SOFT_TIME_LIMIT	active	backend	b-admin-ui	read only by the backend
+CELERY_VISIBILITY_TIMEOUT	active	backend	b-admin-ui	read only by the backend
+CELERY_WORKER_MAX_MEMORY_PER_CHILD_KB	active	backend	b-admin-ui	read only by the backend
+CELERY_WORKER_MAX_TASKS_PER_CHILD	active	backend	b-admin-ui	read only by the backend
+CELERY_WORKER_SOFT_SHUTDOWN_ON_IDLE	active	backend	b-admin-ui	read only by the backend
+CELERY_WORKER_SOFT_SHUTDOWN_TIMEOUT	active	backend	b-admin-ui	read only by the backend
+CHAT_MAX_CONCURRENT_STREAMS_GLOBAL	commented	backend	b-admin-ui	read only by the backend
+CHAT_THREADPOOL_SIZE	commented	backend	b-admin-ui	read only by the backend
+CONCURRENT_SESSION_POLICY	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+DATABASE_URL	active	backend+shell	b-admin-ui	backend reader plus scripts
+DB_IDLE_IN_TRANSACTION_TIMEOUT_MS	active	backend	b-admin-ui	read only by the backend
+DB_OVERLOAD_RETRY_AFTER_SECONDS	commented	backend	b-admin-ui	read only by the backend
+DB_POOL_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend
+DEEPGRAM_MODEL	active	backend	b-admin-ui	read only by the backend
+DERIVED_CACHE_RETENTION_DAYS	active	backend	b-admin-ui	read only by the backend
+ENABLE_API_DOCS	commented	backend+shell+frontend	b-admin-ui	backend reader plus scripts
+ENABLE_OVERLAP_DETECTION	active	backend	b-admin-ui	read only by the backend
+ENGINE_SHARED_VOLUME_ENABLED	commented	backend	b-admin-ui	read only by the backend
+EXTERNAL_SESSION_ABSOLUTE_TIMEOUT_ENFORCED	commented	backend	b-admin-ui	read only by the backend
+FIPS_MIGRATION_MODE	active	backend	b-admin-ui	read only by the backend
+FIPS_MODE	active	backend+shell	b-admin-ui	backend reader plus scripts
+FIPS_VALIDATE_ENTROPY	active	backend	b-admin-ui	read only by the backend
+FIPS_VERSION	active	backend	b-admin-ui	read only by the backend
+FORCE_CPU_MODE	active	backend+shell+frontend	b-admin-ui	backend reader plus scripts
+FRONTEND_URL	active	backend+shell	b-admin-ui	backend reader plus scripts
+GEMINI_BASE_URL	active	backend	b-admin-ui	read only by the backend
+GEMINI_MODEL_NAME	active	backend	b-admin-ui	read only by the backend
+GLADIA_MODEL	active	backend	b-admin-ui	read only by the backend
+GOOGLE_APPLICATION_CREDENTIALS	commented	backend+shell	b-admin-ui	backend reader plus scripts
+GOOGLE_ASR_MODEL	active	backend	b-admin-ui	read only by the backend
+GOOGLE_CLOUD_CREDENTIALS	active	backend	b-admin-ui	read only by the backend
+GOOGLE_CLOUD_PROJECT	commented	backend	b-admin-ui	read only by the backend
+GROQ_BASE_URL	active	backend	b-admin-ui	read only by the backend
+GROQ_MODEL_NAME	active	backend	b-admin-ui	read only by the backend
+INITIAL_ADMIN_EMAIL	active	backend+shell	b-admin-ui	backend reader plus scripts
+JWT_ALGORITHM	active	backend	b-admin-ui	read only by the backend
+JWT_ALGORITHM_V3	active	backend	b-admin-ui	read only by the backend
+LDAP_ADMIN_GROUPS	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LDAP_ADMIN_USERS	commented	compose-env+backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LDAP_CA_CERT_FILE	commented	compose-env+backend+frontend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_EMAIL_ATTR	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_ENABLED	commented	compose-env+backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LDAP_GROUP_ATTR	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_NAME_ATTR	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_RECURSIVE_GROUPS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_SEARCH_BASE	commented	compose-env+backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LDAP_SERVER	commented	compose-env+backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LDAP_TIMEOUT	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_TLS_SERVER_NAME	commented	backend+frontend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_TLS_SKIP_VERIFY	commented	backend+frontend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_USERNAME_ATTR	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_USER_GROUPS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_USER_SEARCH_FILTER	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+LDAP_USE_SSL	commented	compose-env+backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LDAP_USE_TLS	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+LLM_PROVIDER	active	backend+shell	b-admin-ui	backend reader plus scripts
+LOCAL_AUTH_ENABLED	active	backend	b-admin-ui	auth config key: already Database > .env > default
+LOGIN_BANNER_CLASSIFICATION	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LOGIN_BANNER_ENABLED	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LOGIN_BANNER_TEXT	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+LOG_FORMAT	active	backend	b-admin-ui	read only by the backend
+MAX_CONCURRENT_SESSIONS	commented	compose-env+backend	b-admin-ui	auth config key: already Database > .env > default
+MAX_REQUEST_BODY_BYTES	commented	backend+frontend	b-admin-ui	backend reader plus scripts
+MAX_UPLOAD_BYTES	commented	backend+frontend	b-admin-ui	backend reader plus scripts
+MEDIA_URL_EXPIRE_SECONDS	active	backend+frontend	b-admin-ui	backend reader plus scripts
+MFA_BACKUP_CODE_COUNT	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+MFA_ENABLED	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+MFA_ISSUER_NAME	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+MFA_REQUIRED	commented	backend+shell+frontend	b-admin-ui	auth config key: already Database > .env > default
+MFA_REQUIRED_FOR_ADMINS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+MFA_REQUIRE_REDIS	active	backend	b-admin-ui	read only by the backend
+MIGRATION_LOCK_TIMEOUT_S	commented	backend	b-admin-ui	read only by the backend
+MINIO_SECURE	active	backend+shell	b-admin-ui	backend reader plus scripts
+MULTIPART_THRESHOLD_MB	active	backend	b-admin-ui	read only by the backend
+OIDC_ADMIN_ROLE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_ALLOWED_GROUPS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_AUDIENCE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_BLOCKED_GROUPS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_CALLBACK_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_CLIENT_ID	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_DISCOVERY_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_ENABLED	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_INTERNAL_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_ISSUER	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_REALM	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_ROLES_CLAIM	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_SCOPES	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_SERVER_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_TIMEOUT	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_USE_PKCE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_VERIFY_AUDIENCE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OIDC_VERIFY_ISSUER	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+OLLAMA_BASE_URL	active	backend+shell	b-admin-ui	backend reader plus scripts
+OLLAMA_MODEL_NAME	active	backend+shell	b-admin-ui	backend reader plus scripts
+OPENAI_ASR_MODEL	active	backend	b-admin-ui	read only by the backend
+OPENAI_BASE_URL	active	backend	b-admin-ui	read only by the backend
+OPENAI_MODEL_NAME	active	backend+shell	b-admin-ui	backend reader plus scripts
+OPENROUTER_BASE_URL	active	backend	b-admin-ui	read only by the backend
+OPENROUTER_HTTP_REFERER	commented	backend	b-admin-ui	read only by the backend
+OPENROUTER_MODEL_NAME	active	backend+shell	b-admin-ui	backend reader plus scripts
+OPENSEARCH_AUTH	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_AWS_REGION	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_AWS_SERVICE	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_CHUNKS_INDEX_REPLICAS	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_CHUNKS_INDEX_SHARDS	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_EMBEDDING_MODE	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_ENABLED	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_INDEX_TIMEOUT_RETRIES	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_INDEX_TIMEOUT_S	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_NEURAL_MODEL	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_NEURAL_MODEL_ID	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_NEURAL_PIPELINE	active	backend	b-admin-ui	read only by the backend
+OPENSEARCH_NEURAL_SEARCH_ENABLED	active	backend+shell	b-admin-ui	backend reader plus scripts
+OPENSEARCH_USER	active	backend+shell	b-admin-ui	backend reader plus scripts
+OPENSEARCH_VERIFY_CERTS	active	backend+shell	b-admin-ui	backend reader plus scripts
+OPENTRANSCRIBE_TELEMETRY_ENDPOINT	commented	backend	b-admin-ui	read only by the backend
+OT_ENGINE_READY_CACHE_TTL_S	commented	backend	b-admin-ui	read only by the backend
+PBKDF2_ITERATIONS	active	backend	b-admin-ui	read only by the backend
+PBKDF2_ITERATIONS_V3	active	backend	b-admin-ui	read only by the backend
+PIPELINE_SCRATCH_SHARED	active	backend	b-admin-ui	read only by the backend
+PKI_ADMIN_DNS	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+PKI_CERT_DN_HEADER	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+PKI_CERT_HEADER	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+PKI_CRL_CACHE_MAX_SIZE	active	backend	b-admin-ui	read only by the backend
+PKI_CRL_CACHE_SECONDS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PKI_ENABLED	active	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+PKI_OCSP_CACHE_MAX_SIZE	active	backend	b-admin-ui	read only by the backend
+PKI_OCSP_TIMEOUT_SECONDS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PKI_REVOCATION_SOFT_FAIL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PKI_TRUSTED_PROXIES	active	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+PKI_VERIFY_REVOCATION	commented	backend+shell	b-admin-ui	auth config key: already Database > .env > default
+PRESIGNED_URL_MAX_SECONDS	active	backend+frontend	b-admin-ui	backend reader plus scripts
+PROXY_ALLOWED_DOMAINS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_EMAIL_HEADER	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_ENABLED	active	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_GROUPS_HEADER	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_GROUPS_SEPARATOR	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_JIT_PROVISIONING	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_NAME_HEADER	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_ROLE_HEADER	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+PROXY_TRUSTED_PROXIES	active	backend	b-admin-ui	auth config key: already Database > .env > default
+PYANNOTE_MODEL	active	backend	b-admin-ui	read only by the backend
+RATE_LIMIT_API_PER_MINUTE	active	backend	b-admin-ui	read only by the backend
+RATE_LIMIT_AUTH_PER_MINUTE	commented	compose-env+backend+shell	b-admin-ui	auth config key: already Database > .env > default
+RATE_LIMIT_ENABLED	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+RATE_LIMIT_LLM_OUTBOUND_PER_MINUTE	commented	backend	b-admin-ui	read only by the backend
+READINESS_CACHE_SECONDS	commented	backend	b-admin-ui	read only by the backend
+READ_CACHE_ENABLED	active	backend	b-admin-ui	read only by the backend
+REDIS_REQUEST_CONNECT_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend
+REDIS_REQUEST_SOCKET_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend
+REDIS_USE_TLS	active	backend	b-admin-ui	read only by the backend
+REINDEX_PARALLEL_WORKERS	active	backend	b-admin-ui	read only by the backend
+REQUEST_DEADLINE_SECONDS	commented	backend	b-admin-ui	read only by the backend
+REQUIRE_ACCOUNT_APPROVAL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+S3_CONFIGURE_BUCKET_CORS	active	backend	b-admin-ui	read only by the backend
+S3_CORS_ALLOWED_ORIGINS	active	backend	b-admin-ui	read only by the backend
+S3_ENDPOINT_URL	active	backend	b-admin-ui	read only by the backend
+S3_REGION	active	backend	b-admin-ui	read only by the backend
+S3_USE_IAM_ROLE	active	backend	b-admin-ui	read only by the backend
+SAML_ADMIN_GROUP	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_ALLOWED_GROUPS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_BLOCKED_GROUPS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_EMAIL_ATTRIBUTE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_ENABLED	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_GROUPS_ATTRIBUTE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_IDP_ENTITY_ID	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_IDP_SLO_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_IDP_SSO_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_IDP_X509_CERT	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_NAME_ATTRIBUTE	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_SIGN_AUTHN_REQUESTS	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_SP_ACS_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_SP_ENTITY_ID	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_SP_SLS_URL	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_SP_X509_CERT	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_WANT_ASSERTIONS_SIGNED	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SAML_WANT_MESSAGES_SIGNED	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SEARCH_BULK_BATCH_SIZE	active	backend+shell	b-admin-ui	backend reader plus scripts
+SEARCH_COLLAPSE_MAX_CONCURRENT	active	backend	b-admin-ui	read only by the backend
+SEARCH_COMBINATION_TECHNIQUE	active	backend	b-admin-ui	read only by the backend
+SEARCH_COMBINATION_WEIGHTS	active	backend	b-admin-ui	read only by the backend
+SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS	active	backend	b-admin-ui	read only by the backend
+SEARCH_EMBEDDING_INFLIGHT	commented	backend	b-admin-ui	read only by the backend
+SEARCH_EMBEDDING_MAX_SPACES	commented	backend	b-admin-ui	read only by the backend
+SEARCH_FUSION_STRATEGY	active	backend	b-admin-ui	read only by the backend
+SEARCH_HYBRID_MIN_SCORE	active	backend	b-admin-ui	read only by the backend
+SEARCH_INDEX_RETRY_BASE_DELAY_S	active	backend	b-admin-ui	read only by the backend
+SEARCH_INDEX_RETRY_HORIZON_S	active	backend	b-admin-ui	read only by the backend
+SEARCH_INDEX_RETRY_MAX_DELAY_S	active	backend	b-admin-ui	read only by the backend
+SEARCH_INDEX_ROLLBACK_RETENTION_HOURS	commented	backend+frontend	b-admin-ui	backend reader plus scripts
+SEARCH_INDEX_SWEEP_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend
+SEARCH_INDEX_SWEEP_COOLDOWN_S	active	backend	b-admin-ui	read only by the backend
+SEARCH_INDEX_SWEEP_LOOKBACK_HOURS	active	backend	b-admin-ui	read only by the backend
+SEARCH_LARGE_TRANSCRIPT_CHUNKS	active	backend	b-admin-ui	read only by the backend
+SEARCH_MAX_OVERFETCH	active	backend+shell	b-admin-ui	backend reader plus scripts
+SEARCH_NEURAL_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend
+SEARCH_NORMALIZATION_TECHNIQUE	active	backend	b-admin-ui	read only by the backend
+SEARCH_RRF_RANK_CONSTANT	active	backend	b-admin-ui	read only by the backend
+SEARCH_RRF_WINDOW_SIZE	active	backend	b-admin-ui	read only by the backend
+SEARCH_SEMANTIC_HIGH_CONFIDENCE	active	backend	b-admin-ui	read only by the backend
+SEARCH_SEMANTIC_SUPPRESS_RATIO	active	backend	b-admin-ui	read only by the backend
+SESSION_ABSOLUTE_TIMEOUT_MINUTES	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SESSION_IDLE_TIMEOUT_MINUTES	commented	backend	b-admin-ui	auth config key: already Database > .env > default
+SETTINGS_CACHE_TTL	active	backend	b-admin-ui	read only by the backend
+SLOW_QUERY_MS	active	backend	b-admin-ui	read only by the backend
+SMTP_FROM	active	backend	b-admin-ui	read only by the backend
+SMTP_HOST	active	backend+frontend	b-admin-ui	backend reader plus scripts
+SMTP_USER	active	backend	b-admin-ui	read only by the backend
+SMTP_USE_TLS	active	backend	b-admin-ui	read only by the backend
+SPEECHMATICS_MODEL	active	backend	b-admin-ui	read only by the backend
+STORAGE_BACKEND	active	backend+shell	b-admin-ui	backend reader plus scripts
+STORAGE_PRESIGN_IDENTITY_ENABLED	active	backend	b-admin-ui	read only by the backend
+STORAGE_TAG_PROBE_ENABLED	active	backend	b-admin-ui	read only by the backend
+TASK_LOCK_LEASE_SECONDS	commented	backend	b-admin-ui	read only by the backend
+TASK_MAX_DURATION_DEFAULT_SECONDS	active	backend	b-admin-ui	read only by the backend
+TASK_MAX_DURATION_TRANSCRIPTION_SECONDS	active	backend	b-admin-ui	read only by the backend
+TASK_RECOVERY_ORPHANED_HOURS	active	backend	b-admin-ui	read only by the backend
+TASK_RECOVERY_STALENESS_SECONDS	active	backend	b-admin-ui	read only by the backend
+THUMBNAIL_URL_EXPIRE_SECONDS	active	backend+frontend	b-admin-ui	backend reader plus scripts
+TINFOIL_BASE_URL	active	backend	b-admin-ui	read only by the backend
+TINFOIL_MODEL_NAME	active	backend	b-admin-ui	read only by the backend
+TOTP_ALGORITHM	active	backend	b-admin-ui	read only by the backend
+TOTP_VALID_WINDOW	active	backend	b-admin-ui	read only by the backend
+TRANSCRIPTION_HEARTBEAT_INTERVAL_SECONDS	active	backend	b-admin-ui	read only by the backend
+TRANSCRIPTION_HEARTBEAT_TTL_SECONDS	active	backend	b-admin-ui	read only by the backend
+TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD	active	backend	b-admin-ui	read only by the backend
+TRANSCRIPTION_MAX_INFRA_REQUEUES	active	backend	b-admin-ui	read only by the backend
+TRANSCRIPTION_QUEUE_MAX_WAIT_SECONDS	active	backend	b-admin-ui	read only by the backend
+TRANSCRIPTION_RECLAIM_GRACE_SECONDS	active	backend	b-admin-ui	read only by the backend
+TRANSCRIPT_IMPORT_MAX_BYTES	commented	backend	b-admin-ui	read only by the backend
+USE_NATIVE_SPEAKER_EMBEDDINGS	active	backend	b-admin-ui	read only by the backend
+VERTEX_MODEL_NAME	active	backend	b-admin-ui	read only by the backend
+VERTEX_PROJECT_ID	active	backend	b-admin-ui	read only by the backend
+VERTEX_REGION	active	backend	b-admin-ui	read only by the backend
+VLLM_BASE_URL	active	backend+shell	b-admin-ui	backend reader plus scripts
+VLLM_MODEL_NAME	active	backend+shell	b-admin-ui	backend reader plus scripts
+WATCH_ALLOW_PRIVATE_ENDPOINTS	active	backend	b-admin-ui	read only by the backend
+WHISPER_BEAM_SIZE	commented	backend	b-admin-ui	read only by the backend
+WHISPER_MODEL	active	backend+shell	b-admin-ui	backend reader plus scripts
+WS_MAX_SOCKETS_PER_PROCESS	commented	backend	b-admin-ui	read only by the backend
+WS_MAX_SOCKETS_PER_USER	commented	backend	b-admin-ui	read only by the backend
+WS_SEND_QUEUE_SIZE	commented	backend	b-admin-ui	read only by the backend
+YOUTUBE_COOKIE_BROWSER	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_COOKIE_FILE	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_DOWNLOAD_RATE_LIMIT	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_PLAYLIST_STAGGER_ENABLED	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_PLAYLIST_STAGGER_INCREMENT	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_PLAYLIST_STAGGER_MAX_SECONDS	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_PLAYLIST_STAGGER_MIN_SECONDS	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_PRE_DOWNLOAD_JITTER_ENABLED	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_PRE_DOWNLOAD_JITTER_MAX_SECONDS	active	backend	b-admin-ui	read only by the backend
+YOUTUBE_PRE_DOWNLOAD_JITTER_MIN_SECONDS	active	backend	b-admin-ui	read only by the backend
+ACCOUNT_EXPIRATION_ENABLED	active	compose-env+backend	d-advanced	needed at container start (sizing, pools, engine)
+API_MEDIATED_UPLOAD_ENABLED	commented	compose-env+backend	d-advanced	needed at container start (sizing, pools, engine)
+ASR_ALLOW_PRIVATE_ENDPOINTS	active	compose-env+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+ASR_PROVIDER	active	backend+engine	d-advanced	needed at container start (sizing, pools, engine)
+BACKUP_OVERLAY_ENABLED	commented	shell	d-advanced	read only by scripts or the frontend build
+CLOUD_ASR_CONCURRENCY	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+CORS_ORIGINS	commented	compose+backend+engine+shell+frontend	d-advanced	needed at container start (sizing, pools, engine)
+CPU_WORKER_CONCURRENCY	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+DB_MAX_OVERFLOW	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+DB_POOL_SIZE	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+DB_STATEMENT_TIMEOUT_MS	commented	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+DEMO_MODE	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+DEMO_RATE_LIMIT_PER_MINUTE	commented	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+DEMO_STATUS_FILE	commented	compose-env+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+DEMO_USER_EMAIL	commented	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+DENO_NO_UPDATE_CHECK	commented	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+DOWNLOAD_CONCURRENCY	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+DOWNLOAD_MAX_TASKS	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+DO_NOT_TRACK	commented	compose+backend+frontend	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_A_MODEL_ID	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_A_REVISION	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_B_MODEL_ID	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_B_REVISION	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_CACHE_MODE	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_CPUS	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_GPU_BUDGET_MB	commented	shell	d-advanced	read only by scripts or the frontend build
+EMBEDDINGS_HF_OFFLINE	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+EMBEDDINGS_RAM_BUDGET_MB	commented	shell	d-advanced	read only by scripts or the frontend build
+ENABLE_VRAM_PROFILING	active	shell	d-advanced	read only by scripts or the frontend build
+ENGINE_BUILD_JOBS	commented	compose+engine+shell	d-advanced	needed at container start (sizing, pools, engine)
+ENGINE_GPU_B_OPERATOR_FILE	commented	compose+engine	d-advanced	needed at container start (sizing, pools, engine)
+ENGINE_RESERVED_EXTERNAL_MB	commented	engine+shell	d-advanced	needed at container start (sizing, pools, engine)
+ENGINE_TARGET_CACHE_ID	commented	compose+engine+shell	d-advanced	needed at container start (sizing, pools, engine)
+FLOWER_URL_PREFIX	active	compose+shell+frontend	d-advanced	needed at container start (sizing, pools, engine)
+FLOWER_USER	active	compose+shell+frontend	d-advanced	needed at container start (sizing, pools, engine)
+GLADIA_API_BASE_URL	active	compose-env+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+GPU_CONCURRENT_REQUESTS	active	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+GPU_MAX_TASKS	active	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+GPU_SCALE_DEFAULT_WORKER	active	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+GPU_SCALE_DEVICE_ID	active	shell	d-advanced	read only by scripts or the frontend build
+GPU_SCALE_MAX_TASKS	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+GPU_SCALE_POOL	active	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+GPU_SCALE_WORKERS	commented	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+GPU_WORKER_POOL	active	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+HF_HUB_DISABLE_TELEMETRY	commented	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+HF_HUB_OFFLINE	active	compose-env+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+LLM_ALLOW_PRIVATE_ENDPOINTS	active	compose-env+backend+shell+frontend	d-advanced	needed at container start (sizing, pools, engine)
+MEDIA_BUCKET_NAME	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+MIGRATION_DATABASE_URL	active	compose-env+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+MINIO_API_STALE_UPLOADS_EXPIRY	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+MINIO_CALLHOME_ENABLE	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+MINIO_UPDATE	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+NGINX_CERT_FILE	active	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+NLP_CONCURRENCY	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+NLP_MAX_TASKS	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+OPENSEARCH_DISABLE_SECURITY	active	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+OPENSEARCH_USE_TLS	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+OPENTRANSCRIBE_DEMO_MODE	commented	compose-env+backend	d-advanced	needed at container start (sizing, pools, engine)
+OPENTRANSCRIBE_TELEMETRY	commented	compose-env+backend+frontend	d-advanced	needed at container start (sizing, pools, engine)
+OT_ENGINE_CATALOG_PROFILE	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+OT_ENGINE_CPU_PROFILE	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+OT_ENGINE_GPU_PROFILE	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+OT_ENGINE_INT8_MODELS	commented	shell	d-advanced	read only by scripts or the frontend build
+OT_ENGINE_MAX_INFLIGHT	active	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+OT_ENGINE_URL	active	compose-env+backend+engine+shell+frontend	d-advanced	needed at container start (sizing, pools, engine)
+OT_FORBIDDEN_GPUS	commented	engine+shell	d-advanced	needed at container start (sizing, pools, engine)
+OT_KEEP_ONESHOT_CONTAINERS	commented	shell	d-advanced	read only by scripts or the frontend build
+OT_LIVE_KEY_FILE	commented	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+OT_STOP_GRACE_GPU	commented	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+PG_EFFECTIVE_CACHE_SIZE	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+PG_EFFECTIVE_IO_CONCURRENCY	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+PG_MAINTENANCE_WORK_MEM	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+PG_MAX_CONNECTIONS	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+PG_RANDOM_PAGE_COST	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+PG_SHARED_BUFFERS	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+PG_WORK_MEM	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+PULL_POLICY	active	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+RATE_LIMIT_AUTH_METHODS_PER_MINUTE	commented	compose-env+backend	d-advanced	needed at container start (sizing, pools, engine)
+RATE_LIMIT_DIRECTORY_PER_MINUTE	commented	compose-env+backend+frontend	d-advanced	needed at container start (sizing, pools, engine)
+RATE_LIMIT_SEARCH_PER_MINUTE	commented	compose-env+backend+frontend	d-advanced	needed at container start (sizing, pools, engine)
+RATE_LIMIT_TRUSTED_PROXIES	active	compose+backend+shell+frontend	d-advanced	needed at container start (sizing, pools, engine)
+REDACTION_CONCURRENCY	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+REDACTION_MAX_TASKS	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+REDACTION_NICE	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+REDACTION_PII_USE_GLINER	active	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+REDACTION_WORKER_POOL	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+RUN_MIGRATIONS_ON_STARTUP	commented	compose-env+backend	d-advanced	needed at container start (sizing, pools, engine)
+SCRATCH_TMPFS_SIZE	commented	compose+shell	d-advanced	needed at container start (sizing, pools, engine)
+SEARCH_EMBEDDING_PROVIDER	active	compose-env+backend+shell+frontend	d-advanced	needed at container start (sizing, pools, engine)
+SEARCH_EMBEDDING_REMOTE_URLS	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+TENANCY_MODE	commented	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+THREADED_WORKER_DB_MAX_OVERFLOW	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+UVICORN_LIMIT_CONCURRENCY	commented	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+UVICORN_TIMEOUT_WORKER_HEALTHCHECK	commented	compose	d-advanced	needed at container start (sizing, pools, engine)
+UVICORN_WORKERS	active	compose+backend+shell	d-advanced	needed at container start (sizing, pools, engine)
+VITE_FLOWER_URL_PREFIX	active	frontend	d-advanced	read only by scripts or the frontend build
+WORKER_DB_MAX_OVERFLOW	active	compose	d-advanced	needed at container start (sizing, pools, engine)
+WORKER_DB_POOL_SIZE	active	compose+backend	d-advanced	needed at container start (sizing, pools, engine)
+WS_HANDSHAKES_PER_IP_PER_MINUTE	commented	compose-env+backend	d-advanced	needed at container start (sizing, pools, engine)

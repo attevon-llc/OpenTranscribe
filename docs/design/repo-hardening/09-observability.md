@@ -1,39 +1,92 @@
 # 09 Observability
 
+Requirements: R1 ([list](00-requirements.md)).
+
+Issue #1405. Decisions: [D2](00-structural-decisions.md) (the monitoring service set).
+
 ## Goal
-Answer "why was this file slow?" or "where did this request fail?" from one trace that follows the
-work across the browser, API, Celery, the Rust engine and the database. Use the same instrumentation
-for a homelab and for the cloud.
 
-## Evidence
-- Prometheus metrics exist in 39 files. There is no tracing: no OpenTelemetry in the backend or engine.
-- Today, slow-job questions are answered by reading several logs by hand. The soak report rebuilds timing from DB rows.
+Answer "why was this file slow?" or "where did this request fail?" from one trace that follows
+the work across the API, Celery, the Rust engine and the database. The same instrumentation
+serves a homelab and a scale-out deployment, and costs nothing when off.
 
-## Approach
-1. **Read the OpenTelemetry docs first.**
-   - The Python SDK and its instrumentation packages for FastAPI, SQLAlchemy, Celery, Redis and httpx.
-   - The Rust `tracing` + `opentelemetry` crates.
-   - W3C trace-context propagation over gRPC metadata and Celery headers.
-2. **Propagate one trace ID:**
-   - from the API request into the Celery task headers;
-   - from there into the engine gRPC metadata;
-   - from there into the engine spans per stage (decode, VAD, ASR, diarization).
-3. **Exporters.**
-   - Off by default for homelab, so there is no extra container.
-   - An optional `monitoring` profile with an OTel collector plus a small trace store; the detail plan picks it, for example Jaeger or Tempo.
-   - The cloud deployment sends to its own backend.
-4. **Logs carry the trace ID.** Structured JSON logs with `trace_id`, so logs and traces join.
-5. **Guard:** a test that a request-to-engine trace has the expected spans.
+## Measured
+
+- Prometheus metrics exist: 13 backend modules, 4 dashboards, alert rules with tests under
+  `monitoring/`.
+- There is no tracing. No OpenTelemetry SDK in the backend or the engine (the API package is
+  present only as another library's dependency).
+- A slow job is diagnosed today by reading several logs; the soak report rebuilds timings from
+  database rows.
+
+## Design
+
+- One trace id from the API request, into the Celery task headers, into the engine's gRPC
+  metadata, into one span per engine stage (decode, VAD, ASR, diarization, assembly). W3C trace
+  context throughout.
+- Logs are structured and carry `trace_id`, so logs and traces join.
+- **Off by default.** No exporter, no extra container. On through one admin-tier setting and the
+  `monitoring` profile, which adds a collector and a small trace store.
+- A scale-out or cloud deployment points the exporter at its own backend with standard
+  `OTEL_*` variables (advanced tier, D5).
+
+**Bounded deep-dive (OBS-1), with what decides each choice:**
+
+| Question | Measure or read | Decides |
+|---|---|---|
+| Trace store for the profile | Idle memory of each candidate in a container | The one under 300 MB idle; if none, traces go to the collector's file exporter |
+| Overhead when on | Wall time of one 10-minute file, tracing on and off, three runs each | Ship on-by-default in the profile only if under 2% |
+| Celery propagation | The instrumentation package's docs for the pinned Celery version | Use the package, or pass the header by hand in the one dispatch helper |
+| Engine crates | docs.rs for the pinned `tracing` and OpenTelemetry crates | Exact versions for `[workspace.dependencies]` |
 
 ## Lanes
-- OBS-1: design and pick packages (read-only).
-- OBS-2: backend instrumentation.
-- OBS-3: engine spans and propagation.
-- OBS-4: compose profile and docs.
 
-## Done when
-- One upload produces one trace with API, task, engine-stage and DB spans.
-- It costs nothing when off; the measured overhead when on is recorded.
+All in phase 4, after BE and RS structure lanes and JOB-2 have merged.
+
+### OBS-1 Design and package choice (Opus, high; R1)
+
+- **Owns:** `inventory/observability.md`.
+- **Steps:** read the OpenTelemetry docs for the Python SDK and the FastAPI, SQLAlchemy, Celery,
+  Redis and httpx instrumentations, and for the Rust crates; answer the four questions above
+  (the coordinator supplies the two measurements); list exact packages and versions, the span
+  names, and the files each later lane touches.
+- **Done:** OBS-2 and OBS-3 can start with no open choice.
+
+### OBS-2 Backend (Sonnet, medium; R1)
+
+- **Owns:** a new `backend/app/core/tracing.py`, the app factory and Celery set-up lines that
+  call it, the logging configuration, `backend/requirements.txt` lines.
+- **Steps:** set up the SDK only when the setting is on; instrument with the documented packages,
+  no hand-written spans where a package exists; inject the context into task headers in the one
+  dispatch path and into gRPC metadata in the engine client; add `trace_id` to log records.
+- **Checks:** unit tests with an in-memory exporter: a request produces API, task and client
+  spans with one trace id; with the setting off, no SDK object is created.
+- **Guard:** those tests.
+- **Done:** one trace id from request to engine call.
+
+### OBS-3 Engine (Sonnet, medium; R1)
+
+- **Owns:** span code in `engine/crates/ot-engine-server` and `ot-engine-core`; the workspace
+  dependency lines.
+- **Steps:** read the trace context from gRPC metadata; one span per stage; export only when
+  configured; no new unbounded channel.
+- **Checks:** `cargo test -p` for the two crates with an in-memory exporter; clippy; the layering
+  test (no tracing exporter in core crates).
+- **Guard:** a test that a job request with a trace header yields the stage spans under it.
+- **Done:** engine spans appear under the request's trace.
+
+### OBS-4 Profile, dashboards, docs (Sonnet, medium; R1, R6)
+
+- **Owns:** the monitoring service set under `deploy/compose/services/`, `deploy/monitoring/**`,
+  the docs page `operations/observability.md`.
+- **Steps:** add the collector and the chosen store to the monitoring set; one dashboard panel
+  linking a slow job to its trace; write the page (how to turn it on, what it costs, how to send
+  elsewhere).
+- **Checks:** golden config test for the monitoring chain; alert rule tests.
+- **Guard:** an e2e test in the wave: one upload produces one trace with API, task, engine-stage
+  and database spans.
+- **Done:** the measured overhead is on the page.
 
 ## Depends on
-07 (the job layer settles first). It is needed before the cloud deployment work.
+
+Plan 07 (JOB-2), plans 06 and 10 (structure settled), plan 04 (compose layout, settings tiers).

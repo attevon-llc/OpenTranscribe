@@ -1,46 +1,91 @@
 # 01 Documentation truth
 
+Requirements: R1, R6, R12 ([list](00-requirements.md)).
+
+Issue #1397. Decisions: [D6, D9](00-structural-decisions.md). Contract:
+[C14](README.md#upgrade-and-compatibility).
+
 ## Goal
-Every doc describes the app as it is: the docs site, the READMEs and the agent `CLAUDE.md` files.
-After three rewrites, a reader (or an agent) who follows a doc must get a working result.
 
-## Evidence
-- The root `CLAUDE.md` still names WhisperX and PyAnnote as the engine, and tells readers to install
-  `requirements-nodeps.txt`. That file no longer exists.
-- 35 docs-site pages mention WhisperX, faster-whisper or PyAnnote. Some are deliberate history; each needs checking.
-- There are 100 `CLAUDE.md` files with 13.5K lines. Agents load the relevant ones at the start of a
-  session, so stale or duplicated text costs every session tokens and sends it the wrong way.
-- The repo root holds `README.md`, `README-OFFLINE.md`, `TELEMETRY.md` and others. `docs/` holds about 60
-  loose files: design plans, results, guides and notes, all mixed together.
+Every doc describes the app as it is. A reader or an agent who follows a doc gets a working
+result. Structure and density of the docs site are [plan 13](13-audience-paths.md); this plan
+owns whether the statements are true, the `docs/` folder, and the `CLAUDE.md` tree.
 
-## Scope
-- **Part 1, user-facing, this release:** the docs site, `README.md`, the install, upgrade and offline
-  guides, and the configuration reference.
-- **Part 2, agent docs, last phase:** the `CLAUDE.md` tree, `docs/agent-workflow/` and `scripts/notes/`.
-- **Part 3, `docs/` layout:** split it into `design/`, `results/`, `operations/` and `archive/`, and move
-  history out of the way.
+## Measured
 
-## Approach
-1. Inventory every claim that names a component, command, file path or setting. Check each one against
-   the code. A script can find the paths and commands that no longer exist.
-2. Fix it or delete it. Kept history goes under an "archive" heading or folder, never in a how-to.
-3. Agent docs: one fact in one place. The root `CLAUDE.md` holds only what applies everywhere, and
-   each nested file holds only its own directory. Remove duplication, cut incident stories down to the rule
-   plus a link, and set a line budget per file.
-4. Add a guard: a docs-link and path checker in pre-commit, so a moved file breaks the docs build, not
-   the reader. Docusaurus already fails on broken links; extend that to the code paths and commands docs cite.
+| What | Count |
+|---|---|
+| Docs-site pages naming a removed component (WhisperX, faster-whisper, PyAnnote) | 35 of 130 |
+| `CLAUDE.md` files naming one | 19 of 100 |
+| Root `CLAUDE.md` | 399 lines; tells readers to install a requirements file that no longer exists; names the old engine as the product |
+| `CLAUDE.md` tree | 13,534 lines; 24 files over 200 lines; 13 at the 400-line cap; none under `engine/` |
+| `docs/` | 566 files; 57 loose guides, many duplicating docs-site pages; 64 design plans, about half for shipped releases |
+| `guard-doc-references` | Exists. Checks paths under `backend/`, `frontend/src/`, `scripts/`, `docs/`, `docs-site/`. Does not check root files, `deploy/`, `engine/`, compose or Dockerfile names, or commands |
 
 ## Lanes
-- DOC-1: the user docs truth pass (this release).
-- DOC-2: the `docs/` folder layout.
-- DOC-3: the `CLAUDE.md` consolidation (after 04, 06 and 07).
-- DOC-4: the path and command checker hook.
 
-## Done when
-- Every install path in the docs works on a fresh machine (the release rehearsal proves it).
-- No doc names a removed component except under an archive heading.
-- The checker hook is green and would fail on a moved file.
-- The `CLAUDE.md` total is measurably smaller, with no lost rules (each removal is listed with where it went).
+### DOC-1 User docs truth pass (Sonnet, medium; phase 0; R6)
 
-## Related
-Issues #566 and #1206 (settings docs follow 04).
+- **Owns:** `docs-site/docs/**` (content only, no moves), `README.md` facts, the false statements
+  in the root `CLAUDE.md`.
+- **Steps:**
+  1. Take the 35 flagged pages from `inventory/docs-pages.tsv`. For each mention decide: wrong
+     (fix), deliberate history (move under a "Version notes" page), or a model name that is still
+     correct (keep).
+  2. For every command, flag, path, port and setting a page cites, check it against the code.
+  3. Fix the root `CLAUDE.md` project overview and the venv instructions.
+- **Checks:** `guard-doc-references`; `guard-markdown`; the docs build (broken links fail it).
+- **Guard:** DOC-4.
+- **Done:** no page names a removed component outside a version-notes page; every cited command
+  exists.
+
+### DOC-4 Extend the docs path guard (Sonnet, medium; phase 0; R6)
+
+- **Owns:** `scripts/guards/check_doc_references.py`, its allowlist and tests.
+- **Steps:**
+  1. Add the prefixes `engine/`, `deploy/`, `nginx/`, `security/` and root file names
+     (`docker-compose*.yml`, `Dockerfile*`, `*.sh` at the root) to the path pattern.
+  2. Add a command check: a fenced `./opentr.sh <sub>` or `./opentranscribe.sh <sub>` must name a
+     subcommand the script has (read from the C2 snapshot of plan 04).
+  3. Record today's new findings as a shrinking baseline; do not allowlist them.
+- **Checks:** the guard's own tests; plant a dead path and a dead subcommand.
+- **Guard:** itself, in `lane-check.sh`.
+- **Done:** phase 2 moves cannot leave a stale path in a living doc.
+
+### DOC-2 The `docs/` folder (Sonnet, medium; phase 2; R1, R6)
+
+- **Owns:** `docs/**` except `docs/design/repo-hardening/`.
+- **Steps:**
+  1. For each of the 57 loose guides: if a docs-site page covers it, delete it; if it holds
+     something the site lacks, hand that text to plan 13's lane for the section and then delete
+     it; if it is history, delete it (owner decision O5).
+  2. Delete design plans whose work shipped. Keep plans for open work and any file a code
+     comment, test or doc cites (search first).
+  3. Group what remains: `design/`, `results/`, `research/`, `agent-workflow/`, `whitepaper/`,
+     `upstream-patches/`, `security/`, `releases/`. Rows go through the move ledger.
+  4. The profile-data folder follows owner decision O6.
+- **Checks:** `guard-doc-references`; `apply-move-map.py --check`.
+- **Guard:** a test that `docs/` has no loose file except `CONTRIBUTING.md` and
+  `CODE_OF_CONDUCT.md`.
+- **Done:** every file under `docs/` is in one of the eight folders and is live.
+
+### DOC-3a, DOC-3b, DOC-3c `CLAUDE.md` consolidation (Sonnet, medium; phase 5; R1, R12)
+
+Three lanes by tree, so no two write the same file: **3a** root, `scripts/`, `.github/`,
+`docs-site/`; **3b** `backend/` (42 files); **3c** `frontend/` (48 files).
+
+- **Owns:** the `CLAUDE.md` files of its tree; 3a also owns new `.claude/rules/*.md`.
+- **Steps:**
+  1. List every rule in each file with its target: stays, moves to the root, moves to a
+     `.claude/rules/<language>.md` file with `paths`, moves to `docs/agent-workflow/`, or is
+     deleted because the code or a guard now enforces it. Commit this list first.
+  2. Rewrite each file to the D9 shape: purpose, key files, rules, traps, checks.
+  3. Step the cap in `check_file_size.py`: 300 when the tree is under it, then 200.
+- **Checks:** `guard-doc-references`; `guard-file-size`; the path audit over every backtick path.
+- **Guard:** the stepped cap; a total-lines ratchet (start 13,534).
+- **Done:** root at most 200 lines; every nested file at most 200; total at most 9,000; the list
+  from step 1 shows where each removed rule went.
+
+## Depends on
+
+DOC-2 runs in the serial move phase. DOC-3 is last: paths settle only after plans 04, 06, 07, 10.

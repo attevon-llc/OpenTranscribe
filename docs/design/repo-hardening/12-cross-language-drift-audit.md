@@ -1,8 +1,11 @@
 # 12 Cross-language drift audit
 
-Requirements: R2 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R2 ([list](00-requirements.md))
+- Depends on: none
+- Lanes: XL-G1, XL-G2, XL-G3, XL-1, XL-2, XL-3, XL-4, XL-5, SH-1
 
-New plan. The repo was written by many agents across three rewrites. This plan looks for what
+Tracked in this file only. The repo was written by many agents across three rewrites. This plan looks for what
 that leaves behind (repeated code, parallel implementations, abandoned paths, helpers that should
 be one abstraction) in **every** language, and extends the guards so it cannot return.
 

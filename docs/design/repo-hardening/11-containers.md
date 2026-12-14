@@ -1,8 +1,11 @@
 # 11 Containers
 
-Requirements: R1, R4 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R1, R4 ([list](00-requirements.md))
+- Depends on: 03, 04
+- Lanes: CTR-1, CTR-2, CTR-3
 
-New plan. Decisions: [D8, D2](00-structural-decisions.md). Contract:
+Tracked in this file only. Decisions: [D8, D2](00-structural-decisions.md). Contract:
 [C12](README.md#upgrade-and-compatibility). Applies the owner's Docker standards.
 
 ## Goal

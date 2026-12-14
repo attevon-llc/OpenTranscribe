@@ -1,6 +1,9 @@
 # 08 Frontend structure and accessibility
 
-Requirements: R2, R12 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R2, R12 ([list](00-requirements.md))
+- Depends on: 04, the owner's UX audit
+- Lanes: FE-1, FE-2, FE-3, FE-4, FE-5, FE-6, FE-7, FE-8
 
 Issue #1404. Applies the owner's Svelte standards. Owns `frontend/`.
 

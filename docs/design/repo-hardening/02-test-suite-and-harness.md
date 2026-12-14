@@ -1,6 +1,9 @@
 # 02 Test suite and harness
 
-Requirements: R11, R12 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R11, R12 ([list](00-requirements.md))
+- Depends on: none
+- Lanes: TST-1, TST-2, TST-3, TST-4, TST-5, TST-6
 
 Issue #1398. No structural decision of its own; every other plan leans on it.
 

@@ -1,6 +1,9 @@
 # 07 Background jobs (Celery)
 
-Requirements: R2, R9 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R2, R9 ([list](00-requirements.md))
+- Depends on: 02
+- Lanes: JOB-1, JOB-2, JOB-3, JOB-4
 
 Issue #1402. Hands the queue map to [plan 05](05-deployment-footprints.md) and
 [plan 14](14-kubernetes-helm-chart.md).

@@ -1,8 +1,11 @@
 # 14 Kubernetes: a basic Helm chart
 
-Requirements: R8 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R8 ([list](00-requirements.md))
+- Depends on: 04, 05, 07, 11
+- Lanes: K8S-1, K8S-2, K8S-3, K8S-4
 
-New plan. Decisions: [D10, D1](00-structural-decisions.md). Contract:
+Tracked in this file only. Decisions: [D10, D1](00-structural-decisions.md). Contract:
 [C18, C12](README.md#upgrade-and-compatibility).
 
 ## Goal

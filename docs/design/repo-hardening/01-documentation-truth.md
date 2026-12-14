@@ -1,6 +1,9 @@
 # 01 Documentation truth
 
-Requirements: R1, R6, R12 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R1, R6, R12 ([list](00-requirements.md))
+- Depends on: 04, 06, 07, 10
+- Lanes: DOC-1, DOC-2, DOC-3a, DOC-3b, DOC-3c, DOC-4
 
 Issue #1397. Decisions: [D6, D9](00-structural-decisions.md). Contract:
 [C14](README.md#upgrade-and-compatibility).

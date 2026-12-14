@@ -1,6 +1,9 @@
 # 05 Deployment footprints
 
-Requirements: R9, R10 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R9, R10 ([list](00-requirements.md))
+- Depends on: 04, 07, 11
+- Lanes: FP-1, FP-2, FP-3, FP-4, FP-5
 
 Issue #1403. Decisions: [D2, D5, D10](00-structural-decisions.md). Contracts:
 [C11, C4, C10](README.md#upgrade-and-compatibility).

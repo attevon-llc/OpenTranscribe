@@ -1,6 +1,9 @@
 # 09 Observability
 
-Requirements: R1 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R1 ([list](00-requirements.md))
+- Depends on: 04, 06, 07, 10
+- Lanes: OBS-1, OBS-2, OBS-3, OBS-4
 
 Issue #1405. Decisions: [D2](00-structural-decisions.md) (the monitoring service set).
 

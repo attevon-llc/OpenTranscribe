@@ -1,6 +1,9 @@
 # 06 Backend code structure
 
-Requirements: R2, R12 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R2, R12 ([list](00-requirements.md))
+- Depends on: 02
+- Lanes: BE-1, BE-2, BE-3, BE-4, BE-5, BE-6, BE-7, BE-8
 
 Issue #1401. Applies the owner's Python, API and database standards. Plan 07 owns
 `backend/app/tasks/`; this plan owns the rest of `backend/app/`.

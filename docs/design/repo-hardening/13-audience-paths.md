@@ -1,8 +1,11 @@
 # 13 Audience paths: READMEs and the docs site
 
-Requirements: R3, R6 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R3, R6 ([list](00-requirements.md))
+- Depends on: 01, 04
+- Lanes: AUD-1, AUD-2, AUD-3, AUD-4, AUD-5, AUD-6, AUD-7, AUD-8, AUD-9
 
-New plan. Decisions: [D6](00-structural-decisions.md). Contract:
+Tracked in this file only. Decisions: [D6](00-structural-decisions.md). Contract:
 [C14](README.md#upgrade-and-compatibility). Whether statements are true is
 [plan 01](01-documentation-truth.md); this plan owns structure, length and pictures.
 

@@ -1,8 +1,11 @@
 # 10 Rust workspace
 
-Requirements: R1, R2 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R1, R2 ([list](00-requirements.md))
+- Depends on: 12
+- Lanes: RS-1, RS-2, RS-3, RS-4, RS-5
 
-New plan. Decisions: [D7, D4, D9](00-structural-decisions.md). Applies the owner's Rust standards.
+Tracked in this file only. Decisions: [D7, D4, D9](00-structural-decisions.md). Applies the owner's Rust standards.
 Owns `engine/` and `tools/engine-spikes/`.
 
 ## Goal

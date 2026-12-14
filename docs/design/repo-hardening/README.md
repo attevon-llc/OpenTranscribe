@@ -14,24 +14,30 @@ this file, the [structural decisions](00-structural-decisions.md), and its own t
 
 ## Plans
 
-| # | Plan | Issue | Owns |
-|---|---|---|---|
-| 00 | [Requirements](00-requirements.md) | none | The owner's list, R1-R12. Changes only when the owner changes it |
-| 00 | [Structural decisions](00-structural-decisions.md) | none | The cross-cutting choices every plan cites (D1-D10) |
-| 01 | [Documentation truth](01-documentation-truth.md) | #1397 | Claims in docs, the `docs/` folder, the `CLAUDE.md` tree |
-| 02 | [Test suite and harness](02-test-suite-and-harness.md) | #1398 | Tests, gate scripts, CI pipeline shape |
-| 03 | [Dependencies and supply chain](03-dependencies-and-supply-chain.md) | #1399 | Package manifests, licence and SBOM gates |
-| 04 | [Repo root, scripts and configuration](04-repo-root-scripts-and-config.md) | #1400 | Root entries, compose paths, the CLIs, `scripts/`, `.env` |
-| 05 | [Deployment footprints](05-deployment-footprints.md) | #1403 | Home and scale-out layouts |
-| 06 | [Backend code structure](06-backend-code-structure.md) | #1401 | `backend/app` except tasks |
-| 07 | [Background jobs](07-background-jobs.md) | #1402 | `backend/app/tasks`, Celery wiring |
-| 08 | [Frontend structure and accessibility](08-frontend-structure-and-accessibility.md) | #1404 | `frontend/` |
-| 09 | [Observability](09-observability.md) | #1405 | Tracing across API, jobs and engine |
-| 10 | [Rust workspace](10-rust-workspace.md) | new | `engine/`, `tools/engine-spikes/` |
-| 11 | [Containers](11-containers.md) | new | Dockerfiles, build contexts, image hygiene |
-| 12 | [Cross-language drift audit](12-cross-language-drift-audit.md) | new | The audit and the all-language guards |
-| 13 | [Audience paths](13-audience-paths.md) | new | READMEs, docs-site structure, density and screenshots |
-| 14 | [Kubernetes Helm chart](14-kubernetes-helm-chart.md) | new | `deploy/helm/`, its test leg |
+| # | Plan | Tracked in | Status | Owns |
+|---|---|---|---|---|
+| 00 | [Requirements](00-requirements.md) | not tracked | reference | The owner's list, R1-R12. Changes only when the owner changes it |
+| 00 | [Structural decisions](00-structural-decisions.md) | not tracked | reference | The cross-cutting choices every plan cites (D1-D10) |
+| 01 | [Documentation truth](01-documentation-truth.md) | #1397 | planned | Claims in docs, the `docs/` folder, the `CLAUDE.md` tree |
+| 02 | [Test suite and harness](02-test-suite-and-harness.md) | #1398 | planned | Tests, gate scripts, CI pipeline shape |
+| 03 | [Dependencies and supply chain](03-dependencies-and-supply-chain.md) | #1399 | planned | Package manifests, licence and SBOM gates |
+| 04 | [Repo root, scripts and configuration](04-repo-root-scripts-and-config.md) | #1400 | planned | Root entries, compose paths, the CLIs, `scripts/`, `.env` |
+| 05 | [Deployment footprints](05-deployment-footprints.md) | #1403 | planned | Home and scale-out layouts |
+| 06 | [Backend code structure](06-backend-code-structure.md) | #1401 | planned | `backend/app` except tasks |
+| 07 | [Background jobs](07-background-jobs.md) | #1402 | planned | `backend/app/tasks`, Celery wiring |
+| 08 | [Frontend structure and accessibility](08-frontend-structure-and-accessibility.md) | #1404 | planned | `frontend/` |
+| 09 | [Observability](09-observability.md) | #1405 | planned | Tracing across API, jobs and engine |
+| 10 | [Rust workspace](10-rust-workspace.md) | its plan file | planned | `engine/`, `tools/engine-spikes/` |
+| 11 | [Containers](11-containers.md) | its plan file | planned | Dockerfiles, build contexts, image hygiene |
+| 12 | [Cross-language drift audit](12-cross-language-drift-audit.md) | its plan file | planned | The audit and the all-language guards |
+| 13 | [Audience paths](13-audience-paths.md) | its plan file | planned | READMEs, docs-site structure, density and screenshots |
+| 14 | [Kubernetes Helm chart](14-kubernetes-helm-chart.md) | its plan file | planned | `deploy/helm/`, its test leg |
+
+**The plan files are the tracker for this program.** Each plan opens with a status header
+(`Status: planned | in progress | in review | done`, requirements, dependencies, lanes). Lanes
+and the coordinator update that line and the table above as work moves. Issues #1397-#1405
+already exist and are closed when their plan is merged and complete. Plans 10-14 are tracked
+here only: nothing new goes on GitHub until the release.
 
 Plans 10-14 are new. The first drafts covered the backend and frontend in depth, but had no plan
 for the Rust engine (278K lines, no agent docs), the Dockerfiles (10 files in 6 places), drift
@@ -104,6 +110,11 @@ Gaps this program closes are listed in [plan 12](12-cross-language-drift-audit.m
 
 Everything lands on `release/v0.7.0`. Phases 0 and 1 may overlap: phase 1 is read-only. Work
 starts only on the owner's go (S0).
+
+**Rollback.** Before hardening starts, the code is preserved on the local branch
+`backup/pre-hardening` (commit b3f5f2d42). Every phase can be reverted on its own: lanes merge
+into a phase branch (`hardening/phase-<n>`), and that branch lands on `release/v0.7.0` as **one**
+merge commit once its wave is green. `git revert -m 1 <phase merge>` undoes exactly one phase.
 
 ## Parallel lanes and file ownership
 
@@ -215,8 +226,9 @@ goes against the recommendation.
 
 ## Waves, reviews and stop points
 
-Lanes run light checks only. The coordinator merges finished lanes into `release/v0.7.0` with
-`--no-ff` and runs **one** test wave per phase batch. The release pipeline and the full release
+Lanes run light checks only. The coordinator merges finished lanes into the phase branch with
+`--no-ff`, runs **one** test wave per batch there, and merges the green phase branch into
+`release/v0.7.0` with one `--no-ff` commit. The release pipeline and the full release
 rehearsal run **once**, after all hardening and UX changes are in (W6). Before that, a wave runs
 a single scenario script only where this table says so.
 
@@ -260,7 +272,7 @@ GPU run starts only after the coordinator has reserved the GPU through the share
 ## Rules every lane inherits
 
 - **Worktree:** `git worktree add .claude/worktrees/<lane> -b <type>/<lane>` from
-  `release/v0.7.0`. Link `backend/venv` and `frontend/node_modules` to the main
+  the current phase branch. Link `backend/venv` and `frontend/node_modules` to the main
   checkout. Never install into a worktree. Rust lanes set their own `CARGO_TARGET_DIR` outside
   the repo and `cargo clean` it when the lane merges.
 - **Light checks only:** `scripts/lane-check.sh`; `scripts/safe-precommit.sh run --files <paths>`;
@@ -277,7 +289,7 @@ GPU run starts only after the coordinator has reserved the GPU through the share
 - **UI copy** lands in all 12 locales.
 - **Every guard is proven:** plant a violation, watch it fail, remove it.
 - **Report:** files changed, checks run with results, tests pending the wave, anything left
-  behind. Then remove the worktree.
+  behind. Set the plan's `Status` line in the lane's last commit. Then remove the worktree.
 
 ## Owner decisions
 

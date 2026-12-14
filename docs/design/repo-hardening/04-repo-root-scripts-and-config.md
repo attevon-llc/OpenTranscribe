@@ -1,6 +1,9 @@
 # 04 Repo root, scripts and configuration
 
-Requirements: R1, R4, R5, R10 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R1, R4, R5, R10 ([list](00-requirements.md))
+- Depends on: 02, 12
+- Lanes: UPG-1, UPG-2, UPG-3, ROOT-1, ROOT-2, ROOT-3, ROOT-4, ROOT-5, CLI-1, CLI-2, ENV-0, ENV-1, ENV-2, ENV-3
 
 Issue #1400. Decisions: [D1, D2, D3, D4, D5](00-structural-decisions.md). Contracts:
 [C1-C10, C17](README.md#upgrade-and-compatibility).

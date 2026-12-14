@@ -1,6 +1,9 @@
 # 03 Dependencies and supply chain
 
-Requirements: R1, R2, R7 ([list](00-requirements.md)).
+- Status: planned
+- Requirements: R1, R2, R7 ([list](00-requirements.md))
+- Depends on: 04, 11
+- Lanes: DEP-1, DEP-2, DEP-3, DEP-4
 
 Issue #1399. Decisions: [D6 item 8](00-structural-decisions.md). Contract:
 [C12](README.md#upgrade-and-compatibility) (image names do not change).

@@ -292,3 +292,307 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
+
+  # ─── Ecosystems that carried a lockfile or Dockerfile with NO entry above (SEC-1) ────────────
+  # Dependabot only watches a directory it is told about, so each of these lockfiles drifted until a
+  # human ran a scanner: backend/tests/unit/test_dependabot_yml_validity.py now fails when a tracked
+  # package-lock.json, Cargo.lock, Dockerfile* or requirements*.txt has no entry for its directory.
+  # Every entry carries both `applies-to` groups for the reason in the header.
+
+  # Repo-root npm lockfile (the one runtime dependency of the release tooling).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      root-npm:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      root-npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # Rust workspaces. engine/ is the shipped engine; the kernel crates, the fuzz workspace and the
+  # spikes each have their own Cargo.lock, so each is its own directory.
+
+  - package-ecosystem: "cargo"
+    directory: "/engine"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      engine-cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      engine-cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/engine/fuzz"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      engine-fuzz-cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      engine-fuzz-cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/engine/kernels/ot-engine-kernels"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      engine-kernels-cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      engine-kernels-cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/engine/kernels/ot-nn-kernels"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      nn-kernels-cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      nn-kernels-cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/engine/kernels/ot-whisper-kernels"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      whisper-kernels-cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      whisper-kernels-cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/tools/engine-spikes"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      engine-spikes-cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      engine-spikes-cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/tools/engine-spikes/whisper-native"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      whisper-native-cargo:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      whisper-native-cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # Dockerfiles outside the three service directories above.
+
+  - package-ecosystem: "docker"
+    directory: "/engine/docker"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      engine-docker:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      engine-docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "docker"
+    directory: "/docker/keycloak"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      keycloak-docker:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      keycloak-docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "docker"
+    directory: "/frontend/ffmpeg-wasm-build"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      ffmpeg-wasm-docker:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      ffmpeg-wasm-docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # Python tooling with its own requirements file (not installed into the backend image).
+
+  - package-ecosystem: "pip"
+    directory: "/scripts/live_goldens"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      live-goldens-pip:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      live-goldens-pip-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "pip"
+    directory: "/scripts/model_parity"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      model-parity-pip:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      model-parity-pip-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "pip"
+    directory: "/scripts/perf/load"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      perf-load-pip:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      perf-load-pip-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # Local composite actions: the github-actions entry for / reads only the workflow files.
+
+  - package-ecosystem: "github-actions"
+    directory: "/.github/actions/setup-backend-python"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      action-setup-backend-python:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      action-setup-backend-python-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/.github/actions/setup-cargo-tools"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      action-setup-cargo-tools:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      action-setup-cargo-tools-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/.github/actions/setup-frontend-node"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      action-setup-frontend-node:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      action-setup-frontend-node-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/.github/actions/trivy-report-gate"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      action-trivy-report-gate:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      action-trivy-report-gate-security:
+        applies-to: security-updates
+        patterns:
+          - "*"

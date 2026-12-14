@@ -17,6 +17,8 @@ keep the suite honest": a detector that cannot fire is indistinguishable from a 
 
 from __future__ import annotations
 
+import fnmatch
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -157,3 +159,48 @@ def test_the_cooldown_check_flags_a_missing_or_zero_cooldown() -> None:
         ]
     }
     assert _entries_without_cooldown(config) == ["npm /a", "pip /b"]
+
+
+# tracked file pattern -> the Dependabot ecosystem that must watch its directory
+_WATCHED_FILES = (
+    ("package-lock.json", "npm"),
+    ("Cargo.lock", "cargo"),
+    ("Dockerfile*", "docker"),
+    ("requirements*.txt", "pip"),
+)
+
+
+def _unwatched(tracked: list[str], config: dict[str, Any]) -> list[str]:
+    watched = {
+        (u["package-ecosystem"], u["directory"]) for u in config["updates"] if "directory" in u
+    }
+    missing = []
+    for path in tracked:
+        parent, name = path.rsplit("/", 1) if "/" in path else ("", path)
+        directory = "/" + parent
+        for pattern, ecosystem in _WATCHED_FILES:
+            if fnmatch.fnmatchcase(name, pattern) and (ecosystem, directory) not in watched:
+                missing.append(f"{path} needs a {ecosystem} entry for {directory}")
+    return missing
+
+
+def test_every_tracked_lockfile_dockerfile_and_requirements_file_is_watched() -> None:
+    """A directory Dependabot is not told about drifts until a human runs a scanner.
+
+    ``.dockerignore`` siblings (``Dockerfile.dockerignore``) are not Dockerfiles.
+    """
+    listing = subprocess.run(
+        ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    tracked = [f for f in listing if not f.startswith("docs/") and not f.endswith(".dockerignore")]
+    assert any(f.endswith("package-lock.json") for f in tracked), "git ls-files returned nothing"
+    assert _unwatched(tracked, _load()) == []
+
+
+def test_the_coverage_check_flags_an_unwatched_directory_and_accepts_a_watched_one() -> None:
+    config = {"updates": [{"package-ecosystem": "cargo", "directory": "/engine"}]}
+    assert _unwatched(["engine/Cargo.lock"], config) == []
+    assert _unwatched(["tools/x/Cargo.lock"], config) == [
+        "tools/x/Cargo.lock needs a cargo entry for /tools/x"
+    ]
+    assert _unwatched(["Dockerfile"], config) == ["Dockerfile needs a docker entry for /"]

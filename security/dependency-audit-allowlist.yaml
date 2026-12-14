@@ -1,0 +1,17 @@
+# The ONE place a known npm or pip advisory may be tolerated (scripts/dependency-audit.py).
+#
+# Every entry needs: advisory (the GHSA id npm/pip-audit prints), ecosystem (npm | pip), package,
+# a written reason (why it does not apply or why no fix exists, and what retires it) and an
+# expiry date. An entry past its date FAILS the audit until it is fixed or renewed with a new
+# reason. An entry that matches nothing is reported, so delete it once the dependency is fixed.
+#
+# Rust advisories are NOT listed here: cargo-deny reads each workspace's own deny.toml, where the
+# same rule (reason, date, what retires it) already applies.
+#
+# Example:
+#   - advisory: GHSA-xxxx-xxxx-xxxx
+#     ecosystem: npm
+#     package: some-package
+#     reason: Only reachable from the dev server; Docusaurus 3.x has no release that avoids it.
+#     expires: 2027-03-01
+entries: []

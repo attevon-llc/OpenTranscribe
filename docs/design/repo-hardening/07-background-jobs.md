@@ -1,12 +1,15 @@
 # 07 Background jobs (Celery)
 
 - Status: planned
-- Requirements: R2, R9 ([list](00-requirements.md))
+- Requirements: R2, R9, R10, R13, R14 ([list](00-requirements.md))
 - Depends on: 02
-- Lanes: JOB-1, JOB-2, JOB-3, JOB-4
+- Work items: JOB-1, JOB-2, JOB-3
 
 Issue #1402. Hands the queue map to [plan 05](05-deployment-footprints.md) and
 [plan 14](14-kubernetes-helm-chart.md).
+
+Sources: the Celery user guide (<https://docs.celeryq.dev/en/stable/userguide/>): tasks (retry, `acks_late`,
+idempotency), routing, workers (one pool and one concurrency per worker), optimizing (prefetch).
 
 ## Goal
 
@@ -21,14 +24,14 @@ twice. That set is what the home footprint merges workers on.
 | Queues | Defined once in `backend/app/core/celery_routing.py` (`CeleryQueues.ALL`, `TASK_ROUTES`, 143 route lines); a start-up check validates routes |
 | Retry and time-limit settings | 128 occurrences in 43 files: set per task, not by one policy |
 | Likely one-off migration tasks | 10 modules (embedding, speaker, thumbnail and playback migrations, a tenant backfill, the voiceprint upgrade) |
-| Agent doc | `backend/app/tasks/CLAUDE.md`, 395 lines, including the session-lifetime rule |
+| `CLAUDE.md` guide | `backend/app/tasks/CLAUDE.md`, 395 lines, including the session-lifetime rule |
 
 The media pipeline moved to the Rust engine. The Python job layer grew around the old pipeline,
 so orchestration and recovery tasks may now be dead or duplicated.
 
-## Lanes
+## Work items
 
-### JOB-1 Inventory and classification (Opus, high, read-only; phase 1; R2)
+### JOB-1 Inventory and classification (R2)
 
 - **Owns:** `inventory/jobs.tsv`.
 - **Steps:**
@@ -42,9 +45,11 @@ so orchestration and recovery tasks may now be dead or duplicated.
      already run); still needed for upgrades.
   4. A migration task is "still needed" while any release the upgrade rehearsal derives as a
      source predates it. Name that release.
+  5. Tasks with no caller or no test, for the usage guard of XL-G.
+- **Checks and guard:** n/a, read-only; verified by XL-3.
 - **Done:** every task has a class and evidence.
 
-### JOB-2 One task policy (Sonnet, medium; phase 3; R2)
+### JOB-2 One task policy (R2)
 
 - **Owns:** `backend/app/core/celery.py`, `backend/app/core/task_config.py`, a new base task
   module; decorator lines across `backend/app/tasks/`.
@@ -56,27 +61,24 @@ so orchestration and recovery tasks may now be dead or duplicated.
   exception; the exception list only shrinks.
 - **Done:** per-task settings appear only in the exception list.
 
-### JOB-3 Delete dead and finished tasks (Sonnet, medium; phase 3, after JOB-2; R2, R10)
+### JOB-3 Delete dead tasks; the queue map (R2, R9, R10)
 
-- **Owns:** the modules JOB-1 classed delete or merge; their routes, beat entries, endpoints and
-  tests.
-- **Steps:** delete in groups by area; remove the route, the schedule and the caller in the same
-  commit; a merged pair keeps one name and the other is removed everywhere.
-- **Checks:** the route validation test; `guard-vulture`; unit collection.
-- **Guard:** a ratchet on the registered task count.
-- **Done:** JOB-1's delete and merge rows are done. A task still needed for upgrades stays, with
-  the release that frees it written beside it.
-
-### JOB-4 Queue map and recovery proof (Sonnet, medium; phase 3, after JOB-3; R2, R9)
-
-- **Owns:** a generated queue-map page in the developer guide, its generator and hook, the
-  recovery test.
-- **Steps:** generate the page from `celery_routing.py`: queue, tasks, which worker consumes it
-  per footprint, longest task; add a test that a job interrupted by a worker restart completes.
-- **Checks:** generator `--check`; the recovery test is pending the wave (needs the stack).
-- **Guard:** hook `queue-map-current`; a test that every queue has exactly one consumer in each
-  compose layout.
-- **Done:** plan 05 reads the worker split from the page.
+- **Owns:** the modules JOB-1 classed delete or merge, with their routes, beat entries, endpoints
+  and tests; a generated queue-map page in the developer guide, its generator and hook; the
+  recovery test. Runs after JOB-2.
+- **Steps:**
+  1. Delete in groups by area; remove the route, the schedule and the caller in the same commit;
+     a merged pair keeps one name.
+  2. A migration task stays while any supported upgrade source predates it, with that release
+     written beside it.
+  3. Generate the queue-map page from `celery_routing.py`: queue, tasks, pool type and
+     concurrency constraint, which worker consumes it per footprint, longest task.
+  4. Add a test that a job interrupted by a worker restart completes.
+- **Checks:** the route validation test; `guard-vulture`; unit collection; generator `--check`.
+  The recovery test is pending the full test run.
+- **Guard:** a ratchet on the registered task count; hook `queue-map-current`; a test that every
+  queue has exactly one consumer in each compose layout.
+- **Done:** JOB-1's delete and merge rows are done; plan 05 reads the worker split from the page.
 
 ## Depends on
 

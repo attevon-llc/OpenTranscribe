@@ -1,12 +1,17 @@
 # 11 Containers
 
 - Status: planned
-- Requirements: R1, R4 ([list](00-requirements.md))
+- Requirements: R1, R4, R12, R13, R14 ([list](00-requirements.md))
 - Depends on: 03, 04
-- Lanes: CTR-1, CTR-2, CTR-3
+- Work items: CTR-1, CTR-3 (the renames are ROOT-3 in plan 04)
 
 Tracked in this file only. Decisions: [D8, D2](00-structural-decisions.md). Contract:
-[C12](README.md#upgrade-and-compatibility). Applies the owner's Docker standards.
+[C12](README.md#upgrade-and-compatibility). Applies the maintainers' Docker standards.
+
+Sources: the Docker build docs on Dockerfiles, build contexts, multi-stage builds and Bake
+(<https://docs.docker.com/build/concepts/dockerfile/>, <https://docs.docker.com/build/concepts/context/>,
+<https://docs.docker.com/build/building/multi-stage/>, <https://docs.docker.com/build/bake/>); OpenSSF
+Scorecard, Pinned-Dependencies (<https://github.com/ossf/scorecard/blob/main/docs/checks.md>).
 
 ## Goal
 
@@ -48,9 +53,9 @@ standard. Compose file layout is plan 04; this plan owns the Dockerfiles and bui
 | Lint | `hadolint` hook |
 | Scan before publishing | The release scan stage (exists) |
 
-## Lanes
+## Work items
 
-### CTR-1 Audit (Opus, high, read-only; phase 1; R1)
+### CTR-1 Audit (R1)
 
 - **Owns:** `inventory/containers.md`.
 - **Steps:**
@@ -65,20 +70,17 @@ standard. Compose file layout is plan 04; this plan owns the Dockerfiles and bui
      platform tables. **Decides:** adopt Bake only if it removes a table the script keeps by
      hand and `list-platforms` can still be answered from one place.
   6. Every consumer of each Dockerfile path (compose, scripts, CI, docs, tests) for the ledger.
+- **Checks and guard:** n/a, read-only; verified by XL-3.
 - **Done:** the D8 rows of the move ledger are complete; each open choice is answered.
 
-### CTR-2 Names and places (Sonnet, low; phase 2, serial; R1, R4)
+### Names and places
 
-- **Owns:** the four outliers of D8 and their ignore files; `dockerfile:` lines in compose files
-  and build scripts that name them; the hadolint hook's file pattern.
-- **Steps:** apply the ledger rows with `apply-move-map.py`; keep the engine's build context at
-  the repo root; rename its ignore files with it; fix the root `CLAUDE.md` sentence.
-- **Checks:** golden compose config test; `hadolint`; `test_engine_gates_wired.py`. Image builds
-  are pending the wave.
-- **Guard:** the path rule of CTR-3's test, added here with the naming part only.
-- **Done:** `engine/docker/` and the root `docker/` are gone; W2 builds every image. Row C12.
+The four outliers of D8 move in phase 2 as part of ROOT-3 ([plan 04](04-repo-root-scripts-and-config.md)),
+with their ignore files, the `dockerfile:` lines that name them, the hadolint pattern and the
+Dependabot `directory:` entries. The engine's build context stays the repo root. Image names and
+tags do not change (C12).
 
-### CTR-3 One standard for every image (Sonnet, medium; phase 4; R1, R12)
+### CTR-3 One standard for every image (R1, R12)
 
 - **Owns:** every Dockerfile and ignore file (content); `.hadolint.yaml`; new
   `backend/tests/unit/test_dockerfile_rules.py`.
@@ -90,7 +92,7 @@ standard. Compose file layout is plan 04; this plan owns the Dockerfiles and bui
   3. Apply CTR-1's answer for the backend targets and for each ignored hadolint rule.
   4. If CTR-1 chose it, split `docker-build-push.sh` by concern into `scripts/build/` modules.
 - **Checks:** `hadolint`; the new test; `scripts/docker-build-push.sh list-platforms` output
-  equal before and after. Builds, scans and image sizes are pending the wave.
+  equal before and after. Builds, scans and image sizes are pending the full test run.
 - **Guard:** `test_dockerfile_rules.py`: path rule, digest on every external `FROM`, `USER` in
   runtime images, an ignore file per context.
 - **Done:** the test passes with no exemption that lacks a reason; image names and tags are

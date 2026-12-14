@@ -1,29 +1,34 @@
 # 12 Cross-language drift audit
 
 - Status: planned
-- Requirements: R2 ([list](00-requirements.md))
+- Requirements: R2, R4, R11, R12, R13, R14 ([list](00-requirements.md))
 - Depends on: none
-- Lanes: XL-G1, XL-G2, XL-G3, XL-1, XL-2, XL-3, XL-4, XL-5, SH-1
+- Work items: XL-G, XL-1, XL-2, XL-3, XL-4, XL-5, SH-1
 
-Tracked in this file only. The repo was written by many agents across three rewrites. This plan looks for what
+Tracked in this file only. The repo was written in many hands across three rewrites. This plan looks for what
 that leaves behind (repeated code, parallel implementations, abandoned paths, helpers that should
 be one abstraction) in **every** language, and extends the guards so it cannot return.
 
+Sources: the jscpd docs (<https://github.com/kucherenko/jscpd>); the knip docs on production mode
+(<https://knip.dev/features/production-mode>); the Google Shell Style Guide
+(<https://google.github.io/styleguide/shellguide.html>); the Google engineering practices review
+guide (<https://google.github.io/eng-practices/review/>).
+
 ## Division of work
 
-Each directory has one auditing lane, so nothing is audited twice.
+Each directory has one auditing work item, so nothing is audited twice.
 
-| Area | Audit lane | Fix lanes |
+| Area | Audit work item | Fix work items |
 |---|---|---|
 | Python backend | BE-1 (plan 06) | BE-2 to BE-8 |
-| Celery tasks | JOB-1 (plan 07) | JOB-2 to JOB-4 |
+| Celery tasks | JOB-1 (plan 07) | JOB-2, JOB-3 |
 | TypeScript and Svelte | FE-1 (plan 08) | FE-2 to FE-8 |
 | Rust | RS-1 (plan 10) | RS-2 to RS-5 |
-| Dockerfiles | CTR-1 (plan 11) | CTR-2, CTR-3 |
+| Dockerfiles | CTR-1 (plan 11) | ROOT-3 (renames), CTR-3 |
 | Shell and Python tooling under `scripts/` | **XL-1** (here) | **SH-1** (here) |
 | Facts repeated across languages | **XL-2** (here) | **XL-4** (here) |
 | Verification of every audit | **XL-3** (here) | |
-| Guards for all languages | | **XL-G1 to XL-G3** (here) |
+| Guards for all languages | | **XL-G** (here) |
 
 ## Measured
 
@@ -47,42 +52,51 @@ Facts kept in more than one language, by hand or generated:
 | Model catalog | engine manifest, backend catalog | `engine-model-catalog-drift` |
 | Version | `VERSION`, manifests | `version-consistency` |
 | Setting defaults | settings classes, 415 compose defaults, `.env.example` | Nothing (3 conflicts today): plan 04 ENV-3 |
-| Queue names | `celery_routing.py`, worker command lines in compose | Nothing: plan 07 JOB-4 |
+| Queue names | `celery_routing.py`, worker command lines in compose | Nothing: plan 07 JOB-3 |
 | Ports, service names, image names | compose, shell, docs, dashboards, tests | Nothing: XL-2 |
 | Shipped file list | `release-manifest.txt`, the offline package builder | Partly (manifest tests): XL-2 |
 
-## Lanes
+## Work items
 
-### XL-G1 Duplicate ratchet for Rust and shell (Sonnet, medium; phase 0; R2)
+### XL-G Phase-0 guards (R2, R4, R6, R13)
 
-- **Owns:** `scripts/guards/check_duplicates.py`, `scripts/guards/baselines/duplicates.txt`, its
-  tests.
-- **Steps:** add `engine/crates`, `engine/xtask` (format `rust`) and the shell trees (format
-  `bash`) to the scan; record today's clones as baseline entries; keep the 100-token threshold.
-- **Checks:** the guard's tests; plant a clone in a Rust file and in a shell file.
-- **Guard:** itself; add it to the engine and shell paths of the hook's `files` pattern.
-- **Done:** a new clone in any of the four languages fails a commit.
+One work item, because every part edits `.pre-commit-config.yaml` and `scripts/guards/`. Each
+part is a separate commit, is proven on a planted defect, and runs in pre-commit, in CI and in
+`scripts/lane-check.sh`.
 
-### XL-G2 Layout guards (Sonnet, medium; phase 0; R4)
+- **Owns:** `scripts/guards/**` (new and changed checks, baselines, tests), the hook entries in
+  `.pre-commit-config.yaml`, the guard list of `scripts/lane-check.sh`, the matching CI steps.
+- **Steps:**
+  1. **Duplicates in Rust and shell.** Add `engine/crates`, `engine/xtask` (format `rust`) and
+     the shell trees (format `bash`) to `check_duplicates.py`; record today's 105 and 11 clones
+     as baseline entries; keep the 100-token threshold.
+  2. **Layout.** New `check_layout.py`, two rules with shrinking lists: tracked root entries (82
+     today) and loose files at the top of `scripts/` (178 today). Hooks `guard-root-entries` and
+     `guard-scripts-layout`.
+  3. **Shell helpers.** New `check_shell_helpers.py`: definitions of the logging and exit helpers
+     (`die`, `log`, `print_*`, `info`, `ok`, `fail`, `bad`) outside `scripts/lib/`, per file,
+     only shrinking. The single-file installer is exempt, with the reason in the allowlist.
+  4. **Docs paths and commands.** Extend `check_doc_references.py`: the prefixes `engine/`,
+     `deploy/`, `nginx/`, `security/` and root file names; a fenced `./opentr.sh <sub>` or
+     `./opentranscribe.sh <sub>` must name a real subcommand. New findings start as a shrinking
+     baseline.
+  5. **knip production mode.** A second run of `check_knip.py` with `--production` and its own
+     shrinking baseline: exports that only tests use.
+  6. **Unused Rust `pub` items across crates.** A ratchet on the count RS-1 measures, with the
+     tool RS-1 chose.
+  7. **Endpoint and task usage.** New `check_usage.py`. Endpoints come from the app's route
+     table; a caller is the generated frontend client, a script, a documented external API or a
+     recorded exception; a test is a route hit in the test suite. Tasks come from the registered
+     task table; a caller is an `apply_async`, `delay` or `send_task` site, a beat entry or a
+     chain. Today's gaps start as a shrinking baseline that BE-7 and JOB-3 burn.
+- **Checks:** each guard's own tests; one planted violation per part; fail closed on unreadable
+  input.
+- **Guard:** the seven checks themselves; `test_precommit_stage_ci_parity.py`.
+- **Done:** a new clone in any of four languages, a new root entry, a private shell helper, a
+  dead doc path, a test-only export, an unused exported Rust item or an uncalled endpoint each
+  fails a commit. Part 6 lands after RS-1.
 
-- **Owns:** new `scripts/guards/check_layout.py`, its allowlists and baselines, the hook entries
-  `guard-root-entries` and `guard-scripts-layout`.
-- **Steps:** one script, two rules, each with a shrinking list: tracked root entries (82 today)
-  and loose files at the top of `scripts/` (178 today). Fail closed on unreadable input.
-- **Checks:** its tests; plant a new root file.
-- **Guard:** itself, in `lane-check.sh`.
-- **Done:** a new root entry or loose script fails a commit.
-
-### XL-G3 Shell helper guard (Sonnet, medium; phase 0; R2)
-
-- **Owns:** new `scripts/guards/check_shell_helpers.py`, its baseline, the hook entry.
-- **Steps:** count definitions of the logging and exit helpers (`die`, `log`, `print_*`, `info`,
-  `ok`, `fail`, `bad`) outside `scripts/lib/`; baseline per file; the count only shrinks. The
-  single-file installer is exempt, with the reason in the allowlist.
-- **Checks:** its tests; plant a new `die()`.
-- **Done:** a script cannot define its own copy of a library helper.
-
-### XL-1 Shell and tooling audit (Opus, high, read-only; phase 1; R2)
+### XL-1 Shell and tooling audit (R2)
 
 - **Owns:** `inventory/shell.md`.
 - **Steps:**
@@ -92,53 +106,63 @@ Facts kept in more than one language, by hand or generated:
      can come from `scripts/lib/` through the manifest.
   3. The 6 shell files in the file-size baseline: concerns of each.
   4. Python tooling under `scripts/`: modules that duplicate a backend helper.
+- **Checks and guard:** n/a, read-only; verified by XL-3.
 - **Done:** a list of duplicated concepts with the one home for each.
 
-### XL-2 Facts repeated across languages (Opus, high, read-only; phase 1; R2)
+### XL-2 Facts repeated across languages (R2)
 
 - **Owns:** `inventory/cross-language.md`.
 - **Steps:** for ports, service names, image names, queue names, status words and the shipped
   file list: find every place each is written; name the source of truth; say whether the others
   should be generated from it or checked against it.
+- **Checks and guard:** n/a, read-only; verified by XL-3.
 - **Done:** one row per fact with its source and its check.
 
-### XL-3 Adversarial verification (Opus, high, read-only; end of phase 1; R2, R11)
+### XL-3 Adversarial verification (R2, R11)
 
-- **Owns:** a `verified` column in each `inventory/*.md` findings table.
-- **Steps:** with no access to the auditors' reasoning, try to refute each finding in source:
-  dynamic dispatch, decorators, string lookups, test-only use, generated files. Re-count every
-  number with a command.
-- **Done:** every finding is confirmed, corrected or struck before S1.
+- **Owns:** a `verified` column in each `inventory/` findings table.
+- **Steps:** without the auditors' reasoning, try to refute each finding in source: dynamic
+  dispatch, decorators, string lookups, test-only use, generated files. Re-count every number
+  with a command. Audits that already ran their own adversarial round (BE-1) get the re-count
+  only.
+- **Checks and guard:** n/a, read-only.
+- **Done:** every finding is confirmed, corrected or struck before anything moves.
 
-### SH-1 Shell fixes (Sonnet, medium; phase 3; R2)
+### SH-1 Shell fixes (R2)
 
 - **Owns:** `scripts/**/*.sh` helper definitions and the concepts on XL-1's list. Not `opentr.sh`
-  (CLI-1) and not the release-test harness files of UPG lanes.
+  and `scripts/cli/` (CLI-1), not `scripts/release-tests/` (UPG-1), not `run-backend-tests.sh`
+  and `scripts/lib/throwaway-pg.sh` (TST-5), not the manager and installer (UPG-2, ENV-3, FP-4).
 - **Steps:** replace each private helper with the `scripts/lib/` one; move each duplicated
-  concept to its home; split the oversize files by concern.
+  concept to its home; split the oversize files by concern, following the Google Shell Style
+  Guide for function layout, `main` and quoting.
 - **Checks:** `shellcheck`; `shfmt`; each script's `--help`; self-tests where they exist.
-- **Guard:** the XL-G3 baseline and the shell duplicates baseline shrink to empty.
+- **Guard:** the shell-helper baseline and the shell duplicates baseline shrink to empty.
 - **Done:** XL-1's list is done; 5 of the 6 shell entries leave the file-size baseline.
 
-### XL-4 One source per repeated fact (Sonnet, medium; phase 3; R2)
+### XL-4 One source per repeated fact (R2)
 
-- **Owns:** the generators and tests XL-2 calls for (new files), and the single lines they
-  replace in files no other lane owns at the time.
-- **Steps:** per fact: add a check that compares the copies with the source, or generate them.
-  Use an existing drift hook as the model.
+- **Owns:** only new files: one generator or drift test per fact, under `scripts/guards/` and
+  `backend/tests/unit/`. Where a fact's copy must change, the change is made by the work item
+  that owns that file (named per row in `inventory/cross-language.md`).
+- **Steps:** per fact: a check that compares the copies with the source, or a generator. Use an
+  existing drift hook as the model.
+- **Checks:** each drift test fails on a planted difference.
 - **Guard:** one drift test per fact.
 - **Done:** the table above has a check in every row.
 
-### XL-5 Converge (Opus, high; phase 6; R2, R12)
+### XL-5 Converge (R2, R12, R13)
 
 - **Owns:** `inventory/convergence.md`; the standards page
-  `docs-site/docs/developer-guide/code-quality.md` (final numbers).
-- **Steps:** fresh agents that have not seen the plans repeat every audit; run each guard with an
-  empty baseline; compare with phase 1; list anything new. Repeat until two passes in a row find
-  nothing new.
+  `docs-site/docs/developer-guide/code-quality.md` (final numbers, the Scorecard result before
+  and after, the secret-scanning state).
+- **Steps:** reviewers who have not seen the plans repeat every audit; run each guard with an
+  empty baseline; compare with phase 1; list anything new. Stop when a pass finds nothing new,
+  and after three passes at most; what is still open then goes to the maintainer as a list.
+- **Checks and guard:** every guard green on the final tree.
 - **Done:** every metric in the README's starting table has an end value, at target or with a
   smaller, reasoned baseline.
 
 ## Depends on
 
-Nothing for the guards. Fix lanes follow the phase 2 moves.
+Nothing for the guards. Fix work items follow the phase 2 moves.

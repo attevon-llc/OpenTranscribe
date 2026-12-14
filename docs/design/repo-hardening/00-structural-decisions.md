@@ -2,7 +2,7 @@
 
 The cross-cutting choices, made once. Topic plans cite them as D1-D10. Each gives the decision, the
 measured reason, and the official page it rests on. "Read" means read for this plan on
-2026-12-13; lanes re-read the page for the pinned version of the tool before they act.
+2026-12-13; work items re-read the page for the pinned version of the tool before they act.
 
 User-facing contracts (C1-C18) are in the [README](README.md#upgrade-and-compatibility). Where a
 decision meets a contract, the contract wins.
@@ -19,15 +19,14 @@ decision meets a contract, the contract wins.
 | Developer entry | `opentr.sh`, `pyproject.toml` |
 | Tool configuration found by path | `.gitignore`, `.gitleaksignore`, `.hadolint.yaml`, `.markdownlint-cli2.jsonc`, `.pre-commit-config.yaml`, `.shellcheckrc`, `.dockleignore` |
 
-That is 32 entries, down from 82. While contract C5 holds the 12 shipped overlays at the root,
-the count is 44.
+That is 32 entries, down from 82.
 
 **Where the rest goes.**
 
 | Today | Target | Note |
 |---|---|---|
 | 23 dev, test and bench overlays, and `docker-compose.override.yml` | `deploy/compose/` (D2) | Phase 2 |
-| 12 shipped overlays | `deploy/compose/` (D2) | Only through ROOT-5, after the C5 gate |
+| 12 shipped overlays | `deploy/compose/` (D2) | Phase 2, with the manager's layout migration (UPG-2) |
 | (new) Helm chart | `deploy/helm/opentranscribe/` (D10) | Plan 14 |
 | `monitoring/` | `deploy/monitoring/` | Bind paths in the monitoring overlay move in the same commit |
 | `demo/` | `deploy/demo/` | |
@@ -40,7 +39,7 @@ the count is 44.
 | `README-OFFLINE.md`, `TELEMETRY.md` | Docs-site pages (D6) | The offline package builder renders its copy from the page |
 | `.env.test.example` | `backend/tests/.env.test.example` | One reference |
 | Root `package.json`, `package-lock.json` | Deleted, or moved to the one consumer | One dependency; ROOT-1 finds the consumer |
-| `tools/engine-spikes/` | Deleted (owner decision O4) | See D7 |
+| `tools/engine-spikes/` | Deleted (maintainer decision pending) | See D7 |
 | `.claude/v0.5.0-release-plan.md` | Deleted | Shipped long ago |
 
 **Guard.** `guard-root-entries`: `git ls-files` root entries must be in an allowlist file. The
@@ -71,44 +70,50 @@ base file. References to compose file names: about 1,960 lines in 455 files.
    relative path in every overlay keeps resolving from the repo root, and the project name and
    volume names do not change. No rename to `compose.yaml`: Compose still reads the old name and a
    rename would touch every reference for no gain.
-2. **End state: the root holds one compose file.** Everything else is under `deploy/compose/`.
+2. **The root holds one compose file, in v0.7.0.** Everything else is under `deploy/compose/`.
+   The install layout mirrors the repo, because a manifest path is both the download path and
+   the install path.
 3. **Three kinds of file, one rule each.**
 
    | Kind | Where | How it is selected |
    |---|---|---|
-   | **Mode overlay**: changes base services (prod, gpu, lite, nginx, offline, pki, the dev file and the rest) | `deploy/compose/docker-compose.<name>.yml` | `-f`, chosen by the CLI from one table |
-   | **Optional service set**: only adds services (monitoring, embeddings) | `deploy/compose/services/<name>.yml`, each service with a profile | `include:` from the base file, started with `--profile` |
-   | **Dev and test set** (keycloak, authentik, ldap-test, smb-test, mocks, bench) | `deploy/compose/dev/` | Additive ones: `include:` from the dev file, with a profile. Ones that change a service: `-f` |
+   | **Mode overlay**: changes base services (prod, gpu, gpu-scale, engine-gpu, engine-scale, lite, nginx, pki, offline, db-roles, backup, scratch-tmpfs, demo, local, nas, watch, home) | `deploy/compose/docker-compose.<name>.yml` | `-f`, chosen by the CLI from one table |
+   | **Optional service set**: only adds services (monitoring, embeddings) | `deploy/compose/services/<name>.yml`, each service with a profile | `-f` plus `--profile`, chosen by the CLI |
+   | **Dev and test set** (the dev file, keycloak, authentik, ldap-test, smb-test, mocks, bench) | `deploy/compose/dev/` | The dev file with `-f`. Additive sets: `include:` from the dev file, with a profile. Sets that change a service: `-f` |
 
-4. **`include:` is used only for additive sets.** It cannot change a base service (conflicts are
-   errors), which is exactly the line between the kinds above. An included file sets
-   `project_directory` so its relative paths still resolve from the repo root.
-5. **Files keep their base names** when they move (`docker-compose.pki.yml` stays
+4. **`include:` is used only from the dev file, never from the base file.** Compose has no
+   optional include: a missing included file fails every command. The base file is shipped to
+   installs, so anything it included would become a file every install must have. An included
+   file sets `project_directory`, so its relative paths resolve from the repo root, and uses no
+   include-level `env_file`.
+5. **Files keep their base names** when they move (`docker-compose.pki.yml` becomes
    `deploy/compose/docker-compose.pki.yml`). Every doc and test that names a file stays readable,
    and the reference rewrite is a prefix change.
-6. **`docker-compose.override.yml` becomes `deploy/compose/docker-compose.dev.yml`**, passed by
-   `opentr.sh`. It is not shipped to installs, so it is not a user contract.
+6. **`docker-compose.override.yml` becomes `deploy/compose/dev/docker-compose.dev.yml`**, passed
+   by `opentr.sh`. Compose auto-loads an override file, which is how a bare `docker compose` in a
+   checkout could attach to a differently configured stack. Moving it removes that trap.
 7. **Fewer files.** The three `embeddings-gpu-{a,b,c}` files (35 lines each, one profiled service
    each) merge into the embeddings set. `engine-sweep` and `engine-fast-diarization` (18 and 15
    lines, one environment change each) become a variable that selects an engine operator file,
-   if ROOT-2 confirms nothing else differs.
+   if ROOT-1 confirms nothing else differs.
 8. **One overlay table**: `deploy/compose/overlays.tsv` (`flag`, `file`, `kind`, `modes`,
-   `contract`). `opentr.sh` builds its chain from it. A test fails when a compose file is not in
-   the table or a row names a missing file.
+   `shipped`). It ships. Both `opentr.sh` and the installed `opentranscribe.sh` build their
+   chains from it, and its shipped rows are the compose rows of `release-manifest.txt`. A test
+   fails when a compose file is not in the table or a row names a missing file.
 
-**Order.** Phase 2 moves the 23 non-contract overlays and the dev file: the root drops from 37
-compose files to 13. ROOT-5 moves the 12 shipped overlays later, after the C5 gate: 13 to 1.
+**Order.** Phase 2 moves all 36 files in one work item (ROOT-2): 37 compose files at the root
+become 1. Existing installs are moved by the 0.7.0 manager (UPG-2, contract C5).
 
 **Proof for every compose change.** The resolved configuration is equal before and after:
 `docker compose <chain> config` for each chain in a fixed matrix (dev, prod, lite, offline,
 nginx, pki, gpu-scale, each test overlay), normalised and compared. ROOT-2 adds this as
 `backend/tests/unit/test_compose_config_golden.py`. It needs Docker but no running stack.
 
-**Bounded check before ROOT-2 uses `include:`.** Find the minimum Compose version that supports
-`include:` with `project_directory` (the reference page). The installer today checks only that
-`docker compose` exists. Add a version preflight to the installer and to `update-full` that stops
-before anything changes. If the minimum is newer than what the oldest supported platform ships,
-the optional service sets stay `-f` overlays and `include:` is not used.
+**Compose version.** `include:` arrived in Compose 2.20.0
+(<https://github.com/docker/compose/releases/tag/v2.20.0>). It sets no new floor for installs:
+the shipped base file already uses `env_file` entries with `required: false`, which need 2.24.0
+(<https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/>).
+The 0.7.0 manager checks for 2.24.0 before it changes anything (C17).
 
 ## D3 Management CLI: keep bash
 
@@ -122,7 +127,7 @@ was broken for 22 days earlier this year.
 | Python (Typer) | Rewrite 8.8K lines and re-point about 230 tests; a Python runtime and packages on every user's host, which today needs only Docker | Typed arguments, generated help, completion |
 | Rust (clap) | Same rewrite; a signed binary per OS and architecture; a bash bootstrap to fetch it anyway | The same, with no host runtime |
 
-**Decision.** Keep bash for both CLIs (owner decision O3).
+**Decision.** Keep bash for both CLIs (maintainer decision pending).
 
 - `setup-opentranscribe.sh` stays one self-contained file: it runs before anything is downloaded.
 - `opentranscribe.sh` keeps its name, path, subcommands and flags (C1, C2).
@@ -169,20 +174,23 @@ starts as a shrinking baseline of the 178.
 
 ## D5 Settings tiers
 
-**Measured.** `.env.example`: 1,223 lines, 523 names. First-pass class of every name:
+**Measured.** `.env.example`: 1,223 lines, 523 names; 4 more names are written by the installer or read by the
+manager and are in no file. A name the manager reads, the installer writes, or a shipped compose
+file interpolates is never class (b). First-pass class of every name:
 [`inventory/env-classification.tsv`](inventory/env-classification.tsv).
 
 | Class | Names | Meaning |
 |---|---|---|
-| (a) bootstrap | 89, plus 41 to confirm | Secret, port, bind address, data path, image, GPU choice, data-service bootstrap |
-| (b) admin UI | 293 | Read only by the backend at run time |
-| (d) advanced | 100 | Needed when a container starts: sizing, pools, engine settings |
+| (a) bootstrap | 80, plus 58 to confirm | Secret, port, bind address, data path, image, GPU choice, data-service bootstrap |
+| (b) admin UI | 294 | Read only by the backend at run time, plus provider API keys, which the admin UI already configures |
+| (d) advanced | 91, plus 3 to confirm | Needed when a container starts: sizing, pools, engine settings |
+| test tier | 1 | Read only by bench scripts |
 | (c) dead or shadowed | 0 by token match | Every name still appears somewhere. Shadowed names (a database value always wins) need the semantic check in ENV-0 |
 
 **Decision.**
 
-1. **Basic tier: `.env.example` holds at most 30 names in at most 80 lines** (owner decision
-   O8), down from 523 names in 1,223 lines. It holds only what must exist before the app starts:
+1. **Basic tier: `.env.example` holds at most 30 names in at most 80 lines** (a target the
+   owner accepted), down from 523 names in 1,223 lines. It holds only what must exist before the app starts:
    the generated secrets, ports and bind addresses, model and backup paths, GPU choice,
    deployment mode, footprint, image tag. A name leaves the file when the backend does not need
    it at startup: it can be an admin setting, it has a coded default, or nothing reads it.
@@ -196,12 +204,16 @@ starts as a shrinking baseline of the 178.
    precedence the auth configuration already uses: **database, then `.env`, then the coded
    default** (`AuthConfigService.get_effective_config` in
    `backend/app/services/auth_config_service.py`; the getter is `get_setting` in
-   `backend/app/services/system_settings_service.py`). An existing `.env` value keeps working
-   with no migration. The admin page shows where the value comes from; saving there stores a
-   database value, which then wins. `update-full` reports which `.env` lines are now editable in
-   the UI.
+   `backend/app/services/system_settings_service.py`). Seven existing migrations seed setting
+   rows, and a seeded default would hide a `.env` value. So: no migration seeds a row for a key
+   that has a coded default, and one revision removes a seeded row that still equals its default
+   where the environment sets another value (ENV-1). The admin page shows where each value
+   comes from, read from the settings object's `model_fields_set`.
 6. **One default per name.** The coded default is the source. A compose `${NAME:-default}` either
    equals it or is dropped. Three names have conflicting defaults across compose files today.
+
+7. **One generated reference.** The reference page is generated from the settings classes' JSON
+   schema (`model_json_schema`) and the compose files, not from a hand-kept list.
 
 **Guards.** A count ratchet on `.env.example` names. A test that every name interpolated in a
 shipped compose file is in the basic file or the reference page (75 are in neither today). A test
@@ -244,6 +256,11 @@ pages in UI sections have no image. 35 pages name a removed component. Per page:
    and port facts are scattered through how-to pages; pulling them out is how the long pages
    get short.
 
+   **A "Run it for a team" path** serves the small-business reader. It is one landing page in
+   Administer that links, in order, to sizing and footprints, single sign-on, backups and
+   recovery, retention and legal holds, compliance, and upgrades. The homelab reader's path is
+   "Get started". Both are entry pages over the same sections, not copies of them.
+
    Every current page has its section in the `target_section` column of
    `inventory/docs-pages.tsv`. Pages the structure needs and the site lacks: SCIM, MFA,
    Kubernetes and Helm, footprints, observability, the API, the CLI reference, acknowledgements.
@@ -262,13 +279,15 @@ pages in UI sections have no image. 35 pages name a removed component. Per page:
    steps or fewer, and links to the docs-site sections. Everything else lives on the docs site.
    Offline installation lives on `installation/offline-installation`; the root README has one
    line pointing to it.
-5. **Directory READMEs** (`backend/`, `frontend/`, `engine/`, `scripts/`, `docs-site/`, `deploy/`)
-   say what the directory is and link onward, in at most 60 lines. `scripts/README.md` (986
-   lines) becomes a generated index.
+5. **Every README is short.** There are 52 tracked READMEs. The root is at most 80 lines. A
+   directory README says what the directory is and links onward, in at most 60 lines.
+   `scripts/README.md` (986 lines) becomes a generated index. The budget guard covers all 52 as a
+   shrinking baseline, so the long ones (493, 423, 421, 356, 325 and 298 lines among them) are
+   cut or merged into the developer guide over time and none can grow.
 6. **`docs/` is the engineering record, not published:** `design/` (live plans), `results/`,
    `research/`, `agent-workflow/`, `whitepaper/`, `upstream-patches/`, `security/`, `releases/`.
    Its 57 loose guides duplicate docs-site pages or are history: each is merged into the site or
-   deleted (owner decision O5).
+   deleted (maintainer decision pending).
 7. **Public images are neutral:** demo data only, no real names, people or personal data.
 8. **Acknowledgements are generated.** One data file is the source for the in-app About view,
    the docs-site acknowledgements page and the README pointer. A check compares each entry's
@@ -301,11 +320,11 @@ workspaces (20.8K lines) with 11 pre-commit hooks; its own manifest says it is t
    model or numeric library; `ot-*-ptx-sm*` holds generated kernel artefacts.
 3. **The crate map lives in `engine/README.md`**, as a table the layering test checks.
 4. **`members` stays an explicit list.** A new crate is added to the map first.
-5. **`tools/engine-spikes/` is deleted** once the paper benchmark data is captured (O4). Any
+5. **`tools/engine-spikes/` is deleted** once the paper benchmark data is captured (a pending maintainer decision). Any
    harness still used moves into `ot-engine-bench` first. The `tools/` directory then goes.
 6. **Engine tasks:** cargo-only tasks are `cargo xtask` subcommands; tasks that need Docker or
    the stack are in `scripts/engine/` (D4).
-7. **Agent docs:** one `engine/CLAUDE.md` of at most 200 lines (D9).
+7. **`CLAUDE.md` guides:** one `engine/CLAUDE.md` of at most 200 lines (D9).
 8. **Fixtures stay in git** (24 MB of weights, 6 MB of compiled kernels): tests must run from a
    plain clone and offline. A size ratchet stops silent growth.
 
@@ -344,7 +363,7 @@ lines. 5 of 11 external base images are pinned by digest. 3 files set no `USER`.
 **Guard.** A test over `git ls-files`: every Dockerfile path matches the rule, every external
 `FROM` has a digest, every runtime image sets `USER`. `hadolint` already runs.
 
-## D9 Agent docs (`CLAUDE.md`)
+## D9 `CLAUDE.md` guides
 
 **Docs read.** "target under 200 lines per CLAUDE.md file. Longer files consume more context and
 reduce adherence." Files in subdirectories "load on demand", once a file there is read. Path-scoped
@@ -353,8 +372,7 @@ rules live in `.claude/rules/` with a `paths` field. Imports do not reduce conte
 
 **Measured.** 100 files, 13,534 lines. 13 files sit within 12 lines of the 400-line cap: they
 were trimmed to fit, not restructured. 24 files are over 200 lines. `engine/` has none. 19 name a
-removed component. The root file tells readers to install a requirements file that does not
-exist.
+removed component. The root file still presents the old Python engine as the product.
 
 **Decision.**
 
@@ -368,7 +386,7 @@ exist.
 4. **Language rules go to `.claude/rules/<language>.md` with `paths`**, not into several nested
    files.
 5. **The cap steps down** in the existing `guard-file-size`: 400 to 300 to 200, each step in the
-   lane that brings the files under it (O10). A total-lines ratchet starts at 13,534 with a
+   work item that brings the files under it . A total-lines ratchet starts at 13,534 with a
    target of 9,000.
 6. **Order:** this is the last phase (DOC-3), after paths settle. Two things happen earlier: the
    root file's false statements are fixed in phase 0 (DOC-1), and `engine/CLAUDE.md` is written in
@@ -382,34 +400,65 @@ property in `values.yaml` documented, maps not lists so `--set` works
 or the SHA of the image" and "All PodTemplate sections should specify a selector"
 (<https://helm.sh/docs/chart_best_practices/pods>). chart-testing: `ct install` runs
 `helm install` and `helm test`, once per `ci/*-values.yaml` file
-(<https://github.com/helm/chart-testing>).
+(<https://github.com/helm/chart-testing>). k3d GPU: a k3s image with the NVIDIA container
+toolkit, `--gpus`, the device plugin and `runtimeClassName: nvidia`
+(<https://k3d.io/stable/usage/advanced/cuda/>).
 
 **Decision.**
 
 1. **Location:** `deploy/helm/opentranscribe/`. The chart version is `0.x` and the docs call it
-   experimental until it has run on a real multi-node GPU cluster. Single-node GPU scheduling is
-   proven locally (item 5).
-2. **Generic Kubernetes only.** No resource of any one cloud. Values cover the storage class,
-   ingress (class, hosts, TLS), secrets (an existing Secret by name), and GPU through the device
-   plugin's resource name in `resources.limits`.
-3. **Footprints map to values files.** `standard` and `scale` from plan 05 become
-   `values.yaml` and `values-scale.yaml`: one Deployment per worker kind, replicas per kind. The
-   home footprints are compose-only.
-4. **Data services are in-chart StatefulSets with the same pinned images as compose**, each with
-   an `enabled` switch and an "external endpoint" alternative. No third-party subcharts.
-5. **The chart is tested as a real leg, in three steps, on this host:**
+   experimental until it has run on a multi-node GPU cluster. Single-node GPU scheduling is
+   proven locally (item 6).
+2. **Generic Kubernetes only.** No resource of any one cloud provider. Values cover the storage
+   class, ingress (class, hosts, TLS), secrets (an existing Secret by name), and GPU through the
+   device plugin's resource name in `resources.limits`.
+3. **Two vocabularies, each where its guideline puts it.** Chart structure uses camelCase, as the
+   Helm guide asks (`ingress.className`, `gpu.resourceName`). Application settings keep their
+   D5 names: an `env:` map passes the `UPPER_SNAKE` names unchanged into the ConfigMap, so the
+   chart adds no second name for a setting.
+4. **Footprints map to values files.** `standard` and `scale` from plan 05 become `values.yaml`
+   and `values-scale.yaml`. The home footprints are compose-only.
+5. **Data services are in-chart StatefulSets with the images compose pins**, each with an
+   `enabled` switch and an external-endpoint alternative. No third-party subcharts. The search
+   service needs `vm.max_map_count` raised on the node; the chart documents it and offers an
+   opt-in init container.
+6. **The chart is tested as a real leg, in three steps:**
    - **Static:** `helm lint --strict`; `helm template` into kubeconform; a `values.schema.json`;
      `ct lint`.
-   - **CPU install:** a throwaway k3d (or kind) cluster in Docker; install the chart; wait for
-     readiness through probes; upload one short file through the API; it completes with segments
-     and speakers; search finds it; uninstall cleanly.
-   - **GPU install (required, not optional):** k3d with a custom k3s image that carries the
-     NVIDIA container toolkit, `k3d cluster create --gpus`, the device plugin, and
-     `runtimeClassName: nvidia` on the pod (<https://k3d.io/stable/usage/advanced/cuda/>). The
-     same end-to-end smoke, plus proof that the engine pod used the GPU.
-6. **Where it runs:** the static step and the CPU install in CI where runners allow; all three in
-   a coordinator wave and as a stage of the release test matrix (`scripts/test-matrix.sh`), not
-   in a separate harness. The GPU step uses one GPU, reserved by the coordinator through the
-   shared-host protocol before it starts. A managed-cloud test is outside this repo.
-7. **No drift from compose:** a test compares the chart's workloads, images and tags with the
+   - **CPU install:** a throwaway k3d (or kind) cluster in Docker; install; readiness through
+     probes; upload one short file through the API; it completes with segments and speakers;
+     search finds it; uninstall cleanly.
+   - **GPU install (required):** k3d with the NVIDIA runtime image and the device plugin. The
+     GPU is chosen by UUID (`--gpus '"device=<UUID>"'`), never by index or count. Before the
+     install the script asserts that the cluster sees exactly one GPU and that it is the
+     reserved UUID, and refuses otherwise. Then the same smoke, plus proof that the engine pod
+     used that GPU.
+7. **Where it runs:** the static step and the CPU install in CI where runners allow; all three
+   as a stage of the release test matrix (`scripts/test-matrix.sh`) and of the release
+   rehearsal, not in a separate harness. Cloud-provider tests are out of scope for this repo.
+8. **No drift from compose:** a test compares the chart's workloads, images and tags with the
    compose `scale` layout and `VERSION`.
+
+## Guidelines followed
+
+R14: each decision follows a published guideline. "Read" means read for this plan; the others
+are read and cited by the work item that applies them.
+
+| Guideline | Backs | Departure, and why |
+|---|---|---|
+| Compose docs: merge, include, profiles, environment (read; links in D2) | D2 | The base file keeps the name `docker-compose.yml`, not `compose.yaml`: Compose reads both, and a rename would touch every reference for no gain |
+| Docker build docs: Dockerfile, build context (read; links in D8) | D8 | `Dockerfile.<variant>`, not `<name>.Dockerfile`: the repo's existing convention in 7 of 10 files |
+| Cargo reference: workspaces (read; link in D7); Rust API Guidelines, naming (<https://rust-lang.github.io/api-guidelines/>) | D7, plan 10 | None |
+| Helm best practices; chart-testing; k3d CUDA guide (read; links in D10) | D10, plan 14 | None after item 3: camelCase for chart structure, D5 names inside `env:` |
+| Diátaxis (read; links in D6); Docusaurus sidebars (read) | D6, plan 13 | Sections are grouped by reader first, then ordered by Diátaxis type inside each |
+| The Twelve-Factor App, III Config (<https://12factor.net/config>) | D5 | Twelve-Factor keeps config in the environment. Here "config" in that sense, what varies between deploys (credentials, hosts, ports, paths), stays in `.env`. A setting an admin changes while the app runs is application data and lives in the database. The `.env` value is still honoured, so a deploy-time override remains |
+| Google Shell Style Guide (<https://google.github.io/styleguide/shellguide.html>) | D3, D4, plan 12 | The guide says a script over about 100 lines should be in a structured language. The CLIs stay bash because the installer must run on a host that has only Docker (D3). The guide's other rules apply: functions, `main`, quoting, `shellcheck`, `shfmt` |
+| Semantic Versioning 2.0.0 (<https://semver.org/>) | C8, C18, deprecation windows | SemVer lets a `0.y` release break anything. The plan is stricter: contracts are kept or migrated |
+| Keep a Changelog 1.1.0 (<https://keepachangelog.com/>) | The breaking-change text | None |
+| OpenSSF Scorecard checks (<https://github.com/ossf/scorecard/blob/main/docs/checks.md>) | Plans 03, 11 (Pinned-Dependencies, Dependency-Update-Tool, Vulnerabilities, Token-Permissions) | None; the score is recorded before and after |
+| Google engineering practices, code review (<https://google.github.io/eng-practices/review/>) | The review after each phase: design, functionality, complexity, tests, naming, comments | None |
+| PEP 8 through ruff (<https://peps.python.org/pep-0008/>); the Svelte 5 docs; WCAG 2.2 (<https://www.w3.org/TR/WCAG22/>) | Plans 06, 08 | None |
+| Celery docs: tasks, routing, workers, optimizing (<https://docs.celeryq.dev/en/stable/>) | Plans 05, 07 | None |
+| pytest docs: parametrize, fixtures; pytest-xdist | Plan 02 | None |
+| PEP 735 dependency groups; pip hash-checking mode | Plan 03 | None |
+| Claude Code memory docs (read; link in D9) | D9 | The cap steps down to 200 lines over time instead of at once |

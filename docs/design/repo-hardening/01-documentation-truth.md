@@ -1,16 +1,19 @@
 # 01 Documentation truth
 
 - Status: planned
-- Requirements: R1, R6, R12 ([list](00-requirements.md))
+- Requirements: R1, R6, R10, R12, R14 ([list](00-requirements.md))
 - Depends on: 04, 06, 07, 10
-- Lanes: DOC-1, DOC-2, DOC-3a, DOC-3b, DOC-3c, DOC-4
+- Work items: DOC-1, DOC-2, DOC-3a, DOC-3b, DOC-3c
 
 Issue #1397. Decisions: [D6, D9](00-structural-decisions.md). Contract:
 [C14](README.md#upgrade-and-compatibility).
 
+Sources: Diátaxis (<https://diataxis.fr/>); Keep a Changelog (<https://keepachangelog.com/>); the Claude Code
+memory docs (<https://code.claude.com/docs/en/memory>).
+
 ## Goal
 
-Every doc describes the app as it is. A reader or an agent who follows a doc gets a working
+Every doc describes the app as it is. A reader or a contributor who follows a doc gets a working
 result. Structure and density of the docs site are [plan 13](13-audience-paths.md); this plan
 owns whether the statements are true, the `docs/` folder, and the `CLAUDE.md` tree.
 
@@ -20,61 +23,52 @@ owns whether the statements are true, the `docs/` folder, and the `CLAUDE.md` tr
 |---|---|
 | Docs-site pages naming a removed component (WhisperX, faster-whisper, PyAnnote) | 35 of 130 |
 | `CLAUDE.md` files naming one | 19 of 100 |
-| Root `CLAUDE.md` | 399 lines; tells readers to install a requirements file that no longer exists; names the old engine as the product |
+| Root `CLAUDE.md` | 399 lines; still presents the old Python engine as the product |
 | `CLAUDE.md` tree | 13,534 lines; 24 files over 200 lines; 13 at the 400-line cap; none under `engine/` |
 | `docs/` | 566 files; 57 loose guides, many duplicating docs-site pages; 64 design plans, about half for shipped releases |
 | `guard-doc-references` | Exists. Checks paths under `backend/`, `frontend/src/`, `scripts/`, `docs/`, `docs-site/`. Does not check root files, `deploy/`, `engine/`, compose or Dockerfile names, or commands |
 
-## Lanes
+## Work items
 
-### DOC-1 User docs truth pass (Sonnet, medium; phase 0; R6)
+### DOC-1 User docs truth pass (R6, R10)
 
 - **Owns:** `docs-site/docs/**` (content only, no moves), `README.md` facts, the false statements
-  in the root `CLAUDE.md`.
+  in the root `CLAUDE.md`, the v0.7.0 section of `CHANGELOG.md`.
 - **Steps:**
   1. Take the 35 flagged pages from `inventory/docs-pages.tsv`. For each mention decide: wrong
      (fix), deliberate history (move under a "Version notes" page), or a model name that is still
      correct (keep).
   2. For every command, flag, path, port and setting a page cites, check it against the code.
-  3. Fix the root `CLAUDE.md` project overview and the venv instructions.
+  3. Fix the root `CLAUDE.md` project overview.
+  4. Put the release-note text of [plan 04](04-repo-root-scripts-and-config.md#release-note-text)
+     on `operations/upgrading-to-0-7-0` and in the changelog. Keep the
+     `operations/upgrading#common-upgrade-issues` anchor and add the recovery line there (C14).
+  5. After ROOT-2: update every page that tells a reader to pass a compose file with `-f` (C6).
 - **Checks:** `guard-doc-references`; `guard-markdown`; the docs build (broken links fail it).
-- **Guard:** DOC-4.
+- **Guard:** the extended docs path guard (XL-G, plan 12).
 - **Done:** no page names a removed component outside a version-notes page; every cited command
-  exists.
+  exists; the upgrade steps on the page are the ones Scenario B-doc runs.
 
-### DOC-4 Extend the docs path guard (Sonnet, medium; phase 0; R6)
-
-- **Owns:** `scripts/guards/check_doc_references.py`, its allowlist and tests.
-- **Steps:**
-  1. Add the prefixes `engine/`, `deploy/`, `nginx/`, `security/` and root file names
-     (`docker-compose*.yml`, `Dockerfile*`, `*.sh` at the root) to the path pattern.
-  2. Add a command check: a fenced `./opentr.sh <sub>` or `./opentranscribe.sh <sub>` must name a
-     subcommand the script has (read from the C2 snapshot of plan 04).
-  3. Record today's new findings as a shrinking baseline; do not allowlist them.
-- **Checks:** the guard's own tests; plant a dead path and a dead subcommand.
-- **Guard:** itself, in `lane-check.sh`.
-- **Done:** phase 2 moves cannot leave a stale path in a living doc.
-
-### DOC-2 The `docs/` folder (Sonnet, medium; phase 2; R1, R6)
+### DOC-2 The `docs/` folder (R1, R6)
 
 - **Owns:** `docs/**` except `docs/design/repo-hardening/`.
 - **Steps:**
   1. For each of the 57 loose guides: if a docs-site page covers it, delete it; if it holds
-     something the site lacks, hand that text to plan 13's lane for the section and then delete
-     it; if it is history, delete it (owner decision O5).
+     something the site lacks, hand that text to plan 13's work item for the section and then delete
+     it; if it is history, delete it (maintainer decision pending).
   2. Delete design plans whose work shipped. Keep plans for open work and any file a code
      comment, test or doc cites (search first).
   3. Group what remains: `design/`, `results/`, `research/`, `agent-workflow/`, `whitepaper/`,
      `upstream-patches/`, `security/`, `releases/`. Rows go through the move ledger.
-  4. The profile-data folder follows owner decision O6.
+  4. The profile-data folder follows a pending maintainer decision.
 - **Checks:** `guard-doc-references`; `apply-move-map.py --check`.
 - **Guard:** a test that `docs/` has no loose file except `CONTRIBUTING.md` and
   `CODE_OF_CONDUCT.md`.
 - **Done:** every file under `docs/` is in one of the eight folders and is live.
 
-### DOC-3a, DOC-3b, DOC-3c `CLAUDE.md` consolidation (Sonnet, medium; phase 5; R1, R12)
+### DOC-3a, DOC-3b, DOC-3c `CLAUDE.md` consolidation (R1, R12)
 
-Three lanes by tree, so no two write the same file: **3a** root, `scripts/`, `.github/`,
+Three work items by tree, so no two write the same file: **3a** root, `scripts/`, `.github/`,
 `docs-site/`; **3b** `backend/` (42 files); **3c** `frontend/` (48 files).
 
 - **Owns:** the `CLAUDE.md` files of its tree; 3a also owns new `.claude/rules/*.md`.

@@ -1,6 +1,6 @@
 # Repo hardening: requirements (owner, 2026-12-13)
 
-This is the single list the planner, the validator, every execution lane and every review checks against. A requirement changes only when the owner changes it.
+This is the single list every plan, work item and review checks against. A requirement changes only when the owner changes it.
 
 ## R1. Scope: a whole-repo review and organisation
 A thorough review, setup, processing and organisation of the whole repo:
@@ -13,7 +13,7 @@ The repo must work as a professional application for:
 - **developers:** find their way around and contribute;
 - **advanced users and small businesses:** deploy properly with auth/SSO, PKI, scaling, multi-GPU, Kubernetes, backups and compliance.
 
-## R2. Agent drift fixed in every language
+## R2. Drift fixed in every language
 Find and fix outdated, repeated and duplicated code, and functions that should be properly abstracted, in Python, Rust, TypeScript/Svelte and shell. Each fix ships with a guard (a ratchet, hook or test) so the drift cannot return.
 
 ## R3. Root README
@@ -60,12 +60,12 @@ A docs-site page, plus a short README pointer, credits the main projects and rep
 ## R8. Kubernetes / Helm
 - A basic, vendor-neutral Helm chart for advanced users:
   - generic Kubernetes only (storage class, ingress, secrets, NVIDIA GPU requests);
-  - nothing cloud-specific (the managed cloud deployment lives in a separate repo);
+  - nothing cloud-specific (cloud-provider-specific deployment is out of scope for this repository);
   - values mapped onto the deployment footprints.
 - **Verification is REQUIRED, end to end:**
   1. static: helm lint, kubeconform, ct lint;
-  2. a CPU install on local k3d/kind, then an e2e smoke: upload an AMI file, it reaches COMPLETED with segments and speakers, search finds it, uninstall;
-  3. a GPU install on k3d with the NVIDIA runtime and device plugin, on GPU 1 only. Run the same e2e and prove the engine used the GPU.
+  2. a CPU install on local k3d/kind, then an e2e smoke: upload one short file from the licensed public test corpus, it reaches COMPLETED with segments and speakers, search finds it, uninstall;
+  3. a GPU install on k3d with the NVIDIA runtime and device plugin, on one GPU that the test reserves by UUID, never a GPU another workload is using. Run the same e2e and prove the engine used the GPU.
 - Teardown on every exit.
 - The tests are wired into the existing test matrix and release stages, not a parallel harness.
 - CI runs the static checks, and the CPU install where the runners allow it.
@@ -89,9 +89,9 @@ Homelab footprints with merged workers and few containers, using every CPU core 
 - The upgrade from v0.6.1 is proven by extending the existing release-rehearsal upgrade scenarios.
 
 ## R11. Execution-ready plans
-- The plans are thorough enough that Sonnet or Opus lanes implement each phase without another planning pass. A small, bounded deep-dive is allowed only when it names what to measure and what decides it.
-- Every lane has:
-  - owned files (no two lanes write the same file);
+- The plans are thorough enough that each phase can be implemented without another planning pass. A small, bounded deep-dive is allowed only when it names what to measure and what decides it.
+- Every work item has:
+  - owned files (no two work items write the same file);
   - ordered steps;
   - checks;
   - a guard;
@@ -102,13 +102,13 @@ Homelab footprints with merged workers and few containers, using every CPU core 
 - **Order and merging:**
   - phase order with handoffs;
   - no file moved twice;
-  - parallel lanes only on disjoint files;
-  - one test wave per merged batch;
-  - an Opus review after each phase.
+  - parallel work items only on disjoint files;
+  - one full test run per merged batch;
+  - an independent review after each phase.
 - **Owner holds:**
   - UX/frontend items wait for the owner's UX audit;
   - work starts only on the owner's go.
-- **Standing standards, applied and checked:** `~/.claude/CLAUDE.md` "Code standards", `~/.claude/rules/*.md`, the root and nested `CLAUDE.md` files.
+- **Standing standards, applied and checked:** the maintainers' coding standards (database, API, Python, Rust, Svelte, shell, Docker), applied through the root and nested `CLAUDE.md` files and the hooks.
   - SQL only in the repository layer; thin handlers; long work in the job queue.
   - Fix findings, never silence them.
   - No compat shims for internal code (user-facing contracts follow R10).
@@ -116,4 +116,35 @@ Homelab footprints with merged workers and few containers, using every CPU core 
   - Stack only through `./opentr.sh`; never kill processes; worktrees in `.claude/worktrees/`.
   - Conventional commits with one scope; never `--no-verify`.
   - Docs and established libraries before hand-rolling, with cites.
-- Branch: everything lands on `release/v0.7.0` through lanes merged `--no-ff`. Release and rehearsal run once, after all hardening and UX changes are in.
+- Branch: everything lands on `release/v0.7.0` through merge commits (`--no-ff`). Release and rehearsal run once, after all hardening and UX changes are in.
+
+## R13. Quality and security gates
+- **Gates run in pre-commit, the test scripts and CI alike.** Each one is proven by watching it fail on a planted defect.
+- **Most gates already exist:** Rust workspace lints with `allow_attributes_without_reason = "deny"`, clippy with warnings denied, cargo-shear, cargo-deny, knip, vulture, ESLint and Prettier, ruff and mypy, the duplicates ratchet, `noUnusedLocals`/`noUnusedParameters` in the TypeScript ratchet config.
+- **Close the gaps:**
+  - knip in `--production` mode (exports only tests use);
+  - a ratcheted check for unused Rust `pub` items (narrow to `pub(crate)` so rustc's `dead_code` fires);
+  - a check that every backend endpoint and Celery task has a caller and a test;
+  - Rust and shell in the duplicates ratchet.
+- **Cleanup rules:** split cleanups by area; no `_unused` renames or blanket ignores; delete, or keep with a written reason; a bug found while cleaning is fixed with a test.
+- **Security:**
+  - dependency audits block on critical and high: pip-audit, `npm audit --audit-level=high` for the frontend and the docs site, cargo-deny;
+  - any ignore lives in one allowlist with the advisory id, a reason and an expiry;
+  - the release preflight refuses a tree with a known critical or high advisory;
+  - Dependabot covers every ecosystem with grouped security updates;
+  - Trivy on release images;
+  - secret scanning on for the public repo.
+- **Open advisories are fixed first,** before the phases begin.
+
+## R14. Follow established guidelines, cited
+Every structural decision and work item follows a recognised published guideline, book or official doc, and cites it, rather than inventing a convention. Examples:
+- the Compose, Docker, Cargo and Helm official docs;
+- Helm best practices;
+- Diátaxis for docs;
+- the Twelve-Factor App for configuration;
+- Keep a Changelog and Semantic Versioning;
+- OpenSSF Scorecard and Best Practices for repo security posture;
+- Google's engineering-practices code review guide;
+- each language's style guide.
+
+Where guidelines disagree, the plan says which one it follows and why.

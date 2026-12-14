@@ -1,12 +1,17 @@
 # 03 Dependencies and supply chain
 
 - Status: planned
-- Requirements: R1, R2, R7 ([list](00-requirements.md))
+- Requirements: R1, R2, R7, R13, R14 ([list](00-requirements.md))
 - Depends on: 04, 11
-- Lanes: DEP-1, DEP-2, DEP-3, DEP-4
+- Work items: DEP-1, DEP-2, DEP-3, DEP-4, DEP-5
 
 Issue #1399. Decisions: [D6 item 8](00-structural-decisions.md). Contract:
 [C12](README.md#upgrade-and-compatibility) (image names do not change).
+
+Sources: PEP 735 dependency groups (<https://peps.python.org/pep-0735/>); pip hash-checking mode
+(<https://pip.pypa.io/en/stable/topics/secure-installs/>); OpenSSF Scorecard checks
+(<https://github.com/ossf/scorecard/blob/main/docs/checks.md>): Pinned-Dependencies,
+Dependency-Update-Tool, Vulnerabilities, Token-Permissions.
 
 ## Goal
 
@@ -24,9 +29,9 @@ credit the projects the app is built on from that same data.
 | Credits | `NOTICE` (240 lines, by hand); the About view's credits are links written in `AboutModal.svelte`; models and their licences are in `engine/models/manifest.toml` |
 | Old-engine leftovers | `requirements-test.txt` pins a scoring library from the old stack; legitimate if the scoring tests still use it |
 
-## Lanes
+## Work items
 
-### DEP-1 What is installed and why (Sonnet, medium, read-only; phase 1; R1)
+### DEP-1 What is installed and why (R1)
 
 - **Owns:** `inventory/dependencies.md`.
 - **Steps:**
@@ -37,7 +42,7 @@ credit the projects the app is built on from that same data.
   4. The three licence paths: what each covers and what it misses.
 - **Done:** a removal list and a target file set, each row with its consumer.
 
-### DEP-2 Fewer manifests (Sonnet, medium; phase 3; R1, R2)
+### DEP-2 Fewer manifests (R1, R2)
 
 - **Owns:** `backend/requirements*.txt`, `backend/pyproject.toml` dependency tables, the
   Dockerfile lines and CI steps that install them.
@@ -47,11 +52,12 @@ credit the projects the app is built on from that same data.
   2. Remove the packages on DEP-1's list.
   3. Collapse to the target set from DEP-1. Runtime files the images install keep their names
      unless every consumer changes in the same commit.
-- **Checks:** `guard-deptry`; the requirements-resolve check; image build is pending the wave.
+- **Checks:** `guard-deptry`; the requirements-resolve check, which also runs the advisory audits
+  so a consolidation cannot undo a security pin; image build is pending the full test run.
 - **Guard:** a test that every requirements file has a consumer.
 - **Done:** fewer files, no unused package, image sizes recorded before and after.
 
-### DEP-3 One licence gate per ecosystem, SBOM per image (Sonnet, medium; phase 4; R1, R7)
+### DEP-3 One licence gate per ecosystem, SBOM per image (R1, R7)
 
 - **Owns:** `scripts/check-licenses.py`, `scripts/lib/license_*.py`, the hook entries for them,
   the SBOM step of the release scripts.
@@ -64,7 +70,7 @@ credit the projects the app is built on from that same data.
 - **Guard:** the three gates; a test that the report's version equals `VERSION`.
 - **Done:** a denied licence cannot be committed in any of the three ecosystems.
 
-### DEP-4 Acknowledgements from real data (Sonnet, medium; phase 4; R7)
+### DEP-4 Acknowledgements from real data (R7)
 
 - **Owns:** new `frontend/src/lib/data/credits.json`, the credits section of
   `frontend/src/components/AboutModal.svelte`, new `scripts/build/generate-acknowledgements.py`,
@@ -85,6 +91,34 @@ credit the projects the app is built on from that same data.
 - **Guard:** hook `acknowledgements-current` (generator `--check`).
 - **Done:** one list feeds the About view, the docs page and `NOTICE`; changing a model's licence
   in the manifest without updating the list fails the hook.
+
+### DEP-5 Blocking advisory gates (R13)
+
+The open advisories and four gates are being fixed in a security change that lands before
+phase 0. This work item verifies that change and fills only what it left. The advisory baselines
+are taken after it merges.
+
+- **Owns:** what the checklist finds missing, in `.github/workflows/security-scan.yml`,
+  `.github/dependabot.yml`, the allowlist file, the `preflight` stage of the release scripts.
+- **Steps:** confirm each line, on the merged tree, by planting a defect:
+  - [ ] pip-audit blocks on high and critical;
+  - [ ] `npm audit --audit-level=high` blocks for the frontend **and** the docs site;
+  - [ ] cargo-deny advisories block (already true);
+  - [ ] one ignore allowlist holds every ignore with advisory id, reason and expiry; the
+        per-tool ignore lists are generated from it or checked against it; an expired entry fails;
+  - [ ] the release preflight refuses a tree with a known high or critical advisory, overridable
+        only with a recorded reason;
+  - [ ] Dependabot covers every ecosystem with grouped security updates, including cargo for the
+        engine and the engine's Docker directory;
+  - [ ] Trivy runs on release images (already true);
+  - [ ] secret scanning and push protection are on for the public repo (already true).
+
+  Then implement whatever is unticked, and nothing else.
+- **Checks:** a fixture with a known-vulnerable pin fails each audit; an expired allowlist entry
+  fails; `actionlint`; `zizmor`.
+- **Guard:** the gates themselves, in pre-commit or CI and the release preflight;
+  `test_precommit_stage_ci_parity.py`.
+- **Done:** every box is ticked with its proof; the Scorecard result is recorded before and after.
 
 ## Depends on
 

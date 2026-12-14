@@ -132,7 +132,7 @@ tqdm==4.70.1  # via huggingface-hub
 huggingface-hub==1.17.0
 # Transitive (huggingface_hub) — pinned after the dependency-parity gate caught the venv
 # and the image resolving different patch releases (issue #492's exact failure mode).
-filelock==4.2.12
+filelock==4.3.3
 # Transitive (huggingface_hub) — same #492 failure mode as filelock above.
 fsspec==2026.9.0
 # Transitive (aiohttp, yarl) — same #492 failure mode as filelock above.

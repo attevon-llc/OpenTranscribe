@@ -146,7 +146,7 @@ import-linter==2.17  # unit/test_import_contracts.py runs lint-imports and fails
 starlette==1.10.0
 anyio==4.16.0
 fsspec==2026.9.0
-filelock==4.2.12
+filelock==4.3.3
 protobuf==7.36.2
 typer==0.25.1
 tokenizers==0.22.2

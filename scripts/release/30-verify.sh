@@ -255,6 +255,26 @@ else
     fi
 fi
 
+# Known critical/high advisories in the tree being released. Same script as the PR workflow and
+# the weekly scan, so there is one definition of "known advisory": it reads the LOCKED versions of
+# this tree (never GitHub's default-branch alerts) and the allowlist with its expiry dates.
+# Exit 1 = an advisory blocks, 3 = an audit could not run (needs network, pip-audit or uv, cargo-deny).
+if [[ "${SKIP_DEPENDENCY_AUDIT:-false}" == "true" ]]; then
+    record dependency-audit-clean not-measured "SKIP_DEPENDENCY_AUDIT=true — the operator opted out" \
+        "unset SKIP_DEPENDENCY_AUDIT to measure it" waived
+else
+    audit_rc=0
+    audit_out="$("$CRITERIA_PY" scripts/dependency-audit.py 2>&1)" || audit_rc=$?
+    audit_summary="$(printf '%s' "$audit_out" | grep -E '^(BLOCKING|EXPIRED|COULD NOT RUN|FAIL|NOT MEASURED)' | head -5 | tr '\n' ' ' || true)"
+    case "$audit_rc" in
+        0) record dependency-audit-clean pass ;;
+        1) record dependency-audit-clean fail "$audit_summary" \
+            "python3 scripts/dependency-audit.py; upgrade forward, or add a reasoned, dated entry to security/dependency-audit-allowlist.yaml" ;;
+        *) record dependency-audit-clean not-measured "$audit_summary" \
+            "python3 scripts/dependency-audit.py (needs network, pip-audit or uv, and cargo-deny), or SKIP_DEPENDENCY_AUDIT=true to opt out on the record" ;;
+    esac
+fi
+
 # ── The criteria file and this script must agree ───────────────────────────
 unchecked=()
 for id in "${!SEVERITY[@]}"; do

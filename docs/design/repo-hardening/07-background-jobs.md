@@ -1,47 +1,85 @@
 # 07 Background jobs (Celery)
 
+- Status: planned
+- Requirements: R2, R9, R10, R13, R14 ([list](00-requirements.md))
+- Depends on: 02
+- Work items: JOB-1, JOB-2, JOB-3
+
+Issue #1402. Hands the queue map to [plan 05](05-deployment-footprints.md) and
+[plan 14](14-kubernetes-helm-chart.md).
+
+Sources: the Celery user guide (<https://docs.celeryq.dev/en/stable/userguide/>): tasks (retry, `acks_late`,
+idempotency), routing, workers (one pool and one concurrency per worker), optimizing (prefetch).
+
 ## Goal
-A small, documented set of queues and tasks. Every task is idempotent and retries the same way,
-and one state machine tracks a job from upload to done. That set is the base that plan 05 merges
-workers on.
 
-## Evidence
-- 88 task modules and about 151 task definitions in `backend/app/tasks/`.
-- The media pipeline moved to the Rust engine. The Python job layer grew around the old pipeline, and some
-  orchestration, recovery and migration tasks may now be dead, duplicated or one-off (for example
-  finished data migrations such as `embedding_migration_v4_*`).
-- Retry, timeout and acks behaviour is set per task rather than by one policy.
+A small, documented set of queues and tasks. Every task retries the same way and is safe to run
+twice. That set is what the home footprint merges workers on.
 
-## Approach
-1. **Read the Celery docs first** (stable):
-   - tasks: idempotency, `acks_late`, `autoretry_for`, `retry_backoff`, time limits;
-   - routing;
-   - workers;
-   - canvas;
-   - periodic tasks;
-   - optimizing (prefetch).
-2. **Inventory.** List each task with its queue, trigger (API, beat, chain, recovery), callers, retry and timeout settings,
-   whether it is idempotent, and its last real use. A script can build most of this from the decorators and call sites.
-3. **Classify each task:**
-   - keep;
-   - merge (duplicates);
-   - delete (dead, or a finished one-off migration);
-   - move to the engine (media work still in Python).
-4. **One task base class or decorator policy** for retries, time limits, acks and logging. One job-state module owns the
-   status transitions (pending, running, done, failed, cancelled) and every task writes through it.
-5. **The queue map:** the documented list of queues and which worker consumes each. Plan 05 merges workers from it.
-6. **Guard:** a test that every task is in the queue map and uses the shared policy, and a ratchet on the task count.
+## Measured
 
-## Lanes
-- JOB-1: inventory and classification (read-only).
-- JOB-2: shared policy and job-state module.
-- JOB-3..n: merges and deletions by area.
-- JOB-4: queue map and guard.
+| What | Count |
+|---|---|
+| `backend/app/tasks` | 119 Python files, 30.6K lines; 148 task decorators across `backend/app` |
+| Queues | Defined once in `backend/app/core/celery_routing.py` (`CeleryQueues.ALL`, `TASK_ROUTES`, 143 route lines); a start-up check validates routes |
+| Retry and time-limit settings | 128 occurrences in 43 files: set per task, not by one policy |
+| Likely one-off migration tasks | 10 modules (embedding, speaker, thumbnail and playback migrations, a tenant backfill, the voiceprint upgrade) |
+| `CLAUDE.md` guide | `backend/app/tasks/CLAUDE.md`, 395 lines, including the session-lifetime rule |
 
-## Done when
-- Every task is in the queue map with one policy.
-- Dead and one-off tasks are removed.
-- Recovery after a worker restart is proven by a test.
+The media pipeline moved to the Rust engine. The Python job layer grew around the old pipeline,
+so orchestration and recovery tasks may now be dead or duplicated.
+
+## Work items
+
+### JOB-1 Inventory and classification (R2)
+
+- **Owns:** `inventory/jobs.tsv`.
+- **Steps:**
+  1. Read the Celery docs for the pinned version: tasks (idempotency, `acks_late`,
+     `autoretry_for`, `retry_backoff`, time limits), routing, workers, canvas, periodic tasks,
+     optimizing.
+  2. Build the table from the registered task table (import the app; do not parse decorators):
+     name, module, queue, trigger (API, beat, chain, recovery), callers, retry and limit
+     settings, idempotent or not and why.
+  3. Classify each: keep; merge; delete (dead, or a migration every supported upgrade source has
+     already run); still needed for upgrades.
+  4. A migration task is "still needed" while any release the upgrade rehearsal derives as a
+     source predates it. Name that release.
+  5. Tasks with no caller or no test, for the usage guard of XL-G.
+- **Checks and guard:** n/a, read-only; verified by XL-3.
+- **Done:** every task has a class and evidence.
+
+### JOB-2 One task policy (R2)
+
+- **Owns:** `backend/app/core/celery.py`, `backend/app/core/task_config.py`, a new base task
+  module; decorator lines across `backend/app/tasks/`.
+- **Steps:** define two or three named policies (short, long, external-call) with retry, backoff,
+  acks and time limits; move each task to a policy; a task that needs different values says why
+  in one line.
+- **Checks:** unit tests of the policies; `audit-session-lifetime`.
+- **Guard:** a test over the registered task table: every task has a named policy or a recorded
+  exception; the exception list only shrinks.
+- **Done:** per-task settings appear only in the exception list.
+
+### JOB-3 Delete dead tasks; the queue map (R2, R9, R10)
+
+- **Owns:** the modules JOB-1 classed delete or merge, with their routes, beat entries, endpoints
+  and tests; a generated queue-map page in the developer guide, its generator and hook; the
+  recovery test. Runs after JOB-2.
+- **Steps:**
+  1. Delete in groups by area; remove the route, the schedule and the caller in the same commit;
+     a merged pair keeps one name.
+  2. A migration task stays while any supported upgrade source predates it, with that release
+     written beside it.
+  3. Generate the queue-map page from `celery_routing.py`: queue, tasks, pool type and
+     concurrency constraint, which worker consumes it per footprint, longest task.
+  4. Add a test that a job interrupted by a worker restart completes.
+- **Checks:** the route validation test; `guard-vulture`; unit collection; generator `--check`.
+  The recovery test is pending the full test run.
+- **Guard:** a ratchet on the registered task count; hook `queue-map-current`; a test that every
+  queue has exactly one consumer in each compose layout.
+- **Done:** JOB-1's delete and merge rows are done; plan 05 reads the worker split from the page.
 
 ## Depends on
-02. Runs beside 06.
+
+Plan 02. Runs beside plan 06: different directories. Plan 09 instruments tasks after JOB-2.

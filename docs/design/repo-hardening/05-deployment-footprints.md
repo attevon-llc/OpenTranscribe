@@ -1,57 +1,158 @@
 # 05 Deployment footprints
 
+- Status: planned
+- Requirements: R9, R10, R14 ([list](00-requirements.md))
+- Depends on: 04, 07, 11
+- Work items: FP-1, FP-2, FP-4, FP-5
+
+Issue #1403. Decisions: [D2, D5, D10](00-structural-decisions.md). Contracts:
+[C2, C3, C11](README.md#upgrade-and-compatibility).
+
+Sources: the Celery workers guide (one pool and one concurrency per worker; `-Q`, `--hostname`,
+`--max-tasks-per-child`: <https://docs.celeryq.dev/en/stable/userguide/workers.html>); the
+optimizing guide on prefetch
+(<https://docs.celeryq.dev/en/stable/userguide/optimizing.html#prefetch-limits>); periodic tasks
+(beat is not embedded in a worker in production:
+<https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html>); Compose profiles and
+`deploy.resources` (<https://docs.docker.com/reference/compose-file/deploy/#resources>).
+
 ## Goal
-A homelab user picks a size that fits the machine they have, from a laptop to a GPU workstation.
-They get a small, quiet stack that still uses every CPU core and the GPU. The same code scales out
-in containers for larger and cloud deployments.
 
-## Why
-- **At home:** one machine, one owner. Scaling containers buys nothing there. What matters is fewer
-  containers, less idle memory, simpler logs, and making full use of the CPU and GPU.
-- **In the cloud:** isolation and horizontal scaling matter, and live and batch can run as separate,
-  separately scaled groups. That deployment lives in the separate cloud repo; this plan keeps the
-  core ready for both.
+A homelab user picks a size that fits the machine, from a laptop to a GPU workstation, and gets a
+small, quiet stack that still uses every core and the GPU. The same code scales out in separate
+containers for larger deployments.
 
-## Prior art
-OpenProcessor already does this; read it first.
-- `OP_FOOTPRINT=tiny|small|standard|scale` in its `scripts/lib/footprint.sh`.
-- `docker-compose.home.yml`: merged `worker` and `worker-fast` containers consume every queue, with
-  memory limits and sizing written by the footprint table.
-- `docs/design/deployment_profiles_plan.md`.
+## Measured
 
-The docs it cites are Celery workers (`-Q`, `--concurrency`, `--max-tasks-per-child`), Celery prefetch limits,
-and Compose profiles, merge (`!override`) and `deploy.resources`.
+- The base compose file defines 21 services: 4 data services, 2 one-shots, the API, the engine,
+  the frontend, docs, Flower, an internal RPC service, and **9 Celery containers**: 7 workers,
+  one profile-gated scaled GPU worker, and beat.
+- The 7 workers differ in pool and concurrency, not only in queues:
 
-## Approach
-1. **Inventory.** List every service and its memory at idle and under load, every queue, and who consumes it
-   (after plan 07's queue map).
-2. **Define footprints.**
-   - `tiny`: CPU only, about 8 GB RAM.
-   - `small`: one consumer GPU.
-   - `standard`: today's layout.
-   - `scale`: one container per queue, ready for replicas.
+  | Queues | Pool | Concurrency | Note |
+  |---|---|---|---|
+  | `gpu` | threads | 1 | The concurrency is how many jobs are handed to the engine at once |
+  | `cpu`, `utility`, `voiceprint-upgrade` | prefork | 8 | |
+  | `nlp`, `celery` | prefork | 4 | |
+  | `embedding` | prefork | 1 | |
+  | `redaction` | threads | 2 | Runs under `nice` |
+  | `cloud-asr`, `engine` | prefork | 16 | Mostly waiting on a network stream |
+  | `download` | prefork | 5 | Mostly waiting on the network |
 
-   Each footprint sets the worker merge, concurrency, Postgres and OpenSearch memory, and engine VRAM profile.
-3. **Merge workers on home footprints.**
-   - One or two Celery workers consume every queue (`-Q a,b,c`), with `--prefetch-multiplier=1` for long tasks.
-   - Beat stays its own process.
-   - Trade-off to record: merged workers share secrets and mounts.
-4. **Optional services off by default on small footprints,** each a profile: OpenSearch neural search (or a smaller config), Flower, monitoring and the docs container.
-5. **Installer integration.** The installer (plan 04) detects the RAM, cores and GPU and suggests a footprint. `doctor` reports the active one.
-6. **Prove each footprint.** The release rehearsal runs one scenario per footprint, plus a measured table (containers, idle memory, x-realtime on the AMI test set).
+- The queue list and routes are code: `backend/app/core/celery_routing.py`. A start-up check
+  validates routes.
+- Existing sizing dials: the engine VRAM profiles under `engine/config/profiles/`, and the
+  `gpu-scale` profile.
 
-## Lanes
-- FP-1: inventory and measurement (read-only plus one stack per footprint).
-- FP-2: footprint table and compose.
-- FP-3: worker merge.
-- FP-4: installer and doctor hook-up.
-- FP-5: rehearsal scenarios.
+Prior art for the pattern: one table of values per footprint; merged workers each with their own
+`--hostname`, or the health check probes a node that does not exist; a merged worker holds the
+union of the secrets and mounts of the workers it replaces, a trade to state openly.
 
-## Done when
-- `tiny` runs end to end on an 8 GB CPU-only machine.
-- `small` runs on a 12 GB GPU.
-- Each footprint has a measured row in the docs.
-- `scale` still passes the full gate.
+## Design
+
+| Footprint | Who | Layout |
+|---|---|---|
+| `tiny` | Laptop, CPU only or a small GPU | Home layout; optional services off |
+| `small` | One consumer GPU | Home layout |
+| `standard` | Workstation or server | Today's layout: one container per queue |
+| `scale` | Operator | One container per queue, replicas; also the Helm chart (plan 14) |
+
+- **Home layout: three workers and beat replace the seven.** One Celery worker has one pool and
+  one concurrency for all its queues, so queues are merged only where those agree.
+
+  | Worker | Queues | Pool | Concurrency |
+  |---|---|---|---|
+  | `worker-gpu` | `gpu` | threads | 1, unchanged: the one-at-a-time hand-off to the engine is kept |
+  | `worker` | `cpu`, `utility`, `voiceprint-upgrade`, `nlp`, `celery`, `embedding`, `redaction` | prefork | the number of cores |
+  | `worker-io` | `cloud-asr`, `engine`, `download` | threads | from the table |
+  | beat | | | its own container |
+
+  All use `--prefetch-multiplier=1`. Whether `redaction` can share the prefork worker without its
+  `nice` level is one of FP-1's measurements.
+- **Mechanism (D2):** one mode overlay, `deploy/compose/docker-compose.home.yml`. It adds the
+  merged workers and puts the seven split workers in a profile that is not started. The base
+  file stays the `standard` layout.
+- **Optional services on home footprints:** Flower and the docs container get a profile and are
+  off on `tiny`. Search memory and the engine VRAM profile come from the table.
+- **One data file:** `deploy/footprints.tsv` holds every value per footprint. The CLIs and the
+  backend both read it; there is no second copy to keep equal.
+- **Setting:** `OT_FOOTPRINT` in `.env` (basic tier, D5). `auto` on a fresh install picks from
+  RAM, cores and GPU memory.
+- **Compatibility (C11):** an existing install has no `OT_FOOTPRINT`, which means `standard`.
+  Nothing changes for it.
+
+**Bounded deep-dive (FP-1), with what decides each value:**
+
+| Question | Measure | Decides |
+|---|---|---|
+| Pool and concurrency per queue | For each queue: its pool type today, why, and whether its tasks are CPU-bound or waiting | Which queues may share a worker; confirms or corrects the table above |
+| Memory per container | Idle and peak resident memory of each service during one transcription, on the standard layout | Memory limits; whether `tiny` fits 8 GB |
+| Merged concurrency | Peak memory of `worker` at concurrency 2, 4 and cores | The table's concurrency per footprint |
+| Redaction priority | Latency of an interactive task while a redaction job runs in the shared worker | Share the worker, or keep a fourth one |
+| Search on `tiny` | Search service memory at the smallest heap that passes the search tests | Heap value, or search off by default on `tiny` |
+
+## Work items
+
+Order: FP-1 → FP-2 → FP-4 → FP-5. All in phase 4, after JOB-3 and ENV-3.
+
+### FP-1 Measure and fix the table (R9)
+
+- **Owns:** `inventory/footprints.md`.
+- **Steps:** read the Celery and Compose pages above; take the five measurements from one run on
+  a throwaway stack; write the table with a measured value in every cell.
+- **Checks and guard:** n/a, read-only; verified by XL-3.
+- **Done:** every cell is a number with its source run.
+
+### FP-2 Footprint data, home overlay, merged workers (R9, R10)
+
+- **Owns:** `deploy/footprints.tsv` and its two readers (a shell function in `scripts/lib/`, a
+  Python module in the backend); `deploy/compose/docker-compose.home.yml`; the profile lines of
+  Flower and docs in the base file; the overlay table row;
+  `backend/scripts/celery_pool_healthcheck.py`; dashboards that name workers.
+- **Steps:**
+  1. Write the data file and both readers.
+  2. Write the overlay from the command line, environment, mounts, health check and stop grace
+     period of each worker it replaces (read from the base file).
+  3. Give each merged worker its own hostname and make the health check address it.
+  4. Find every place that names a worker container (CLI `logs` and `restart` targets,
+     dashboards, orphan checks) and make it read the active layout.
+  5. Add the home chains to the golden config matrix.
+- **Checks:** unit tests for the readers and the health check; the golden config test (the
+  `standard` chain is unchanged).
+- **Guard:** a test that the merged workers' queue lists together equal `CeleryQueues.ALL`, each
+  queue once; a test that every worker name the CLI uses exists in the active layout.
+- **Done:** the `home` chain resolves; `standard` is identical to before; `logs` and `restart`
+  work on both layouts. Row C11.
+
+### FP-4 Installer, `footprint` and `doctor` (R1, R9, R10)
+
+- **Owns:** the footprint and doctor parts of `setup-opentranscribe.sh`, `opentranscribe.sh` and
+  `opentr.sh`; `scripts/cli/footprint.sh`, `scripts/cli/doctor.sh`; the manifest rows for the
+  home overlay and the data file. Runs after ENV-3, which also edits the installer.
+- **Steps:**
+  1. `--footprint auto|tiny|small|standard` in the installer; a re-run keeps the installed value.
+  2. `footprint` prints the active one and its values; `footprint set <name>` rewrites the one
+     line after a backup and restarts; refused while a job is running.
+  3. `doctor` checks Docker and Compose versions, GPU and driver, free disk, ports in use, the
+     model cache, service health and the active footprint; one fix per failed check; non-zero
+     exit on a failure.
+- **Checks:** unit tests with stubbed hardware probes and commands.
+- **Guard:** the C2 and C3 snapshots gain the new flag and subcommands; nothing is removed.
+- **Done:** both CLIs give the same answers. Rows C2, C3, C9.
+
+### FP-5 Prove each footprint (R9, R6)
+
+- **Owns:** a footprint parameter in `scripts/release-tests/test-fresh-install.sh`; the docs page
+  `operations/footprints.md`.
+- **Steps:** the fresh-install scenario takes a footprint (`tiny` CPU-only with mock ASR; `small`
+  and `standard` on a GPU); it records containers, idle memory and speed; the page's table is
+  generated from those records.
+- **Checks:** the golden config test for each footprint chain; one development run of the `home`
+  chain on a throwaway stack. The measured rows come from the release rehearsal, once.
+- **Guard:** the rehearsal fails when a footprint has no measured row for the release.
+- **Done:** `tiny` runs end to end in 8 GB; each footprint has a measured row; `standard` passes
+  the full gate unchanged.
 
 ## Depends on
-04 (layout) and 07 (queue map).
+
+Plan 07 (queue map), plan 04 (compose layout, settings tiers, installer), plan 11 (images).

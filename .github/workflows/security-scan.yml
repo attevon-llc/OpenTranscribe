@@ -32,7 +32,7 @@ name: Security Scanning
 # image jobs are guarded by `github.event_name == 'workflow_dispatch' && ...`, so they skip on a
 # scheduled run: GitHub-hosted runners cannot build the 13.8 GB backend image. What runs weekly is
 # the cheap, repo-level set: Dockerfile lint, `dependency-scan` (trivy fs + config) and
-# `dependency-audit` (pip-audit, npm audit). Image scanning stays manual and is gated at release by
+# `dependency-audit` (pip-audit, npm audit; blocking at high/critical). Image scanning stays manual and is gated at release by
 # scripts/release/50-scan.sh. backend/tests/unit/test_security_scan_schedule.py evaluates these
 # conditions per event, because `gh workflow run` cannot fake a schedule event.
 #
@@ -337,13 +337,11 @@ jobs:
           skip-dirs: 'node_modules,venv,.venv'
 
   dependency-audit:
-    # REPORT-ONLY, deliberately and visibly: both tools below swallow their exit
-    # code and emit ::warning::. They are advisory feeds with a different noise
-    # profile from Trivy/Grype, and the summary labels this job as report-only so
-    # a green result is not read as "no advisories". RATCHET: drop the `|| echo`
-    # fallbacks once the known advisories are fixed or ignored with a reason.
-    # A crashed tool is NOT a finding: after each tool the step checks the report
-    # has the expected key with `jq -e` and fails the job (on a schedule too) if
+    # The report steps below stay tolerant of findings so the artifact and step summary are always
+    # written; the LAST step, `Fail on critical/high advisories`, is the gate (scripts/dependency-audit.py,
+    # the same script the PR workflow and the release verify stage run) and blocks on a schedule too.
+    # A crashed tool is NOT a finding: after each tool the report steps check the report
+    # has the expected key with `jq -e` and fail the job (on a schedule too) if
     # not. `if-no-files-found: error` alone cannot do this: it only fires when NO
     # file matches, and the npm redirect always creates its file.
     name: Dependency Audit (npm + pip)
@@ -405,6 +403,13 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      # npm and pip across every lockfile and requirements file, not only the two the report steps
+      # read. PyYAML is the script's one third-party import.
+      - name: Fail on critical/high advisories
+        run: |
+          python -m pip install "PyYAML==6.0.4"
+          python scripts/dependency-audit.py --only npm,pip
+
   summary:
     name: Security Scan Summary
     runs-on: ubuntu-latest
@@ -452,12 +457,13 @@ jobs:
             echo "| Backend image (Trivy, Dockle, Grype) | $(render "$R_BACKEND") |"
             echo "| Frontend image (Trivy, Dockle, Grype) | $(render "$R_FRONTEND") |"
             echo "| Dependency + config scanning (Trivy) | $(render "$R_DEPSCAN") |"
-            echo "| Dependency audit (npm audit, pip-audit) — **report-only** | $(render "$R_DEPAUDIT") |"
+            echo "| Dependency audit (npm audit, pip-audit) — **blocking at high/critical** | $(render "$R_DEPAUDIT") |"
             echo
             echo "### What these results mean"
             echo
             echo "- Gating: Trivy **CRITICAL and fixable**, Dockle **FATAL**, Grype **critical, fixed-only**."
-            echo "- Not gating: HIGH/MEDIUM findings, unfixable CRITICALs, and the whole dependency-audit job."
+            echo "- Also gating: any npm advisory at high or above and any pip-audit finding (dependency-audit job; exceptions in security/dependency-audit-allowlist.yaml)."
+            echo "- Not gating: HIGH/MEDIUM image findings and unfixable CRITICALs."
             echo "- Scheduled runs are report-only: the Trivy gates run with continue-on-error there."
             echo "- \`⊘ did not run\` means the component filter excluded it — it was **not** scanned."
             echo

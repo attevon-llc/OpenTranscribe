@@ -47,20 +47,12 @@
 
 .container::before {
   left: 0;
-  background: linear-gradient(
-    to right,
-    var(--ot-bg),
-    rgba(0, 0, 0, 0)
-  );
+  background: linear-gradient(to right, var(--ot-bg), rgba(0, 0, 0, 0));
 }
 
 .container::after {
   right: 0;
-  background: linear-gradient(
-    to left,
-    var(--ot-bg),
-    rgba(0, 0, 0, 0)
-  );
+  background: linear-gradient(to left, var(--ot-bg), rgba(0, 0, 0, 0));
 }
 
 .container[data-overflow-left]::before,

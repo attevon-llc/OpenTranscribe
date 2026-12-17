@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -99,3 +100,86 @@ def test_empty_reports_the_baselined_clone_and_writes_nothing(
     captured = capsys.readouterr()
     assert "a.py: 1 clone fragment(s) (new violation" in captured.out + captured.err
     assert (tmp_path / "baseline.txt").read_text(encoding="utf-8") == base
+
+
+# --- the per-language scans -------------------------------------------------------------------
+
+_JSCPD = _REPO / "frontend" / "node_modules" / ".bin" / "jscpd"
+
+# Two planted files per scan: the same 40-line body twice is a clone far over 100 tokens.
+_PLANTED = {
+    "rust": ("engine/crates/x/src/{n}.rs", "fn f{i}() {{ let a{i} = g(b{i}, c{i}); }}\n"),
+    "shell": ("scripts/{n}.sh", 'echo "value ${{V{i}}}"; x{i}=$(cmd{i} --flag "$a{i}")\n'),
+    "yaml": ("{n}.yml", "svc{i}:\n  image: img{i}\n  restart: always{i}\n  command: run{i} --x\n"),
+    "sql": ("{n}.sql", "SELECT a{i}, b{i} FROM t{i} WHERE c{i} = {i} AND d{i} > {i};\n"),
+    "docker": (
+        "{n}/Dockerfile.prod",
+        "RUN apt-get install -y pkg{i} && echo step{i} > /tmp/f{i}\n",
+    ),
+    "markdown": ("docs-site/docs/{n}.md", "echo value{i} && run{i} --flag x{i}\n"),
+}
+
+
+def _plant(root: Path, name: str) -> None:
+    template, line = _PLANTED[name]
+    body = "".join(line.format(i=i) for i in range(40))
+    if name == "markdown":
+        body = f"```bash\n{body}```\n"
+    for n in ("one", "two"):
+        path = root / template.format(n=n)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+
+
+def _root_with_jscpd(tmp_path: Path) -> Path:
+    (tmp_path / "frontend").mkdir()
+    (tmp_path / "frontend" / "node_modules").symlink_to(_JSCPD.parents[1])
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def test_every_covered_format_is_a_scan() -> None:
+    names = {s.name for s in guard.SCANS}
+    assert names == {"source", "rust", "shell", "yaml", "sql", "docker", "markdown"}
+    assert {s.formats for s in guard.SCANS if s.name != "source"} == {
+        "rust",
+        "bash",
+        "yaml",
+        "sql",
+        "docker",
+        "markdown",
+    }
+
+
+@pytest.mark.skipif(not _JSCPD.exists(), reason="frontend/node_modules is not installed")
+@pytest.mark.parametrize("name", ["rust", "shell", "yaml", "sql", "docker", "markdown"])
+def test_planted_clone_in_each_new_language_is_found(tmp_path: Path, name: str) -> None:
+    root = _root_with_jscpd(tmp_path)
+    scan = next(s for s in guard.SCANS if s.name == name)
+    _plant(root, name)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    counts, clones = guard.parse(guard._run_scan(root, scan, 120), root)
+    assert clones, f"no clone found in the planted {name} files"
+    assert len(counts) == 2 and all(n == 1 for n in counts.values())
+
+
+def test_a_scan_with_nothing_to_read_fails_closed(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    for scan in guard.SCANS:
+        with pytest.raises(guard.bl.ScanError, match="found nothing to read"):
+            guard._targets(tmp_path, scan)
+
+
+def test_docker_scan_reads_dockerfile_variants_but_not_dockerignore(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    for name in ("Dockerfile", "Dockerfile.prod", "Dockerfile.dockerignore", "x/Dockerfile.lite"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("FROM scratch\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    scan = next(s for s in guard.SCANS if s.name == "docker")
+    assert sorted(guard._targets(tmp_path, scan)) == [
+        "Dockerfile",
+        "Dockerfile.prod",
+        "x/Dockerfile.lite",
+    ]

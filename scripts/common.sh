@@ -117,8 +117,9 @@ check_docker() {
 #     - `"double quoted"` has its quotes removed and processes \n \r \t \\ \"; any other
 #       backslash stays;
 #     - an unquoted value keeps backslashes, keeps inner spaces, loses surrounding whitespace;
-#     - an inline comment on an unquoted value starts at a `#` preceded by whitespace (a bare `#`
-#       inside a value is data); on a quoted value it follows the closing quote;
+#     - an inline comment on an unquoted value starts at a `#` preceded by a SPACE (compose-go: a
+#       tab does not count, and a `#` at the start of the value is data, so `KEY=#abc` reads
+#       `#abc`); on a quoted value it follows the closing quote;
 #     - leading whitespace before the key and an `export ` prefix are accepted.
 #   Not done: `$VAR` / `${VAR}` interpolation (a plain-config read; none of our keys use it) and
 #   multi-line quoted values.
@@ -164,8 +165,7 @@ read_env_value() {
         }
         return out
       }
-      if (v ~ /^#/) return ""
-      if (match(v, /[ \t]#/)) v = substr(v, 1, RSTART - 1)
+      if (match(v, / #/)) v = substr(v, 1, RSTART - 1)
       sub(/[ \t]+$/, "", v)
       return v
     }

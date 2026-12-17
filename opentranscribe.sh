@@ -113,8 +113,7 @@ if ! declare -F read_env_value >/dev/null 2>&1; then
             }
             return out
           }
-          if (v ~ /^#/) return ""
-          if (match(v, /[ \t]#/)) v = substr(v, 1, RSTART - 1)
+          if (match(v, / #/)) v = substr(v, 1, RSTART - 1)
           sub(/[ \t]+$/, "", v)
           return v
         }

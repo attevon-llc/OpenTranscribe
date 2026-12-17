@@ -169,6 +169,15 @@ COMPOSE_CASES = [
     ("export SP=exported\n", "exported"),
     ("  SP=indented\n", "indented"),
     ("SP=v\r\n", "v"),
+    # `#` is a comment only after a SPACE (compose-go), never after a tab, and never at the start
+    # of the value: all read from `docker compose config` on v5.8.1.
+    ("SP=#abc\n", "#abc"),
+    ("SP= #abc\n", "#abc"),
+    ("SP=\t#abc\n", "#abc"),
+    ("SP=ab\t#c\n", "ab\t#c"),
+    ("SP=ab \t#c\n", "ab \t#c"),
+    ("SP=ab\t #c\n", "ab"),
+    ("SP=ab\t\t\n", "ab"),
 ]
 
 

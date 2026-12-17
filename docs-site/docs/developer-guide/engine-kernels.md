@@ -3,8 +3,6 @@ title: Engine kernels
 description: How the v0.7.0 engine's own CUDA kernels are written, built into committed PTX and cubins, checked in CI, and rebuilt byte for byte.
 ---
 
-# Engine kernels
-
 The v0.7.0 engine (`engine/`) writes its own CUDA kernels only where no library does the job.
 They are Rust, written with NVIDIA's [cuda-oxide](https://github.com/NVIDIA/cuda-rust/tree/32b93c104dc6e6445a9884f8e16f4862f2da951f/cuda-oxide) (v0.5.0, in the `cuda-rust` repository), and
 built **offline** by [cudakit-build](https://docs.rs/cudakit-build/0.3.0) into PTX plus

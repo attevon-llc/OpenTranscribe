@@ -4,8 +4,6 @@ sidebar_label: Release Themes
 description: What each OpenTranscribe release is for, and how we know when it is done.
 ---
 
-# Release themes
-
 **For what is in each release right now, see the [Roadmap](/roadmap).** That page is generated
 from the issue tracker, so its issue lists and progress counts are always current.
 

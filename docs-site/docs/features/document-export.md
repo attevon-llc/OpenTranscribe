@@ -3,8 +3,6 @@ title: Document export (Word and PDF)
 description: What Word and PDF transcript export gives you, its page layout and limits, and how to troubleshoot it
 ---
 
-# Document export (Word and PDF)
-
 **Word Document (.docx)** and **PDF Document (.pdf)** turn a transcript into a printable document
 with numbered lines, so a place in a recording can be cited as "page 3, line 12". Markdown
 (.md) is the sibling format for note-taking tools. The user-facing options are in

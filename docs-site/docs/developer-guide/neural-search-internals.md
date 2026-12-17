@@ -3,8 +3,6 @@ title: Neural search internals
 description: HNSW index parameters, server-side embeddings and the search administration endpoints
 ---
 
-# Neural search internals
-
 The operator procedure is in [Neural search setup](../configuration/neural-search-setup.md).
 
 ## HNSW Vector Indexing

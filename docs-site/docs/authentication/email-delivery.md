@@ -3,8 +3,6 @@ sidebar_label: Email delivery
 title: Authentication email delivery
 ---
 
-# Authentication email delivery
-
 Password reset links, invitations and email-verification links are sent by email. If
 OpenTranscribe has no way to send mail, none of them arrive, and nothing else in the product can
 stand in for them. This page explains what stops working, why a plain "just send it" setup is

@@ -38,7 +38,7 @@ Chunking used to be listed here as "the exception — chunk boundaries are fine.
 the ENGLISH punkt model, which returned a whole Chinese transcript as one
 sentence — while `str.split()` reported it as one *word*, so no size check fired
 either. A 10,500-character Chinese recording became **one chunk**. Fixed in issue
-#448; `tests/unit/test_chunking_scripts.py` covers zh/ja/ko/ar/hi/th with Latin
+issue #448; `tests/unit/test_chunking_scripts.py` covers zh/ja/ko/ar/hi/th with Latin
 controls. Chunk boundaries are now correct for every script; what remains
 English-only is everything that RANKS or READS them.
 
@@ -80,7 +80,7 @@ model, but that repairs one of the three remaining stages; a `SystemSettings` ro
 letting them declare "Spanish is supported" would be dishonest about the other two.
 `SUPPORTED_RAG_LANGUAGES` widens in code, alongside the pipeline that earns it —
 and per language, only as each clears the MIRACL benchmark (#453 step 9). Since
-#453 the settings UI badges each model `Multilingual` / `English only` and says the
+issue #453 the settings UI badges each model `Multilingual` / `English only` and says the
 switch changes the semantic embeddings **only**, so choosing one is at least no
 longer a blind decision.
 

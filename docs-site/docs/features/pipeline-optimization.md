@@ -3,8 +3,6 @@ title: Pipeline Optimization
 description: Deep technical details on transcription and diarization performance engineering
 ---
 
-# Pipeline Optimization
-
 OpenTranscribe invests heavily in pipeline performance engineering. This page documents the optimizations that make the transcription pipeline fast and memory-efficient, including upstream contributions to WhisperX and ongoing work on PyAnnote diarization speed.
 
 :::warning Historical page: the v0.4 to v0.7 Python pipeline

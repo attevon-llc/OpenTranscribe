@@ -119,7 +119,7 @@ issue is refused before anything is published: the file goes to ERROR with the i
 sentence. Otherwise the plan travels in the chain context (`plan.to_context()`) and every
 stage reads it from there:
 
-```
+```text
 preprocess (cpu)
   → transcribe (engine | cloud-asr)
   → postprocess (cpu)

@@ -7,7 +7,7 @@ Moved intact from `backend/app/services/search/CLAUDE.md`. Read before touching 
 A search pipeline is **query-time** metadata: it is attached per request via the
 `search_pipeline` parameter and it touches no document. That is why two fusion strategies can
 be A/B'd against one live index with **no reindex and no global state swap** — the property
-#363's A/B is built on. Adding a pipeline is safe; changing a *mapping* is not.
+Issue #363's A/B is built on. Adding a pipeline is safe; changing a *mapping* is not.
 
 `fusion.py` owns what a strategy is; `pipelines.ensure_search_pipeline_exists(cfg)` owns
 its lifecycle in the cluster; `search_infra.ensure_fusion_pipeline(cfg)` owns the

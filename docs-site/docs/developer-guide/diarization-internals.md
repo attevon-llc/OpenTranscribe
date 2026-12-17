@@ -3,8 +3,6 @@ title: Diarization internals
 description: Why the diarization pipeline clusters speakers the way it does, the cosine thresholds it uses, and how the embedding and gender models were chosen
 ---
 
-# Diarization internals
-
 Background for contributors. For what speaker detection does and how to configure it, see
 [Speaker diarization](../features/speaker-diarization.md).
 

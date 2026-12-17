@@ -3,8 +3,6 @@ title: Notifications and the About Dialog
 description: Follow a file through processing in the notifications panel, and check which version you are running
 ---
 
-# Notifications and the About Dialog
-
 Two small pieces of the top navigation bar answer "what is happening to my file?" and "which
 version is this?".
 

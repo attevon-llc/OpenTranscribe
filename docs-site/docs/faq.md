@@ -2,8 +2,6 @@
 title: Frequently Asked Questions
 ---
 
-# Frequently Asked Questions
-
 Common questions and answers about OpenTranscribe.
 
 ## General

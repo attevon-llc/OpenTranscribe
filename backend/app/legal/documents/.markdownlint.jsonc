@@ -1,0 +1,20 @@
+// The root .markdownlint-cli2.jsonc rule set, minus MD025 (one H1 per file). A config file in a
+// folder replaces the root one for that folder, so the rules are repeated here; keep them in sync.
+// MD025 is off because the app identifies a legal text by the hash of its bytes (MANIFEST.json,
+// app/legal/registry.py): editing a heading to satisfy the linter would make every user accept the
+// document again. https://github.com/DavidAnson/markdownlint-cli2#configuration
+{
+  "default": false,
+  "MD011": true,
+  "MD018": true,
+  "MD025": false,
+  "MD037": true,
+  "MD038": true,
+  "MD040": true,
+  "MD042": true,
+  "MD051": true,
+  "MD052": true,
+  "MD053": true,
+  "MD055": true,
+  "MD056": true
+}

@@ -3,8 +3,6 @@ title: RAG — Design Decisions and How We Validated Them
 description: Why corpus-scale retrieval is built the way it is, what we rejected, and the measurement traps that nearly produced fake wins
 ---
 
-# RAG — Design Decisions and How We Validated Them
-
 Three pages cover retrieval, and they answer different questions:
 
 | Page | Question |
@@ -211,7 +209,7 @@ Transcript chunks are identified `{file_uuid}_{chunk_index}`; digests are
 
 Measured, at *identical* relevance scores:
 
-```
+```text
 gold = '3f2a9c10_digest'  →  rank  1 of 13
 gold = '3f2a9c10_11'      →  rank 10 of 13
 gold = '3f2a9c10_0'       →  rank 13 of 13
@@ -310,7 +308,7 @@ internally coherent on every run. The chunking genuinely differed.
 **3,072 tie groups covering 6,152 segments** in this corpus. Postgres returns tied rows in
 physical storage order, which a delete-then-bulk-insert reshuffles:
 
-```
+```text
 471.983  471.993  "Uh - huh ."
 471.983  473.233  "I mean , if you did it at th..."
 ```

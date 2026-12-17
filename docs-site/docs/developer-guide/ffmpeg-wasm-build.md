@@ -52,7 +52,7 @@ real browser, `backend/tests/e2e/test_audio_extraction.py`) rather than vendor d
 Confirmed by FFmpeg's own `./configure`, captured at build time into
 `frontend/ffmpeg-wasm-build/configure-summary.txt`:
 
-```
+```text
 License: LGPL version 2.1 or later
 
 config.h license macros:

@@ -3,8 +3,6 @@ title: Authentication, audit and quarantine settings
 description: Super admin settings for sign-in sources, SCIM, MFA, the audit log and quarantine
 ---
 
-# Authentication, audit and quarantine settings
-
 These sections of the [Admin Panel](./admin-panel.md) configure how people sign in and record what happens. Most are **super admin** only.
 
 ## Authentication Configuration

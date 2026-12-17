@@ -2,8 +2,6 @@
 title: LLM Integration
 ---
 
-# LLM Integration
-
 OpenTranscribe uses a Large Language Model (LLM) provider for AI features: summaries, topic and tag
 suggestions, speaker name suggestions and chat. Transcription, speaker detection and search work
 without one (see [No LLM mode](#no-llm-mode)).

@@ -3,8 +3,6 @@ title: Search, data and retention settings
 description: Admin settings for the search index, data integrity, speaker embeddings, file retention and task recovery
 ---
 
-# Search, data and retention settings
-
 These sections of the [Admin Panel](./admin-panel.md) live under **Settings > Data & Storage** and **File status**.
 
 ## Search Settings

@@ -3,8 +3,6 @@ title: Trash
 description: Deleted files go to the trash, where they can be restored until their time ends and they are deleted forever.
 ---
 
-# Trash
-
 Deleting a file does not destroy it straight away. It moves to the **Trash**, where you can
 bring it back until its time there ends. Only then is it deleted forever: the media, its
 transcript, summaries, speaker data and its search and chat entries.

@@ -274,7 +274,7 @@ A configurable plain-text export. When you choose TXT, a dialog lets you toggle 
 
 Your preferences are remembered for future exports. Consecutive segments from the same speaker are automatically merged for readability. Overlapping speech is formatted as a special block:
 
-```
+```text
 [02:15 - 02:20] OVERLAPPING SPEECH:
   Alice (02:15 - 02:18): That's a great idea but--
   Bob (02:16 - 02:20): I completely disagree!

@@ -3,8 +3,6 @@ title: "Decision: the bundled object store"
 description: Architecture decision record for replacing MinIO with Silo as OpenTranscribe's bundled S3 store in 0.6.0.
 ---
 
-# Decision record: the bundled object store
-
 Status: accepted, 2026-10-31. Revisit: 2027-04-30 (six months).
 
 Evidence lives in two research reports in the repository:

@@ -3,8 +3,6 @@ title: Releasing
 description: How an OpenTranscribe release is cut, gated, and published — the staged orchestrator, the criteria file, and the four rehearsal scenarios.
 ---
 
-# Releasing
-
 A release is a set of **independently runnable, skippable, resumable stages**
 driven by `scripts/release.sh`. Nothing here is a checklist you follow by hand;
 the mechanics are code, and the gates fail loudly.

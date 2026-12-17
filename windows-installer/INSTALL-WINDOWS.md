@@ -135,7 +135,7 @@ The build process takes 1-2 hours and includes:
 
 After successful build:
 
-```
+```text
 offline-package-build/
 ├── linux/                              # Linux offline packages (if built)
 │   └── opentranscribe-offline-v[VERSION]/
@@ -505,7 +505,7 @@ docker compose -f config\docker-compose.offline.yml ps
 ```
 
 Expected output:
-```
+```text
 NAME                    STATUS              PORTS
 opentranscribe-backend  running (healthy)   0.0.0.0:5174->8080/tcp
 opentranscribe-frontend running             0.0.0.0:5173->8080/tcp
@@ -562,7 +562,7 @@ flower                  running             0.0.0.0:5175->5555/tcp
 
 **Solution:**
 Edit `.env` file and change conflicting ports:
-```
+```text
 FRONTEND_PORT=5173  → Change to 5183
 BACKEND_PORT=5174   → Change to 5184
 ```

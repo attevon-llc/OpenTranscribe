@@ -3,8 +3,6 @@ title: Legal documents and operator responsibilities
 description: The legal documents OpenTranscribe serves, what an administrator acknowledges, and how the hosted edition differs
 ---
 
-# Legal documents and operator responsibilities
-
 :::caution Drafts pending counsel review
 Every document described here is a **draft**. None has been reviewed or approved by counsel yet.
 The app shows the draft status next to each document and will keep doing so until a reviewed

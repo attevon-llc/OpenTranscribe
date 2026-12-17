@@ -12,7 +12,7 @@ The diarizer decides "who spoke when" on a coarse time grid (roughly 200–250 m
 
 **Before** (raw diarization):
 
-```
+```text
 SPEAKER_00: So I started reading about transformers and
 SPEAKER_01: I thought                            ← wrong: a 2-word island
 SPEAKER_00: that was the most interesting part.
@@ -20,7 +20,7 @@ SPEAKER_00: that was the most interesting part.
 
 **After** (boundary smoothing):
 
-```
+```text
 SPEAKER_00: So I started reading about transformers and I thought that was the most interesting part.
 ```
 
@@ -32,14 +32,14 @@ When one person says a brief "yeah", "right", or "mm-hmm" while the other is mid
 
 **Before:**
 
-```
+```text
 SPEAKER_00: ...and that's when the loss finally started going down, yeah, which surprised me.
                                                               ↑ "yeah" was actually SPEAKER_01
 ```
 
 **After** (acoustic re-check):
 
-```
+```text
 SPEAKER_00: ...and that's when the loss finally started going down,
 SPEAKER_01: yeah,
 SPEAKER_00: which surprised me.

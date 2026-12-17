@@ -2,8 +2,6 @@
 title: Authentication Overview
 ---
 
-# Authentication Overview
-
 OpenTranscribe has six identity sources — **local passwords**, **LDAP/Active Directory**,
 **OpenID Connect**, **SAML 2.0**, **PKI/X.509 certificates**, and **trusted-header (reverse
 proxy)** authentication. They run *simultaneously*; each account records which one owns it in

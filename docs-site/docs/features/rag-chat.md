@@ -2,8 +2,6 @@
 title: AI Chat (RAG)
 ---
 
-# AI Chat
-
 Ask questions across your recordings and get answers grounded in what was actually said, with
 citations that link straight to the moment in the transcript.
 

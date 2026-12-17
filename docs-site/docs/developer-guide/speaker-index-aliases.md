@@ -3,8 +3,6 @@ title: Speaker index aliases and consistency repair
 description: How the speakers alias points at one versioned OpenSearch index, how the v3 to v4 switch works, and how embedding consistency is repaired
 ---
 
-# Speaker index aliases and consistency repair
-
 The operator procedure is in [Speaker voiceprint upgrade](../configuration/embedding-migration.md).
 
 ## Alias-based indices

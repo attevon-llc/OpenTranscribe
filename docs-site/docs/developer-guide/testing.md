@@ -34,7 +34,7 @@ ambiguous which mode a change is in, ask — do not guess in either direction.
 
 ## Test Structure
 
-```
+```text
 backend/tests/
 ├── conftest.py              # Shared fixtures for unit/integration tests
 ├── api/                     # API tests (api/endpoints/ for per-router tests)

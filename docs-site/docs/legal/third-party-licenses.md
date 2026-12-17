@@ -3,8 +3,6 @@ title: Third-party licenses
 description: Every runtime dependency whose license is not permissive, what it is for, where it is used, and why it is compatible with OpenTranscribe's AGPL-3.0
 ---
 
-# Third-party licenses
-
 OpenTranscribe's own code is licensed under the **GNU Affero General Public License v3.0**
 (AGPL-3.0; see `LICENSE`). Almost every dependency is permissive (MIT, BSD, Apache-2.0, ISC).
 This page covers the ones that are not: copyleft, vendor, or otherwise unusual terms. The

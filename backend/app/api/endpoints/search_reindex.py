@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_admin_user
+from app.core.db_overload import reraise_db_overload
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.db.session_utils import end_read_transaction
@@ -347,7 +348,8 @@ def _chunking_report(db: Session) -> dict[str, Any]:
     """The chunking in force and what the live index was built with (#1384).
 
     A run history that cannot be read is "not recorded", never "unchanged": the report then
-    claims no difference.
+    claims no difference. A database overload is not "cannot be read": it propagates, so the
+    request answers 503 with ``Retry-After`` instead of a report built on a guess.
     """
     from sqlalchemy.exc import SQLAlchemyError
 
@@ -357,8 +359,12 @@ def _chunking_report(db: Session) -> dict[str, Any]:
 
     try:
         recent = runs.recent_runs(10, db)
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
+        reraise_db_overload(exc)
         logger.warning("Could not read the search index run history", exc_info=True)
+        # The failed statement aborted the request transaction; the settings read below
+        # needs a fresh one.
+        db.rollback()
         recent = []
     return chunking_report(current_chunking(db=db), recent)
 

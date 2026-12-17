@@ -520,6 +520,9 @@ def test_every_statement_of_a_file_permission_check_stays_off_big_tables(seed_se
 
     assert PermissionService.get_file_permission(db, file_id, member) == "viewer"
     plans = plans_of(db, lambda: PermissionService.get_file_permission(db, file_id, member))
+    assert plans
+    # Beyond the small share tables, as for each point read on its own: that the share lookup
+    # is keyed is proven with sequential scans priced out by _a_point_read_of_the_shares.
     for plan in plans:
-        assert scanned(plan) < POINT, render(plan)
+        assert scanned_beyond(plan) < POINT, render(plan)
     assert_index_used(plans[0])

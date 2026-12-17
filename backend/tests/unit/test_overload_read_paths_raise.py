@@ -23,6 +23,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.api.endpoints import embedding_migration
+from app.api.endpoints import search_reindex
 from app.api.endpoints.files import detail_response
 from app.api.endpoints.files import redaction_gate
 from app.db.request_deadline import RequestDeadlineExceededError
@@ -113,3 +114,32 @@ def test_the_redaction_claim_still_reports_not_queued_on_an_ordinary_failure():
 
     assert outcome.queued is False
     assert outcome.task_id is None
+
+
+def _run_history_raises(monkeypatch, error: BaseException) -> None:
+    import app.services.search.chunk_rebuild_run as runs
+    import app.services.search.chunking_provenance as provenance
+
+    def _raises(*_args: Any, **_kwargs: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(runs, "recent_runs", _raises)
+    monkeypatch.setattr(provenance, "current_chunking", lambda *_a, **_k: {"splitter": "words"})
+
+
+@pytest.mark.parametrize("error", OVERLOADS, ids=OVERLOAD_IDS)
+def test_the_chunking_report_raises_an_overload(monkeypatch, error):
+    _run_history_raises(monkeypatch, error)
+
+    with pytest.raises(type(error)):
+        search_reindex._chunking_report(cast(Any, _Session(error)))
+
+
+def test_the_chunking_report_says_not_recorded_on_an_ordinary_failure(monkeypatch):
+    _run_history_raises(monkeypatch, ORDINARY)
+    db = _Session(ORDINARY)
+
+    report = search_reindex._chunking_report(cast(Any, db))
+
+    assert report["built_with"] is None
+    assert db.rollbacks == 1, "the aborted transaction is rolled back before the settings read"

@@ -80,6 +80,12 @@ _ALLOWED: dict[str, str] = {
         "un-stamp the restored and released ones. Their digests and summary leaves are stamped "
         "too, so a chunk-only listing would leave a restored file's digests hidden."
     ),
+    "services/search/collection_file_index.py::indexed_file_ids_page": (
+        "G5: the walk for a DELETED collection (update_collection_access_index). It lists every "
+        "file whose documents still carry the collection id so _rewrite_file_documents can "
+        "drop the ACL; a chunk-only walk would miss a file that holds only digests or summary "
+        "leaves, and those would stay readable through a collection that no longer exists."
+    ),
     "tasks/opensearch_integrity_task.py::_cleanup_index_by_field": (
         "A whole-file orphan sweep across several indices. Its unit of work is the "
         "file, not the plane — a chunk-only delete would strand the digests."

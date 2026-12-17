@@ -86,7 +86,13 @@ def _index(media_file, text: str, *, collection_ids: list[int]) -> None:
     assert result.get("chunk_count", 0) >= 1, f"setup did not index a chunk: {result!r}"
 
 
-def _visible_file_uuids(client, index: str, user_id: int, org_id: int | None) -> set[str]:
+def _visible_file_uuids(db, client, index: str, user_id: int, org_id: int | None) -> set[str]:
+    """The files ``user_id`` reads through the real filter clause.
+
+    ``db`` is passed as a request passes its session: the readable organization collections are
+    read on it (``access_filter``). Without it the clause opens its own session, which cannot see
+    the rows this test seeded inside ``db_session``'s uncommitted transaction.
+    """
     from app.services.search.hybrid_search_service import HybridSearchService
 
     filters = HybridSearchService()._build_filters(
@@ -96,6 +102,7 @@ def _visible_file_uuids(client, index: str, user_id: int, org_id: int | None) ->
         date_from=None,
         date_to=None,
         organization_id=org_id,
+        db=db,
     )
     client.indices.refresh(index=index)
     response = client.search(index=index, body={"size": 50, "query": {"bool": {"filter": filters}}})
@@ -113,17 +120,17 @@ def test_a_member_retrieves_a_colleagues_chunks_through_the_org_collection(chunk
     )
     _index(loose, "the budget review for the southern region", collection_ids=[])
 
-    seen = _visible_file_uuids(client, index, gov.bob.id, gov.org.id)
+    seen = _visible_file_uuids(gov.db, client, index, gov.bob.id, gov.org.id)
 
     assert seen == {str(in_collection.uuid)}, "bob reads exactly the file in the collection"
     # Controls: the owner still reads both, and a person outside the org reads neither.
-    assert _visible_file_uuids(client, index, gov.alice.id, gov.org.id) == {
+    assert _visible_file_uuids(gov.db, client, index, gov.alice.id, gov.org.id) == {
         str(in_collection.uuid),
         str(loose.uuid),
     }
-    assert _visible_file_uuids(client, index, gov.outsider.id, gov.org.id) == set()
+    assert _visible_file_uuids(gov.db, client, index, gov.outsider.id, gov.org.id) == set()
     # Personal scope never sees organization chunks, collection route or not.
-    assert _visible_file_uuids(client, index, gov.bob.id, None) == set()
+    assert _visible_file_uuids(gov.db, client, index, gov.bob.id, None) == set()
 
 
 def test_search_does_not_return_files_reachable_only_via_restricted_collection(chunk_index, gov):
@@ -134,13 +141,19 @@ def test_search_does_not_return_files_reachable_only_via_restricted_collection(c
     gov.put(collection, media_file)
     _index(media_file, "the layoff plan for the northern region", collection_ids=[collection.id])
 
-    assert _visible_file_uuids(client, index, gov.bob.id, gov.org.id) == {str(media_file.uuid)}
+    assert _visible_file_uuids(gov.db, client, index, gov.bob.id, gov.org.id) == {
+        str(media_file.uuid)
+    }
 
     collection.visibility = "restricted"
     gov.db.commit()
 
-    assert _visible_file_uuids(client, index, gov.bob.id, gov.org.id) == set()
+    assert _visible_file_uuids(gov.db, client, index, gov.bob.id, gov.org.id) == set()
     # Controls: an organization admin reads it through the collection, the file's owner by
     # the per-file term, and nobody lost anything but the unnamed member.
-    assert _visible_file_uuids(client, index, gov.admin.id, gov.org.id) == {str(media_file.uuid)}
-    assert _visible_file_uuids(client, index, gov.alice.id, gov.org.id) == {str(media_file.uuid)}
+    assert _visible_file_uuids(gov.db, client, index, gov.admin.id, gov.org.id) == {
+        str(media_file.uuid)
+    }
+    assert _visible_file_uuids(gov.db, client, index, gov.alice.id, gov.org.id) == {
+        str(media_file.uuid)
+    }

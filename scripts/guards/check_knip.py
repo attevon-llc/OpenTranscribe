@@ -9,6 +9,13 @@ two baselines that can only shrink:
 * ``scripts/guards/baselines/madge_cycles.txt`` keyed ``cycle::a > b > ...``, value 1. The chain
   is rotated to start at its smallest module so the same cycle always has the same key.
 
+``--production`` is the second run: knip in production mode (knip docs, "Production Mode") with
+``frontend/knip.production.json``, reporting files, exports and types that only tests use. Production
+mode reads only the ``entry`` and ``project`` patterns that end in ``!``, which ``frontend/knip.json``
+has none of, so it needs its own config. Its findings ratchet against
+``baselines/knip_production.txt`` (same key format), madge is not run, and the ``@internal`` tag,
+which hides an export from production mode, fails the run instead of being an escape.
+
 Both tools exit non-zero when they find something, so the exit code cannot tell findings from a
 crash. The guard fails closed (exit 2) instead on: output that is not the expected shape, a
 knip ``ERROR:`` line on stderr (knip then reports unrelated files as unused), or a madge run
@@ -18,6 +25,7 @@ Usage::
 
     check_knip.py [--root DIR] [--baseline FILE] [--madge-baseline FILE]
     check_knip.py --knip-json PATH --madge-output PATH     # offline, for tests
+    check_knip.py --production [--root DIR] [--baseline FILE] [--knip-json PATH]
     check_knip.py --tighten
     check_knip.py --write-baseline --reason TEXT [--cycle-reason TEXT] [--force]
 """
@@ -37,6 +45,10 @@ import _baseline as bl
 _HERE = Path(__file__).resolve().parent
 _DEFAULT_BASELINE = _HERE / 'baselines' / 'knip.txt'
 _DEFAULT_MADGE_BASELINE = _HERE / 'baselines' / 'madge_cycles.txt'
+_DEFAULT_PRODUCTION_BASELINE = _HERE / 'baselines' / 'knip_production.txt'
+_PRODUCTION_CONFIG = 'knip.production.json'
+_INTERNAL_TAG = re.compile(r'@internal\b')
+_SOURCE_SUFFIXES = ('.ts', '.js', '.svelte')
 _TOOL_TIMEOUT_SECONDS = 600
 _CYCLE_LINE = re.compile(r'^\s*\d+\)\s+(?P<chain>.+?)\s*$')
 _ALL_CLEAR = 'No circular dependency found'
@@ -116,23 +128,32 @@ def _run(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         raise bl.ScanError(msg) from None
 
 
-def run_knip(frontend: Path) -> str:
+def run_knip(frontend: Path, *, production: bool = False, sync: bool = True) -> str:
+    # ``production`` runs knip with the test-exclusion config; the default is the full-tree run.
     # Generates .svelte-kit/tsconfig.json, which the vite/vitest configs extend; without it knip
     # cannot load them and reports every test file as unused.
-    sync = _run(['npx', '--no-install', 'svelte-kit', 'sync'], frontend)
-    if sync.returncode != 0:
-        msg = f'svelte-kit sync failed ({sync.returncode}): {sync.stderr.strip()[:300]}'
-        raise bl.ScanError(msg)
+    if sync:
+        result = _run(['npx', '--no-install', 'svelte-kit', 'sync'], frontend)
+        if result.returncode != 0:
+            msg = f'svelte-kit sync failed ({result.returncode}): {result.stderr.strip()[:300]}'
+            raise bl.ScanError(msg)
+    mode = (
+        ['--production', '--config', _PRODUCTION_CONFIG, '--include', 'files,exports,types']
+        if production
+        else []
+    )
+    cache = '../.cache/knip-production' if production else '../.cache/knip'
     proc = _run(
         [
             'npx',
             '--no-install',
             'knip',
+            *mode,
             '--reporter',
             'json',
             '--cache',
             '--cache-location',
-            '../.cache/knip',
+            cache,
         ],
         frontend,
     )
@@ -156,23 +177,76 @@ def _read(path: Path) -> str:
         raise bl.ScanError(msg) from None
 
 
+def internal_tags(frontend: Path) -> dict[str, int]:
+    """Files under ``src`` that carry ``@internal``: that tag hides an export from production mode."""
+    src = frontend / 'src'
+    if not src.is_dir():
+        msg = f'{src} is missing; wrong --root?'
+        raise bl.ScanError(msg)
+    found: dict[str, int] = {}
+    for path in sorted(src.rglob('*')):
+        if path.suffix in _SOURCE_SUFFIXES and path.is_file():
+            hits = len(_INTERNAL_TAG.findall(_read(path)))
+            if hits:
+                found[path.relative_to(frontend).as_posix()] = hits
+    return found
+
+
+def _run_production(args: argparse.Namespace, frontend: Path) -> int:
+    """The ``--production`` flow: test-only exports and files against their own baseline."""
+    tags = internal_tags(frontend)
+    if tags:
+        for file, hits in tags.items():
+            print(f'{file}: {hits} @internal tag(s) hide an export from production mode')
+        print('remove the tag; delete the export or use it from production code', file=sys.stderr)
+        return 1
+    text = _read(args.knip_json) if args.knip_json else run_knip(frontend, production=True)
+    current = parse_knip(text)
+    if args.write_baseline:
+        written: int = bl.run_write_baseline(args, args.baseline, current)
+        return written
+    baseline = bl.load_baseline(args, args.baseline)
+    if args.tighten:
+        print(
+            f'{args.baseline.name}: tightened {bl.tighten(args.baseline, current, baseline)} line(s)'
+        )
+        baseline = bl.load_baseline(args, args.baseline)
+    errors = bl.compare(current, baseline, unit='finding(s)')
+    for line in errors:
+        print(line)
+    if errors:
+        print(f'{len(errors)} knip production ratchet violation(s)', file=sys.stderr)
+        return 1
+    print(f'ok: {len(current)} test-only finding(s), all baselined')
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repo root (default: auto)')
-    parser.add_argument('--baseline', type=Path, default=_DEFAULT_BASELINE, help='knip baseline')
+    parser.add_argument('--baseline', type=Path, default=None, help='knip baseline')
     parser.add_argument('--madge-baseline', type=Path, default=_DEFAULT_MADGE_BASELINE)
     parser.add_argument('--knip-json', type=Path, default=None, help='use this knip output')
     parser.add_argument('--madge-output', type=Path, default=None, help='use this madge output')
     parser.add_argument('--tighten', action='store_true', help='lower or drop baseline entries')
+    parser.add_argument(
+        '--production',
+        action='store_true',
+        help='run knip in production mode (test-only exports and files); own baseline',
+    )
     parser.add_argument('--cycle-reason', default='', help='reason for cycles (default: --reason)')
     bl.add_baseline_args(parser)
     args = bl.parse_guard_args(parser, argv)
+    if args.baseline is None:
+        args.baseline = _DEFAULT_PRODUCTION_BASELINE if args.production else _DEFAULT_BASELINE
     try:
 
         def frontend_dir() -> Path:
             root: Path = args.root or bl.find_root(_HERE, ('frontend/package.json',))
             return root / 'frontend'
 
+        if args.production:
+            return _run_production(args, frontend_dir())
         knip_text = _read(args.knip_json) if args.knip_json else run_knip(frontend_dir())
         madge_text = _read(args.madge_output) if args.madge_output else run_madge(frontend_dir())
         knip = parse_knip(knip_text)

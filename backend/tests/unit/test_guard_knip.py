@@ -267,3 +267,102 @@ def test_empty_reports_both_baselined_findings_and_writes_nothing(env, capsys):
     assert "exports::src/a.ts::used: 1 finding(s) (new violation" in out
     assert f"cycle::{CYCLE}" in out
     assert (knip_base.read_text(), madge_base.read_text()) == before
+
+
+# --- production mode (exports and files that only tests use) ------------------------------------
+
+_PROD_BASELINE = _REPO / "scripts" / "guards" / "baselines" / "knip_production.txt"
+_KNIP_BIN = _REPO / "frontend" / "node_modules" / ".bin" / "knip"
+TEST_ONLY = "exports::src/lib/x.ts::onlyTested"
+
+
+@pytest.fixture
+def prod(tmp_path):
+    """A frontend tree, a production baseline with one finding, and a runner for the guard."""
+    (tmp_path / "frontend" / "src").mkdir(parents=True)
+    base = tmp_path / "knip_production.txt"
+    base.write_text(f"{TEST_ONLY}\t1\t{REASON}\n")
+
+    def run(knip: str, *extra: str) -> int:
+        (tmp_path / "knip.json").write_text(knip)
+        code: int = guard.main(
+            [
+                "--production", "--root", str(tmp_path),
+                "--knip-json", str(tmp_path / "knip.json"),
+                "--baseline", str(base),
+                *extra,
+            ]
+        )  # fmt: skip
+        return code
+
+    return run, base, tmp_path / "frontend" / "src"
+
+
+PROD_KNIP = knip_json({"file": "src/lib/x.ts", "exports": [{"name": "onlyTested"}]})
+
+
+def test_production_baselined_finding_passes_and_new_one_fails(prod, capsys):
+    run, *_ = prod
+    assert run(PROD_KNIP) == 0
+    knip = knip_json(
+        {"file": "src/lib/x.ts", "exports": [{"name": "onlyTested"}, {"name": "another"}]},
+        {"file": "src/lib/y.ts", "files": [{"name": "src/lib/y.ts"}]},
+    )
+    assert run(knip) == 1
+    out = capsys.readouterr().out
+    assert "exports::src/lib/x.ts::another" in out
+    assert "files::src/lib/y.ts::src/lib/y.ts" in out
+
+
+def test_production_tighten_and_empty(prod):
+    run, base, _ = prod
+    assert run(knip_json()) == 1
+    assert run(PROD_KNIP, "--empty") == 1
+    assert run(knip_json(), "--tighten") == 0
+    assert base.read_text() == ""
+
+
+def test_the_internal_tag_is_not_an_escape(prod, capsys):
+    run, _, src = prod
+    (src / "lib").mkdir()
+    (src / "lib" / "x.ts").write_text("/** @internal */\nexport const onlyTested = 1;\n")
+    assert run(PROD_KNIP) == 1
+    assert "@internal" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("knip", ["", "not json", '{"nope": 1}'])
+def test_production_malformed_output_fails_closed(prod, knip):
+    run, *_ = prod
+    assert run(knip) == 2
+
+
+def test_production_does_not_run_madge(prod):
+    run, *_ = prod
+    assert run(PROD_KNIP, "--madge-output", "/no/such/file") == 0
+
+
+def test_committed_production_baseline_is_well_formed_and_reasoned():
+    assert _PROD_BASELINE.is_file()
+    for key, entry in guard.bl.load(_PROD_BASELINE).items():
+        assert key.split("::")[0] in {"exports", "types", "files"}
+        assert len(entry.reason.split()) >= 3
+
+
+@pytest.mark.skipif(not _KNIP_BIN.exists(), reason="frontend dependencies are not installed")
+def test_real_knip_flags_an_export_that_only_a_test_imports(tmp_path):
+    """The shipped knip.production.json, run for real on a tiny tree with one planted export."""
+    frontend = tmp_path / "frontend"
+    for name in ("src/routes", "src/lib"):
+        (frontend / name).mkdir(parents=True)
+    (frontend / "node_modules").symlink_to(_REPO / "frontend" / "node_modules")
+    shutil.copy(_REPO / "frontend" / "knip.production.json", frontend)
+    (frontend / "package.json").write_text('{"name": "t", "type": "module", "version": "0.0.0"}')
+    (frontend / "src/lib/x.ts").write_text("export const used = 1;\nexport const onlyTested = 2;\n")
+    (frontend / "src/routes/+page.ts").write_text(
+        "import { used } from '../lib/x';\nexport const load = used;\n"
+    )
+    (frontend / "src/lib/x.test.ts").write_text(
+        "import { onlyTested } from './x';\nvoid onlyTested;\n"
+    )
+    found = guard.parse_knip(guard.run_knip(frontend, production=True, sync=False))
+    assert found == {TEST_ONLY: 1}

@@ -31,7 +31,7 @@ def _create_payload(name="Gap Cfg", **over):
         "name": name,
         "provider": "openai",
         "model_name": "gpt-4o-mini",
-        "api_key": "sk-fixture-key-123",  # gitleaks:allow - fake fixture key
+        "api_key": "sk-fixture-key-123",
         "base_url": "https://api.openai.com/v1",
         "max_tokens": 2000,
         "temperature": "0.3",

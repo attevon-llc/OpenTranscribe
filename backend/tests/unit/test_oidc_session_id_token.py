@@ -61,7 +61,7 @@ def test_a_stored_id_token_is_encrypted_and_recoverable(db_session, session_row)
     from app.auth.mfa import MFAService
 
     # Not a credential: three literal dot-separated words shaped like a JWT.
-    id_token = "header.eyJzdWIiOiJ1c2VyLTEifQ.signature"  # gitleaks:allow
+    id_token = "header.eyJzdWIiOiJ1c2VyLTEifQ.signature"  # gitleaks:allow - fake fixture
     _store_session_id_token(db_session, session_row, id_token)
 
     stored = session_row.oidc_id_token

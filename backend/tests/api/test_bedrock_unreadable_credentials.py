@@ -12,8 +12,8 @@ from fastapi import status
 from app.utils.encryption import STORED_VALUE_UNREADABLE_CODE
 
 _BASE = "/api/llm-settings"
-KEY_ID = "AKIAEXAMPLE0FAKE0KEY"  # gitleaks:allow - fabricated fixture
-SECRET = "fakeSecretAccessKey0123456789ABCDEFGHIJ"  # gitleaks:allow - fabricated fixture
+KEY_ID = "AKIAEXAMPLE0FAKE0KEY"
+SECRET = "fakeSecretAccessKey0123456789ABCDEFGHIJ"
 MODEL = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
 
 

@@ -71,7 +71,7 @@ class TestBuildSettings:
             want_messages_signed=False,
             sign_authn_requests=True,
             sp_x509_cert="MIIC...sp...cert",
-            sp_private_key="-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----",  # gitleaks:allow - fake fixture value, not a real key
+            sp_private_key="-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----",
         )
         settings = build_settings(cfg)
         assert settings["security"]["wantAssertionsSigned"] is False

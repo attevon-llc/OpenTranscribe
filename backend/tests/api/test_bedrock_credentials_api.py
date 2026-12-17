@@ -23,9 +23,9 @@ import pytest
 from fastapi import status
 
 _BASE = "/api/llm-settings"
-KEY_ID = "AKIAEXAMPLE0FAKE0KEY"  # gitleaks:allow - fabricated fixture
-SECRET = "fakeSecretAccessKey0123456789ABCDEFGHIJ"  # gitleaks:allow - fabricated fixture
-TOKEN = "fakeSessionTokenValue0123456789"  # gitleaks:allow - fabricated fixture
+KEY_ID = "AKIAEXAMPLE0FAKE0KEY"
+SECRET = "fakeSecretAccessKey0123456789ABCDEFGHIJ"
+TOKEN = "fakeSessionTokenValue0123456789"
 MODEL = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
 SECRETS = (KEY_ID, SECRET, TOKEN)
 
@@ -152,8 +152,8 @@ def test_new_key_pair_replaces_the_stored_one_and_drops_the_old_token(
     resp = client.put(
         f"{_BASE}/config/{created['uuid']}",
         json={
-            "aws_access_key_id": "AKIAEXAMPLE0NEW0KEYS",  # gitleaks:allow - fabricated fixture
-            "aws_secret_access_key": "newFakeSecretAccessKey0123456789ABCDEF",  # gitleaks:allow
+            "aws_access_key_id": "AKIAEXAMPLE0NEW0KEYS",
+            "aws_secret_access_key": "newFakeSecretAccessKey0123456789ABCDEF",
         },
         headers=user_token_headers,
     )
@@ -163,7 +163,7 @@ def test_new_key_pair_replaces_the_stored_one_and_drops_the_old_token(
 
     db_session.expire_all()
     connection = connection_from_encrypted(_stored_column(db_session, created["uuid"]))
-    assert connection.access_key_id == "AKIAEXAMPLE0NEW0KEYS"  # gitleaks:allow
+    assert connection.access_key_id == "AKIAEXAMPLE0NEW0KEYS"
     assert connection.session_token is None
     assert connection.region == "us-east-1"
 

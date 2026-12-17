@@ -297,6 +297,17 @@ repos:
       - id: gitleaks
         args: [--verbose, --no-banner]
         exclude: ^security-reports/
+      # The hook above scans the staged diff only, so a finding on a line nobody edits stays
+      # latent (24 did before .gitleaks.toml). This one runs the SAME pinned gitleaks (the hook
+      # environment puts it on PATH) over every tracked file, with the tracked .gitleaks.toml.
+      # Push stage: about 35 s on the whole tree, too slow for the edit loop; CI runs this stage.
+      - id: gitleaks
+        alias: gitleaks-tree
+        name: gitleaks (every tracked file)
+        entry: python3 scripts/guards/check_gitleaks_tree.py
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
   # Python security linting
   - repo: https://github.com/PyCQA/bandit

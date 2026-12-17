@@ -78,6 +78,32 @@ class TestResetPathCannotBypassThePasswordPolicy:
         assert ok is False
         assert errors == ["too short"]
 
+    def test_a_password_containing_the_users_name_is_rejected(self):
+        """The reset path checks the name like every other set-password path.
+
+        Runs the real policy: only the session, the audit sink and the store writes are
+        faked. ``validate_password`` used to be called without ``full_name`` here, so the
+        name check never ran on an emailed reset.
+        """
+        db = _ConfirmSession()
+        db.user.full_name = "Johnathan Quill"
+
+        with (
+            patch.object(pr_module, "user_is_mfa_protected", return_value=False),
+            patch.object(pr_module.audit_logger, "log"),
+            patch.object(pr_module, "check_password_against_history", return_value=True),
+            patch.object(pr_module, "add_password_to_history"),
+            patch.object(
+                pr_module.token_service, "revoke_all_user_tokens_in_transaction", return_value=0
+            ),
+        ):
+            ok, errors = pr_module.confirm_password_reset(
+                cast(Session, db), "raw-token", "Johnathan#Quantum42!"
+            )
+
+        assert ok is False
+        assert "Password cannot contain parts of your name" in errors
+
     def test_the_env_gate_is_gone(self):
         """Structural guard: reintroducing the guard reintroduces the bypass."""
         import ast
@@ -234,6 +260,7 @@ class _ConfirmSession:
         self.user = SimpleNamespace(
             id=1,
             email="user@example.com",
+            full_name=None,
             hashed_password="sentinel-not-a-credential",
             password_changed_at=None,
             must_change_password=True,

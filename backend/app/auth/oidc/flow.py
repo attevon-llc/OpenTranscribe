@@ -35,6 +35,7 @@ from app.auth.oidc.config import DEFAULT_OIDC_SCOPES
 from app.auth.oidc.config import REQUIRED_SCOPE
 from app.auth.oidc.config import OIDCConfig
 from app.auth.oidc.discovery import fetch_jwks
+from app.auth.oidc.discovery import send_pinned
 from app.auth.oidc.endpoints import resolve_endpoints
 
 logger = logging.getLogger(__name__)
@@ -206,22 +207,27 @@ async def exchange_code_for_tokens(
         token_data["code_verifier"] = code_verifier
         logger.debug("PKCE enabled: added code_verifier to token exchange request")
 
-    async with httpx.AsyncClient(timeout=cfg.timeout) as client:
-        try:
-            response = await client.post(urls["token"], data=token_data)
-            response.raise_for_status()
-            data = response.json()
+    try:
+        response = await send_pinned(
+            "POST",
+            urls["token"],
+            timeout=float(cfg.timeout),
+            purpose="OIDC token exchange",
+            data=token_data,
+        )
+        response.raise_for_status()
+        data = response.json()
 
-            return OIDCTokens(
-                access_token=data["access_token"],
-                refresh_token=data.get("refresh_token", ""),
-                id_token=data.get("id_token", ""),
-                expires_in=data.get("expires_in", 300),
-                token_type=data.get("token_type", "Bearer"),
-            )
-        except httpx.HTTPError as e:
-            logger.error(f"Failed to exchange code for tokens: {e}")
-            return None
+        return OIDCTokens(
+            access_token=data["access_token"],
+            refresh_token=data.get("refresh_token", ""),
+            id_token=data.get("id_token", ""),
+            expires_in=data.get("expires_in", 300),
+            token_type=data.get("token_type", "Bearer"),
+        )
+    except httpx.HTTPError as e:
+        logger.error(f"Failed to exchange code for tokens: {e}")
+        return None
 
 
 async def get_oidc_jwks(cfg: OIDCConfig | None = None) -> dict | None:
@@ -273,16 +279,16 @@ async def call_federated_logout(
     }
 
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.post(urls["logout"], data=logout_data)
-            if response.status_code in (200, 204):
-                logger.info("OIDC federated logout successful")
-                return True
-            logger.warning(
-                f"OIDC logout returned unexpected status {response.status_code}: "
-                f"{response.text[:200]}"
-            )
-            return False
+        response = await send_pinned(
+            "POST", urls["logout"], timeout=5.0, purpose="OIDC federated logout", data=logout_data
+        )
+        if response.status_code in (200, 204):
+            logger.info("OIDC federated logout successful")
+            return True
+        logger.warning(
+            f"OIDC logout returned unexpected status {response.status_code}: {response.text[:200]}"
+        )
+        return False
     except httpx.TimeoutException:
         logger.warning("OIDC logout timed out (5s) — local session still cleared")
         return False

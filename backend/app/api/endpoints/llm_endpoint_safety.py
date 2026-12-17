@@ -50,7 +50,7 @@ def _assert_safe_llm_endpoint(base_url: str | None, purpose: str) -> None:
     )
 
 
-def _pin_llm_endpoint(url: str, purpose: str) -> PinnedTarget:
+async def _pin_llm_endpoint(url: str, purpose: str) -> PinnedTarget:
     """Validate *url* and return the address to dial, for a handler that fetches inline.
 
     The model-discovery handlers below take ``base_url`` as a query parameter from any
@@ -59,6 +59,10 @@ def _pin_llm_endpoint(url: str, purpose: str) -> PinnedTarget:
     alternates public/``127.0.0.1`` passes the guard and is connected somewhere else.
     Pinning removes that window; see ``app.utils.url_validation`` for why it does not
     weaken TLS.
+
+    Async because both callers are ``async def`` routes: the lookup runs off the event
+    loop and is bounded (``resolve_pinned_target_async``), so a hostname under a DNS zone
+    that answers slowly cannot stall every other request the process serves.
 
     Args:
         url: The user-supplied URL about to be fetched.
@@ -73,9 +77,11 @@ def _pin_llm_endpoint(url: str, purpose: str) -> PinnedTarget:
             into a network scanner.
     """
     from app.core.config import settings
-    from app.utils.url_validation import resolve_pinned_target
+    from app.utils.url_validation import resolve_pinned_target_async
 
-    target, reason = resolve_pinned_target(url, allow_private=settings.LLM_ALLOW_PRIVATE_ENDPOINTS)
+    target, reason = await resolve_pinned_target_async(
+        url, allow_private=settings.LLM_ALLOW_PRIVATE_ENDPOINTS
+    )
     if target is None:
         logger.warning("Blocked %s to %r: %s", purpose, url, reason)
         raise HTTPException(

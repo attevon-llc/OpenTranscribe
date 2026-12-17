@@ -19,13 +19,18 @@ otherwise-working deployment, and no exception from here can escape into the log
 path.
 
 SSRF: the discovery URL is admin-supplied, so it goes through
-:func:`app.utils.url_validation.resolve_pinned_target` — but with ``allow_private=True``,
+:func:`app.utils.url_validation.resolve_pinned_target_async` — but with ``allow_private=True``,
 because an IdP on the LAN or on the compose network (``http://idp:8080``) is the normal
 case for this deployment, not an attack. It used to call ``assert_safe_outbound_url``,
 which validates and then discards the resolved addresses, so httpx re-resolved the
 hostname at connect time and the check covered a different answer than the connection
 used. That is reachable at **login time for every user**, and the result is TTL-cached,
 so it is worth the extra step even though the URL is super_admin-configured.
+
+The token, userinfo and end-session calls go through the same :func:`send_pinned`: their
+URLs come from the same discovery document (or from the realm fallback built from the
+configured server URLs), so they get the same check. The lookup runs off the event loop
+(``resolve_pinned_target_async``).
 """
 
 from __future__ import annotations
@@ -39,7 +44,7 @@ from urllib.parse import urlunparse
 import httpx
 from cachetools import TTLCache
 
-from app.utils.url_validation import resolve_pinned_target
+from app.utils.url_validation import resolve_pinned_target_async
 
 logger = logging.getLogger(__name__)
 
@@ -67,36 +72,65 @@ def _cache_put(cache: TTLCache[str, dict[str, Any]], key: str, value: dict[str, 
         cache[key] = value
 
 
-async def _fetch_json(url: str, timeout: float, purpose: str) -> dict[str, Any] | None:
-    """GET *url* and return its JSON object, or None on any failure.
+class OutboundURLRefused(httpx.RequestError):
+    """The SSRF guard refused an OIDC URL. A transport error to every caller."""
 
-    The request is **pinned** to the address the SSRF guard validated. Validating the
-    hostname and then handing that hostname to httpx lets it resolve a second time, so a
-    hostname whose DNS alternates public/``127.0.0.1`` passes the check and is connected
-    somewhere else — and this runs at login time for every user, then caches the answer.
-    ``resolve_pinned_target`` resolves once and returns the IP to dial plus the hostname to
-    verify TLS against; see its module docstring for why that does not weaken TLS.
+
+async def send_pinned(
+    method: str,
+    url: str,
+    *,
+    timeout: float,
+    purpose: str,
+    headers: dict[str, str] | None = None,
+    data: dict[str, str] | None = None,
+) -> httpx.Response:
+    """Send one OIDC request to the address the SSRF guard validated.
+
+    ``allow_private=True``: an IdP on the LAN or the compose network is the normal case.
+    Cloud instance metadata is refused in that mode too (OWASP SSRF Prevention Cheat
+    Sheet). The request is **pinned**: validating the hostname and then handing it to
+    httpx lets it resolve a second time, so a hostname whose DNS alternates
+    public/``127.0.0.1`` would pass the check and be connected somewhere else.
+    ``resolve_pinned_target_async`` resolves once, off the event loop, and returns the IP
+    to dial plus the hostname to verify TLS against; see its module docstring for why
+    that does not weaken TLS.
+
+    Raises:
+        OutboundURLRefused: the URL must not be contacted (logged with the reason).
+        httpx.HTTPError: the request itself failed.
     """
-    target, reason = resolve_pinned_target(url, allow_private=True)
+    target, reason = await resolve_pinned_target_async(url, allow_private=True)
     if target is None:
-        # A refusal must not surface as a 400 from inside a login redirect, so it is
-        # logged and treated as "unavailable".
-        logger.warning("Refused %s fetch of %r: %s", purpose, url, reason)
-        return None
+        logger.warning("Refused %s to %r: %s", purpose, url, reason)
+        raise OutboundURLRefused(f"{purpose} URL refused by the outbound URL guard")
 
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        return await client.request(
+            method,
+            target.url,
+            headers={**(headers or {}), **target.headers},
+            data=data,
+            extensions=target.httpx_extensions,
+            # A pin covers one hop. httpx does not follow redirects by default; this says
+            # so out loud, because turning it on would hand the next hop's hostname
+            # straight to the resolver with no check at all.
+            follow_redirects=False,
+        )
+
+
+async def _fetch_json(url: str, timeout: float, purpose: str) -> dict[str, Any] | None:
+    """GET *url* through :func:`send_pinned` and return its JSON object, or None.
+
+    A refusal must not surface as a 400 from inside a login redirect, so it is logged
+    and treated as "unavailable", like any other failure.
+    """
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(
-                target.url,
-                headers=target.headers,
-                extensions=target.httpx_extensions,
-                # A pin covers one hop. httpx does not follow redirects by default; this
-                # says so out loud, because turning it on would hand the next hop's
-                # hostname straight to the resolver with no check at all.
-                follow_redirects=False,
-            )
-            response.raise_for_status()
-            data = response.json()
+        response = await send_pinned("GET", url, timeout=timeout, purpose=f"{purpose} fetch")
+        response.raise_for_status()
+        data = response.json()
+    except OutboundURLRefused:
+        return None
     except httpx.HTTPError as exc:
         logger.warning("Failed %s fetch of %r: %s", purpose, url, exc)
         return None

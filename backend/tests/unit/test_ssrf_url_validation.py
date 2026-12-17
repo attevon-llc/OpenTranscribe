@@ -219,6 +219,42 @@ def test_watch_private_targets_allowed_by_default(monkeypatch):
         _assert_safe_watch_target("http://10.0.0.9:9000", source_type="s3")
 
 
+@pytest.mark.parametrize(
+    ("value", "source_type"),
+    [
+        ("http://169.254.169.254/latest/meta-data/", "s3"),
+        ("http://100.100.100.200", "s3"),
+        ("http://metadata.google.internal", "s3"),
+        ("http://[fd00:ec2::254]", "s3"),
+        ("169.254.169.254", "smb"),
+        ("fd00:ec2::254", "smb"),
+        ("metadata.google.internal", "smb"),
+    ],
+)
+def test_watch_metadata_targets_refused_even_when_private_allowed(monkeypatch, value, source_type):
+    """The private-endpoint flag loosens the address range, never the metadata carve-out.
+
+    `url_validation` applies the metadata refusal under ``allow_private=True`` too; the
+    watch guard used to return before calling it whenever the flag was on (the default).
+    """
+    from app.core.config import settings
+    from app.services.watch_sources.base import _assert_safe_watch_target
+
+    monkeypatch.setattr(settings, "WATCH_ALLOW_PRIVATE_ENDPOINTS", True)
+    with pytest.raises(ValueError, match="could not be used"):
+        _assert_safe_watch_target(value, source_type=source_type)
+
+
+def test_watch_bare_ipv6_lan_host_allowed_by_default(monkeypatch):
+    """A bare IPv6 SMB server is bracketed before parsing, so a LAN ULA host still works."""
+    from app.core.config import settings
+    from app.services.watch_sources.base import _assert_safe_watch_target
+
+    monkeypatch.setattr(settings, "WATCH_ALLOW_PRIVATE_ENDPOINTS", True)
+    with does_not_raise("a ULA LAN host is a private target, allowed by default"):
+        _assert_safe_watch_target("fd12:3456::10", source_type="smb")
+
+
 def test_watch_guard_ignores_empty_target(monkeypatch):
     from app.services.watch_sources.base import _assert_safe_watch_target
 

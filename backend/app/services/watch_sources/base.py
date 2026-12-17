@@ -8,6 +8,7 @@ pipeline talk to this interface only, so adding a source type is purely additive
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 from abc import ABC
 from abc import abstractmethod
@@ -83,7 +84,10 @@ def _assert_safe_watch_target(host_or_url: str | None, *, source_type: str) -> N
     here, at the single construction point, so every caller is covered.
 
     ``WATCH_ALLOW_PRIVATE_ENDPOINTS`` re-enables private targets, which is the norm for a
-    self-hosted NAS on the LAN; it must stay off on a multi-tenant deployment.
+    self-hosted NAS on the LAN; it must stay off on a multi-tenant deployment. The flag only
+    widens the address range: cloud instance-metadata hosts are refused in both modes, the
+    same carve-out ``url_validation`` applies under ``allow_private=True``. The target is
+    resolved in both modes too, so a host that does not resolve is refused.
 
     Raises:
         ValueError: if the target must not be contacted.
@@ -94,19 +98,32 @@ def _assert_safe_watch_target(host_or_url: str | None, *, source_type: str) -> N
     from app.core.config import settings
     from app.utils.url_validation import is_safe_url
 
-    if settings.WATCH_ALLOW_PRIVATE_ENDPOINTS:
-        return
-
-    # SMB gives a bare host; wrap it so the same resolver/range checks apply.
-    candidate = host_or_url if "://" in host_or_url else f"http://{host_or_url}"
-    safe, reason = is_safe_url(candidate)
+    allow_private = settings.WATCH_ALLOW_PRIVATE_ENDPOINTS
+    safe, reason = is_safe_url(_watch_target_url(host_or_url), allow_private=allow_private)
     if not safe:
         logger.warning("Blocked %s watch source target %r: %s", source_type, host_or_url, reason)
+        if allow_private:
+            raise ValueError("The configured server address could not be used.")
         raise ValueError(
             "The configured server address could not be used. It must be a publicly "
             "reachable address, or set WATCH_ALLOW_PRIVATE_ENDPOINTS=true for a "
             "private/LAN source."
         )
+
+
+def _watch_target_url(host_or_url: str) -> str:
+    """Wrap an SMB bare host as a URL so the same resolver and range checks apply.
+
+    A bare IPv6 literal is bracketed first; unbracketed, ``urlparse`` reads its first
+    group as the host and the rest as a port.
+    """
+    if "://" in host_or_url:
+        return host_or_url
+    try:
+        is_v6 = ipaddress.ip_address(host_or_url).version == 6
+    except ValueError:
+        is_v6 = False
+    return f"http://[{host_or_url}]" if is_v6 else f"http://{host_or_url}"
 
 
 def create_client(source: WatchSource) -> BaseWatchSourceClient:

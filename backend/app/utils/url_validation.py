@@ -18,6 +18,11 @@ Three layers are offered:
   to the address that was checked. Prefer this whenever the same code both validates and
   fetches; the two above are validate-only and therefore re-resolve at connect time.
 
+Each resolving function blocks on DNS. Code on an event loop uses the ``*_async`` forms
+(:func:`resolve_public_addresses_async`, :func:`resolve_pinned_target_async`): same
+checks, same return contract, but the lookup runs in the loop's executor and gives up
+after ``DNS_RESOLVE_TIMEOUT_SECONDS``.
+
 DNS rebinding — why the first two are not enough on their own
 -------------------------------------------------------------
 ``is_safe_url``/``assert_safe_outbound_url`` resolve the hostname, judge the answers, and
@@ -64,6 +69,7 @@ point of calling this module. It used to skip ``_reject_reason`` wholesale, so e
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import socket
@@ -84,6 +90,11 @@ if TYPE_CHECKING:
     import requests
 
 logger = logging.getLogger(__name__)
+
+#: Upper bound on one DNS lookup made from an event loop (``*_async`` resolvers). The
+#: resolv.conf default is 5 s per attempt with 2 attempts, per search domain; a request
+#: should not wait that long on a name a user typed.
+DNS_RESOLVE_TIMEOUT_SECONDS = 5.0
 
 #: Hostnames that name an instance-metadata service. Refused even under
 #: ``allow_private=True`` — unlike ``localhost``, no deployment runs its IdP or its LLM
@@ -174,52 +185,40 @@ def _reject_reason(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> str | N
     return None
 
 
-def resolve_public_addresses(url: str, *, allow_private: bool = False) -> tuple[list[str], str]:
-    """Resolve *url*'s host and validate **every** address it resolves to.
+def _resolution_request(url: str, *, allow_private: bool) -> tuple[tuple[str, int] | None, str]:
+    """Return ``((hostname, port), "")`` to look up, or ``(None, reason)`` to refuse now.
 
-    All records are checked, not just the first: a hostname with one public and one
-    private A record would otherwise pass validation and then connect to the private
-    address on a subsequent resolution.
-
-    Args:
-        url: The URL whose host should be resolved.
-        allow_private: Permit private/loopback targets (self-hosted LLM endpoints).
-
-    Returns:
-        ``(addresses, "")`` on success, or ``([], reason)`` when the URL must be refused.
-
-    The addresses are returned so they can be **pinned**, but this function does not pin
-    anything and a caller that discards them has a validate-then-re-resolve check with a
-    DNS-rebinding window in it. Use :func:`resolve_pinned_target` unless you genuinely only
-    need the yes/no answer.
+    Everything that can be decided without DNS: scheme, hostname, the blocked and
+    metadata hostnames, and the port.
     """
     try:
         parsed = urlparse(url)
     except ValueError:
-        return [], "Invalid URL format"
+        return None, "Invalid URL format"
 
     if parsed.scheme not in ("http", "https"):
-        return [], "Only HTTP/HTTPS URLs are allowed"
+        return None, "Only HTTP/HTTPS URLs are allowed"
 
     hostname = parsed.hostname
     if not hostname:
-        return [], "No hostname in URL"
+        return None, "No hostname in URL"
 
     lowered = hostname.lower()
     if lowered in METADATA_HOSTNAMES or (not allow_private and lowered in BLOCKED_HOSTNAMES):
-        return [], f"Blocked hostname: {hostname}"
+        return None, f"Blocked hostname: {hostname}"
 
     try:
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
     except ValueError:
         # urlparse defers port parsing, so a malformed port raises on access.
-        return [], "Invalid port in URL"
+        return None, "Invalid port in URL"
+    return (hostname, port), ""
 
-    try:
-        addr_infos = socket.getaddrinfo(hostname, port)
-    except (socket.gaierror, UnicodeError):
-        return [], f"Cannot resolve hostname: {hostname}"
 
+def _judge_addresses(
+    hostname: str, addr_infos: list[Any], *, allow_private: bool
+) -> tuple[list[str], str]:
+    """Validate **every** address a lookup returned; see :func:`resolve_public_addresses`."""
     addresses: list[str] = []
     for _family, _, _, _, sockaddr in addr_infos:
         # sockaddr is (host, port) for IPv4 and (host, port, flowinfo, scope_id) for
@@ -238,6 +237,72 @@ def resolve_public_addresses(url: str, *, allow_private: bool = False) -> tuple[
     if not addresses:
         return [], f"Cannot resolve hostname: {hostname}"
     return addresses, ""
+
+
+def resolve_public_addresses(url: str, *, allow_private: bool = False) -> tuple[list[str], str]:
+    """Resolve *url*'s host and validate **every** address it resolves to.
+
+    All records are checked, not just the first: a hostname with one public and one
+    private A record would otherwise pass validation and then connect to the private
+    address on a subsequent resolution.
+
+    This **blocks** for as long as the system resolver takes. Code running on an event
+    loop must call :func:`resolve_public_addresses_async` instead: a hostname under a
+    slow DNS zone otherwise stalls every request the process serves.
+
+    Args:
+        url: The URL whose host should be resolved.
+        allow_private: Permit private/loopback targets (self-hosted LLM endpoints).
+
+    Returns:
+        ``(addresses, "")`` on success, or ``([], reason)`` when the URL must be refused.
+
+    The addresses are returned so they can be **pinned**, but this function does not pin
+    anything and a caller that discards them has a validate-then-re-resolve check with a
+    DNS-rebinding window in it. Use :func:`resolve_pinned_target` unless you genuinely only
+    need the yes/no answer.
+    """
+    request, reason = _resolution_request(url, allow_private=allow_private)
+    if request is None:
+        return [], reason
+    hostname, port = request
+    try:
+        addr_infos = socket.getaddrinfo(hostname, port)
+    except (socket.gaierror, UnicodeError):
+        return [], f"Cannot resolve hostname: {hostname}"
+    return _judge_addresses(hostname, addr_infos, allow_private=allow_private)
+
+
+async def resolve_public_addresses_async(
+    url: str,
+    *,
+    allow_private: bool = False,
+    timeout_seconds: float = DNS_RESOLVE_TIMEOUT_SECONDS,
+) -> tuple[list[str], str]:
+    """:func:`resolve_public_addresses` for a caller on the event loop.
+
+    Same checks and same return contract; only the lookup differs. It goes through
+    ``loop.getaddrinfo``, which runs ``socket.getaddrinfo`` in the loop's default
+    executor (Python docs, "Event Loop": DNS), so the loop keeps serving other requests,
+    and it is bounded by ``asyncio.timeout`` (Python docs, "Coroutines and Tasks":
+    Timeouts). A lookup that outlives the bound is refused with a reason that does not
+    start with "Cannot resolve hostname", so no caller reads a timeout as "no such
+    record". The executor thread still finishes the lookup in the background; the
+    resolver's own timeout bounds that.
+    """
+    request, reason = _resolution_request(url, allow_private=allow_private)
+    if request is None:
+        return [], reason
+    hostname, port = request
+    loop = asyncio.get_running_loop()
+    try:
+        async with asyncio.timeout(timeout_seconds):
+            addr_infos = await loop.getaddrinfo(hostname, port)
+    except TimeoutError:
+        return [], f"DNS lookup timed out for {hostname}"
+    except (socket.gaierror, UnicodeError):
+        return [], f"Cannot resolve hostname: {hostname}"
+    return _judge_addresses(hostname, list(addr_infos), allow_private=allow_private)
 
 
 @dataclass(frozen=True)
@@ -325,11 +390,36 @@ def resolve_pinned_target(
 
     Returns:
         ``(target, "")`` on success, or ``(None, reason)`` when the URL must be refused.
+
+    Blocks on DNS; on an event loop use :func:`resolve_pinned_target_async`.
     """
     addresses, reason = resolve_public_addresses(url, allow_private=allow_private)
     if not addresses:
         return None, reason
+    return _pinned_target(url, addresses), ""
 
+
+async def resolve_pinned_target_async(
+    url: str,
+    *,
+    allow_private: bool = False,
+    timeout_seconds: float = DNS_RESOLVE_TIMEOUT_SECONDS,
+) -> tuple[PinnedTarget | None, str]:
+    """:func:`resolve_pinned_target` for a caller on the event loop.
+
+    The lookup is :func:`resolve_public_addresses_async`: off the loop and bounded by
+    *timeout_seconds*. Checks, pinning and return contract are those of the sync form.
+    """
+    addresses, reason = await resolve_public_addresses_async(
+        url, allow_private=allow_private, timeout_seconds=timeout_seconds
+    )
+    if not addresses:
+        return None, reason
+    return _pinned_target(url, addresses), ""
+
+
+def _pinned_target(url: str, addresses: list[str]) -> PinnedTarget:
+    """Build the :class:`PinnedTarget` for *url* from its validated *addresses*."""
     parsed = urlparse(url)
     hostname = parsed.hostname or ""
     userinfo, _, authority = parsed.netloc.rpartition("@")
@@ -338,33 +428,27 @@ def resolve_pinned_target(
     if _is_ip_literal(hostname):
         # Nothing resolved, so nothing can rebind. Leave the request untouched rather than
         # rewriting it into an equivalent-but-different form.
-        return (
-            PinnedTarget(
-                original_url=url,
-                url=url,
-                address=hostname,
-                hostname=hostname,
-                host_header=authority,
-                scheme=parsed.scheme,
-                pinned=False,
-            ),
-            "",
+        return PinnedTarget(
+            original_url=url,
+            url=url,
+            address=hostname,
+            hostname=hostname,
+            host_header=authority,
+            scheme=parsed.scheme,
+            pinned=False,
         )
 
     host_part = f"[{address}]" if ":" in address else address
     port_part = f":{parsed.port}" if parsed.port is not None else ""
     netloc = f"{userinfo}@{host_part}{port_part}" if userinfo else f"{host_part}{port_part}"
-    return (
-        PinnedTarget(
-            original_url=url,
-            url=urlunparse(parsed._replace(netloc=netloc)),
-            address=address,
-            hostname=hostname,
-            host_header=authority,
-            scheme=parsed.scheme,
-            pinned=True,
-        ),
-        "",
+    return PinnedTarget(
+        original_url=url,
+        url=urlunparse(parsed._replace(netloc=netloc)),
+        address=address,
+        hostname=hostname,
+        host_header=authority,
+        scheme=parsed.scheme,
+        pinned=True,
     )
 
 

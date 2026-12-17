@@ -3,7 +3,8 @@
 ``migrate_install_layout`` runs from ``update-full``, ``start``, ``restart`` and the offline
 installer. It archives every root overlay an older release shipped and this one does not, and every
 file the previous manifest listed that the new one drops, into ``backups/layout-<UTC time>/``. It
-stops the stack with ``down --remove-orphans`` and never ``-v``, refuses a Compose older than 2.24.0
+stops the stack with ``down --remove-orphans`` (offline: through the install's own ``opentr.sh
+stop``) and never ``-v``, refuses a Compose older than 2.24.0
 before it changes anything, and a second run changes nothing. ``update-full`` hands over to the
 script it downloaded, and the upgrade waits for ``/health/ready``, not ``/health``.
 
@@ -327,7 +328,8 @@ def test_the_offline_installer_migrates_before_it_installs_anything():
     assert main.index("migrate_existing_install") < main.index("install_files")
 
 
-def test_the_offline_installer_archives_what_the_package_no_longer_installs(tmp_path: Path):
+def _run_offline_install(tmp_path: Path, *, front_end: bool) -> tuple[Path, str]:
+    """Re-install over a 0.6.x offline install; with ``front_end``, its opentr.sh logs each call."""
     package = tmp_path / "package"
     (package / "config").mkdir(parents=True)
     for name in [
@@ -346,6 +348,13 @@ def test_the_offline_installer_archives_what_the_package_no_longer_installs(tmp_
         USER_OVERLAY,
     ]:
         (install / name).write_text(f"# {name}\n")
+    if front_end:
+        opentr = install / "opentr.sh"
+        opentr.write_text(
+            f'#!/bin/bash\necho "$*" >> "{tmp_path}/opentr.calls"\n'
+            f'ls -A "{install}" > "{tmp_path}/at-stop.txt"\n'
+        )
+        opentr.chmod(0o755)
     bin_dir = _fake_bin(tmp_path)
     snippet = f"""
 set -euo pipefail
@@ -365,17 +374,32 @@ echo "RC:$?"
         env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
         check=False,
     )
-    out = proc.stdout + proc.stderr
+    return install, proc.stdout + proc.stderr
+
+
+def test_the_offline_installer_archives_what_the_package_no_longer_installs(tmp_path: Path):
+    install, out = _run_offline_install(tmp_path, front_end=True)
 
     assert "RC:0" in out, out
     [backup] = _backups(install)
     assert (backup / "docker-compose.diar-native.yml").exists()
+    assert not (install / "docker-compose.diar-native.yml").exists()
     assert (install / "docker-compose.offline.yml").exists(), "the package still installs it"
     assert (install / USER_OVERLAY).exists()
-    assert (
-        "compose -f docker-compose.yml -f docker-compose.offline.yml down --remove-orphans"
-        in _calls(tmp_path)
-    )
+    # Stopped by the install's own front end, whose chain still names the overlay being retired,
+    # before anything moved; no hand-built compose chain beside it.
+    assert (tmp_path / "opentr.calls").read_text().splitlines() == ["stop"]
+    assert "docker-compose.diar-native.yml" in (tmp_path / "at-stop.txt").read_text()
+    assert not [c for c in _calls(tmp_path) if " down" in c]
+
+
+def test_the_offline_installer_moves_nothing_when_no_front_end_can_stop_the_stack(tmp_path: Path):
+    install, out = _run_offline_install(tmp_path, front_end=False)
+
+    assert "RC:0" not in out, out
+    assert "opentr.sh is missing" in out
+    assert (install / "docker-compose.diar-native.yml").exists(), "nothing may move unstopped"
+    assert not [c for c in _calls(tmp_path) if " down" in c]
 
 
 # --- update-full: the handover -------------------------------------------------------------------

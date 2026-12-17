@@ -170,16 +170,36 @@ def test_installer_still_fails_closed_when_no_manifest_exists_anywhere(tmp_path:
     assert not (workdir / "docker-compose.yml").exists(), "nothing may be written on refusal"
 
 
-def _resolve_config_ref(tmp_path: Path, env_body: str, *, offline: bool = False):
-    """Run opentranscribe.sh's real resolve_config_ref() against a fake .env."""
+_LATEST_RELEASE = "v0.7.0"
+
+
+def _resolve_config_ref(
+    tmp_path: Path, env_body: str, *, offline: bool = False, releases: bool = True
+):
+    """Run opentranscribe.sh's real resolve_config_ref() against a fake .env.
+
+    The curl stub answers GitHub's repo API (default branch ``master``, which publishes no signed
+    file list) and, with ``releases``, its latest-release API; ``offline`` fails every call.
+    """
     (tmp_path / ".env").write_text(env_body)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    # resolve_default_branch is the only curl caller here; `offline` makes it fail.
+    latest = (
+        f'  */releases/latest) printf \'{{"tag_name": "{_LATEST_RELEASE}"}}\\n\' ;;\n'
+        if releases
+        else "  */releases/latest) exit 22 ;;\n"
+    )
     (bin_dir / "curl").write_text(
         "#!/bin/bash\nexit 7\n"
         if offline
-        else '#!/bin/bash\nprintf \'{"default_branch": "master"}\\n\'\nexit 0\n'
+        else "#!/bin/bash\n"
+        'url=""; for a in "$@"; do case "$a" in http*) url="$a" ;; esac; done\n'
+        'case "$url" in\n'
+        + latest
+        + '  */repos/attevon-llc/OpenTranscribe) printf \'{"default_branch": "master"}\\n\' ;;\n'
+        "  *) exit 22 ;;\n"
+        "esac\n"
+        "exit 0\n"
     )
     (bin_dir / "curl").chmod(0o755)
 
@@ -188,6 +208,7 @@ def _resolve_config_ref(tmp_path: Path, env_body: str, *, offline: bool = False)
         "RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''\n"
         + extract_function(MANAGER, "read_env_value")
         + extract_function(MANAGER, "resolve_default_branch")
+        + extract_function(MANAGER, "resolve_latest_release")
         + extract_function(MANAGER, "deployment_ref")
         + extract_function(MANAGER, "resolve_config_ref")
         + "\nunset OPENTRANSCRIBE_BRANCH\nresolve_config_ref\n"
@@ -221,32 +242,66 @@ def test_update_full_takes_config_from_the_pinned_release(tmp_path: Path):
     "env_body,label",
     [("FOO=bar\n", "no OT_IMAGE_TAG at all"), ("OT_IMAGE_TAG=latest\n", "pinned to 'latest'")],
 )
-def test_update_full_still_works_on_a_pre_pinning_install(tmp_path: Path, env_body, label):
+def test_update_full_takes_an_unpinned_install_to_the_latest_published_release(
+    tmp_path: Path, env_body, label
+):
     """Backward compatibility: installs predating OT_IMAGE_TAG must keep updating.
 
-    They may fall back to the default branch — but must SAY so. Falling back silently
-    is how an unpinned install stops being visible as one.
+    They take config from the latest PUBLISHED release, the one with a signed file list
+    (the default branch publishes none, so update-full refused it), and must SAY they are
+    unpinned. Falling back silently is how an unpinned install stops being visible as one.
     """
     proc = _resolve_config_ref(tmp_path, env_body)
 
     assert proc.returncode == 0, f"an install with {label} must still update:\n{proc.stderr}"
-    assert proc.stdout.strip() == "master"
+    assert proc.stdout.strip() == _LATEST_RELEASE, (
+        f"an install with {label} took config from {proc.stdout.strip()!r}, not the latest "
+        "published release"
+    )
     assert "not pinned to a release" in proc.stderr, (
-        f"an install with {label} fell back to the tip without warning"
+        f"an install with {label} took the latest release without warning"
     )
 
 
-def test_update_full_refuses_rather_than_guessing_a_branch_name(tmp_path: Path):
-    """No hardcoded branch name anywhere: unresolvable means stop, not assume 'master'.
+def test_update_full_refuses_rather_than_falling_back_to_the_default_branch(tmp_path: Path):
+    """The default branch publishes no signed list, so it is no fallback: refuse, say why.
 
-    This is what lets the branch be renamed without breaking installs — the whole
-    point of resolving it at runtime instead of writing it down.
+    The repo API still answers (default branch ``master``); only the release lookup fails.
     """
+    proc = _resolve_config_ref(tmp_path, "FOO=bar\n", releases=False)
+
+    assert proc.returncode != 0, "with no resolvable release, update-full must not take a branch"
+    assert proc.stdout.strip() == "", f"a ref was still printed: {proc.stdout!r}"
+    assert "latest published release could not be resolved" in proc.stderr, proc.stderr
+    assert "--version vX.Y.Z" in proc.stderr, "the failure must tell the user how to proceed"
+
+
+def test_update_full_refuses_rather_than_guessing_a_ref_offline(tmp_path: Path):
+    """No hardcoded ref anywhere: unresolvable means stop, not assume 'master' or a tag."""
     proc = _resolve_config_ref(tmp_path, "FOO=bar\n", offline=True)
 
-    assert proc.returncode != 0, "an unresolvable default branch must not be guessed"
+    assert proc.returncode != 0, "an unresolvable release must not be guessed"
     assert "not pinned to a release" in proc.stderr
     assert "--version vX.Y.Z" in proc.stderr, "the failure must tell the user how to proceed"
+
+
+def test_update_full_keeps_the_branch_override(tmp_path: Path):
+    """OPENTRANSCRIBE_BRANCH (and the installer's --branch) still wins over every lookup."""
+    (tmp_path / "bin").mkdir()
+    (tmp_path / ".env").write_text("FOO=bar\n")
+    snippet = (
+        "set -uo pipefail\nRED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''\n"
+        + extract_function(MANAGER, "resolve_config_ref")
+        + "\ndeployment_ref() { echo CALLED >&2; return 1; }\n"
+        + "OPENTRANSCRIBE_BRANCH=feature/x resolve_config_ref\n"
+    )
+    proc = subprocess.run(
+        ["bash", "-c", snippet], capture_output=True, text=True, cwd=str(tmp_path), check=False
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "feature/x"
+    assert "CALLED" not in proc.stderr
 
 
 def test_no_hardcoded_default_branch_in_the_install_download_paths():

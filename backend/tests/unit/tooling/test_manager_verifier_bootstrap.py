@@ -8,14 +8,15 @@ manager's OWN keyring. The script the user fetched is the trust root; nothing fe
 
 Each case runs the real ``opentranscribe.sh`` through its dispatcher in a 0.6.x-shaped tree, with
 ``curl`` and ``docker`` stubs on PATH (no network, no Docker) and a throwaway P-256 key standing in for
-the release key, swapped into the manager copy the way the release rehearsal swaps it.
+the release key, swapped into the manager copy the way the release rehearsal swaps it. ``openssl`` is
+required, as it is by the manager itself (it refuses to verify without it), so a host without it
+fails here rather than skipping.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
-import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -32,10 +33,6 @@ TAG = "v9.9.9"
 RAW_BASE = "https://raw.githubusercontent.com/o/r"
 KEYRING = re.compile(r"(<<'OT_RELEASE_KEYRING'\n)(.*?)(^OT_RELEASE_KEYRING\n)", re.S | re.M)
 NEW_MANAGER = '#!/bin/bash\necho "NEW_MANAGER $*" > handover.log\n'
-
-pytestmark = pytest.mark.skipif(
-    shutil.which("openssl") is None, reason="openssl verifies the release signature"
-)
 
 
 def _with_keyring(text: str, pub: Path) -> str:

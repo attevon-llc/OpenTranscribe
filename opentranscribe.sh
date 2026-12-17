@@ -145,6 +145,23 @@ if ! declare -F resolve_default_branch >/dev/null 2>&1; then
     }
 fi
 
+# The newest PUBLISHED release tag (vX.Y.Z), or empty on any failure (offline, rate-limited,
+# malformed). The GitHub *Release*, never the newest git tag, for the reason
+# setup-opentranscribe.sh's resolve_install_ref reads the same endpoint: the release is published
+# as the last release step, after its images are promoted and its file list is signed, so it is
+# the newest ref that update-full can verify. OPENTRANSCRIBE_API_BASE: unset for real installs;
+# the release rehearsal points it at its loopback server (scripts/release/rehearse-local-source.sh).
+resolve_latest_release() {
+    local tag
+    tag=$(curl -fsSL --connect-timeout 10 --max-time 20 \
+        "${OPENTRANSCRIBE_API_BASE:-https://api.github.com/repos/attevon-llc/OpenTranscribe}/releases/latest" 2>/dev/null \
+        | grep -m1 '"tag_name"' \
+        | sed -E 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
+        || true)
+    [[ $tag =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+    printf 'v%s\n' "${tag#v}"
+}
+
 # Which ref does `update-full` take CONFIG files from? Echoes it; messages go to stderr.
 #
 # This was `${OPENTRANSCRIBE_BRANCH:-master}`, so an install pinned to vX.Y.Z re-downloaded
@@ -153,18 +170,20 @@ fi
 # than failing (issue #683). Service definitions live in docker-compose.yml, so a newer base
 # file can reference services, images and env keys the pinned containers know nothing about.
 #
-# So: follow the pin. Fall back to the default branch ONLY for installs predating pinning
-# (OT_IMAGE_TAG unset or 'latest'), and say so out loud. OPENTRANSCRIBE_BRANCH still
-# overrides, for testing. A function, not inline in the update-full arm, so the invariant
-# is testable — scripts/verify-install-paths.sh and the unit tests both run this directly.
+# So: follow the pin. An install predating pinning (OT_IMAGE_TAG unset or 'latest') takes the
+# latest published release, and says so out loud. Not the default branch: it publishes no signed
+# file list, so update-full refused the very upgrade the docs tell such a user to run. Nothing
+# resolvable means return 1, never a guess. OPENTRANSCRIBE_BRANCH still overrides, for testing.
+# A function, not inline in the update-full arm, so the invariant is testable —
+# scripts/verify-install-paths.sh and the unit tests both run this directly.
 deployment_ref() {
-    local pinned fallback
+    local pinned latest
     pinned=$(read_env_value OT_IMAGE_TAG)
     case "$pinned" in
         '' | latest)
-            fallback=$(resolve_default_branch)
-            [ -n "$fallback" ] || return 1
-            printf '%s\tfallback\n' "$fallback"
+            latest=$(resolve_latest_release)
+            [ -n "$latest" ] || return 1
+            printf '%s\tlatest\n' "$latest"
             ;;
         *) printf '%s\tpinned\n' "$pinned" ;;
     esac
@@ -199,7 +218,8 @@ resolve_config_ref() {
     local out ref how
     if ! out=$(deployment_ref); then
         echo -e "${RED}❌ This install is not pinned to a release (OT_IMAGE_TAG is unset${NC}" >&2
-        echo -e "${RED}   or 'latest') and the default branch could not be resolved.${NC}" >&2
+        echo -e "${RED}   or 'latest') and the latest published release could not be resolved${NC}" >&2
+        echo -e "${RED}   (GitHub API unavailable or rate-limited). Nothing was changed.${NC}" >&2
         echo -e "${YELLOW}   Pin it first:  ./opentranscribe.sh update --version vX.Y.Z${NC}" >&2
         echo -e "${YELLOW}   Or update images only:  ./opentranscribe.sh update${NC}" >&2
         return 1
@@ -210,8 +230,8 @@ resolve_config_ref() {
     if [ "$how" = pinned ]; then
         echo -e "${BLUE}ℹ️  Updating config files at the pinned release: ${ref}${NC}" >&2
     else
-        echo -e "${YELLOW}⚠️  This install is not pinned to a release; taking config from '${ref}'.${NC}" >&2
-        echo -e "${YELLOW}   That config is not guaranteed to match your running images.${NC}" >&2
+        echo -e "${YELLOW}⚠️  This install is not pinned to a release; taking config from the latest${NC}" >&2
+        echo -e "${YELLOW}   published release, ${ref}. Your running images may be older.${NC}" >&2
         echo -e "${YELLOW}   Pin it with:  ./opentranscribe.sh update --version vX.Y.Z${NC}" >&2
     fi
     printf '%s\n' "$ref"
@@ -2478,7 +2498,8 @@ version_report_updates() {
     # Check for latest version from GitHub
     echo ""
     echo -e "${BLUE}Checking for updates...${NC}"
-    latest_version=$(curl -fsSL --connect-timeout 5 "https://api.github.com/repos/attevon-llc/OpenTranscribe/releases/latest" 2>/dev/null | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/' || echo "")
+    latest_version=$(resolve_latest_release)
+    latest_version="${latest_version#v}"
 
     if [ -n "$latest_version" ]; then
         echo "  Latest release: $latest_version"

@@ -38,6 +38,7 @@
 #
 # rls_start <version>   archive, sign, serve, export, verify; 0 ok, 1 with a reason
 #                       exports OPENTRANSCRIBE_RAW_BASE, OPENTRANSCRIBE_RELEASE_ASSET_BASE,
+#                       OPENTRANSCRIBE_API_BASE (<base>/releases/latest names <version>),
 #                       CURL_CA_BUNDLE, OT_REHEARSE_INSTALLER, OT_REHEARSE_MANAGER,
 #                       OT_REHEARSE_INSTALL_VERSION
 # rls_verify <version>  every served manifest file equals HEAD's bytes, and the installer copy's
@@ -209,6 +210,9 @@ rls_start() {
         return 1
     }
     rls_sign_release "$RLS_ROOT" "$ref" "$assets" || return 1
+    # The latest-release answer GitHub's API gives (only the field the manager reads), so an
+    # unpinned install's update-full resolves the served version as a real one resolves the newest.
+    printf '{"tag_name": "%s"}\n' "$ref" >"$www/releases/latest"
     rls_keyring_copy setup-opentranscribe.sh "$RLS_ROOT/sign.pub" "$RLS_ROOT/setup-opentranscribe.sh" || return 1
     rls_keyring_copy opentranscribe.sh "$RLS_ROOT/sign.pub" "$RLS_ROOT/opentranscribe.sh" || return 1
     rls_tls_cert "$RLS_ROOT" || return 1
@@ -234,6 +238,7 @@ PY
     fi
     export OPENTRANSCRIBE_RAW_BASE="$base"
     export OPENTRANSCRIBE_RELEASE_ASSET_BASE="${base}/releases/${ref}"
+    export OPENTRANSCRIBE_API_BASE="$base"
     export CURL_CA_BUNDLE="$RLS_ROOT/ca-bundle.pem"
     export OT_REHEARSE_INSTALLER="$RLS_ROOT/setup-opentranscribe.sh"
     export OT_REHEARSE_MANAGER="$RLS_ROOT/opentranscribe.sh"

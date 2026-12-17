@@ -71,6 +71,7 @@ def _env() -> dict[str, str]:
     drop = {
         "OPENTRANSCRIBE_RAW_BASE",
         "OPENTRANSCRIBE_RELEASE_ASSET_BASE",
+        "OPENTRANSCRIBE_API_BASE",
         "CURL_CA_BUNDLE",
         "OT_REHEARSE_INSTALLER",
         "OT_REHEARSE_MANAGER",
@@ -105,6 +106,8 @@ def test_serves_exactly_head_over_tls_as_the_version_and_stops(tmp_path: Path) -
         "rls_start 1.2.3 || exit 9\n"
         'echo "BASE=$OPENTRANSCRIBE_RAW_BASE ASSETS=$OPENTRANSCRIBE_RELEASE_ASSET_BASE"\n'
         'echo "VERSION=$OT_REHEARSE_INSTALL_VERSION"\n'
+        'echo "API=$OPENTRANSCRIBE_API_BASE"\n'
+        'curl -fsS "$OPENTRANSCRIBE_API_BASE/releases/latest"\n'
         'curl -fsS "$OPENTRANSCRIBE_RAW_BASE/v1.2.3/conf/b.yml"\n'
         'curl -sS -o /dev/null -w "%{http_code}\\n" "$OPENTRANSCRIBE_RAW_BASE/v1.2.3/not-shipped.txt"\n'
         'base="$OPENTRANSCRIBE_RAW_BASE"; rls_stop\n'
@@ -117,6 +120,10 @@ def test_serves_exactly_head_over_tls_as_the_version_and_stops(tmp_path: Path) -
     )
     assert f"ASSETS={base}/releases/v1.2.3" in proc.stdout
     assert "VERSION=v1.2.3" in proc.stdout, "the installer pins a bare number with its v"
+    assert f"API={base}" in proc.stdout
+    assert '{"tag_name": "v1.2.3"}' in proc.stdout, (
+        "an unpinned install's update-full resolves the served version as the latest release"
+    )
     assert "beta: 1" in proc.stdout, "CURL_CA_BUNDLE makes plain curl trust the loopback server"
     assert "404" in proc.stdout, "only the manifest's files are served"
     assert "STOPPED" in proc.stdout

@@ -99,6 +99,9 @@ def _make_arm64_install(
     docker_script = (
         "#!/bin/bash\n"
         'if [ "$1" = "info" ]; then echo " Runtimes: runc"; exit 0; fi\n'
+        # A real host's Compose is above the manager's 2.24.0 floor (contract C17); answered
+        # before logging so the log keeps only the calls this file asserts on.
+        'if [ "$*" = "compose version --short" ]; then echo 2.29.1; exit 0; fi\n'
         f'echo "DEPLOYMENT_MODE=${{DEPLOYMENT_MODE:-<unset>}} ARGV=$*" >> "{docker_log}"\n'
         "exit 0\n"
     )

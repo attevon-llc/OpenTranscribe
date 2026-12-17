@@ -85,10 +85,10 @@ Your `.env`, data, volumes and certificates are not changed by the upgrade (step
 edit). `update-full` has no `--version` option: it takes its files from the release that
 `OT_IMAGE_TAG` in `.env` names.
 
-:::warning Set `OT_IMAGE_TAG` yourself (step 4)
-With `OT_IMAGE_TAG` unset or `latest`, `update-full` takes its files from the repository's default
-branch. That branch publishes no signed file list, so `update-full` refuses it. Until this is
-fixed, always write `OT_IMAGE_TAG=v0.7.0` in `.env` before step 5. Do not work around the refusal
+:::tip Pin the release (step 4)
+`OT_IMAGE_TAG=v0.7.0` makes `update-full` take exactly this release. With it unset or `latest`,
+`update-full` takes the latest published release instead: it says so, and stops with nothing
+changed if GitHub cannot be reached to name that release. Do not work around a signature refusal
 with `--allow-unsigned`.
 :::
 

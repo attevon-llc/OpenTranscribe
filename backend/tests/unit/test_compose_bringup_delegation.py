@@ -46,6 +46,9 @@ DELEGATING_SCRIPTS = {
     "lib/dev-test-overlays.sh": "opentr.sh",
     "release-tests/test-fresh-install.sh": "opentranscribe.sh",
     "release-tests/test-upgrade.sh": "opentranscribe.sh",
+    # An offline install's front end is opentr-offline.sh, installed as opentr.sh; the installer
+    # stops a previous install through it before the layout migration moves anything.
+    "install-offline-package.sh": "opentr.sh",
 }
 
 # Scripts that legitimately still name a compose file inline, each with a written reason. A

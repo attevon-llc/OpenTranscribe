@@ -119,6 +119,12 @@ def test_every_selectable_compose_overlay_is_listed():
     code = "\n".join(
         line for line in MANAGER.read_text().splitlines() if not line.lstrip().startswith("#")
     )
+    # OT_LAYOUT_LEGACY_OVERLAYS names the files a 0.5.x/0.6.x release shipped so the layout
+    # migration can archive them; it is data, not selection. Several of those files no longer
+    # exist, so they cannot be listed. Everything outside that one array is still scanned.
+    legacy = re.search(r"^OT_LAYOUT_LEGACY_OVERLAYS=\((.*?)^\)", code, re.M | re.S)
+    assert legacy, "OT_LAYOUT_LEGACY_OVERLAYS=( ... ) not found in opentranscribe.sh"
+    code = code[: legacy.start()] + code[legacy.end() :]
     referenced = set(re.findall(r"docker-compose[a-z0-9.-]*\.yml", code))
 
     unlisted = sorted(referenced - listed)

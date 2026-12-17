@@ -18,6 +18,11 @@ import builtins
 import fnmatch
 import time
 from collections.abc import Iterator
+from typing import cast
+
+import redis
+from redis.commands.core import Script
+from redis.connection import Encoder
 
 from app.core.task_liveness import HEARTBEAT_KEY
 from app.core.task_liveness import QUEUED_KEY
@@ -104,6 +109,20 @@ class FakeRedis:
         elif px is not None:
             self.ttls[name] = int(px) // 1000
         return True
+
+    # --- redis-py ``Lock`` (the leases of app/utils/redis_lease.py) -------------------------
+    # A Lock encodes its token and registers its owner-checked Lua scripts when it is built,
+    # and acquires with ``set(nx=True, px=...)``, so a claim works here. Renewing or releasing
+    # runs those scripts (``evalsha``), which a dict cannot (``eval`` is NOT_FAKED); a test of
+    # the lease lifecycle uses its own lease stand-in (redaction/test_reindex_single_run.py).
+    def get_encoder(self) -> Encoder:
+        return Encoder(encoding="utf-8", encoding_errors="strict", decode_responses=True)
+
+    def register_script(self, script: str) -> Script:
+        # A real Script, not a stand-in: redis-py caches the first registration on the Lock
+        # CLASS and later runs it against whichever client a Lock holds, so a fake script would
+        # break every real-Redis lease in this worker. Script reads only ``get_encoder`` here.
+        return Script(cast("redis.Redis", self), script)
 
     # --- hashes (the lost-task replay records, issue #1067) ---------------------------------
     def hset(self, name: str, key: str, value: str) -> int:

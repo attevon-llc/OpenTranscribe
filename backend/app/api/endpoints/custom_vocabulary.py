@@ -291,8 +291,14 @@ def bulk_import_vocabulary(
         try:
             validated.append(CustomVocabularyCreate.model_validate(item))
         except ValidationError as invalid:
-            fields = ", ".join(sorted({str(e["loc"][0]) for e in invalid.errors() if e["loc"]}))
-            errors.append(f"Item {idx}: invalid {fields or 'item'}")
+            # The response names the item and a fixed reason; the validator's detail goes
+            # to the log only (no caught-exception text in a response, #859).
+            fields = sorted({str(e["loc"][0]) for e in invalid.errors() if e["loc"]})
+            logger.info("Bulk vocabulary import item %d rejected, fields: %s", idx, fields)
+            errors.append(
+                f"Item {idx}: not a valid vocabulary entry "
+                "(term, domain, category or is_active is invalid)"
+            )
             skipped += 1
 
     if not validated:

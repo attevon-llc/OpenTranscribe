@@ -95,6 +95,15 @@ _ANY_DIRECTIVE = re.compile(
 )
 
 
+# A shebang, an encoding line or another tool's pragma sits above code and holds words ("bin",
+# "bash") without explaining anything, so it must never stand in as the reason for the line below.
+_NON_PROSE = re.compile(
+    r'^(?:#!|-\*-)|-\*-\s*$'
+    r'|^(?:#|//|/\*|\*)\s*(?:vim?|coding|mypy|pylint|pyright|pytype|isort|flake8|ruff|yapf|black)\s*[:=]',
+    re.IGNORECASE,
+)
+
+
 def _has_reason(text: str) -> bool:
     text = _OTHER_DIRECTIVES.sub(' ', text)
     return re.search(r'[A-Za-z]{3,}', text) is not None
@@ -111,9 +120,11 @@ def _reason_in(tail: str) -> bool:
 
 
 def _comment_above(prev: str) -> bool:
-    """True when ``prev`` is a pure comment line that carries words and no directive."""
+    """True when ``prev`` is a pure prose comment line: words, no directive, no shebang or pragma."""
     text = prev.strip()
     if not text.startswith(('#', '//', '/*', '*', '<!--')) or _ANY_DIRECTIVE.search(text):
+        return False
+    if _NON_PROSE.search(text):
         return False
     return len(re.findall(r'[A-Za-z]{3,}', text)) >= 2
 

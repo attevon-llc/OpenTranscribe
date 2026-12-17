@@ -1,6 +1,5 @@
 #!/bin/bash
-# shellcheck disable=SC2034
-# SC2034: RESULT_* and COUNT_* variables are used via indirect expansion in print_summary()
+# shellcheck disable=SC2034 # RESULT_* and COUNT_* variables are used via indirect expansion in print_summary()
 #
 # Master Auth E2E Test Runner
 #
@@ -444,6 +443,7 @@ check_prerequisites() {
         log_err "Python venv not found at ${VENV_PATH}"
         exit 1
     fi
+    # the venv activate script is generated at install time and cannot be followed statically
     # shellcheck disable=SC1091
     source "${VENV_PATH}/bin/activate"
     log_ok "Python venv activated"

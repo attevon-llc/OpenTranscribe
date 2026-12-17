@@ -3729,7 +3729,6 @@ case "$1" in
 
       rag)
         bench_rag "${@:3}"
-        exit $?
         ;;
 
       help|*)

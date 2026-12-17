@@ -27,9 +27,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _baseline as bl
+
 _HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE))
-import _baseline as bl  # noqa: E402  # sibling module, importable only after the path insert
 
 _PRIVATE_ID = base64.b64decode('c3VwZXJzdHVkaW8=').decode()
 _PRIVATE_ID_RE = re.compile(re.escape(_PRIVATE_ID), re.IGNORECASE)

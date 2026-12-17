@@ -42,7 +42,7 @@ _VERSION = re.compile(r'yamllint (?P<v>\d+\.\d+\.\d+)')
 
 def tool_version(tool: str) -> str:
     """Return the version ``yamllint --version`` reports, or ''."""
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # fixed argv
         [tool, '--version'], capture_output=True, text=True, check=False
     )
     match = _VERSION.search(proc.stdout + proc.stderr)
@@ -72,7 +72,7 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if found != PINNED:
         msg = f'{tool} {PINNED} required, got {found!r}'
         raise bl.ScanError(msg)
-    tracked = subprocess.run(  # fixed argv  # nosec B603 B607
+    tracked = subprocess.run(  # fixed argv
         ['git', 'ls-files', '-z', '*.yml', '*.yaml'],
         cwd=root,
         capture_output=True,
@@ -83,7 +83,7 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if not files:
         msg = f'no tracked YAML under {root}'
         raise bl.ScanError(msg)
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # fixed argv
         [tool, '-f', 'parsable', '-c', str(root / CONFIG), *files],
         cwd=root,
         capture_output=True,

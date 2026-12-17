@@ -643,7 +643,19 @@ repos:
         entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_knip.py'
         language: system
         pass_filenames: false
-        files: ^(frontend/(src/|scripts/|package\.json$|knip\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
+        files: ^(frontend/(src/|scripts/|package\.json$|knip(\.production)?\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
+        stages: [pre-push]
+        verbose: true
+      # knip in production mode (frontend/knip.production.json: tests are not entries) reports exports,
+      # types and files only tests use (baselines/knip_production.txt). A second knip run, so push
+      # stage beside guard-knip; both refuse (exit 2) in a git worktree whose node_modules is a link,
+      # where svelte-kit sync writes no tsconfig: they run in the main checkout and in CI.
+      - id: guard-knip-production
+        name: frontend exports and files only tests use (knip --production; baselined)
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_knip.py --production'
+        language: system
+        pass_filenames: false
+        files: ^(frontend/(src/|scripts/|package\.json$|knip(\.production)?\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
         stages: [pre-push]
         verbose: true
       # Type-aware ESLint (frontend/eslint.typed.config.js: unhandled promises, async callbacks

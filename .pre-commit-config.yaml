@@ -803,6 +803,16 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+      # A comment that cites a docs/, scripts/, backend/, frontend/, engine/ ... file cites one that
+      # exists (the shared kit's guard; roots in scripts/guards/guards.toml). Any rename can orphan
+      # a citation, so always_run, at the push stage like docs-vs-code. Baseline is empty (ZERO).
+      - id: check-cited-paths
+        name: comments cite repo files that exist
+        entry: python3 scripts/guards/check_cited_paths.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
       # scripts/lib/log.sh is the one home of the logging and exit helpers (die, log, print_error,
       # ...); a shell file outside scripts/lib/ that defines its own is counted against
       # baselines/shell_helpers.txt. Stdlib, well under a second.

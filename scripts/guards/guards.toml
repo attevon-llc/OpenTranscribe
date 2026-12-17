@@ -19,3 +19,10 @@ route_extra = ["/api/ws", "/api/docs", "/api/redoc", "/api/openapi.json"]
 openapi = "backend/openapi.json"
 # Files read as "code" for the setting check may not include these (they advertise names, they do not read them).
 env_template_globs = [".env.example", ".env.*.example", "*.env.example"]
+
+[cited_paths]
+# Top-level directories whose files a comment may cite (check_cited_paths.py in this directory). A
+# comment that names a file under one of these must name a tracked file.
+roots = ["docs", "docs-site", "scripts", "backend", "frontend", "engine", "tools"]
+# Cited paths under these prefixes are not checked.
+out_of_scope = []

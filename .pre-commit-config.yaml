@@ -740,6 +740,14 @@ repos:
         pass_filenames: false
         files: \.(sh|bash)$|^scripts/guards/(check_shell_dead_code\.py|_baseline\.py|baselines/shell_dead_code\.txt)$
         stages: [pre-push]
+      # Test integrity (the shared standards kit's guards, docs/design/repo-hardening/02-test-suite-
+      # and-harness.md). Skips per test file only fall (baselines/test_skips.txt).
+      - id: check-test-skips
+        name: skipped and ignored tests only fall in number (baselined)
+        entry: python3 scripts/guards/check_test_skips.py
+        language: system
+        pass_filenames: false
+        files: \.(py|rs|ts|tsx|js|jsx|mjs)$|^scripts/guards/baselines/test_skips\.txt$
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

@@ -47,6 +47,7 @@ HOOK_GUARDS=(
     "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"
     "audit-tests=audit-tests"
+    "test-skips=check-test-skips"
     "docs-typecheck=docs-typecheck"
     "shell-dead-code=guard-shell-dead-code"
     "sql-lint=guard-sql-lint"

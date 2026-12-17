@@ -156,11 +156,11 @@ def speaker_os_seams(monkeypatch) -> dict[str, Any]:
 
     rec["reindex_outcome"] = ReindexDispatch.QUEUED
 
-    def queue_reindex(*, file_id, file_uuid, user_id, priority=None):
+    def queue_reindex(*, file_id, file_uuid, user_id, priority=None, db=None):
         rec["reindexed"].append(int(file_id))
         return rec["reindex_outcome"]
 
-    def reindex(*, file_id, file_uuid, user_id, priority=None):
+    def reindex(*, file_id, file_uuid, user_id, priority=None, db=None):
         return queue_reindex(file_id=file_id, file_uuid=file_uuid, user_id=user_id) is (
             ReindexDispatch.QUEUED
         )

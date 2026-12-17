@@ -20,6 +20,7 @@ import re
 
 import pytest
 import requests
+from login_wait import wait_until_logged_in
 from page_state import console_errors
 from playwright.sync_api import Page
 from playwright.sync_api import expect
@@ -50,11 +51,7 @@ def _login(page: Page, base_url: str) -> None:
     page.fill("#email", TEST_ADMIN_EMAIL)
     page.fill("#password", TEST_ADMIN_PASSWORD)
     page.click("button[type=submit]")
-    # The navbar (and its .user-button) is drawn on the "signing in" screen, before the login
-    # page navigates home; a Settings dialog opened in that window is torn down by the
-    # navigation (wave W0 run 3 trace). Wait until the page has left /login.
-    page.wait_for_url(lambda url: "/login" not in url, timeout=20000)
-    page.wait_for_selector(".user-button", timeout=20000)
+    wait_until_logged_in(page, timeout=20000)
 
 
 def _open_pipeline(page: Page) -> None:

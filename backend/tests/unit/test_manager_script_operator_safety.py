@@ -149,6 +149,80 @@ def test_standalone_scratch_fallback_uses_the_same_project_scoping(tmp_path):
     assert "label=com.docker.compose.volume=pipeline_scratch" in log
 
 
+def _state_docker_stub(owner: str) -> str:
+    """docker: every compose volume resolves to ``<project>_<name>``; ``stat`` reports ``owner``."""
+    return (
+        'docker() { echo "$@" >> docker.log; '
+        'if [ "$1 $2" = "volume ls" ]; then '
+        'case "$*" in *volume=app_data*) echo proj_app_data;; '
+        "*volume=audit_fallback_logs*) echo proj_audit_fallback_logs;; esac; fi; "
+        f'if [ "$1" = run ]; then case "$*" in *stat*) echo {owner};; esac; fi; return 0; }}'
+    )
+
+
+def _state_fix_script(function_source: str, call: str, owner: str) -> str:
+    return "\n".join(
+        [
+            "BLUE=; YELLOW=; NC=; CONTAINER_UID_GID=1000:999",
+            _state_docker_stub(owner),
+            "ot_compose_project() { echo proj; }",
+            "COMPOSE_PROJECT_NAME=Proj",
+            function_source,
+            call,
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "name"),
+    [
+        (COMMON, "fix_state_volume_permissions"),
+        (MANAGER, "preflight_fix_state_volume_permissions"),
+    ],
+)
+def test_root_owned_state_volumes_of_this_project_are_chowned(tmp_path, source, name):
+    """An existing install's app_data / audit_fallback_logs, created root-owned by an image that
+    did not reserve the mount point, are repaired on the upgrade/start path."""
+    _bash(_state_fix_script(extract_function(source, name), name, owner="0"), tmp_path)
+
+    log = (tmp_path / "docker.log").read_text()
+    assert "label=com.docker.compose.project=proj" in log
+    for volume in ("proj_app_data", "proj_audit_fallback_logs"):
+        assert f"-v {volume}:/state" in log
+        assert any(
+            f"-v {volume}:/state" in line and "chown -R 1000:999 /state" in line
+            for line in log.splitlines()
+        ), log
+
+
+@pytest.mark.parametrize(
+    ("source", "name"),
+    [
+        (COMMON, "fix_state_volume_permissions"),
+        (MANAGER, "preflight_fix_state_volume_permissions"),
+    ],
+)
+def test_state_volumes_already_owned_by_the_app_user_are_left_alone(tmp_path, source, name):
+    _bash(_state_fix_script(extract_function(source, name), name, owner="1000"), tmp_path)
+
+    assert "chown" not in (tmp_path / "docker.log").read_text()
+
+
+def test_every_start_and_upgrade_path_that_fixes_scratch_also_fixes_state_volumes():
+    manager = MANAGER.read_text()
+    opentr = OPENTR.read_text()
+    assert (
+        "    preflight_fix_scratch_permissions\n    preflight_fix_state_volume_permissions\n"
+        in manager
+    )
+    assert "fix_pipeline_scratch_permissions" not in opentr, (
+        "start paths use fix_volume_permissions"
+    )
+    assert opentr.count("  fix_volume_permissions\n") == 3
+    body = extract_function(COMMON, "fix_volume_permissions")
+    assert "fix_pipeline_scratch_permissions" in body and "fix_state_volume_permissions" in body
+
+
 def _watch_chown(tmp_path: Path, target: str) -> str:
     script = "\n".join(
         [

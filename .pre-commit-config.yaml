@@ -643,7 +643,7 @@ repos:
         entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_knip.py'
         language: system
         pass_filenames: false
-        files: ^(frontend/(src/|scripts/|package\.json$|knip(\.production)?\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
+        files: &knip_files ^(frontend/(src/|scripts/|package\.json$|knip(\.production)?\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
         stages: [pre-push]
         verbose: true
       # knip in production mode (frontend/knip.production.json: tests are not entries) reports exports,
@@ -655,7 +655,7 @@ repos:
         entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_knip.py --production'
         language: system
         pass_filenames: false
-        files: ^(frontend/(src/|scripts/|package\.json$|knip(\.production)?\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
+        files: *knip_files
         stages: [pre-push]
         verbose: true
       # Type-aware ESLint (frontend/eslint.typed.config.js: unhandled promises, async callbacks

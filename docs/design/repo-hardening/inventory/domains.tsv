@@ -1,0 +1,46 @@
+domain	holds	services_package_today	services_modules	endpoint_modules	note
+access	Who may read or change what: permissions, groups, platform bypass, support access, tenant scope, request context, uuid lookups with a permission check	new	14	2	-
+accounts	User accounts: lifecycle, deletion, purge, service accounts and tokens, user settings, legal acceptance	new	9	18	-
+asr	Speech-to-text provider configuration, policy, switching, custom vocabulary	existing	24	6	-
+audit	Audit log writes, outbox and spool, retention, integrity, org audit views	new	6	4	-
+auth	Sign-in flows above the auth mechanism layer: auth config, IdP group mapping, directory sync, MFA, invitations, password reset, email verification, sessions, demo sessions, transactional auth email (api/endpoints/auth exists)	new	16	31	-
+backup	Scheduled backups, S3 targets, retention, OpenSearch snapshots, the media mirror	new	10	2	-
+captions	Subtitles: generation, formats, burn-in	existing	11	0	-
+chat	RAG chat over transcripts	existing	60	9	-
+clustering	Speaker clustering across files	existing	14	1	-
+diarization	Speaker diarization providers and the Python merge step (speaker assignment, boundary smoothing) folded in from app/transcription	existing	13	1	absorbs app/transcription speaker_assigner, diarize_result, boundary_resolver and utils/segment_postprocess; segment_dedup (no production importer: the golden oracle, owner decides when it goes)
+embeddings	Embedding models and the speaker-embedding and attribute migrations	existing	18	3	-
+engine_roles	Which engine serves which families; engine settings and switching	existing	9	2	-
+erasure_receipt	Signed erasure receipts and their re-verification	existing	11	1	-
+files	Media files: upload, listing, gallery, analytics, provenance, availability, cleanup, comments, progress, downloads (api/endpoints/files exists)	new	23	44	-
+holds	Legal and content holds and the hold guard	new	4	2	-
+ingest_artifacts	Deterministic ingest artifacts: facts, extractive digest, keyphrases	existing	11	0	-
+jobs	Processing jobs: task listing and filtering, stuck-job detection and recovery, retries, cancellation, progress, Celery priorities and per-user fairness	new	17	4	-
+live	Live transcription sessions	existing	28	1	-
+llm	LLM providers, connections, transport, budgets, usage and spend, LLM speaker identification	new	33	12	-
+local_models	Locally served model catalog, precision and choice	existing	11	3	-
+media	Audio and video processing: extraction, probes, video processing, thumbnails	new	5	0	-
+media_collections	Collections of media files, their visibility, sharing and membership	new	2	5	-
+media_sources	Importing media from URLs: yt-dlp downloads, YouTube policy, protected-media providers and plugins, private hosts	new	17	2	absorbs services/protected_media_plugins (1 module)
+notifications	User notifications: the notification service, websocket admission and events	new	3	0	-
+opensearch_service	The OpenSearch client and index administration (infrastructure of search, speakers and chat)	existing	17	0	kept whole: infrastructure, not a feature; renaming it is not a move (L1 rule 4)
+organizations	Organizations: owners, content transfer, removed members, tenant limits and stamping	new	6	4	-
+playback	On-demand playback (remux and HLS)	existing	10	1	-
+privacy	Privacy rights and GDPR erasure, consent, purge, policy, redacted views, privacy endpoints	existing	55	7	-
+redaction	Content redaction (PII, toxicity, profanity)	existing	20	1	-
+scim	SCIM provisioning (api/endpoints/scim exists)	new	4	8	-
+search	Transcript search, indexing, reindex, chunking, search models	existing	104	12	-
+speaker_matching	Matching speakers to profiles	existing	9	1	-
+speakers	Speakers and speaker profiles: labels, identity history, timelines, suggestions, voiceprints, attributes	new	26	14	-
+storage	Object storage: MinIO and S3 backends, buckets, presign, versions, integrity, recovery	new	7	1	-
+summaries	LLM summaries, topics, insights, prompts and summary settings	new	13	6	-
+system	System settings, caches, telemetry, metrics, version, maintenance, first-run wizard	new	9	10	-
+tags	Tags and LLM auto-labels (api/endpoints/tags exists)	new	13	5	-
+takedown	Takedown notices, quarantine, media URL revocation	new	11	4	-
+transcript_document	Word and PDF transcript documents with numbered lines	existing	9	0	-
+transcript_import	Importing existing transcripts	existing	13	1	-
+transcription	The transcription pipeline: plan, defaults, fairness, retries, stage records and timing, job config, RTTM and transcript comparison for baselines	new	12	3	-
+transcripts	Transcript text: segments, word timings, export formats, builders, segment re-alignment (absorbs transcript_realign)	new	13	1	absorbs services/transcript_realign (2 modules)
+trash	Trash and its purge	new	4	0	-
+voiceprint_upgrade	Voiceprint upgrade runs and reviews	existing	33	3	-
+watch_sources	Watch sources: local, S3, SMB and email auto-import	existing	17	6	-

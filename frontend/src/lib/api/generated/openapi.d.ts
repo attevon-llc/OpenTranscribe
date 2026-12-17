@@ -1991,6 +1991,9 @@ export interface paths {
         /**
          * Trigger Redaction Reindex
          * @description Backfill / re-index redaction spans across completed files (model upgrade / rollout).
+         *
+         *     One run at a time: while a run holds the reindex lease the answer is
+         *     ``already_running`` and nothing is queued, so a double click cannot scan every file twice.
          */
         post: operations["trigger_redaction_reindex_api_admin_redaction_policy_reindex_post"];
         delete?: never;
@@ -16945,7 +16948,10 @@ export interface components {
          * @enum {string}
          */
         CsvKind: "skipped" | "review";
-        /** CustomVocabularyCreate */
+        /**
+         * CustomVocabularyCreate
+         * @description Body of the create route and of each bulk-import item.
+         */
         CustomVocabularyCreate: {
             /** Category */
             category?: string | null;

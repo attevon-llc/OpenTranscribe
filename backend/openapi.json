@@ -5713,6 +5713,7 @@
         "type": "string"
       },
       "CustomVocabularyCreate": {
+        "description": "Body of the create route and of each bulk-import item.",
         "properties": {
           "category": {
             "anyOf": [
@@ -38291,7 +38292,7 @@
     },
     "/api/admin/redaction-policy/reindex": {
       "post": {
-        "description": "Backfill / re-index redaction spans across completed files (model upgrade / rollout).",
+        "description": "Backfill / re-index redaction spans across completed files (model upgrade / rollout).\n\nOne run at a time: while a run holds the reindex lease the answer is\n``already_running`` and nothing is queued, so a double click cannot scan every file twice.",
         "operationId": "trigger_redaction_reindex_api_admin_redaction_policy_reindex_post",
         "parameters": [
           {

@@ -20,12 +20,14 @@ from app.core.task_config import task_recovery_config
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
 from app.core.task_liveness import supersede_run
 from app.core.tenancy import UNSCOPED
+from app.core.tenancy import OrgScope
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import Task
 from app.services.task_detection_service import task_detection_service
 from app.services.task_recovery_service import task_recovery_service
 from app.services.task_row_supersede import resolve_superseded_task_rows
+from app.utils.task_lock import task_lock_manager
 from app.utils.task_lock import with_task_lock
 
 logger = logging.getLogger(__name__)
@@ -125,6 +127,51 @@ def startup_recovery_task(self: Any) -> dict[str, Any]:
     return summary
 
 
+#: A run for a user that is already being recovered waits this long for the holder, then
+#: reports itself skipped. Recovering one user's files takes seconds, so the wait covers a
+#: double click and the sweep reaching a user mid-request without parking a worker.
+USER_RECOVERY_LOCK_WAIT_SECONDS = 60
+USER_RECOVERY_LOCK_TIMEOUT_SECONDS = 900
+
+
+def user_recovery_lock_key(user_id: int) -> str:
+    """The lock one user's file recovery holds, whichever route asked for it."""
+    return f"system.recover_user_files:user:{user_id}"
+
+
+def _recover_one_user(
+    user_id: int, *, organization_id: OrgScope = UNSCOPED
+) -> dict[str, int] | None:
+    """Recover one user's problem files under that user's lock; None if it could not be taken.
+
+    The lock is waited for (``redis.lock.Lock`` ``blocking_timeout``) rather than refused: a
+    run that starts behind another for the same user then re-reads the files, finds them
+    already handled by the holder (the active-task check in ``recover_user_files``), and
+    does nothing twice. The files are read AFTER the lock is held so a waiting run never
+    acts on a list the holder has already changed. No DB session is held while waiting.
+    """
+    with task_lock_manager.acquire_lock(
+        user_recovery_lock_key(user_id),
+        timeout=USER_RECOVERY_LOCK_TIMEOUT_SECONDS,
+        blocking_timeout=USER_RECOVERY_LOCK_WAIT_SECONDS,
+    ) as acquired:
+        if not acquired:
+            return None
+        with session_scope() as db:
+            problem_files = task_detection_service.find_user_problem_files(
+                db, user_id, organization_id=organization_id
+            )
+            stats = task_recovery_service.recover_user_files(db, problem_files)
+        return {"files_checked": len(problem_files), **stats}
+
+
+def _users_with_problem_files() -> list[int]:
+    """Owners of files that look stuck, for the all-users sweep."""
+    with session_scope() as db:
+        files = task_detection_service.find_user_problem_files(db, None, organization_id=UNSCOPED)
+        return sorted({int(f.user_id) for f in files})
+
+
 @celery_app.task(
     name="system.recover_user_files",
     bind=True,
@@ -132,7 +179,6 @@ def startup_recovery_task(self: Any) -> dict[str, Any]:
     acks_late=True,
     reject_on_worker_lost=True,
 )
-@with_task_lock("system.recover_user_files", timeout=900)
 def recover_user_files_task(
     self: Any,
     user_id: int | None = None,
@@ -143,10 +189,14 @@ def recover_user_files_task(
     Task to recover files for a specific user or all users.
     Useful when a user reports missing/stuck files.
 
-    Guarded by ``with_task_lock`` like ``system.startup_recovery``: three API routes send it
-    and it is late-acked, so two runs can overlap (a double click, the admin sweep beside a
-    user's own request, a redelivery) and each would re-dispatch the same stuck file. An
-    overlapping run is skipped; the run holding the lock covers the files it found.
+    Locked per user (``user_recovery_lock_key``), like ``system.startup_recovery`` is
+    locked as a whole: three API routes send it and it is late-acked, so two runs can
+    overlap (a double click, the admin sweep beside a user's own request, a redelivery) and
+    each would re-dispatch the same stuck file. A single global key made one user's request
+    turn every other user's, and the admin sweep, into a silent no-op; a key per user lets
+    different users recover side by side. The all-users sweep takes each user's key in turn,
+    so it never works on a user another run holds, and it names the users it could not take
+    (``users_skipped``) instead of dropping them.
 
     Args:
         user_id: If provided, only recover files for this user. Otherwise recover all.
@@ -158,41 +208,45 @@ def recover_user_files_task(
     Returns:
         Dictionary with summary of recovery actions
     """
-    summary: dict[str, int | str] = {
-        "users_processed": 1 if user_id else 0,
+    summary: dict[str, Any] = {
+        "users_processed": 0,
         "files_checked": 0,
         "files_recovered": 0,
         "tasks_retried": 0,
     }
+    scope = organization_id if tenant_scoped else UNSCOPED
 
     try:
-        with session_scope() as db:
-            if not user_id:
-                # Count unique users for all files
-                from app.models.media import MediaFile
+        user_ids = [user_id] if user_id else _users_with_problem_files()
+        users_skipped: list[int] = []
+        for uid in user_ids:
+            stats = _recover_one_user(uid, organization_id=scope)
+            if stats is None:
+                users_skipped.append(uid)
+                continue
+            summary["users_processed"] += 1
+            for key, value in stats.items():
+                summary[key] = summary.get(key, 0) + value
 
-                user_count = db.query(MediaFile.user_id).distinct().count()
-                summary["users_processed"] = user_count
-
-            # Find problem files
-            problem_files = task_detection_service.find_user_problem_files(
-                db,
-                user_id,
-                organization_id=organization_id if tenant_scoped else UNSCOPED,
+        if users_skipped:
+            summary["users_skipped"] = users_skipped
+            logger.warning(
+                "File recovery skipped users %s: another recovery for each still held its "
+                "lock after %ss",
+                users_skipped,
+                USER_RECOVERY_LOCK_WAIT_SECONDS,
             )
-            summary["files_checked"] = len(problem_files)
+            if user_id:
+                summary["skipped"] = True
+                summary["reason"] = f"File recovery for user {user_id} is already running"
 
-            # Recover the files
-            recovery_stats = task_recovery_service.recover_user_files(db, problem_files)
-            summary.update(recovery_stats)
-
-            logger.info(
-                f"User file recovery completed: "
-                f"Processed {summary['users_processed']} users, "
-                f"checked {summary['files_checked']} files, "
-                f"recovered {summary['files_recovered']} files, "
-                f"retried {summary['tasks_retried']} tasks"
-            )
+        logger.info(
+            f"User file recovery completed: "
+            f"Processed {summary['users_processed']} users, "
+            f"checked {summary['files_checked']} files, "
+            f"recovered {summary['files_recovered']} files, "
+            f"retried {summary['tasks_retried']} tasks"
+        )
 
     except Exception as e:
         logger.exception(f"Error in user file recovery: {e!s}")

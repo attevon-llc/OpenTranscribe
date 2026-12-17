@@ -475,6 +475,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - The lite image installs every Python requirement the full image does, so `LOG_FORMAT=json`, Microsoft sign-in, SMB and folder watch sources, metrics and the speaker cross-check no longer fail there with a missing module.
 - The offline package now ships `scripts/fix-model-permissions.sh`, which its installer names when it cannot set the models folder's owner.
 - Errors printed by the shared shell logging helper go to stderr, so a captured command output no longer swallows them.
+- File recovery is locked per user: one person's recovery no longer turns another person's request, or the administrator's all-users sweep, into a silent no-op; a run behind another for the same user waits for it, and the sweep reports any user it could not take.
 
 ## [0.6.1] - 2026-11-03
 

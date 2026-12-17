@@ -166,11 +166,17 @@ repos:
           - webvtt-py==0.9.0
         args: [--ignore-missing-imports, --check-untyped-defs]
 
-  # Frontend formatting with Prettier
-  - repo: https://github.com/pre-commit/mirrors-prettier
-    rev: v3.1.0
+  # Frontend formatting with Prettier. pre-commit/mirrors-prettier is archived, so prettier runs as
+  # a local node hook (https://pre-commit.com/#node): pre-commit installs exactly the pinned
+  # `prettier@` below, which must equal frontend/package.json's prettier
+  # (backend/tests/unit/test_prettier_hook_version_parity.py).
+  - repo: local
     hooks:
       - id: prettier
+        name: prettier
+        language: node
+        entry: prettier --write --ignore-unknown
+        additional_dependencies: ['prettier@3.1.0']
         files: ^frontend/
         # ffmpeg-wasm-build/ (issue #473): generated build output, vendored third-party
         # sources, and binary test fixtures (test/fixtures/ts_aac.ts is an MPEG transport
@@ -179,7 +185,6 @@ repos:
         # resolves ignores itself, not to files pre-commit passes explicitly).
         exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/(api|live)/generated/)
         types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown]
-        args: [--write, --ignore-unknown]
 
   # Frontend type checking and build verification — TWO TIERS (issue #688).
   #

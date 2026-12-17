@@ -18,8 +18,10 @@ which hides an export from production mode, fails the run instead of being an es
 
 Both tools exit non-zero when they find something, so the exit code cannot tell findings from a
 crash. The guard fails closed (exit 2) instead on: output that is not the expected shape, a
-knip ``ERROR:`` line on stderr (knip then reports unrelated files as unused), or a madge run
-that prints neither a cycle list nor its all-clear line.
+knip ``ERROR:`` line on stderr (knip then reports unrelated files as unused), a madge run
+that prints neither a cycle list nor its all-clear line, or a ``svelte-kit sync`` that left no
+``.svelte-kit/tsconfig.json`` (a git worktree, whose ``node_modules`` is a symlink: knip then
+loads no config and reports false findings).
 
 Usage::
 
@@ -128,6 +130,33 @@ def _run(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         raise bl.ScanError(msg) from None
 
 
+def require_synced_tsconfig(frontend: Path) -> None:
+    """Fail closed when ``svelte-kit sync`` left no ``.svelte-kit/tsconfig.json``.
+
+    The vite and vitest configs extend that file. Without it knip loads none of them and reports
+    every test file, route type and export as unused (983 findings in a git worktree, whose
+    ``frontend/node_modules`` is a symlink to the main checkout's: sync exits 0 there and writes
+    no tsconfig). A run in that state is not a measurement, so refuse it the way the svelte-check
+    ratchets do.
+    """
+    tsconfig = frontend / '.svelte-kit' / 'tsconfig.json'
+    if tsconfig.is_file():
+        return
+    modules = frontend / 'node_modules'
+    cause = (
+        f' (node_modules is a symlink to {modules.resolve()}, which sync cannot resolve through)'
+        if modules.is_symlink()
+        else ''
+    )
+    msg = (
+        f'`svelte-kit sync` wrote no {tsconfig.relative_to(frontend.parent)}{cause}, so knip '
+        'would report findings that are not in the source. This run is not a measurement: run '
+        'the guard in the checkout that owns node_modules (the main checkout, or the '
+        "coordinator's wave), or use --knip-json with a report made there."
+    )
+    raise bl.ScanError(msg)
+
+
 def run_knip(frontend: Path, *, production: bool = False, sync: bool = True) -> str:
     # ``production`` runs knip with the test-exclusion config; the default is the full-tree run.
     # Generates .svelte-kit/tsconfig.json, which the vite/vitest configs extend; without it knip
@@ -137,6 +166,7 @@ def run_knip(frontend: Path, *, production: bool = False, sync: bool = True) -> 
         if result.returncode != 0:
             msg = f'svelte-kit sync failed ({result.returncode}): {result.stderr.strip()[:300]}'
             raise bl.ScanError(msg)
+        require_synced_tsconfig(frontend)
     mode = (
         ['--production', '--config', _PRODUCTION_CONFIG, '--include', 'files,exports,types']
         if production

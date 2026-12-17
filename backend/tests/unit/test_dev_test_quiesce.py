@@ -29,11 +29,12 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEV_TESTS = REPO_ROOT / "scripts" / "run-dev-tests.sh"
+QUIESCE = REPO_ROOT / "scripts" / "lib" / "dev-test-quiesce.sh"
 E2E_CONFTEST = REPO_ROOT / "backend" / "tests" / "e2e" / "conftest.py"
 
 pytestmark = pytest.mark.skipif(
-    not DEV_TESTS.is_file() or shutil.which("bash") is None,
-    reason="run-dev-tests.sh or bash is not present in this checkout",
+    not DEV_TESTS.is_file() or not QUIESCE.is_file() or shutil.which("bash") is None,
+    reason="run-dev-tests.sh, its quiesce library or bash is not present in this checkout",
 )
 
 
@@ -41,8 +42,12 @@ def _source() -> str:
     return DEV_TESTS.read_text(encoding="utf-8")
 
 
+def _quiesce_source() -> str:
+    return QUIESCE.read_text(encoding="utf-8")
+
+
 def _quiesce_body() -> str:
-    source = _source()
+    source = _quiesce_source()
     start = source.index("await_stack_quiesce() {")
     return source[start : source.index("\n}\n", start) + 3]
 
@@ -85,7 +90,7 @@ def test_the_backend_leg_reuses_the_e2e_suites_own_helper():
 
 
 def test_the_wait_is_bounded_and_the_budget_is_overridable():
-    source = _source()
+    source = _quiesce_source()
     assert 'QUIESCE_BUDGET_S="${QUIESCE_BUDGET_S:-' in source, (
         "the quiesce budget is hardcoded — an unbounded wait turns a busy stack into a hang"
     )

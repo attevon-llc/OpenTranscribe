@@ -21,7 +21,9 @@
 # Usage:
 #   ./scripts/run-integration-tests.sh                # full gate
 #   ./scripts/run-integration-tests.sh --fresh NAME   # gate an isolated otfresh-NAME stack (or --project P)
-#   ./scripts/run-integration-tests.sh --coverage     # + coverage report
+#   ./scripts/run-integration-tests.sh --coverage     # + coverage report (term + $GATE_ARTIFACT_DIR/coverage.xml)
+#   ./scripts/run-integration-tests.sh --artifacts DIR  # keep junit XML, coverage and run.log under DIR/backend
+#                                                       # (OT_ARTIFACTS_DIR; scripts/lib/artifacts-dir.sh)
 #   ./scripts/run-integration-tests.sh --e2e-smoke    # + browser smoke tests
 #   ./scripts/run-integration-tests.sh --search-quality  # + corpus relevance harness
 #   ./scripts/run-integration-tests.sh --cleanup      # + orphaned test-user dry run
@@ -29,6 +31,11 @@
 #   ./scripts/run-integration-tests.sh --overlay-only # ONLY the overlay_gated integration tests (needs --with-mock-asr/--with-mock-llm up)
 #   ./scripts/run-integration-tests.sh --host-venv    # pytest on backend/venv: quick loop, NOT the shipped env
 # pytest phases run by default INSIDE the stack's own backend image (scripts/lib/gate-container.sh).
+#
+# A bare `--fresh NAME` stack has NO overlays (mock LLM, mock ASR, identity providers, watch), so the
+# overlay-gated tests skip and the skip-watched phases report NOT MEASURED. To gate a throwaway stack,
+# run it through scripts/run-dev-tests.sh (`--backend-only --fresh NAME --all-overlays`), which starts
+# the overlays on that stack and tears them down again.
 
 set -euo pipefail
 
@@ -48,11 +55,8 @@ VENV_PY="$PROJECT_ROOT/backend/venv/bin/python"
 source "$PROJECT_ROOT/scripts/lib/no-selection.sh"
 refuse_selection_flags "$@"
 
-# Where per-phase junit XML lands, so `scripts/analyze-test-timing.py` has something to read
-# and a skip can be attributed after the fact. Overridable so run-dev-tests.sh can point it at
-# its own per-run report dir.
-GATE_ARTIFACT_DIR="${GATE_ARTIFACT_DIR:-${REPORT_DIR:-/tmp/ot-integration-gate}}"
-mkdir -p "$GATE_ARTIFACT_DIR"
+# shellcheck source=lib/artifacts-dir.sh
+source "$SCRIPT_DIR/lib/artifacts-dir.sh"
 
 # ⚠️ `-rs` on EVERY pytest phase, deliberately.
 #
@@ -89,10 +93,20 @@ while [ $# -gt 0 ]; do
         --overlay-only) OVERLAY_ONLY=true ;;
         --host-venv) PYTEST_RUNTIME=host ;;
         --in-container) PYTEST_RUNTIME=container ;;
+        --artifacts) [ $# -gt 0 ] || { echo -e "${RED}--artifacts needs a directory${NC}"; exit 2; }
+            artifacts_set_root "$1"; shift ;;
         -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo -e "${RED}Unknown option: $arg${NC}"; exit 2 ;;
     esac
 done
+
+# Where per-phase junit XML (and coverage.xml) lands, so `scripts/analyze-test-timing.py` has
+# something to read and a skip can be attributed after the fact. An explicit GATE_ARTIFACT_DIR
+# wins (run-dev-tests.sh points it at its own report dir), then <OT_ARTIFACTS_DIR>/backend, then
+# the legacy /tmp default. Decided here, after the arguments, so --artifacts can set it.
+GATE_ARTIFACT_DIR="${GATE_ARTIFACT_DIR:-$(artifacts_dir backend "${REPORT_DIR:-/tmp/ot-integration-gate}")}"
+mkdir -p "$GATE_ARTIFACT_DIR"
+artifacts_tee_log backend
 
 port_open() { (exec 3<>"/dev/tcp/localhost/$1") 2>/dev/null && exec 3>&- && return 0 || return 1; }
 
@@ -222,7 +236,7 @@ cd "$PROJECT_ROOT/backend"
 
 COV_ARGS=()
 if $COVERAGE; then
-    COV_ARGS=(--cov=app --cov-report=term-missing)
+    COV_ARGS=(--cov=app --cov-report=term-missing "--cov-report=xml:$GATE_ARTIFACT_DIR/coverage.xml")
 fi
 
 # The security suites re-run under FIPS_MODE=true.

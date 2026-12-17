@@ -81,6 +81,20 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   (default 7200) — missing metadata is a refusal, not a pass. The run path writes `last.meta`
   (`sha=`/`epoch=`) when it publishes.
 
+- **A wave on a throwaway stack goes through `run-dev-tests.sh`, with a durable artifact directory.**
+  `scripts/run-dev-tests.sh --full --fresh NAME --all-overlays --search-quality --artifacts DIR`
+  (`--fresh`/`--project` name the stack; the overlays are started in that project and the DB config
+  reconciled there). A bare `--fresh` stack has no mock LLM, mock ASR, identity providers or watch
+  overlay, so `run-e2e.sh --fresh NAME` or `run-integration-tests.sh --fresh NAME` called directly skip
+  every overlay-gated test and report NOT MEASURED (the 2026-12 W-pre wave: Phase 1 53 skips against 23,
+  chat 29 against 2, visual 2 against 0). The e2e phase sets `E2E_PIPELINE_VIEW=1` itself. `--artifacts DIR`
+  (or `OT_ARTIFACTS_DIR`, honoured by `run-dev-tests.sh`, `run-integration-tests.sh`, `e2e/run-e2e.sh` and
+  `run-backend-tests.sh`; `scripts/lib/artifacts-dir.sh`) keeps the whole wave in one folder:
+  `report/` (phase logs), `backend/` (unit.xml, integration.xml, ..., `coverage.xml`, `run.log`), `e2e/`
+  (junit, playwright traces, `run.log`), `pipeline-smoke/`, `backend-runs/`. Without it, `/tmp` is used as
+  before and is cleaned mid-session. One directory per wave; an explicit `GATE_ARTIFACT_DIR`,
+  `E2E_ARTIFACT_DIR` or `OT_TEST_OUT_DIR` still wins. `--dry-run` prints the resolved evidence directories.
+
 - **Test-runner artifacts are per checkout and per run** — `run-backend-tests.sh` writes to `$OT_TEST_OUT_DIR` (default `/tmp/ot-backend-tests`) `/<12-hex hash of the checkout path>/` with `last.{log,xml,meta}` plus `runs/<timestamp>-<pid>.{log,xml}`; `--summary`/`--failures`/`--log` read only THIS checkout's last run (parallel worktrees used to overwrite one shared `last.log`). Newest `OT_TEST_KEEP_RUNS` (10) runs kept per checkout; the end-of-run "Full output:" path is the per-run log.
 
 ## Where the backend pytest phases run: the stack's image (default) or the host venv

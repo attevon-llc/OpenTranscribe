@@ -66,6 +66,11 @@ PORT_TABLE: tuple[tuple[str, str, tuple[int, ...]], ...] = (
     ('PKI_HTTPS_PORT', 'frontend', (8443,)),
     ('PKI_HTTP_PORT', 'frontend', (8080,)),
 )
+# Port variables of services behind a compose profile that no opentr.sh flag turns on. Their default
+# host port (step-ca: 9000) is one of the most contended on a developer machine, so a stray export
+# names whatever else listens there; a stack that does not run the service cannot be mixed with it.
+# Parity with opentr.sh's OT_PROFILE_GATED_PORT_VARS is policed by test_stack_target.py.
+PROFILE_GATED_PORT_VARS = frozenset({'STEP_CA_PORT'})
 # Stock host ports, used only for the offset cross-check (a WARN, never a failure).
 STOCK_BASE = {
     'FRONTEND_PORT': 5173,
@@ -352,6 +357,8 @@ def verify_ports(stack: Stack, env: dict[str, str]) -> None:
     for var, _service, _cports in PORT_TABLE:
         value = env.get(var, '')
         if not value.isdigit() or int(value) in stack.ports.values():
+            continue
+        if var in PROFILE_GATED_PORT_VARS and var not in stack.ports:
             continue
         everything = list_containers() if everything is None else everything
         owner = port_owner(value, everything)

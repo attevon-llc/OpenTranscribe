@@ -32,7 +32,8 @@
 #                                                   # whose code changed; never writes last.xml, never evidence
 #   ./scripts/run-backend-tests.sh --log            # path to this checkout's latest full log
 #
-# Artifacts: $OT_TEST_OUT_DIR (default /tmp/ot-backend-tests) / <12-hex hash of this checkout's
+# Artifacts: $OT_TEST_OUT_DIR (default $OT_ARTIFACTS_DIR/backend-runs when that durable wave
+# directory is set, else /tmp/ot-backend-tests) / <12-hex hash of this checkout's
 # path> / {last.log,last.xml,last.meta, runs/<timestamp>-<pid>.{log,xml}}. The newest
 # OT_TEST_KEEP_RUNS (default 10) runs of THIS checkout are kept; other checkouts are never touched.
 #   ./scripts/run-backend-tests.sh --throwaway-db [--keep] [pytest args]
@@ -71,7 +72,9 @@ NC='\033[0m'
 # this checkout's toplevel path, so concurrent runs from different git worktrees can never
 # overwrite each other, and `--summary` / `--failures` / `--log` only ever describe THIS checkout's
 # last run (they previously read one shared last.* and re-reported another worktree's results).
-OUT_BASE="${OT_TEST_OUT_DIR:-/tmp/ot-backend-tests}"
+# shellcheck source=lib/artifacts-dir.sh
+source "$SCRIPT_DIR/lib/artifacts-dir.sh"
+OUT_BASE="${OT_TEST_OUT_DIR:-$(artifacts_dir backend-runs /tmp/ot-backend-tests)}"
 CHECKOUT_KEY="$(printf '%s' "$REPO_ROOT" | sha256sum | cut -c1-12)"
 OUT_DIR="$OUT_BASE/$CHECKOUT_KEY"
 KEEP_RUNS="${OT_TEST_KEEP_RUNS:-10}"

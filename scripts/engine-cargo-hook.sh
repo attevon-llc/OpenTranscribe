@@ -17,7 +17,10 @@
 #   deny    cargo deny check (licences, bans, sources, advisories)
 #   shear   cargo shear --locked --deny-warnings (dependencies no source line uses, or that belong
 #           in [dev-dependencies]; deliberate exceptions are `[package.metadata.cargo-shear]
-#           ignored` entries, each with a comment saying why)
+#           ignored` entries, each with a comment saying why), once in every Rust workspace
+#           under engine/ (SHEAR_WORKSPACES: engine/ itself, the three kernels crates and fuzz/,
+#           each of which declares its own [workspace]); every workspace runs, then any failure
+#           fails the gate
 #   ratchet scripts/guards/check_rust_lint_ratchet.py: rustc lints with findings left may not grow
 #   kernels cargo xtask kernels check (committed PTX/cubins, manifests, embeds, feature gate)
 #
@@ -124,12 +127,30 @@ run_deny() {
     cargo deny check
 }
 
+# Every manifest under engine/ that opens its own [workspace], relative to engine/: cargo-shear
+# reads one workspace per run, so a run from engine/ never sees the others.
+SHEAR_WORKSPACES=(
+    .
+    kernels/ot-engine-kernels
+    kernels/ot-nn-kernels
+    kernels/ot-whisper-kernels
+    fuzz
+)
+
 run_shear() {
     command -v cargo-shear >/dev/null || {
         echo "cargo-shear is not installed: cargo install cargo-shear --locked" >&2
         exit 1
     }
-    cargo shear --locked --deny-warnings
+    local dir failed=()
+    for dir in "${SHEAR_WORKSPACES[@]}"; do
+        echo "== cargo shear: engine/$dir" >&2
+        (cd "$dir" && cargo shear --locked --deny-warnings) || failed+=("$dir")
+    done
+    if ((${#failed[@]})); then
+        echo "cargo shear failed in: ${failed[*]}" >&2
+        return 1
+    fi
 }
 
 run_ratchet() { python3 "$REPO_ROOT/scripts/guards/check_rust_lint_ratchet.py"; }

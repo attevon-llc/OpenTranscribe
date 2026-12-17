@@ -128,3 +128,16 @@ def test_engine_proto_drift_hook_uses_the_exact_dev_pin() -> None:
     assert _hook_dependencies(config, "engine-proto-drift") == [
         f"grpcio-tools=={_dev_pin(req, 'grpcio-tools')}"
     ]
+
+
+@pytest.mark.parametrize(
+    ("hook_id", "package"),
+    [
+        ("guard-yaml-lint", "yamllint"),
+    ],
+)
+def test_lint_ratchet_hooks_use_the_exact_dev_pin(hook_id: str, package: str) -> None:
+    # Each ratchet runs its tool itself and refuses any version but the dev pin (its PINNED
+    # constant); the hook env must carry exactly that pin or the guard refuses every CI run.
+    config, req = _load()
+    assert _hook_dependencies(config, hook_id) == [f"{package}=={_dev_pin(req, package)}"]

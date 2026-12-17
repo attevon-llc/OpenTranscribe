@@ -695,6 +695,17 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # yamllint (https://yamllint.readthedocs.io/en/stable/, the `default` preset less the three rules
+      # Prettier owns: scripts/guards/config/yamllint.yaml) over every tracked YAML file, counted per
+      # path::rule against baselines/yaml_lint.txt. The guard refuses any yamllint but the
+      # backend/requirements-dev.txt pin; language: python gives the hook that pin.
+      - id: guard-yaml-lint
+        name: YAML lint ratchet (yamllint, baselined)
+        entry: python scripts/guards/check_yaml_lint.py
+        language: python
+        additional_dependencies: ['yamllint==1.38.0']
+        pass_filenames: false
+        files: \.ya?ml$|^scripts/guards/(check_yaml_lint\.py|_baseline\.py|config/yamllint\.yaml|baselines/yaml_lint\.txt)$
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

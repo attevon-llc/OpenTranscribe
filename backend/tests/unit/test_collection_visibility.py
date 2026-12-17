@@ -24,6 +24,7 @@ from app.services.collection_visibility import NO_VISIBLE_COLLECTION
 from app.services.collection_visibility import collections_on_files
 from app.services.collection_visibility import resolve_collection_filter
 from app.services.collection_visibility import visible_collection_ids
+from tests.unit._request_session import bridge_own_session
 
 
 def _user(db, label: str) -> User:
@@ -310,15 +311,9 @@ class TestSearchCollectionFilterUsesLiveMembership:
 
     @staticmethod
     def _filters(monkeypatch, db_session, collection_id: int) -> list[dict]:
-        from contextlib import contextmanager
-
         from app.services.search.hybrid_search_service import HybridSearchService
 
-        @contextmanager
-        def _test_session():
-            yield db_session
-
-        monkeypatch.setattr("app.db.session_utils.session_scope", _test_session)
+        bridge_own_session(monkeypatch, db_session)
         return HybridSearchService()._build_filters(
             7, None, None, None, None, collection_id=collection_id
         )

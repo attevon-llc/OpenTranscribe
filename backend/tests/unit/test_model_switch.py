@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import logging
 import uuid as uuid_pkg
-from contextlib import contextmanager
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -59,13 +58,6 @@ def _legacy_opensearch_provider(monkeypatch):
 # =============================================================================
 # Helpers
 # =============================================================================
-
-
-@contextmanager
-def _yield_session(db):
-    """Stand-in for ``session_scope()`` handing out the test's savepoint session,
-    matching the pattern documented/used in ``test_dispatch.py``."""
-    yield db
 
 
 def _make_media_file(db_session, user, status: FileStatus) -> MediaFile:
@@ -119,10 +111,9 @@ def test_dispatch_reindex_dispatches_the_triggering_user_even_with_no_files(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
-        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id)
+        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
     # The triggering user is always included, plus one coordinator per
     # pre-existing completed owner already in the database.
@@ -142,10 +133,9 @@ def test_dispatch_reindex_covers_every_owner_of_a_completed_file_not_just_the_ca
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
-        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id)
+        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
     expected_owners = baseline | {normal_user.id, other_user.id}
     assert result["reindex_users"] == len(expected_owners)
@@ -167,13 +157,12 @@ def test_dispatch_reindex_triggering_user_is_dispatched_first(db_session, normal
         return MagicMock(id=f"task-{kwargs['user_id']}")
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", side_effect=_record),
     ):
         # Use the higher-numbered user as the trigger so "first" cannot be
         # explained by ascending id order alone.
         triggering_user = max(normal_user.id, other_user.id)
-        dispatch_reindex_for_every_owner(triggered_by=triggering_user)
+        dispatch_reindex_for_every_owner(triggered_by=triggering_user, db=db_session)
 
     assert call_order[0] == triggering_user
     assert {normal_user.id, other_user.id} <= set(call_order)
@@ -192,10 +181,9 @@ def test_dispatch_reindex_deduplicates_multiple_completed_files_from_the_same_ow
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
-        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id)
+        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
     # DISTINCT on user_id: three completed files from one owner still means
     # exactly one coordinator dispatch for that owner.
@@ -216,10 +204,9 @@ def test_dispatch_reindex_ignores_owners_whose_files_are_not_completed(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
-        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id)
+        result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
     # other_user owns no COMPLETED file, so is not a coordinator target --
     # only the triggering user plus whatever was already in the database.
@@ -240,12 +227,12 @@ def test_dispatch_reindex_with_a_named_scope_covers_exactly_those_owners(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(
             triggered_by=normal_user.id,
             file_uuids_by_owner={other_user.id: ["uuid-a", "uuid-b"]},
+            db=db_session,
         )
 
     assert set(result["reindex_task_ids"].keys()) == {other_user.id}
@@ -266,12 +253,12 @@ def test_dispatch_reindex_drops_a_named_owner_with_an_empty_file_list(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(
             triggered_by=normal_user.id,
             file_uuids_by_owner={other_user.id: [], normal_user.id: ["uuid-a"]},
+            db=db_session,
         )
 
     assert set(result["reindex_task_ids"].keys()) == {normal_user.id}
@@ -304,12 +291,11 @@ def test_dispatch_reindex_raises_when_delay_fails_and_message_reports_partial_pr
         raise RuntimeError("Retry limit exceeded while trying to reconnect to the broker")
 
     with (
-        patch("app.db.session_utils.session_scope", lambda: _yield_session(db_session)),
         patch("app.tasks.reindex_task.reindex_transcripts_task.delay", side_effect=_boom),
         caplog.at_level(logging.ERROR),
     ):
         with pytest.raises(ReindexDispatchError) as exc_info:
-            dispatch_reindex_for_every_owner(triggered_by=normal_user.id)
+            dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
     message = str(exc_info.value)
     assert f"1 of {total_owners} users" in message

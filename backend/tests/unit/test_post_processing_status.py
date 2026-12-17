@@ -39,6 +39,7 @@ from app.core.enums import PostProcessingTask
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services import post_processing_status as pps
+from tests.unit._request_session import bridge_own_session
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _APP = _BACKEND / "app"
@@ -92,8 +93,7 @@ def _yield_session(db) -> Iterator[Any]:
 @pytest.fixture
 def bridged(monkeypatch, db_session):
     """The reporter's own session (and takedown_service's) see the test's savepoint rows."""
-    monkeypatch.setattr("app.db.session_utils.session_scope", lambda: _yield_session(db_session))
-    return db_session
+    return bridge_own_session(monkeypatch, db_session)
 
 
 @pytest.fixture

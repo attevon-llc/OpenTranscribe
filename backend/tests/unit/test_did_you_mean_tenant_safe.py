@@ -8,8 +8,10 @@ collate removed from the body the stub offers every candidate, so the test fails
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy.orm import Session
 
 from app.services.search import access_filter
 from app.services.search import did_you_mean
@@ -28,6 +30,7 @@ class _Cluster:
         self.docs = docs
         self.candidates = candidates
         self.bodies: list[dict[str, Any]] = []
+        self.acl_sessions: list[Any] = []
 
     def search(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
         self.bodies.append(body)
@@ -58,12 +61,13 @@ def cluster(monkeypatch):
     )
     monkeypatch.setattr(did_you_mean._client, "opensearch_client", c)
     monkeypatch.setattr(did_you_mean, "_chunks_index_verified", lambda *_: True)
+
     # The ACL clause's organization-collection arm is a Postgres read; none here.
-    monkeypatch.setattr(
-        access_filter,
-        "_acl_clause",
-        lambda user_id, org: {"term": {"accessible_user_ids": user_id}},
-    )
+    def _acl(user_id: int, org: int | None, db: Any) -> dict[str, Any]:
+        c.acl_sessions.append(db)
+        return {"term": {"accessible_user_ids": user_id}}
+
+    monkeypatch.setattr(access_filter, "_acl_clause", _acl)
     return c
 
 
@@ -93,3 +97,11 @@ def test_query_is_bounded(cluster):
 def test_same_text_is_not_a_correction(cluster):
     cluster.candidates = ["Zyxtrolex"]
     assert get_did_you_mean("zyxtrolex", user_id=2, organization_id=2) is None
+
+
+def test_the_request_session_reaches_the_scope_filter(cluster):
+    request_db = MagicMock(spec=Session)
+
+    get_did_you_mean("zyxtrolax", user_id=1, organization_id=1, db=request_db)
+
+    assert cluster.acl_sessions == [request_db]

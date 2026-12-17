@@ -115,9 +115,10 @@ def test_embedding_stage_programming_error_propagates(monkeypatch):
 
 
 def test_file_metadata_db_outage_logs_traceback(monkeypatch, caplog):
+    from app.db import session_utils
     from app.tasks.transcription import notifications
 
-    monkeypatch.setattr(notifications, "session_scope", _db_down)
+    monkeypatch.setattr(session_utils, "SessionLocal", _db_down)
     with caplog.at_level(logging.WARNING):
         meta = notifications.get_file_metadata(5)
     assert meta["filename"] == "File 5"
@@ -125,12 +126,13 @@ def test_file_metadata_db_outage_logs_traceback(monkeypatch, caplog):
 
 
 def test_file_metadata_programming_error_propagates(monkeypatch):
+    from app.db import session_utils
     from app.tasks.transcription import notifications
 
     def bug():
         raise TypeError("bug")
 
-    monkeypatch.setattr(notifications, "session_scope", bug)
+    monkeypatch.setattr(session_utils, "SessionLocal", bug)
     with pytest.raises(TypeError):
         notifications.get_file_metadata(5)
 

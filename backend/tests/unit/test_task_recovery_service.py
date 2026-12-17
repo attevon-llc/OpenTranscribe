@@ -24,15 +24,21 @@ cannot see rows that live inside this suite's savepoint — so
 ``recover_stuck_task``, ``recover_user_files``,
 ``recover_stuck_files_without_celery_tasks``, ``recover_oom_error_files`` and
 ``recover_retriable_error_files`` would all exercise a permanently-failing
-dispatch rather than their real behaviour.
+dispatch rather than their real behaviour. The exception is the bottom section:
+it replaces that dispatch seam to pin that overlapping ``recover_user_files`` runs
+queue a file once.
 """
 
 from __future__ import annotations
 
 import uuid
+from contextlib import contextmanager
+from contextlib import nullcontext
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -386,3 +392,102 @@ def test_oom_exhaustion_log_reports_the_configured_ceiling_not_the_orm_default(
     warning_messages = [r.message for r in caplog.records if r.levelname == "WARNING"]
     assert any("max_retries: 9" in msg for msg in warning_messages)
     assert not any("max_retries: 3" in msg for msg in warning_messages)
+
+
+# =============================================================================
+# recover_user_files: overlapping runs queue a file once
+# =============================================================================
+# ``system.recover_user_files`` is late-acked and sent by three API routes. Two runs at once
+# (a double click, the admin sweep beside a user's own request, a redelivery) each re-dispatched
+# the same file: the task took no lock, and the PENDING-too-long branch dispatched without the
+# active-task check its PROCESSING sibling makes. The dispatch seam is replaced (it opens its own
+# session), so these need no database.
+
+
+class _ActiveTaskCount:
+    """The session ``recover_user_files`` reads: the file has ``count`` active Task rows."""
+
+    def __init__(self, count: int) -> None:
+        self._count = count
+
+    def query(self, *_args):
+        return self
+
+    def filter(self, *_args):
+        return self
+
+    def count(self) -> int:
+        return self._count
+
+
+class _InMemoryLocks:
+    """The lock manager's contract: a key held by one run is refused to another."""
+
+    def __init__(self) -> None:
+        self.held: set[str] = set()
+
+    @contextmanager
+    def acquire_lock(self, key: str, timeout: int = 300, blocking_timeout: int = 0):
+        acquired = key not in self.held
+        self.held.add(key)
+        try:
+            yield acquired
+        finally:
+            if acquired:
+                self.held.discard(key)
+
+
+@pytest.mark.parametrize(("active_tasks", "expected"), [(1, []), (0, [41])])
+def test_a_long_pending_file_is_requeued_only_when_no_task_is_active(
+    service, monkeypatch, active_tasks, expected
+):
+    from app.services import task_recovery_retry
+
+    dispatched: list[int] = []
+
+    def _dispatch(_db, media_file_id: int) -> bool:
+        dispatched.append(media_file_id)
+        return True
+
+    monkeypatch.setattr(
+        task_recovery_retry.system_settings_service, "should_retry_file", lambda *_a: True
+    )
+    monkeypatch.setattr(service, "schedule_file_retry_after_release", _dispatch)
+    waited = timedelta(hours=service.config.PENDING_FILE_RETRY_THRESHOLD + 1)
+    media_file = SimpleNamespace(
+        id=41, status=FileStatus.PENDING, retry_count=0, upload_time=NOW - waited
+    )
+
+    stats = service.recover_user_files(_ActiveTaskCount(active_tasks), [media_file])
+
+    assert dispatched == expected
+    assert stats["tasks_retried"] == len(expected)
+
+
+def test_an_overlapping_recover_user_files_run_queues_nothing(monkeypatch):
+    from app.tasks import recovery
+    from app.utils import task_lock
+
+    queued: list[str] = []
+    overlapping: list[dict] = []
+
+    def _recover(_db, files):
+        queued.extend(files)
+        if len(queued) == 1:  # the second run starts while the first is still working
+            overlapping.append(recovery.recover_user_files_task.run(7))
+        return {"files_recovered": 0, "tasks_retried": len(files), "files_completed": 0}
+
+    monkeypatch.setattr(task_lock, "task_lock_manager", _InMemoryLocks())
+    monkeypatch.setattr(recovery, "session_scope", lambda: nullcontext(MagicMock()))
+    monkeypatch.setattr(
+        recovery.task_detection_service,
+        "find_user_problem_files",
+        lambda _db, _user_id, organization_id: ["file-of-user-7"],
+    )
+    monkeypatch.setattr(recovery.task_recovery_service, "recover_user_files", _recover)
+
+    summary = recovery.recover_user_files_task.run(7)
+
+    assert queued == ["file-of-user-7"]
+    assert summary["tasks_retried"] == 1
+    assert overlapping[0]["skipped"] is True

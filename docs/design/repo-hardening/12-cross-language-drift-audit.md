@@ -1,6 +1,8 @@
 # 12 Cross-language drift audit
 
-- Status: planned
+- Status: in progress. Phase 1 done: XL-1 (`inventory/shell.md`), XL-2
+  (`inventory/cross-language.md`), XL-G5 (`scripts/guards/check_unused_pub.py`) and XL-3 (a
+  `verified` column in every inventory)
 - Requirements: R2, R4, R6, R11, R12, R13, R14, R15, R16 ([list](00-requirements.md))
 - Depends on: 15 (XL-B, for XL-G)
 - Work items: XL-G, XL-G5, XL-1, XL-2, XL-3, XL-4, XL-5, SH-1, SH-2
@@ -148,8 +150,10 @@ Phase 1, after RS-1 has reported. The one phase-1 work item that is not read-onl
 - **Checks:** `$PY -m pytest backend/tests/unit/test_guard_unused_pub.py -n 0`; the guard run
   once on the real tree if the tool is installed, else listed as pending the phase exit;
   `scripts/safe-precommit.sh run --files <touched>`.
-- **Guard:** hook `guard-rust-unused-pub`, wired by the coordinator at the phase-1 exit with
-  the planted-violation proof.
+- **Guard:** `guard-rust-unused-pub`, wired by the coordinator at the phase-1 exit with the
+  planted-violation proof. It takes about 7 minutes (it builds a SCIP index), so it is not a
+  plain pre-push hook: it runs as a CI job and in every wave's part A, and as a pre-push hook
+  only when the push changes `engine/**` (`files: ^engine/`).
 - **Done:** an exported Rust item no other crate uses fails the check; RS-4 empties the
   baseline in phase 3a.
 
@@ -202,15 +206,36 @@ Phase 1, after RS-1 has reported. The one phase-1 work item that is not read-onl
 
 - **Owns:** `scripts/**/*.sh` helper definitions and the concepts on XL-1's list; the shell
   files outside `scripts/` that XL-1 gave it; `release-manifest.txt` in phase 3a, for rows a
-  shipped script newly needs. Not `opentr.sh` and `scripts/cli/` (CLI-1), not the four files of
+  shipped script newly needs; `scripts/guards/allowlists/file_size.txt`; its lines of
+  `scripts/guards/allowlists/suppressions.txt`; `scripts/lib/scan-dockle.sh` (SUP-1b rows). Not `opentr.sh` and `scripts/cli/` (CLI-1), not the four files of
   SH-2, not `run-backend-tests.sh` and `scripts/lib/throwaway-pg.sh` (TST-5), not the manager
   and installer (UPG-2, ENV-3, FP-4).
-- **Steps:** replace each private helper with the `scripts/lib/` one; move each duplicated
-  concept to its home, comparing behaviour first (two helpers that look alike may print
-  different things); delete the functions ShellCheck SC2329 reports as never invoked; apply
-  SUP-1b's verdict to each `shellcheck disable` in these files (114 in the tree): fix the code,
-  or keep the directive with its reason. Follow the Google Shell Style Guide for function
-  layout, `main` and quoting.
+- **Steps:**
+  1. First commit: `scripts/lib/log.sh` becomes a shipped file: a `release-manifest.txt` row
+     and an offline-package file, `die` and `print_error` on stderr (a test pins it), its
+     header no longer forbids shipped scripts from sourcing it, and `test_release_manifest.py`
+     agrees. Only then do shipped scripts move onto it.
+  2. Replace each private helper with the `scripts/lib/` one; move each duplicated concept to
+     its home, comparing behaviour first (two helpers that look alike may print different
+     things). Split `scripts/common.sh` by concern into shipped `scripts/lib/` rows
+     (`inventory/shell.md` section 6), and remove its entry from the file-size allowlist.
+  3. **SC2329 is not proof of dead code.** ShellCheck 0.12 reports a trap handler as never
+     invoked when the script also calls `exit`, and cannot see a function called by name
+     (`phase NN fn`, a callback, `export -f`) or a test stub. None of the 109 findings is dead
+     (`inventory/shell.md` section 7). Delete nothing on SC2329 alone. Apply SUP-1b's verdict
+     to each: a `# shellcheck disable=SC2329 -- <reason>` directive (or a restructure, such as
+     dropping a final `exit` that only repeats the status), and a row in
+     `scripts/guards/allowlists/suppressions.txt` for the phase review. 22 such directives:
+     SH-1 writes its files' rows, SH-2 the rows of its four files. `run-mutation-tests.sh`
+     `port_open` is live (a sourced library calls it).
+  4. Apply SUP-1b's verdict to each other `shellcheck disable` in these files (114 in the
+     tree): fix the code, or keep the directive with its reason. In
+     `scripts/lib/scan-dockle.sh`, write the reason of each Dockle ignore beside its flag (the
+     reasons sit today in `.dockleignore`, which nothing reads; CTR-3 deletes it in phase 4).
+  5. Lower the numbers of `scripts/guards/allowlists/file_size.txt` to today's sizes
+     (`setup-opentranscribe.sh` 2,723, 345 below its entry; `opentranscribe.sh` 2,591, 322
+     below), so neither can regrow unseen.
+  Follow the Google Shell Style Guide for function layout, `main` and quoting.
 - **Checks:** `shellcheck`; `shfmt`; each touched script's `--help` and one failing call,
   captured before and after and equal (tests and users read this output); self-tests where
   they exist; the manifest unit tests (a shipped script sources only shipped files).
@@ -223,20 +248,24 @@ Phase 1, after RS-1 has reported. The one phase-1 work item that is not read-onl
 - **Owns:** `scripts/e2e/update-visual-baselines.sh` (1,022 lines),
   `scripts/fetch-rag-eval-data.sh` (1,219), `scripts/release-tests/lib/guardrails.sh` (1,112),
   `scripts/release-tests/test-upgrade.sh` (2,820), the new modules they split into, and the
-  four lines of those files in `scripts/guards/baselines/file_size.txt`. Not
-  `scripts/guards/allowlists/file_size.txt`: its three entries are the single-file installers,
-  which other work items own and XL-1 reviews. Runs in phase 3a, after UPG-1 has merged.
+  four lines of those files in `scripts/guards/baselines/file_size.txt`; its lines of
+  `scripts/guards/allowlists/suppressions.txt`. Not `scripts/guards/allowlists/file_size.txt`
+  (SH-1's in phase 3a). Runs in phase 3a, after UPG-1 has merged.
 - **Steps:** capture `--help` and the dry-run output of each; split by concern into sourced
   modules beside the file (`scripts/release-tests/lib/` already holds the pattern); move code
   verbatim first, then re-point callers; point tests that read a script's text at the module
-  that now holds it; apply SUP-1b's verdicts for these files.
+  that now holds it; apply SUP-1b's verdicts for these files. The SC2329 findings of
+  `test-upgrade.sh` (31, phase functions called by name) and `fetch-rag-eval-data.sh` (a
+  callback) are kept with a reasoned directive and a row in
+  `scripts/guards/allowlists/suppressions.txt`, never deleted (SH-1 step 3).
 - **Checks:** the captures are equal before and after; `shellcheck`; `shfmt`; the release-test
   self-tests (`selftest-cleanup.sh`, `selftest-feature-checks.sh`); the unit tests that read
   these scripts. The scenario runs are pending the full test run.
 - **Guard:** `guard-file-size`: the four entries leave the baseline.
 - **Done:** none of the four files is over the cap; with CLI-1 and CTR-4 done,
-  `baselines/file_size.txt` is empty, and the only shell files over the cap are the three on
-  the allowlist, each with a reason the phase review accepted.
+  `baselines/file_size.txt` is empty, and the only shell files over the cap are the ones left
+  on the allowlist (the two installers once SH-1 has split `scripts/common.sh`), each with a
+  reason the phase review accepted.
 
 ### XL-4 One source per repeated fact (R2)
 

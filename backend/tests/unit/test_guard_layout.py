@@ -122,6 +122,8 @@ def test_frontend_and_tests_rules() -> None:
                 "backend/tests/unit/auth/test_y.py",
                 "backend/tests/test_z.py",
                 "backend/tests/e2e/test_w.py",
+                "backend/tests/shard_manifest.py",
+                "backend/tests/.env.test.example",
             ]
         )
     ) == {"backend/tests/unit/test_x.py", "backend/tests/test_z.py"}

@@ -21,7 +21,6 @@ backend/tests/plan_worlds.py	1	a loose test file that TST-8 moves into its tier 
 backend/tests/probe_join.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/query_budget.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/run_identity.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/shard_manifest.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/stack_preflight.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/state_resets.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/test_admin_endpoints.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

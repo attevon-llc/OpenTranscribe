@@ -60,7 +60,11 @@ class Entry:
 
 
 def load(path: Path) -> dict[str, Entry]:
-    """Parse ``path``; a missing file is an empty baseline. Raises ``ValueError`` on a bad line."""
+    """Parse ``path``; a missing file is an empty baseline. Raises ``ValueError`` on a bad line.
+
+    The reason of every line must be a real written one (:func:`_is_real_reason`, the rule
+    :func:`write_initial` applies on write), so a hand edit cannot slip a placeholder in.
+    """
     if not path.exists():
         return {}
     entries: dict[str, Entry] = {}
@@ -70,6 +74,9 @@ def load(path: Path) -> dict[str, Entry]:
         parts = raw.split('\t')
         if len(parts) != 3 or not parts[0] or not parts[2].strip():
             msg = f'{path}:{lineno}: expected "key<TAB>value<TAB>reason" with a reason: {raw!r}'
+            raise ValueError(msg)
+        if not _is_real_reason(parts[2]):
+            msg = f'{path}:{lineno}: the reason is a placeholder, write why: {parts[2].strip()!r}'
             raise ValueError(msg)
         try:
             value = int(parts[1])
@@ -100,15 +107,12 @@ _URL = re.compile(r'https?://\S+')
 def load_allowlist(path: Path, classes: tuple[str, ...] = ALLOWLIST_CLASSES) -> dict[str, Entry]:
     """Parse an allowlist (same TSV as a baseline); a missing file is empty.
 
-    Every reason must be a real written reason (``audit_tests.allowlist.is_real_reason``) that
-    starts with one of ``classes``; ``stub-gap`` must also carry the upstream issue URL.
-    Raises ``ValueError`` otherwise.
+    Every reason must be a real written reason (checked by :func:`load`) that starts with one
+    of ``classes``; ``stub-gap`` must also carry the upstream issue URL. Raises ``ValueError``
+    otherwise.
     """
     entries = load(path)
     for key, entry in entries.items():
-        if not _is_real_reason(entry.reason):
-            msg = f'{path}: allowlist entry {key!r} has no real reason: {entry.reason!r}'
-            raise ValueError(msg)
         tag = next(
             (
                 c

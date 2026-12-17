@@ -488,12 +488,24 @@ repos:
       # Every kind check_suppressions.py reads, in every file type it reads (its _in_scope): Python,
       # shell, YAML and Helm templates, TOML/INI/config text, Rust, SQL, Markdown, the web sources,
       # stylesheets, and Dockerfiles (`# dockerfile-exempt: <reason>`, `hadolint ignore`).
+      # TWO TIERS, the same split as bandit: the commit stage reads only the staged files (a whole-tree
+      # walk was about 20 s on nearly every commit, and the `files:` pattern matches nearly every
+      # file type); the pre-push stage and CI walk the tree. Counts, the lowered and stale rows of
+      # other files and the type-ignore ratchet are the tree walk's.
       - id: guard-suppressions
+        name: every suppression comment carries a rule and a reason (staged files)
+        entry: python3 scripts/guards/check_suppressions.py
+        language: system
+        files: \.(py|pyi|sh|bash|ya?ml|tpl|toml|cfg|ini|conf|txt|rs|sql|mdx?|ts|tsx|js|mjs|cjs|svelte|css|scss|html)$|(^|/)Dockerfile[^/]*$|\.Dockerfile$|^scripts/guards/
+        stages: [pre-commit]
+      - id: guard-suppressions
+        alias: guard-suppressions-tree
         name: every suppression comment carries a rule and a reason (counts and reasons baselined)
         entry: python3 scripts/guards/check_suppressions.py
         language: system
         pass_filenames: false
         files: \.(py|pyi|sh|bash|ya?ml|tpl|toml|cfg|ini|conf|txt|rs|sql|mdx?|ts|tsx|js|mjs|cjs|svelte|css|scss|html)$|(^|/)Dockerfile[^/]*$|\.Dockerfile$|^scripts/guards/
+        stages: [pre-push]
       - id: guard-style-literals
         name: stylesheet colours, spacing, radii, shadows use design tokens (baselined)
         entry: python3 scripts/guards/check_style_literals.py
@@ -1124,16 +1136,26 @@ repos:
         files: ^\.github/(workflows|actions)/.*\.ya?ml$|^scripts/guards/check_actions_pinned\.py$
 
   # A private username or user@<private address> must not land in any tracked file (issue #874),
-  # and a cloud-vendor name must not land in backend/app or frontend/src. One scan, the same
-  # entry as .github/workflows/seam-guard.yml; it reads git ls-files, so it takes no filenames.
+  # and a cloud-vendor name must not land in backend/app or frontend/src. The same entry as
+  # .github/workflows/seam-guard.yml, which scans the whole tree.
   - repo: local
     hooks:
+      # TWO TIERS, the same split as bandit: the commit stage reads only the staged files (the
+      # whole-tree scan was about 5 s on every commit), the pre-push stage walks the tree. CI runs
+      # the tree scan in seam-guard.yml, so pre-commit.yml skips both tiers (SEAM_GUARD_HOOKS).
       - id: guard-naming-leaks
+        name: no private names or cloud-vendor names in staged files
+        entry: python3 scripts/guards/check_naming_leaks.py
+        language: system
+        stages: [pre-commit]
+      - id: guard-naming-leaks
+        alias: guard-naming-leaks-tree
         name: no private names or cloud-vendor names in tracked files
         entry: python3 scripts/guards/check_naming_leaks.py
         language: system
         pass_filenames: false
         always_run: true
+        stages: [pre-push]
 
   # A component that was never scanned must never read as a clean one (issue #681).
   #

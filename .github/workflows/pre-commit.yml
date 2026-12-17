@@ -49,7 +49,18 @@ env:
   # backend/tests/unit/test_superseded_hook_skips.py). Skipped ONLY in the commit-stage leg,
   # because the pre-push leg of this same workflow re-checks the same files. Not for local
   # commits, which run the pre-commit stage alone. SKIP: https://pre-commit.com/#temporarily-disabling-hooks
-  SUPERSEDED_COMMIT_HOOKS: frontend-check,bandit,guard-stylelint-staged
+  SUPERSEDED_COMMIT_HOOKS: frontend-check,bandit,guard-stylelint-staged,guard-suppressions
+  # Commit-stage hooks that pass vacuously under `--all-files` because they compare the STAGED change
+  # (gitleaks --staged) or the index with HEAD (check-parity-ledger), and in CI the index IS HEAD.
+  # Their real check runs elsewhere in this workflow: the pre-push `gitleaks-tree` hook, and the
+  # "Parity ledger" step against the merge-base. Skipped in the commit-stage leg so its tick does not
+  # claim a check that did not happen (table + proof: test_superseded_hook_skips.py).
+  VACUOUS_COMMIT_HOOKS: gitleaks,check-parity-ledger
+  # Both tiers of guard-naming-leaks run the script seam-guard.yml already runs over the whole tree.
+  # That workflow is the one kept: it is a separate named check, it also fires on pushes to
+  # master and release/** (this workflow does not), and it needs no pre-commit environment. One run
+  # per PR, not two. Skipped in both legs here (the id skips the staged and the tree tier).
+  SEAM_GUARD_HOOKS: guard-naming-leaks
   # The engine Rust gates run in engine.yml (one runner, with cargo-deny installed), so both legs
   # skip them here instead of running each twice. backend/tests/unit/test_engine_gates_wired.py
   # fails if this list and the engine hooks or engine.yml disagree.
@@ -156,7 +167,7 @@ jobs:
           # scripts/guards/) cannot find anything on a PR that touches neither; `--all-files`
           # would still run them, which is what made a backend-only PR pay for npm and vite.
           # The `changes` job's frontend filter includes the same roots, plus the hook config.
-          SKIP: ${{ format('{0},{1},{2}', env.SUPERSEDED_COMMIT_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '') }}
+          SKIP: ${{ format('{0},{1},{2},{3},{4}', env.SUPERSEDED_COMMIT_HOOKS, env.VACUOUS_COMMIT_HOOKS, env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '') }}
 
       # The check-parity-ledger hook compares the staged change with HEAD; in CI the index IS HEAD,
       # so the `--all-files` run above passes it vacuously. This step is the real check: the
@@ -194,7 +205,7 @@ jobs:
           # Needs the backend venv's torch; the backend-tests job runs the same
           # `generate-openapi.py --check` as a required step. The frontend-only hooks are also
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
-          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1}', env.ENGINE_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0}', env.ENGINE_GATE_HOOKS) }}
+          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1},{2}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0},{1}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS) }}
 
       # Loads the FFmpeg.wasm core cached above in Chromium through @ffmpeg/ffmpeg's own worker
       # and extracts audio from a committed MP4. It proves what no other step does: the core

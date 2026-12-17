@@ -47,7 +47,7 @@ def test_write_initial_round_trips_through_load(tmp_path):
     assert bl.compare(FINDINGS, loaded, unit="lines") == []
 
 
-@pytest.mark.parametrize("reason", ["", "   ", "TODO", "no reason given", "tbd"])
+@pytest.mark.parametrize("reason", ["", "   ", "TODO", "no reason given", "tbd", "x"])
 def test_write_initial_refuses_missing_or_placeholder_reason(tmp_path, reason):
     path = tmp_path / "g.tsv"
     with pytest.raises(bl.ScanError):
@@ -158,6 +158,24 @@ def test_load_error_names_the_offending_line_number(tmp_path):
 def test_load_missing_reason_message_is_not_the_integer_message(tmp_path):
     path = _write(tmp_path, "a.py\t3\t\n")
     with pytest.raises(ValueError, match=r"g\.tsv:1: expected .*with a reason"):
+        bl.load(path)
+
+
+@pytest.mark.parametrize("reason", ["x", "TODO", "tbd", "no reason given", "fixme"])
+def test_load_rejects_a_placeholder_reason_a_hand_edit_could_add(tmp_path, reason):
+    path = _write(tmp_path, f"a.py\t1\t{reason}\n")
+    with pytest.raises(ValueError, match=r"g\.tsv:1: the reason is a placeholder"):
+        bl.load(path)
+
+
+def test_every_committed_baseline_and_allowlist_loads():
+    guards = _LIB.parent
+    own_format = {"doc_references.txt"}  # its allowlist has its own parser
+    files = sorted((guards / "baselines").glob("*.txt")) + [
+        p for p in sorted((guards / "allowlists").glob("*.txt")) if p.name not in own_format
+    ]
+    assert "usage.txt" in {p.name for p in files}, "the glob found no baselines"
+    for path in files:
         bl.load(path)
 
 
@@ -448,7 +466,7 @@ def test_tighten_never_edits_allowlist_file(tmp_path):
     allow = _allowlist(tmp_path, "applied-history x")
     before = allow.read_text()
     base = tmp_path / "b.tsv"
-    base.write_text("z.py\t5\treason\n")
+    base.write_text("z.py\t5\tthe row under test\n")
     bl.tighten(base, {"z.py": 3}, bl.load(base))
     assert allow.read_text() == before
 

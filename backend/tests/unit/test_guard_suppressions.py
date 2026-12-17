@@ -7,6 +7,7 @@ A guard that matches nothing reports a clean tree, so each kind has a must-fire 
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -564,3 +565,61 @@ def test_empty_prints_the_true_counts(
     assert _run(tmp_path, monkeypatch, files) == 0
     assert _run(tmp_path, monkeypatch, files, "--empty") == 1
     assert "[count] shellcheck-disable::scripts: 1" in capsys.readouterr().err
+
+
+@pytest.mark.unit
+def test_given_files_are_checked_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    files = _tree(
+        tmp_path,
+        {"backend/app/bad.py": "x = 1  # noqa\n", "backend/app/ok.py": "x = 1\n"},
+    )
+    assert _run(tmp_path, monkeypatch, files, "backend/app/bad.py") == 1
+    assert _run(tmp_path, monkeypatch, files, "backend/app/ok.py") == 0, (
+        "a violation in a file that was not given is the push stage's to report"
+    )
+    assert _run(tmp_path, monkeypatch, files) == 1
+
+
+@pytest.mark.unit
+def test_given_files_ignore_stale_baseline_rows_of_other_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = _tree(
+        tmp_path,
+        {"backend/app/old.py": "x = 1  # noqa\n", "backend/app/ok.py": "x = 1\n"},
+    )
+    write = ("--write-baseline", "--reason", "suppression: written before the rule existed")
+    assert _run(tmp_path, monkeypatch, files, *write) == 0
+    (tmp_path / "backend/app/old.py").write_text("x = 1\n")
+    assert _run(tmp_path, monkeypatch, files, "backend/app/ok.py") == 0
+    assert _run(tmp_path, monkeypatch, files, "backend/app/old.py") == 1, (
+        "the given file's own stale row is reported"
+    )
+
+
+@pytest.mark.unit
+def test_given_files_count_the_tree_only_when_a_file_gained_a_suppression(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ok = "# shellcheck disable=SC2086 # split wanted\nx $y\n"
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    files = _tree(tmp_path, {"scripts/x.sh": ok, "scripts/y.sh": "echo hi\n"})
+    write = ("--write-baseline", "--only", "counts", "--reason", _WHY)
+    assert _run(tmp_path, monkeypatch, files, *write) == 0
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "base"], check=True)
+    (tmp_path / "scripts/x.sh").write_text(ok + "echo more\n")
+    assert _run(tmp_path, monkeypatch, files, "scripts/x.sh") == 0
+    (tmp_path / "scripts/y.sh").write_text(ok)
+    assert _run(tmp_path, monkeypatch, files, "scripts/y.sh") == 1, (
+        "a second suppression of the kind is a new count and needs an allowlist entry"
+    )
+
+
+@pytest.mark.unit
+def test_given_files_refuse_tighten_and_write_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = _tree(tmp_path, {"backend/app/ok.py": "x = 1\n"})
+    assert _run(tmp_path, monkeypatch, files, "backend/app/ok.py", "--tighten") == 2

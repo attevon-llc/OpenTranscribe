@@ -55,6 +55,11 @@ def _run(root: Path, baseline: str = "", allowlist: str = "", *extra: str) -> in
         "print_error(){ echo x; }",
         "ok ()   { :; }",
         "print_header() {",
+        "err() { echo x >&2; }",
+        "warn() {",
+        "function step {",
+        "pass(){ :; }",
+        'command_exists() { command -v "$1"; }',
     ],
 )
 def test_helper_definitions_are_counted(line: str) -> None:
@@ -72,6 +77,10 @@ def test_helper_definitions_are_counted(line: str) -> None:
         '  die "message"',
         "info=1",
         "okay() {",
+        "error() {",
+        "stepper() {",
+        "passthrough() {",
+        "command_exists_all() {",
     ],
 )
 def test_other_lines_are_not_helper_definitions(line: str) -> None:

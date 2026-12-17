@@ -84,35 +84,15 @@ MODEL_CACHE_DIR="${1:-./models}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# scripts/lib/env_reader.py is a dev/CI-only helper: it lives in the repo checkout but is
-# NOT in release-manifest.txt, so it never reaches a standalone `setup-opentranscribe.sh`
-# install (issue #590/#581). Calling it there raised ModuleNotFoundError-adjacent failures
-# silently swallowed by this script's lack of `set -e`, which degraded every .env read below
-# to "" -- e.g. resolve_downloader_image() falling back to :latest, the exact regression its
-# own comment says it exists to prevent. scripts/common.sh IS shipped
-# (release-manifest.txt) and its read_env_value() is the grep/cut equivalent already used by
-# opentranscribe.sh's shipped backup/restore arm, so use that here instead. Conditional
-# source + fallback definition, identical pattern to opentranscribe.sh (~line 29): an
-# install predating release-manifest.txt's common.sh entry still works, and common.sh's
-# definition wins when present (bash keeps the last definition).
-if [ -f "$SCRIPT_DIR/common.sh" ]; then
-    # shellcheck source=scripts/common.sh
-    . "$SCRIPT_DIR/common.sh"
+# read_env_value comes from scripts/common.sh, the one reader that follows Compose's .env grammar.
+# env_reader.py is a dev/CI-only helper that never reaches a standalone install (issue #590/#581);
+# common.sh is in release-manifest.txt, so it is always beside this script.
+if [ ! -f "$SCRIPT_DIR/common.sh" ]; then
+    echo "scripts/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
+    exit 1
 fi
-if ! declare -F read_env_value >/dev/null 2>&1; then
-    read_env_value() {
-        local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || {
-            echo ""; return 0
-        }
-        grep -E "^${key}=" "$env_file" 2>/dev/null |
-            head -1 |
-            cut -d= -f2- |
-            sed -E 's/[[:space:]]+#.*$//' |
-            tr -d ' "' ||
-            true
-    }
-fi
+# shellcheck source=scripts/common.sh
+. "$SCRIPT_DIR/common.sh"
 
 # The image that does the downloading MUST be the version this deployment runs.
 #

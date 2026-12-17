@@ -21,20 +21,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-if [ -f "$SCRIPT_DIR/common.sh" ]; then
-    # shellcheck source=scripts/common.sh
-    . "$SCRIPT_DIR/common.sh"
+# read_env_value comes from scripts/common.sh, the one reader that follows Compose's .env grammar.
+if [ ! -f "$SCRIPT_DIR/common.sh" ]; then
+    echo "scripts/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
+    exit 1
 fi
-if ! declare -F read_env_value >/dev/null 2>&1; then
-    read_env_value() {
-        local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || {
-            echo ""; return 0
-        }
-        grep -E "^${key}=" "$env_file" 2>/dev/null | head -1 | cut -d= -f2- |
-            sed -E 's/[[:space:]]+#.*$//' | tr -d ' "' || true
-    }
-fi
+# shellcheck source=scripts/common.sh
+. "$SCRIPT_DIR/common.sh"
 
 MODEL_CACHE_DIR="${1:-}"
 if [ -z "$MODEL_CACHE_DIR" ]; then

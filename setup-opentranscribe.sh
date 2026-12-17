@@ -518,6 +518,27 @@ check_network_connectivity() {
     fi
 }
 
+# The base compose file uses `env_file` with `required`, which Compose reads from 2.24.0 on. This
+# installer is downloaded and run alone, so it cannot source the manager's check; it carries an
+# identical copy of opentranscribe.sh's, pinned by backend/tests/unit/tooling/test_compose_floor.py.
+OT_COMPOSE_MIN_VERSION="2.24.0"
+
+# Return 1, with the remedy, when Docker Compose is missing or older than the floor. Runs before
+# anything is downloaded or written.
+ot_compose_version_ok() {
+    local have
+    have=$(docker compose version --short 2>/dev/null || true)
+    have="${have#v}"
+    have="${have%%[-+]*}"
+    case "$have" in [0-9]*.[0-9]*) ;; *) have="" ;; esac
+    if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$OT_COMPOSE_MIN_VERSION" "$have" | sort -V | sed -n 1p)" = "$OT_COMPOSE_MIN_VERSION" ]; then
+        return 0
+    fi
+    echo -e "${RED}❌ Docker Compose ${have:-(not found)} is older than ${OT_COMPOSE_MIN_VERSION}, which this release needs.${NC}" >&2
+    echo -e "${YELLOW}   Nothing was changed. Update Docker Compose, then run this command again.${NC}" >&2
+    return 1
+}
+
 check_dependencies() {
     echo -e "${BLUE}📋 Checking dependencies...${NC}"
 
@@ -560,6 +581,7 @@ check_dependencies() {
         compose_version=$(docker compose version --short)
         echo "✓ Docker Compose $compose_version detected"
     fi
+    ot_compose_version_ok || exit 1
 
     # Check if Docker daemon is running
     local docker_check_output

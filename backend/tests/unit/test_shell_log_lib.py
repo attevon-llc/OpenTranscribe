@@ -40,7 +40,6 @@ def _bash(snippet: str) -> subprocess.CompletedProcess[str]:
         ("print_info", "0;34", "INFO"),
         ("print_success", "0;32", "SUCCESS"),
         ("print_warning", "1;33", "WARNING"),
-        ("print_error", "0;31", "ERROR"),
     ],
 )
 def test_print_helpers_emit_coloured_level_prefix_on_stdout(
@@ -50,6 +49,14 @@ def test_print_helpers_emit_coloured_level_prefix_on_stdout(
     assert result.returncode == 0
     assert result.stdout == f"\033[{code}m[{label}]\033[0m hello world\n"
     assert result.stderr == ""
+
+
+def test_print_error_writes_to_stderr_and_leaves_stdout_clean() -> None:
+    """An error must not land in a value a caller captures with `$(...)`."""
+    result = _bash("print_error 'hello world'")
+    assert result.returncode == 0
+    assert result.stderr == "\033[0;31m[ERROR]\033[0m hello world\n"
+    assert result.stdout == ""
 
 
 def test_print_header_frames_the_title() -> None:
@@ -64,9 +71,9 @@ def test_print_header_frames_the_title() -> None:
 def test_die_prints_error_and_exits_with_given_code() -> None:
     result = _bash("die 'boom' 7; echo unreachable")
     assert result.returncode == 7
-    assert "[ERROR]" in result.stdout
-    assert "boom" in result.stdout
-    assert "unreachable" not in result.stdout
+    assert "[ERROR]" in result.stderr
+    assert "boom" in result.stderr
+    assert result.stdout == ""
 
 
 def test_die_defaults_to_exit_1() -> None:

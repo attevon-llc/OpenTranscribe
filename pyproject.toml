@@ -114,13 +114,16 @@ module = "app.engine_client._gen.*"
 ignore_errors = true
 
 [tool.bandit]
-exclude_dirs = ["tests", "venv", ".venv", "node_modules"]
+exclude_dirs = ["/tests/", "/venv/", "/.venv/", "/node_modules/"]
+# exclude_dirs entries are matched as SUBSTRINGS of the path, so each is wrapped in slashes: a bare
+# "tests" also skipped app modules such as api/endpoints/asr_connection_tests.py (0 lines scanned).
 # Both bandit hooks read this file (`-c pyproject.toml` from the repo root); the backend file has no
 # bandit table. Each skip has a ruff rule that checks the same thing where the code is linted
 # with the backend's `S` family, so the finding is not lost, only reported once.
 skips = [
     "B101",  # assert_used: asserts narrow types in app code and are the point of tests; ruff S101 is ignored for the same reason
     "B105",  # hardcoded_password_string: bandit 1.9 also flags dict values and type-name strings beside a password-like key (52 hits, none a secret: "bearer", "int", setting keys); ruff S105 enforces it (backend/pyproject.toml selects "S")
+    "B106",  # hardcoded_password_funcarg: flags an EMPTY password argument too (the LDAP anonymous bind); ruff S106 enforces it and ignores empty strings
     "B404",  # subprocess import: importing the module is not a finding; the calls are (B603 stays on, ruff S603)
     "B601",  # paramiko_calls: the repo does not use paramiko; ruff S601 would flag a first use
     "B607",  # start_process_with_partial_path: ruff S607 enforces it (backend/pyproject.toml selects "S")

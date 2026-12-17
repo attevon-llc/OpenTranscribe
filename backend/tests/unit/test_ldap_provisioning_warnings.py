@@ -94,10 +94,14 @@ def _no_group_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
 class TestSyncDispatchWarnings:
     """Pending wave run: these need the database."""
 
-    def test_a_login_that_changes_the_email_warns(self, db_session, caplog, monkeypatch):
-        """The only email change a uid-matched account can take is one the linking guard
-        corroborates (``emails_agree``: the same mailbox, re-cased or re-spaced); a different
-        address is refused before any rewrite (next test)."""
+    def test_a_login_that_re_cases_the_email_is_not_an_email_change(
+        self, db_session, caplog, monkeypatch
+    ):
+        """A uid-matched account takes no address the linking guard does not corroborate
+        (``emails_agree``), and since audit D9 the address it does corroborate (the same mailbox
+        re-cased or re-spaced) is the same identity: no SECURITY warning, and the stored
+        normalised address is kept. A different address is refused before any rewrite (next
+        test); the warning itself is pinned on ``_apply_directory_profile`` above."""
         uid = f"p3-warn-{uuid_pkg.uuid4().hex[:10]}"
         stored, asserted = f"{uid}@example.com", f"{uid}@Example.COM"
         _no_group_mapping(monkeypatch)
@@ -115,10 +119,12 @@ class TestSyncDispatchWarnings:
         db_session.commit()
 
         with caplog.at_level(logging.WARNING, logger="app.auth"):
-            ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, asserted))
+            account = ldap_auth.sync_ldap_user_to_db(db_session, _data(uid, asserted))
 
-        (message,) = _security_warnings(caplog)
-        assert stored in message and asserted in message
+        assert not any("changes the email" in m for m in _security_warnings(caplog))
+        assert account.ldap_uid == uid
+        db_session.expire_all()
+        assert db_session.query(User).filter(User.ldap_uid == uid).one().email == stored
 
     def test_a_login_asserting_a_different_address_is_refused_before_any_rewrite(
         self, db_session, caplog, monkeypatch

@@ -103,7 +103,16 @@ class ConnectionAdmin:
         self._connection = connection
 
     def execute(self, sql: str, params: Mapping[str, Any] | None = None) -> list[tuple[Any, ...]]:
-        """Run ``sql`` through ``exec_driver_sql``; return its rows."""
+        """Run ``sql`` through ``exec_driver_sql``; return its rows.
+
+        A statement interrupted by a ``BaseException`` (pytest-timeout's ``Failed``) leaves the
+        connection invalidated, and SQLAlchemy refuses to reconnect until the transaction is
+        rolled back ("Connection.invalidate", SQLAlchemy 2.0 docs). Rolling it back first lets
+        the cleanup a ``finally`` runs next (``clone``'s drop) reconnect and finish, instead of
+        raising ``PendingRollbackError`` over the original error.
+        """
+        if self._connection.invalidated:
+            self._connection.rollback()
         result = (
             self._connection.exec_driver_sql(sql, dict(params))
             if params is not None

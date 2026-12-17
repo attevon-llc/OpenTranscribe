@@ -114,8 +114,10 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # each add one constraint marker probe, asked of every schema; v500 one function probe (the
     # pg_trgm extension), also asked of every schema. v501 keys on the absence of two
     # ``media_file`` indexes (idx_media_file_uuid, ix_media_file_is_quarantined): two more
-    # index probes, asked of every schema.
-    assert len(head.calls) == 143
+    # index probes, asked of every schema. v502 asks for its record row
+    # (``auth.email_case_normalisation``) only where system_settings exists, the v496 shape:
+    # one more for a head schema, none for an empty one.
+    assert len(head.calls) == 144
     assert len(empty.calls) == 125
 
 

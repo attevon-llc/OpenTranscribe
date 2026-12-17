@@ -365,3 +365,35 @@ def test_the_ddl_lock_hook_leaves_a_private_engine_alone() -> None:
         db_locks._take_shared_before_first_statement(
             _Conn(shared), None, "SELECT 1", {}, None, False
         )
+
+
+class _Interrupt(BaseException):
+    """What pytest-timeout raises in the main thread: a BaseException, not an Exception."""
+
+
+def test_an_interrupted_statement_does_not_turn_the_cleanup_into_a_pending_rollback() -> None:
+    # Wave W0 run 3: pytest-timeout fired inside clone()'s CREATE DATABASE. SQLAlchemy invalidates
+    # a connection on a non-Exception, so the `finally` drop raised PendingRollbackError, hid the
+    # timeout behind it in 40 setup errors, and left the copy behind.
+    from sqlalchemy import create_engine
+    from sqlalchemy import event
+
+    engine = create_engine("sqlite://")
+    interrupt = {"armed": True}
+
+    def _fire(*_args: Any) -> None:
+        # Inside the driver call, where the alarm lands in production.
+        if interrupt["armed"]:
+            interrupt["armed"] = False
+            raise _Interrupt
+
+    event.listen(engine, "do_execute", _fire)
+    event.listen(engine, "do_execute_no_params", _fire)
+
+    with engine.connect() as conn:
+        admin = tpl.ConnectionAdmin(conn)
+        with pytest.raises(_Interrupt):
+            admin.execute("SELECT 1")
+        assert conn.invalidated
+        assert admin.execute("SELECT 2") == [(2,)]
+    engine.dispose()

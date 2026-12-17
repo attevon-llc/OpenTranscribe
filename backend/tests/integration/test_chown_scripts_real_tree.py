@@ -47,6 +47,7 @@ pytestmark = [
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _MODEL_SH = _REPO_ROOT / "scripts" / "fix-model-permissions.sh"
 _VOLUME_SH = _REPO_ROOT / "scripts" / "fix-shared-volume-perms.sh"
+_COMMON_SH = _REPO_ROOT / "scripts" / "common.sh"
 
 _EXPECTED_UID, _EXPECTED_GID = (int(part) for part in EXPECTED_OWNER.split(":"))
 
@@ -124,12 +125,18 @@ def test_the_built_image_still_agrees_with_the_scripts_default_owner() -> None:
 def _make_fake_model_script_root(root: Path, *, model_cache_dir_value: str) -> None:
     """Lay out a throwaway ``<root>/scripts/fix-model-permissions.sh`` + ``<root>/.env``
     project, so the script's own ``PROJECT_ROOT`` (derived from its own path) is ``root``
-    regardless of the caller's CWD."""
+    regardless of the caller's CWD.
+
+    ``scripts/common.sh`` goes beside it, as in every release (``release-manifest.txt``):
+    the script reads ``.env`` through common.sh's ``read_env_value`` and refuses to run
+    without it (a7aaa04cb).
+    """
     scripts_dir = root / "scripts"
     scripts_dir.mkdir(parents=True, exist_ok=True)
     script_copy = scripts_dir / "fix-model-permissions.sh"
     script_copy.write_text(_MODEL_SH.read_text(encoding="utf-8"), encoding="utf-8")
     script_copy.chmod(script_copy.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+    (scripts_dir / "common.sh").write_text(_COMMON_SH.read_text(encoding="utf-8"), encoding="utf-8")
     (root / ".env").write_text(f"MODEL_CACHE_DIR={model_cache_dir_value}\n", encoding="utf-8")
 
 

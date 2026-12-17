@@ -466,6 +466,38 @@ def _build_on(database: str, seed: Seed, migration_url: str) -> dict[str, Any]:
         engine.dispose()
 
 
+# --- scheduling -----------------------------------------------------------------------------
+
+#: The ``xdist_group`` prefix that keeps a seeded module on one worker.
+SEED_GROUP_PREFIX = "plan_seed:"
+
+
+def seed_group(item: Any) -> str | None:
+    """The ``xdist_group`` a seeded module's test needs, or ``None`` (no seed, or grouped already).
+
+    ``seeded_db`` is module-scoped, so every worker that runs one of a module's tests makes its
+    own copy of the seed template; the library world is 392 MB, and under ``--dist loadgroup``
+    the tests of a module spread over every worker. Wave W0 run 3 (2026-12-17): the plan modules
+    of the library world started up to ten copies each at once, each copy took minutes, and 40
+    setups hit the 300 s timeout inside ``CREATE DATABASE``. One group per module makes one copy.
+    """
+    module: Any = getattr(item, "module", None)
+    if not isinstance(getattr(module, "PLAN_SEED", None), Seed):
+        return None
+    if any(True for _ in item.iter_markers("xdist_group")):
+        return None
+    return f"{SEED_GROUP_PREFIX}{module.__name__}"
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Group each seeded module's tests (before xdist reads the groups into the node ids)."""
+    for item in items:
+        group = seed_group(item)
+        if group is not None:
+            item.add_marker(pytest.mark.xdist_group(group))
+
+
 # --- fixtures -------------------------------------------------------------------------------
 
 

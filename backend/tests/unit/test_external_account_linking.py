@@ -48,6 +48,9 @@ class _FakeQuery:
     def filter(self, *_a, **_k):
         return self
 
+    def order_by(self, *_a):
+        return self
+
     def first(self):
         return self._results.pop(0) if self._results else None
 

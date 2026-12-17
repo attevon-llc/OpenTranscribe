@@ -571,7 +571,7 @@ class TestAuthenticateUserBeforeHashReceivesTheUser:
         from unittest.mock import MagicMock
 
         db = MagicMock()
-        db.query.return_value.filter.return_value.first.return_value = user
+        db.query.return_value.filter.return_value.order_by.return_value.first.return_value = user
         return db
 
     def test_the_hook_is_called_once_with_the_loaded_user(self):

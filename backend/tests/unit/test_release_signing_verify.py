@@ -774,7 +774,19 @@ def scratch_repo(tmp_path: Path):
         "docker-compose.yml\nopentranscribe.sh\texec\nmaybe.yml\toptional\n# comment\n"
     )
     (repo / "docker-compose.yml").write_text("services: {}\n")
-    (repo / "opentranscribe.sh").write_text("#!/bin/bash\n")
+    # The manager's release-verifier section, its keyring emptied like the library's, a stale pin.
+    manager_keyring = re.sub(
+        r"(<<'OT_RELEASE_KEYRING'\n).*?(^OT_RELEASE_KEYRING\n)",
+        r"\1\2",
+        extract_function(MANAGER, "ot_release_keyring"),
+        flags=re.DOTALL | re.MULTILINE,
+    )
+    (repo / "opentranscribe.sh").write_text(
+        "#!/bin/bash\n"
+        + manager_keyring
+        + 'OT_RELEASE_VERIFY_SHA256="stale"\n'
+        + extract_function(MANAGER, "ot_verifier_digest")
+    )
     env = {
         "GIT_AUTHOR_NAME": "t",
         "GIT_AUTHOR_EMAIL": "t@t",
@@ -974,6 +986,16 @@ def test_keyring_tool_keeps_installer_in_step_and_check_flags_drift(scratch_repo
     assert tool(scratch_repo, "signing-keys.sh", "check").returncode == 1
     assert tool(scratch_repo, "signing-keys.sh", "sync").returncode == 0
     assert tool(scratch_repo, "signing-keys.sh", "check").returncode == 0
+    # The manager's pin follows the library: the changed library is stamped, and a stale pin fails check.
+    manager = scratch_repo / "opentranscribe.sh"
+    stamped = re.search(r'^OT_RELEASE_VERIFY_SHA256="([0-9a-f]{64})"$', manager.read_text(), re.M)
+    assert stamped, manager.read_text()
+    assert pub.read_text().strip().splitlines()[1] in manager.read_text()
+    manager.write_text(manager.read_text().replace(stamped.group(1), "0" * 64))
+    proc = tool(scratch_repo, "signing-keys.sh", "check")
+    assert proc.returncode == 1 and "OT_RELEASE_VERIFY_SHA256" in proc.stderr
+    assert tool(scratch_repo, "signing-keys.sh", "sync").returncode == 0
+    assert stamped.group(1) in manager.read_text()
     fp = tool(scratch_repo, "signing-keys.sh", "list").stdout.strip()
     assert tool(scratch_repo, "signing-keys.sh", "remove", fp).returncode == 0
     assert tool(scratch_repo, "signing-keys.sh", "list").stdout.strip() == ""

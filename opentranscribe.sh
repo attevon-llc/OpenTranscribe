@@ -45,10 +45,6 @@ fi
 # common.sh: without it the upgrade runs, unwarned.
 # shellcheck source=scripts/lib/stale-env-values.sh
 [ -f ./scripts/lib/stale-env-values.sh ] && . ./scripts/lib/stale-env-values.sh
-# Release signature verification for update-full. Unlike the two above this one is NOT optional:
-# update-full refuses (fail closed) when it is missing, see cmd_update_full.
-# shellcheck source=scripts/lib/release-verify.sh
-[ -f ./scripts/lib/release-verify.sh ] && . ./scripts/lib/release-verify.sh
 
 # Grace period (seconds) for CUDA-holding services on stop/down/restart (issue #782).
 # `:=` is safe to run whether or not common.sh (above) already assigned it -- unlike a
@@ -1955,12 +1951,71 @@ update_print_model_cache_note() {
 # Establish RELEASE_SIGNING_MODE for ref $1: `verified` (signed file list fetched and checked) or, only
 # with --allow-unsigned and only for a ref that publishes no signed metadata, `unsigned`. Returns 1 when
 # the update must not proceed.
-update_require_signature() {
-    if ! declare -F release_signing_begin >/dev/null; then
-        echo -e "${RED}❌ scripts/lib/release-verify.sh is missing, so the release signature cannot be checked.${NC}"
-        echo -e "${YELLOW}   Re-run the installer to restore it.${NC}"
+# ===== release verifier =====
+#
+# update-full verifies a release with scripts/lib/release-verify.sh, but the documented upgrade from
+# 0.6.x starts from an install that has only this file: 0.6.x shipped no verifier. So this script is
+# the trust root and pins the verifier instead of copying it: OT_RELEASE_VERIFY_SHA256 is the SHA-256
+# of that library with its keyring body left out (ot_verifier_digest), and the keyring that counts is
+# this script's own. Both are written by scripts/release/signing-keys.sh sync, never by hand;
+# `signing-keys.sh check` (release stage 30-verify) and test_manager_verifier_bootstrap.py fail when
+# either is stale.
+
+ot_release_keyring() {
+    cat <<'OT_RELEASE_KEYRING'
+# cosign.pub, fingerprint bc42333956c602c0a63596fe871e79ec81848b5ace274b8c01fdf8ad22129346
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAuc52F5BTVLbVi9hkQTAkT3cIdFM
+FfCH4UHvWpynis+XAOJMNEyUY0ItwRipe8/49R7wqdvzxBr+NSckDFpNLA==
+-----END PUBLIC KEY-----
+OT_RELEASE_KEYRING
+}
+
+OT_RELEASE_VERIFY_SHA256="62c281e601d0e7c25ab946c6cdc82913a5568ee66518fee462a262fcd4969c08"
+
+# SHA-256 of verifier file $1 with the body of its keyring heredoc left out.
+ot_verifier_digest() {
+    awk '/<<.OT_RELEASE_KEYRING.$/ { print; skip = 1; next } /^OT_RELEASE_KEYRING$/ { skip = 0 } !skip { print }' "$1" |
+        openssl dgst -sha256 | awk '{print $NF}'
+}
+
+# Load the verifier for ref $1 (raw base URL $2): the install's own copy when it matches the pin, else
+# the release's, fetched over https only. A copy that does not match is never sourced. Returns 1 to refuse.
+update_load_verifier() {
+    local ref="$1" raw="$2" lib=scripts/lib/release-verify.sh copy rc=0
+    if ! command -v openssl >/dev/null 2>&1; then
+        echo -e "${RED}❌ openssl is required to verify the release signature and was not found.${NC}"
         return 1
     fi
+    copy=$(mktemp "${TMPDIR:-/tmp}/ot-release-verify.XXXXXX") || return 1
+    if ! { [ -f "$lib" ] && cp "$lib" "$copy" && [ "$(ot_verifier_digest "$copy")" = "$OT_RELEASE_VERIFY_SHA256" ]; }; then
+        echo "  Fetching the release verifier for ${ref}..."
+        if ! curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 30 \
+            --max-filesize 1048576 "$raw/$lib" -o "$copy"; then
+            echo -e "${RED}❌ Could not fetch the release verifier: $raw/$lib${NC}"
+            rc=1
+        elif [ "$(ot_verifier_digest "$copy")" != "$OT_RELEASE_VERIFY_SHA256" ]; then
+            echo -e "${RED}❌ The release verifier of '${ref}' does not match the one this opentranscribe.sh was released with.${NC}"
+            echo -e "${YELLOW}   Fetch the opentranscribe.sh of the release you are updating to, then run update-full again:${NC}"
+            echo "     curl -fsSL ${raw}/opentranscribe.sh -o opentranscribe.sh"
+            rc=1
+        fi
+    fi
+    if [ "$rc" -eq 0 ]; then
+        # shellcheck source=scripts/lib/release-verify.sh
+        . "$copy"
+        # The digest leaves the keyring out, so the library's own keyring is never the one used.
+        release_signing_keyring() { ot_release_keyring; }
+    fi
+    rm -f "$copy"
+    return "$rc"
+}
+
+# Establish RELEASE_SIGNING_MODE for ref $1 (raw base URL $2): `verified` (signed file list fetched and
+# checked) or, only with --allow-unsigned and only for a ref that publishes no signed metadata,
+# `unsigned`. Returns 1 when the update must not proceed.
+update_require_signature() {
+    update_load_verifier "$1" "$2" || return 1
     release_signing_begin "$1"
 }
 
@@ -2015,7 +2070,7 @@ cmd_update_full() {
     # The dispatcher passes the subcommand itself as $1.
     shift || true
     # The override is a per-run flag only: a value left in the environment must not turn verification off.
-    # Exported because scripts/lib/release-verify.sh, sourced above, is what reads it.
+    # Exported because scripts/lib/release-verify.sh (update_load_verifier) is what reads it.
     export RELEASE_ALLOW_UNSIGNED=0
     unset OPENTRANSCRIBE_ALLOW_UNSIGNED
     local arg allow_downgrade=false resume=false
@@ -2048,7 +2103,7 @@ cmd_update_full() {
         github_raw="${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}/${encoded_branch}"
 
         # Fail closed: nothing below is downloaded until the signed file list for this ref verifies.
-        update_require_signature "$branch" || exit 1
+        update_require_signature "$branch" "$github_raw" || exit 1
         update_refuse_signed_downgrade "$branch" "$allow_downgrade" || exit 1
         update_full_download_and_hand_over "$branch" "$github_raw"
     fi

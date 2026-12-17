@@ -59,9 +59,16 @@ exact ref it is installing, so a valid signature for one release cannot be repla
 
 ## Verifier (installer and updater)
 
-`scripts/lib/release-verify.sh` is the single source. `opentranscribe.sh` sources it; the installer is a
-standalone `curl | bash` file that cannot source a helper, so it embeds a verbatim copy between markers
-(`signing-keys.sh sync` writes it, `check` and a unit test fail on divergence).
+`scripts/lib/release-verify.sh` is the single source. The installer is a standalone `curl | bash` file
+that cannot source a helper, so it embeds a verbatim copy between markers (`signing-keys.sh sync` writes
+it, `check` and a unit test fail on divergence). `opentranscribe.sh` carries no copy: the documented
+upgrade from 0.6.x starts from an install that has only the new manager (0.6.x shipped no verifier), so
+the manager PINS the library instead. `OT_RELEASE_VERIFY_SHA256` is the SHA-256 of the library with its
+keyring body left out, and the manager has its own keyring; it sources the install's library when it
+matches the pin, else the target release's, fetched over https, and refuses anything else. The keyring
+the library carries is never used by the manager, so a fetched library cannot widen trust; the manager
+the user fetched stays the trust root. `signing-keys.sh sync` stamps both, `check` and
+`test_manager_verifier_bootstrap.py` fail when either is stale.
 
 1. Fetch `release-artifacts.sums`: HTTP 404 means the release publishes no signed metadata; any other
    failure (network, 5xx) is refused. If the sums exist, `.sig` must exist too (else refused), and

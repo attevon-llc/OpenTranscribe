@@ -717,7 +717,8 @@ cd <checkout> && ./scripts/release/signing-keys.sh add-public ~/secure-dir/cosig
 ./scripts/release/signing-keys.sh check
 ```
 
-Commit `security/keys`, `scripts/lib/release-verify.sh` and `setup-opentranscribe.sh` together. Keep
+Commit `security/keys`, `scripts/lib/release-verify.sh`, `setup-opentranscribe.sh` and `opentranscribe.sh`
+together. Keep
 `cosign.key` and its password in **different** places in the password manager (a key stored with its
 password protects nothing), and make an offline backup of both. Losing the key means every later release
 is signed by a new key and users must be told; leaking it means a revocation notice and a new key.
@@ -814,7 +815,7 @@ matrix runs the release twice.
 | `scripts/release/NN-<stage>.sh` | One file per stage; each runnable on its own |
 | `scripts/release/release-criteria.yaml` | Gate definitions, read by the script **and** CI |
 | `scripts/release/sign-artifacts.sh`, `signing-keys.sh`, `signing-lib.sh` | Release signing: sign the file list, manage the embedded keyring |
-| `scripts/lib/release-verify.sh` | The verifier (sourced by `opentranscribe.sh`, embedded verbatim in `setup-opentranscribe.sh`) |
+| `scripts/lib/release-verify.sh` | The verifier (pinned by SHA-256 and loaded by `opentranscribe.sh`, embedded verbatim in `setup-opentranscribe.sh`) |
 | `scripts/release-tests/` | The four rehearsal scenarios + `lib/guardrails.sh` |
 | `scripts/release-tests/selftest-cleanup.sh` | Numbered cases over the harness's own destructive paths; prints a pass/fail tally — **run after any `guardrails.sh` change** |
 | `docs/RELEASE_PROCESS.md` | Historical pointer — superseded by this page |

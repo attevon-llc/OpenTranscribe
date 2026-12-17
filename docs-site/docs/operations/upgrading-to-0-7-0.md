@@ -72,6 +72,20 @@ images those containers never become healthy, and the services that wait for the
 `update-full` downloads the compose files of the release your install points at, then pulls the
 images and restarts.
 
+The 0.6.x `opentranscribe.sh` cannot do this upgrade: it keeps running its own old code after it
+downloads the new files. Fetch the 0.7.0 one into your install directory first:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/v0.7.0/opentranscribe.sh -o opentranscribe.sh
+chmod +x opentranscribe.sh
+```
+
+`update-full` checks the release signature before it changes any file. A 0.6.x install has no
+signature checker of its own, so the new script downloads the release's and uses it only if it
+matches the copy the script was released with. If it says the checker does not match, you are
+updating to a different release than the script came from: fetch the `opentranscribe.sh` of that
+release and run `update-full` again.
+
 `update-full` has no `--version` option. It takes the compose files from the release named by
 `OT_IMAGE_TAG` in `.env`, or from the default branch when that is unset or `latest`:
 

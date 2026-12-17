@@ -201,6 +201,15 @@ def test_theme_css_is_out_of_scope_and_tests_are_too() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_dark_theme_token_block_is_exempt_like_root(quote: str) -> None:
+    dark = f"[data-theme={quote}dark{quote}] {{ --field-border: #374151; }}"
+    assert counts(dark, "frontend/src/styles/range-slider.css") == {}
+    assert counts(dark, "frontend/src/components/x.css").get("colour") == 1
+    other = f"[data-theme={quote}light{quote}] {{ --field-border: #374151; }}"
+    assert counts(other, "frontend/src/styles/range-slider.css").get("colour") == 1
+
+
 def test_component_token_sources_are_exempt_but_only_in_styles_root_blocks() -> None:
     root_block = ":root { --field-radius: 8px; --field-border: #d1d5db; }"
     assert counts(root_block, "frontend/src/styles/form-elements.css") == {}

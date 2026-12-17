@@ -198,12 +198,16 @@ fi
 # shellcheck source=/dev/null  # written into the package by build-offline-package.sh
 . "$SCRIPT_DIR/scripts/layout-migration.sh"
 
-# migrate_install_layout's stop step for an offline install: the chain opentr.sh starts it with.
-# `down --remove-orphans`, never `-v`: named volumes are the user's data.
+# migrate_install_layout's stop step for an offline install: the installed opentr.sh (the front end
+# that started this stack, with the chain it started it with, overlays this package retires
+# included). Its `stop` is `down`, never `-v`: named volumes are the user's data. Without it there
+# is nothing that knows the chain, so nothing is moved.
 offline_stop_stack() {
-    local -a chain=(-f docker-compose.yml)
-    if [ -f docker-compose.offline.yml ]; then chain+=(-f docker-compose.offline.yml); fi
-    docker compose "${chain[@]}" down --remove-orphans
+    if [ ! -x "$INSTALL_DIR/opentr.sh" ]; then
+        echo "$INSTALL_DIR/opentr.sh is missing, so the running stack cannot be stopped by the script that started it" >&2
+        return 1
+    fi
+    "$INSTALL_DIR/opentr.sh" stop
 }
 
 # Before anything is installed: the Compose floor, and on a re-install over an older offline

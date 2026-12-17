@@ -122,6 +122,7 @@ still exits 0?" and write that test first.
 | 7 | `python3 scripts/release/check-version-consistency.py` | All version sources agree, single Alembic head |
 | 8 | `backend/venv/bin/python3 scripts/audit-route-coverage.py --json` | Uncovered-route count not increased vs the prior run |
 | 9 | `python3 scripts/dependency-audit.py` | Exit 0: no critical or high advisory in the locked npm, pip or cargo dependencies that is not in `security/dependency-audit-allowlist.yaml`. Exit 3 (a tool did not run, for example no network) is not a pass |
+| 10 | `scripts/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration` | Exit 0, 0 failures, 0 skipped. Runs on a throwaway Postgres migrated with this tree's own alembic, so it needs no dev stack: fresh upgrade to head, round trip down to the last release and back, upgrade of each released schema dump. Does not prove the live dev database |
 
 Leg ids are `1.<row>`: row `1b` is leg `1.1b`. The G0 command of a gated round is
 `scripts/test-matrix.sh 1 --expect-head <sha>`, which runs both hook stages and the dependency audit.
@@ -494,7 +495,7 @@ does not read as a thorough one. `build`/`publish`/`promote` remain `release.sh`
 
 | Stage | Time |
 |---|---|
-| Stage 1 (legs 1.1 to 1.9; 1.1b adds the frontend production build) | 6-9 min before 1.1b and 1.9 were added; not re-measured |
+| Stage 1 (legs 1.1 to 1.10; 1.1b adds the frontend production build) | 6-9 min before 1.1b, 1.9 and 1.10 were added; not re-measured |
 | Cycle 2A | 90-120 min |
 | Cycle 2B | 30-45 min |
 | Cycle 2C | 20 min |

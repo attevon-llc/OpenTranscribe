@@ -199,7 +199,9 @@ def test_every_leg_command_references_only_existing_paths(leg: tuple[str, str, s
     """A leg naming a script that does not exist fails at run time with a shell error, not a
     verdict — and under the old deferred stages it would never even have been noticed."""
     leg_id, _stage, _desc, cmd, _contract = leg
-    missing = [t for t in _repo_path_tokens(cmd) if not (REPO_ROOT / t).exists()]
+    # run-backend-tests.sh cd-s into backend/, so its test paths are relative to there.
+    roots = [REPO_ROOT, REPO_ROOT / "backend"] if "run-backend-tests.sh" in cmd else [REPO_ROOT]
+    missing = [t for t in _repo_path_tokens(cmd) if not any((r / t).exists() for r in roots)]
     assert not missing, (
         f"leg {leg_id} references paths that do not exist: {missing} (command: {cmd})"
     )
@@ -633,6 +635,12 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
     assert re.search(
         r"^\[dry-run\] 1\.9 .*python3 scripts/dependency-audit\.py", done.stderr, re.MULTILINE
     ), done.stderr
+    assert re.search(
+        r"^\[dry-run\] 1\.10 .*scripts/run-backend-tests\.sh --throwaway-db "
+        r"tests/integration/test_migrations\.py -m integration",
+        done.stderr,
+        re.MULTILINE,
+    ), done.stderr
 
 
 @pytest.mark.parametrize(
@@ -642,6 +650,7 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
             "| 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push`", id="1.1b"
         ),
         pytest.param("| 9 | `python3 scripts/dependency-audit.py`", id="1.9"),
+        pytest.param("| 10 | `scripts/run-backend-tests.sh --throwaway-db", id="1.10"),
     ],
 )
 def test_a_leg_with_no_doc_row_still_fails_the_run(tmp_path: Path, missing_row: str):
@@ -697,7 +706,7 @@ def test_status_tsv_has_one_line_per_leg_and_a_red_leg_is_not_retried(tmp_path: 
     done = _matrix(root, "1", "--expect-head", head)
     assert done.returncode == 1, done.stderr
     rows = _status_rows(root)
-    stage1 = ["1.1", "1.1b", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"]
+    stage1 = ["1.1", "1.1b", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"]
     assert [r[0] for r in rows] == stage1
     assert all(len(r) == 4 and r[2] == head and r[3].isdigit() for r in rows), rows
     assert {r[0]: r[1] for r in rows}["1.8"] == "PASS"

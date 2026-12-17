@@ -137,6 +137,8 @@ LEGS=(
     "1.7|1|version consistency|python3 scripts/release/check-version-consistency.py|standard"
     "1.8|1|route coverage|backend/venv/bin/python3 scripts/audit-route-coverage.py --json|standard"
     "1.9|1|dependency advisory audit|python3 scripts/dependency-audit.py|standard"
+    # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
+    "1.10|1|migration gate (throwaway DB)|scripts/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"
     "2a|2|Cycle 2A — integration gate + full e2e + frontend + auth e2e (real vLLM leg excluded, see doc)|scripts/run-dev-tests.sh --full --all-overlays --search-quality && scripts/run-auth-e2e.sh --cleanup --skip-pki|standard"
     # ─── `pre-release` selector (R8): the legs `release.sh` does NOT run ───────────────────────
     # Stage "pre" keeps them out of stages 1-4 and `all` (leg 2a already runs the whole of this
@@ -168,7 +170,7 @@ Usage: scripts/test-matrix.sh <1|2|3|4|all|pre-release> [options]
        scripts/test-matrix.sh --list
 
   1|2|3|4|all   Run the named stage (or all four) from full-test-matrix.md
-  pre-release   Only the legs `release.sh run` does not repeat (1.1b, 2a-overlays, 2a-auth, 2b, 2c, 2d, 3-pki)
+  pre-release   Only the legs `release.sh run` does not repeat (1.1b, 1.10, 2a-overlays, 2a-auth, 2b, 2c, 2d, 3-pki)
   --only <leg>  Run a single leg id (e.g. 1.2, 2b, 3-pki)
   --expect-head <sha>
                 Refuse (exit 3, no leg runs) unless the tree is clean and HEAD is <sha>
@@ -230,10 +232,10 @@ check_doc_sync() {
     # Stage 1: doc has a "| N | \`cmd\`" row for each numbered leg (1b is leg 1.1b).
     local stage1_rows
     stage1_rows="$(grep -cE '^\| [0-9]+b? \| ' "$DOC" || true)"
-    for n in 1 1b 2 3 4 5 6 7 8 9; do
+    for n in 1 1b 2 3 4 5 6 7 8 9 10; do
         grep -qE "^\| $n \| " "$DOC" || missing_in_doc+=("1.$n")
     done
-    [[ "$stage1_rows" -ge 10 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/10)")
+    [[ "$stage1_rows" -ge 11 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/11)")
 
     # Stage 2/3/4: doc has the matching header/anchor text.
     grep -q "Cycle 2A" "$DOC" || missing_in_doc+=("2a")
@@ -248,7 +250,7 @@ check_doc_sync() {
     grep -q '`2a-auth`' "$DOC" || missing_in_doc+=("2a-auth")
 
     # Reverse direction: every doc leg id has a LEGS entry.
-    local doc_leg_ids=(1.1 1.1b 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
+    local doc_leg_ids=(1.1 1.1b 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 1.10 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
     for id in "${doc_leg_ids[@]}"; do
         local found=false
         for entry in "${LEGS[@]}"; do
@@ -569,7 +571,7 @@ run_stage() {
 # so repeating those from the matrix runs the release twice. This is the remainder.
 # Union check: tests/unit/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the release
 # stages cover every LEGS id.
-PRE_RELEASE_LEGS=(1.1b 2a-overlays 2a-auth 2b 2c 2d 3-pki)
+PRE_RELEASE_LEGS=(1.1b 1.10 2a-overlays 2a-auth 2b 2c 2d 3-pki)
 run_pre_release() {
     local id rc=0
     for id in "${PRE_RELEASE_LEGS[@]}"; do run_leg "$id" || rc=$?; done

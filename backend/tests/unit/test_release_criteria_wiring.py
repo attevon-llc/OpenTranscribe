@@ -18,6 +18,7 @@ a stage that fails here is definitely broken.
 """
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -206,3 +207,70 @@ def test_every_declared_criterion_has_a_description_and_severity(stage):
             f"{stage}:{criterion['id']} severity is "
             f"{criterion.get('severity')!r}; must be 'blocking' or 'warn'"
         )
+
+
+def _verdict(tmp_path: Path, gh_body: str | None, expected: str) -> list[str]:
+    """Run gh_account_verdict against a stub `gh` (None: no gh at all), sealed from the host.
+
+    PATH holds only the stub dir plus the one tool the library needs, so the real /usr/bin/gh
+    can never answer; HOME and the XDG dirs are inside tmp_path and cwd is tmp_path, so nothing
+    can be written into the repo (an earlier version leaked a real gh's device-id there).
+    """
+    bindir = tmp_path / "bin"
+    bindir.mkdir(parents=True)
+    (bindir / "sed").symlink_to("/usr/bin/sed")
+    if gh_body is not None:
+        gh = bindir / "gh"
+        gh.write_text(f"#!/bin/bash\n{gh_body}\n")
+        gh.chmod(0o755)
+    home = tmp_path / "home"
+    home.mkdir()
+    done = subprocess.run(
+        [
+            "/bin/bash",
+            "-c",
+            f'source "{RELEASE_DIR}/gh-account-lib.sh"; gh_account_verdict "$1"',
+            "_",
+            expected,
+        ],
+        env={
+            "PATH": str(bindir),
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(home / "c"),
+            "XDG_STATE_HOME": str(home / "s"),
+            "XDG_CACHE_HOME": str(home / "x"),
+        },
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    return done.stdout.rstrip("\n").split("\t")
+
+
+_GH_STATUS = (
+    "echo 'github.com'; echo '  ✓ Logged in to github.com account {who} (/x/hosts.yml)';"
+    " echo '  - Active account: true'"
+)
+
+
+def test_gh_active_account_criterion_is_declared_for_preflight_and_checked_in_it():
+    ids = [c["id"] for c in _doc()["stages"]["preflight"]["criteria"]]
+    assert "gh-active-account" in ids
+    code = (RELEASE_DIR / "10-preflight.sh").read_text()
+    assert "gh-account-lib.sh" in code and "gh_account_verdict" in code
+
+
+def test_gh_account_verdict_records_the_login_and_compares_only_when_pinned(tmp_path: Path):
+    unpinned = _verdict(tmp_path / "a", _GH_STATUS.format(who="releaser"), "")
+    assert unpinned[0] == "pass" and "releaser" in unpinned[1], unpinned
+    pinned = _verdict(tmp_path / "b", _GH_STATUS.format(who="releaser"), "releaser")
+    assert pinned[0] == "pass", pinned
+    wrong = _verdict(tmp_path / "c", _GH_STATUS.format(who="someone-else"), "releaser")
+    assert wrong[0] == "fail" and "someone-else" in wrong[1] and "releaser" in wrong[1], wrong
+
+
+def test_gh_account_verdict_fails_when_logged_out_or_gh_is_missing(tmp_path: Path):
+    assert _verdict(tmp_path / "out", "exit 1", "")[0] == "fail"
+    assert _verdict(tmp_path / "nogh", None, "")[0] == "fail"

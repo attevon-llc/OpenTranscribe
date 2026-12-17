@@ -258,6 +258,12 @@ else
     record remote-builder pass
 fi
 
+# ── GitHub account ─────────────────────────────────────────────────────────
+# shellcheck source=scripts/release/gh-account-lib.sh
+source "$REPO_ROOT/scripts/release/gh-account-lib.sh"
+IFS=$'\t' read -r gh_outcome gh_detail gh_fix < <(gh_account_verdict "${RELEASE_GH_ACCOUNT:-}")
+record gh-active-account "$gh_outcome" "$gh_detail" "$gh_fix"
+
 # ── Scanners ───────────────────────────────────────────────────────────────
 missing_tools=()
 for tool in trivy grype syft; do

@@ -122,6 +122,10 @@ stages:
         description: No uncommitted changes — a release must be reproducible from the tag
         severity: blocking
 
+      - id: gh-active-account
+        description: The active `gh` account on github.com is logged in, and is RELEASE_GH_ACCOUNT when that optional variable is set; its login is recorded
+        severity: blocking
+
       - id: remote-builder
         description: The ARM64 remote builder answers (checked BEFORE the 13.8 GB build starts)
         # blocking, and it must stay blocking: 80-publish.sh cannot publish a

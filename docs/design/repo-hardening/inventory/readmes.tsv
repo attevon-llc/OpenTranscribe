@@ -1,0 +1,93 @@
+kind	readme	lines	budget	verdict	readme_heading	receiving_page	receiving_heading	notes
+readme	README.md	230	80	trim	-	-	-	Keep one line on what it is, the workflow GIF (stale: screenshots.tsv), three strengths, a three-step quickstart, links to the nine docs sections, licence, one acknowledgements line (DEP-4). Delete the feature detail, technology table, from-source, commands, configuration, development, troubleshooting and security sections (docs-site pages and CLAUDE.md say them). FALSE: --gpu-scale described as several worker groups on one card (it is one engine per card). The "written by AI" note is an owner call: keep unless the owner says otherwise
+readme	README-OFFLINE.md	622	-	delete	-	-	-	AUD-2 moves the six blocks below to installation/offline-installation.md, then deletes the file and re-points scripts/build-offline-package.sh and scripts/install-offline-package.sh
+readme	TELEMETRY.md	51	-	delete	-	-	-	Every fact is already on operations/telemetry.md; nothing to carry; re-point links
+readme	backend/README.md	509	60	trim	-	-	-	Keep purpose, dev start through ./opentr.sh, links to backend/CLAUDE.md, /api/docs, developer-guide/architecture. Delete the rest (nested CLAUDE.md files and testing pages say it). FALSE: "PyTorch wheels target CUDA 12.8" (no ML runtime in the backend), gpu-split profile and celery-worker-gpu-transcribe/-diarize (no such services), gpu-scale described as worker groups
+readme	backend/alembic/README.md	101	60	trim	-	-	-	Purpose line plus links to backend/alembic/CLAUDE.md and backend/app/db/CLAUDE.md; everything else repeats them
+readme	backend/app/README.md	356	60	trim	-	-	-	A ten-line module map plus links to backend/CLAUDE.md and the nested guides
+readme	backend/app/api/README.md	493	60	trim	-	-	-	Purpose plus links to api/CLAUDE.md and the generated OpenAPI contract; the endpoint reference goes stale and is deleted
+readme	backend/app/db/README.md	325	60	trim	-	-	-	Purpose plus links; carry the two ratchet blocks below; backend/app/db/CLAUDE.md line ~31 points at this README for the SQL-layer rules and must be re-pointed in the same commit (finding for AUD-2)
+readme	backend/app/models/README.md	177	60	trim	-	-	-	Purpose plus link to models/CLAUDE.md
+readme	backend/app/services/README.md	180	60	trim	-	-	-	Purpose plus link to services/CLAUDE.md; check the pyannote_provider line before deleting
+readme	backend/app/tasks/README.md	279	60	trim	-	-	-	Purpose plus links; confirm the queue-definitions table is in tasks/CLAUDE.md before deleting it here
+readme	backend/app/utils/README.md	184	60	trim	-	-	-	Purpose plus link to utils/CLAUDE.md
+readme	backend/scripts/README.md	76	60	trim	-	-	-	Purpose, "Running these scripts" and one table of script names
+readme	backend/tests/README.md	242	60	trim	-	-	-	Purpose plus links to backend/tests/CLAUDE.md, run-backend-tests.sh, developer-guide/testing; check its troubleshooting bullets against testing "Debugging Tips" first
+readme	backend/tests/e2e/README.md	421	60	trim	-	-	-	Purpose plus links to e2e/CLAUDE.md, run-e2e.sh, developer-guide/testing; carry the Styling A/B block below
+readme	backend/tests/eval/baselines/README.md	146	60	trim	-	-	-	Measured-evidence ledger: keep purpose and the baseline table; the provenance reasoning is on developer-guide/rag-evaluation and eval/CLAUDE.md
+readme	backend/tests/eval/baselines/summary-quality/README.md	30	60	keep	-	-	-	Metrics-file contract
+readme	backend/tests/fixtures/boundary/README.md	64	60	trim	-	-	-	Frozen-data provenance; cut about 4 lines
+readme	backend/tests/fixtures/media/README.md	163	60	trim	-	-	-	Keep purpose, file table, "Tracking in git"; carry two blocks below
+readme	backend/tests/fixtures/mutmut_real_sample/README.md	12	60	keep	-	-	-	Fixture provenance
+readme	backend/tests/parity/ledger/README.md	11	60	keep	-	-	-	Ledger format; the guard reads it
+readme	benchmark/diarization-boundary/README.md	108	60	trim	-	-	-	Keep purpose, not-committed note, layout list; carry two blocks below
+readme	database/README.md	87	60	trim	-	-	-	Keep the schema-authority line and links; the rest repeats backend/app/db/CLAUDE.md, alembic/CLAUDE.md and operations pages
+readme	docs-site/README.md	202	60	trim	-	-	-	Keep what the site is, npm start/build, links to docs-site/CLAUDE.md and contributing; carry the writing block below
+readme	docs-site/architecture-diagrams/README.md	59	60	keep	-	-	-	-
+readme	docs-site/architecture-diagrams/exploration/README.md	18	60	keep	-	-	-	-
+readme	docs/README_OPTIMIZATION.md	358	60	delete	-	-	-	Historical v0.6.x Python pyannote pipeline (removed). DOC-2 (phase 2, owner of docs/) applies it; DOC-2 may keep a trimmed results table if the measurements must stay
+readme	docs/benchmark-results/v080/bank/README.md	107	60	trim	-	-	-	Measured evidence (DOC-2): keep purpose and results table
+readme	docs/benchmark-results/v080/f2/README.md	233	60	trim	-	-	-	Measured evidence (DOC-2): purpose, results table, hardware line
+readme	docs/benchmark-results/v080/gpum/README.md	266	60	trim	-	-	-	Measured evidence (DOC-2): purpose and per-question verdict table; keep the closing-*.md links
+readme	docs/benchmark-results/v080/rf-al/README.md	128	60	trim	-	-	-	Measured evidence (DOC-2): result and table
+readme	docs/benchmark-results/v080/sx2/README.md	36	60	keep	-	-	-	Measured evidence
+readme	docs/benchmark-results/v080/sx3/README.md	24	60	keep	-	-	-	Measured evidence
+readme	docs/benchmark-results/v080/sx4/README.md	108	60	trim	-	-	-	Measured evidence (DOC-2): tools line and table
+readme	docs/benchmark-results/v080/wn/README.md	99	60	trim	-	-	-	Measured evidence (DOC-2): citation and summary table
+readme	docs/diarization-openblas-der/README.md	320	60	trim	-	-	-	Historical v0.6.x DER measurements (DOC-2): purpose and results table; the scripts it names no longer exist
+readme	docs/diarization-vram-profile/README.md	191	60	trim	-	-	-	Historical v0.6.x VRAM measurements (DOC-2): purpose and results table
+readme	docs/engine-benchmark-results/README.md	48	60	keep	-	-	-	-
+readme	docs/rag-results/README.md	188	60	trim	-	-	-	Internal measurement tracking (DOC-2): notice and results index; the method is on developer-guide/rag-evaluation
+readme	docs/upstream-patches/README.md	106	60	trim	-	-	-	Historical v0.6.x pyannote patches (DOC-2): purpose and table, or delete with the patches if obsolete
+readme	docs/whisper-vram-profile/README.md	186	60	trim	-	-	-	Historical v0.6.x WhisperX VRAM study (DOC-2): purpose and results table
+readme	docs/whitepaper/README.md	51	60	keep	-	-	-	The dated "Review status" paragraph goes stale: date it or move it to .claude/work
+readme	engine/README.md	121	60	trim	-	-	-	Purpose, link list, generated crate-map markers (plan 10; not counted); carry four blocks below. FALSE: "./opentr.sh start dev --with-engine" (no such flag; the engine is in every stack)
+readme	engine/crates/ot-engine-text/src/native/lexical/stopwords/README.md	11	60	keep	-	-	-	Data provenance
+readme	frontend/README.md	223	60	trim	-	-	-	Purpose, npm run dev, links to frontend/CLAUDE.md and its per-folder guides; the cloud-seam text repeats frontend/src/lib/cloud/README.md
+readme	frontend/src/lib/cloud/README.md	24	60	keep	-	-	-	-
+readme	scripts/README.md	986	60 plus generated	trim	-	-	-	Purpose paragraph plus the generated index between BEGIN/END GENERATED markers (the "All other scripts" tables are the seed); carry five blocks below; the downloader and permission-fixer sections are already on the site and are deleted. scripts/CLAUDE.md line ~7 points at this README for those families and must be re-pointed in the same commit (finding for AUD-2)
+readme	scripts/perf/load/README.md	423	60	trim	-	-	-	Purpose plus link to developer-guide/performance-testing; carry five blocks below; the page links this README by URL and is re-pointed
+readme	scripts/perf/query-review/README.md	39	60	keep	-	-	-	-
+readme	scripts/release-tests/README.md	298	60	trim	-	-	-	Purpose plus links to scripts/release-tests/CLAUDE.md and developer-guide/releasing; carry five blocks below
+readme	security-reports/README.md	169	60	trim	-	-	-	Purpose, file-name pattern, link to license-compliance; delete "Current Security Status" (stale generated data); carry two blocks below
+readme	security-reports/license-compliance/README.md	93	60	trim	-	-	-	Purpose plus a one-line regeneration pointer; carry two blocks below
+readme	windows-installer/README-WINDOWS.md	141	60	trim	-	-	-	Purpose plus link; the steps repeat windows-installer/INSTALL-WINDOWS.md; carry the overview block below (owner decides whether the Windows installer is a supported path)
+block	README-OFFLINE.md	-	-	-	System Requirements	installation/offline-installation.md	System requirements	New heading; the page has none
+block	README-OFFLINE.md	-	-	-	Building the Offline Package	installation/offline-installation.md	Building the offline package	Extends the short recommendation
+block	README-OFFLINE.md	-	-	-	Installing on Air-Gapped System	installation/offline-installation.md	Installing on an air-gapped system	New heading
+block	README-OFFLINE.md	-	-	-	Troubleshooting	installation/offline-installation.md	Troubleshooting	New heading
+block	README-OFFLINE.md	-	-	-	Maintenance	installation/offline-installation.md	Updating an offline installation	Extends the existing 3-line note
+block	README-OFFLINE.md	-	-	-	Uninstallation	installation/offline-installation.md	Uninstalling an offline installation	New heading
+block	scripts/README.md	-	-	-	Offline Package Builder	installation/offline-installation.md	Building the offline package	Script flags; joins the README-OFFLINE block
+block	scripts/README.md	-	-	-	Installation Script	installation/offline-installation.md	Installing on an air-gapped system	Joins the README-OFFLINE block
+block	scripts/README.md	-	-	-	Offline Management Wrapper	installation/offline-installation.md	Managing an offline installation	New heading; opentranscribe-offline commands
+block	scripts/README.md	-	-	-	Remote ARM64 Builder Setup	developer-guide/releasing.md	Remote ARM64 builder	New heading near "Host-arch-only builds"
+block	scripts/README.md	-	-	-	Docker Build & Push Script	developer-guide/releasing.md	Building and pushing images by hand	New heading; tag strategy and tips
+block	windows-installer/README-WINDOWS.md	-	-	-	Overview	installation/offline-installation.md	Windows installer package	New heading: Inno Setup build from the offline package, prerequisites, model cache, uninstall
+block	README.md	-	-	-	One-line install (Docker Hub images)	installation/deployment-variants.md	Lite (cloud-only)	Only the OPENTRANSCRIBE_LITE=1 unattended form (setup-opentranscribe.sh reads it; the site never names it)
+block	backend/app/db/README.md	-	-	-	SQL layer (ratchet: `scripts/guards/check_sql_layer.py`)	developer-guide/testing.md	Python ratchet guards	Moves on with that heading when AUD-10 splits it to developer-guide/ratchet-guards
+block	backend/app/db/README.md	-	-	-	Query bounds (ratchet: `scripts/guards/check_query_bounds.py`)	developer-guide/testing.md	Python ratchet guards	Same
+block	backend/tests/e2e/README.md	-	-	-	Styling A/B tool (frontend styling layer)	developer-guide/testing.md	Before/after screenshots of a styling change	Self-check, negative control, exit codes, traps; the site has a 9-line summary
+block	backend/tests/fixtures/media/README.md	-	-	-	Exact ffmpeg commands used	developer-guide/testing.md	Available Fixtures	New subheading: how the media fixtures were made
+block	backend/tests/fixtures/media/README.md	-	-	-	`sample_transcript.json` — where each shape comes from	developer-guide/testing.md	Available Fixtures	New subheading: transcript fixture shapes
+block	benchmark/diarization-boundary/README.md	-	-	-	Layout	developer-guide/diarization-boundary-correction.md	Benchmark harness	Corpus layout
+block	benchmark/diarization-boundary/README.md	-	-	-	Cloud-provider testing (reusable Karpathy clips)	developer-guide/diarization-boundary-correction.md	Benchmark harness	Karpathy clips are local dev test material only, never published results (owner rule)
+block	docs-site/README.md	-	-	-	Writing Documentation	developer-guide/contributing.md	Writing documentation	New heading; drop its "heading with a stable anchor {#id}" advice if it contradicts docs-site/CLAUDE.md
+block	engine/README.md	-	-	-	The FFmpeg the tests run against	developer-guide/engine-kernels.md	The FFmpeg the engine tests run against	New heading
+block	engine/README.md	-	-	-	Which GPU the engine opens	operations/engine-preview.md	Which GPU the engine opens	New heading, operator-facing (CUDA_DEVICE_ORDER, declared and forbidden GPUs)
+block	engine/README.md	-	-	-	The VAD	developer-guide/engine-kernels.md	The VAD	New heading
+block	engine/README.md	-	-	-	Patched upstream crates	developer-guide/engine-kernels.md	Patched upstream crates	New heading
+block	scripts/perf/load/README.md	-	-	-	Prepare the stack	developer-guide/performance-testing.md	Concurrent users	Includes the seeded-files caveat
+block	scripts/perf/load/README.md	-	-	-	Personas and what they cover	developer-guide/performance-testing.md	Concurrent users	-
+block	scripts/perf/load/README.md	-	-	-	Load shapes	developer-guide/performance-testing.md	Concurrent users	-
+block	scripts/perf/load/README.md	-	-	-	Engine faults under load (`--faults`)	developer-guide/performance-testing.md	Concurrent users	-
+block	scripts/perf/load/README.md	-	-	-	Reading the result	developer-guide/performance-testing.md	Concurrent users	With "What a run directory holds"
+block	scripts/release-tests/README.md	-	-	-	Recovery from a crashed test run	developer-guide/releasing.md	The rehearsal scenarios	Moves on with that heading to developer-guide/release-rehearsals
+block	scripts/release-tests/README.md	-	-	-	Edge cases & known limitations	developer-guide/releasing.md	The rehearsal scenarios	Same
+block	scripts/release-tests/README.md	-	-	-	Isolation summary	developer-guide/releasing.md	The rehearsal scenarios	Same
+block	scripts/release-tests/README.md	-	-	-	Secrets file	developer-guide/releasing.md	The rehearsal scenarios	Same
+block	scripts/release-tests/README.md	-	-	-	Future releases	developer-guide/releasing.md	The rehearsal scenarios	Check scripts/release/CLAUDE.md first: its version-facts rule may supersede this
+block	security-reports/README.md	-	-	-	Security Scanning Tools	operations/verify-images.md	Published scan reports and how they are made	New heading
+block	security-reports/README.md	-	-	-	Understanding the Reports	operations/verify-images.md	Reading the scan reports	New heading
+block	security-reports/license-compliance/README.md	-	-	-	Regenerating	legal/third-party-licenses.md	Regenerating the licence reports	New heading; the page is pinned by test_third_party_license_doc.py: run it
+block	security-reports/license-compliance/README.md	-	-	-	Known gaps / things to re-check periodically	legal/third-party-licenses.md	Known gaps	New heading; same test

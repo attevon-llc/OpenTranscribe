@@ -161,6 +161,7 @@ YELLOW=''; GREEN=''; RED=''; BLUE=''; NC=''
 cd {tmp_path}
 source "{COMMON}"
 check_environment() {{ :; }}
+migrate_install_layout() {{ :; }}
 fix_model_cache_permissions() {{ :; }}
 get_compose_files() {{ echo ""; }}
 docker() {{ return 0; }}

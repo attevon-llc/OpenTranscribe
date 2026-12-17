@@ -37,6 +37,9 @@ from conftest import TEST_ADMIN_PASSWORD
 from conftest import delete_media_file
 from conftest import wait_for_stable_completion
 from first_run_gate import complete_first_run_wizard
+from gallery_listing import active_statuses
+from gallery_listing import api_active_statuses
+from gallery_listing import gallery_listings_during
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 from timeouts import APP_SHELL_READY_MS
@@ -237,11 +240,6 @@ def api_owned_file_uuid(api_token: str, backend_url: str):
     finally:
         delete_media_file(backend_url, api_token, file_uuid)
 
-
-#: Statuses the backend considers "work in flight", i.e. the states Cancel Processing
-#: exists to act on. Named rather than inlined so the test and any future sibling agree,
-#: and so a new pipeline state is a one-line change instead of a silent miss.
-_ACTIVE_PIPELINE_STATUSES = frozenset({"pending", "processing", "orphaned"})
 
 #: How many stable (before == after) readings to attempt before declaring the library too
 #: churny to judge. Three: a sibling worker's upload takes far longer than one loop.
@@ -637,36 +635,18 @@ class TestBulkActions:
             "Summarize should be enabled when completed files are selected"
         )
 
-    def _active_pipeline_statuses(self, backend_url: str) -> list[str]:
-        """Which active-pipeline states the user's library currently holds, per the API.
+    def _reload_gallery_and_select_all(self) -> list[dict]:
+        """Reload the gallery and select every file; return the listings it loaded them from."""
 
-        ``limit`` is capped at 100 by the endpoint (measured: 200 is a 422), and the
-        payload is ``{"items": [...], "total": N, ...}`` — NOT a bare list and not
-        ``files``. Both were got wrong on the first attempt at this, and either mistake
-        yields an empty list, i.e. a confident wrong expectation.
-        """
-        resp = requests.get(
-            f"{backend_url}/api/files",
-            params={"limit": 100},
-            headers={"Authorization": f"Bearer {self.token}"},
-            timeout=30,
-        )
-        assert resp.status_code == 200, (
-            f"could not read file statuses: {resp.status_code} {resp.text[:200]}"
-        )
-        payload = resp.json()
-        items = payload["items"]
-        assert items, (
-            "the gallery reports no files, so 'select all' selected nothing and this "
-            "assertion would hold vacuously"
-        )
-        return sorted(
-            {
-                str(f.get("status"))
-                for f in items
-                if str(f.get("status")) in _ACTIVE_PIPELINE_STATUSES
-            }
-        )
+        def _reload_and_select() -> None:
+            self.page.reload()
+            _wait_for_gallery_rows(self.page)
+            self.page.click(".select-btn")
+            self.page.wait_for_selector(".select-all-btn", timeout=5000)
+            self._select_all_files()
+
+        listings: list[dict] = gallery_listings_during(self.page, _reload_and_select)
+        return listings
 
     def test_process_cancel_processing_tracks_whether_anything_is_processing(
         self, backend_url: str
@@ -694,15 +674,19 @@ class TestBulkActions:
         opposite direction. The loop requires the library to be in the same state either
         side of the snapshot; it fails loudly if it never settles, rather than skipping.
         """
-        self._select_all_files()
-
         # Obtain ONE reading the library did not change underneath, then judge it below.
         # The loop only gathers evidence; every assertion is unconditional and outside it,
         # so an exhausted loop cannot exit green.
+        #
+        # "Before" is the listing the GALLERY loaded its selection from (the server's own
+        # answer, read off the page's response), not a separate API read: wave W0 run 3 loaded
+        # a sibling's file as `processing`, the file finished within two seconds, and an API
+        # read taken after the load called a correctly ENABLED item wrong.
         stable: tuple[list[str], bool] | None = None
         seen: list[str] = []
         for _ in range(_CANCEL_MENU_ATTEMPTS):
-            before = self._active_pipeline_statuses(backend_url)
+            listings = self._reload_gallery_and_select_all()
+            before = active_statuses(listings[-1]["items"])
 
             # ⚠️ `.process-btn` TOGGLES. On a retry the menu may still be open from the
             # previous iteration, so clicking again CLOSES it and `is_disabled()` then waits
@@ -721,7 +705,7 @@ class TestBulkActions:
             # Kept (issue #431): `is_disabled()` below is a snapshot — no auto-wait.
             disabled = cancel_item.is_disabled()
 
-            after = self._active_pipeline_statuses(backend_url)
+            after = api_active_statuses(backend_url, self.token)
             seen.append(f"before={before} menu_disabled={disabled} after={after}")
             if before == after:
                 stable = (before, disabled)

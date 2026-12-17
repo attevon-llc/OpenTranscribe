@@ -3,8 +3,8 @@
 
 ``scripts/lib/log.sh`` is the one home of ``print_info``, ``print_success``, ``print_error``,
 ``print_warning``, ``print_header``, ``die`` and the rest. A script that defines its own ``die``,
-``log``, ``info``, ``ok``, ``fail``, ``bad`` or ``print_*`` level helper is a second copy that
-drifts. This guard counts such definitions per tracked shell file (``*.sh``) outside
+``log``, ``info``, ``ok``, ``fail``, ``bad``, ``err``, ``warn``, ``step``, ``pass``,
+``command_exists`` or ``print_*`` level helper is a second copy that drifts. This guard counts such definitions per tracked shell file (``*.sh``) outside
 ``scripts/lib/`` and records them in ``baselines/shell_helpers.txt``; the counts may only shrink
 and a file with no entry may not gain one.
 
@@ -35,7 +35,7 @@ _HERE = Path(__file__).resolve().parent
 _GUARDS = Path('scripts') / 'guards'
 LIB_PREFIX = 'scripts/lib/'
 HELPER_NAMES = (
-    r'die|log|info|ok|fail|bad'
+    r'die|log|info|ok|fail|bad|err|warn|step|pass|command_exists'
     r'|print_(?:info|success|error|warning|warn|header|subheader|step|ok|fail)'
 )
 _DEFINITION = re.compile(

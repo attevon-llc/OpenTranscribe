@@ -4,7 +4,7 @@
 repos:
   # General pre-commit hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
+    rev: v6.0.0
     hooks:
       # engine/upstream/patches/ holds `git format-patch` output for avencera's crates: a
       # blank context line is a single space, so stripping whitespace corrupts the patch.

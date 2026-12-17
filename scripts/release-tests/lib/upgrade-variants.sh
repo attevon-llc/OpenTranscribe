@@ -156,13 +156,20 @@ uv_trust_rehearsal_key() {
 }
 
 # uv_new_update_full LABEL DIR: the 0.7.0 manager's update-full, then restart, as the note says.
+# With OT_IMAGE_TAG unset in .env it runs as a real user's does, with no ref given: the manager
+# resolves the latest published release, which rls_start's API answer names as the served ref. A
+# pinned .env names the local image tag, which the server does not serve, so that run is given the
+# served ref.
 uv_new_update_full() {
-    local label="$1" dir="$2" overlay="$2/.variant-overlay.yml" rc=0 ref
+    local label="$1" dir="$2" overlay="$2/.variant-overlay.yml" rc=0 ref branch_env=()
     ref="$(uv_ref)"
+    if [[ -n "$(python3 "$REPO_ROOT/scripts/lib/env_reader.py" "$dir/.env" OT_IMAGE_TAG)" ]]; then
+        branch_env=("OPENTRANSCRIBE_BRANCH=$ref")
+    fi
     uv_write_overlay "$overlay"
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$dir/docs-site"
     pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
-    OPENTRANSCRIBE_BRANCH="$ref" OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
+    env "${branch_env[@]}" OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
         OPENTRANSCRIBE_EXTRA_COMPOSE_FILES="-f $overlay" ./opentranscribe.sh update-full </dev/null || rc=$?
     as_assert_eq "${label}: the 0.7.0 update-full exits 0" "0" "$rc"
     rc=0

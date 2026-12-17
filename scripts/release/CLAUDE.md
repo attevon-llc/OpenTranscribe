@@ -61,7 +61,8 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/release.sh`. Operat
   It runs the REAL shell functions out of the REAL scripts against the REAL GitHub in a temp dir
   — never a re-implementation of the download loop, which would have passed throughout the
   outage. Four paths: fresh install, `update-full` on a pinned install, `update-full` on a
-  pre-pinning install, and the default one-liner's release resolution. **The pin check is the
+  pre-pinning install (it takes the latest published release, the one with a signed list, never
+  the default branch, which publishes none), and the default one-liner's release resolution. **The pin check is the
   load-bearing one**: it compares each downloaded artifact against `git show <tag>:<path>`,
   because a fallback that also pulled *artifacts* from the tip would satisfy an
   existence-only assertion while silently shipping an unpinned install. Needs
@@ -257,7 +258,9 @@ preflight → bump → verify → build → test → scan → rehearse
   source release (`v0.6.1`, `v0.6.0` for a 0.7.0 TO), against the tree under test served by
   `rehearse-local-source.sh` (`rls_start`; started by the phase itself when `rehearse` did not):
   **B-doc** runs the release note's steps (backup, stop, fetch the new manager through the curl wrapper
-  `lib/raw-mirror.sh`, edit `.env`, `update-full`, restart) with `OT_IMAGE_TAG` unset and pinned;
+  `lib/raw-mirror.sh`, edit `.env`, `update-full`, restart) with `OT_IMAGE_TAG` unset and pinned
+  (unset runs with no `OPENTRANSCRIBE_BRANCH`, as a user's does: the manager resolves the latest
+  release, which `rls_start` answers at `OPENTRANSCRIBE_API_BASE/releases/latest` as the served ref);
   **B-legacy** runs the source release's own `update-full` (must fail, data intact), then the new one,
   which must pass every B-doc assertion. Assertions: project, volumes, rows, `.env` byte-identical,
   the layout read from the TARGET's `release-manifest.txt` (`lib/upgrade-layout.sh`: every file the chain names is listed; no root overlay it dropped; `backups/layout-*` holds exactly what the source had and it dropped, none required when nothing moved), no removed-service container, engine

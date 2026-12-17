@@ -13,7 +13,7 @@ code=bind healthy asset:frontend-fonts`, `st_container backend`, `st_prepare pg_
 | 0 | OK | every requirement met (overrides recorded as `OVERRIDDEN`) |
 | 2 | USAGE | bad flags, or `prepare` asked of a non-fresh target |
 | 20 | NO_PROJECT | the project is missing or ambiguous |
-| 21 | WRONG_PROJECT | a port owned by another project, mixed stack, not isolated, refused target |
+| 21 | WRONG_PROJECT | a port owned by another project (an exported `STEP_CA_PORT` is ignored when the stack runs no step-ca: `PROFILE_GATED_PORT_VARS`), mixed stack, not isolated, refused target |
 | 22 | SCHEMA | `alembic_version` differs from this checkout's head (says behind or ahead) |
 | 23 | STALE_CODE | wrong checkout bind-mounted, or image sha is not HEAD with image inputs changed |
 | 24 | UNHEALTHY | a required service is not running or healthy within `ST_HEALTH_TIMEOUT` |

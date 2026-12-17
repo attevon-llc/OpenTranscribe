@@ -593,3 +593,39 @@ def test_refuse_split_accepts_one_project_and_a_throwaway_port(docker: Callable)
     assert st.refuse_split({"POSTGRES_PORT": "5376", "BACKEND_PORT": "5374"}) is None
     # nobody publishes 49321 (a throwaway container), so it names no project
     assert st.refuse_split({"POSTGRES_PORT": "49321", "BACKEND_PORT": "5174"}) is None
+
+
+# ---------------------------------------------------------------- profile-gated ports
+
+# The fake docker lists another project's container on host port 9000.
+_FOREIGN_9000 = mk("portainer", "other-app", "portainer", "127.0.0.1:9000->9000/tcp")
+
+
+def test_a_stray_step_ca_port_naming_another_project_is_ignored(
+    docker: Callable, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """step-ca is a pki-profile service; RED-C-H2 refused four unit tests over a host export."""
+    docker([*stacks(), _FOREIGN_9000])
+    monkeypatch.setenv("STEP_CA_PORT", "9000")
+    assert st.resolve(repo, fresh="demo").project == "otfresh-demo"
+
+
+def test_any_other_exported_port_of_another_project_is_still_refused(
+    docker: Callable, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Control for the test above: the exemption is the profile-gated list, not a hole."""
+    docker([*stacks(), _FOREIGN_9000])
+    monkeypatch.setenv("MINIO_PORT", "9000")
+    with pytest.raises(st.StackError) as err:
+        st.resolve(repo, fresh="demo")
+    assert err.value.code == st.WRONG_PROJECT
+    assert "MINIO_PORT" in err.value.reason
+
+
+def test_the_profile_gated_ports_are_the_ones_opentr_declares() -> None:
+    src = (REPO / "opentr.sh").read_text()
+    block = re.search(r"OT_PROFILE_GATED_PORT_VARS=\(\n(.*?)\n\)", src, re.DOTALL)
+    assert block, "opentr.sh no longer declares OT_PROFILE_GATED_PORT_VARS"
+    declared = set(re.findall(r'"([A-Z_]+_PORT)"', block.group(1)))
+    assert declared
+    assert set(st.PROFILE_GATED_PORT_VARS) == declared

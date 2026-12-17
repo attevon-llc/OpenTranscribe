@@ -18,6 +18,21 @@ sidecar failed with a permission error on its first write. Nothing in the suite 
 on a volume's FIRST creation. This test would have caught it: it derives, from the
 compose files themselves, every named volume a backend-image service mounts, and checks
 each target against Dockerfile.prod's actual reserved-path list.
+
+The first version of this test only looked at mounts under ``/scratch/`` and ``/tmp/``.
+``app_data`` (``/app/data``, the GDPR erasure journal) and ``audit_fallback_logs``
+(``/var/log/opentranscribe``, the audit fallback log) sit outside those prefixes, so
+``Dockerfile.lite`` could go without reserving them and no test noticed: on a lite
+install both volumes came up root-owned and the non-root app user got EACCES. The rule
+is now every named volume a backend-image service mounts read-write, at any path.
+
+References: Docker "Volumes" (https://docs.docker.com/engine/storage/volumes/, "Populate a
+volume using a container": a new volume is initialised from the image's content at the
+mount point, so its ownership comes from the image) and the Dockerfile reference for
+``USER`` (https://docs.docker.com/reference/dockerfile/#user) and ``VOLUME``
+(https://docs.docker.com/reference/dockerfile/#volume: changes made to a volume's path
+after it is declared are discarded, so the directory is created and chowned BEFORE any
+mount and the image never declares the volume itself).
 """
 
 from __future__ import annotations
@@ -34,15 +49,11 @@ DOCKERFILE_ENGINE = REPO_ROOT / "engine" / "docker" / "Dockerfile"
 
 _INTERPOLATION = re.compile(r"\$\{[^}]*\}")
 
-#: A named-volume mount TARGET under one of these prefixes is a pipeline scratch
-#: path — this is what actually distinguishes it from a data-store volume, not
-#: which volume name happens to be declared. A hardcoded volume-name allowlist
-#: was tried first and does not catch the bug class this test exists for: a
-#: *new* scratch volume, added the same way `diar-native-tmp` was, would not be
-#: in the allowlist either. Postgres/OpenSearch/MinIO/Redis data dirs
-#: (`/var/lib/postgresql/data`, `/usr/share/opensearch/data`, `/data`, ...) all
-#: fall outside both prefixes — they are owned by their own image's entrypoint,
-#: not `appuser`, and are correctly out of scope.
+#: The ENGINE image's check is still scoped to pipeline scratch paths: its other volumes
+#: (spool, credentials) are owned by its own entrypoint. The backend images are NOT scoped
+#: this way any more: which services run the backend image decides, not the mount path
+#: (`_backend_service_names`), because `/app/data` and `/var/log/opentranscribe` lie
+#: outside these prefixes and went unchecked.
 _PIPELINE_SCRATCH_PREFIXES = ("/scratch/", "/tmp/")  # noqa: S108 - path prefixes the test matches against; nothing is created  # nosec B108
 
 
@@ -58,35 +69,39 @@ def _compose_named_volumes(path: Path) -> set[str]:
     return set((document.get("volumes") or {}).keys())
 
 
-def _named_volume_mount_targets(service: dict, named_volumes: set[str]) -> set[str]:
-    """Pipeline-scratch mount targets on *service* whose source is a named volume.
-
-    The caller keeps the Rust engine out (`_is_engine_service`): the engine
-    image has its own Dockerfile and its own reservation, checked by
-    `test_every_engine_named_volume_is_reserved_in_the_engine_image`. Every
-    other service counts, whatever it builds from: the base `docker-compose.yml` sets
-    neither `image:` nor `build:` on `backend` at all (an overlay supplies it —
-    dev's `docker-compose.override.yml`, prod's `docker-compose.prod.yml`), so
-    resolving "is this a backend-image service" from the base file alone is
-    unreliable. A bind mount (source starting with
-    `/`, `.`, or `${VAR}`) is never in `named_volumes`, so the model-cache mounts
-    under `/home/appuser/.cache/...` are excluded without needing their own rule. A
-    read-only (`:ro`) mount is skipped too: nothing writes through it.
-    """
-    targets: set[str] = set()
+def _writable_volume_mounts(service: dict) -> list[tuple[str, str]]:
+    """``(source, target)`` of every read-write volume mount of *service*, short or long syntax."""
+    mounts: list[tuple[str, str]] = []
     for volume in service.get("volumes") or []:
-        if not isinstance(volume, str):
+        if isinstance(volume, dict):
+            if volume.get("type") == "volume" and not volume.get("read_only"):
+                mounts.append((str(volume.get("source", "")), str(volume.get("target", ""))))
             continue
-        clean = _INTERPOLATION.sub("", volume).split("#")[0].strip()
+        clean = _INTERPOLATION.sub("", str(volume)).split("#")[0].strip()
         parts = clean.split(":")
         if len(parts) < 2:
             continue
-        source, target = parts[0].strip(), parts[1].strip()
         if len(parts) > 2 and "ro" in parts[2].split(","):
             continue
-        if source in named_volumes and target.startswith(_PIPELINE_SCRATCH_PREFIXES):
-            targets.add(target)
-    return targets
+        mounts.append((parts[0].strip(), parts[1].strip()))
+    return mounts
+
+
+def _named_volume_mount_targets(
+    service: dict, named_volumes: set[str], *, prefixes: tuple[str, ...] = ("/",)
+) -> set[str]:
+    """Mount targets on *service* whose source is a named volume, read-write, under *prefixes*.
+
+    A bind mount (source starting with `/`, `.`, or `${VAR}`) is never in `named_volumes`,
+    so the model-cache mounts under `/home/appuser/.cache/...` are excluded without
+    needing their own rule. A read-only (`:ro`) mount is skipped too: nothing writes
+    through it.
+    """
+    return {
+        target
+        for source, target in _writable_volume_mounts(service)
+        if source in named_volumes and target.startswith(prefixes)
+    }
 
 
 def _is_engine_service(service: dict) -> bool:
@@ -103,42 +118,96 @@ def _is_engine_service(service: dict) -> bool:
     )
 
 
-def _all_backend_named_volume_targets(*, engine: bool = False) -> set[str]:
-    """Walk EVERY docker-compose*.yml, not a fixed subset.
+def _compose_documents() -> list[tuple[dict[str, dict], set[str]]]:
+    """``(services, declared named volumes)`` of EVERY docker-compose*.yml, not a fixed subset.
 
-    ``engine=True`` returns the engine image's targets instead of the backend images'.
-
-    A future overlay that declares and mounts its own scratch volume — the
-    exact shape `docker-compose.diar-native.yml` added — must not be able to
-    sit outside whatever short list this test happened to enumerate.
+    A future overlay that declares and mounts its own volume must not be able to sit
+    outside whatever short list this test happened to enumerate.
     """
+    return [
+        (_compose_services(path), _compose_named_volumes(path))
+        for path in sorted(REPO_ROOT.glob("docker-compose*.yml"))
+    ]
+
+
+def _backend_service_names(documents: list[tuple[dict[str, dict], set[str]]]) -> set[str]:
+    """Names of the services that run a backend image (prod, lite or the dev/bench tags).
+
+    The base `docker-compose.yml` sets neither `image:` nor `build:` on `backend` or the
+    Celery workers; an overlay supplies it (dev's override, prod, lite, bench). So the
+    decision is by service NAME across all files: a name is a backend-image service when
+    any file gives it an `opentranscribe-backend*` image.
+    """
+    return {
+        name
+        for services, _ in documents
+        for name, service in services.items()
+        if "opentranscribe-backend" in str(service.get("image", ""))
+    }
+
+
+def _all_backend_named_volume_targets(*, engine: bool = False) -> set[str]:
+    """Read-write named-volume mount targets of the backend images (or the engine's scratch ones)."""
+    documents = _compose_documents()
+    backend_names = _backend_service_names(documents)
+    declared = set().union(*(volumes for _, volumes in documents))
     targets: set[str] = set()
-    for path in sorted(REPO_ROOT.glob("docker-compose*.yml")):
-        named_volumes = _compose_named_volumes(path)
-        for service in _compose_services(path).values():
-            if _is_engine_service(service) == engine:
-                targets |= _named_volume_mount_targets(service, named_volumes)
+    for services, _ in documents:
+        for name, service in services.items():
+            if engine and _is_engine_service(service):
+                targets |= _named_volume_mount_targets(
+                    service, declared, prefixes=_PIPELINE_SCRATCH_PREFIXES
+                )
+            elif not engine and name in backend_names:
+                targets |= _named_volume_mount_targets(service, declared)
     return targets
 
 
+def _dockerfile_runs(dockerfile: Path) -> list[list[str]]:
+    """Each `RUN` as its `&&`-separated commands, continuation lines joined, comments dropped."""
+    runs: list[list[str]] = []
+    pending = ""
+    for raw in dockerfile.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not pending and (not line or line.startswith("#")):
+            continue
+        if pending and line.startswith("#"):
+            continue
+        pending += " " + line.removesuffix("\\").strip()
+        if line.endswith("\\"):
+            continue
+        instruction, pending = pending.strip(), ""
+        if instruction.startswith("RUN "):
+            runs.append([cmd.strip() for cmd in instruction[len("RUN ") :].split("&&")])
+    return runs
+
+
 def _dockerfile_reserved_paths(dockerfile: Path) -> set[str]:
-    """Paths covered by a `RUN mkdir -p <paths> && chown appuser:appuser <paths>` block."""
-    text = dockerfile.read_text(encoding="utf-8")
-    # Union across every match, not just the first: a second such block earlier in
-    # the file would otherwise silently shadow this one. The regex requires the
-    # exact single-line `mkdir -p ... && \` + `chown appuser:appuser ...` shape this
-    # repo's Dockerfiles currently use — a reformat onto per-path continuation
-    # lines fails closed (reports the path as unreserved rather than silently
-    # passing), but with a misleading "does not chown" message, so that
-    # possibility is called out here and in the assertion text below.
+    """Paths a `RUN` both creates with `mkdir -p` and gives to `appuser:appuser` with `chown`.
+
+    Only a path both created AND chowned is reserved. `chown -R` covers every path the
+    same RUN created beneath the chowned directory (`/app` covers `/app/temp`). Parsing
+    the commands, not one fixed line shape, means a reformat of the Dockerfile cannot
+    make this report a reserved path as missing, or the reverse.
+    """
     reserved: set[str] = set()
-    for match in re.finditer(
-        r"RUN mkdir -p ([^\n]+?) && \\\s*\n\s*chown appuser:appuser ([^\n]+)", text
-    ):
-        mkdir_paths = set(match.group(1).split())
-        chown_paths = set(match.group(2).split())
-        # Only a path both created AND chowned is actually reserved.
-        reserved |= mkdir_paths & chown_paths
+    for commands in _dockerfile_runs(dockerfile):
+        created: set[str] = set()
+        for command in commands:
+            words = command.split()
+            if words[:2] == ["mkdir", "-p"]:
+                created |= {w for w in words[2:] if w.startswith("/")}
+            elif words[:1] == ["chown"]:
+                recursive = "-R" in words
+                args = [w for w in words[1:] if w != "-R"]
+                if not args or args[0] != "appuser:appuser":
+                    continue
+                for path in args[1:]:
+                    reserved |= {
+                        made
+                        for made in created
+                        if made == path or (recursive and made.startswith(path.rstrip("/") + "/"))
+                    }
     return reserved
 
 
@@ -163,7 +232,9 @@ def test_the_compose_walk_finds_the_known_volumes() -> None:
         "not silently narrow to one"
     )
     targets = _all_backend_named_volume_targets()
-    assert "/scratch/opentranscribe" in targets, "The compose walk found no named volumes at all."
+    assert {"/scratch/opentranscribe", "/app/data", "/var/log/opentranscribe"} <= targets, (
+        f"The compose walk lost a known backend named volume: {sorted(targets)}"
+    )
 
 
 def test_the_reserved_path_parser_can_actually_fail() -> None:
@@ -174,17 +245,36 @@ def test_the_reserved_path_parser_can_actually_fail() -> None:
 def test_a_brand_new_unreserved_scratch_volume_is_caught() -> None:
     """Guard on the guard: reproduces the bug class this file exists for.
 
-    An earlier version of this test scoped the walk to a hardcoded set of
-    already-known volume names (`{"pipeline_scratch", "transcription-temp",
-    "diar-native-tmp"}`). That would not have caught `diar-native-tmp` itself
-    at the moment it was introduced — a NEW volume is, by definition, not in a
-    list of volumes someone already remembered to add. This asserts the
-    prefix-based rule directly: any named volume newly mounted under
-    `/scratch/` or `/tmp/` is found, with no dependency on its declared name.
+    Scoping the walk to known volume names or to `/scratch/` and `/tmp/` would not have
+    caught `diar-native-tmp`, nor `app_data` and `audit_fallback_logs` (`/app/data`,
+    `/var/log/opentranscribe`): a NEW volume is, by definition, not in a list someone
+    already remembered. A read-write named volume at any path is found; a bind mount
+    and a read-only mount are not.
     """
-    service = {"volumes": ["some-brand-new-volume:/tmp/some-brand-new-path"]}
-    targets = _named_volume_mount_targets(service, named_volumes={"some-brand-new-volume"})
-    assert targets == {"/tmp/some-brand-new-path"}  # noqa: S108 - an expected path string; nothing is created  # nosec B108
+    service = {
+        "volumes": [
+            "some-brand-new-volume:/srv/some-brand-new-path",
+            {"type": "volume", "source": "long-syntax-volume", "target": "/srv/long"},
+            "./models:/home/appuser/.cache/huggingface",
+            "ro-volume:/srv/readonly:ro",
+        ]
+    }
+    named = {"some-brand-new-volume", "long-syntax-volume", "ro-volume"}
+    assert _named_volume_mount_targets(service, named) == {"/srv/some-brand-new-path", "/srv/long"}
+
+
+def test_a_chown_of_only_part_of_the_mounts_is_not_enough(tmp_path: Path) -> None:
+    """Guard on the guard: `chown -R` covers what the RUN created below it, nothing else."""
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_text(
+        "FROM scratch\n"
+        "RUN mkdir -p /app /app/temp && \\\n    chown -R appuser:appuser /app\n"
+        "RUN mkdir -p /other && chown root:root /other\n"
+        "RUN mkdir -p /unowned\n",
+        encoding="utf-8",
+    )
+    reserved = _dockerfile_reserved_paths(dockerfile)
+    assert reserved == {"/app", "/app/temp"}
 
 
 @pytest.mark.parametrize("dockerfile", [DOCKERFILE_PROD, DOCKERFILE_LITE], ids=lambda p: p.name)

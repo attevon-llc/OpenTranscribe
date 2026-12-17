@@ -211,6 +211,14 @@ RUN mkdir -p /scratch/opentranscribe && \
 RUN mkdir -p /scratch/opentranscribe/engine && \
     chown appuser:appuser /scratch/opentranscribe/engine
 
+# Reserve the two durable-state mount points (compose volumes app_data and audit_fallback_logs):
+# the GDPR erasure journal and the audit fallback log. A new named volume takes its ownership
+# from the image's directory at the mount point (Docker docs, "Volumes"), so without this lite
+# installs got root-owned volumes and the non-root appuser failed with EACCES. See
+# Dockerfile.prod; tests/unit/test_backend_named_volume_ownership.py derives the list.
+RUN mkdir -p /app/data /var/log/opentranscribe && \
+    chown appuser:appuser /app/data /var/log/opentranscribe
+
 # Remove pip from the runtime image. Nothing runs pip after the build, and pip vendors
 # its own urllib3/requests that lag the app's pinned versions, so every vulnerability
 # scan flags the vendored copy. Two copies exist: the base image's (/usr/local) and the

@@ -57,8 +57,7 @@ Regenerate it whenever a requirements file or the lockfile changes, and before e
 
 ```bash
 backend/venv/bin/python scripts/check-requirements-resolve.py --report-dir /tmp/pip-reports
-python3 scripts/check-licenses.py --pip-report-dir /tmp/pip-reports --out-dir /tmp/license-evidence
-cp /tmp/license-evidence/license-gate.csv security-reports/license-compliance/pinned-requirements-licenses.csv
+python3 scripts/check-licenses.py --pip-report-dir /tmp/pip-reports --update-inventory
 ```
 
 ## Why trivy image scans, not `pip freeze` / `npm ls`

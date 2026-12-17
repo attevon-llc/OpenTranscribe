@@ -64,6 +64,7 @@ HOOK_GUARDS=(
     "tier-matrix=check-tier-matrix"
     "parity-ledger=check-parity-ledger"
     "baseline-zero=guard-baseline-zero"
+    "license-pip=license-gate-pip"
 )
 # Guards with no pre-commit hook (CI and scripts/frontend-check.sh run them).
 declare -A EXTRA_GUARDS=(

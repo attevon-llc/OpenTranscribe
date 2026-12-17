@@ -109,8 +109,8 @@ def test_the_data_report_caps_each_list_and_flags_what_it_cut(
     monkeypatch.setattr(speakers_debug, "DEBUG_ROWS_LIMIT", 2)
     monkeypatch.setattr(speakers_debug, "_collect_index_debug_documents", lambda uid: {})
     name = f"Dbg {uuid_pkg.uuid4().hex[:8]}"
-    for _ in range(3):
-        make_profile(db_session, admin_user, name)
+    for n in range(3):  # a user's profile names are unique within a tenant
+        make_profile(db_session, admin_user, f"{name} {n}")
     _named(db_session, admin_user, name, 3)
 
     response = client.get(

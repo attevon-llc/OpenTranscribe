@@ -18,6 +18,11 @@ class _Probe(BaseModel):
 
 
 def control(url: str) -> None:
-    _Probe(count="three")  # EXPECT: arg-type
+    # pydantic's mypy plugin (root pyproject.toml `plugins`) types `__init__` arguments as Any
+    # unless `init_typed = true` is set under `[tool.pydantic-mypy]` (docs: pydantic mypy
+    # integration, "init_typed"), so `_Probe(count="three")` is accepted by design. What the
+    # plugin does type, and what proves the hook sees pydantic, is the field itself.
+    probe = _Probe(count=3)
+    probe.count = "three"  # EXPECT: assignment
     _Probe(cnt=3)  # EXPECT: call-arg
     requests.post(url, json={1, 2})  # EXPECT: arg-type

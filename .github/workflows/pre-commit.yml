@@ -158,6 +158,17 @@ jobs:
           # The `changes` job's frontend filter includes the same roots, plus the hook config.
           SKIP: ${{ format('{0},{1},{2}', env.SUPERSEDED_COMMIT_HOOKS, env.ENGINE_GATE_HOOKS, needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && env.FRONTEND_ONLY_HOOKS || '') }}
 
+      # The check-parity-ledger hook compares the staged change with HEAD; in CI the index IS HEAD,
+      # so the `--all-files` run above passes it vacuously. This step is the real check: the
+      # PR (or merge-queue entry) against the point where it left its target branch, so a deleted
+      # or renamed test without a row in backend/tests/parity/ledger/*.tsv fails the PR.
+      # A manual run has no target branch and skips it.
+      - name: Parity ledger (a deleted test needs a row, against the merge-base)
+        if: matrix.stage == 'pre-commit' && github.event_name != 'workflow_dispatch'
+        run: python3 scripts/guards/check_parity_ledger.py --merge-base --base "$TARGET_REF" --head HEAD
+        env:
+          TARGET_REF: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+
       # ⚠️ BOTH stages, always (issue #688). `pre-commit run` with no --hook-stage runs
       # DEFAULT-stage hooks only, and .pre-commit-config.yaml sets
       # `default_stages: [pre-commit]` — so a hook demoted to `stages: [pre-push]` silently

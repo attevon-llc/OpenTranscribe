@@ -478,6 +478,24 @@ def test_comment_above_is_a_reason() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "above",
+    [
+        "#!/bin/bash",
+        "#!/usr/bin/env bash",
+        "# -*- coding: utf-8 -*-",
+        "# vim: set ft=sh sw=2 :",
+        "# mypy: ignore-errors",
+        "# pylint: disable=all",
+    ],
+)
+def test_a_shebang_or_tool_directive_above_is_not_a_reason(above: str) -> None:
+    src = f"{above}\n# shellcheck disable=SC2086\nx $y\n"
+    sites = guard.line_sites(src, "a.sh")
+    assert [s.reasoned for s in sites] == [False], sites
+
+
+@pytest.mark.unit
 def test_directive_words_in_strings_and_prose_are_not_suppressions() -> None:
     py = 's = "# fmt: skip"\nt = """\n# shellcheck disable=SC1\n# pragma: no cover\n"""\n'
     assert guard.python_sites(py, "a.py") == []

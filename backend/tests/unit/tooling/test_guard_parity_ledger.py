@@ -120,3 +120,43 @@ def test_unparseable_python_fails_closed(tree: Path) -> None:
 def test_unreadable_input_exits_two(tmp_path: Path) -> None:
     result = _run(tmp_path, "--base", "no-such-ref")
     assert result.returncode == 2, result.stderr
+
+
+def _branch_off_and_delete(tree: Path) -> str:
+    """Fork ``pr``, delete a test there, and let the target branch move on with an unrelated test."""
+    target = subprocess.run(
+        ["git", "-C", str(tree), "rev-parse", "--abbrev-ref", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    _git(tree, "checkout", "-q", "-b", "pr")
+    _write(tree, _TEST_FILE, _ONE_TEST)
+    _git(tree, "commit", "-q", "-am", "delete a test")
+    _git(tree, "checkout", "-q", target)
+    _write(tree, "backend/tests/unit/test_other.py", "def test_other():\n    assert 1\n")
+    _git(tree, "add", "-A")
+    _git(tree, "commit", "-q", "-m", "target moves on")
+    _git(tree, "checkout", "-q", "pr")
+    return target
+
+
+@pytest.mark.unit
+def test_merge_base_mode_fails_a_pr_that_deleted_a_test(tree: Path) -> None:
+    """The CI mode: no staged change, the PR branch is compared with where it left the target."""
+    target = _branch_off_and_delete(tree)
+    assert _run(tree).returncode == 0, "the commit-stage mode sees an empty index and passes"
+    result = _run(tree, "--merge-base", "--base", target, "--head", "HEAD")
+    assert result.returncode == 1, result.stderr
+    assert f"{_TEST_FILE}::TestA.test_gone" in result.stderr
+
+
+@pytest.mark.unit
+def test_merge_base_mode_ignores_tests_the_target_gained_meanwhile(tree: Path) -> None:
+    """A plain two-tip diff would call the target's new test file a deletion; merge-base must not."""
+    target = _branch_off_and_delete(tree)
+    _write(tree, _LEDGER, f"{_TEST_FILE}::TestA.test_gone\tsuperseded\n")
+    _git(tree, "add", "-A")
+    _git(tree, "commit", "-q", "-m", "row")
+    result = _run(tree, "--merge-base", "--base", target, "--head", "HEAD")
+    assert result.returncode == 0, result.stderr

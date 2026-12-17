@@ -2,8 +2,10 @@
 //!
 //! A new crate, or a dependency that points the wrong way, fails here instead of in review.
 //! Only normal and build dependencies count: a dev-dependency does not reach a shipped binary.
+//! The same map is the table in `engine/README.md`, which is checked against this file.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use cargo_metadata::{DependencyKind, MetadataCommand};
 
@@ -52,7 +54,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
     BTreeMap::from([
         ("ot-engine-proto", Some(&[][..])),
         ("ot-engine-config", Some(&[][..])),
-        ("ot-engine-core", Some(&["ot-engine-config"][..])),
+        ("ot-engine-core", Some(&[][..])),
         ("ot-engine-audio", Some(&["ot-engine-core"][..])),
         (
             "ot-engine-gpu",
@@ -71,14 +73,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         (
             "ot-engine-diar",
             // The gender model (`gender` feature) runs on ot-encoder's wav2vec2.
-            Some(
-                &[
-                    "ot-engine-core",
-                    "ot-engine-audio",
-                    "ot-engine-gpu",
-                    "ot-encoder",
-                ][..],
-            ),
+            Some(&["ot-engine-core", "ot-engine-gpu", "ot-encoder"][..]),
         ),
         // The VAD scan, the ASR traits and backends, post-processing.
         // The Silero scan encodes its windows on the engine's one CPU pool (ot-cpu, a leaf crate
@@ -89,7 +84,7 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // `kernels` feature, and ot-nn names no engine crate, so no cycle or engine edge appears.
         (
             "ot-engine-vad",
-            Some(&["ot-engine-core", "ot-engine-audio", "ot-cpu", "ot-nn"][..]),
+            Some(&["ot-engine-audio", "ot-cpu", "ot-nn"][..]),
         ),
         (
             "ot-engine-asr",
@@ -179,8 +174,8 @@ fn allowed_internal() -> BTreeMap<&'static str, Option<&'static [&'static str]>>
         // The Presidio pattern recognizers, CPU only. They read CPython's Unicode
         // predicates and `str.lower` from ot-spacy, which also supplies the lemmas.
         ("ot-pii", Some(&["ot-spacy"][..])),
-        // Cross-file speaker clustering, CPU only; it depends on no engine crate and only
-        // ot-engine-server (the Cluster RPC) depends on it.
+        // Cross-file speaker clustering, CPU only; it depends on no engine crate. The server
+        // (Cluster RPC) and the live crate (consolidation) depend on it.
         ("ot-cluster", Some(&[][..])),
         // The CPU compute layer (GEMM and the budgeted thread pool) of the CPU backends;
         // it knows no model, no engine crate and no CUDA crate.
@@ -317,7 +312,7 @@ fn the_workspace_follows_the_crate_map() -> Result<(), cargo_metadata::Error> {
 fn core_depending_on_tonic_is_reported() {
     let mut edges = clean_edges();
     edges.retain(|(n, _, _)| *n != "ot-engine-core");
-    edges.push(("ot-engine-core", &["ot-engine-config"], &["tonic"]));
+    edges.push(("ot-engine-core", &[], &["tonic"]));
     let found = violations(&graph_of(&edges));
     assert_eq!(found, ["ot-engine-core must not depend on tonic"]);
 }
@@ -378,7 +373,7 @@ fn the_whisper_runtime_depending_on_an_engine_crate_is_reported() {
 fn the_vad_depending_on_the_asr_crate_is_reported() {
     let mut edges = clean_edges();
     edges.retain(|(n, _, _)| *n != "ot-engine-vad");
-    edges.push(("ot-engine-vad", &["ot-engine-core", "ot-engine-asr"], &[]));
+    edges.push(("ot-engine-vad", &["ot-engine-audio", "ot-engine-asr"], &[]));
     let found = violations(&graph_of(&edges));
     assert_eq!(found, ["ot-engine-vad must not depend on ot-engine-asr"]);
 }
@@ -413,4 +408,116 @@ fn a_crate_missing_from_the_map_is_reported() {
     edges.push(("ot-engine-surprise", &[], &[]));
     let found = violations(&graph_of(&edges));
     assert_eq!(found, ["ot-engine-surprise is not in the crate map"]);
+}
+
+const MAP_BEGIN: &str = "<!-- BEGIN CRATE MAP -->";
+const MAP_END: &str = "<!-- END CRATE MAP -->";
+
+/// What the binary's row says in the README table's "may depend on" cell.
+const ANY: &str = "any (the binary)";
+
+fn engine_readme() -> std::io::Result<String> {
+    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md"))
+}
+
+/// The README crate map: crate -> its "may depend on" cell (`None` is the binary's "any").
+/// The table has four columns: crate, family, purpose, may depend on.
+fn readme_map(readme: &str) -> Result<BTreeMap<String, Option<BTreeSet<String>>>, String> {
+    let (_, rest) = readme
+        .split_once(MAP_BEGIN)
+        .ok_or_else(|| format!("engine/README.md has no {MAP_BEGIN}"))?;
+    let (table, _) = rest
+        .split_once(MAP_END)
+        .ok_or_else(|| format!("engine/README.md has no {MAP_END}"))?;
+    let mut map = BTreeMap::new();
+    // The header and its rule line come first.
+    for row in table.lines().filter(|l| l.starts_with('|')).skip(2) {
+        let cells: Vec<&str> = row.trim_matches('|').split('|').map(str::trim).collect();
+        let [name, _family, _purpose, deps] = cells[..] else {
+            return Err(format!("not a four-column row: {row}"));
+        };
+        let deps = match deps {
+            ANY => None,
+            "nothing" => Some(BTreeSet::new()),
+            list => Some(
+                list.split(',')
+                    .map(|d| d.trim().trim_matches('`').to_owned())
+                    .collect(),
+            ),
+        };
+        if map
+            .insert(name.trim_matches('`').to_owned(), deps)
+            .is_some()
+        {
+            return Err(format!("{name} has two rows"));
+        }
+    }
+    Ok(map)
+}
+
+/// Where the README table, the workspace members and `allowed_internal()` disagree.
+fn readme_map_problems(readme: &str, members: &BTreeSet<String>) -> Vec<String> {
+    let map = match readme_map(readme) {
+        Ok(map) => map,
+        Err(problem) => return vec![problem],
+    };
+    let mut found = Vec::new();
+    for member in members.iter().filter(|m| !map.contains_key(*m)) {
+        found.push(format!("{member} has no row in the README crate map"));
+    }
+    let allowed = allowed_internal();
+    for (name, deps) in &map {
+        if !members.contains(name) {
+            found.push(format!(
+                "the README crate map names {name}, which is not a workspace member"
+            ));
+            continue;
+        }
+        let permitted: Option<Option<BTreeSet<String>>> = allowed
+            .get(name.as_str())
+            .map(|p| p.map(|list| list.iter().map(|d| (*d).to_owned()).collect()));
+        if permitted.as_ref() != Some(deps) {
+            found.push(format!(
+                "{name}: the README says it may depend on {deps:?}, allowed_internal() says {permitted:?}"
+            ));
+        }
+    }
+    found
+}
+
+#[test]
+fn the_readme_crate_map_matches_the_workspace_and_the_layering()
+-> Result<(), Box<dyn std::error::Error>> {
+    let members: BTreeSet<String> = workspace_graph()?.into_keys().collect();
+    let found = readme_map_problems(&engine_readme()?, &members);
+    assert!(found.is_empty(), "README crate map: {found:#?}");
+    Ok(())
+}
+
+#[test]
+fn a_member_without_a_readme_row_is_reported() -> Result<(), Box<dyn std::error::Error>> {
+    let members: BTreeSet<String> = workspace_graph()?.into_keys().collect();
+    let readme: String = engine_readme()?
+        .lines()
+        .filter(|l| !l.starts_with("| `ot-cluster` |"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert_eq!(
+        readme_map_problems(&readme, &members),
+        ["ot-cluster has no row in the README crate map"]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_readme_row_that_differs_from_the_layering_is_reported() {
+    let readme = format!(
+        "{MAP_BEGIN}\n| Crate | Family | Purpose | May depend on |\n|---|---|---|---|\n\
+         | `ot-pii` | model | p | `ot-spacy`, `ot-cpu` |\n| `ot-ghost` | model | p | nothing |\n{MAP_END}\n"
+    );
+    let members = BTreeSet::from(["ot-pii".to_owned()]);
+    let found = readme_map_problems(&readme, &members);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(found[0].contains("ot-ghost, which is not a workspace member"));
+    assert!(found[1].starts_with("ot-pii: the README says"));
 }

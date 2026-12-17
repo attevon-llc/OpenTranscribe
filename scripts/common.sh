@@ -263,7 +263,7 @@ ensure_minio_kms_secret() {
   fi
 
   local current
-  current=$(grep -E '^MINIO_KMS_SECRET_KEY=' "$env_file" | tail -1 | cut -d'=' -f2- | tr -d ' "')
+  current=$(grep -E '^MINIO_KMS_SECRET_KEY=' "$env_file" | tail -1 | cut -d'=' -f2- | tr -d ' "' || true)
 
   case "$current" in
     *CHANGE_ME*)
@@ -632,7 +632,7 @@ pg_verify_restore() {
   expected_head="$(awk '/^COPY public\.alembic_version /{getline; print; exit}' "$sql_file")"
 
   local expected_tables
-  expected_tables="$(grep -c '^CREATE TABLE ' "$sql_file")"
+  expected_tables="$(grep -c '^CREATE TABLE ' "$sql_file" || true)"
 
   _pg_verify_against "$exec_prefix" "$user" "$db" "$expected_head" "$expected_tables" "pg_verify_restore"
 }
@@ -1123,7 +1123,7 @@ os_speaker_profile_doc_count() {
     return 0
   }
   local count
-  count="$(echo "$raw" | grep -o '"count":[0-9]*' | head -1 | cut -d: -f2)"
+  count="$(echo "$raw" | grep -o '"count":[0-9]*' | head -1 | cut -d: -f2 || true)"
   echo "${count:-unknown}"
 }
 

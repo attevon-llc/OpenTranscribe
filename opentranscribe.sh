@@ -928,7 +928,7 @@ preflight_check_secrets() {
     # contain a `#` (even ` #`), and read_env_value's inline-comment stripping
     # would silently truncate it.
     local redis_pw
-    redis_pw=$(grep -E '^REDIS_PASSWORD=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    redis_pw=$(grep -E '^REDIS_PASSWORD=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     PREFLIGHT_REDIS_MISSING=false
     if [ -z "$redis_pw" ]; then
         PREFLIGHT_PROBLEMS+=("REDIS_PASSWORD is empty or missing")
@@ -936,13 +936,13 @@ preflight_check_secrets() {
     fi
 
     local jwt
-    jwt=$(grep -E '^JWT_SECRET_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    jwt=$(grep -E '^JWT_SECRET_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$jwt" in
         ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("JWT_SECRET_KEY is unset or still a placeholder") ;;
     esac
 
     local enc
-    enc=$(grep -E '^ENCRYPTION_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    enc=$(grep -E '^ENCRYPTION_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$enc" in
         ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("ENCRYPTION_KEY is unset or still a placeholder") ;;
     esac
@@ -1634,7 +1634,7 @@ update_resolve_rollback_target() {
     # key is written commented-out (`^# *OT_PREVIOUS_IMAGE_TAG=`) by design (it's a
     # rollback marker, not an active setting) -- not worth a second helper parameter
     # for this one caller.
-    UPDATE_TARGET_VERSION=$(grep -E '^# *OT_PREVIOUS_IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -d ' "' | head -1)
+    UPDATE_TARGET_VERSION=$(grep -E '^# *OT_PREVIOUS_IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -d ' "' | head -1 || true)
     if [ -z "$UPDATE_TARGET_VERSION" ]; then
         echo -e "${RED}❌ No previous version recorded — nothing to roll back to.${NC}"
         echo -e "${YELLOW}   A rollback target is only recorded by a prior 'update --version'.${NC}"

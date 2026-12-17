@@ -1538,7 +1538,7 @@ print_whisper_model_table() {
 add_chosen_whisper_set() {
     local model="${WHISPER_MODEL:-large-v3-turbo}" current="${OT_ENGINE_OPTIONAL_SETS:-}"
     [ "$model" != large-v3-turbo ] || return 0
-    [ -n "$current" ] || current=$(grep -E '^OT_ENGINE_OPTIONAL_SETS=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "')
+    [ -n "$current" ] || current=$(grep -E '^OT_ENGINE_OPTIONAL_SETS=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "' || true)
     case ",$current," in
         *,all,* | *",whisper-${model}-native,"*) ;;
         *) current="${current:+$current,}whisper-${model}-native" ;;
@@ -1578,7 +1578,7 @@ select_whisper_model() {
     # where the template default "large-v3-turbo" would falsely match)
     if [[ "$_FRESH_INSTALL" == "false" ]]; then
         local _existing_model
-        _existing_model=$(grep '^WHISPER_MODEL=' .env 2>/dev/null | cut -d= -f2-)
+        _existing_model=$(grep '^WHISPER_MODEL=' .env 2>/dev/null | cut -d= -f2- || true)
         if [[ -n "$_existing_model" ]]; then
             WHISPER_MODEL="$_existing_model"
             echo "✓ Whisper model already configured: $WHISPER_MODEL"
@@ -1854,8 +1854,8 @@ configure_llm_settings() {
     # Re-run guard: skip if a non-default provider is already fully configured in .env.
     # vllm without a URL is the "not configured" default — still prompt in that case.
     local _existing_provider _existing_vllm_url
-    _existing_provider=$(grep '^LLM_PROVIDER=' .env 2>/dev/null | cut -d= -f2-)
-    _existing_vllm_url=$(grep '^VLLM_BASE_URL=' .env 2>/dev/null | cut -d= -f2-)
+    _existing_provider=$(grep '^LLM_PROVIDER=' .env 2>/dev/null | cut -d= -f2- || true)
+    _existing_vllm_url=$(grep '^VLLM_BASE_URL=' .env 2>/dev/null | cut -d= -f2- || true)
     if [[ -n "$_existing_provider" ]] && { [[ "$_existing_provider" != "vllm" ]] || [[ -n "$_existing_vllm_url" ]]; }; then
         LLM_PROVIDER="$_existing_provider"
         echo "✓ LLM already configured: $LLM_PROVIDER"
@@ -1996,7 +1996,7 @@ configure_https_settings() {
 
     # Re-run guard: skip if NGINX_SERVER_NAME is already set in .env
     local _existing_nginx
-    _existing_nginx=$(grep '^NGINX_SERVER_NAME=' .env 2>/dev/null | cut -d= -f2- | tr -d '"')
+    _existing_nginx=$(grep '^NGINX_SERVER_NAME=' .env 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
     if [[ -n "$_existing_nginx" ]]; then
         NGINX_SERVER_NAME="$_existing_nginx"
         if [[ -f "nginx/ssl/server.crt" && -f "nginx/ssl/server.key" ]]; then
@@ -2172,7 +2172,7 @@ download_ai_models() {
 
     # Skip if models were already successfully downloaded
     local _model_cache
-    _model_cache=$(grep '^MODEL_CACHE_DIR=' .env 2>/dev/null | cut -d= -f2- | tr -d '"')
+    _model_cache=$(grep '^MODEL_CACHE_DIR=' .env 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
     _model_cache="${_model_cache:-./models}"
     if [ -f "$_model_cache/.download_complete" ]; then
         echo "✓ AI models already downloaded ($(cat "$_model_cache/.download_complete"))"

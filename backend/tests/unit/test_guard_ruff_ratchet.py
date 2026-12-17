@@ -198,3 +198,16 @@ def test_real_repo_passes_with_committed_baselines() -> None:
 
 def test_operator_scripts_directory_is_scanned() -> None:
     assert "backend/scripts" in guard.TARGETS
+
+
+def test_empty_reports_the_baselined_function_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, {"backend/app/_probe.py": COMPLEX_16})
+    cx = "backend/app/_probe.py::probe\t16\tcomplexity: decomposition planned\n"
+    _write(root, cx=cx)
+    assert _run(root)[0] == 0
+    capsys.readouterr()
+    assert _run(root, "--empty")[0] == 1
+    assert "backend/app/_probe.py::probe: 16 CC (new violation" in capsys.readouterr().err
+    assert (root / "cx.txt").read_text(encoding="utf-8") == cx

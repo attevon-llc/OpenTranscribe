@@ -228,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
         help='with --write-baseline: write just the type-ignore baseline',
     )
     bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = bl.parse_guard_args(parser, argv)
     try:
         root = args.root or bl.find_root(_HERE, ('backend/app',))
         guards = root / 'scripts' / 'guards'
@@ -246,8 +246,8 @@ def main(argv: list[str] | None = None) -> int:
                     return code
             written: int = bl.run_write_baseline(args, ti_path, ignores)
             return written
-        baseline = bl.load(baseline_path)
-        ti_baseline = bl.load(ti_path)
+        baseline = bl.load_baseline(args, baseline_path)
+        ti_baseline = bl.load_baseline(args, ti_path)
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
@@ -258,8 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         ):
             changed = bl.tighten(path, current, base) if path.exists() else 0
             print(f'tightened {changed} baseline lines in {path}')
-        baseline = bl.load(baseline_path)
-        ti_baseline = bl.load(ti_path)
+        baseline = bl.load_baseline(args, baseline_path)
+        ti_baseline = bl.load_baseline(args, ti_path)
     errors = bl.compare(findings, baseline, unit='suppressions without a rule code or reason')
     errors += [
         f'[type-ignore] {e}'

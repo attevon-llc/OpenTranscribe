@@ -213,3 +213,13 @@ def test_file_mode_exits_1_when_autofix_rewrote_a_css_file(env, monkeypatch, cap
     code = guard.main(["--root", str(root), "--baseline", str(baseline), "frontend/src/b.css"])
     assert code == 1
     assert "re-stage" in capsys.readouterr().err
+
+
+def test_empty_reports_every_baselined_bucket_and_writes_nothing(env, capsys):
+    _, baseline = env
+    before = baseline.read_text()
+    code, out = _run(env, OK, "--empty", capsys=capsys)
+    assert code == 1
+    assert f"frontend/src/a.svelte::{SPEC}: 2 findings (new violation" in out.err
+    assert f"frontend/src/b.css::{SPEC}: 1 findings (new violation" in out.err
+    assert baseline.read_text() == before

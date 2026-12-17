@@ -164,3 +164,20 @@ def test_warm_cache_catches_a_cross_module_change_and_drops_deleted_files(
     subprocess.run(["git", "rm", "-q", "-f", "backend/user.py"], cwd=root, check=True)
     assert guard.hidden_errors(root) == {}
     assert not (root / ".cache/ot-guards/hidden-mypy/tree/backend/user.py").exists()
+
+
+@pytest.mark.unit
+def test_empty_reports_the_baselined_hidden_error_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path, HIDDEN)
+    line = "backend/m.py::assignment\t1\tcovered by an existing ignore\n"
+    argv = _argv(root, line)
+    assert guard.main(argv) == 0
+    capsys.readouterr()
+    assert guard.main([*argv, "--empty"]) == 1
+    captured = capsys.readouterr()
+    assert "backend/m.py::assignment: 1 hidden mypy error(s) (new violation" in (
+        captured.out + captured.err
+    )
+    assert (root / "b.txt").read_text() == line

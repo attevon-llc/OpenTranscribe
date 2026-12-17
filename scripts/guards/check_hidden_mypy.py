@@ -208,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--allowlist', type=Path, default=None)
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     _baseline.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = _baseline.parse_guard_args(parser, argv)
     baseline_path = args.baseline or args.root / 'scripts/guards/baselines/hidden_mypy.txt'
     allow_path = args.allowlist or args.root / 'scripts/guards/allowlists/hidden_mypy.txt'
     try:
@@ -216,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_baseline:
             code: int = _baseline.run_write_baseline(args, baseline_path, current)
             return code
-        baseline = _baseline.load(baseline_path)
+        baseline = _baseline.load_baseline(args, baseline_path)
         allowlist = _baseline.load_allowlist(allow_path)
     except (_baseline.ScanError, ValueError, OSError) as exc:
         sys.stderr.write(f'error: {exc}\n')
@@ -226,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             _baseline.tighten(baseline_path, current, baseline) if baseline_path.exists() else 0
         )
         sys.stderr.write(f'tightened {changed} line(s) in {baseline_path.name}\n')
-        baseline = _baseline.load(baseline_path)
+        baseline = _baseline.load_baseline(args, baseline_path)
     errors = _baseline.compare(current, baseline, unit='hidden mypy error(s)', allowlist=allowlist)
     if errors:
         sys.stderr.write(

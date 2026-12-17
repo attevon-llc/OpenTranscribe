@@ -174,14 +174,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--tighten', action='store_true', help='Lower baseline values, drop stale.')
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     _baseline.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = _baseline.parse_guard_args(parser, argv)
 
     try:
         violations, advisories = scan(args.root)
         if args.write_baseline:
             written: int = _baseline.run_write_baseline(args, args.baseline, violations)
             return written
-        baseline = _baseline.load(args.baseline)
+        baseline = _baseline.load_baseline(args, args.baseline)
         allowlist = _baseline.load_allowlist(
             args.allowlist or args.root / ALLOWLIST_PATH.relative_to(REPO_ROOT)
         )

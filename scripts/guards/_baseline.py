@@ -15,6 +15,11 @@ two cases; it never adds a line and never raises a value.
 The one way a baseline is created is ``--write-baseline --reason TEXT`` (see
 :func:`write_initial`): it records every current finding with a real written reason and
 refuses to overwrite a non-empty baseline unless ``--force`` is given.
+
+``--empty`` audits the true state: the guard compares against no baseline (an allowlist still
+applies, it holds what is legitimate forever), prints every finding, and writes nothing. A guard
+that is clean under ``--empty`` has really reached zero; one that is clean only against its
+committed baseline has not.
 """
 
 from __future__ import annotations
@@ -263,7 +268,7 @@ def write_initial(path: Path, findings: dict[str, int], reason: str, *, force: b
 
 
 def add_baseline_args(parser: argparse.ArgumentParser) -> None:
-    """Add ``--write-baseline``, ``--reason TEXT`` and ``--force`` to a guard's parser."""
+    """Add ``--write-baseline``, ``--reason TEXT``, ``--force`` and ``--empty`` to a parser."""
     parser.add_argument(
         '--write-baseline',
         action='store_true',
@@ -275,6 +280,29 @@ def add_baseline_args(parser: argparse.ArgumentParser) -> None:
         action='store_true',
         help='overwrite a non-empty baseline (with --write-baseline)',
     )
+    parser.add_argument(
+        '--empty',
+        action='store_true',
+        help='audit the true state: ignore the baseline, print every finding, write nothing',
+    )
+
+
+def parse_guard_args(parser: argparse.ArgumentParser, argv: list[str] | None) -> argparse.Namespace:
+    """``parser.parse_args(argv)``, refusing ``--empty`` together with a flag that writes."""
+    args = parser.parse_args(argv)
+    writing = [
+        flag
+        for flag, attr in (('--tighten', 'tighten'), ('--write-baseline', 'write_baseline'))
+        if getattr(args, attr, False)
+    ]
+    if getattr(args, 'empty', False) and writing:
+        parser.error(f'--empty writes nothing; it cannot be combined with {writing[0]}')
+    return args
+
+
+def load_baseline(args: argparse.Namespace, path: Path) -> dict[str, Entry]:
+    """The baseline at ``path``, or none at all under ``--empty``."""
+    return {} if getattr(args, 'empty', False) else load(path)
 
 
 def run_write_baseline(args: argparse.Namespace, path: Path, findings: dict[str, int]) -> int:
@@ -298,13 +326,19 @@ def finish_ratchet(
     heading: str,
     ok_message: str,
 ) -> int:
-    """Shared tail of a per-key ratchet guard: optional ``--tighten``, compare, print, exit code."""
-    if args.tighten:
+    """Shared tail of a per-key ratchet guard: optional ``--tighten``, compare, print, exit code.
+
+    Under ``--empty`` the ``baseline`` passed in is ignored and nothing is written.
+    """
+    empty = getattr(args, 'empty', False)
+    if empty:
+        baseline = {}
+    elif args.tighten:
         changed = tighten(path, findings, baseline) if path.exists() else 0
         print(f'tightened {changed} baseline lines in {path}')
         baseline = load(path)
     errors = compare(findings, baseline, unit=unit)
-    if not args.tighten and self_tighten(path, errors, findings, baseline):
+    if not (args.tighten or empty) and self_tighten(path, errors, findings, baseline):
         return 1
     if errors:
         print(heading, file=sys.stderr)
@@ -330,9 +364,9 @@ def run_scan_guard(
 ) -> int:
     """Shared ``main`` of a guard that counts findings per key and ratchets them.
 
-    Parses the common flags (``--root``, ``--baseline``, ``--tighten``, ``--write-baseline``), finds
-    the repo root from ``marker`` (a path that exists only at the root), runs ``scan(root)`` and
-    hands the counts to :func:`finish_ratchet`. ``ScanError`` and ``ValueError`` (plus ``catch``)
+    Parses the common flags (``--root``, ``--baseline``, ``--tighten``, ``--write-baseline``,
+    ``--empty``), finds the repo root from ``marker`` (a path that exists only at the root), runs
+    ``scan(root)`` and hands the counts to :func:`finish_ratchet`. ``ScanError`` and ``ValueError`` (plus ``catch``)
     exit 2: an unusable scan is never a pass.
     """
     parser = argparse.ArgumentParser(description=doc.split('\n\n')[0])
@@ -340,7 +374,7 @@ def run_scan_guard(
     parser.add_argument('--baseline', type=Path, default=None, help='baseline file')
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = parse_guard_args(parser, argv)
     handled: tuple[type[BaseException], ...] = (ScanError, ValueError, *catch)
     try:
         root = args.root or find_root(here, (marker,))
@@ -348,7 +382,7 @@ def run_scan_guard(
         findings = scan(root)
         if args.write_baseline:
             return run_write_baseline(args, baseline_path, findings)
-        baseline = load(baseline_path)
+        baseline = load_baseline(args, baseline_path)
     except handled as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2

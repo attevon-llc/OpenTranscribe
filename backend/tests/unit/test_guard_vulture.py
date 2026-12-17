@@ -162,3 +162,15 @@ def test_second_block_is_checked_independently(tmp_path: Path) -> None:
 def test_shipped_whitelist_is_fully_tagged() -> None:
     path = _GUARD_PATH.parent / "vulture_whitelist.py"
     assert guard.whitelist_problems(path.read_text(encoding="utf-8")) == []
+
+
+def test_empty_reports_the_baselined_finding_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, {"backend/app/_probe.py": UNUSED})
+    baseline = f"{KEY}\t1\t{REASON}\n"
+    assert _run(root, baseline) == 0
+    capsys.readouterr()
+    assert _run(root, baseline, "--empty") == 1
+    assert f"{KEY}: 1 finding(s) (new violation" in capsys.readouterr().err
+    assert (root / "baseline.txt").read_text(encoding="utf-8") == baseline

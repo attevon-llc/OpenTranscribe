@@ -164,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT)
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = bl.parse_guard_args(parser, argv)
     if args.files and (args.tighten or args.write_baseline):
         parser.error('--tighten and --write-baseline work on the whole tree; drop the FILES')
 
@@ -202,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             written: int = bl.run_write_baseline(args, args.baseline, current)
             return written
-        baseline = bl.load(args.baseline)
+        baseline = bl.load_baseline(args, args.baseline)
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2

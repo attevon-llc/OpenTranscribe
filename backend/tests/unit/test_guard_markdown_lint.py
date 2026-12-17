@@ -103,3 +103,14 @@ def test_wrong_version_and_missing_tool_are_errors_not_passes(tmp_path, monkeypa
 def test_failure_with_unreadable_output_is_an_error(tmp_path, monkeypatch):
     root = _repo(tmp_path, ["something went wrong"])
     assert _run(root, monkeypatch, tmp_path) == 2
+
+
+def test_empty_reports_the_baselined_finding_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    root = _repo(tmp_path, [FENCE])
+    assert _run(root, monkeypatch, tmp_path, "--write-baseline", "--reason", REASON) == 0
+    before = (root / "b.txt").read_text(encoding="utf-8")
+    assert _run(root, monkeypatch, tmp_path) == 0
+    capsys.readouterr()
+    assert _run(root, monkeypatch, tmp_path, "--empty") == 1
+    assert "docs/a.md::MD040" in capsys.readouterr().err
+    assert (root / "b.txt").read_text(encoding="utf-8") == before

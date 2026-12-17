@@ -292,3 +292,15 @@ def test_value_below_baseline_fails_without_any_stale_entry(tmp_path):
     baseline = tmp_path / "b.txt"
     baseline.write_text(f"backend/app/p.py\t3\t{REASON}\n", encoding="utf-8")
     assert _run(root, baseline) == 1
+
+
+def test_empty_reports_the_baselined_file_and_writes_nothing(tmp_path, capsys):
+    root = _make_repo(tmp_path, {"backend/app/p.py": "# wave 3\n"})
+    baseline = tmp_path / "b.txt"
+    baseline.write_text(f"backend/app/p.py\t1\t{REASON}\n", encoding="utf-8")
+    assert _run(root, baseline) == 0
+    capsys.readouterr()
+    assert _run(root, baseline, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "backend/app/p.py: 1 hit(s) (new violation" in captured.out + captured.err
+    assert baseline.read_text(encoding="utf-8") == f"backend/app/p.py\t1\t{REASON}\n"

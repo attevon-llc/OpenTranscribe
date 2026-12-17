@@ -105,3 +105,19 @@ def test_unparseable_file_fails_closed(tmp_path: Path) -> None:
 @pytest.mark.unit
 def test_real_repo_passes_with_committed_baseline() -> None:
     assert guard.main(["--root", str(REPO)]) == 0
+
+
+@pytest.mark.unit
+def test_empty_reports_the_baselined_finding_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_tree(tmp_path, {"backend/app/services/_probe.py": PROBE})
+    baseline = tmp_path / "b.txt"
+    record_baseline(guard, root, baseline, "layering: removal planned")
+    before = baseline.read_text(encoding="utf-8")
+    assert run_guard(guard, root, baseline) == 0
+    capsys.readouterr()
+    assert run_guard(guard, root, baseline, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "new violation" in captured.out + captured.err
+    assert baseline.read_text(encoding="utf-8") == before

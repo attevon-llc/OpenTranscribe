@@ -304,3 +304,17 @@ def test_hook_mode_rewrites_lowered_baseline_but_never_on_growth(tmp_path: Path)
     assert _run(root) == 1
     assert base.read_text("utf-8") != grown
     assert _run(root) == 0
+
+
+@pytest.mark.unit
+def test_empty_reports_the_baselined_literals_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path, {"frontend/src/components/a.css": ".a { color: #fff; }\n"})
+    assert _run(root, "--write-baseline", "--reason", REASON) == 0
+    before = (root / "base.txt").read_text(encoding="utf-8")
+    assert _run(root) == 0
+    capsys.readouterr()
+    assert _run(root, "--empty") == 1
+    assert "frontend/src/components/a.css" in capsys.readouterr().err
+    assert (root / "base.txt").read_text(encoding="utf-8") == before

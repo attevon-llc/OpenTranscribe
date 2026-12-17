@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--tighten', action='store_true', help='lower or drop baseline entries')
     parser.add_argument('--cycle-reason', default='', help='reason for cycles (default: --reason)')
     bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = bl.parse_guard_args(parser, argv)
     try:
 
         def frontend_dir() -> Path:
@@ -187,10 +187,10 @@ def main(argv: list[str] | None = None) -> int:
             return written
         errors: list[str] = []
         for path, current in pairs:
-            baseline = bl.load(path)
+            baseline = bl.load_baseline(args, path)
             if args.tighten:
                 print(f'{path.name}: tightened {bl.tighten(path, current, baseline)} line(s)')
-                baseline = bl.load(path)
+                baseline = bl.load_baseline(args, path)
             errors += bl.compare(current, baseline, unit='finding(s)')
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)

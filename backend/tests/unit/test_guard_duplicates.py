@@ -86,3 +86,16 @@ def test_tighten_and_report(tmp_path: Path) -> None:
     assert run(tmp_path, report(), f"a.py\t1\t{REASON}\n", "--tighten", "--report", str(out)) == 0
     assert (tmp_path / "baseline.txt").read_text(encoding="utf-8") == ""
     assert json.loads(out.read_text(encoding="utf-8"))["clones"] == []
+
+
+def test_empty_reports_the_baselined_clone_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = report(clone("a.py", "b.py"))
+    base = f"a.py\t1\t{REASON}\nb.py\t1\t{REASON}\n"
+    assert run(tmp_path, text, base) == 0
+    capsys.readouterr()
+    assert run(tmp_path, text, base, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "a.py: 1 clone fragment(s) (new violation" in captured.out + captured.err
+    assert (tmp_path / "baseline.txt").read_text(encoding="utf-8") == base

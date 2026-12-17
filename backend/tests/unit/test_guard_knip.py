@@ -257,3 +257,13 @@ def test_madge_ignores_lazy_and_type_only_alias_edges(tmp_path):
         },
     )
     assert guard.parse_madge(guard.run_madge(frontend)) == {}
+
+
+def test_empty_reports_both_baselined_findings_and_writes_nothing(env, capsys):
+    run, knip_base, madge_base = env
+    before = (knip_base.read_text(), madge_base.read_text())
+    assert run(BASE_KNIP, BASE_MADGE, "--empty") == 1
+    out = capsys.readouterr().out
+    assert "exports::src/a.ts::used: 1 finding(s) (new violation" in out
+    assert f"cycle::{CYCLE}" in out
+    assert (knip_base.read_text(), madge_base.read_text()) == before

@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--tighten', action='store_true', help='Lower baseline values, drop stale.')
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     _baseline.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = _baseline.parse_guard_args(parser, argv)
 
     found, broken = scan(args.root)
     if args.write_baseline:
@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         written: int = _baseline.run_write_baseline(args, args.baseline, found)
         return written
     try:
-        baseline = _baseline.load(args.baseline)
+        baseline = _baseline.load_baseline(args, args.baseline)
     except ValueError as exc:
         sys.stderr.write(f'ERROR: {exc}\n')
         return 2

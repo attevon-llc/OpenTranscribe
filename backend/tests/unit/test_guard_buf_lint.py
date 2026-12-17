@@ -127,3 +127,14 @@ def test_output_that_is_not_json_findings_is_an_error(tmp_path, monkeypatch):
 def test_write_baseline_without_a_real_reason_is_refused(tmp_path, monkeypatch):
     root = _repo(tmp_path, [FINDING])
     assert _run(root, monkeypatch, tmp_path, "--write-baseline", "--reason", "todo") == 2
+
+
+def test_empty_reports_the_baselined_finding_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    root = _repo(tmp_path, [FINDING])
+    assert _run(root, monkeypatch, tmp_path, "--write-baseline", "--reason", REASON) == 0
+    before = (root / "b.txt").read_text(encoding="utf-8")
+    assert _run(root, monkeypatch, tmp_path) == 0
+    capsys.readouterr()
+    assert _run(root, monkeypatch, tmp_path, "--empty") == 1
+    assert "new violation" in capsys.readouterr().err
+    assert (root / "b.txt").read_text(encoding="utf-8") == before

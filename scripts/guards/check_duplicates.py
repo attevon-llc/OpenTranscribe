@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--timeout', type=int, default=_TIMEOUT_SECONDS)
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale lines')
     bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = bl.parse_guard_args(parser, argv)
     try:
         root: Path = args.root or bl.find_root(_HERE, ('frontend/package.json',))
         raw = (
@@ -167,10 +167,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_baseline:
             written: int = bl.run_write_baseline(args, args.baseline, current)
             return written
-        baseline = bl.load(args.baseline)
+        baseline = bl.load_baseline(args, args.baseline)
         if args.tighten:
             print(f'tightened {bl.tighten(args.baseline, current, baseline)} line(s)')
-            baseline = bl.load(args.baseline)
+            baseline = bl.load_baseline(args, args.baseline)
     except (bl.ScanError, ValueError, OSError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2

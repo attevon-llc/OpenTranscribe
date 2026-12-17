@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--baseline', type=Path, default=DEFAULT_BASELINE)
     parser.add_argument('--tighten', action='store_true', help='lower values, drop stale entries')
     _baseline.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = _baseline.parse_guard_args(parser, argv)
 
     try:
         root = args.root or _baseline.find_root(Path(__file__).resolve(), (APP_DIR,))
@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_baseline:
             written: int = _baseline.run_write_baseline(args, args.baseline, findings)
             return written
-        entries = _baseline.load(args.baseline)
+        entries = _baseline.load_baseline(args, args.baseline)
     except (_baseline.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f'error: {args.baseline} does not exist', file=sys.stderr)
             return 2
         changed = _baseline.tighten(args.baseline, findings, entries)
-        entries = _baseline.load(args.baseline)
+        entries = _baseline.load_baseline(args, args.baseline)
         print(f'tightened {changed} baseline entries')
 
     errors = _baseline.compare(findings, entries, unit='occurrences')

@@ -47,5 +47,28 @@ artifacts_tee_log() {
     dir="$(artifacts_dir "$1" "")"
     mkdir -p -- "$dir"
     export OT_ARTIFACTS_LOGGED=1
+    # The terminal's own stdout/stderr, kept so artifacts_wait_tee can hand them back: tee only
+    # sees EOF (and so only flushes its last lines) once nothing holds the pipe's write end.
+    exec {_OT_TEE_FD1}>&1 {_OT_TEE_FD2}>&2
     exec > >(tee -a "$dir/run.log") 2>&1
+    OT_ARTIFACTS_TEE_PID=$!
+    # A script that arms its own EXIT trap later (test-data-sweep.sh's) replaces this one and
+    # calls artifacts_wait_tee itself; two top-level EXIT traps would drop the sweep (scripts/CLAUDE.md).
+    if [[ -z "$(trap -p EXIT)" ]]; then trap artifacts_wait_tee EXIT; fi
+}
+
+# artifacts_wait_tee — end the run's log tee and wait (bounded, 10 s) for it to write its last
+# lines. Without it the process-substitution tee outlives the script and the tail of run.log can
+# be lost. Idempotent; a no-op when artifacts_tee_log did not start a tee.
+artifacts_wait_tee() {
+    local pid="${OT_ARTIFACTS_TEE_PID:-}" i
+    [[ -n "$pid" ]] || return 0
+    OT_ARTIFACTS_TEE_PID=""
+    exec 1>&"$_OT_TEE_FD1" 2>&"$_OT_TEE_FD2"
+    exec {_OT_TEE_FD1}>&- {_OT_TEE_FD2}>&-
+    for ((i = 0; i < 100; i++)); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    wait "$pid" 2>/dev/null || true
 }

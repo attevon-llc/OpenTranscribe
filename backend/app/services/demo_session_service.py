@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.demo_info import DEMO_LICENSE_KEY
 from app.models.media import MediaFile
 from app.models.user import User
@@ -13,7 +14,7 @@ def find_demo_user(db: Session, email: str) -> User | None:
     """The configured demo account, or ``None`` when none is configured or it does not exist."""
     if not email:
         return None
-    return db.query(User).filter(User.email == email).first()
+    return find_user_by_identity_email(db, email)
 
 
 def list_demo_attributions(db: Session, user_id: int) -> list[dict[str, str]]:

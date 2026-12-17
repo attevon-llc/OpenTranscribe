@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.approval import APPROVAL_APPROVED
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.roles import role_implies_superuser
@@ -28,6 +29,7 @@ from app.models.prompt import SummaryPrompt
 from app.models.tag import Tag
 from app.models.user import User
 from app.services.tag_service import normalize_tag_name
+from app.utils.identity_email import normalize_identity_email
 
 # No module-level basicConfig: this module is imported during app startup and
 # a default root handler here would double every log line. configure_logging()
@@ -83,7 +85,7 @@ def _ensure_admin_user(db: Session) -> None:
     """
     email, password, generated = _resolve_bootstrap_admin()
 
-    user = db.query(User).filter(User.email == email).first()
+    user = find_user_by_identity_email(db, email)
 
     # In a hardened environment, never resurrect the dev credential — and don't create
     # a second bootstrap admin if the operator already has one under another address.
@@ -94,7 +96,7 @@ def _ensure_admin_user(db: Session) -> None:
     if not user:
         password_hash = get_password_hash(password)
         user = User(
-            email=email,
+            email=normalize_identity_email(email),
             full_name="Admin User",
             hashed_password=password_hash,
             role=ROLE_SUPER_ADMIN,

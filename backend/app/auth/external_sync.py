@@ -14,8 +14,10 @@ import logging
 
 from sqlalchemy.orm import Session
 
+from app.auth.account_linking import emails_agree
 from app.auth.auth_type_admission import assert_auth_type_admitted
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.provider_registry import ExternalIdentity
 from app.auth.roles import ELEVATED_ROLES
 from app.auth.roles import ROLE_ADMIN
@@ -23,6 +25,7 @@ from app.auth.roles import role_implies_superuser
 from app.core.exceptions import AuthenticationError
 from app.core.exceptions import ExternalIdentityLinkRefusedError
 from app.models.user import User
+from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +122,7 @@ def sync_external_user_to_db(db: Session, identity: ExternalIdentity) -> User:
 
     matched_by_email = False
     if not user and identity.email:
-        user = db.query(User).filter(User.email == identity.email).first()
+        user = find_user_by_identity_email(db, identity.email)
         matched_by_email = user is not None
 
     if user and matched_by_email:
@@ -147,13 +150,17 @@ def sync_external_user_to_db(db: Session, identity: ExternalIdentity) -> User:
                 "Local password will be cleared."
             )
             user.hashed_password = EXTERNAL_AUTH_NO_PASSWORD
-        if identity.email and identity.email != user.email and identity.email_verified:
+        if (
+            identity.email
+            and not emails_agree(identity.email, str(user.email))
+            and identity.email_verified
+        ):
             logger.warning(
                 f"SECURITY: User email changed during {identity.provider} login. "
                 f"external_id={identity.external_id}, "
                 f"old_email={user.email}, new_email={identity.email}"
             )
-            user.email = identity.email
+            user.email = normalize_identity_email(identity.email)
         _apply_identity(user, identity, id_col, org_col)
         db.commit()
         db.refresh(user)
@@ -172,7 +179,7 @@ def sync_external_user_to_db(db: Session, identity: ExternalIdentity) -> User:
     user_signups_total.labels(method=method).inc()
 
     user = User(
-        email=email,
+        email=normalize_identity_email(email),
         full_name=identity.full_name or email.split("@")[0],
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
         auth_type=identity.provider,
@@ -197,7 +204,7 @@ def sync_external_user_to_db(db: Session, identity: ExternalIdentity) -> User:
         )
         user = db.query(User).filter(getattr(User, id_col) == identity.external_id).first()
         if not user:
-            user = db.query(User).filter(User.email == email).first()
+            user = find_user_by_identity_email(db, email)
         if not user:
             raise ValueError(
                 f"Failed to create or find {identity.provider} user: {identity.external_id}"

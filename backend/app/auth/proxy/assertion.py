@@ -40,6 +40,7 @@ from app.auth.proxy.config import ProxyConfig
 from app.auth.roles import ROLE_ADMIN
 from app.auth.roles import ROLE_USER
 from app.core.auth_types import AUTH_TYPE_PROXY
+from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:
     from app.auth.header_trust import RequestLike
@@ -190,7 +191,7 @@ def extract_proxy_assertion(request: RequestLike, cfg: ProxyConfig) -> ProxyAsse
         _audit_refusal(request, REFUSED_BAD_SECRET, str(raw_email))
         return None
 
-    email = str(raw_email).strip().lower()
+    email = normalize_identity_email(str(raw_email))
     if "@" not in email:
         logger.warning("Refusing proxy assertion: %r is not an email address", raw_email)
         _audit_refusal(request, REFUSED_NO_EMAIL, str(raw_email))

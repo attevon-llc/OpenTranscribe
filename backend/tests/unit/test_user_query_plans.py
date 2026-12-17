@@ -38,6 +38,8 @@ from plan_worlds import index_names_read
 from plan_worlds import indexes_led_by
 from sqlalchemy import text
 
+from app.auth import identity_email_queries as ieq
+from app.db import lookup_indexes
 from app.models.user import User
 from app.services import org_audit_queries as oaq
 from app.services import scim_queries as sq
@@ -50,7 +52,7 @@ PLAN_SEED = LIBRARY_SEED
 BIG_TABLES = ("user", "media_file", "speaker", "transcript_segment", "chat_message")
 PAGE = 50
 POINT = 10
-LOWER_EMAIL_INDEX = "ix_user_lower_email"
+LOWER_EMAIL_INDEX = "uq_user_lower_email"
 NAME_ORDER_INDEX = "ix_user_lower_full_name_id"
 SUPER_ADMIN_INDEX = "ix_user_super_admin_id"
 
@@ -100,8 +102,8 @@ def test_lookups_by_key_are_point_reads(seed_session, seed_handle):
     by_uuid = uq.get_user_by_uuid(db, me.uuid)
     assert by_uuid is not None and by_uuid.id == me.id
     assert uq.get_user_by_id(db, me.id) is not None
-    assert uq.get_user_by_email(db, me.email) is not None
-    assert uq.get_user_by_email_or_ldap_uid(db, me.email) is not None
+    assert ieq.find_user_by_identity_email(db, me.email) is not None
+    assert ieq.find_user_by_sign_in_name(db, me.email) is not None
     assert uq.get_email_by_user_id(db, [me.id, h["big_a"]])[me.id] == me.email
     assert [u.id for u in uq.get_users_by_uuids(db, [str(me.uuid)])] == [me.id]
     assert uq.find_other_user_by_column(db, "email", me.email, h["big_a"]) is not None
@@ -109,32 +111,33 @@ def test_lookups_by_key_are_point_reads(seed_session, seed_handle):
     for call, column in (
         (lambda: uq.get_user_by_uuid(db, me.uuid), "uuid"),
         (lambda: uq.get_user_by_id(db, me.id), "id"),
-        (lambda: uq.get_user_by_email(db, me.email), "email"),
         (lambda: uq.get_email_by_user_id(db, [me.id, h["big_a"]]), "id"),
         (lambda: uq.get_users_by_uuids(db, [str(me.uuid)]), "uuid"),
         (lambda: uq.find_other_user_by_column(db, "ldap_uid", "nobody", me.id), "ldap_uid"),
     ):
         _reads_one_of(_point(db, call), indexes_led_by(db, "user", column))
-    _point(db, lambda: uq.get_user_by_email_or_ldap_uid(db, me.email))
+    _point(db, lambda: ieq.find_user_by_sign_in_name(db, me.email))
 
 
 @pytest.mark.parametrize("dropped", [False, True], ids=["indexed", "index-dropped"])
 def test_case_insensitive_email_lookups_use_the_lower_email_index(seed_session, dropped):
-    """Bulk invitation, password reset and identity edits match an address whatever its case:
-    ``lower(email) = ...`` needs an expression index, or every lookup reads the directory."""
+    """Sign-in, password reset, invitations and identity edits match an address whatever its
+    case (audit D9): ``lower(email) = ...`` needs an expression index, or every lookup reads the
+    directory."""
     db = seed_session
     email = _directory_email(7)
     shouted = email.upper()
 
-    assert uq.get_user_by_lower_email(db, email) is not None
-    assert [u.email for u in uq.get_users_by_lower_emails(db, [email])] == [email]
-    assert uq.find_other_user_by_email_ci(db, shouted, -1) is not None
+    assert ieq.find_user_by_identity_email(db, shouted) is not None
+    assert [u.email for u in ieq.find_users_by_identity_emails(db, [email]).values()] == [email]
+    assert ieq.find_other_user_by_identity_email(db, shouted, -1) is not None
 
     def assert_indexed() -> None:
         for call in (
-            lambda: uq.get_user_by_lower_email(db, email),
-            lambda: uq.get_users_by_lower_emails(db, [email, _directory_email(8)]),
-            lambda: uq.find_other_user_by_email_ci(db, shouted, -1),
+            lambda: ieq.find_user_by_identity_email(db, shouted),
+            lambda: ieq.find_users_by_identity_emails(db, [email, _directory_email(8)]),
+            lambda: ieq.find_other_user_by_identity_email(db, shouted, -1),
+            lambda: ieq.find_user_by_sign_in_name(db, shouted),
         ):
             assert_index_used(_point(db, call), LOWER_EMAIL_INDEX)
 
@@ -144,6 +147,35 @@ def test_case_insensitive_email_lookups_use_the_lower_email_index(seed_session, 
     db.execute(text(f'DROP INDEX "{LOWER_EMAIL_INDEX}"'))
     with pytest.raises(AssertionError, match="Scan"):
         assert_indexed()
+
+
+def test_the_direct_sql_login_read_is_a_point_read_on_the_lower_email_index(seed_session):
+    """``direct_auth``'s login row (audit D9): ``lower(email)``, exact spelling first, one row."""
+    db = seed_session
+    shouted = _directory_email(9).upper()
+
+    assert db.execute(ieq.login_row_statement(shouted)).first() is not None
+    plan = _point(db, lambda: db.execute(ieq.login_row_statement(shouted)).first())
+    assert_index_used(plan, LOWER_EMAIL_INDEX)
+
+
+def test_open_invitations_are_found_by_the_stored_address_index(seed_session):
+    """Invitations store the normalised address, so the plain email index serves the lookup."""
+    db = seed_session
+    plan = explain_last(
+        db, lambda: ieq.open_invitations_for(db, "Someone@Example.com").all(), forced=True
+    )
+    assert_index_used(plan, "ix_user_invitation_email")
+
+
+def test_counting_email_case_collisions_reads_the_directory_once(seed_session):
+    """The runner's startup check before it builds the unique ``lower(email)`` index."""
+    db = seed_session
+    plan: dict[str, Any] = explain_last(
+        db, lambda: lookup_indexes.email_case_collisions(db.connection()), analyze=True
+    )
+    _whole_directory_once(plan, db)
+    assert rows_read(plan, "user") > 0, render(plan)
 
 
 def test_the_first_super_admin_is_found_without_reading_the_directory(seed_session, seed_handle):

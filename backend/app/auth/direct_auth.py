@@ -16,12 +16,14 @@ from joserfc.jwk import OctKey
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.auth import identity_email_queries
 from app.auth.utils import local_password_allowed
 from app.auth.utils import mask_identifier
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.core.security import signing_algorithm
 from app.core.security import verify_and_update_password
+from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
@@ -98,17 +100,11 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 logger = logging.getLogger(__name__)
 
 
-_FETCH_USER_SQL = text(
-    "SELECT id, email, hashed_password, full_name, role, is_active, is_superuser, auth_type, "
-    'allow_local_fallback FROM "user" WHERE email = :email'
-)
-
-
 def _fetch_user_by_email(email: str) -> tuple | None:
     """The login row for ``email``, read on a connection that is back in the pool on return.
 
     Args:
-        email: Normalized email address
+        email: The address as typed; matched by ``identity_email_queries.login_row_statement``.
 
     Returns:
         User tuple (id, email, hashed_password, full_name, role, is_active, is_superuser,
@@ -119,7 +115,7 @@ def _fetch_user_by_email(email: str) -> tuple | None:
             statement timeout, connection lost). Never read as "no such user".
     """
     with get_db_connection() as conn:
-        row = conn.execute(_FETCH_USER_SQL, {"email": email}).first()
+        row = conn.execute(identity_email_queries.login_row_statement(email)).first()
     return tuple(row) if row is not None else None
 
 
@@ -224,8 +220,7 @@ def direct_authenticate_user(email: str, password: str) -> dict | None:
         logger.warning("Authentication attempt with empty email or password")
         return None
 
-    email = email.lower().strip()
-    masked_email = mask_identifier(email)
+    masked_email = mask_identifier(normalize_identity_email(email))
 
     user = _fetch_user_by_email(email)
     if not user:

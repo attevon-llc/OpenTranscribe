@@ -30,6 +30,7 @@ from app.api.rate_limit import login_rate_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.identity_email_queries import find_user_by_sign_in_name
 from app.auth.lockout import canonical_identifier
 from app.auth.lockout import check_and_record_attempt
 from app.auth.lockout_admin import get_lockout_info
@@ -51,7 +52,6 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import Token
-from app.services.user_queries import get_user_by_email_or_ldap_uid
 from app.services.user_queries import get_user_by_uuid
 
 router = APIRouter()
@@ -143,7 +143,7 @@ def _resolve_lockout_account(db: Session, username: str, user_uuid_str: str) -> 
     try:
         if user_uuid_str:
             return get_user_by_uuid(db, UUID(user_uuid_str))
-        return get_user_by_email_or_ldap_uid(db, username)
+        return find_user_by_sign_in_name(db, username)
     except Exception as exc:
         # An overload is the request's 503, like one anywhere else on this path; only a
         # failure of this query itself is the fail-secure refusal below.

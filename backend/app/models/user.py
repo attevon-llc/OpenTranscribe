@@ -273,8 +273,10 @@ class User(Base):
             postgresql_where=text("auth_type = 'service'"),
         ),
         # Built after the upgrade by the runner (app.db.lookup_indexes, app.db.list_indexes):
-        # case-insensitive email lookups, the first super admin, the admin list by name.
-        Index("ix_user_lower_email", text("lower(email)")),
+        # case-insensitive email lookups and uniqueness (a plain ix_user_lower_email stands in
+        # while v502 left accounts differing only in case), the first super admin, the admin
+        # list by name.
+        Index("uq_user_lower_email", text("lower(email)"), unique=True),
         Index("ix_user_super_admin_id", "id", postgresql_where=text("role = 'super_admin'")),
         Index("ix_user_lower_full_name_id", text("lower(full_name)"), "id"),
         # Substring search of the admin account search and the share picker (``ILIKE '%x%'``);

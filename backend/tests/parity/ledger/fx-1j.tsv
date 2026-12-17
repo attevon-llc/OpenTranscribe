@@ -1,0 +1,2 @@
+# FX-1j (audit D9): no account lookup compares the stored email exactly any more
+backend/tests/unit/test_user_queries.py::test_email_match_is_exact_but_lower_email_is_case_insensitive	backend/tests/unit/test_user_queries.py::test_identity_email_lookups_ignore_case (the exact-match lookup it pinned was the defect; the case-insensitive half is kept)

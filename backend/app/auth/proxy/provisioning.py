@@ -12,6 +12,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.proxy.assertion import REFUSAL_DETAIL
 from app.auth.proxy.assertion import ProxyAssertion
 from app.auth.proxy.config import ProxyConfig
@@ -77,7 +78,7 @@ def _create_proxy_user(db: Session, assertion: ProxyAssertion) -> User:
     except IntegrityError:
         db.rollback()
         logger.info("User %s was created concurrently; fetching the existing row", assertion.email)
-        existing = db.query(User).filter(User.email == assertion.email).first()
+        existing = find_user_by_identity_email(db, assertion.email)
         if not existing:
             raise ValueError(f"Failed to create or find proxy user: {assertion.email}") from None
         return existing
@@ -133,10 +134,9 @@ def sync_proxy_user_to_db(db: Session, assertion: ProxyAssertion, cfg: ProxyConf
     from app.auth.account_linking import assert_email_link_permitted
     from app.core.auth_types import AUTH_TYPE_LOCAL
     from app.models.group import MAPPING_SOURCE_PROXY
-    from app.models.user import User
     from app.services.idp_group_mapping_service import reconcile_user
 
-    user = db.query(User).filter(User.email == assertion.email).first()
+    user = find_user_by_identity_email(db, assertion.email)
 
     if user is None:
         if not cfg.jit_provisioning:

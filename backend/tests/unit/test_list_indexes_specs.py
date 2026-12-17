@@ -166,9 +166,9 @@ OTHER_SPECS = {
         "(organization_id, quarantined_at DESC NULLS LAST, id DESC) "
         "WHERE is_quarantined OR legal_hold",
     ),
-    lookup_indexes.USER_LOWER_EMAIL: (
+    lookup_indexes.USER_LOWER_EMAIL_UNIQUE: (
         User,
-        'CREATE INDEX CONCURRENTLY ix_user_lower_email ON "user" ((lower(email)))',
+        'CREATE UNIQUE INDEX CONCURRENTLY uq_user_lower_email ON "user" ((lower(email)))',
     ),
     lookup_indexes.USER_SUPER_ADMIN: (
         User,
@@ -193,10 +193,11 @@ def test_the_runner_builds_the_lookup_and_review_indexes():
         list_indexes.TAKEDOWN_REVIEW,
         list_indexes.ORG_TAKEDOWN_REVIEW,
     }
-    assert set(lookup_indexes.USER_LOOKUP_INDEXES) == {
-        lookup_indexes.USER_LOWER_EMAIL,
-        lookup_indexes.USER_SUPER_ADMIN,
-    }
+    assert set(lookup_indexes.USER_LOOKUP_INDEXES) == {lookup_indexes.USER_SUPER_ADMIN}
+    assert "ensure_email_index" in source
+    assert lookup_indexes.USER_LOWER_EMAIL.create_sql() == (
+        'CREATE INDEX CONCURRENTLY ix_user_lower_email ON "user" ((lower(email)))'
+    )
 
 
 @pytest.mark.parametrize("with_holds", [True, False])

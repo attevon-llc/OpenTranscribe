@@ -602,6 +602,10 @@ _MODERN_CHAIN: list[Step] = [
         "v501_drop_redundant_media_file_indexes",
         drop_markers={("index", "idx_media_file_uuid"), ("index", "ix_media_file_is_quarantined")},
     ),
+    step(
+        "v502_lowercase_user_emails",
+        markers={("setting", "auth.email_case_normalisation")},
+    ),
 ]
 
 
@@ -702,8 +706,8 @@ def test_every_ladder_revision_is_pinned_by_a_test_above():
     assert {s.expected for s in _LEGACY_CHAIN} <= pinned
     # 43 pre-v367 arms plus the v010 fallback, and one arm per revision from v367 on.
     assert len(_LEGACY_ARMS) == 44
-    assert len(_MODERN_CHAIN) == 97
-    assert len(pinned) == 141
+    assert len(_MODERN_CHAIN) == 98
+    assert len(pinned) == 142
 
 
 def test_on_the_full_image_the_lite_only_rows_are_ignored(monkeypatch):
@@ -830,7 +834,8 @@ def test_every_probe_runs_oldest_era_first_before_any_verdict(lite):
         ("has_constraint", "ck_speaker_profile_consent_state", None, False),  # v498
         ("has_constraint", "ck_dsr_extension", None, False),  # v499
         ("has_function", "show_trgm"),  # v500
-        ("has_index", "ix_media_file_is_quarantined", "media_file"),  # v501, the last probe
+        ("has_index", "ix_media_file_is_quarantined", "media_file"),  # v501
+        ("has_setting", "auth.email_case_normalisation"),  # v502, the last probe
     ]
     positions = [head.calls.index(anchor) for anchor in anchors]
     assert positions == sorted(positions), f"probe eras ran out of order: {positions}"

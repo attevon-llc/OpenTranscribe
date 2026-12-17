@@ -18,6 +18,7 @@ from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
 from app.api.overload_response import retry_after_headers
 from app.auth.direct_auth import direct_authenticate_user
 from app.auth.email_verification import assert_email_verified_for_local_login
+from app.auth.identity_email_queries import find_user_by_sign_in_name
 from app.auth.ldap_auth import ldap_authenticate
 from app.auth.ldap_auth import sync_ldap_user_to_db
 from app.auth.ldap_directory import LdapDirectoryUnavailableError
@@ -32,7 +33,6 @@ from app.core.security import authenticate_user
 from app.core.security import burn_password_verification
 from app.db.session_utils import end_read_transaction
 from app.models.user import User
-from app.services.user_queries import get_user_by_email_or_ldap_uid
 from app.services.user_queries import get_user_by_id
 from app.services.user_queries import get_user_by_uuid
 
@@ -348,7 +348,7 @@ def _authenticate_production_user(
             settled the login. Unknown names, directory accounts and local accounts all get
             this same error (see ``_directory_outage``).
     """
-    account = get_user_by_email_or_ldap_uid(db, username)
+    account = find_user_by_sign_in_name(db, username)
     local_first = (
         account is not None
         and (account.auth_type == AUTH_TYPE_LOCAL or account.allow_local_fallback)

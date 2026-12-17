@@ -41,6 +41,7 @@ from datetime import UTC
 from datetime import datetime
 from pathlib import Path
 
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.demo_info import DEMO_LICENSE_KEY
 from app.scripts.demo_seed import processing
 from app.scripts.demo_seed.bundle import BundleError
@@ -61,7 +62,7 @@ def _ensure_demo_user(db, email: str, password: str) -> int:
     from app.core.security import get_password_hash
     from app.models.user import User
 
-    user = db.query(User).filter(User.email == email).first()
+    user = find_user_by_identity_email(db, email)
     if user is None:
         user = User(
             email=email,

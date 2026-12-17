@@ -19,12 +19,15 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from app.auth.account_linking import emails_agree
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.roles import ROLE_ADMIN
 from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.auth.saml.assertion import SAMLUserData
 from app.core.auth_types import AUTH_TYPE_SAML
+from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -55,7 +58,7 @@ def _create_saml_user(db: Session, saml_data: SAMLUserData, *, is_admin: bool) -
     # External IdPs grant at most 'admin'; super_admin is local-only.
     role = ROLE_ADMIN if is_admin else ROLE_USER
     user = User(
-        email=email,
+        email=normalize_identity_email(email),
         full_name=saml_data["full_name"] or email.split("@")[0],
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
         auth_type=AUTH_TYPE_SAML,
@@ -78,7 +81,7 @@ def _create_saml_user(db: Session, saml_data: SAMLUserData, *, is_admin: bool) -
         logger.info(f"User {subject} was created by concurrent request, fetching existing user")
         existing = db.query(User).filter(User.saml_subject == subject).first()
         if not existing:
-            existing = db.query(User).filter(User.email == email).first()
+            existing = find_user_by_identity_email(db, email)
         if not existing:
             raise ValueError(f"Failed to create or find SAML user: {subject}") from None
         return existing
@@ -91,12 +94,12 @@ def _update_saml_user(db: Session, user: User, saml_data: SAMLUserData, *, is_ad
 
     logger.info(f"Updating existing user from SAML: {subject} ({email})")
 
-    if email and email != user.email:
+    if email and not emails_agree(email, str(user.email)):
         logger.warning(
             f"SECURITY: User email changed during SAML login. "
             f"saml_subject={subject}, old_email={user.email}, new_email={email}"
         )
-        user.email = email
+        user.email = normalize_identity_email(email)
     if saml_data["full_name"]:
         user.full_name = saml_data["full_name"]
     user.saml_subject = subject
@@ -127,12 +130,12 @@ def _convert_local_user_to_saml(
     user.saml_subject = subject
     user.hashed_password = EXTERNAL_AUTH_NO_PASSWORD
 
-    if email and email != user.email:
+    if email and not emails_agree(email, str(user.email)):
         logger.warning(
             f"SECURITY: User email changed during SAML conversion. "
             f"saml_subject={subject}, old_email={user.email}, new_email={email}"
         )
-        user.email = email
+        user.email = normalize_identity_email(email)
     if saml_data["full_name"]:
         user.full_name = saml_data["full_name"]
     if is_admin and user.role == ROLE_USER:
@@ -198,7 +201,7 @@ def sync_saml_user_to_db(
             failure_detail=LINK_REFUSED_DETAIL,
         )
     if not user and email:
-        user = db.query(User).filter(User.email == email).first()
+        user = find_user_by_identity_email(db, email)
         if user:
             assert_email_link_permitted(
                 user,

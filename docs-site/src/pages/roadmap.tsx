@@ -1,6 +1,6 @@
 import Layout from '@theme/Layout';
 import clsx from 'clsx';
-import React, {type JSX} from 'react';
+import React, { type JSX } from 'react';
 
 import roadmap from '../data/roadmap.json';
 import styles from './roadmap.module.css';
@@ -19,7 +19,7 @@ import styles from './roadmap.module.css';
  * project cannot honour is worse than no date.
  */
 
-type Issue = {number: number; title: string; done: boolean};
+type Issue = { number: number; title: string; done: boolean };
 type Area = {
   key: string;
   name: string;
@@ -59,7 +59,7 @@ function labelUrl(key: string): string {
   return `https://github.com/${roadmap.repo}/labels/${encodeURIComponent(`epic:${key}`)}`;
 }
 
-function Progress({closed, total, done}: {closed: number; total: number; done: boolean}) {
+function Progress({ closed, total, done }: { closed: number; total: number; done: boolean }) {
   // Guard the divide: an empty milestone is possible (a release with every issue
   // moved out) and NaN% renders as a full bar, which reads as "complete".
   const pct = total === 0 ? 0 : Math.round((closed / total) * 100);
@@ -68,7 +68,7 @@ function Progress({closed, total, done}: {closed: number; total: number; done: b
       <div className={styles.track}>
         <div
           className={clsx(styles.fill, done && styles.fillDone)}
-          style={{width: `${pct}%`}}
+          style={{ width: `${pct}%` }}
           role="progressbar"
           aria-valuenow={closed}
           aria-valuemin={0}
@@ -83,7 +83,7 @@ function Progress({closed, total, done}: {closed: number; total: number; done: b
   );
 }
 
-function ReleaseEntry({release}: {release: Release}) {
+function ReleaseEntry({ release }: { release: Release }) {
   const done = release.stage === 'shipped' || release.stage === 'complete';
   const now = release.stage === 'now';
   const label = STAGE_LABEL[release.stage] ?? 'Unscheduled';
@@ -183,9 +183,9 @@ export default function Roadmap(): JSX.Element {
 
       <footer className={styles.footnote}>
         <p>
-          Releases are ordered by dependency, not scheduled to dates — a later release is blocked
-          on the one before it. Scope moves between releases as work is understood. For the
-          reasoning behind any item, open its issue: that is where the detail lives.
+          Releases are ordered by dependency, not scheduled to dates — a later release is blocked on
+          the one before it. Scope moves between releases as work is understood. For the reasoning
+          behind any item, open its issue: that is where the detail lives.
         </p>
       </footer>
     </Layout>

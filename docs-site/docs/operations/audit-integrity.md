@@ -3,8 +3,6 @@ title: Audit record integrity
 description: Stop the application from rewriting or deleting audit records in the database, and enforce it with a second database role
 ---
 
-# Audit record integrity
-
 Several database tables are the record of what happened: the authentication configuration
 change log, the support-access use log and grants, the speaker identity history, the erasure ledger, the takedown notice
 tables and the legal acceptance records. This page explains how the application is prevented

@@ -3,8 +3,6 @@ title: Verify our container images
 description: Check the cosign signature and SBOM attestation of the published OpenTranscribe images before you run them
 ---
 
-# Verify our container images
-
 Every container image we publish on Docker Hub (`opentranscribe-backend`,
 `opentranscribe-backend-lite`, `opentranscribe-engine`, `opentranscribe-frontend`, `opentranscribe-docs`) is signed with
 [Sigstore cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/) using a

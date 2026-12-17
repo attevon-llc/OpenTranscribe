@@ -739,7 +739,7 @@ deployment on EC2/ECS/EKS provisions no secret at all. Required IAM actions:
 **Discover context window** probe (beside Test Connection) now measures the
 model's real maximum instead of making you trust that default: for **vLLM** it
 reads `max_model_len` off `GET /v1/models`, for **Ollama** it reads the model's
-`context_length` off `POST /api/show`. Both are metadata-only calls — no
+`context_length` off POST /api/show. Both are metadata-only calls — no
 generation, no user content — and run only when you click the button, never on
 a schedule. Every other provider (Anthropic, OpenRouter, Bedrock, `custom`)
 reports as unsupported and your configured value stands unchanged. The probe
@@ -1137,8 +1137,8 @@ The concurrency variables are tabled under [Worker Concurrency and PostgreSQL Tu
 Gender is classified by the engine (`Embed` with `request_gender`), which reads the recording
 from object storage itself, so the Python workers hold no gender model and need no memory
 tuning for it. The clip length (20 seconds, taken from the middle of a speaking turn) and the
-number of clips per speaker are the engine's policy. `SPEAKER_ATTRIBUTE_MAX_CLIP_SECONDS` and
-`SPEAKER_ATTRIBUTE_MAX_CONCURRENCY` are no longer read; remove them from your `.env`.
+number of clips per speaker are the engine's policy. SPEAKER_ATTRIBUTE_MAX_CLIP_SECONDS and
+SPEAKER_ATTRIBUTE_MAX_CONCURRENCY are no longer read; remove them from your `.env`.
 
 ## Task Recovery
 

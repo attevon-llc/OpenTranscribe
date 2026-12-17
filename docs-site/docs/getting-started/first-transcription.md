@@ -2,8 +2,6 @@
 title: Your First Transcription
 ---
 
-# Your First Transcription
-
 This guide walks you through creating your first transcription in OpenTranscribe, from upload to analysis.
 
 ## Step 1: Prepare Your Media File

@@ -1,9 +1,8 @@
 ---
-title: Production Deployment
+title: "Production Deployment & Hardening Guide"
 description: Production deployment checklist, hardening, and best practices
+sidebar_label: "Production Deployment"
 ---
-
-# Production Deployment & Hardening Guide
 
 This guide covers everything needed to deploy OpenTranscribe in a production environment -- from pre-deployment preparation through security hardening and ongoing monitoring.
 
@@ -864,7 +863,7 @@ The NGINX configuration includes a comprehensive set of security headers followi
 
 The default CSP is:
 
-```
+```text
 default-src 'self';
 script-src 'self' 'unsafe-inline';
 style-src 'self' 'unsafe-inline';

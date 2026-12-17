@@ -3,8 +3,6 @@ title: Scaling and Sizing
 description: How to measure your own deployment's capacity, read the knee, and size the database connection budget, API workers and memory
 ---
 
-# Scaling and Sizing
-
 This page is the method for answering "how many people can this deployment serve, and what do I
 change when it cannot?". It tells you what to measure, how to read the result, and how to size the
 database connection budget, API workers and memory. It is the one owner of the connection-budget
@@ -51,7 +49,7 @@ PostgreSQL reserves 3 slots for superusers, so usable connections are `PG_MAX_CO
 plus one for the readiness probe. Celery workers and the scheduler hold about 110 in the default
 layout.
 
-```
+```text
 worst case = UVICORN_WORKERS x (DB_POOL_SIZE + DB_MAX_OVERFLOW + 1) + other services
 worst case must stay at or under PG_MAX_CONNECTIONS - 3
 ```

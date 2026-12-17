@@ -1,8 +1,7 @@
 ---
-title: Quick Start
+title: "Quick Start Guide"
+sidebar_label: "Quick Start"
 ---
-
-# Quick Start Guide
 
 Install OpenTranscribe with the one-line installer. Allow a few minutes plus the model downloads, which are several GB.
 

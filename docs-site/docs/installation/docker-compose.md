@@ -2,8 +2,6 @@
 title: Docker Compose Installation
 ---
 
-# Docker Compose Installation
-
 This guide covers installing OpenTranscribe using Docker Compose - the recommended method for all deployment scenarios.
 
 ## Quick Installation
@@ -219,7 +217,7 @@ OpenTranscribe uses a base + override pattern. The main overlays:
 
 ### File Structure
 
-```
+```text
 docker-compose.yml          # Base configuration (all environments)
 docker-compose.override.yml # Development overrides (auto-loaded; source checkout only)
 docker-compose.prod.yml     # Production overrides (Docker Hub images)

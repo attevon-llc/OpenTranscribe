@@ -3,8 +3,6 @@ title: Operational Runbooks
 description: Step-by-step procedures for common production scenarios
 ---
 
-# Operational Runbooks
-
 This page provides step-by-step procedures for diagnosing and resolving common production issues in OpenTranscribe.
 
 :::info[Which script and which compose command?]

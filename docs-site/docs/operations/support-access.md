@@ -3,8 +3,6 @@ title: Support Access & Break-Glass
 description: How platform staff reach a tenant's content in a multi-tenant deployment, and the TENANCY_MODE setting that controls it
 ---
 
-# Support Access & Break-Glass
-
 A platform administrator (`admin` or `super_admin`) manages the deployment: accounts, tasks,
 settings, maintenance. In a **multi-tenant** deployment that role does **not** include reading or
 changing a tenant's transcripts, files, speakers or collections. Staff reach tenant content only

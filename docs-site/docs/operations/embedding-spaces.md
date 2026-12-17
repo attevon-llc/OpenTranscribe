@@ -1,9 +1,8 @@
 ---
-title: Embedding Spaces and Model Moves
+title: "Embedding spaces and model moves"
 description: Serve several embedding models, give each tenant its own, and move a tenant between them with a rollback window
+sidebar_label: "Embedding Spaces and Model Moves"
 ---
-
-# Embedding spaces and model moves
 
 Semantic search compares vectors, and vectors from two different embedding models cannot be
 compared. OpenTranscribe therefore keeps the vectors of one model together in a **space**, and a

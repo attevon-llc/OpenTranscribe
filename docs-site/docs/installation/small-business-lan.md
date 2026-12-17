@@ -75,7 +75,7 @@ Pick one:
   detected). If the address can change, give the server a fixed address in your router.
 - **By name.** Add a DNS entry for the hostname in your router, or a line in each device's hosts file:
 
-  ```
+  ```text
   192.168.1.100  opentranscribe.local
   ```
 

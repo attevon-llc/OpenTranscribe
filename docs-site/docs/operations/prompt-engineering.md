@@ -3,8 +3,6 @@ title: Prompt Engineering
 description: Writing effective AI prompts for summarization, speaker identification, and topic extraction
 ---
 
-# Prompt Engineering
-
 OpenTranscribe uses Large Language Models for summarization, speaker identification, topic extraction, and auto-labeling. The quality of these AI outputs depends heavily on the prompts that guide the model. This guide covers how prompts work in OpenTranscribe and how to customize them for your use case.
 
 ## How OpenTranscribe Uses Prompts
@@ -44,7 +42,7 @@ Every summary includes:
 
 A strong BLUF is specific, outcome-oriented, and self-contained:
 
-```
+```text
 GOOD: "Engineering team approved Q4 roadmap with two feature deferrals
 to address $50K budget overrun. Marketing budget preserved at current
 levels. Sarah Chen updating roadmap by Friday."
@@ -56,7 +54,7 @@ with high priority. New launch date: March 15."
 
 Avoid vague or passive summaries:
 
-```
+```text
 BAD: "This meeting discussed various topics including budget..."
 BAD: "The team had a productive discussion..."
 BAD: "We talked about Q4 and everyone shared thoughts..."
@@ -163,7 +161,7 @@ Configure in **Settings → Organization Context**.
 
 Good organization context is concise and focused on information the model would not otherwise know:
 
-```
+```text
 GOOD:
 "Acme Corp is a fintech company. 'The Board' refers to the Board of
 Directors. Q3 = July-September fiscal quarter. Project Phoenix is our
@@ -222,7 +220,7 @@ The model weighs voice and speech patterns, expertise areas, conversational dyna
 
 Organization context is not sent to speaker identification. The model works from the transcript, the descriptions on your known speaker profiles, and the file's title, description, author and tags. To help it match people with higher confidence, give speaker profiles a description (role and areas of expertise) and put participant names in the file's title or description, for example:
 
-```
+```text
 Dr. Sarah Chen (Chief Medical Officer) - discusses clinical trials
 James Park (Head of Regulatory) - references FDA submissions
 ```
@@ -286,7 +284,7 @@ Max tokens controls the maximum length of the model's response. For most transcr
 
 ### Meeting Summary (Default)
 
-```
+```text
 You are a senior executive assistant with 10+ years experience
 analyzing business meetings and creating actionable summaries.
 
@@ -312,7 +310,7 @@ BLUF FORMAT REQUIREMENTS:
 
 ### Legal Deposition
 
-```
+```text
 You are a legal analyst specializing in deposition transcript review.
 
 Focus on:
@@ -330,7 +328,7 @@ contradicts previously established facts.
 <details>
 <summary>Medical dictation</summary>
 
-```
+```text
 You are a medical transcription analyst with clinical terminology
 expertise.
 
@@ -350,7 +348,7 @@ Do not infer diagnoses not explicitly stated by the provider.
 
 ### Podcast Episode
 
-```
+```text
 You are a content analyst for podcast production.
 
 Focus on:

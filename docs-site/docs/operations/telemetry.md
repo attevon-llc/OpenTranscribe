@@ -3,8 +3,6 @@ title: Anonymous Usage Report (Telemetry)
 description: The opt-in anonymous usage report, exactly what it sends, and how to turn it on or off
 ---
 
-# Anonymous Usage Report (Telemetry)
-
 OpenTranscribe can send a small anonymous report, about once a day, saying that an install
 exists, which version it runs and whether it is in use. It exists because the project sees
 thousands of image downloads and cannot tell how many of them become real, running installs.

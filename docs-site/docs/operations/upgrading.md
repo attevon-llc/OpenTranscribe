@@ -3,8 +3,6 @@ title: Upgrading
 description: How to safely upgrade OpenTranscribe between versions
 ---
 
-# Upgrading
-
 This guide covers how to safely upgrade OpenTranscribe between versions: preparation, the upgrade
 itself, rollback, and what to check afterwards. What changed in a particular release, and what to
 check for it, is on that release's page: [Upgrading to 0.7.0](./upgrading-to-0-7-0.md)
@@ -56,12 +54,17 @@ Always back up your database before upgrading. The schema upgrade runs in the `m
 ./opentranscribe.sh update --version v0.7.0
 
 # Also refresh compose files, scripts and the .env template
+# (set OT_IMAGE_TAG=<release> in .env first; see below)
 ./opentranscribe.sh update-full
 ```
 
+`update-full` takes its files from the release `OT_IMAGE_TAG` names in `.env`. With the tag unset or
+`latest` it reads the default branch, which publishes no signed file list, and refuses; set the tag
+to the release you want first.
+
 `update` pulls the new images before it takes the running stack down, so a failed pull
 (offline registry, wrong tag) leaves the old version serving and `.env` untouched. It
-then restarts in phases, polling the backend's own `/health` rather than letting Compose decide when
+then restarts in phases, polling the backend's own `/health/ready` rather than letting Compose decide when
 the backend is ready. That matters on an upgrade: running the migration chain on a populated database
 can take minutes, and Compose's dependency resolver would otherwise give up and terminate the backend
 mid-migration.
@@ -344,6 +347,13 @@ curl -s http://localhost:5174/health/ready | python3 -m json.tool
 Confirm the UI footer or API response shows the expected version number.
 
 ## Common Upgrade Issues
+
+### A 0.6.x `update-full` stopped with an error
+
+Your data is intact. Fetch the new release's `opentranscribe.sh` (see
+[Upgrading to 0.7.0](./upgrading-to-0-7-0.md#upgrade-with-the-070-manager)), set `OT_IMAGE_TAG` in
+`.env` to that release, and run `./opentranscribe.sh update-full` once more. The new manager needs
+Docker Compose 2.24.0 or newer and stops before changing anything if yours is older.
 
 ### Container Fails to Start
 

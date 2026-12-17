@@ -1,6 +1,6 @@
 # 11 Containers
 
-- Status: planned
+- Status: in progress. Phase 1 done: CTR-1 (`inventory/containers.md`), verified by XL-3
 - Requirements: R1, R4, R12, R13, R14, R15, R16 ([list](00-requirements.md))
 - Depends on: 03, 04
 - Work items: CTR-1, CTR-3, CTR-4 (the renames are ROOT-3 in plan 04)
@@ -114,7 +114,8 @@ Phase 1, read-only.
      `cuda` and `lite` targets; otherwise the two files stay. Do the same for the four
      WebAssembly stages the frontend file repeats: name the one file that keeps them.
   3. For each of the 4 ignored hadolint rules: how many findings it hides (run
-     `hadolint --no-fail --config /dev/null` on each file and count by rule), and the verdict:
+     `hadolint --no-fail --config <(printf 'ignored: []\n') <file>` on each file and count by
+     rule; hadolint rejects `--config /dev/null` as an empty YAML stream), and the verdict:
      fix and enable, or keep ignored with the reason to write beside it. `DL3008` and `DL3018`
      (pin package versions) conflict with the security-update layer that
      `test_image_security_patching.py` requires; say so if that is the reason.
@@ -159,8 +160,15 @@ compose output, the CLIs, the chart's image references and the scan all follow i
   procedure section of `docs-site/docs/developer-guide/releasing.md`; the exemption table of
   `test_install_closure.py` (UPG-1 listed `busybox:latest` and `alpine:3` there; CTR-3 pins
   them and empties it); the shell files an image runs that XL-1 assigned to it (`frontend/` 6,
-  `backend/` 2: helper and suppression fixes). It hands the coordinator one line for the hook
-  config: the hadolint image with its digest.
+  `backend/` 2: helper and suppression fixes); `scripts/fix-model-permissions.sh` (its
+  `busybox` line); `scripts/uninstall-offline-package.sh` (its hand-typed image list, read
+  from the compose files instead); `scripts/lib/prod-images.sh` (the backend targets);
+  `frontend/scripts/download-fonts.js` (fonts fetched with no checksum: add one per file);
+  `.github/workflows/release-validate.yml` (`postgres:16`, a major behind the stack's 17.12:
+  the base's reference) and `backend/tests/unit/test_workflows_pinned.py` (add that file);
+  `.dockleignore` (read by nothing: delete it once SH-1 has moved its reasons beside the flags
+  in `scripts/lib/scan-dockle.sh`). It hands the coordinator one line for the hook config: the
+  hadolint image with its digest.
 - **Steps:**
   1. **Tests first.** Add each rule of "How each standard is checked" marked new to
      `test_dockerfile_rules.py`, and tighten `is_pinned` in
@@ -178,11 +186,22 @@ compose output, the CLIs, the chart's image references and the scan all follow i
   4. **Users.** Give a runtime image without one a non-root `USER` in its last stage (the
      Keycloak test image: the upstream uid, stated explicitly). Write the exemption reason, as
      a comment the test reads, in the dev frontend file and the WebAssembly builder.
-  5. **Scripts and the hook.** Apply CTR-1's answer for `busybox` and `alpine`: an image the
-     install already has, or a digest pin.
-  6. Apply CTR-1's answers: the backend targets, the WebAssembly stages, each ignored hadolint
-     rule (enable it and fix, or keep it with its reason on the same line), the scan-finding
-     rows.
+  5. **Scripts and the hook.** `busybox` and `alpine` in shipped and dev scripts run in the
+     stack's Redis image, which every install already has: define `OT_HELPER_IMAGE` once in
+     `scripts/common.sh`, run each call as `docker run --rm --entrypoint sh --user 0:0 ...
+     "$OT_HELPER_IMAGE" -c '...'`, and add a test that keeps the constant equal to the base
+     file's `redis` line (as the nginx rule of `test_compose_image_pins_watched.py` does). This
+     empties `IMAGE_EXEMPTIONS` in `test_install_closure.py`.
+  6. Apply CTR-1's answers: the backend `cuda` and `lite` targets in one Dockerfile (D8 item
+     4), the WebAssembly stages in `frontend/Dockerfile.prod` with its LGPL check and the
+     `ffmpeg-wasm-export` target (D8 item 2), the scan-finding rows. hadolint: `DL3008` and
+     `DL3018` stay ignored, each with its reason on the same line of `.hadolint.yaml` (a
+     version pin conflicts with the security-update layer `test_image_security_patching.py`
+     requires; the base is pinned by digest); `DL3015` and `DL3059` are fixed (two findings
+     each) and enabled at `warning` in `override` (at `info` they would not gate). The two
+     Dockerfiles that use `# syntax=docker/dockerfile-upstream:master-labs` (an unreleased
+     frontend) take a released `docker/dockerfile:1.<n>@sha256:...` that supports
+     `ADD --checksum` for Git.
   7. Add the two missing ignore files.
   8. Write the bump procedure: who bumps (Dependabot's docker and docker-compose entries), how
      to bump by hand, and the inspect command that proves a digest is an index.
@@ -201,12 +220,14 @@ compose output, the CLIs, the chart's image references and the scan all follow i
 
 ### CTR-4 Split the build script (R2, R15)
 
-Phase 4, beside CTR-3: it owns no file CTR-3 owns.
+Phase 4, in two sessions: the split beside CTR-3 (it owns no file CTR-3 owns), then the Bake
+step after CTR-3 has merged.
 
 - **Owns:** `scripts/docker-build-push.sh` [`scripts/build/docker-build-push.sh`], the libraries
   it sources (`builder-select.sh`, `build-identity.sh`, `component-platforms.sh`,
   `component-builds.sh`, `docker-build-push-usage.sh`), new modules beside them, the unit tests
-  that read the script's text.
+  that read the script's text; in the second session also the new Bake file and
+  `scripts/lib/prod-images.sh`.
 - **Steps:**
   1. Capture, before any edit: `--help`, `list-platforms`, and the `DRY_RUN=true` output for
      each component in push mode and in local mode. `DRY_RUN` prints the build commands and
@@ -214,8 +235,15 @@ Phase 4, beside CTR-3: it owns no file CTR-3 owns.
   2. Move the functions to modules by the concerns CTR-1 listed, one concern per commit, code
      moved verbatim. Point the tests that read the script's text at the module that now holds
      it, in the same commit.
-  3. If CTR-1 chose Bake: the platform table moves to the Bake file and `list-platforms` reads
-     it, in its own commit, after the split.
+  3. **Bake (CTR-1 chose it), second session, after CTR-3 has merged** (the backend targets
+     exist then). A Bake file, `scripts/build/docker-bake.hcl`, replaces the three tables of
+     `scripts/lib/component-platforms.sh` (`COMPONENT_PLATFORMS`, `ENGINE_FEATURES_FOR`,
+     `ENGINE_TARGET_FOR`) and the per-component wiring of `component-builds.sh`; the six engine
+     legs become one Bake `matrix`. `list-platforms` reads `docker buildx bake --print`, which
+     needs no daemon, so the component table keeps one home. `scripts/lib/prod-images.sh`
+     becomes `docker buildx bake --load <targets>` from the same file. Leg tags, index
+     assembly, signing and scans stay in shell. If a job that calls `list-platforms` has no
+     buildx plugin, the shell table stays the only home and Bake reads it.
 - **Checks:** the captures of step 1 are byte-equal after every commit; `shellcheck`; `shfmt`;
   the build-script unit tests (`test_docker_build_push_help_needs_no_docker.py` and its
   siblings).

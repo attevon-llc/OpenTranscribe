@@ -87,7 +87,12 @@ def test_org_collection_reads_start_from_the_callers_memberships(db_session):
     db.add_all([mine, theirs])
     db.flush()
 
+    # The caller's own membership row of the collection's organization (one at most, by
+    # uq_org_membership) is joined, not read by correlated subplans per collection row.
     sql = str(pq.org_collection_file_ids_stmt(me.id, UNSCOPED).compile())
-    assert "collection.organization_id IN (SELECT organization_membership.organization_id" in sql
+    assert (
+        "JOIN organization_membership ON organization_membership.organization_id = "
+        "collection.organization_id AND organization_membership.user_id = :user_id_1"
+    ) in sql
     assert cv.org_readable_collection_ids(db, me.id, org.id) == [mine.id]
     assert cv.org_readable_collection_ids(db, me.id, foreign.id) == []

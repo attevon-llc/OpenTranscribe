@@ -916,7 +916,7 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `triage-mutants.py`, `mutation-verify-apply.py`, `mutation-baselines.tsv` | Mutation-testing helpers and the ratchet baselines. |
 | `check-dependency-parity.sh` | Fails when the venv and container dependency versions diverge. |
 | `check-schema-drift.py` | Compares the live database schema with the SQLAlchemy models. |
-| `check-lan-hostnames.sh` | Refuses real internal LAN identifiers in tracked files. |
+| `guards/check_naming_leaks.py` | Refuses private identifiers, `user@<private IP>` and vendor names in tracked files. |
 | `check-architecture-diagram-drift.py` | Fails when a rendered architecture diagram no longer matches its spec. |
 | `verify_vendored.py` | Verifies or generates `MANIFEST.json` for a vendored copy of repo documents. |
 | `update-a11y-baseline.py` | Prints paste-ready lines for `backend/tests/e2e/a11y-allowlist.txt`. |

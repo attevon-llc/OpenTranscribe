@@ -36,7 +36,7 @@ URL_HOSTS = (
     '_bad.example.com',
 )
 # Email hosts leave out the RFC 1918 ranges: user@<private IP> is what the repo's LAN-host guard
-# (check-lan-hostnames) rejects, and url_match's private-range look-aheads are exercised by the
+# (scripts/guards/check_naming_leaks.py) rejects, and url_match's private-range look-aheads are exercised by the
 # URL forms above.
 EMAIL_HOSTS = tuple(
     h for h in URL_HOSTS if not h.startswith(('10.', '192.168.', '172.16.', '127.', '169.254.'))

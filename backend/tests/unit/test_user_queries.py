@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy import false
 
+from app.auth import identity_email_queries as ieq
 from app.services import user_queries
 
 
@@ -17,26 +18,26 @@ def found(user):
 def test_lookups_resolve_the_same_account_by_each_key(normal_user, db_session):
     assert found(user_queries.get_user_by_uuid(db_session, normal_user.uuid)).id == normal_user.id
     assert found(user_queries.get_user_by_id(db_session, normal_user.id)).id == normal_user.id
-    assert found(user_queries.get_user_by_email(db_session, normal_user.email)).id == normal_user.id
-    lowered = str(normal_user.email).lower()
-    assert found(user_queries.get_user_by_lower_email(db_session, lowered)).id == normal_user.id
-    assert found(user_queries.get_user_by_email_or_ldap_uid(db_session, normal_user.email)).id == (
+    assert found(ieq.find_user_by_identity_email(db_session, normal_user.email)).id == (
+        normal_user.id
+    )
+    assert found(ieq.find_user_by_sign_in_name(db_session, normal_user.email)).id == (
         normal_user.id
     )
 
 
 def test_a_miss_is_none_not_an_error(db_session):
-    assert user_queries.get_user_by_email(db_session, "nobody-here@example.invalid") is None
+    assert ieq.find_user_by_identity_email(db_session, "nobody-here@example.invalid") is None
     assert user_queries.get_user_by_id(db_session, -1) is None
     assert user_queries.get_email_by_user_id(db_session, [-1]) == {}
 
 
-def test_email_match_is_exact_but_lower_email_is_case_insensitive(normal_user, db_session):
+def test_identity_email_lookups_ignore_case(normal_user, db_session):
     shouted = str(normal_user.email).upper()
-    assert user_queries.get_user_by_email(db_session, shouted) is None
-    assert user_queries.get_users_by_lower_emails(db_session, [shouted.lower()])[0].id == (
-        normal_user.id
-    )
+    assert found(ieq.find_user_by_identity_email(db_session, shouted)).id == normal_user.id
+    assert found(ieq.find_user_by_sign_in_name(db_session, shouted)).id == normal_user.id
+    batch = ieq.find_users_by_identity_emails(db_session, [shouted])
+    assert batch[str(normal_user.email).lower()].id == normal_user.id
 
 
 def test_batch_lookups_return_only_the_requested_accounts(normal_user, admin_user, db_session):
@@ -70,14 +71,14 @@ def test_conflict_checks_exclude_the_account_being_edited(normal_user, admin_use
     )
     assert (
         found(
-            user_queries.find_other_user_by_email_ci(
+            ieq.find_other_user_by_identity_email(
                 db_session, str(normal_user.email).upper(), admin_user.id
             )
         ).id
         == normal_user.id
     )
     assert (
-        user_queries.find_other_user_by_email_ci(
+        ieq.find_other_user_by_identity_email(
             db_session, str(normal_user.email).upper(), normal_user.id
         )
         is None

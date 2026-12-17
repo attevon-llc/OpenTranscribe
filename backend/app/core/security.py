@@ -18,6 +18,7 @@ from app.core.env import env_str
 from app.core.env import testing_mode
 from app.core.exceptions import AuthenticationError
 from app.models.user import User
+from app.utils.identity_email import identity_email_match
 
 
 def _get_pbkdf2_iterations() -> int:
@@ -368,17 +369,14 @@ def authenticate_user(
     Note: LDAP users cannot authenticate via this function - they must use
     LDAP authentication. This function is for local users only.
 
-    Email is normalised the same way ``app.auth.direct_auth`` normalises it
-    (``.lower().strip()``). Login tries the raw-SQL path first and falls back here, and the
-    two disagreed: ``direct_auth`` lowercased the supplied address while this function did an
-    exact, case-sensitive match. So whether ``Foo@Example.com`` could log in depended on
-    which path answered — case-insensitive in production, case-sensitive whenever the
-    fallback ran. That divergence is the same class of bug the LDAP comment below was written
-    to close, and the test meant to catch it asserted ``status_code in (200, 401)``, which
-    accepted either outcome (issue #431).
+    The address is matched the way ``app.auth.direct_auth`` matches it, through the one
+    identity-email rule (``app.utils.identity_email``: ``lower(email)`` equals the normalised
+    address). Login tries the raw-SQL path first and falls back here, and the two once
+    disagreed (issue #431); both also lower-cased only the INPUT, so an account stored as
+    ``Mixed@Example.com`` could never log in on either (audit D9).
     """
-    email = email.lower().strip()
-    user = db.query(User).filter(User.email == email).first()
+    where, order_by = identity_email_match(User.email, User.id, email)
+    user = db.query(User).filter(where).order_by(*order_by).first()
     if not user:
         return None
 

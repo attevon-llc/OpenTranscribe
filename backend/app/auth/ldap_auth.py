@@ -26,8 +26,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth import account_linking
+from app.auth.account_linking import emails_agree
 from app.auth.approval import initial_approval_status
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.ldap_directory import LdapDirectoryUnavailableError
 from app.auth.ldap_directory import _bind_service_account
 from app.auth.ldap_directory import _check_group_access
@@ -52,6 +54,7 @@ from app.core.env import is_truthy
 from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.user import User
 from app.services import idp_group_mapping_service
+from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)
 
@@ -384,19 +387,19 @@ def _account_by_ldap_uid(db: Session, ldap_uid: str) -> User | None:
 
 
 def _account_by_email(db: Session, email: str) -> User | None:
-    return db.query(User).filter(User.email == email).first()
+    return find_user_by_identity_email(db, email)
 
 
 def _apply_directory_profile(user: User, username: str, email: str, full_name: str) -> None:
     """Copy the directory's email and display name onto the account (never blanking either)."""
-    if email and email != user.email:
+    if email and not emails_agree(email, str(user.email)):
         logger.warning(
             "SECURITY: LDAP login %s changes the email of an account from %s to %s",
             username,
             user.email,
             email,
         )
-        user.email = email
+        user.email = normalize_identity_email(email)
     if full_name:
         user.full_name = full_name
 
@@ -413,7 +416,7 @@ def _create_ldap_user(
     """
     role = ROLE_ADMIN if is_admin else ROLE_USER
     account = User(
-        email=email,
+        email=normalize_identity_email(email),
         full_name=ldap_data["full_name"] or email.split("@")[0],
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
         auth_type=AUTH_TYPE_LDAP,

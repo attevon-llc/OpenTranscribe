@@ -106,6 +106,7 @@ from app.auth.audit_events import AuditOutcome
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.service_accounts import is_service_account
 from app.core.exceptions import AuthenticationError
+from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -132,7 +133,7 @@ def emails_agree(asserted: str | None, stored: str | None) -> bool:
     """
     if not asserted or not stored:
         return False
-    return asserted.strip().lower() == stored.strip().lower()
+    return normalize_identity_email(asserted) == normalize_identity_email(stored)
 
 
 def assert_email_link_permitted(

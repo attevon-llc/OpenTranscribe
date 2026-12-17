@@ -17,12 +17,14 @@ from starlette.requests import HTTPConnection
 from app.api.endpoints.auth.lifecycle_gates import _audit_lifecycle_denial
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.api.endpoints.auth.lifecycle_gates import _route_path
+from app.auth.account_linking import emails_agree
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.auth.provider_registry import ExternalIdentity
 from app.core.db_overload import reraise_db_overload
 from app.models.user import User
+from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +108,7 @@ def _enforce_proxy_identity_consistency(
     if not header_source_is_trusted(request, networks, secret_vouched=secret_vouched):
         return
 
-    if asserted.strip().lower() == str(user.email).strip().lower():
+    if emails_agree(asserted, str(user.email)):
         return
 
     from app.services.account_security_service import revoke_all_sessions
@@ -119,7 +121,7 @@ def _enforce_proxy_identity_consistency(
         request,
         error_code="PROXY_IDENTITY_MISMATCH",
         details={
-            "asserted_identity": asserted.strip().lower(),
+            "asserted_identity": normalize_identity_email(asserted),
             "sessions_revoked": revoked,
             "path": _route_path(request),
         },

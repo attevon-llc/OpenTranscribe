@@ -98,11 +98,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _resolve_user(db: Session, email: str) -> int:  # Session, imported lazily
-    from sqlalchemy import select
+    from app.auth.identity_email_queries import find_user_by_identity_email
 
-    from app.models.user import User
-
-    user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    user = find_user_by_identity_email(db, email)
     if user is None:
         raise SystemExit(f"No user with email {email!r} on the target stack.")
     return int(user.id)

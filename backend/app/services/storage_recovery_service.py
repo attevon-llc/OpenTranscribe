@@ -43,6 +43,7 @@ from minio.error import S3Error
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.config import settings
 from app.core.exceptions import StorageError
 from app.models.media import FileStatus
@@ -132,7 +133,7 @@ def resolve_user(db: Session, user_email: str) -> User:
     Re-ingestion assigns every recovered file to a single owner (the original
     per-file owner mapping died with the DB; recovery defaults to the admin).
     """
-    user = db.query(User).filter(User.email == user_email).first()
+    user = find_user_by_identity_email(db, user_email)
     if user is None:
         raise ValueError(f"No user found with email {user_email!r}")
     return user

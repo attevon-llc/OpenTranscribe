@@ -656,6 +656,10 @@ ASR_MODEL_CATALOG_PROFILE_KEY = "asr.model_catalog_profile"
 #: (``services/local_models/model_replacement``).
 ASR_MODEL_REPLACEMENT_RECORD_KEY = "asr.unserved_model_replacement"
 
+#: ``system_settings`` key of revision v502's record: how many account emails it lower-cased and
+#: the account ids of each address held by accounts that differ only in case (audit D9).
+EMAIL_CASE_RECORD_KEY = "auth.email_case_normalisation"
+
 # --- DOCX / PDF transcript export (issue #1278) ------------------------------------------
 # Safety bounds, not tuning: a document export that exceeds one of them is refused, so none of
 # them is an environment variable or a SystemSettings row.

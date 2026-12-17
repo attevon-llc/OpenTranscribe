@@ -71,6 +71,9 @@ class _Query:
         self.criteria.extend(criteria)
         return self
 
+    def order_by(self, *_clauses: Any) -> _Query:
+        return self
+
     def first(self) -> Any:
         return self.found
 
@@ -234,7 +237,7 @@ class TestProductionLoginOrder:
         (criterion,) = db.query_made.criteria
         compiled = criterion.compile(dialect=postgresql.dialect())
         assert " OR " in str(compiled)
-        assert '"user".email' in str(compiled) and '"user".ldap_uid' in str(compiled)
+        assert 'lower("user".email)' in str(compiled) and '"user".ldap_uid' in str(compiled)
         assert set(compiled.params.values()) == {"typed-name"}
 
     def test_with_no_account_only_the_directory_is_tried(self, calls):

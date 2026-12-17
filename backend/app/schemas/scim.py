@@ -27,6 +27,8 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
+from app.utils.identity_email import normalize_identity_email
+
 if TYPE_CHECKING:
     from app.models.group import UserGroup
     from app.models.user import User
@@ -97,11 +99,11 @@ class SCIMUserRequest(_Lenient):
         per-vendor branch.
         """
         if self.userName and "@" in self.userName:
-            return self.userName.strip().lower()
+            return normalize_identity_email(self.userName)
         primary = next((e for e in self.emails if e.primary and e.value), None)
         first = next((e for e in self.emails if e.value), None)
         chosen = primary or first
-        return chosen.value.strip().lower() if chosen and chosen.value else None
+        return normalize_identity_email(chosen.value) if chosen and chosen.value else None
 
     def resolved_display_name(self) -> str | None:
         """``displayName``, else a name assembled from its parts."""

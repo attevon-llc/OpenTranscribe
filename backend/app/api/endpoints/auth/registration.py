@@ -23,6 +23,7 @@ from app.api.rate_limit import limiter
 from app.auth.approval import initial_approval_status
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
 from app.auth.roles import ROLE_USER
 from app.core.auth_settings import get_auth_settings
@@ -32,7 +33,6 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
-from app.services.user_queries import get_user_by_email
 
 router = APIRouter()
 
@@ -118,7 +118,7 @@ def register(
     # Check if email already exists. Not the guarantee: a concurrent registration of
     # the same address can pass this check too, and the unique index on user.email
     # refuses its insert below, which is answered exactly like this.
-    user_exists = get_user_by_email(db, user_in.email)
+    user_exists = find_user_by_identity_email(db, user_in.email)
 
     if user_exists:
         _refuse_registered_email()
@@ -224,7 +224,7 @@ def request_password_reset_endpoint(
     from app.auth.password_reset import request_password_reset
 
     if not local_auth_enabled(db):
-        account = get_user_by_email(db, body.email)
+        account = find_user_by_identity_email(db, body.email)
         if not is_break_glass_account(account):
             return {"message": _RESET_REQUEST_MESSAGE}
 

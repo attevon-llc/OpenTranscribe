@@ -17,6 +17,7 @@ from app.auth.account_linking import emails_agree
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.identity_email_queries import find_other_user_by_identity_email
 from app.auth.refusal_audit import audit_user_update_refusal
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.service_accounts import refuse_service_account_target
@@ -31,9 +32,9 @@ from app.services.account_security_service import notify_email_changed
 from app.services.account_security_service import revoke_all_sessions
 from app.services.mfa_queries import get_user_mfa
 from app.services.user_queries import find_other_user_by_column
-from app.services.user_queries import find_other_user_by_email_ci
 from app.services.user_queries import get_user_by_uuid
 from app.services.user_queries import search_users_paginated
+from app.utils.identity_email import normalize_identity_email
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.
@@ -293,14 +294,14 @@ def admin_update_external_email(
     # `user.email`: `emails_agree` treats `Alice@x` and `alice@x` as one mailbox, so
     # letting two rows hold both would make the account a login resolves to depend on
     # which comparison ran. Refusing is the safe direction; the admin can pick another.
-    conflict = find_other_user_by_email_ci(db, new_email, user.id)
+    conflict = find_other_user_by_identity_email(db, new_email, user.id)
     if conflict:
         raise HTTPException(
             status_code=409,
             detail="That email address is already in use by another account",
         )
 
-    user.email = new_email
+    user.email = normalize_identity_email(new_email)
     # email_verified is proof THIS deployment mailed the address on the row — a
     # property of the ADDRESS, so it cannot survive the address changing (#909).
     # Every account that reaches this line is now non-local (the auth_type==local

@@ -6,12 +6,15 @@ import logging
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.auth.account_linking import emails_agree
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.oidc.claims import OIDCUserData
 from app.auth.roles import ROLE_ADMIN
 from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.core.auth_types import AUTH_TYPE_OIDC
+from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -106,7 +109,7 @@ def _create_oidc_user(db: Session, oidc_data: OIDCUserData, *, is_admin: bool) -
     # External IdPs grant at most 'admin'; super_admin is local-only.
     role = ROLE_ADMIN if is_admin else ROLE_USER
     user = User(
-        email=email,
+        email=normalize_identity_email(email),
         full_name=oidc_data["full_name"] or oidc_data["username"] or email.split("@")[0],
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
         auth_type=AUTH_TYPE_OIDC,
@@ -137,7 +140,7 @@ def _create_oidc_user(db: Session, oidc_data: OIDCUserData, *, is_admin: bool) -
         logger.info(f"User {subject} was created by concurrent request, fetching existing user")
         existing = db.query(User).filter(User.oidc_subject == subject).first()
         if not existing:
-            existing = db.query(User).filter(User.email == email).first()
+            existing = find_user_by_identity_email(db, email)
         if not existing:
             raise ValueError(f"Failed to create or find OIDC user: {subject}") from None
         return existing
@@ -156,12 +159,12 @@ def _update_oidc_user(db: Session, user: User, oidc_data: OIDCUserData) -> User:
 
     logger.info(f"Updating existing user from OIDC: {subject} ({email})")
 
-    if email and email != user.email:
+    if email and not emails_agree(email, str(user.email)):
         logger.warning(
             f"SECURITY: User email changed during OIDC login. "
             f"oidc_subject={subject}, old_email={user.email}, new_email={email}"
         )
-        user.email = email
+        user.email = normalize_identity_email(email)
     if oidc_data["full_name"]:
         user.full_name = oidc_data["full_name"]
     user.oidc_subject = subject
@@ -184,12 +187,12 @@ def _convert_local_user_to_oidc(db: Session, user: User, oidc_data: OIDCUserData
     user.oidc_subject = subject
     user.hashed_password = EXTERNAL_AUTH_NO_PASSWORD
 
-    if email and email != user.email:
+    if email and not emails_agree(email, str(user.email)):
         logger.warning(
             f"SECURITY: User email changed during OIDC conversion. "
             f"oidc_subject={subject}, old_email={user.email}, new_email={email}"
         )
-        user.email = email
+        user.email = normalize_identity_email(email)
     if oidc_data["full_name"]:
         user.full_name = oidc_data["full_name"]
 
@@ -272,7 +275,7 @@ def sync_oidc_user_to_db(
             failure_detail=LINK_REFUSED_DETAIL,
         )
     if not user and email:
-        user = db.query(User).filter(User.email == email).first()
+        user = find_user_by_identity_email(db, email)
         if user:
             assert_email_link_permitted(
                 user,

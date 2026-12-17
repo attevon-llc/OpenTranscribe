@@ -161,6 +161,7 @@ def _retry_concurrent_indexes() -> None:
     from app.db.live_indexes import LIVE_INDEXES
     from app.db.llm_usage_indexes import LLM_USAGE_INDEXES
     from app.db.lookup_indexes import USER_LOOKUP_INDEXES
+    from app.db.lookup_indexes import ensure_email_index
     from app.db.service_account_indexes import SERVICE_ACCOUNT_INDEXES
     from app.db.source_kind_indexes import SOURCE_KIND_INDEXES
     from app.db.speaker_indexes import SPEAKER_INDEXES
@@ -204,6 +205,9 @@ def _retry_concurrent_indexes() -> None:
                     logger.warning(
                         "%s index(es) still pending, retried next start: %s", table, pending
                     )
+            # Unique where no two accounts differ only in case, plain otherwise (audit D9).
+            if catalog.has_column("user", "email"):
+                ensure_email_index(conn)
     except SQLAlchemyError:
         logger.error("Could not check the post-upgrade indexes", exc_info=True)
     finally:

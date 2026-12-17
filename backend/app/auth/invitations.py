@@ -24,6 +24,8 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
+from app.auth.identity_email_queries import open_invitations_for
 from app.auth.password_history import add_password_to_history
 from app.auth.password_policy import validate_password
 from app.auth.roles import role_implies_superuser
@@ -38,6 +40,7 @@ from app.models.invitation import UserInvitation
 from app.models.user import User
 from app.services.email_service import EmailDeliveryError
 from app.services.email_service import email_service
+from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +100,8 @@ def create_invitation(
         already registered. Enumeration is not a concern here — the caller is an
         authenticated admin who can list users anyway.
     """
-    if db.query(User).filter(User.email == email).first():
+    email = normalize_identity_email(email)
+    if find_user_by_identity_email(db, email):
         return None, "That email address already has an account."
 
     email_service.require_credential_mail(f"{settings.FRONTEND_URL}/accept-invite")
@@ -105,11 +109,7 @@ def create_invitation(
     # One outstanding invitation per address: re-inviting must invalidate the
     # previous link, or a revoked-and-resent invite leaves the old one live.
     now = datetime.now(UTC)
-    db.query(UserInvitation).filter(
-        UserInvitation.email == email,
-        UserInvitation.used_at.is_(None),
-        UserInvitation.revoked_at.is_(None),
-    ).update({"revoked_at": now})
+    open_invitations_for(db, email).update({"revoked_at": now})
 
     # Placeholder hash: the real token is minted by the delivery task, so this row cannot be
     # redeemed until (and unless) the mail is handed to a transport.
@@ -217,7 +217,7 @@ def accept_invitation(
     if invitation is None:
         return None, GENERIC_INVALID
 
-    if db.query(User).filter(User.email == invitation.email).first():
+    if find_user_by_identity_email(db, invitation.email):
         # The address was claimed after the invite was sent. Burn the link.
         invitation.revoked_at = datetime.now(UTC)
         db.commit()
@@ -249,7 +249,7 @@ def accept_invitation(
     )
     role = str(invitation.role)
     user = User(
-        email=invitation.email,
+        email=normalize_identity_email(str(invitation.email)),
         full_name=full_name or invitation.full_name,
         hashed_password=password_hash,
         role=role,

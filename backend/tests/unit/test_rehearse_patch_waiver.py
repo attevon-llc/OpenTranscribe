@@ -48,6 +48,10 @@ stages:
         severity: blocking
       - id: upgrade-from-previous
         severity: blocking
+      - id: upgrade-b-doc
+        severity: blocking
+      - id: upgrade-b-legacy
+        severity: blocking
       - id: lite-mode
         severity: blocking
       - id: lite-demo-overlay
@@ -79,6 +83,21 @@ exit 0
 
 def _stub_scenario(path: Path, marker: Path, rc: int = 0) -> None:
     path.write_text(f'#!/bin/bash\necho "invoked $0 $*" >> {marker}\nexit {rc}\n')
+    path.chmod(0o755)
+
+
+def _stub_upgrade_scenario(path: Path, marker: Path) -> None:
+    """Scenario B stand-in: names one source and, like phase 17b, writes a passing verdict line per
+    variant and source into the file 65-rehearse.sh hands it."""
+    path.write_text(
+        "#!/bin/bash\n"
+        f'echo "invoked $0 $*" >> {marker}\n'
+        'case " $* " in *" --list-sources "*) echo v0.6.1; exit 0 ;; esac\n'
+        "for v in doc-unset doc-pinned legacy; do\n"
+        '  printf "%s\\tv0.6.1\\tpass\\tstub\\n" "$v" >> "$UPGRADE_VARIANT_VERDICT_FILE"\n'
+        "done\n"
+        "exit 0\n"
+    )
     path.chmod(0o755)
 
 
@@ -116,8 +135,9 @@ def scratch_repo(tmp_path: Path) -> tuple[Path, Path]:
 
     marker_dir = tmp_path / "markers"
     marker_dir.mkdir()
-    for name in ("test-fresh-install.sh", "test-upgrade.sh", "test-lite-mode.sh"):
+    for name in ("test-fresh-install.sh", "test-lite-mode.sh"):
         _stub_scenario(tests_dir / name, marker_dir / f"{name}.log")
+    _stub_upgrade_scenario(tests_dir / "test-upgrade.sh", marker_dir / "test-upgrade.sh.log")
     _stub_cold_scenario(
         tests_dir / "test-cold-model-download.sh", marker_dir / "test-cold-model-download.sh.log"
     )
@@ -190,7 +210,14 @@ def test_patch_skip_reason_waives_every_scenario(scratch_repo: tuple[Path, Path]
         )
 
     criteria = _criteria_by_id(proc.stdout.strip().splitlines()[-1])
-    for cid in ("fresh-install", "upgrade-from-previous", "lite-mode", *COLD_CRITERIA):
+    for cid in (
+        "fresh-install",
+        "upgrade-from-previous",
+        "upgrade-b-doc",
+        "upgrade-b-legacy",
+        "lite-mode",
+        *COLD_CRITERIA,
+    ):
         assert criteria[cid]["outcome"] == "not-measured", criteria[cid]
         assert criteria[cid]["severity"] == "warn", (
             f"{cid} must be downgraded to warn via the waived 5th arg, else a waived "
@@ -227,7 +254,14 @@ def test_must_stay_clean_without_the_env_var_every_scenario_actually_runs(
         assert marker.exists(), f"{name} was never invoked with no waiver in effect"
 
     criteria = _criteria_by_id(proc.stdout.strip().splitlines()[-1])
-    for cid in ("fresh-install", "upgrade-from-previous", "lite-mode", *COLD_CRITERIA):
+    for cid in (
+        "fresh-install",
+        "upgrade-from-previous",
+        "upgrade-b-doc",
+        "upgrade-b-legacy",
+        "lite-mode",
+        *COLD_CRITERIA,
+    ):
         assert criteria[cid]["outcome"] == "pass", criteria[cid]
         assert criteria[cid]["severity"] == "blocking", (
             f"an un-waived pass must keep its declared severity, not read as warn: {criteria[cid]}"

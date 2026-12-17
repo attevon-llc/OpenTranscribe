@@ -1,0 +1,293 @@
+#!/bin/bash
+# Scenario B variants B-doc and B-legacy (plan 04, UPG-1; contract C5 and the release note text).
+#
+# The 0.6.x `update-full` cannot upgrade to 0.7.0 (it keeps running its own old code after it
+# downloads the new files), so a 0.6.x user follows the release note. Both variants start from the
+# FROM install the scenario staged and seeded (TEST_ROOT/before), with its database put back to the
+# pre-upgrade dump, and run against the tree under test served locally by rehearse-local-source.sh
+# (rls_start). They run last (phase 17b), when the TO stack is up in TEST_ROOT/after:
+#
+#   B-doc, twice: the documented steps, with OT_IMAGE_TAG unset in .env, and with it pinned to the
+#     source release until the user edits it to the new one (the release note's step 4).
+#   B-legacy: the source release's OWN `update-full`, its curl sent to the local server by
+#     lib/raw-mirror.sh. It must fail, and no data may be lost. The 0.7.0 `update-full` then runs
+#     and must pass every B-doc assertion.
+#
+# The 0.7.0 manager and installer read OPENTRANSCRIBE_RAW_BASE, so only the old script needs the
+# curl wrapper. The harness-only OPENTRANSCRIBE_ALLOW_UNSIGNED names exactly the served ref (the
+# local list is signed by a throwaway key); the signed path is covered by
+# test_release_signing_verify.py and by the installer leg of the local source. Images are the locally
+# built ones, so a generated overlay (OPENTRANSCRIBE_EXTRA_COMPOSE_FILES, the manager's test seam)
+# pins pull_policy never and keeps the release-test label the destructive-step guardrails look for.
+#
+# `download-models` (release note step 6) is not run: the scenario's model cache is seeded, and a
+# provisioning run is Scenario D's job.
+#
+# Each variant ends in one verdict line `<variant> TAB <FROM> TAB pass|fail TAB detail`, appended to
+# $UPGRADE_VARIANT_VERDICT_FILE when 65-rehearse.sh set it; that file feeds the criteria
+# upgrade-b-doc and upgrade-b-legacy.
+#
+# Sourced by test-upgrade.sh. Needs lib/{assertions,guardrails,api-client,update-commands,
+# compose-patch,scenario-targeting,raw-mirror,contracts}.sh, _stage_manager_at (test-upgrade.sh), and
+# TEST_ROOT, FROM_VERSION, LOCAL_IMAGE_TAG, TO_VERSION, TEST_LABEL, REPO_ROOT, TEST_BACKEND_PORT.
+
+# shellcheck source=raw-mirror.sh
+source "$(dirname "${BASH_SOURCE[0]}")/raw-mirror.sh"
+# shellcheck source=contracts.sh
+source "$(dirname "${BASH_SOURCE[0]}")/contracts.sh"
+
+UV_PROJECT="${UV_PROJECT:-opentranscribe}"
+UV_SOURCE_STARTED=0
+UV_VARIANTS="${UPGRADE_VARIANTS:-1}"
+
+uv_ref() { printf '%s' "${OT_REHEARSE_INSTALL_VERSION:-v${TO_VERSION#v}}"; }
+
+uv_stop_source() {
+    ((UV_SOURCE_STARTED == 1)) || return 0
+    rls_stop
+}
+
+# The local source (rls_start) is the rehearsal's own when 65-rehearse.sh started it; standalone, the
+# variants start it. It refuses a dirty tree, so the verdict then names that reason.
+uv_ensure_source() {
+    if [[ -n "${OPENTRANSCRIBE_RAW_BASE:-}" && -n "${OT_REHEARSE_INSTALL_VERSION:-}" ]]; then
+        return 0
+    fi
+    # shellcheck source=../../release/rehearse-local-source.sh
+    source "$REPO_ROOT/scripts/release/rehearse-local-source.sh"
+    rls_start "$TO_VERSION" || return 1
+    UV_SOURCE_STARTED=1
+    gr_register_exit_check uv_stop_source
+}
+
+uv_verdict() {
+    local variant="$1" outcome="$2" detail="$3"
+    [[ -n "${UPGRADE_VARIANT_VERDICT_FILE:-}" ]] || return 0
+    printf '%s\t%s\t%s\t%s\n' "$variant" "$FROM_VERSION" "$outcome" "$detail" >>"$UPGRADE_VARIANT_VERDICT_FILE"
+}
+
+# uv_write_overlay FILE: pull_policy never and the release-test label on every service of the base file.
+uv_write_overlay() {
+    local out="$1" svc
+    {
+        echo "services:"
+        while IFS= read -r svc; do
+            [[ -n "$svc" ]] || continue
+            printf '  %s:\n    pull_policy: never\n    labels:\n      %s: "%s"\n' \
+                "$svc" "${TEST_LABEL%%=*}" "${TEST_LABEL#*=}"
+        done < <(docker compose -f "$REPO_ROOT/docker-compose.yml" config --services)
+    } >"$out"
+}
+
+uv_media_rows() { rb_media_rows | sort; }
+uv_volumes() {
+    docker volume ls --filter "label=com.docker.compose.project=${UV_PROJECT}" --format '{{.Name}}' | sort
+}
+
+# uv_reset_to_from NAME -> prints TEST_ROOT/variant-NAME: the FROM install with its stack up on the
+# pre-upgrade database. The database goes back through the TO manager's `restore`, the way phase 15
+# does it, and the TO stack is stopped before the FROM stack starts.
+uv_reset_to_from() {
+    local name="$1" dir="$TEST_ROOT/variant-$1" pg dump="$TEST_ROOT/backups/pre-upgrade-${FROM_VERSION}.sql"
+    local manager_stage
+    [[ -s "$dump" ]] || gr_die "pre-upgrade backup missing: $dump (phase 06b did not complete)"
+    pg="$(gr_service_container postgres)"
+    [[ -n "$pg" ]] || gr_die "no postgres container of project ${UV_PROJECT} to restore into"
+    gr_assert_target_is_test_database "$pg" opentranscribe "$TEST_ROOT/after/.env"
+    manager_stage="$(_stage_manager_at "$TEST_ROOT/after")"
+    gr_assert_not_repo_cwd "$manager_stage"
+    pushd "$manager_stage" >/dev/null || gr_die "cannot enter ${manager_stage}"
+    ./opentranscribe.sh restore --yes "$dump" >&2 || gr_die "variant ${name}: restoring the pre-upgrade database failed"
+    ./opentranscribe.sh stop >&2 || gr_die "variant ${name}: stopping the TO stack failed"
+    popd >/dev/null || true
+    rm -rf "$dir"
+    cp -a "$TEST_ROOT/before" "$dir"
+    gr_assert_not_repo_cwd "$dir"
+    pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
+    ./opentranscribe.sh start >&2 || gr_die "variant ${name}: ${FROM_VERSION}'s own start failed on the restored database"
+    popd >/dev/null || true
+    API_BASE="http://localhost:${TEST_BACKEND_PORT}/api"
+    export API_BASE
+    ac_wait_for_health 900 >&2
+    printf '%s\n' "$dir"
+}
+
+# uv_pin_env DIR TAG|-: set OT_IMAGE_TAG in DIR/.env, or remove the line with "-" (the user's own edit).
+uv_pin_env() {
+    local env="$1/.env" tag="$2"
+    sed -i '/^OT_IMAGE_TAG=/d' "$env"
+    [[ "$tag" == "-" ]] || printf 'OT_IMAGE_TAG=%s\n' "$tag" >>"$env"
+}
+
+# uv_fetch_new_manager DIR: release note step 3, through the curl wrapper (the real raw URL).
+uv_fetch_new_manager() {
+    local dir="$1" shim="$1/.raw-mirror" ref
+    ref="$(uv_ref)"
+    OT_RAW_MIRROR_REF="$ref" rm_install_shim "$shim" || return 1
+    cp "$dir/opentranscribe.sh" "$dir/opentranscribe.sh.0.6.bak"
+    (
+        cd "$dir" || exit 1
+        OT_RAW_MIRROR_REF="$ref" rm_run_with_shim "$shim" curl -fsSL \
+            "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${ref}/opentranscribe.sh" \
+            -o opentranscribe.sh
+        chmod +x opentranscribe.sh
+    )
+}
+
+# uv_new_update_full LABEL DIR: the 0.7.0 manager's update-full, then restart, as the note says.
+uv_new_update_full() {
+    local label="$1" dir="$2" overlay="$2/.variant-overlay.yml" rc=0 ref
+    ref="$(uv_ref)"
+    uv_write_overlay "$overlay"
+    cp_stage_docs_context "$REPO_ROOT/docs-site" "$dir/docs-site"
+    pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
+    OPENTRANSCRIBE_ALLOW_UNSIGNED="$ref" OPENTRANSCRIBE_BRANCH="$ref" OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
+        OPENTRANSCRIBE_EXTRA_COMPOSE_FILES="-f $overlay" ./opentranscribe.sh update-full </dev/null || rc=$?
+    as_assert_eq "${label}: the 0.7.0 update-full exits 0" "0" "$rc"
+    rc=0
+    OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" OPENTRANSCRIBE_EXTRA_COMPOSE_FILES="-f $overlay" \
+        ./opentranscribe.sh restart </dev/null || rc=$?
+    as_assert_eq "${label}: restart after update-full exits 0" "0" "$rc"
+    popd >/dev/null || true
+    ac_wait_for_health 900
+}
+
+# uv_removed_services DIR -> containers of this project whose service the new chain no longer defines.
+uv_removed_services() {
+    local dir="$1" chain services svc chain_args=()
+    chain="$(cd "$dir" && ./opentranscribe.sh compose-files 2>/dev/null | tail -n 1)" || chain=""
+    read -r -a chain_args <<<"$chain"
+    services="$(cd "$dir" && docker compose "${chain_args[@]}" config --services 2>/dev/null | sort)" || services=""
+    if [[ -z "$services" ]]; then
+        echo "(the chain defines no service: ${chain:-no chain printed})"
+        return 0
+    fi
+    while IFS= read -r svc; do
+        if [[ -n "$svc" ]] && ! grep -qx "$svc" <<<"$services"; then
+            printf '%s\n' "$svc"
+        fi
+    done < <(docker ps -a --filter "label=com.docker.compose.project=${UV_PROJECT}" \
+        --format '{{index .Labels "com.docker.compose.service"}}' | sort -u)
+}
+
+# uv_chain_off_layout DIR -> every chain file other than the base that is not under deploy/compose/.
+uv_chain_off_layout() {
+    local chain tok
+    chain="$(cd "$1" && ./opentranscribe.sh compose-files 2>/dev/null | tail -n 1)" || chain=""
+    [[ -n "$chain" ]] || echo "(compose-files printed no chain)"
+    for tok in $chain; do
+        case "$tok" in
+            -f | docker-compose.yml | deploy/compose/*) ;;
+            *) printf '%s\n' "$tok" ;;
+        esac
+    done
+}
+
+# uv_assert_upgraded LABEL DIR VOLUMES_BEFORE MEDIA_BEFORE ENV_EXPECTED
+uv_assert_upgraded() {
+    local label="$1" dir="$2" vols_before="$3" media_before="$4" env_expected="$5"
+    local project f stray=() layout_backup=1
+    project="$(docker inspect "$(gr_service_container backend)" \
+        --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>/dev/null || true)"
+    as_assert_eq "${label}: project name unchanged" "$UV_PROJECT" "$project"
+    as_assert_eq "${label}: every named volume is still there" "" \
+        "$(comm -23 <(printf '%s\n' "$vols_before") <(uv_volumes))"
+    as_assert_eq "${label}: media_file rows unchanged" "$media_before" "$(uv_media_rows)"
+    if cmp -s "$dir/.env" "$env_expected"; then
+        as_record PASS "${label}: .env is byte-identical to the user's own edit"
+    else
+        as_record FAIL "${label}: .env is byte-identical to the user's own edit" \
+            "$(diff "$env_expected" "$dir/.env" | head -n 6 | tr '\n' ';')"
+    fi
+    compgen -G "$dir/backups/layout-*/docker-compose.prod.yml" >/dev/null || layout_backup=0
+    as_assert_eq "${label}: backups/layout-* holds the old overlays" "1" "$layout_backup"
+    for f in "$dir"/docker-compose.*.yml; do
+        [[ -e "$f" && "$(basename "$f")" != docker-compose.yml ]] && stray+=("$(basename "$f")")
+    done
+    as_assert_eq "${label}: no compose file at the root but the base" "" "${stray[*]:-}"
+    as_assert_eq "${label}: the chosen chain names deploy/compose/ paths" "" "$(uv_chain_off_layout "$dir")"
+    as_assert_eq "${label}: no container of a removed service" "" "$(uv_removed_services "$dir")"
+    if ac_wait_for_engine_ready; then
+        as_record PASS "${label}: the engine is ready"
+    else
+        as_record FAIL "${label}: the engine is ready"
+    fi
+    ct_assert_surfaces "$label" "$dir"
+}
+
+# B-legacy's first half: the old script's update-full must fail, and nothing may be lost.
+uv_run_legacy_failure() {
+    local label="$1" dir="$2" vols="$3" media="$4" rc=0 shim="$2/.raw-mirror" ref
+    ref="$(uv_ref)"
+    OT_RAW_MIRROR_REF="$ref" rm_install_shim "$shim" || return 1
+    pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
+    OT_RAW_MIRROR_REF="$ref" rm_run_with_shim "$shim" ./opentranscribe.sh update-full </dev/null || rc=$?
+    popd >/dev/null || true
+    as_assert "${label}: the ${FROM_VERSION} update-full fails" '(( rc != 0 ))'
+    as_assert_eq "${label}: volumes survive the failed update-full" "" \
+        "$(comm -23 <(printf '%s\n' "$vols") <(uv_volumes))"
+    # The failed run may have left the database stopped; the rows are read once it is back.
+    docker start "$(gr_service_container postgres)" >/dev/null 2>&1 || true
+    as_assert_eq "${label}: rows survive the failed update-full" "$media" "$(uv_media_rows)"
+    if grep -q migrate_install_layout "$dir/opentranscribe.sh"; then
+        as_record PASS "${label}: the failed run left the 0.7.0 manager on disk"
+    else
+        as_record FAIL "${label}: the failed run left the 0.7.0 manager on disk" \
+            "opentranscribe.sh is still the ${FROM_VERSION} script, so the release note's 'run update-full once more' has nothing to run"
+        uv_fetch_new_manager "$dir" || true
+    fi
+}
+
+# uv_run_variant NAME: one variant from a FROM install; its verdict is whether it added a FAIL.
+uv_run_variant() {
+    local name="$1" label dir fails_before="${as_fail:-0}" tag vols media rc=0
+    case "$name" in
+        doc-unset) label="B-doc (OT_IMAGE_TAG unset)" tag="-" ;;
+        doc-pinned) label="B-doc (OT_IMAGE_TAG pinned, edited to the new release)" tag="$LOCAL_IMAGE_TAG" ;;
+        legacy) label="B-legacy" tag="$LOCAL_IMAGE_TAG" ;;
+        *) gr_die "unknown upgrade variant: $name" ;;
+    esac
+    gr_log "variant ${label}: ${FROM_VERSION} -> ${LOCAL_IMAGE_TAG}"
+    dir="$(uv_reset_to_from "$name")"
+    vols="$(uv_volumes)"
+    media="$(uv_media_rows)"
+    pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
+    ./opentranscribe.sh backup || rc=$?
+    as_assert_eq "${label}: backup with the ${FROM_VERSION} script exits 0" "0" "$rc"
+    ./opentranscribe.sh stop || true
+    popd >/dev/null || true
+    uv_pin_env "$dir" "$tag"
+    cp "$dir/.env" "$dir/.env.expected"
+    if [[ "$name" == legacy ]]; then
+        uv_run_legacy_failure "$label" "$dir" "$vols" "$media" || true
+    else
+        uv_fetch_new_manager "$dir" || as_record FAIL "${label}: fetch the new manager through the curl wrapper"
+    fi
+    uv_new_update_full "$label" "$dir"
+    uv_assert_upgraded "$label" "$dir" "$vols" "$media" "$dir/.env.expected"
+    if ((${as_fail:-0} > fails_before)); then
+        uv_verdict "$name" fail "$((${as_fail:-0} - fails_before)) assertion(s) failed, see the report rows labelled ${label}"
+    else
+        uv_verdict "$name" pass "${label} passed every assertion"
+    fi
+}
+
+# phase 17b: all variants, or one explicit SKIP when the operator turned them off.
+uv_phase_variants() {
+    local name
+    if [[ "$UV_VARIANTS" != "1" ]]; then
+        as_record SKIP "B-doc and B-legacy upgrade variants" "UPGRADE_VARIANTS=0 / --no-variants"
+        return 0
+    fi
+    TEST_REPORT_FILE="${TEST_REPORT_FILE:-$TEST_ROOT/REPORT.md}"
+    export TEST_REPORT_FILE
+    if ! uv_ensure_source; then
+        as_record FAIL "B-doc and B-legacy upgrade variants" \
+            "no local source of the tree under test (rls_start failed; a dirty tree is refused)"
+        for name in doc-unset doc-pinned legacy; do uv_verdict "$name" fail "no local source"; done
+        return 0
+    fi
+    for name in doc-unset doc-pinned legacy; do
+        uv_run_variant "$name"
+    done
+}

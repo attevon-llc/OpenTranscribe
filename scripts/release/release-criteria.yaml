@@ -304,6 +304,21 @@ stages:
         description: Scenario B — the previous published release upgrades to this one, with the rollback tail
         severity: blocking
 
+      - id: upgrade-b-doc
+        description: >-
+          Scenario B variant B-doc, from every source release: the documented steps (back up, stop
+          with the old script, fetch the new manager, update-full, restart), once with OT_IMAGE_TAG
+          unset and once pinned. Project and volume names, rows and .env unchanged; the old overlays
+          archived; the chain under deploy/compose/; the engine ready; the C2 and C3 surfaces held.
+        severity: blocking
+
+      - id: upgrade-b-legacy
+        description: >-
+          Scenario B variant B-legacy, from every source release: the source release's own
+          update-full, run through the raw-URL curl wrapper, fails without data loss, and the new
+          update-full then passes every B-doc assertion.
+        severity: blocking
+
       - id: lite-mode
         description: Scenario C — the lite (CPU-only, cloud-ASR) deployment, against mocked ASR + mocked LLM
         # blocking on purpose, from its first run. `docker-build-push.sh all`

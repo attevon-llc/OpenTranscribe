@@ -251,6 +251,20 @@ preflight → bump → verify → build → test → scan → rehearse
   table's content digest to stop moving rather than tracking every async writer by
   name, so a slow enough write can still land after the synchronization point. See
   `full-test-matrix.md`'s coverage table for what each leg does and does not prove.
+- **Scenario B variants** (phase 17b of `test-upgrade.sh`, `release-tests/lib/upgrade-variants.sh`), once per
+  source release (`v0.6.1`, `v0.6.0` for a 0.7.0 TO), against the tree under test served by
+  `rehearse-local-source.sh` (`rls_start`; started by the phase itself when `rehearse` did not):
+  **B-doc** runs the release note's steps (backup, stop, fetch the new manager through the curl wrapper
+  `lib/raw-mirror.sh`, edit `.env`, `update-full`, restart) with `OT_IMAGE_TAG` unset and pinned;
+  **B-legacy** runs the source release's own `update-full` (must fail, data intact), then the new one,
+  which must pass every B-doc assertion. Assertions: project, volumes, rows, `.env` byte-identical,
+  `backups/layout-*`, no root overlay, chain under `deploy/compose/`, no removed-service container, engine
+  ready, and the C2/C3/C4/C10 surfaces of `backend/tests/unit/snapshots/contracts/` (`lib/contracts.sh`).
+  Each variant appends a verdict line to `UPGRADE_VARIANT_VERDICT_FILE`; `65-rehearse.sh` turns them into
+  the blocking criteria `upgrade-b-doc` and `upgrade-b-legacy` (not-measured when a source has no line,
+  `--no-variants` included). Images are the local build (an overlay through
+  `OPENTRANSCRIBE_EXTRA_COMPOSE_FILES`), and `OPENTRANSCRIBE_ALLOW_UNSIGNED=<ref>` is set for exactly the served
+  ref because the local list is signed by a throwaway key. Release note step 6 (`download-models`) is not run.
 - Running `test-upgrade.sh`/`test-fresh-install.sh` directly (not through
   `rehearse`) in a backgrounded or non-interactive shell needs `--yes` — the
   `I UNDERSTAND` confirmation prompt has no tty to read from and fails with

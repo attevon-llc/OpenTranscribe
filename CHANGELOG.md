@@ -16,7 +16,7 @@ bring-your-own AI and transcription connections, transcript import, and a broad 
 interface, the backend, privacy controls and security. Upgrading from 0.6.x: read
 [Upgrading to 0.7.0](https://docs.opentranscribe.app/docs/operations/upgrading-to-0-7-0) and the
 Upgrade Notes below first. The voiceprint upgrade is one-way, so back up the database and snapshot
-OpenSearch before you upgrade. Database revisions `v458` to `v497`.
+OpenSearch before you upgrade. Database revisions `v458` to `v502`.
 
 ### Highlights
 

@@ -661,6 +661,40 @@ repos:
         files: ^(frontend/(src/.*\.(css|svelte)|stylelint\.config\.mjs|package\.json)$|scripts/guards/(check_stylelint_ratchet\.py|_baseline\.py|baselines/stylelint\.txt)$)
         stages: [pre-push]
         verbose: true
+      # Layout standard (docs/design/repo-hardening/00-layout-standards.md, L6): a file sits in the
+      # folder its rule names. One script, five rules, one baseline each (baselines/layout_<rule>.txt,
+      # shrink-only). It reads `git ls-files` only and takes about 0.1 s, so it runs on every commit:
+      # adding, moving or deleting any file can change the answer.
+      - id: guard-root-entries
+        name: layout - every root entry is in the allowlist (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule root
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-scripts-layout
+        name: layout - scripts/ holds no loose file and one naming style per script (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule scripts
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-backend-layout
+        name: layout - backend/app domain folders and snake_case modules (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule backend
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-frontend-layout
+        name: layout - frontend/src domain folders (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule frontend
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-tests-layout
+        name: layout - backend/tests holds tests in tier folders (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule tests
+        language: system
+        pass_filenames: false
+        always_run: true
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

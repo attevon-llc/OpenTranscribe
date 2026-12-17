@@ -47,6 +47,11 @@ HOOK_GUARDS=(
     "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"
     "audit-tests=audit-tests"
+    "layout-root=guard-root-entries"
+    "layout-scripts=guard-scripts-layout"
+    "layout-backend=guard-backend-layout"
+    "layout-frontend=guard-frontend-layout"
+    "layout-tests=guard-tests-layout"
 )
 # Guards with no pre-commit hook (CI and scripts/frontend-check.sh run them).
 declare -A EXTRA_GUARDS=(

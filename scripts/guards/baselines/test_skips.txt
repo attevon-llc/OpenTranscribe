@@ -208,7 +208,6 @@ backend/tests/unit/test_gate_phase_skip_accounting.py	1	conditional skips, xfail
 backend/tests/unit/test_gate_run_env_vars_are_live.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_gpu_scale_smoke_worker_parsing.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_guard_eslint_ratchet.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-backend/tests/unit/test_guard_knip.py	4	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_guard_stylelint_ratchet.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_guardrail_cleanup_covers_test_project.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_guardrail_probe_image_platform.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

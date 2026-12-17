@@ -151,7 +151,7 @@ def test_every_covered_format_is_a_scan() -> None:
     }
 
 
-@pytest.mark.skipif(not _JSCPD.exists(), reason="frontend/node_modules is not installed")
+@pytest.mark.host_venv_only
 @pytest.mark.parametrize("name", ["rust", "shell", "yaml", "sql", "docker", "markdown"])
 def test_planted_clone_in_each_new_language_is_found(tmp_path: Path, name: str) -> None:
     root = _root_with_jscpd(tmp_path)

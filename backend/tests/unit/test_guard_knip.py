@@ -177,20 +177,14 @@ def test_committed_baselines_are_well_formed_and_reasoned():
         assert len(entry.reason.split()) >= 3
 
 
-@pytest.mark.skipif(
-    not (_REPO / "frontend" / "node_modules" / ".bin" / "knip").exists(),
-    reason="frontend dependencies are not installed",
-)
+@pytest.mark.host_venv_only
 def test_real_repo_passes_with_committed_baselines(capsys):
     """Runs knip and madge for real (about 15 s)."""
     assert guard.main(["--root", str(_REPO)]) == 0, capsys.readouterr().out
     assert "all baselined" in capsys.readouterr().out
 
 
-@pytest.mark.skipif(
-    not (_REPO / "frontend" / "node_modules" / ".bin" / "knip").exists(),
-    reason="frontend dependencies are not installed",
-)
+@pytest.mark.host_venv_only
 def test_real_repo_with_planted_export_fails(tmp_path, capsys):
     """A copy of the frontend tree with a new unused export is caught by the real tools."""
     frontend = tmp_path / "frontend"
@@ -202,9 +196,6 @@ def test_real_repo_with_planted_export_fails(tmp_path, capsys):
     (frontend / "src" / "lib" / "_probe.ts").write_text("export const plantedUnused = 1;\n")
     assert guard.main(["--root", str(tmp_path)]) == 1
     assert "exports::src/lib/_probe.ts::plantedUnused" in capsys.readouterr().out
-
-
-_HAS_MADGE = (_REPO / "frontend" / "node_modules" / ".bin" / "madge").exists()
 
 
 def _madge_fixture(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -226,7 +217,7 @@ def frontend_file(frontend: Path, rel: str) -> Path:
     return path
 
 
-@pytest.mark.skipif(not _HAS_MADGE, reason="frontend dependencies are not installed")
+@pytest.mark.host_venv_only
 def test_madge_sees_a_cycle_that_only_exists_through_sveltekit_aliases(tmp_path):
     """Every edge below is a ``$lib`` / ``$stores`` alias; madge must resolve them to see the loop."""
     frontend = _madge_fixture(
@@ -241,7 +232,7 @@ def test_madge_sees_a_cycle_that_only_exists_through_sveltekit_aliases(tmp_path)
     assert cycles == {"cycle::lib/a.ts > lib/b.ts > stores/c.ts": 1}
 
 
-@pytest.mark.skipif(not _HAS_MADGE, reason="frontend dependencies are not installed")
+@pytest.mark.host_venv_only
 def test_madge_ignores_lazy_and_type_only_alias_edges(tmp_path):
     """A dynamic ``import()`` or ``import type`` is not a load-time cycle."""
     frontend = _madge_fixture(
@@ -272,7 +263,6 @@ def test_empty_reports_both_baselined_findings_and_writes_nothing(env, capsys):
 # --- production mode (exports and files that only tests use) ------------------------------------
 
 _PROD_BASELINE = _REPO / "scripts" / "guards" / "baselines" / "knip_production.txt"
-_KNIP_BIN = _REPO / "frontend" / "node_modules" / ".bin" / "knip"
 TEST_ONLY = "exports::src/lib/x.ts::onlyTested"
 
 
@@ -287,12 +277,16 @@ def prod(tmp_path):
         (tmp_path / "knip.json").write_text(knip)
         code: int = guard.main(
             [
-                "--production", "--root", str(tmp_path),
-                "--knip-json", str(tmp_path / "knip.json"),
-                "--baseline", str(base),
+                "--production",
+                "--root",
+                str(tmp_path),
+                "--knip-json",
+                str(tmp_path / "knip.json"),
+                "--baseline",
+                str(base),
                 *extra,
             ]
-        )  # fmt: skip
+        )
         return code
 
     return run, base, tmp_path / "frontend" / "src"
@@ -348,7 +342,7 @@ def test_committed_production_baseline_is_well_formed_and_reasoned():
         assert len(entry.reason.split()) >= 3
 
 
-@pytest.mark.skipif(not _KNIP_BIN.exists(), reason="frontend dependencies are not installed")
+@pytest.mark.host_venv_only
 def test_real_knip_flags_an_export_that_only_a_test_imports(tmp_path):
     """The shipped knip.production.json, run for real on a tiny tree with one planted export."""
     frontend = tmp_path / "frontend"

@@ -31,6 +31,9 @@ pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUN_DEV_TESTS = REPO_ROOT / "scripts" / "run-dev-tests.sh"
+# 582f014f2 moved the quiesce step (and its frontend probe) into this library, which
+# run-dev-tests.sh sources.
+QUIESCE_LIB = REPO_ROOT / "scripts" / "lib" / "dev-test-quiesce.sh"
 
 #: The real shape, reduced: SvelteKit puts the entry in an INLINE script, so there is
 #: no `<script src=... type=module>` anywhere. Captured from the running dev server.
@@ -114,16 +117,21 @@ def test_run_dev_tests_does_not_reimplement_the_detector():
     two copies. Assert the shell script imports the shared detector and does not
     carry its own `<script ... type="module">` matcher.
     """
-    source = RUN_DEV_TESTS.read_text(encoding="utf-8")
+    runner = RUN_DEV_TESTS.read_text(encoding="utf-8")
+    quiesce = QUIESCE_LIB.read_text(encoding="utf-8")
 
-    assert "from frontend_warm import find_entry_modules" in source, (
-        f"{RUN_DEV_TESTS.name} no longer imports the shared detector — if the quiesce "
+    assert 'source "$REPO_ROOT/scripts/lib/dev-test-quiesce.sh"' in runner, (
+        f"{RUN_DEV_TESTS.name} no longer sources {QUIESCE_LIB.name}, where the quiesce step lives"
+    )
+    assert "from frontend_warm import find_entry_modules" in quiesce, (
+        f"{QUIESCE_LIB.name} no longer imports the shared detector — if the quiesce "
         "step grew its own copy again, that is the exact regression this guards"
     )
 
-    reimplemented = re.search(r"<script\[\^>\]\+(src|type)=", source)
-    assert reimplemented is None, (
-        f"{RUN_DEV_TESTS.name} contains a `<script ... type=module>` matcher again. "
-        "SvelteKit references its entry from an INLINE script, so that pattern matches "
-        "nothing and silently reports the frontend cold. Use find_entry_modules()."
-    )
+    for path, source in ((RUN_DEV_TESTS, runner), (QUIESCE_LIB, quiesce)):
+        reimplemented = re.search(r"<script\[\^>\]\+(src|type)=", source)
+        assert reimplemented is None, (
+            f"{path.name} contains a `<script ... type=module>` matcher again. "
+            "SvelteKit references its entry from an INLINE script, so that pattern matches "
+            "nothing and silently reports the frontend cold. Use find_entry_modules()."
+        )

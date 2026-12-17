@@ -281,7 +281,7 @@ def wired(corpus, embedder, monkeypatch):
     monkeypatch.setattr(
         filters,
         "_collection_filter_clause",
-        lambda cid: {
+        lambda cid, db=None: {
             "terms": {"file_uuid": [f"cmp-{f:04d}" for f in range(N_FILES) if f % 3 + 1 == cid]}
         },
     )

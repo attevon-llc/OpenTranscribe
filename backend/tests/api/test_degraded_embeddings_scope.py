@@ -51,7 +51,7 @@ def _call_with_org_grant(w, surveyed):
     assert bypass.sees_all_in_scope, "the precondition: this bypass widens the list"
     ctx = RequestContext(user=w.admin, org_id=view.organization_id, org_role=None, bypass=bypass)
     with _survey(*surveyed):
-        body: dict = get_degraded_embeddings(limit=500, ctx=ctx, current_user=w.admin)
+        body: dict = get_degraded_embeddings(limit=500, db=w.db, ctx=ctx, current_user=w.admin)
     return body
 
 

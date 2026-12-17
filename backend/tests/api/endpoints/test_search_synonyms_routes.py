@@ -23,7 +23,7 @@ URL = "/api/search/synonyms"
 def recorded(monkeypatch):
     calls: list[dict] = []
 
-    def fake_apply(client, *, enabled, rules, directory=None):
+    def fake_apply(client, *, enabled, rules, db, directory=None):
         calls.append({"enabled": enabled, "rules": list(rules)})
         return synonyms.SynonymState(enabled=enabled, rules=tuple(rules))
 

@@ -1,6 +1,8 @@
 # 13 Audience paths: READMEs and the docs site
 
-- Status: planned
+- Status: in progress. Phase 1 done: AUD-1 (`inventory/docs-pages.tsv`,
+  `inventory/docs-structure.tsv`, `inventory/readmes.tsv`, `inventory/screenshots.tsv`),
+  verified by XL-3
 - Requirements: R3, R6, R7, R10, R14, R15 ([list](00-requirements.md))
 - Depends on: 01, 04
 - Work items: AUD-1, AUD-2, AUD-3, AUD-10, AUD-4, AUD-5, AUD-6, AUD-7, AUD-9, AUD-8
@@ -61,12 +63,16 @@ rule as code: move first, then change).
 | 1 | AUD-3 and AUD-2, side by side | AUD-3: sidebar, navbar, redirect list, the guards. AUD-2: READMEs, and text appended to docs pages |
 | 2 | AUD-10, alone | The set of pages: cut, move, merge, split; redirects; sidebar entries; links |
 | 3 | AUD-4, AUD-5, AUD-6, AUD-7, side by side | The text inside their own pages only. No file is created, deleted or renamed |
-| 4 | AUD-9, alone | Four new pages and their sidebar entries |
+| 4 | AUD-9, alone | Two new pages, the two pages AUD-10's splits created, and their sidebar entries |
 | 5 | AUD-8, alone | Image files and image references |
 
 `docs-site/sidebars.ts` and the redirect list in `docs-site/docusaurus.config.ts` have one owner
 at a time: AUD-3, then AUD-10, then AUD-9. `operations/upgrading` is never moved, merged or
 split: a published script prints its anchor (C14).
+
+**Links to a heading use the slug Docusaurus generates from the heading text.** No work item
+adds an explicit `{#id}` to a heading; a test already fails on one. When a heading's text
+changes, the inbound links change with it.
 
 ## Work items
 
@@ -109,8 +115,9 @@ Phase 5, step 1.
   `scripts/install-offline-package.sh` the lines that copy or name `README-OFFLINE.md`; the
   references to the two deleted root files in `backend/app/legal/documents/data-flows-annex.md`,
   `backend/tests/unit/test_telemetry_deployment_modes.py`, `test_no_stale_gated_model_docs.py`
-  and, if DOC-2 kept it, `docs/BUILD_PIPELINE.md`; one line in `CHANGELOG.md` under v0.7.0 for
-  the two moved files. In step 1 only, it may **append** text to the docs pages `readmes.tsv`
+  and, if DOC-2 kept it, `docs/BUILD_PIPELINE.md`; the lines of `backend/app/db/CLAUDE.md` and
+  `scripts/CLAUDE.md` that point at README text it cuts (re-pointed in the same commit); one
+  line in `CHANGELOG.md` under v0.7.0 for the two moved files. In step 1 only, it may **append** text to the docs pages `readmes.tsv`
   names.
 - **Steps:**
   1. Write the guard first: root at most 80 lines; every other tracked README at most 60;
@@ -182,6 +189,9 @@ Phase 5, step 2, alone. It changes which pages exist; it does not shorten or rew
      the parts to each other.
   5. `block`: move the named reference table, verbatim, to the Reference page the row names;
      leave a one-line link behind.
+  5a. A row ENV-3 already applied (the `Task Recovery` split of
+     `configuration/environment-variables.md`, if ENV-3 regenerated that page first) is
+     skipped and recorded as done.
   6. Carry-over: place each block of `inventory/docs-carryover.md` (text DOC-2 saved from
      `docs/` in phase 2), verbatim, on the page its heading names. The density work items
      shorten it afterwards.
@@ -227,9 +237,11 @@ The counts are before AUD-10; the `owner` column after it is the list that binds
 
 Phase 5, step 4, alone.
 
-- **Owns:** new pages `authentication/scim.md`, `authentication/mfa.md`, an API overview in
-  Models and integrations, a CLI reference in Reference with its generator
-  `scripts/build/generate-cli-reference.py`; their entries in `docs-site/sidebars.ts`.
+- **Owns:** `authentication/scim.md` and `authentication/mfa.md`, which AUD-10's split rows
+  create from the overview and admin settings pages (AUD-9 rewrites them to the standard; it
+  does not create them); new pages: an API overview in Models and integrations, a CLI
+  reference in Reference with its generator `scripts/build/generate-cli-reference.py`; their
+  entries in `docs-site/sidebars.ts`.
 - **Steps:** write each to the density standard from the code and the nested `CLAUDE.md` guides
   (SCIM and MFA: `backend/app/auth/`); link the generated OpenAPI contract instead of describing
   routes by hand; generate the CLI reference from the C2 snapshot of

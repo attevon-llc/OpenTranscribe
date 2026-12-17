@@ -110,6 +110,15 @@ without a history rewrite; `docs/market-research/` stays.
   3. Group what remains: `design/`, `results/`, `research/`, `agent-workflow/`, `whitepaper/`,
      `upstream-patches/`, `security/`, `releases/`. Write the rows into `move-map.docs.tsv` and
      apply them with `apply-move-map.py --rows DOC-2`.
+  3a. References to scripts and compose files that no longer exist, found by the phase-1
+     audits: `docs/diarization-boundary-results/cloud-comparison.md` names
+     `compare_cloud_boundaries` (gone); `docs/diarization-vram-profile/README.md` names
+     `docker-compose.benchmark.yml` (no such file; the folder is archived in step 4, so record
+     it in the archive note, not in the tree). A guide that stays has each such reference fixed
+     or removed. `docs/CROSS_PLATFORM_README.md`, `docs/PROMPT_ENGINEERING_README.md` and
+     `docs/PROMPT_ENGINEERING_GUIDE.md` are loose guides like the others (step 1); the
+     docstring of `backend/app/services/topic_extraction_service.py` cites the guide and changes
+     with it. `guard-doc-references --empty` lists nothing under `docs/` at the end.
   4. `docs/diarization-vram-profile/` (210 files, 61 MB): pack it into one archive under
      `.claude/work/` (not tracked), record its SHA-256 and file count in
      `docs/results/README.md`, and `git rm` the folder. The coordinator attaches the archive to

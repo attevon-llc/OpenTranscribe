@@ -27,6 +27,20 @@
 # Args: $1 = human description used in the error line
 #       $2 = log basename (no extension)
 #       $@ = flags passed through to `opentr.sh start dev`
+# The `--fresh NAME` an overlay start must carry: the resolved stack's own otfresh project, else
+# the --fresh the caller asked for (a dry run prints the plan before that stack is up). Empty for
+# the live stack.
+overlay_fresh_args() {
+    local project
+    project="$(compose_project_name 2>/dev/null || true)"
+    case "$project" in
+        otfresh-?*) echo "--fresh ${project#otfresh-}"; return ;;
+    esac
+    if [[ "${TARGET_ARGS[0]:-}" == "--fresh" && -n "${TARGET_ARGS[1]:-}" ]]; then
+        echo "--fresh ${TARGET_ARGS[1]}"
+    fi
+}
+
 start_stack_or_die() {
     local what="$1" logname="$2"
     shift 2
@@ -38,11 +52,8 @@ start_stack_or_die() {
     # overlay auto-loaded, i.e. attached to the LIVE data directories (observed 2026-10-29: a
     # release `test` run recreated a fresh stack's services on /mnt/nvm/opentranscribe/pg). Keep
     # the overlay start inside the same fresh deployment.
-    local fresh_args=() project
-    project="$(compose_project_name 2>/dev/null || true)"
-    case "$project" in
-        otfresh-?*) fresh_args=(--fresh "${project#otfresh-}") ;;
-    esac
+    local fresh_args=()
+    read -r -a fresh_args <<<"$(overlay_fresh_args)"
     # OT_GATE_START_FLAGS: how the caller started this stack's images (the release `test` stage
     # exports `--local-images <version>`). Without it this start would pass `--build` and replace
     # the built legs the gate is meant to test with freshly built dev images.
@@ -274,7 +285,9 @@ print_overlay_plan() {
         for f in "${OVERLAYS_TO_START[@]}"; do with_flags+=("--with-$f"); done
         echo ""
         echo "  command that would run (batched — one opentr.sh call, never one per overlay):"
-        echo "    ./opentr.sh start dev ${with_flags[*]}"
+        local fresh
+        fresh="$(overlay_fresh_args)"
+        echo "    ./opentr.sh start dev${fresh:+ $fresh} ${with_flags[*]}"
     fi
     echo "=============================================================="
     echo " opentr.sh --with-* flags this script deliberately does NOT manage"

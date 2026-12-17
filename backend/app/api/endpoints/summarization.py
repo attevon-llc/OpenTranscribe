@@ -72,6 +72,7 @@ from app.tasks.speaker_tasks import identify_speakers_llm_task
 from app.tasks.summarization import summarize_transcript_task
 from app.utils.content_disposition import attachment_header
 from app.utils.db_helpers import file_has_transcript
+from app.utils.download_names import download_base_name
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -454,8 +455,10 @@ def export_summary(
         logger.exception("Failed to generate summary export for file %s", file_uuid)
         raise HTTPException(status_code=500, detail="Failed to generate summary export.") from e
 
-    source_name = media_file.title or media_file.filename or str(media_file.uuid)
-    base_filename = source_name.rsplit(".", 1)[0] if "." in source_name else source_name
+    # A title is a whole name; only a file name has an extension to drop.
+    base_filename = media_file.title or download_base_name(
+        media_file.filename or str(media_file.uuid), live=bool(media_file.live)
+    )
     filename = f"{base_filename}-summary.{fmt}"
 
     record_file_event(

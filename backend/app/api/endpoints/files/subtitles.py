@@ -46,6 +46,7 @@ from app.services.request_context import RequestContext
 from app.services.subtitle_service import SubtitleService
 from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.utils.content_disposition import attachment_header
+from app.utils.download_names import download_base_name
 
 from .redaction_gate import _redaction_pending
 
@@ -188,7 +189,7 @@ def get_subtitles(
 
         # Generate filename (filename column is nullable; fall back to the file UUID)
         source_name = media_file.filename or str(media_file.uuid)
-        base_filename = source_name.rsplit(".", 1)[0] if "." in source_name else source_name
+        base_filename = download_base_name(source_name, live=bool(media_file.live))
         filename = f"{base_filename}.{format_lower}"
 
         record_file_event(
@@ -345,7 +346,7 @@ def prepare_bulk_export(
         if media_file.status != "completed":
             continue
         filename = str(media_file.filename)
-        base = filename.rsplit(".", 1)[0] if "." in filename else filename
+        base = download_base_name(filename, live=bool(media_file.live))
         file_specs.append((media_file.id, base))
         exported_files.append(media_file)
 

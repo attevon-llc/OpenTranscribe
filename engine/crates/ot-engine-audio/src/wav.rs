@@ -8,11 +8,11 @@
 use std::io::{BufReader, Read, Seek};
 
 use ot_engine_core::AudioSeconds;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::oneshot;
 
 use crate::decoder::{
-    BLOCK_CHANNEL_CAPACITY, CodecKind, ContainerKind, DecodeRequest, DecodeSession,
-    MAX_BLOCK_SAMPLES, PcmBlock, StreamProbe,
+    BlockSender, CodecKind, ContainerKind, DecodeRequest, DecodeSession, MAX_BLOCK_SAMPLES,
+    PcmBlock, StreamProbe, block_channel,
 };
 use crate::errors::DecodeError;
 use crate::spool::SAMPLE_RATE;
@@ -62,7 +62,7 @@ impl<R: Read + Seek + Send + 'static> WavHandoff<R> {
             return Err(DecodeError::TooLong);
         }
         let (probe_tx, probe) = oneshot::channel();
-        let (blocks_tx, blocks) = mpsc::channel(BLOCK_CHANNEL_CAPACITY);
+        let (blocks_tx, blocks) = block_channel();
         let probe_value = StreamProbe {
             container: ContainerKind::Wav,
             audio_streams: 1,
@@ -80,10 +80,7 @@ impl<R: Read + Seek + Send + 'static> WavHandoff<R> {
     }
 }
 
-fn copy_blocks<R: Read + Seek>(
-    mut reader: hound::WavReader<BufReader<R>>,
-    out: &mpsc::Sender<Result<PcmBlock, DecodeError>>,
-) {
+fn copy_blocks<R: Read + Seek>(mut reader: hound::WavReader<BufReader<R>>, out: &BlockSender) {
     let mut samples = reader.samples::<i16>();
     let mut index = 0u64;
     loop {
@@ -99,16 +96,17 @@ fn copy_blocks<R: Read + Seek>(
             }
         }
         if failed {
-            let _ = out.blocking_send(Err(DecodeError::Corrupt));
+            out.blocking_fail(DecodeError::Corrupt);
             return;
         }
         if block.is_empty() {
+            out.blocking_finish();
             return;
         }
-        let item = Ok(PcmBlock {
+        let item = PcmBlock {
             index,
             samples: block.into(),
-        });
+        };
         if out.blocking_send(item).is_err() {
             return;
         }

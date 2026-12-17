@@ -1,4 +1,4 @@
-import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
+import type { SidebarsConfig } from '@docusaurus/plugin-content-docs';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
@@ -111,10 +111,7 @@ const sidebars: SidebarsConfig = {
           type: 'category',
           label: 'Version notes',
           collapsed: true,
-          items: [
-            'operations/upgrading-to-0-7-0',
-            'operations/upgrading-to-0-6-x',
-          ],
+          items: ['operations/upgrading-to-0-7-0', 'operations/upgrading-to-0-6-x'],
         },
         'operations/backup-restore',
         'operations/backup-audit',

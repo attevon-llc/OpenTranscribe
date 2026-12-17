@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
-import {themes as prismThemes} from 'prism-react-renderer';
-import type {Config} from '@docusaurus/types';
+import { execFileSync } from 'node:child_process';
+import { themes as prismThemes } from 'prism-react-renderer';
+import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
@@ -32,7 +32,11 @@ function resolveVersion(): string {
 // Compares dotted-numeric version prefixes (major.minor.patch, ignoring any
 // pre-release/build suffix) without pulling in a semver dependency.
 function compareVersions(a: string, b: string): number {
-  const parse = (v: string): number[] => v.match(/^\d+\.\d+\.\d+/)![0].split('.').map(Number);
+  const parse = (v: string): number[] =>
+    v
+      .match(/^\d+\.\d+\.\d+/)![0]
+      .split('.')
+      .map(Number);
   const [aParts, bParts] = [parse(a), parse(b)];
   for (let i = 0; i < 3; i++) {
     if (aParts[i] !== bParts[i]) return aParts[i] - bParts[i];
@@ -187,8 +191,7 @@ const config: Config = {
       {
         docs: {
           sidebarPath: './sidebars.ts',
-          editUrl:
-            `${githubRepo}/tree/master/docs-site/`,
+          editUrl: `${githubRepo}/tree/master/docs-site/`,
           routeBasePath: isEmbedded ? '' : 'docs',
         },
         blog: {
@@ -196,8 +199,7 @@ const config: Config = {
           blogTitle: 'OpenTranscribe Blog',
           blogDescription: 'Updates, releases, and insights about OpenTranscribe development',
           postsPerPage: 'ALL',
-          editUrl:
-            `${githubRepo}/tree/master/docs-site/`,
+          editUrl: `${githubRepo}/tree/master/docs-site/`,
         },
         theme: {
           customCss: './src/css/custom.css',
@@ -241,9 +243,9 @@ const config: Config = {
           position: 'left',
           label: 'Docs',
         },
-        {to: '/architecture', label: 'Architecture', position: 'left'},
-        {to: '/roadmap', label: 'Roadmap', position: 'left'},
-        {to: '/blog', label: 'Blog', position: 'left'},
+        { to: '/architecture', label: 'Architecture', position: 'left' },
+        { to: '/roadmap', label: 'Roadmap', position: 'left' },
+        { to: '/blog', label: 'Blog', position: 'left' },
         {
           href: githubRepo,
           label: 'GitHub',

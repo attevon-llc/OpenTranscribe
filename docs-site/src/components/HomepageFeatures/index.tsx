@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import Heading from '@theme/Heading';
 import styles from './styles.module.css';
@@ -15,8 +15,8 @@ const FeatureList: FeatureItem[] = [
     emoji: '🎧',
     description: (
       <>
-        Powered by WhisperX with word-level timestamps and 70x realtime speed on GPU.
-        Supports 50+ languages with automatic English translation.
+        Powered by WhisperX with word-level timestamps and 70x realtime speed on GPU. Supports 50+
+        languages with automatic English translation.
       </>
     ),
   },
@@ -25,8 +25,8 @@ const FeatureList: FeatureItem[] = [
     emoji: '👥',
     description: (
       <>
-        Automatic speaker diarization with PyAnnote.audio. Cross-video speaker
-        recognition with voice fingerprinting and AI-powered identification.
+        Automatic speaker diarization with PyAnnote.audio. Cross-video speaker recognition with
+        voice fingerprinting and AI-powered identification.
       </>
     ),
   },
@@ -35,8 +35,8 @@ const FeatureList: FeatureItem[] = [
     emoji: '🤖',
     description: (
       <>
-        Generate BLUF summaries, extract action items, and analyze speaker patterns
-        using multiple LLM providers (OpenAI, Claude, vLLM, Ollama).
+        Generate BLUF summaries, extract action items, and analyze speaker patterns using multiple
+        LLM providers (OpenAI, Claude, vLLM, Ollama).
       </>
     ),
   },
@@ -45,8 +45,8 @@ const FeatureList: FeatureItem[] = [
     emoji: '🔍',
     description: (
       <>
-        Lightning-fast full-text and semantic search with OpenSearch 3.3.1.
-        9.5x faster vector search and 25% faster queries.
+        Lightning-fast full-text and semantic search with OpenSearch 3.3.1. 9.5x faster vector
+        search and 25% faster queries.
       </>
     ),
   },
@@ -55,8 +55,8 @@ const FeatureList: FeatureItem[] = [
     emoji: '🔒',
     description: (
       <>
-        Self-hosted solution where all data stays on your infrastructure.
-        Works completely offline. Perfect for sensitive content.
+        Self-hosted solution where all data stays on your infrastructure. Works completely offline.
+        Perfect for sensitive content.
       </>
     ),
   },
@@ -65,14 +65,14 @@ const FeatureList: FeatureItem[] = [
     emoji: '⚡',
     description: (
       <>
-        Docker-based deployment with GPU acceleration, multi-worker architecture,
-        and comprehensive monitoring. Scales from laptop to datacenter.
+        Docker-based deployment with GPU acceleration, multi-worker architecture, and comprehensive
+        monitoring. Scales from laptop to datacenter.
       </>
     ),
   },
 ];
 
-function Feature({title, emoji, description}: FeatureItem) {
+function Feature({ title, emoji, description }: FeatureItem) {
   return (
     <div className={clsx('col col--4')}>
       <div className="text--center padding-horiz--md">

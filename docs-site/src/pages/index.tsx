@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
@@ -13,7 +13,16 @@ import styles from './index.module.css';
 
 function IconMic() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
       <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
       <line x1="12" x2="12" y1="19" y2="22" />
@@ -23,7 +32,16 @@ function IconMic() {
 
 function IconUsers() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
@@ -34,7 +52,16 @@ function IconUsers() {
 
 function IconSparkles() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
       <path d="M20 3v4" />
       <path d="M22 5h-4" />
@@ -44,7 +71,16 @@ function IconSparkles() {
 
 function IconSearch() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <circle cx="11" cy="11" r="8" />
       <path d="m21 21-4.3-4.3" />
     </svg>
@@ -53,7 +89,16 @@ function IconSearch() {
 
 function IconShield() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
       <path d="m9 12 2 2 4-4" />
     </svg>
@@ -62,7 +107,16 @@ function IconShield() {
 
 function IconServer() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
       <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
       <line x1="6" x2="6.01" y1="6" y2="6" />
@@ -73,7 +127,16 @@ function IconServer() {
 
 function IconGlobe() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <circle cx="12" cy="12" r="10" />
       <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
       <path d="M2 12h20" />
@@ -83,7 +146,16 @@ function IconGlobe() {
 
 function IconZap() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
     </svg>
   );
@@ -91,7 +163,16 @@ function IconZap() {
 
 function IconArrowRight() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M5 12h14" />
       <path d="m12 5 7 7-7 7" />
     </svg>
@@ -121,7 +202,8 @@ function Check() {
       strokeLinecap="round"
       strokeLinejoin="round"
       role="img"
-      aria-label="Supported">
+      aria-label="Supported"
+    >
       <polyline points="20 6 9 17 4 12" />
     </svg>
   );
@@ -171,18 +253,38 @@ const features = [
 ];
 
 const useCases = [
-  {title: 'Meetings', desc: 'Speaker-attributed transcripts with action items', icon: <IconUsers />},
-  {title: 'Media Production', desc: 'Subtitles, indexing, and podcast transcription', icon: <IconMic />},
-  {title: 'Legal & Compliance', desc: 'Depositions, audit trails, FIPS compliance', icon: <IconShield />},
-  {title: 'Research', desc: 'Interview analysis and multilingual support', icon: <IconGlobe />},
-  {title: 'Government', desc: 'Air-gapped, PKI auth, classification banners', icon: <IconServer />},
-  {title: 'Call Centers', desc: 'High-volume analysis and trend detection', icon: <IconSparkles />},
+  {
+    title: 'Meetings',
+    desc: 'Speaker-attributed transcripts with action items',
+    icon: <IconUsers />,
+  },
+  {
+    title: 'Media Production',
+    desc: 'Subtitles, indexing, and podcast transcription',
+    icon: <IconMic />,
+  },
+  {
+    title: 'Legal & Compliance',
+    desc: 'Depositions, audit trails, FIPS compliance',
+    icon: <IconShield />,
+  },
+  { title: 'Research', desc: 'Interview analysis and multilingual support', icon: <IconGlobe /> },
+  {
+    title: 'Government',
+    desc: 'Air-gapped, PKI auth, classification banners',
+    icon: <IconServer />,
+  },
+  {
+    title: 'Call Centers',
+    desc: 'High-volume analysis and trend detection',
+    icon: <IconSparkles />,
+  },
 ];
 
 /* ===== SECTIONS ===== */
 
 function Hero() {
-  const {siteConfig} = useDocusaurusContext();
+  const { siteConfig } = useDocusaurusContext();
   const version = siteConfig.customFields?.version as string;
   const versionIsDev = siteConfig.customFields?.versionIsDev as boolean;
   const githubRepo = siteConfig.customFields?.githubRepo as string;
@@ -202,10 +304,9 @@ function Hero() {
           OpenTranscribe
         </Heading>
         <p className={styles.heroTagline}>
-          Point it at a recording and get back a transcript with every speaker
-          labeled, searchable, and ready to summarize — installed with one
-          command, running on hardware you already control, with no
-          per-minute fees.
+          Point it at a recording and get back a transcript with every speaker labeled, searchable,
+          and ready to summarize — installed with one command, running on hardware you already
+          control, with no per-minute fees.
         </p>
 
         <div className={styles.heroDemo}>
@@ -232,7 +333,9 @@ function Hero() {
                 This is the homepage's primary call to action and it could not be copied
                 (issue #758) -- a curl|bash line is precisely the thing nobody retypes. */}
             <CodeBlock language="bash" className={styles.installCommand}>
-              curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh | bash
+              curl -fsSL
+              https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/master/setup-opentranscribe.sh
+              | bash
             </CodeBlock>
           </div>
         </div>
@@ -243,10 +346,10 @@ function Hero() {
 
 function Stats() {
   const data = [
-    {value: '70x', label: 'Realtime Speed'},
-    {value: '100+', label: 'Languages'},
-    {value: '8', label: 'LLM Providers'},
-    {value: '$0', label: 'Per-Minute Cost'},
+    { value: '70x', label: 'Realtime Speed' },
+    { value: '100+', label: 'Languages' },
+    { value: '8', label: 'LLM Providers' },
+    { value: '$0', label: 'Per-Minute Cost' },
   ];
 
   return (
@@ -279,7 +382,7 @@ function Features() {
         </p>
         <div className="row">
           {features.map((f, i) => (
-            <div className="col col--4" key={i} style={{marginBottom: '1rem'}}>
+            <div className="col col--4" key={i} style={{ marginBottom: '1rem' }}>
               <div className={styles.featureCard}>
                 <div className={styles.featureIcon}>{f.icon}</div>
                 <div className={styles.featureTitle}>{f.title}</div>
@@ -300,9 +403,9 @@ function UseCases() {
         <Heading as="h2" className={styles.sectionTitle}>
           Use cases
         </Heading>
-        <div className="row" style={{marginTop: '1.5rem'}}>
+        <div className="row" style={{ marginTop: '1.5rem' }}>
           {useCases.map((uc, i) => (
-            <div className="col col--4" key={i} style={{marginBottom: '0.75rem'}}>
+            <div className="col col--4" key={i} style={{ marginBottom: '0.75rem' }}>
               <div className={styles.useCaseCard}>
                 <div className={styles.useCaseIcon}>{uc.icon}</div>
                 <div className={styles.useCaseTitle}>{uc.title}</div>
@@ -318,12 +421,16 @@ function UseCases() {
 
 function Architecture() {
   const stack = [
-    {name: 'WhisperX + PyAnnote v4', color: '#2563eb', desc: 'Transcription and speaker diarization'},
-    {name: 'OpenSearch 3.4', color: '#475569', desc: 'Full-text and neural vector search'},
-    {name: 'Celery + Redis', color: '#b45309', desc: '7-queue task pipeline (GPU/CPU split)'},
-    {name: 'PostgreSQL', color: '#1d4ed8', desc: 'Relational storage with Alembic migrations'},
-    {name: 'MinIO', color: '#7c3aed', desc: 'S3-compatible object storage, AES-256'},
-    {name: 'Svelte + FastAPI', color: '#64748b', desc: 'Frontend and async API backend'},
+    {
+      name: 'WhisperX + PyAnnote v4',
+      color: '#2563eb',
+      desc: 'Transcription and speaker diarization',
+    },
+    { name: 'OpenSearch 3.4', color: '#475569', desc: 'Full-text and neural vector search' },
+    { name: 'Celery + Redis', color: '#b45309', desc: '7-queue task pipeline (GPU/CPU split)' },
+    { name: 'PostgreSQL', color: '#1d4ed8', desc: 'Relational storage with Alembic migrations' },
+    { name: 'MinIO', color: '#7c3aed', desc: 'S3-compatible object storage, AES-256' },
+    { name: 'Svelte + FastAPI', color: '#64748b', desc: 'Frontend and async API backend' },
   ];
 
   return (
@@ -333,9 +440,8 @@ function Architecture() {
           <div className={styles.archText}>
             <Heading as="h3">Open stack, zero lock-in</Heading>
             <p>
-              Every component is open source. Deploy on bare metal, in your cloud,
-              or fully air-gapped. Same Docker Compose config scales from a laptop
-              to a multi-GPU rack.
+              Every component is open source. Deploy on bare metal, in your cloud, or fully
+              air-gapped. Same Docker Compose config scales from a laptop to a multi-GPU rack.
             </p>
             <ul className={styles.archList}>
               <li>3-stage Celery chain separates CPU and GPU work</li>
@@ -348,11 +454,13 @@ function Architecture() {
           <div className={styles.archVisual}>
             {stack.map((c, i) => (
               <div className={styles.archComponent} key={i}>
-                <span className={styles.archDot} style={{background: c.color}} />
+                <span className={styles.archDot} style={{ background: c.color }} />
                 <div>
                   <strong>{c.name}</strong>
                   <br />
-                  <span style={{fontSize: '0.78rem', color: 'var(--ot-text-muted)'}}>{c.desc}</span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--ot-text-muted)' }}>
+                    {c.desc}
+                  </span>
                 </div>
               </div>
             ))}
@@ -366,27 +474,27 @@ function Architecture() {
 function Comparison() {
   const C = <Check />;
   const D = <Dash />;
-  const S = (t: string) => <span style={{fontSize:'0.75rem'}}>{t}</span>;
+  const S = (t: string) => <span style={{ fontSize: '0.75rem' }}>{t}</span>;
 
   // Column indices: 0=OT, 1-5=commercial, 6-10=OSS
-  const rows: {feature: string; values: ReactNode[]}[] = [
-    {feature: 'Speaker diarization',            values: [C, C, C, C, C, C, C, C, C, D, S('Pro')]},
-    {feature: 'Word-level timestamps',          values: [C, C, C, C, C, C, C, C, D, D, C]},
-    {feature: '100+ languages',                 values: [C, D, C, S('20+'), S('49+'), S('50+'), C, C, C, C, C]},
-    {feature: 'AI summarization',               values: [C, C, D, C, C, D, C, C, D, D, S('Pro')]},
-    {feature: 'Custom LLM providers',           values: [C, D, D, D, D, D, C, C, D, D, D]},
-    {feature: 'Full-text + semantic search',    values: [C, C, D, C, D, D, D, D, D, D, S('text')]},
-    {feature: 'Cross-video speaker matching',   values: [C, D, D, D, D, D, D, D, D, D, D]},
-    {feature: 'Self-hosted / air-gapped',       values: [C, D, D, D, D, D, C, C, C, C, D]},
-    {feature: 'Enterprise auth (LDAP/PKI/OIDC)',values: [C, D, D, D, D, D, D, D, D, D, D]},
-    {feature: 'Multi-user / roles',             values: [C, C, D, D, D, D, D, D, C, D, D]},
-    {feature: 'Multi-GPU scaling',              values: [C, D, D, D, D, D, D, D, D, D, D]},
-    {feature: 'Choose your own cloud ASR provider', values: [C, D, D, D, D, D, D, D, D, D, D]},
-    {feature: 'URL import (YouTube etc.)',       values: [C, D, D, D, D, D, C, D, D, D, S('Pro')]},
-    {feature: 'Docker Compose deploy',          values: [C, D, D, D, D, D, D, C, C, C, D]},
-    {feature: 'Desktop app',                    values: [D, D, D, D, D, D, C, D, D, D, C]},
-    {feature: 'Subtitle editor',                values: [C, D, D, D, D, D, D, D, D, C, C]},
-    {feature: 'SOC 2 / ISO 27001',             values: [D, D, C, C, C, C, D, D, D, D, D]},
+  const rows: { feature: string; values: ReactNode[] }[] = [
+    { feature: 'Speaker diarization', values: [C, C, C, C, C, C, C, C, C, D, S('Pro')] },
+    { feature: 'Word-level timestamps', values: [C, C, C, C, C, C, C, C, D, D, C] },
+    { feature: '100+ languages', values: [C, D, C, S('20+'), S('49+'), S('50+'), C, C, C, C, C] },
+    { feature: 'AI summarization', values: [C, C, D, C, C, D, C, C, D, D, S('Pro')] },
+    { feature: 'Custom LLM providers', values: [C, D, D, D, D, D, C, C, D, D, D] },
+    { feature: 'Full-text + semantic search', values: [C, C, D, C, D, D, D, D, D, D, S('text')] },
+    { feature: 'Cross-video speaker matching', values: [C, D, D, D, D, D, D, D, D, D, D] },
+    { feature: 'Self-hosted / air-gapped', values: [C, D, D, D, D, D, C, C, C, C, D] },
+    { feature: 'Enterprise auth (LDAP/PKI/OIDC)', values: [C, D, D, D, D, D, D, D, D, D, D] },
+    { feature: 'Multi-user / roles', values: [C, C, D, D, D, D, D, D, C, D, D] },
+    { feature: 'Multi-GPU scaling', values: [C, D, D, D, D, D, D, D, D, D, D] },
+    { feature: 'Choose your own cloud ASR provider', values: [C, D, D, D, D, D, D, D, D, D, D] },
+    { feature: 'URL import (YouTube etc.)', values: [C, D, D, D, D, D, C, D, D, D, S('Pro')] },
+    { feature: 'Docker Compose deploy', values: [C, D, D, D, D, D, D, C, C, C, D] },
+    { feature: 'Desktop app', values: [D, D, D, D, D, D, C, D, D, D, C] },
+    { feature: 'Subtitle editor', values: [C, D, D, D, D, D, D, D, D, C, C] },
+    { feature: 'SOC 2 / ISO 27001', values: [D, D, C, C, C, C, D, D, D, D, D] },
   ];
 
   return (
@@ -403,9 +511,17 @@ function Comparison() {
             <thead>
               <tr>
                 <th rowSpan={2}>Feature</th>
-                <th rowSpan={2} className={styles.highlightCol}>Open-<br/>Transcribe</th>
-                <th colSpan={5} className={styles.groupHeader}>Commercial</th>
-                <th colSpan={5} className={styles.groupHeader}>Open Source</th>
+                <th rowSpan={2} className={styles.highlightCol}>
+                  Open-
+                  <br />
+                  Transcribe
+                </th>
+                <th colSpan={5} className={styles.groupHeader}>
+                  Commercial
+                </th>
+                <th colSpan={5} className={styles.groupHeader}>
+                  Open Source
+                </th>
               </tr>
               <tr>
                 <th>Otter.ai</th>
@@ -417,7 +533,11 @@ function Comparison() {
                 <th>Scriberr</th>
                 <th>LinTO</th>
                 <th>Whishper</th>
-                <th>Mac-<br/>Whisper</th>
+                <th>
+                  Mac-
+                  <br />
+                  Whisper
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -433,8 +553,17 @@ function Comparison() {
             </tbody>
           </table>
         </div>
-        <p style={{marginTop: '1.25rem', fontSize: '0.75rem', color: 'var(--ot-text-muted)', textAlign: 'center'}}>
-          Compiled from each product's publicly available documentation, last reviewed September 2026. Features change and vary by plan, region and version — check the vendor's own docs before relying on any row. Corrections welcome via a GitHub issue.
+        <p
+          style={{
+            marginTop: '1.25rem',
+            fontSize: '0.75rem',
+            color: 'var(--ot-text-muted)',
+            textAlign: 'center',
+          }}
+        >
+          Compiled from each product's publicly available documentation, last reviewed September
+          2026. Features change and vary by plan, region and version — check the vendor's own docs
+          before relying on any row. Corrections welcome via a GitHub issue.
         </p>
       </div>
     </section>
@@ -470,7 +599,8 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="AI-Powered Transcription Platform"
-      description="Self-hosted AI transcription with speaker identification, summarization, and search. Open source, privacy-first, production-ready.">
+      description="Self-hosted AI transcription with speaker identification, summarization, and search. Open source, privacy-first, production-ready."
+    >
       <Hero />
       <main>
         <Stats />

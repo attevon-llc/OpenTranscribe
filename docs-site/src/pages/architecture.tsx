@@ -2,7 +2,7 @@ import Layout from '@theme/Layout';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import React, {type JSX} from 'react';
+import React, { type JSX } from 'react';
 
 import styles from './architecture.module.css';
 
@@ -87,7 +87,7 @@ const GROUPS: Group[] = [
         id: 'rag-chat',
         title: 'RAG / Chat Retrieval',
         description:
-          "Query → scope/plan → retrieval → the local-vs-remote redaction guard → LLM → output redaction → streamed answer with citations.",
+          'Query → scope/plan → retrieval → the local-vs-remote redaction guard → LLM → output redaction → streamed answer with citations.',
       },
     ],
   },
@@ -134,20 +134,20 @@ const FRAME_HEIGHT: Record<string, number> = {
 };
 const DEFAULT_FRAME_HEIGHT = 1000;
 
-function DiagramFrame({id, title}: {id: string; title: string}): JSX.Element {
+function DiagramFrame({ id, title }: { id: string; title: string }): JSX.Element {
   return (
     <div className={styles.frame}>
       <iframe
         src={useBaseUrl(`/architecture/${id}.html`)}
         title={title}
         className={styles.iframe}
-        style={{height: `${FRAME_HEIGHT[id] ?? DEFAULT_FRAME_HEIGHT}px`}}
+        style={{ height: `${FRAME_HEIGHT[id] ?? DEFAULT_FRAME_HEIGHT}px` }}
       />
     </div>
   );
 }
 
-function GroupPanel({group}: {group: Group}): JSX.Element {
+function GroupPanel({ group }: { group: Group }): JSX.Element {
   return (
     <Tabs groupId={`architecture-${group.id}`} className={styles.innerTabs}>
       {group.diagrams.map((d) => (
@@ -169,10 +169,9 @@ export default function Architecture(): JSX.Element {
       <header className={styles.hero}>
         <h1 className={styles.title}>Architecture</h1>
         <p className={styles.subtitle}>
-          Interactive diagrams built from the real codebase. Pan, zoom, search, and click
-          through guided views inside each one. Not hand-drawn illustrations: every diagram is a
-          validated spec checked against the actual routers, Celery queue routes, and directory
-          structure.
+          Interactive diagrams built from the real codebase. Pan, zoom, search, and click through
+          guided views inside each one. Not hand-drawn illustrations: every diagram is a validated
+          spec checked against the actual routers, Celery queue routes, and directory structure.
         </p>
       </header>
 
@@ -188,9 +187,8 @@ export default function Architecture(): JSX.Element {
 
       <footer className={styles.footnote}>
         <p>
-          Every diagram here is rendered by{' '}
-          <a href="https://github.com/tt-a1i/archify">Archify</a> (MIT, © 2026 tt-a1i / Archify,
-          © 2025 Cocoon AI).
+          Every diagram here is rendered by <a href="https://github.com/tt-a1i/archify">Archify</a>{' '}
+          (MIT, © 2026 tt-a1i / Archify, © 2025 Cocoon AI).
         </p>
       </footer>
     </Layout>

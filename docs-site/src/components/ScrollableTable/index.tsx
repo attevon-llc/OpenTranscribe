@@ -1,5 +1,5 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
-import type {ComponentProps, ReactNode} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import styles from './styles.module.css';
 
@@ -14,7 +14,7 @@ import styles from './styles.module.css';
  */
 export default function ScrollableTable(props: ComponentProps<'table'>): ReactNode {
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState({left: false, right: false});
+  const [overflow, setOverflow] = useState({ left: false, right: false });
 
   const measure = useCallback(() => {
     const el = scrollerRef.current;
@@ -44,7 +44,8 @@ export default function ScrollableTable(props: ComponentProps<'table'>): ReactNo
     <div
       className={styles.container}
       data-overflow-left={overflow.left || undefined}
-      data-overflow-right={overflow.right || undefined}>
+      data-overflow-right={overflow.right || undefined}
+    >
       <div
         ref={scrollerRef}
         className={styles.scroller}
@@ -53,7 +54,8 @@ export default function ScrollableTable(props: ComponentProps<'table'>): ReactNo
         // reach content they'd otherwise never see without adding noise to every table.
         role={scrollable ? 'region' : undefined}
         aria-label={scrollable ? 'Scrollable table' : undefined}
-        tabIndex={scrollable ? 0 : undefined}>
+        tabIndex={scrollable ? 0 : undefined}
+      >
         <table {...props} />
       </div>
     </div>

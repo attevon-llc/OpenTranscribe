@@ -1,0 +1,12 @@
+# yamllint rules for the tracked YAML (https://yamllint.readthedocs.io/en/stable/rules.html).
+# Run only through scripts/guards/check_yaml_lint.py, which ratchets the findings.
+# Starts from the `default` preset; only what Prettier owns is switched off.
+extends: default
+
+rules:
+  # Prettier owns line wrapping, indentation and comment placement (CMP-1 widens it to YAML);
+  # two tools deciding the same thing would fight.
+  line-length: disable
+  indentation: disable
+  comments-indentation: disable
+  # Left at the default of not resolving tags: Compose files use custom tags (!reset, !override).

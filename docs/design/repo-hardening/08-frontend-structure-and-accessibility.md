@@ -7,7 +7,7 @@
 - Work items: FE-1, FE-2, FE-3, FE-4, FE-5, FE-6, FE-7, FE-8, FE-9
 
 Issue #1404. Applies the maintainers' Svelte standards. Owns `frontend/`. Layout:
-[L2](00-layout-standards.md).
+[L2](00-layout-standards.md). Contract: [C20](README.md#upgrade-and-compatibility).
 
 Sources: the Svelte 5 docs on runes, snippets and component composition (<https://svelte.dev/docs/svelte>);
 SvelteKit, "Project structure" (<https://svelte.dev/docs/kit/project-structure>); WCAG 2.2

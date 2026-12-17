@@ -30,22 +30,23 @@ No new issue is opened for this work.
 |---|---|---|---|---|
 | 01 | [Documentation truth](01-documentation-truth.md) | #1397 | planned | Claims in docs, the `docs/` folder, the `CLAUDE.md` guides |
 | 02 | [Test suite and harness](02-test-suite-and-harness.md) | #1398 | planned | Tests, gate scripts, CI pipeline shape |
-| 03 | [Dependencies and supply chain](03-dependencies-and-supply-chain.md) | #1399 | planned | Manifests, licence, advisory and SBOM gates, acknowledgements |
-| 04 | [Repo root, scripts and configuration](04-repo-root-scripts-and-config.md) | #1400 | planned | Root entries, compose paths, the CLIs, `scripts/`, `.env`, the upgrade path |
+| 03 | [Dependencies and supply chain](03-dependencies-and-supply-chain.md) | #1399 | in progress (phase-1 audit done) | Manifests, licence, advisory and SBOM gates, acknowledgements |
+| 04 | [Repo root, scripts and configuration](04-repo-root-scripts-and-config.md) | #1400 | in progress (phase-1 audit done) | Root entries, compose paths, the CLIs, `scripts/`, `.env`, the upgrade path |
 | 05 | [Deployment footprints](05-deployment-footprints.md) | #1403 | planned | Home and scale-out layouts |
-| 06 | [Backend code structure](06-backend-code-structure.md) | #1401 | planned | `backend/app` except tasks |
-| 07 | [Background jobs](07-background-jobs.md) | #1402 | planned | `backend/app/tasks`, Celery wiring |
-| 08 | [Frontend structure and accessibility](08-frontend-structure-and-accessibility.md) | #1404 | planned | `frontend/` |
+| 06 | [Backend code structure](06-backend-code-structure.md) | #1401 | in progress (phase-1 audit done) | `backend/app` except tasks |
+| 07 | [Background jobs](07-background-jobs.md) | #1402 | in progress (phase-1 audit done) | `backend/app/tasks`, Celery wiring |
+| 08 | [Frontend structure and accessibility](08-frontend-structure-and-accessibility.md) | #1404 | in progress (phase-1 audit done) | `frontend/` |
 | 09 | [Observability](09-observability.md) | #1405 | design only | A tracing design note; the build is feature work for a later release |
-| 10 | [Rust workspace](10-rust-workspace.md) | its plan file | planned | `engine/`, `tools/engine-spikes/` |
-| 11 | [Containers](11-containers.md) | its plan file | planned | Dockerfiles, build contexts, image hygiene |
-| 12 | [Cross-language drift audit](12-cross-language-drift-audit.md) | its plan file | planned | The audits and the all-language guards |
-| 13 | [Audience paths](13-audience-paths.md) | its plan file | planned | READMEs, docs-site structure, density and screenshots |
+| 10 | [Rust workspace](10-rust-workspace.md) | its plan file | in progress (phase-1 audit done) | `engine/`, `tools/engine-spikes/` |
+| 11 | [Containers](11-containers.md) | its plan file | in progress (phase-1 audit done) | Dockerfiles, build contexts, image hygiene |
+| 12 | [Cross-language drift audit](12-cross-language-drift-audit.md) | its plan file | in progress (phase-1 audit done) | The audits and the all-language guards |
+| 13 | [Audience paths](13-audience-paths.md) | its plan file | in progress (phase-1 audit done) | READMEs, docs-site structure, density and screenshots |
 | 14 | [Kubernetes Helm chart](14-kubernetes-helm-chart.md) | its plan file | planned | `deploy/helm/`, its test leg |
-| 15 | [Clean-up to zero, gates and the release round](15-cleanup-to-zero-and-gates.md) | its plan file | planned | The baseline-to-zero table, suppressions, the language-gap guards, hook wiring, phase exit gates, the release round |
+| 15 | [Clean-up to zero, gates and the release round](15-cleanup-to-zero-and-gates.md) | its plan file | in progress (phase-1 audit done) | The baseline-to-zero table, suppressions, the language-gap guards, hook wiring, phase exit gates, the release round |
 
-Measured lists that work starts from are in [`inventory/`](inventory/): every `.env` name with a
-first-pass class, and every docs-site page with its size, flags and target section.
+Measured lists that work starts from are in [`inventory/`](inventory/): the phase-0 and phase-1
+audits, one file per work item, each row with a `verified` column from XL-3, and the move
+ledger (`move-map*.tsv`, one file per tree).
 
 ## Four priorities
 
@@ -204,6 +205,7 @@ idempotently, with a backup first; **(c)** deprecate with a warning and a dated 
 | C17 | Minimum Docker Compose version | The installer checks only that Compose exists; the shipped base file already needs 2.24.0 (`env_file` with `required`) | (a) No new floor. The 0.7.0 manager checks for 2.24.0 before it changes anything |
 | C18 | Helm chart values | New | Chart version `0.x`, marked experimental; SemVer allows changes until `1.0`, each recorded in the chart's changelog |
 | C19 | Shipped scripts a user runs by path | ROOT-1 lists every `scripts/...` path a docs page or a printed message tells a user to run (model download, certificates, permissions) | (b) and (d). Where the manager has a subcommand for the job (`download-models`), the docs name the subcommand. Otherwise the file moves like any other and the release notes list the new path. The 0.7.0 manager archives the copy at the old path, so a stale script is never run |
+| C20 | Core frontend paths the managed-edition overlay imports | The overlay build replaces `frontend/src/lib/cloud/` and imports core modules by alias, among them `$lib/edition` (`lib/cloud/README.md`) | (a) `lib/edition.ts` keeps its path (its ledger row is `keep`); FE-2 lists any other core path the overlay imports and keeps it too. `seamContract.test.ts` pins the seam's own surface |
 
 ### The 0.6.x updater cannot upgrade to 0.7.0
 
@@ -310,8 +312,19 @@ the upgrade page. The full text with commands is in
   not merged because they look alike: compare behaviour first. A split of a module imported
   across the tree (over about 50 files) runs alone, like a move.
 - **Paths in a card are those of 874949b7d.** A work item in phase 3 or later resolves each
-  through the move ledger before it starts. New unit tests go in the tier folder of the layout
-  standards (repo tooling: `backend/tests/unit/tooling/`).
+  through the move ledger before it starts.
+- **Where a new test goes.** A new test of repo tooling goes in `backend/tests/unit/tooling/`;
+  any other new unit test goes in its domain package under `backend/tests/unit/`, never at the
+  top of `unit/` (`guard-tests-layout` fails on it).
+- **A test that cannot run in the gate container** is marked `host_venv_only` with its reason;
+  it is never left to skip.
+- **Generated contracts.** A work item that changes an API regenerates `backend/openapi.json`
+  and the frontend types in the same commit. After merging several such work items the
+  coordinator regenerates both once on the merged tree.
+- **Worktree dependencies.** A work item's worktree gets `frontend/node_modules` as a hardlink
+  copy of the main checkout's (`cp -al`), never a symlink: through a symlink knip reports
+  about 350 false findings and `svelte-check` fails on `$types`. The lane-creation step does
+  it.
 - **A work item starts no stack.** Where a screen must be looked at, the work item lists it
   (path, theme, direction) and the coordinator opens it once at the phase exit.
 - **Plans name symbols, not line numbers.** A work item re-finds its target by name.
@@ -320,8 +333,10 @@ the upgrade page. The full text with commands is in
 - **Published guidelines first (R14):** each design choice cites the official doc or guide it
   follows; a departure is stated with its reason.
 - **Stack** only through `./opentr.sh`; no process is killed; `.env` is never read.
-- **Commits:** one concern each, conventional message with one scope, hooks on. `git commit` and
-  `git merge` are never wrapped in `timeout`: a killed merge leaves a half-merged tree.
+- **Commits:** one concern each, conventional message with one scope, hooks on. The
+  commit-msg hook accepts the types `feat`, `fix`, `docs`, `style`, `refactor`, `test`,
+  `build`, `chore`, `perf`, `ci` and `revert` (not `security`). `git commit` and `git merge`
+  are never wrapped in `timeout`: a killed merge leaves a half-merged tree.
 - **UI copy** lands in all 12 locales.
 - **Lessons go back.** At each phase exit the coordinator writes what the phase taught into the
   shared standards kit, as a rule, a guard or a skill.

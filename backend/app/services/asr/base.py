@@ -100,16 +100,32 @@ def normalize_speaker_label(label: str | int | None) -> str | None:
     return f"SPEAKER_{int(digest, 16) % 100:02d}"
 
 
+#: Credential shapes scrubbed from provider error text, matched case-insensitively and
+#: only at a word start, so "task-force" or "risk-based" are left alone. ``keep`` (the
+#: Bearer label or the key prefix) stays in the output so the message still says what
+#: kind of value was there.
+_CREDENTIAL_PATTERN = re.compile(
+    r"(?P<keep>"
+    r"\bbearer\s+"  # an Authorization header value
+    r"|\b(?:sk-|sk_live_|sk_test_|dg_|aai_|gsk_|xai-)"  # vendor API key prefixes
+    r"|\bAKIA(?=[0-9A-Z]{16}\b)"  # an AWS access key id
+    r")\S+",
+    re.IGNORECASE,
+)
+
+
 def sanitize_provider_error(message: str, api_key: str | None = None) -> str:
     """Strip API keys and credential-like tokens from an error message.
 
     Module-level twin of :func:`normalize_speaker_label` — shared by the ASR and
     diarization hierarchies so the scrubbing rules cannot drift apart.
 
-    Performs three passes:
+    The ONE scrubber for provider error text: the ASR and diarization hierarchies and
+    the connection-test endpoint all call it.
+
+    Performs two passes:
     1. Exact replacement of the provided *api_key* value (handles any key format).
-    2. Regex removal of Bearer/token header values.
-    3. Regex removal of known key prefixes (``sk-``, ``dg_``, ``aai_``, …).
+    2. ``_CREDENTIAL_PATTERN``: Bearer values and the known key shapes, in any case.
 
     Args:
         message: Raw error message.
@@ -125,10 +141,8 @@ def sanitize_provider_error(message: str, api_key: str | None = None) -> str:
     # Pass 1 — exact match of the provided key
     if api_key:
         scrubbed = scrubbed.replace(api_key, "***")
-    # Pass 2 — Bearer tokens in Authorization headers
-    scrubbed = re.sub(r"(Bearer\s+)\S+", r"\1***", scrubbed)
-    # Pass 3 — Known key prefixes
-    return re.sub(r"(sk-|dg_|aai_|sk_live_|sk_test_)\S+", r"\1***", scrubbed)
+    # Pass 2 — Bearer values, then the known key shapes, keeping the label or prefix
+    return _CREDENTIAL_PATTERN.sub(lambda m: f"{m.group('keep')}***", scrubbed)
 
 
 class ASRProvider(ABC):

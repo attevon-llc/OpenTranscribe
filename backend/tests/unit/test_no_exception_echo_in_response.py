@@ -806,12 +806,13 @@ _RAISE_ALLOWLIST: dict[str, tuple[int, str]] = {
 _RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
     "api/endpoints/asr_connection_tests.py::test_asr_connection": (
         1,
-        "already calls _sanitize_message(str(exc), api_key) before returning it",
+        "already calls sanitize_provider_error(str(exc), api_key) (services/asr/base.py, the "
+        "one credential scrubber) before returning it",
     ),
     "api/endpoints/asr_connection_tests.py::test_saved_asr_config": (
         1,
         "same as test_asr_connection beside it: already calls "
-        "_sanitize_message(str(exc), api_key) before storing/returning it. Only "
+        "sanitize_provider_error(str(exc), api_key) before storing/returning it. Only "
         "surfaced as its own finding once the 4b taint-through-assignment fix "
         "landed (message is assigned in the except handler, read after it closes)",
     ),
@@ -1064,7 +1065,7 @@ _CONTAINER_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "dial result, and the SAME finding _RETURN_ALLOWLIST already carries for this "
         "function -- scanner 4 re-surfaces it through the `config.test_message = "
-        "_sanitize_message(message, api_key)` attribute write rather than the returned "
+        "sanitize_provider_error(message, api_key)` attribute write rather than the returned "
         "`message`. Already sanitized on both paths; note the returned expression only "
         "references `config` via str(config.uuid), never the tainted attribute",
     ),

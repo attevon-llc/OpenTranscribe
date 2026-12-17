@@ -163,7 +163,7 @@ def _begin(kind: str) -> runs.RebuildRun:
 def test_a_rebuild_records_the_chunking_it_re_chunks_with(begin_world, monkeypatch):
     monkeypatch.setattr(
         "app.services.search.chunking_provenance.resolve_chunk_params",
-        lambda: ChunkParams(300, 55),
+        lambda db=None: ChunkParams(300, 55),
     )
 
     run = _begin(runs.RUN_KIND_REBUILD)

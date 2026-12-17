@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_docs_vs_code.py"
 REASON = "doc names something the code lacks; DOC-1a and DOC-1b fix the page"
 TOML = """[docs_vs_code]

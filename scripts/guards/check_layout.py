@@ -147,6 +147,7 @@ FRONTEND_TOP_FILES = frozenset(
         'eslint.typed.config.js',
         'kit.config.js',
         'knip.json',
+        'knip.production.json',
         '.madgerc',
         'madge.webpack.cjs',
         'nginx.conf',

@@ -11,7 +11,8 @@ Issue #1399. Decisions: [D6 item 8](00-structural-decisions.md). Contract:
 Sources: PEP 735 dependency groups (<https://peps.python.org/pep-0735/>); pip hash-checking mode
 (<https://pip.pypa.io/en/stable/topics/secure-installs/>); OpenSSF Scorecard checks
 (<https://github.com/ossf/scorecard/blob/main/docs/checks.md>): Pinned-Dependencies,
-Dependency-Update-Tool, Vulnerabilities, Token-Permissions; Trivy on severity filtering and VEX
+Dependency-Update-Tool, Vulnerabilities, Token-Permissions, Binary-Artifacts, SBOM,
+Signed-Releases; the OpenSSF Best Practices criteria (<https://www.bestpractices.dev/en/criteria/0>); Trivy on severity filtering and VEX
 (<https://trivy.dev/latest/docs/configuration/filtering/>,
 <https://trivy.dev/latest/docs/supply-chain/vex/>); Docker, "Pin base image versions" and
 `ADD --checksum` (<https://docs.docker.com/build/building/best-practices/#pin-base-image-versions>,
@@ -60,8 +61,10 @@ credit the projects the app is built on from that same data.
   2. Remove the packages on DEP-1's list.
   3. Collapse to the target set from DEP-1. Runtime files the images install keep their names
      unless every consumer changes in the same commit.
-- **Checks:** `guard-deptry`; the requirements-resolve check, which also runs the advisory audits
-  so a consolidation cannot undo a security pin; image build is pending the full test run.
+- **Checks:** `guard-deptry`; the requirements-resolve check. The advisory audit
+  (`python3 scripts/dependency-audit.py --only pip`), which proves a consolidation did not undo
+  a security pin, needs the network: the work item lists it as pending and the coordinator
+  runs it before the merge. The image build is pending the full test run.
 - **Guard:** a test that every requirements file has a consumer.
 - **Done:** fewer files, no unused package, image sizes recorded before and after.
 
@@ -96,7 +99,8 @@ credit the projects the app is built on from that same data.
   4. The About view renders from the file. Names are not translated; headings use existing keys
      or new keys in all 12 locales.
 - **Checks:** `npm run check`; vitest for the About view; the generator's tests.
-- **Guard:** hook `acknowledgements-current` (generator `--check`).
+- **Guard:** hook `acknowledgements-current` (generator `--check`). It hands the coordinator the
+  hook stanza and one sidebar line for the page; `docs-site/sidebars.ts` is not edited here.
 - **Done:** one list feeds the About view, the docs page and `NOTICE`; changing a model's licence
   in the manifest without updating the list fails the hook.
 
@@ -122,11 +126,29 @@ the open advisories and added the gate. Read from the tree:
      the audit; an expired allowlist entry fails; an entry that matches nothing is reported.
      `test_dependency_audit.py` and `test_release_dependency_audit_gate.py` hold most of this;
      run them and add only a missing case.
-  2. Check each `deny.toml` ignore has a reason, a date and what retires it (SUP-1 reads them).
-  3. Record the Scorecard result before the work starts.
-  4. The audit is not a pre-commit hook: it needs the network. It is a line of every phase
+  2. Check each `deny.toml` ignore has a reason, a date and what retires it.
+  3. Record the Scorecard result before the work starts, per check, from the last run of the
+     Scorecard workflow (`gh run list --workflow scorecard.yml`, read-only; the file name is the
+     one under `.github/workflows/`). The page lists 20 checks
+     (<https://github.com/ossf/scorecard/blob/main/docs/checks.md>). For each check below 10,
+     write the work item that raises it or the reason it stays. Expected rows:
+     Pinned-Dependencies (CTR-3), Binary-Artifacts (the engine's fixtures stay in git by
+     D7 item 8: stated), Branch-Protection and Code-Review (repository settings, the
+     maintainer's), CII-Best-Practices (next step).
+  4. Walk the OpenSSF Best Practices "passing" criteria
+     (<https://www.bestpractices.dev/en/criteria/0>), which R14 names. Each criterion gets
+     `met` with the file that shows it, or a row in RED-1's `known-red.tsv` format with the
+     work item that closes it, or `not pursued` with the reason. Nothing is registered on the
+     badge site from a work item.
+  5. The audit is not a pre-commit hook: it needs the network. It is a line of every phase
      exit ([plan 15](15-cleanup-to-zero-and-gates.md#phase-exit-gates-r16-r18)).
-- **Checks:** the two test files; `actionlint`; `zizmor`.
+- **Red, then green:** only for a case step 1 finds missing: write the test, see it fail
+  against a fixture that should be refused, then make it pass.
+- **Checks:** `backend/venv/bin/python -m pytest backend/tests/unit/test_dependency_audit.py
+  backend/tests/unit/test_release_dependency_audit_gate.py
+  backend/tests/unit/test_dependabot_yml_validity.py -n 0`; `scripts/safe-precommit.sh run
+  --files <touched>` (runs `actionlint` and `zizmor` if a workflow changed). It does not run
+  `scripts/dependency-audit.py`: that needs the network and belongs to the phase exit.
 - **Guard:** the gate itself, in CI and the release `verify` stage.
 - **Done:** every row has its proof in the note; the Dependabot `directory:` entries are on
   ROOT-3's list for the Dockerfile moves.
@@ -140,9 +162,10 @@ Phase 4, after CTR-3 has pinned and rebuilt the images.
   `scripts/release/release-criteria.yaml`, `scripts/release/50-scan.sh`, their unit tests.
 - **Steps:**
   1. Read the Trivy pages on severity filtering and VEX for the pinned version.
-  2. Measure: the high and critical findings in each image's last report. A finding with a
-     fixed version is fixed by a version or base bump; one that needs a Dockerfile change is a
-     row for CTR-3.
+  2. Measure: the high and critical findings in each image's last report. CTR-1 already listed
+     the findings of the last reports and CTR-3 fixed them. A finding that appears only after
+     the rebuild goes back to one work item in the fix round, never into an exception to make
+     the gate pass.
   3. A finding in a prebuilt binary that an image copies in is fixed at its source: bump the
      binary, or rebuild it from a source archive checked with `ADD --checksum`, on a pinned
      toolchain. A prebuilt Go binary carries the standard library it was built with, so its
@@ -151,6 +174,11 @@ Phase 4, after CTR-3 has pinned and rebuilt the images.
      criterion alike. An accepted finding is an OpenVEX statement with a status and a written
      justification; a statement with no justification is rejected.
   5. Keep the three outcomes apart, as today: clean, findings, could not scan.
+  6. Pin the scanners themselves: Dockle by version and digest (it runs as
+     `goodwithtech/dockle:latest` today, `scripts/lib/scan-dockle.sh`), Grype and hadolint by
+     a released version with a checksum (`scripts/security-scan.sh` installs Grype from the
+     `main` branch with `curl` piped to a shell and looks up hadolint's latest release). A scan
+     whose tool changed under it is not evidence.
 - **Checks:** a planted high finding fails the gate; a VEX statement with no justification
   fails; the scan unit tests (`test_grype_vex.py` and its siblings).
 - **Guard:** the gate, in the release `scan` stage and CI; `scan-not-a-pass`.

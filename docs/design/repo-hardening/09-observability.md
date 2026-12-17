@@ -7,8 +7,12 @@
 
 Issue #1405. Decisions: [D2](00-structural-decisions.md) (the monitoring service set).
 
-Sources: the OpenTelemetry docs (<https://opentelemetry.io/docs/>); the W3C Trace Context recommendation
-(<https://www.w3.org/TR/trace-context/>).
+Sources: the OpenTelemetry docs for Python and Rust (<https://opentelemetry.io/docs/languages/python/>,
+<https://opentelemetry.io/docs/languages/rust/>); the SDK environment variables
+(<https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/>); the Celery
+instrumentation
+(<https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/celery/celery.html>);
+the W3C Trace Context recommendation (<https://www.w3.org/TR/trace-context/>).
 
 ## Scope note
 
@@ -16,7 +20,9 @@ No requirement of this work asks for distributed tracing; R6 asks only for an ob
 section in the docs. Tracing is new feature work. This plan therefore keeps one item, the design
 note (OBS-1). OBS-2 to OBS-4 stay written below as the design's outline and are built in a later
 release, once the maintainer confirms the scope. The observability docs page for this release
-describes what exists: metrics, dashboards and alerts (AUD-6).
+is the existing `operations/monitoring.md`, which describes what exists: metrics, dashboards and
+alerts. AUD-6 (plan 13) brings it to the density standard. No tracing page is written until
+OBS-4.
 
 ## Goal
 
@@ -26,10 +32,14 @@ serves a homelab and a scale-out deployment, and costs nothing when off.
 
 ## Measured
 
-- Prometheus metrics exist: 13 backend modules, 4 dashboards, alert rules with tests under
-  `monitoring/`.
-- There is no tracing. No OpenTelemetry SDK in the backend or the engine (the API package is
-  present only as another library's dependency).
+- Prometheus metrics exist: 12 backend modules import `prometheus_client`; `monitoring/` holds
+  4 dashboards, one alert rule file and its rule tests (`scripts/check-prometheus-rules.sh`).
+- There is no distributed tracing. No OpenTelemetry SDK in the backend or the engine. The
+  backend has `opentelemetry-api` only as another library's dependency. The engine pins the
+  `tracing` and `tracing-subscriber` crates for its logs, so the engine side is a bridge crate
+  and an exporter, not new span code everywhere.
+- The monitoring overlay has no `monitoring` profile today: its services start whenever the
+  overlay is passed. Only the load exporters sit behind a profile.
 - A slow job is diagnosed today by reading several logs; the soak report rebuilds timings from
   database rows.
 
@@ -49,24 +59,40 @@ serves a homelab and a scale-out deployment, and costs nothing when off.
 
 | Question | Measure or read | Decides |
 |---|---|---|
-| Trace store for the profile | Idle memory of each candidate in a container | The one under 300 MB idle; if none, traces go to the collector's file exporter |
-| Overhead when on | Wall time of one 10-minute file, tracing on and off, three runs each | Ship on-by-default in the profile only if under 2% |
+| Trace store for the profile | Idle memory of each candidate in a container, one run by the coordinator | The one under 300 MB idle; if none, traces go to the collector's file exporter |
 | Celery propagation | The instrumentation package's docs for the pinned Celery version | Use the package, or pass the header by hand in the one dispatch helper |
-| Engine crates | docs.rs for the pinned `tracing` and OpenTelemetry crates | Exact versions for `[workspace.dependencies]` |
+| Engine crates | docs.rs for the pinned `tracing` crate, the bridge crate and the OpenTelemetry crates | Exact versions for `[workspace.dependencies]`, compatible with the pinned `tracing` |
+| Licences and advisories | Each candidate package against the licence gates and `scripts/dependency-audit.py`'s sources | Drop a candidate the gates would refuse |
+
+One question cannot be answered by a design note: the overhead when tracing is on. It needs
+the build, so it is OBS-4's acceptance test (wall time of one 10-minute file, on and off, three
+runs each; on by default in the profile only if under 2%).
 
 ## Work items
 
-All in phase 4, after BE and RS structure work items and JOB-2 have merged.
+OBS-1 runs in phase 4, after the BE and RS structure work items and JOB-2 have merged, so the
+files it names are final.
 
 ### OBS-1 Design and package choice (R1)
 
-- **Owns:** `inventory/observability.md`.
-- **Steps:** read the OpenTelemetry docs for the Python SDK and the FastAPI, SQLAlchemy, Celery,
-  Redis and httpx instrumentations, and for the Rust crates; answer the four questions above
-  (the maintainer supplies the two measurements); list exact packages and versions, the span
-  names, and the files each later work item touches.
-- **Checks and guard:** n/a, read-only; verified by XL-3.
-- **Done:** OBS-2 and OBS-3 could start with no open choice.
+- **Owns:** `docs/design/repo-hardening/inventory/observability.md`. Read-only otherwise: it
+  adds no package and edits no code.
+- **Steps:**
+  1. Read the pages above, and the instrumentation pages for FastAPI, SQLAlchemy, Redis and
+     httpx, for the versions `backend/requirements.txt` pins. Cite each.
+  2. Name the trace-store candidates (at least two, plus the collector's file exporter) with
+     image and tag. Hand the coordinator one script that starts each candidate alone with
+     `docker run`, reads its idle memory after two minutes, and removes it. The coordinator runs
+     it once.
+  3. Answer the four questions of the table.
+  4. Write the note: exact packages and versions for the backend and the engine; the span names
+     and attributes (no transcript text, file name or user identifier in an attribute); where
+     the context is injected and read, by file and symbol (the one Celery dispatch helper, the
+     engine client, the engine's gRPC server); the setting names of the advanced tier; the
+     files OBS-2, OBS-3 and OBS-4 each own, with no file in two lists.
+- **Checks and guard:** n/a, read-only. The phase-4 review verifies it (XL-3 ran in phase 1).
+- **Done:** OBS-2 and OBS-3 could start with no open choice; the only open number is the
+  overhead, which is OBS-4's test.
 
 ### OBS-2 Backend (deferred)
 
@@ -101,7 +127,7 @@ All in phase 4, after BE and RS structure work items and JOB-2 have merged.
 - **Checks:** golden config test for the monitoring chain; alert rule tests.
 - **Guard:** an e2e test in the full test run: one upload produces one trace with API, task, engine-stage
   and database spans.
-- **Done:** the measured overhead is on the page.
+- **Done:** the overhead is measured as the design table says, and the number is on the page.
 
 ## Depends on
 

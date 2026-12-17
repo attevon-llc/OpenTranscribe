@@ -25,9 +25,13 @@ Departures are stated where they occur.
 ## L1 Backend (`backend/`)
 
 **Measured.** `backend/app` has 20 top-level entries and 1,663 Python files. Files directly in a
-layer folder (counting `__init__.py` and guides): `services` 289 (beside 24 packages),
-`api/endpoints` 155 (beside 5 packages), `tasks` 90, `core` 93, `schemas` 73, `utils` 58,
-`models` 56. `backend/` has 24 top-level entries.
+layer folder (counting `__init__.py` and guides): `services` 291 (beside 24 packages),
+`api/endpoints` 155 (beside 5 packages), `tasks` 90 (beside 2), `core` 93, `schemas` 73,
+`utils` 58, `models` 56. Without `__init__.py`, `router.py` and guides, the flat modules are
+`services` 289, `api/endpoints` 154 and `tasks` 88: 531 (`services` and `tasks` hold two guide
+files each, `api/endpoints` one). The nine layer folders have no `__init__.py`; the 56
+sub-packages have one, and a new domain folder gets an empty one. `backend/` has 24 top-level
+entries.
 
 **Layers.** The top level of `backend/app/` is a fixed list. A new entry needs a change to this
 file.
@@ -39,7 +43,7 @@ file.
 | `tasks/` | Celery tasks | `tasks/<domain>/` |
 | `models/`, `schemas/` | Tables; wire shapes | Flat, one module per aggregate, named with the domain word |
 | `db/` | Session, migration runner, shared repositories | Flat |
-| `core/` | Settings, constants, Celery wiring | `core/constants/` and `core/settings/` packages; the rest flat |
+| `core/` | Settings, constants, Celery wiring | `core/constants/` (made by BE-3) and `core/settings/` (BE-6 moves the 11 `settings_*.py` modules into it) packages; the rest flat |
 | `auth/`, `middleware/`, `engine_client/`, `internal_rpc/`, `startup/` | One mechanism each | As they are |
 | `utils/` | Helpers that know no domain | Flat. A helper used by one domain lives in that domain |
 | `scripts/` | Modules run as `python -m app.scripts.<name>` in the image | Flat |
@@ -50,7 +54,9 @@ file.
 **Rules.**
 
 1. **Domain folders only** at the top of `services/`, `api/endpoints/` and `tasks/`. The only
-   files allowed there are `__init__.py`, `router.py` (the route table) and a guide. Today's 534
+   files allowed there are `__init__.py`, `router.py` (the route table) and a guide (`CLAUDE.md`
+   or `README.md`). `tasks/` holds no `base.py`: shared task base classes live in
+   `core/task_policy.py` (JOB-2). Today's 531
    flat modules are the starting baseline of the guard; it ends at zero.
 2. **One domain vocabulary.** The domain names are one list, `inventory/domains.tsv`, written by
    BE-1 from the 24 existing `services/` packages and the imports of the flat modules. The same
@@ -64,12 +70,18 @@ file.
    its base name, so every reference stays greppable. A rename is its own ledger row with a
    reason.
 5. **A Celery task keeps its registered name when its module moves.** The default name is the
-   module path, and queued messages, the route table and the beat schedule are keyed by it. JOB-2
-   gives every task an explicit `name=` equal to today's name before any task module moves, and
-   a snapshot test of the registered task names must be equal before and after each move.
+   module path, and queued messages, the route table and the beat schedule are keyed by it. Every
+   task already has an explicit `name=` (143 of 143). BE-6 confirms it and adds a snapshot test
+   of the registered task names, queues and schedule keys before any task module moves; the
+   snapshot must be equal after each move. The `include=` list of `core/celery.py` moves with
+   the modules.
 6. **Dotted paths move with the file.** `apply-move-map.py` rewrites Python module paths as well
-   as file paths: imports, `mock.patch("app....")` targets, `import-linter` contract entries,
-   Celery `include` lists and `python -m` commands.
+   as file paths: imports in every form (absolute, the parent form `from app.services import x`,
+   relative imports whose depth changes), `mock.patch("app....")` and `setattr("app....")`
+   targets, `caplog` logger names, `import-linter` contract entries, Celery `include` lists,
+   `python -m` commands, and the path keys of baseline and allowlist files. A module that finds a file from its own
+   location (`Path(__file__)`) has that path fixed in the commit that moves it
+   ([L5](#l5-the-move-ledger-is-complete) item 3).
 7. **`backend/` top level** is a fixed list: the app, `tests/`, `alembic/` and its config, the
    Dockerfiles and ignore file, the requirements files, `pyproject.toml`, `deptry.toml`,
    `openapi.json`, `scripts/` (only what the image runs, D4), `docker/`, `third_party/` and the
@@ -160,49 +172,79 @@ names.
 5. **Anything an install runs ships.** Every file the installed manager sources or runs is a row
    in `release-manifest.txt`; every file a container command, entry point or health check runs
    is copied into its image. Two tests check it (UPG-1, CTR-3).
+6. **A script finds the repo root and its libraries from its own location, and a move changes
+   that.** 81 of the 87 loose shell scripts and 50 of the 83 loose Python scripts do so today. The
+   commit that moves a script fixes those lines and nothing else in it (L5 item 3). A shipped
+   script that a docs page tells a user to run by path is a contract (C19).
 
 ## L4 Tests
 
-**Measured.** `backend/tests/unit` holds 2,290 test files in one folder; `backend/tests` has 82
-loose files at its top. Frontend tests sit beside their source.
+**Measured.** `backend/tests/unit` holds 2,290 files in one folder: 2,251 tests, 35 helper
+modules, `conftest.py`, `__init__.py` and 2 data files. `backend/tests` has 82 loose files at its
+top. Frontend tests sit beside their source.
 
 1. `backend/tests/unit/<domain>/` uses the domain list of L1. Tests of repo tooling (hooks, the
-   CLIs, the release scripts) go in `backend/tests/unit/tooling/`.
+   CLIs, the release scripts) go in `backend/tests/unit/tooling/`. A helper module used by one
+   domain sits in that domain's folder; one used by several sits in
+   `backend/tests/unit/support/`. The top of `unit/` keeps `conftest.py`, `__init__.py` and a
+   guide.
 2. The other tiers keep their folders: `api/`, `integration/`, `e2e/`, `eval/`, `fixtures/`.
    A loose file at the top of `backend/tests/` moves into its tier, except `conftest.py` and
    the plugin modules pytest loads by name.
-3. Two test files may share a base name only if pytest's import mode allows it. TST-8 reads the
-   pytest page above for the pinned version and either keeps names unique or sets
-   `importmode=importlib`, and says which.
+3. Each domain folder is a package: it has an `__init__.py`, like the one folder that exists
+   today, `backend/tests/unit/auth_dependencies/`. `unit/` is a package already and helpers are
+   imported as `tests.unit.<name>`, so module names stay unique and pytest's import mode does
+   not change (the pytest page above: test folders that are packages may hold test modules of
+   the same name).
 4. A test is moved with a ledger row and is never deleted or renamed without a parity-ledger row
    (TST-7).
 
 ## L5 The move ledger is complete
 
-`inventory/move-map.tsv` (README, "How a file is never moved twice") gains two things.
+The move ledger (README, "How a file is never moved twice") gains three things.
 
-1. **A `keep` row.** Every tracked path under `backend/app`, `backend/tests`, `frontend/src` and
-   `scripts` has exactly one row: `keep`, a new path, or `DELETE`. ROOT-1 starts the ledger
-   from `git ls-files` with a `keep` row for every path; the inventories (BE-1, JOB-1, FE-1,
-   ROOT-1) change the rows that move. The rows for `backend/tests/unit` are written by TST-8
-   from a rule, in phase 2.
-2. **A coverage check.** Every tracked path has a row, no row names a path that does not exist,
-   and no `keep` row breaks the layout guard. XL-3 checks it before phase 2 by comparing the
-   ledger's first column with `git ls-files`; `apply-move-map.py --coverage <tree>` (ROOT-2)
-   repeats it before and after each move.
+1. **One file per tree, one writer per file.** The inventories run side by side, so each writes
+   its own ledger file, with the same columns. The move tool reads every
+   `inventory/move-map*.tsv` as one ledger, and the rules (a path once as `old`; no `new` equal
+   to another row's `old`) hold across all of them.
+
+   | File | Tree | Written by | Phase |
+   |---|---|---|---|
+   | `inventory/move-map.tsv` | The root, `scripts/`, `backend/scripts/`, compose files, Dockerfiles | ROOT-1 | 1 |
+   | `inventory/move-map.backend.tsv` | `backend/app` except `tasks` | BE-1 | 1 |
+   | `inventory/move-map.tasks.tsv` | `backend/app/tasks` | JOB-1 | 1 |
+   | `inventory/move-map.frontend.tsv` | `frontend/src` | FE-1 | 1 |
+   | `inventory/move-map.docs.tsv` | `docs/` | DOC-2 | 2 |
+   | `inventory/move-map.tests.tsv` | `backend/tests` | TST-8, from a rule | 2 |
+
+2. **A `keep` row and a coverage check.** Every tracked path under `backend/app`,
+   `backend/tests`, `frontend/src` and `scripts` has exactly one row: `keep`, a new path, or
+   `DELETE`. Each writer starts its file from `git ls-files <tree>` with a `keep` row for every
+   path and changes the rows that move. No row names a path that does not exist, and no `keep`
+   row breaks the layout guard. XL-3 checks it before phase 2 by comparing the first columns
+   with `git ls-files`; `apply-move-map.py --coverage <tree>` (ROOT-2) repeats it before and
+   after each move.
+3. **Self-relative paths are fixed in the move commit.** A file that finds other files from
+   its own location breaks when its depth changes: `Path(__file__)...parents[N]` in Python (814
+   of the unit test files, 79 files under `scripts/`), `BASH_SOURCE` or `dirname "$0"` with
+   `/..` in shell. The ledger marks such files (`self-paths` column).
+   `apply-move-map.py --self-paths` rewrites the two unambiguous Python forms and lists the
+   rest; the work item fixes each listed line by hand in the same commit and changes nothing
+   else in the file. This is the one content change a move commit may hold.
 
 ## L6 The layout guard
 
 One script, `scripts/guards/check_layout.py`, written by LAY-1 in phase 0. Each rule has its own
-hook id and its own baseline, which only shrinks and ends empty.
+hook id and its own baseline, which only shrinks and ends empty. A baseline entry is a path; the
+value is 1.
 
 | Hook id | Rule | Baseline at the start | Emptied by |
 |---|---|---|---|
-| `guard-root-entries` | Tracked root entries are in the D1 allowlist | 50 entries beyond the 32 allowed | ROOT-2, ROOT-3, RS-2, AUD-2 |
-| `guard-scripts-layout` | L3 rules 1 and 2 | 177 loose files; the mixed-style names | ROOT-3 |
-| `guard-backend-layout` | L1 rules 1, 4 and 7 | 534 flat modules | BE-6 (`services`, `api/endpoints`), JOB-3 (`tasks`), BE-3 (`core`) |
-| `guard-frontend-layout` | L2 rules 1, 2 and 6 | 252 flat files; 1 kebab-case folder | FE-2 |
-| `guard-tests-layout` | L4 rules 1 and 2 | 2,290 flat unit tests; 82 loose files | TST-8 |
+| `guard-root-entries` (`layout_root.txt`) | Tracked root entries are in the D1 allowlist | 50 entries beyond the 33 allowed | ROOT-2 and ROOT-3 in phase 2. Two entries outlast it, each with its reason: the offline README, removed by AUD-2 in phase 5; and `tools/`, removed by RS-2, which is held until the paper benchmark has run. The file joins the `ZERO` list when both are gone |
+| `guard-scripts-layout` (`layout_scripts.txt`) | L3 rules 1 and 2 | 177 loose files; the mixed-style names | ROOT-3 |
+| `guard-backend-layout` (`layout_backend.txt`) | L1 rules 1, 4 and 7 | 531 flat modules (`services` 289, `api/endpoints` 154, `tasks` 88) | BE-6, all three folders, in phase 2. The `core/settings/` package (BE-6) and the `core/constants/` package (BE-3, phase 3a) are not part of this baseline |
+| `guard-frontend-layout` (`layout_frontend.txt`) | L2 rules 1, 2 and 6 | 252 flat files; 1 kebab-case folder | FE-2 |
+| `guard-tests-layout` (`layout_tests.txt`) | L4 rules 1 and 2 | 2,290 flat files in `unit/`; 82 loose files | TST-8 |
 
 The guard reads `git ls-files`, fails closed on an unreadable baseline, and has the same tests as
 every guard here: a planted violation fails, a stale entry fails, `--tighten` repairs.

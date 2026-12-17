@@ -87,7 +87,12 @@ async fn handshake(
         .max_frame_size(MAX_MESSAGE_BYTES)
         .on_failed_upgrade(|e| tracing::debug!(error = %e, "live upgrade failed"));
     match checked {
-        Ok(claims) => ws.on_upgrade(move |socket| crate::session::run(socket, svc, claims, token)),
+        // Tracked, so the drain's wait cannot finish between a session's end and the spawn of
+        // its end report.
+        Ok(claims) => ws.on_upgrade(move |socket| {
+            let tasks = svc.tasks.clone();
+            tasks.track_future(crate::session::run(socket, svc, claims, token))
+        }),
         Err(e) => {
             tracing::info!(error = %e, "live token refused");
             let grace = svc.settings.close_grace;

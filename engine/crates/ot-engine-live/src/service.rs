@@ -8,6 +8,7 @@ use ot_engine_core::metrics::{
     BusyLabel, BusyLabels, EngineLabels, LiveEngine, SlotLabels, SlotState,
 };
 use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 
 use crate::auth::{JtiStore, KeySet};
 use crate::control::LiveControl;
@@ -105,6 +106,9 @@ pub struct LiveService {
     pub metrics: Arc<EngineMetrics>,
     /// Cancelled when the engine drains.
     pub shutdown: CancellationToken,
+    /// The server's drain tracker: open sessions and the work they leave behind (the end
+    /// report) run on it, so a graceful drain waits for them instead of dropping them.
+    pub tasks: TaskTracker,
 }
 
 impl std::fmt::Debug for LiveService {

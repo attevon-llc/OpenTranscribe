@@ -255,6 +255,13 @@ pub async fn bind(
     })
 }
 
+/// The one tracker the drain waits on: with live on it is the live service's, so open sessions
+/// and the end reports they leave behind are waited for with the servers
+/// (<https://docs.rs/tokio-util/0.7.20/tokio_util/task/task_tracker/struct.TaskTracker.html>).
+fn drain_tracker(live: Option<&crate::live::LiveMount>) -> TaskTracker {
+    live.map_or_else(TaskTracker::new, |m| m.svc.tasks.clone())
+}
+
 /// `router` with the live route merged when live sessions are configured. Not behind the internal
 /// secret: the live token authenticates the browser.
 fn with_live(router: axum::Router, live: Option<&crate::live::LiveMount>) -> axum::Router {
@@ -527,7 +534,7 @@ impl Bound {
             Arc::new(Advertiser::new(store, Arc::clone(&shared), identity))
         });
         let stop = CancellationToken::new();
-        let tasks = TaskTracker::new();
+        let tasks = drain_tracker(live.as_ref());
         if let Some(sampler) = sampler {
             tasks.spawn(sampler.run(stop.clone()));
         }

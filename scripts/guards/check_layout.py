@@ -134,7 +134,17 @@ FRONTEND_LAYER_FILES = frozenset({'index.ts', *GUIDES})
 #: L2 rule 2: files SvelteKit and the test set-up read from the top of ``src/``.
 FRONTEND_SRC_FILES = frozenset({'app.html', 'test-setup.ts', 'test-network-guard.ts', *GUIDES})
 FRONTEND_SRC_DIRS = frozenset(
-    {'assets', 'components', 'lib', 'routes', 'stores', 'styles', 'test-mocks'}
+    {
+        'assets',
+        'build-checks',
+        'components',
+        'conventions',
+        'lib',
+        'routes',
+        'stores',
+        'styles',
+        'test-mocks',
+    }
 )
 #: L2 rule 6: the fixed top of ``frontend/``: configs the tools find by path, the Docker and nginx
 #: files and their entry scripts, the folders, the two docs.

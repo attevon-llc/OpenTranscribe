@@ -356,7 +356,7 @@ update_report_env_drift() { :; }
 fix_model_cache_permissions() { :; }
 apply_deployment_pins() { :; }
 get_compose_files() { echo "-f docker-compose.yml"; }
-run_upgrade_sequence() { echo OLD_MANAGER_RESTARTED; }
+run_upgrade_sequence() { echo "SEQUENCE $*"; echo OLD_MANAGER_RESTARTED; }
 update_print_model_cache_note() { :; }
 show_access_info() { :; }
 """
@@ -399,8 +399,11 @@ def test_continue_migrates_and_restarts_without_downloading(tmp_path: Path):
     out = _run_update_full(tmp_path, "--continue")
 
     assert "FETCHED" not in out and "DOWNLOADED" not in out, out
-    assert "MIGRATE release-manifest.txt release-manifest.txt.previous layout_stop_stack" in out
-    assert out.index("MIGRATE") < out.index("OLD_MANAGER_RESTARTED")
+    # The move is handed to the shared sequence, which runs it after the #410 refusals.
+    assert (
+        "SEQUENCE -f docker-compose.yml migrate_install_layout release-manifest.txt "
+        "release-manifest.txt.previous layout_stop_stack"
+    ) in out, out
     assert "RC:0" in out, out
 
 
@@ -411,6 +414,71 @@ def test_update_full_with_an_old_compose_stops_before_any_file_changes(tmp_path:
     assert not (tmp_path / "opentranscribe.sh.bak").exists()
     assert not (tmp_path / "docker-compose.yml.bak").exists()
     assert not (tmp_path / "release-manifest.txt.previous").exists()
+
+
+def _run_continue_through_the_sequence(tmp_path: Path, preflight_rc: int) -> str:
+    """``update-full --continue`` over an old install, with the REAL shared upgrade sequence."""
+    install = _old_install(tmp_path)
+    bin_dir = _fake_bin(tmp_path)
+    snippet = f"""
+RED=''; YELLOW=''; GREEN=''; BLUE=''; NC=''
+OT_STOP_GRACE_GPU=30
+LAYOUT_PREVIOUS_MANIFEST="release-manifest.txt.previous"
+check_environment() {{ :; }}
+update_report_env_drift() {{ :; }}
+fix_model_cache_permissions() {{ :; }}
+apply_deployment_pins() {{ :; }}
+get_compose_files() {{ echo "-f docker-compose.yml -f {STILL_SHIPPED}"; }}
+ensure_engine_secret() {{ :; }}
+preflight_upgrade_env() {{ echo PREFLIGHT; return {preflight_rc}; }}
+refuse_data_service_downgrade() {{ :; }}
+compose_pull_for_upgrade() {{ :; }}
+compose_down_for_upgrade() {{ echo UPGRADE_TEARDOWN; }}
+perform_phased_restart() {{ :; }}
+update_print_model_cache_note() {{ :; }}
+show_access_info() {{ :; }}
+{_block(MANAGER)}
+{extract_functions(MANAGER, ["ot_drain_gpu_workers", "layout_stop_stack"])}
+{extract_functions(MANAGER, ["run_upgrade_sequence", "update_full_download_and_hand_over"])}
+{extract_function(MANAGER, "cmd_update_full")}
+cmd_update_full update-full --continue
+echo RC:$?
+"""
+    proc = subprocess.run(
+        ["bash", "-c", snippet],
+        capture_output=True,
+        text=True,
+        cwd=install,
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+        check=False,
+    )
+    return proc.stdout + proc.stderr
+
+
+def test_a_refused_preflight_leaves_the_running_stack_untouched(tmp_path: Path):
+    """The #410 gate refuses an upgrade the new backend would reject while the old stack still
+    runs. The layout move stops the stack, so it must come after that gate, not before it."""
+    out = _run_continue_through_the_sequence(tmp_path, preflight_rc=1)
+    install = tmp_path / "install"
+
+    assert "PREFLIGHT" in out and "RC:0" not in out, out
+    assert not [c for c in _calls(tmp_path) if " down" in c], _calls(tmp_path)
+    for name in REMOVED:
+        assert (install / name).exists(), f"{name} moved although the upgrade was refused"
+    assert not (install / "backups").exists()
+
+
+def test_a_passed_preflight_moves_the_layout_before_the_upgrade_teardown(tmp_path: Path):
+    """Control for the case above: with the gate passed, the move and its `down` happen."""
+    out = _run_continue_through_the_sequence(tmp_path, preflight_rc=0)
+    install = tmp_path / "install"
+
+    assert "RC:0" in out, out
+    assert out.index("PREFLIGHT") < out.index("UPGRADE_TEARDOWN"), out
+    assert [c for c in _calls(tmp_path) if " down" in c], _calls(tmp_path)
+    [backup] = _backups(install)
+    for name in REMOVED:
+        assert (backup / name).exists() and not (install / name).exists()
 
 
 # --- the wait: readiness, not liveness ----------------------------------------------------------

@@ -1691,12 +1691,21 @@ update_check_rollback_compat() {
 }
 
 # The teardown/pull/restart sequence shared by `update` and `update-full`.
+# $1 the compose chain. Any further arguments are a command to run after every refusal and the
+# pull but before the teardown (update-full's layout move, which stops the stack itself), so a
+# refused upgrade leaves the running stack exactly as it was. The chain is resolved again after it:
+# the move can take a file the old chain named.
 run_upgrade_sequence() {
     local compose_files="$1"
+    shift || true
 
     preflight_upgrade_env || exit 1
     refuse_data_service_downgrade "$compose_files" || exit 1
     compose_pull_for_upgrade "$compose_files" || exit 1
+    if [ "$#" -gt 0 ]; then
+        "$@" || exit 1
+        compose_files=$(get_compose_files)
+    fi
     compose_down_for_upgrade "$compose_files" || exit 1
     [ -z "${UPDATE_TARGET_VERSION:-}" ] || update_pin_image_tag
 
@@ -2044,8 +2053,8 @@ cmd_update_full() {
         update_full_download_and_hand_over "$branch" "$github_raw"
     fi
 
-    # The downloaded manager from here on: archive what the new release no longer ships.
-    migrate_install_layout release-manifest.txt "$LAYOUT_PREVIOUS_MANIFEST" layout_stop_stack || exit 1
+    # The downloaded manager from here on. The Compose floor first, as in the download step above.
+    ot_compose_version_ok || exit 1
     update_report_env_drift
 
     echo ""
@@ -2059,8 +2068,10 @@ cmd_update_full() {
     compose_files=$(get_compose_files)
     # Same gate as `update` and the same phased startup: a bare `up -d` lets compose's dependency
     # resolver give up on the backend's health wait and SIGTERM it mid-Alembic, and update-full is
-    # the MORE likely of the two to run a long migration chain (#410).
-    run_upgrade_sequence "$compose_files"
+    # the MORE likely of the two to run a long migration chain (#410). The layout move runs inside
+    # it, after the #410 refusals, so a refused upgrade leaves the running stack untouched.
+    run_upgrade_sequence "$compose_files" \
+        migrate_install_layout release-manifest.txt "$LAYOUT_PREVIOUS_MANIFEST" layout_stop_stack
 
     update_print_model_cache_note
 

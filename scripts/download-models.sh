@@ -286,17 +286,25 @@ int8_disclosure() {
     esac
 }
 
+# The value of a download setting: the environment value ($2), else the deployment's .env (the installer
+# writes OT_ENGINE_OPTIONAL_SETS there, so `./opentranscribe.sh download-models` sees it too).
+env_or_dotenv() {
+    local key="$1" value="${2:-}" env_file
+    for env_file in "$REPO_ROOT/.env" ./.env; do
+        [ -n "$value" ] || [ ! -f "$env_file" ] || value=$(read_env_value "$key" "$env_file")
+    done
+    printf '%s' "$value"
+}
+
 # Writes the INT8 copy of each Whisper model OT_ENGINE_INT8_MODELS (the environment, else .env)
 # names (engine ids, or `all`)
 # whose `<model>-native` set is among the provisioned sets, printing its trade first. A model whose
 # set was not provisioned is skipped with a warning; a failed export fails the step.
 # Args: image, the provisioned set names (one word), then the docker run prefix.
 export_int8_whisper() {
-    local image="$1" sets="$2" wanted="${OT_ENGINE_INT8_MODELS:-}" set model env_file
+    local image="$1" sets="$2" wanted set model
+    wanted=$(env_or_dotenv OT_ENGINE_INT8_MODELS "${OT_ENGINE_INT8_MODELS:-}")
     shift 2
-    for env_file in "$REPO_ROOT/.env" ./.env; do
-        [ -n "$wanted" ] || [ ! -f "$env_file" ] || wanted=$(read_env_value OT_ENGINE_INT8_MODELS "$env_file")
-    done
     [ -n "$wanted" ] || return 0
     local -a native=()
     for set in $sets; do
@@ -448,6 +456,9 @@ main() {
     print_info "Provisioning: the engine's pinned model sets, and the NLTK corpora"
     print_warning "The engine models are several GB; this may take a while on a slow connection."
     echo ""
+
+    OT_ENGINE_OPTIONAL_SETS=$(env_or_dotenv OT_ENGINE_OPTIONAL_SETS "${OT_ENGINE_OPTIONAL_SETS:-}")
+    export OT_ENGINE_OPTIONAL_SETS
 
     local step_failed=0
     download_engine_models || step_failed=1

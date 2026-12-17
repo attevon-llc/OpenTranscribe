@@ -1508,6 +1508,24 @@ print_whisper_model_table() {
     echo ""
 }
 
+# The Whisper model chosen is an optional engine set unless it is the default. Name it in
+# OT_ENGINE_OPTIONAL_SETS (merged with what the environment or .env already holds, never twice) and
+# persist it to .env, so this run's download, an unattended install's later download and
+# `./opentranscribe.sh download-models` all fetch weights for the model recorded in WHISPER_MODEL.
+# `all` already names every set.
+add_chosen_whisper_set() {
+    local model="${WHISPER_MODEL:-large-v3-turbo}" current="${OT_ENGINE_OPTIONAL_SETS:-}"
+    [ "$model" != large-v3-turbo ] || return 0
+    [ -n "$current" ] || current=$(grep -E '^OT_ENGINE_OPTIONAL_SETS=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "')
+    case ",$current," in
+        *,all,* | *",whisper-${model}-native,"*) ;;
+        *) current="${current:+$current,}whisper-${model}-native" ;;
+    esac
+    OT_ENGINE_OPTIONAL_SETS="$current"
+    export OT_ENGINE_OPTIONAL_SETS
+    if [ -f .env ]; then _upsert_env OT_ENGINE_OPTIONAL_SETS "$current"; fi
+}
+
 # Ask until the answer is a valid model name (Enter takes the recommendation); sets WHISPER_MODEL.
 choose_whisper_model() {
     local RECOMMENDED_MODEL="$1" user_model
@@ -1542,6 +1560,7 @@ select_whisper_model() {
         if [[ -n "$_existing_model" ]]; then
             WHISPER_MODEL="$_existing_model"
             echo "✓ Whisper model already configured: $WHISPER_MODEL"
+            add_chosen_whisper_set
             return 0
         fi
     fi
@@ -1580,6 +1599,7 @@ select_whisper_model() {
     if [ -f .env ]; then
         _replace_env_value WHISPER_MODEL "$WHISPER_MODEL"
     fi
+    add_chosen_whisper_set
 }
 
 # Ask which GPU to use until the answer is a valid index; leaves it in selected_gpu.

@@ -67,6 +67,7 @@ def _step(tmp_path: Path, stub: Path, env: dict[str, str] | None = None):
             extract_function(DOWNLOADER, "pull_optional_engine_sets"),
             extract_function(DOWNLOADER, "tune_engine_diar"),
             extract_function(DOWNLOADER, "int8_disclosure"),
+            extract_function(DOWNLOADER, "env_or_dotenv"),
             extract_function(DOWNLOADER, "export_int8_whisper"),
             extract_function(DOWNLOADER, "download_engine_models"),
             f'MODEL_CACHE_DIR="{tmp_path / "models"}"',

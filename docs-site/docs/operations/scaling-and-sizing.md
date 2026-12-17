@@ -79,7 +79,12 @@ Rules of thumb:
   it for about 3 to 5.4 GB extra.
 - **Replicas** (more API containers behind a proxy) scale the same way and add failure isolation,
   at the cost of the same per-process memory and the same connection budget arithmetic: count
-  every replica's workers in the formula above.
+  every replica's workers in the formula above. They are safe only when migrations run once as a
+  Job (`RUN_MIGRATIONS_ON_STARTUP=false` on every replica), every replica shares one Redis (it
+  elects the startup maintenance and holds revocation, lockout and notification state) and the
+  engine models are provisioned once; the shipped compose files run one backend, scheduled
+  maintenance is the single `celery-beat` service, and multi-replica operation is not yet in the
+  release test matrix. Conditions in full: [Running more than one `backend` replica](./performance-tuning.md#running-more-than-one-backend-replica).
 - Prefer workers inside one container on a single host, replicas when you need to survive one
   container failing or to spread across hosts.
 - Per-process caches can differ for up to 30 seconds between workers; that is by design.

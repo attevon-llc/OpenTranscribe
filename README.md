@@ -187,7 +187,7 @@ Optional overlays and flags: `--gpu-device N`, `--gpu-scale` (several parallel w
 
 Precision, batch size and device placement are chosen by the engine from the card it opens; there are no `COMPUTE_TYPE`, `BATCH_SIZE` or `TORCH_DEVICE` settings. Set `FORCE_CPU_MODE=true` to keep a GPU host on the CPU.
 
-A single `backend` instance is the supported topology: there is no leader election around scheduled maintenance, so running several API replicas behind a load balancer is not currently safe.
+The shipped compose files run one `backend`. Several API replicas behind a load balancer are safe on an orchestrator when migrations run once as a Job (`RUN_MIGRATIONS_ON_STARTUP=false` on every replica), all replicas share one Redis (it elects the startup maintenance and holds revocation, lockout and notification state) and the engine models are provisioned once; scheduled maintenance is a separate single `celery-beat` service, not part of the API. Multi-replica operation is not yet in the release test matrix. See [Running more than one backend replica](docs-site/docs/operations/performance-tuning.md#running-more-than-one-backend-replica).
 
 ## Security and data
 

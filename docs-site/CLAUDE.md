@@ -35,4 +35,7 @@ or `#which-combinations-are-valid` instead.
   only the API exposes (today: `disable_diarization` upload flag) must be described as API-only.
 - Claims about processing must match `services/pipeline_plan.py`, not intent: e.g.
   the `ENABLE_DIARIZATION` variable is gone (speaker detection follows each user's setting), lite has no local transcription or
-  speaker detection, and there is no forced alignment.
+  speaker detection, and the planner never aligns text to audio itself (a cloud model whose text has no
+  times cannot receive speakers). Word re-timing by wav2vec2 forced alignment is a separate engine
+  feature, off by default and enabled per language in the admin Engine panel
+  (`engine.forced_alignment_languages`, `core/constants.py`).

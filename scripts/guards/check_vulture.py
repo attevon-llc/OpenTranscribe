@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Guard: no new unused code (vulture, min confidence 60) in production sources.
 
-Runs vulture over ``backend/app backend/scripts scripts``. Tests are not scanned, so code used only by tests
-is reported: production code with no production caller is dead. Routes, celery tasks,
-validators, signal handlers, event listeners and Locust tasks/hooks are registered by decorator
-and are ignored.
+Runs vulture over ``backend/app backend/scripts scripts .claude/skills engine/crates``. Tests are
+not scanned, so code used only by tests is reported: production code with no production caller is
+dead. Routes, celery tasks, validators, signal handlers, event listeners and Locust tasks/hooks are
+registered by decorator and are ignored.
 
 Only the kinds ``function``, ``method``, ``class`` and ``import`` are ratcheted. Variables,
 attributes and properties are out of scope: at this confidence vulture cannot tell an ORM
@@ -33,7 +33,7 @@ import _baseline
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / 'scripts' / 'guards' / 'baselines' / 'vulture.txt'
 WHITELIST = 'scripts/guards/vulture_whitelist.py'
-TARGETS = ('backend/app', 'backend/scripts', 'scripts')
+TARGETS = ('backend/app', 'backend/scripts', 'scripts', '.claude/skills', 'engine/crates')
 # Generated code: grpcio-tools stubs (scripts/gen-engine-proto.sh) define servicers and
 # registration helpers that are dispatched by gRPC, never called by name in this tree.
 EXCLUDE = ('*/engine_client/_gen/*',)

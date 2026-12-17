@@ -229,7 +229,7 @@ dbs_diff_fingerprints "$WORKDIR/fp-before" "$WORKDIR/fp-damaged" "selftest" medi
 echo "REACHED_AFTER_BARE"
 EOF
 chmod +x "$WORKDIR/bare-check.sh"
-if bash "$WORKDIR/bare-check.sh" 2>/dev/null | grep -q "REACHED_AFTER_BARE"; then
+if [ "$(bash "$WORKDIR/bare-check.sh" 2>/dev/null | grep -c "REACHED_AFTER_BARE")" -gt 0 ]; then
     bad "a bare (unguarded) call to dbs_diff_fingerprints did NOT trip set -e on a real mismatch — case 6 below would be a false positive if this ever stops crashing"
 else
     ok "a bare (unguarded) call to dbs_diff_fingerprints correctly trips set -e on a mismatch and kills the script — reproduces issue #617's original failure mode as a control"
@@ -249,7 +249,7 @@ fi
 echo "REACHED_AFTER_GUARD"
 EOF
 chmod +x "$WORKDIR/guarded-check.sh"
-if bash "$WORKDIR/guarded-check.sh" 2>/dev/null | grep -q "REACHED_AFTER_GUARD"; then
+if [ "$(bash "$WORKDIR/guarded-check.sh" 2>/dev/null | grep -c "REACHED_AFTER_GUARD")" -gt 0 ]; then
     ok "the if/.../fi guard used at test-upgrade.sh's two production call sites survives set -e on a real digest mismatch and keeps running"
 else
     bad "the guarded call still tripped set -e — the pattern test-upgrade.sh now uses would silently die exactly like the original bug"

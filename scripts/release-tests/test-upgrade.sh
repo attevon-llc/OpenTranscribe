@@ -717,7 +717,7 @@ phase_03_prepare_v033_compose() {
     # edit as FROM moves forward and still works if an old FROM is pinned.
     if [[ -d "$worktree/database" ]]; then
         rm -rf "$stage/database"
-        cp -r "$worktree/database" "$stage/database"
+        cp -R "$worktree/database" "$stage/database"
         gr_ok "copied database/ bootstrap from the $FROM_VERSION worktree"
     fi
 

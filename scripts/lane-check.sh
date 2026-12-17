@@ -47,6 +47,23 @@ HOOK_GUARDS=(
     "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"
     "audit-tests=audit-tests"
+    "naming-leaks=guard-naming-leaks"
+    "layout-root=guard-root-entries"
+    "layout-scripts=guard-scripts-layout"
+    "layout-backend=guard-backend-layout"
+    "layout-frontend=guard-frontend-layout"
+    "layout-tests=guard-tests-layout"
+    "yaml-lint=guard-yaml-lint"
+    "sql-lint=guard-sql-lint"
+    "shell-dead-code=guard-shell-dead-code"
+    "shell-helpers=guard-shell-helpers"
+    "docs-typecheck=docs-typecheck"
+    "docs-vs-code=docs-vs-code"
+    "usage=guard-usage"
+    "test-skips=check-test-skips"
+    "tier-matrix=check-tier-matrix"
+    "parity-ledger=check-parity-ledger"
+    "baseline-zero=guard-baseline-zero"
 )
 # Guards with no pre-commit hook (CI and scripts/frontend-check.sh run them).
 declare -A EXTRA_GUARDS=(
@@ -129,7 +146,9 @@ if $list; then
 fi
 
 LOGS="$(mktemp -d -t ot-lane-check.XXXXXX)"
-export PATH="$ROOT/frontend/node_modules/.bin:$PATH"
+# The venv bin too: the yamllint, sqlfluff and shellcheck ratchets find their pinned tool on PATH.
+PATH="$ROOT/frontend/node_modules/.bin:${PY%/*}:$PATH"
+export PATH
 start_all=$SECONDS
 declare -A PIDS=()
 for name in "${selected[@]}"; do

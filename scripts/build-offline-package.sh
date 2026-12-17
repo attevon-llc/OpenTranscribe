@@ -218,13 +218,13 @@ download_models() {
         print_error "No verified engine models at ${model_cache}/engine (engine-provision.json missing)"
         exit 1
     fi
-    cp -r "${model_cache}/engine"/. "${PACKAGE_DIR}/models/engine/"
+    cp -R "${model_cache}/engine"/. "${PACKAGE_DIR}/models/engine/"
     # The builder's licence acceptances are not the installing operator's (plan D15).
     rm -rf "${PACKAGE_DIR}/models/engine/licences"
     print_info "  Copied verified engine models"
 
     if [ -d "${model_cache}/nltk_data" ] && [ "$(ls -A "${model_cache}/nltk_data" 2>/dev/null)" ]; then
-        cp -r "${model_cache}/nltk_data"/. "${PACKAGE_DIR}/models/nltk_data/"
+        cp -R "${model_cache}/nltk_data"/. "${PACKAGE_DIR}/models/nltk_data/"
         print_info "  Copied NLTK data files"
     else
         print_warning "No NLTK data found to copy"
@@ -243,7 +243,7 @@ download_models() {
             -v "${temp_model_cache}/password-blocklist:/app/models/password-blocklist" \
             davidamacey/opentranscribe-backend:latest \
             python -m app.scripts.build_password_blocklist; then
-            cp -r "${temp_model_cache}/password-blocklist"/*.txt \
+            cp -R "${temp_model_cache}/password-blocklist"/*.txt \
                 "${temp_model_cache}/password-blocklist"/*.json \
                 "${PACKAGE_DIR}/models/password-blocklist/"
             print_info "  Copied breached-password list"

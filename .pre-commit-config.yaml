@@ -46,29 +46,20 @@ repos:
       - id: detect-private-key
         exclude: ^backend/tests/unit/test_saml_sp\.py$
 
-  # Python formatting and linting with Ruff (replaces Black, isort, flake8)
-  #
-  # `scripts/` was UNLINTED until this change: 40 Python files, including every piece of
-  # gate tooling the suite's honesty rests on (audit-tests.py, audit-route-coverage.py,
-  # triage-mutants.py, check-schema-drift.py, analyze-test-timing.py). The tools that guard
-  # the tests were the least-guarded code in the repo, and it showed — enabling ruff turned
-  # up 109 findings, among them `benchmark-diarization.py` reading `os.environ` with no
-  # `import os` at module scope, i.e. a script that has raised NameError on import for as
-  # long as that line has existed and that nobody could have run since.
-  #
-  # Two configs are in play and that is deliberate, not an oversight: `backend/` resolves
-  # `backend/pyproject.toml` (double quotes, force-single-line isort) and `scripts/` resolves
-  # the root `pyproject.toml` (single quotes). Ruff picks the nearest config per file, so one
-  # `files:` pattern gets both. Do NOT "unify" them by deleting a config — that reformats a
-  # thousand files to settle a question nobody asked.
+  # Python formatting and linting with Ruff (replaces Black, isort, flake8). One lint base, the root
+  # pyproject.toml (single quotes); backend/pyproject.toml `extend`s it and changes only what the
+  # backend needs (double quotes, the `S` family, its per-file ignores). Ruff picks the nearest
+  # config per file (https://docs.astral.sh/ruff/configuration/#config-file-discovery), so one
+  # `files:` pattern serves both. backend/tests/unit/tooling/test_tool_scope_complete.py fails when
+  # a tracked Python file falls outside these patterns.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
       - id: ruff-check
         args: [--fix, --show-fixes]
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
       - id: ruff-format
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
 
   # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
   - repo: https://github.com/pre-commit/pygrep-hooks
@@ -95,7 +86,7 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
-        files: ^(backend|\.claude/skills)/
+        files: ^(backend|\.claude/skills)/|^engine/crates/.*\.py$
         # Generated engine stubs (scripts/gen-engine-proto.sh): handed both engine_pb2.py and its
         # .pyi, mypy reports a duplicate module; callers still read the .pyi through imports.
         exclude: ^backend/app/engine_client/_gen/
@@ -177,7 +168,9 @@ repos:
         language: node
         entry: prettier --write --ignore-unknown
         additional_dependencies: ['prettier@3.1.0']
-        files: ^frontend/
+        # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's). Not YAML yet:
+        # formatting the tracked YAML is its own format-only change.
+        files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))
         # ffmpeg-wasm-build/ (issue #473): generated build output, vendored third-party
         # sources, and binary test fixtures (test/fixtures/ts_aac.ts is an MPEG transport
         # stream, not TypeScript — its .ts extension makes pre-commit misclassify it as a
@@ -264,6 +257,16 @@ repos:
         pass_filenames: false
         stages: [pre-push]
         verbose: true
+      # `tsc` over docs-site/ (its tsconfig, `npm run typecheck`): the Docusaurus build above strips
+      # types without checking them, so this is the only type check of the site's TypeScript.
+      # `[ -d node_modules ] || npm ci` for the same reason as docs-build (CI installs no docs-site).
+      # About 1 s (measured through pre-commit), so commit stage, unlike the build.
+      - id: docs-typecheck
+        name: Docs TypeScript type check (tsc)
+        entry: bash -c '{ [ -d docs-site/node_modules ] || (cd docs-site && npm ci --ignore-scripts); } && cd docs-site && npm run --silent typecheck'
+        language: system
+        files: ^docs-site/(.*\.tsx?|tsconfig\.json|package(-lock)?\.json)$
+        pass_filenames: false
 
   # Dockerfile linting — runs hadolint via its official pinned Docker image
   # (language: docker_image), so NO local hadolint binary is required; this is
@@ -297,7 +300,7 @@ repos:
 
   # Python security linting
   - repo: https://github.com/PyCQA/bandit
-    rev: 1.7.7
+    rev: 1.9.4
     hooks:
       # TWO TIERS (issue #688). The recursive scan below ignored the staged file list
       # entirely and re-walked all of backend/ on every Python commit — 71.1 s of a 328 s
@@ -305,23 +308,23 @@ repos:
       # the whole-tree walk runs at pre-push and in CI (which invokes BOTH stages — see the
       # frontend-check comment above for why that pairing is mandatory).
       - id: bandit
-        name: bandit (staged backend files)
-        files: ^backend/
+        name: bandit (staged Python files)
+        files: ^(backend|\.claude/skills)/
         args: [-c, pyproject.toml]
         additional_dependencies: ["bandit[toml]"]
         stages: [pre-commit]
       - id: bandit
         alias: bandit-recursive
-        name: bandit (recursive backend/ scan)
-        files: ^backend/
+        name: bandit (recursive scan of backend/ and .claude/skills/)
+        files: ^(backend|\.claude/skills)/
         # --exclude on the CLI, not just [tool.bandit] exclude_dirs: the pyproject
         # glob does NOT reliably match here (the hook runs from the repo root, so paths
         # are `backend/mutants/...`), and bandit walks the FILESYSTEM, so gitignoring
         # mutmut's generated tree is not enough. Without this, a mutation run left ~330k
         # lines of deliberately corrupted source that failed the commit on a finding
         # inside a mutant. This is the tier that walks, so this is the tier that needs it.
-        args: [-c, pyproject.toml, -x, backend/mutants, -r, backend/]
-        # -r backend/ already covers the tree; passing the changed files too would scan
+        args: [-c, pyproject.toml, -x, backend/mutants, -r, backend/, .claude/skills/]
+        # -r already covers the trees; passing the changed files too would scan
         # them twice. `files:` still gates whether this tier runs at all.
         pass_filenames: false
         additional_dependencies: ["bandit[toml]"]
@@ -471,12 +474,15 @@ repos:
         language: system
         pass_filenames: false
         files: ^(backend/app/.*\.py|scripts/guards/.*)$
+      # Every kind check_suppressions.py reads, in every file type it reads (its _in_scope): Python,
+      # shell, YAML and Helm templates, TOML/INI/config text, Rust, SQL, Markdown, the web sources,
+      # stylesheets, and Dockerfiles (`# dockerfile-exempt: <reason>`, `hadolint ignore`).
       - id: guard-suppressions
-        name: noqa, type-ignore, nosec, eslint-disable carry a code and a reason (baselined)
+        name: every suppression comment carries a rule and a reason (counts and reasons baselined)
         entry: python3 scripts/guards/check_suppressions.py
         language: system
         pass_filenames: false
-        files: ^((backend|scripts)/.*\.py|frontend/src/.*\.(ts|js|svelte)|scripts/guards/.*)$
+        files: \.(py|pyi|sh|bash|ya?ml|tpl|toml|cfg|ini|conf|txt|rs|sql|mdx?|ts|tsx|js|mjs|cjs|svelte|css|scss|html)$|(^|/)Dockerfile[^/]*$|\.Dockerfile$|^scripts/guards/
       - id: guard-style-literals
         name: stylesheet colours, spacing, radii, shadows use design tokens (baselined)
         entry: python3 scripts/guards/check_style_literals.py
@@ -541,7 +547,7 @@ repos:
         language: python
         additional_dependencies: ['vulture==2.16']
         pass_filenames: false
-        files: ^((backend/app|scripts)/.*\.py|scripts/guards/.*)$
+        files: ^((backend/app|backend/scripts|scripts|\.claude/skills|engine/crates)/.*\.py|scripts/guards/.*)$
       # Declared vs imported Python dependencies (deptry, https://deptry.com/). Config and the
       # reason for every ignore live in backend/deptry.toml. The hook env installs only deptry,
       # so package -> module names come from that file's package_module_name_map. Whole-tree
@@ -637,7 +643,19 @@ repos:
         entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_knip.py'
         language: system
         pass_filenames: false
-        files: ^(frontend/(src/|scripts/|package\.json$|knip\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
+        files: &knip_files ^(frontend/(src/|scripts/|package\.json$|knip(\.production)?\.json$|madge\.webpack\.cjs$|kit\.config\.js$|vite\.config\.ts$|vitest\.config\.ts$|tsconfig[^/]*\.json$)|scripts/guards/.*)
+        stages: [pre-push]
+        verbose: true
+      # knip in production mode (frontend/knip.production.json: tests are not entries) reports exports,
+      # types and files only tests use (baselines/knip_production.txt). A second knip run, so push
+      # stage beside guard-knip; both refuse (exit 2) in a git worktree whose node_modules is a link,
+      # where svelte-kit sync writes no tsconfig: they run in the main checkout and in CI.
+      - id: guard-knip-production
+        name: frontend exports and files only tests use (knip --production; baselined)
+        entry: bash -c '{ [ -d frontend/node_modules ] || (cd frontend && npm ci --ignore-scripts); } && python3 scripts/guards/check_knip.py --production'
+        language: system
+        pass_filenames: false
+        files: *knip_files
         stages: [pre-push]
         verbose: true
       # Type-aware ESLint (frontend/eslint.typed.config.js: unhandled promises, async callbacks
@@ -670,6 +688,135 @@ repos:
         files: ^(frontend/(src/.*\.(css|svelte)|stylelint\.config\.mjs|package\.json)$|scripts/guards/(check_stylelint_ratchet\.py|_baseline\.py|baselines/stylelint\.txt)$)
         stages: [pre-push]
         verbose: true
+      # Layout standard (docs/design/repo-hardening/00-layout-standards.md, L6): a file sits in the
+      # folder its rule names. One script, five rules, one baseline each (baselines/layout_<rule>.txt,
+      # shrink-only). It reads `git ls-files` only and takes about 0.1 s, so it runs on every commit:
+      # adding, moving or deleting any file can change the answer.
+      - id: guard-root-entries
+        name: layout - every root entry is in the allowlist (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule root
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-scripts-layout
+        name: layout - scripts/ holds no loose file and one naming style per script (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule scripts
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-backend-layout
+        name: layout - backend/app domain folders and snake_case modules (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule backend
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-frontend-layout
+        name: layout - frontend/src domain folders (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule frontend
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: guard-tests-layout
+        name: layout - backend/tests holds tests in tier folders (baselined)
+        entry: python3 scripts/guards/check_layout.py --rule tests
+        language: system
+        pass_filenames: false
+        always_run: true
+      # yamllint (https://yamllint.readthedocs.io/en/stable/, the `default` preset less the three rules
+      # Prettier owns: scripts/guards/config/yamllint.yaml) over every tracked YAML file, counted per
+      # path::rule against baselines/yaml_lint.txt. The guard refuses any yamllint but the
+      # backend/requirements-dev.txt pin; language: python gives the hook that pin.
+      - id: guard-yaml-lint
+        name: YAML lint ratchet (yamllint, baselined)
+        entry: python scripts/guards/check_yaml_lint.py
+        language: python
+        additional_dependencies: ['yamllint==1.38.0']
+        pass_filenames: false
+        files: \.ya?ml$|^scripts/guards/(check_yaml_lint\.py|_baseline\.py|config/yamllint\.yaml|baselines/yaml_lint\.txt)$
+      # SQLFluff (https://docs.sqlfluff.com/en/stable/, postgres dialect, the placeholder templater:
+      # scripts/guards/config/sqlfluff.cfg) over every tracked .sql file, counted per path::rule
+      # against baselines/sql_lint.txt; refuses any sqlfluff but the requirements-dev.txt pin.
+      - id: guard-sql-lint
+        name: SQL lint ratchet (sqlfluff, baselined)
+        entry: python scripts/guards/check_sql_lint.py
+        language: python
+        additional_dependencies: ['sqlfluff==4.6.1']
+        pass_filenames: false
+        files: \.sql$|^scripts/guards/(check_sql_lint\.py|_baseline\.py|config/sqlfluff\.cfg|baselines/sql_lint\.txt)$
+      # ShellCheck's dead-code findings, SC2329 (function never invoked) and SC2317 (unreachable
+      # command), are `info`, below the shellcheck hook's --severity=warning, and ShellCheck has no
+      # baseline; this ratchet counts them per path::code (baselines/shell_dead_code.txt). Same
+      # shellcheck-py pin as the shellcheck hook. About 75 s over every tracked script, so push stage.
+      - id: guard-shell-dead-code
+        name: shell dead code ratchet (shellcheck SC2329/SC2317, baselined)
+        entry: python scripts/guards/check_shell_dead_code.py
+        language: python
+        additional_dependencies: ['shellcheck-py==0.12.0.1']
+        pass_filenames: false
+        files: \.(sh|bash)$|^scripts/guards/(check_shell_dead_code\.py|_baseline\.py|baselines/shell_dead_code\.txt)$
+        stages: [pre-push]
+      # Test integrity (the shared standards kit's guards, docs/design/repo-hardening/02-test-suite-
+      # and-harness.md). Skips per test file only fall (baselines/test_skips.txt).
+      - id: check-test-skips
+        name: skipped and ignored tests only fall in number (baselined)
+        entry: python3 scripts/guards/check_test_skips.py
+        language: system
+        pass_filenames: false
+        files: \.(py|rs|ts|tsx|js|jsx|mjs)$|^scripts/guards/baselines/test_skips\.txt$
+      # Every test file and pytest marker belongs to a tier of scripts/guards/tiers.toml (what runs
+      # it, what it needs). No baseline: fix the file. Reads git ls-files, about 0.2 s.
+      - id: check-tier-matrix
+        name: every test file and marker belongs to a tier (scripts/guards/tiers.toml)
+        entry: python3 scripts/guards/check_tier_matrix.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      # A deleted or renamed test needs a row in backend/tests/parity/ledger/*.tsv. It compares the
+      # staged change with HEAD, so it is a commit-time check: in CI's --all-files run the index is
+      # HEAD and it has nothing to compare (the phase exit runs it with --base <phase base>).
+      - id: check-parity-ledger
+        name: a deleted or renamed test has a row in the parity ledger
+        entry: python3 scripts/guards/check_parity_ledger.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      # Docs name only links, setting names and routes that exist (the shared kit's guard; settings
+      # in scripts/guards/guards.toml). guard-doc-references keeps paths, modules and commands. Any
+      # code change can orphan a doc, so always_run, at the push stage like guard-doc-references.
+      - id: docs-vs-code
+        name: docs name only links, settings and routes that exist (baselined)
+        entry: python3 scripts/guards/check_docs_vs_code.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      # scripts/lib/log.sh is the one home of the logging and exit helpers (die, log, print_error,
+      # ...); a shell file outside scripts/lib/ that defines its own is counted against
+      # baselines/shell_helpers.txt. Stdlib, well under a second.
+      - id: guard-shell-helpers
+        name: shell logging and exit helpers live in scripts/lib (baselined)
+        entry: python3 scripts/guards/check_shell_helpers.py
+        language: system
+        pass_filenames: false
+        files: \.sh$|^scripts/guards/(check_shell_helpers\.py|_baseline\.py|(baselines|allowlists)/shell_helpers\.txt)$
+      # Endpoints nothing calls or tests, and Celery tasks nothing dispatches (baselines/usage.txt).
+      # Its callers are the frontend, scripts, workflows, compose, docs and the backend tests, so
+      # nearly any change can alter it; about 17 s, so always_run at the push stage.
+      - id: guard-usage
+        name: endpoints with no caller or test, tasks with no dispatcher (baselined)
+        entry: python3 scripts/guards/check_usage.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      # A baseline that reached zero stays there: every file named in scripts/guards/baselines/ZERO
+      # must exist and hold no entry. The change that empties a baseline adds its name to ZERO.
+      - id: guard-baseline-zero
+        name: baselines that reached zero stay empty (scripts/guards/baselines/ZERO)
+        entry: python3 scripts/guards/check_baseline_zero.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/guards/(baselines/|check_baseline_zero\.py$)
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head
@@ -793,7 +940,6 @@ repos:
         pass_filenames: false
         files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|generate-architecture-diagrams\.sh)$)
 
-  # Shell script linting
   # Rust gates for the engine measurement spike workspace (tools/engine-spikes/).
   # One hook per gate so a failure names it; all call scripts/engine-spikes-gate.sh, the single
   # home of the cargo invocations. `language: system` needs cargo (rustup stable >= the workspace
@@ -856,11 +1002,15 @@ repos:
         pass_filenames: false
         files: ^(engine/proto/|backend/app/engine_client/_gen/|scripts/gen-engine-proto\.sh$|backend/requirements-dev\.txt$)
 
+  # Shell script linting. 0.12.0.1 is the shellcheck-py release backend/requirements-dev.txt
+  # pins (the guard-shell-dead-code ratchet runs the same binary). `-x` follows `source`d files and
+  # `--source-path=SCRIPTDIR` resolves them relative to the script, so a sourced helper is linted
+  # with its caller's context (https://www.shellcheck.net/wiki/SC1091, `shellcheck --help`).
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1-1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
-        args: [--severity=warning]
+        args: [--severity=warning, -x, --source-path=SCRIPTDIR]
 
   # buf (https://buf.build/docs/): lint and breaking-change detection for engine/proto, the
   # contract between the backend and ot-engine. Built from the pinned release by pre-commit with

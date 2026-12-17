@@ -16945,6 +16945,37 @@ export interface components {
          * @enum {string}
          */
         CsvKind: "skipped" | "review";
+        /** CustomVocabularyCreate */
+        CustomVocabularyCreate: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Domain
+             * @default general
+             */
+            domain: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Term */
+            term: string;
+        };
+        /**
+         * CustomVocabularyUpdate
+         * @description A partial update: a field that is absent is left alone, and only ``category`` may be null.
+         */
+        CustomVocabularyUpdate: {
+            /** Category */
+            category?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Term */
+            term?: string | null;
+        };
         /**
          * DecisionNoteBody
          * @description Deny / revoke. The note goes to the audit event only, never to the grant row.
@@ -36741,9 +36772,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CustomVocabularyCreate"];
             };
         };
         responses: {
@@ -36894,9 +36923,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CustomVocabularyUpdate"];
             };
         };
         responses: {

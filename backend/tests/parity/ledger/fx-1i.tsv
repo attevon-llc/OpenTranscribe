@@ -1,0 +1,7 @@
+# FX-1i D4: custom vocabulary bodies are validated by their schema, so a bad value is 422 and not 400; same assertions on what was rejected
+backend/tests/api/test_custom_vocabulary.py::test_create_empty_term_is_400	backend/tests/api/test_custom_vocabulary.py::test_create_empty_term_is_422
+backend/tests/api/test_custom_vocabulary.py::test_create_oversized_term_is_400	backend/tests/api/test_custom_vocabulary.py::test_create_oversized_term_is_422
+backend/tests/api/test_custom_vocabulary.py::test_create_oversized_category_is_400	backend/tests/api/test_custom_vocabulary.py::test_create_oversized_category_is_422
+backend/tests/api/test_custom_vocabulary.py::test_create_invalid_domain_is_400	backend/tests/api/test_custom_vocabulary.py::test_create_invalid_domain_is_422
+backend/tests/api/test_custom_vocabulary.py::test_update_empty_term_is_400	backend/tests/api/test_custom_vocabulary.py::test_update_empty_term_is_422
+backend/tests/api/test_custom_vocabulary.py::test_update_invalid_domain_is_400	backend/tests/api/test_custom_vocabulary.py::test_update_invalid_domain_is_422

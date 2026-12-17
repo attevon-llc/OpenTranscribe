@@ -15,6 +15,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app import models
@@ -23,6 +24,8 @@ from app.api.endpoints.auth import get_current_active_user
 from app.db.base import get_db
 from app.models.custom_vocabulary import SUPPORTED_DOMAINS
 from app.models.custom_vocabulary import CustomVocabulary
+from app.schemas.custom_vocabulary import CustomVocabularyCreate
+from app.schemas.custom_vocabulary import CustomVocabularyUpdate
 from app.services.custom_vocabulary_queries import delete_own_vocabulary
 from app.services.custom_vocabulary_queries import find_own_term
 from app.services.custom_vocabulary_queries import find_vocabulary_term
@@ -40,9 +43,7 @@ logger = logging.getLogger(__name__)
 # Limits
 # ---------------------------------------------------------------------------
 
-# Hard limits enforced at the API layer (database column sizes match these).
-_MAX_TERM_LEN = 200
-_MAX_CATEGORY_LEN = 100
+# The term and category limits live in the request schema; this one bounds a bulk request.
 _MAX_BULK_IMPORT_ITEMS = 1000
 
 
@@ -139,7 +140,7 @@ def list_vocabulary(
 
 @router.post("", status_code=201)
 def create_vocabulary_term(
-    body: dict,
+    body: CustomVocabularyCreate,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
@@ -147,45 +148,22 @@ def create_vocabulary_term(
 
     current_user = ctx.user
 
-    term_text = (body.get("term") or "").strip()
-    if not term_text:
-        raise HTTPException(status_code=400, detail="'term' is required and must not be empty")
-    if len(term_text) > _MAX_TERM_LEN:
-        raise HTTPException(
-            status_code=400,
-            detail=f"'term' must not exceed {_MAX_TERM_LEN} characters",
-        )
-
-    category = body.get("category")
-    if category and len(str(category)) > _MAX_CATEGORY_LEN:
-        raise HTTPException(
-            status_code=400,
-            detail=f"'category' must not exceed {_MAX_CATEGORY_LEN} characters",
-        )
-
-    domain = body.get("domain", "general")
-    if domain not in SUPPORTED_DOMAINS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid domain '{domain}'. Supported: {', '.join(SUPPORTED_DOMAINS)}",
-        )
-
     # Duplicate check: per user + domain inside the active tenant, the same rule as
     # the unique index (v430).
-    existing = find_own_term(db, current_user.id, ctx.org_id, term_text, domain)
+    existing = find_own_term(db, current_user.id, ctx.org_id, body.term, body.domain)
     if existing:
         raise HTTPException(
             status_code=409,
-            detail=f"Term '{term_text}' already exists in domain '{domain}'",
+            detail=f"Term '{body.term}' already exists in domain '{body.domain}'",
         )
 
     term = CustomVocabulary(
         user_id=current_user.id,
         organization_id=ctx.org_id,
-        term=term_text,
-        domain=domain,
-        category=category,
-        is_active=body.get("is_active", True),
+        term=body.term,
+        domain=body.domain,
+        category=body.category,
+        is_active=body.is_active,
     )
     db.add(term)
     db.commit()
@@ -197,7 +175,7 @@ def create_vocabulary_term(
 @router.put("/{term_id}")
 def update_vocabulary_term(
     term_id: int,
-    body: dict,
+    body: CustomVocabularyUpdate,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
@@ -215,39 +193,11 @@ def update_vocabulary_term(
         term, current_user, forbidden_detail="Not authorized to modify this vocabulary term"
     )
 
-    if "term" in body:
-        new_text = (body["term"] or "").strip()
-        if not new_text:
-            raise HTTPException(status_code=400, detail="'term' must not be empty")
-        if len(new_text) > _MAX_TERM_LEN:
-            raise HTTPException(
-                status_code=400,
-                detail=f"'term' must not exceed {_MAX_TERM_LEN} characters",
-            )
-        term.term = new_text
+    changes = body.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(term, field, value)
 
-    if "domain" in body:
-        new_domain = body["domain"]
-        if new_domain not in SUPPORTED_DOMAINS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid domain '{new_domain}'. Supported: {', '.join(SUPPORTED_DOMAINS)}",
-            )
-        term.domain = new_domain
-
-    if "category" in body:
-        new_cat = body["category"]
-        if new_cat and len(str(new_cat)) > _MAX_CATEGORY_LEN:
-            raise HTTPException(
-                status_code=400,
-                detail=f"'category' must not exceed {_MAX_CATEGORY_LEN} characters",
-            )
-        term.category = new_cat
-
-    if "is_active" in body:
-        term.is_active = bool(body["is_active"])
-
-    if "term" in body or "domain" in body:
+    if "term" in changes or "domain" in changes:
         with db.no_autoflush:
             clash = own_term_clashes(db, ctx.user.id, ctx.org_id, term.term, term.domain, term.id)
         if clash:
@@ -332,45 +282,18 @@ def bulk_import_vocabulary(
     errors: list[str] = []
 
     # First pass: validate all items and collect the unique (term, domain) pairs to insert.
-    validated: list[dict] = []
+    validated: list[CustomVocabularyCreate] = []
     for idx, item in enumerate(raw_terms):
         if not isinstance(item, dict):
             errors.append(f"Item {idx}: must be an object with 'term' field")
             skipped += 1
             continue
-
-        term_text = (item.get("term") or "").strip()
-        if not term_text:
-            errors.append(f"Item {idx}: 'term' is required and must not be empty")
+        try:
+            validated.append(CustomVocabularyCreate.model_validate(item))
+        except ValidationError as invalid:
+            fields = ", ".join(sorted({str(e["loc"][0]) for e in invalid.errors() if e["loc"]}))
+            errors.append(f"Item {idx}: invalid {fields or 'item'}")
             skipped += 1
-            continue
-        if len(term_text) > _MAX_TERM_LEN:
-            errors.append(f"Item {idx}: 'term' exceeds {_MAX_TERM_LEN} characters")
-            skipped += 1
-            continue
-
-        category = item.get("category")
-        if category and len(str(category)) > _MAX_CATEGORY_LEN:
-            errors.append(
-                f"Item {idx} ('{term_text}'): 'category' exceeds {_MAX_CATEGORY_LEN} characters"
-            )
-            skipped += 1
-            continue
-
-        domain = item.get("domain", "general")
-        if domain not in SUPPORTED_DOMAINS:
-            errors.append(f"Item {idx} ('{term_text}'): invalid domain '{domain}'")
-            skipped += 1
-            continue
-
-        validated.append(
-            {
-                "term": term_text,
-                "domain": domain,
-                "category": category,
-                "is_active": item.get("is_active", True),
-            }
-        )
 
     if not validated:
         return {
@@ -386,7 +309,7 @@ def bulk_import_vocabulary(
     existing_pairs = own_term_pairs(db, current_user.id, ctx.org_id)
 
     for item in validated:
-        key = (item["term"], item["domain"])
+        key = (item.term, item.domain)
         if key in existing_pairs:
             skipped += 1
             continue
@@ -396,10 +319,10 @@ def bulk_import_vocabulary(
             CustomVocabulary(
                 user_id=current_user.id,
                 organization_id=ctx.org_id,
-                term=item["term"],
-                domain=item["domain"],
-                category=item["category"],
-                is_active=item["is_active"],
+                term=item.term,
+                domain=item.domain,
+                category=item.category,
+                is_active=item.is_active,
             )
         )
         created += 1

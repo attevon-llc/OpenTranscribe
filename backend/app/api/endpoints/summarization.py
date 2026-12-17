@@ -618,9 +618,9 @@ async def identify_speakers(
         _identify_speakers_preconditions, db, file_uuid, current_user, ctx
     )
 
-    # Check LLM availability before starting the task
+    # Check the connection of the task the worker resolves its provider for, not the summary's.
     with llm_settings_outage_as_503():
-        llm_available = await is_llm_available(user_id=user_id, task=LLMTask.SUMMARY)
+        llm_available = await is_llm_available(user_id=user_id, task=LLMTask.SPEAKER_SUGGESTIONS)
     if not llm_available:
         raise HTTPException(
             status_code=503,

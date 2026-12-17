@@ -123,7 +123,20 @@ still exits 0?" and write that test first.
 | 8 | `backend/venv/bin/python3 scripts/audit-route-coverage.py --json` | Uncovered-route count not increased vs the prior run |
 | 9 | `python3 scripts/dependency-audit.py` | Exit 0: no critical or high advisory in the locked npm, pip or cargo dependencies that is not in `security/dependency-audit-allowlist.yaml`. Exit 3 (a tool did not run, for example no network) is not a pass |
 
-Leg ids are `1.<row>`: row `1b` is leg `1.1b`.
+Leg ids are `1.<row>`: row `1b` is leg `1.1b`. The G0 command of a gated round is
+`scripts/test-matrix.sh 1 --expect-head <sha>`, which runs both hook stages and the dependency audit.
+
+### The gated round: one pinned commit, one verdict file
+
+`--expect-head <sha>` makes the run refuse to start (exit 3, no leg runs, no ledger written) when
+the working tree is not clean or `HEAD` is not `<sha>` (a full or abbreviated commit id). Every run
+that executes legs writes, beside `REPORT.md` in `.test-matrix/<timestamp>/`, a `status.tsv`: one
+line per leg, tab-separated `leg`, `verdict`, `commit`, `seconds`. The verdict is one of the
+words `REPORT.md` uses: `PASS`, `FAIL`, `SKIP` (not measured), `BLOCKED` (a precondition was not
+met) or `ABORT` (the operator declined). A red leg is never retried into green. A fix round reruns
+only the legs the fix touched, `scripts/test-matrix.sh --only <leg> --expect-head <new sha>`, and
+writes its own `status.tsv` for the new commit. Nothing reads the file yet; the release round
+reads it by hand.
 
 This overlaps with, but is not identical to, what `./scripts/release.sh preflight <v>` and
 `verify <v>` run (version consistency, the deployment matrix and the docs build are in both).

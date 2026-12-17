@@ -610,6 +610,12 @@ def _matrix(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _status_rows(root: Path) -> list[list[str]]:
+    files = sorted((root / ".test-matrix").glob("*/status.tsv"))
+    assert len(files) == 1, f"expected one run directory with a status.tsv, found {files}"
+    return [line.split("\t") for line in files[0].read_text(encoding="utf-8").splitlines()]
+
+
 def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
     done = subprocess.run(
         ["bash", "scripts/test-matrix.sh", "--dry-run", "1"],
@@ -652,3 +658,56 @@ def test_a_leg_with_no_doc_row_still_fails_the_run(tmp_path: Path, missing_row: 
     broken = _matrix(_scratch_repo(tmp_path / "broken", drop_doc_text=row + "\n"), "--list")
     assert broken.returncode == 1, broken.stderr
     assert "anti-staleness" in broken.stderr
+
+
+def test_expect_head_with_a_wrong_commit_exits_3_and_runs_no_leg(tmp_path: Path):
+    root = _scratch_repo(tmp_path)
+    done = _matrix(root, "--only", "1.8", "--expect-head", "0" * 40)
+    assert done.returncode == 3, done.stderr
+    assert "expect-head" in done.stderr
+    assert not (root / ".test-matrix").exists(), "a leg (or its ledger) ran despite the refusal"
+
+
+def test_expect_head_with_a_dirty_tree_exits_3_and_runs_no_leg(tmp_path: Path):
+    root = _scratch_repo(tmp_path)
+    head = _git(root, "rev-parse", "HEAD")
+    (root / "stray.txt").write_text("uncommitted\n", encoding="utf-8")
+    done = _matrix(root, "--only", "1.8", "--expect-head", head)
+    assert done.returncode == 3, done.stderr
+    assert "dirty" in done.stderr
+    assert not (root / ".test-matrix").exists(), "a leg (or its ledger) ran despite the refusal"
+
+
+def test_expect_head_on_the_pinned_clean_commit_runs_and_names_the_commit(tmp_path: Path):
+    """Control for the two refusals above: the same call passes when tree and commit match."""
+    root = _scratch_repo(tmp_path)
+    head = _git(root, "rev-parse", "HEAD")
+    done = _matrix(root, "--only", "1.8", "--expect-head", head[:12])
+    assert done.returncode == 0, done.stderr
+    [row] = _status_rows(root)
+    assert row[:3] == ["1.8", "PASS", head]
+    assert row[3].isdigit()
+
+
+def test_status_tsv_has_one_line_per_leg_and_a_red_leg_is_not_retried(tmp_path: Path):
+    """Stage 1 in a scratch repo: every leg but 1.8 names a script that is not there, so it is
+    red. Each leg appears exactly once, with the verdict word the report uses."""
+    root = _scratch_repo(tmp_path)
+    head = _git(root, "rev-parse", "HEAD")
+    done = _matrix(root, "1", "--expect-head", head)
+    assert done.returncode == 1, done.stderr
+    rows = _status_rows(root)
+    stage1 = ["1.1", "1.1b", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"]
+    assert [r[0] for r in rows] == stage1
+    assert all(len(r) == 4 and r[2] == head and r[3].isdigit() for r in rows), rows
+    assert {r[0]: r[1] for r in rows}["1.8"] == "PASS"
+    assert {r[1] for r in rows if r[0] != "1.8"} == {"FAIL"}
+
+
+def test_an_aborted_leg_is_written_to_status_tsv_as_abort(tmp_path: Path):
+    """Stage 3 without --yes never starts; the verdict file still says so, not nothing."""
+    root = _scratch_repo(tmp_path)
+    done = _matrix(root, "--only", "3")
+    assert done.returncode == 4, done.stderr
+    [row] = _status_rows(root)
+    assert row[:2] == ["3", "ABORT"]

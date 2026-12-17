@@ -10,7 +10,7 @@ Background for contributors. For what speaker detection does and how to configur
 
 ### Why Agglomerative Hierarchical Clustering (AHC)?
 
-PyAnnote's diarization pipeline uses sklearn's `AgglomerativeClustering` for grouping speaker embeddings. This was chosen over several alternatives after evaluating tradeoffs across accuracy, scalability, and operational characteristics ([#144](https://github.com/attevon-llc/OpenTranscribe/issues/144)):
+The pyannote community-1 pipeline, which the engine reimplements in Rust (`engine/crates/ot-engine-diar`), groups speaker embeddings by agglomerative clustering (sklearn's `AgglomerativeClustering` in the original Python). This was chosen over several alternatives after evaluating tradeoffs across accuracy, scalability, and operational characteristics ([#144](https://github.com/attevon-llc/OpenTranscribe/issues/144)):
 
 | Algorithm | K Required? | Handles Outliers? | Incremental? | Complexity | Verdict |
 |-----------|------------|-------------------|-------------|------------|---------|
@@ -39,14 +39,14 @@ The conservative auto-accept threshold (0.75) was chosen specifically to prevent
 
 ### Why 256-Dimensional WeSpeaker Embeddings
 
-PyAnnote v4 switched from the 512-dimensional pyannote/embedding model (v3) to 256-dimensional WeSpeaker ResNet34-LM embeddings. This was not simply a version bump -- it reflects a deliberate accuracy-performance tradeoff:
+pyannote 4 switched from the 512-dimensional pyannote/embedding model (v3) to 256-dimensional WeSpeaker ResNet34-LM embeddings. This was not simply a version bump -- it reflects a deliberate accuracy-performance tradeoff:
 
 - **Accuracy**: WeSpeaker ResNet34-LM achieves state-of-the-art results on VoxCeleb benchmarks. The 256-dim space is half the size of the legacy 512-dim one while keeping state-of-the-art accuracy.
 - **Speed**: smaller vectors make every comparison cheaper. (The separate 273x figure elsewhere on this page is about merging speaker turns onto words, not about embeddings.)
 - **Storage**: 256-dim vectors are 50% smaller than the 512-dim embeddings used by the legacy pyannote/embedding model. At scale (30,000 speakers), the full OpenSearch index remains under 32MB.
 - **L2-normalization**: All embeddings are L2-normalized before storage, which means cosine similarity reduces to a simple dot product -- enabling efficient HNSW search in OpenSearch.
 
-The 512-dim pyannote/embedding model is retained in the `speakers_v3` index for backward compatibility and can be used as a fallback. The alias-based index architecture allows atomic switching between v3 and v4 without downtime (see [Embedding Migration](../configuration/embedding-migration.md)).
+The 512-dim pyannote/embedding vectors lived in the `speakers_v3` index of earlier releases. The 0.7.0 voiceprint upgrade re-computes every voiceprint into `speakers_v5` and deletes the old indices (see [Speaker diarization](../features/speaker-diarization.md)).
 
 ### Gender Classification Model Selection
 

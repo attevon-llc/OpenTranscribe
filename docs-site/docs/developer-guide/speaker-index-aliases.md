@@ -10,7 +10,9 @@ The operator procedure is in [Speaker voiceprint upgrade](../configuration/embed
 OpenSearch speaker indices are versioned and addressed through an alias:
 
 - `speakers_v3`: 512-dimension embeddings (`pyannote/embedding`).
-- `speakers_v4`: 256-dimension embeddings (WeSpeaker ResNet34-LM).
+- `speakers_v4`: 256-dimension embeddings (WeSpeaker ResNet34-LM) of 0.6.x.
+- `speakers_v5`: the current index of 0.7.0 and later. Its voiceprints come from the engine's
+  pyannote community-1 speaker model, and the index records that model's fingerprint.
 - `speakers`: an alias pointing at the active versioned index. All application code reads and
   writes through it, and it is created automatically on startup.
 

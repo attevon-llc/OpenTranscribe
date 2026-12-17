@@ -257,6 +257,16 @@ repos:
         pass_filenames: false
         stages: [pre-push]
         verbose: true
+      # `tsc` over docs-site/ (its tsconfig, `npm run typecheck`): the Docusaurus build above strips
+      # types without checking them, so this is the only type check of the site's TypeScript.
+      # `[ -d node_modules ] || npm ci` for the same reason as docs-build (CI installs no docs-site).
+      # About 1 s (measured through pre-commit), so commit stage, unlike the build.
+      - id: docs-typecheck
+        name: Docs TypeScript type check (tsc)
+        entry: bash -c '{ [ -d docs-site/node_modules ] || (cd docs-site && npm ci --ignore-scripts); } && cd docs-site && npm run --silent typecheck'
+        language: system
+        files: ^docs-site/(.*\.tsx?|tsconfig\.json|package(-lock)?\.json)$
+        pass_filenames: false
 
   # Dockerfile linting — runs hadolint via its official pinned Docker image
   # (language: docker_image), so NO local hadolint binary is required; this is

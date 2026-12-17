@@ -48,17 +48,16 @@ import socket
 import time
 import uuid as uuid_pkg
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 import requests
-from conftest import delete_media_file
+from pipeline_upload import SAMPLE_WAV
+from pipeline_upload import distinctive_word
+from pipeline_upload import transcribed_upload
 from playwright.sync_api import Page
 from playwright.sync_api import expect
 
 pytestmark = pytest.mark.pipeline_smoke
-
-SAMPLE_WAV = Path(__file__).resolve().parents[1] / "fixtures" / "media" / "sample_short.wav"
 
 LLM_TEST_PORT = int(os.environ.get("LLM_TEST_PORT", "5195"))
 # The vLLM --served-model-name (docker-compose.llm-test.yml), NOT the HF repo id
@@ -71,7 +70,6 @@ LLM_TEST_URL_FOR_BACKEND = "http://llm-test-vllm:8000/v1"
 
 # Real inference, not a canned mock response: model load + retrieval + real generation
 # for a first message can genuinely take a couple of minutes on a cold vLLM.
-UPLOAD_COMPLETE_TIMEOUT_S = 600
 # Summary and topic suggestions are separate NLP tasks queued after the transcript.
 POST_PROCESSING_TIMEOUT_S = 600
 CHAT_STREAM_TIMEOUT_MS = 180_000
@@ -201,84 +199,14 @@ def transcribed_file(
     not three independent arrangements — re-uploading per test would triple the GPU
     time for no extra coverage.
     """
-    with open(SAMPLE_WAV, "rb") as fh:
-        response = api_session.post(
-            f"{backend_url}/api/files",
-            files={"file": (f"pipeline-smoke-{uuid_pkg.uuid4().hex[:8]}.wav", fh, "audio/wav")},
-            data={"title": "pipeline-smoke-test"},
-            timeout=60,
-        )
-    assert response.ok, f"upload was rejected: {response.status_code} {response.text[:300]}"
-    file_uuid = str(response.json()["uuid"])
-
-    deadline = time.time() + UPLOAD_COMPLETE_TIMEOUT_S
-    status = None
-    try:
-        while time.time() < deadline:
-            resp = api_session.get(f"{backend_url}/api/files/{file_uuid}", timeout=15)
-            if resp.ok:
-                status = resp.json().get("status")
-                if status == "completed":
-                    break
-                if status == "error":
-                    pytest.fail(
-                        f"real pipeline run landed in status=error for {file_uuid}: "
-                        f"{resp.json().get('error_message')}"
-                    )
-            time.sleep(5)
-        assert status == "completed", (
-            f"upload never reached completed within {UPLOAD_COMPLETE_TIMEOUT_S}s "
-            f"(last observed status: {status!r})"
-        )
-
-        # status == "completed" only means transcription/diarization finished — the
-        # segments endpoint separately withholds transcript_segments (returns [] with
-        # redaction_pending: true) until the independent async redaction step also
-        # finishes, even though the segments already exist in the DB. Poll past that
-        # too, or this reads a real, fully-transcribed file as if ASR produced nothing.
-        segments: list[dict] = []
-        redaction_deadline = time.time() + 120
-        while time.time() < redaction_deadline:
-            segments_resp = api_session.get(
-                f"{backend_url}/api/files/{file_uuid}/segments",
-                params={"segment_limit": 500},
-                timeout=30,
-            )
-            assert segments_resp.ok, (
-                f"could not fetch segments: {segments_resp.status_code} {segments_resp.text[:300]}"
-            )
-            body = segments_resp.json()
-            if not body.get("redaction_pending"):
-                segments = body.get("transcript_segments", [])
-                break
-            time.sleep(3)
-        assert segments, (
-            "real ASR produced zero transcript segments for a 10s real-speech clip "
-            "(or redaction never finished within 120s) — the pipeline ran but this "
-            "test never saw usable output, which is itself a real failure"
-        )
-
-        yield file_uuid, segments
-    finally:
-        # Not a single unchecked DELETE: a file whose follow-on stages are still running
-        # answers 409, which used to leave this upload in the library. The shared helper
-        # waits those out, retries, and falls back to /force.
-        delete_media_file(backend_url, admin_token, file_uuid)
-
-
-def _distinctive_word(segments: list[dict]) -> str:
-    """Pick a real word (>=5 chars, alphabetic) out of the actual transcript.
-
-    The dialogue is real, unscripted speech (see fixtures/media/README.md) — there is
-    no fixed ground-truth word to search for, so this test derives one from whatever
-    ASR actually produced, exactly like a real user searching for something they heard.
-    """
-    for segment in segments:
-        for word in segment.get("text", "").split():
-            cleaned = "".join(ch for ch in word if ch.isalpha())
-            if len(cleaned) >= 5:
-                return cleaned
-    raise AssertionError(f"no word >=5 chars found across {len(segments)} segments")
+    with transcribed_upload(
+        api_session,
+        backend_url,
+        admin_token,
+        title="pipeline-smoke-test",
+        name_prefix="pipeline-smoke",
+    ) as uploaded:
+        yield uploaded
 
 
 def test_real_transcription_produces_segments(transcribed_file):
@@ -294,7 +222,7 @@ def test_search_finds_the_freshly_transcribed_file(
 ):
     """Search indexing caught up with a file this run transcribed for real."""
     file_uuid, segments = transcribed_file
-    word = _distinctive_word(segments)
+    word = distinctive_word(segments)
 
     body: dict = {}
     deadline = time.time() + 60

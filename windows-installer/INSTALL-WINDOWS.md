@@ -774,7 +774,7 @@ Model selection affects:
 
 - **User Documentation**: [README-WINDOWS.md](README-WINDOWS.md) - Included in installer for end users
 - **This Guide**: Complete build and installation process
-- **Main Project**: [../../README.md](../../README.md) - Full OpenTranscribe documentation
+- **Main Project**: [README.md](../README.md) - Full OpenTranscribe documentation
 
 ### Getting Help
 
@@ -796,4 +796,4 @@ Model selection affects:
 
 ## License
 
-See [LICENSE.txt](LICENSE.txt) for the full AGPL-3.0 terms and [NOTICE.txt](NOTICE.txt) for third-party component licenses. Both are installed alongside the application.
+See `LICENSE.txt` for the full AGPL-3.0 terms and `NOTICE.txt` for third-party component licenses. Both are installed alongside the application.

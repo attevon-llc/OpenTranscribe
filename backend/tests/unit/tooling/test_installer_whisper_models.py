@@ -15,6 +15,7 @@ import tomllib
 import pytest
 
 from app.core import local_asr_catalog as catalog
+from tests.unit._shell_extract import DOWNLOADER
 from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import REPO_ROOT
 from tests.unit._shell_extract import extract_function
@@ -76,29 +77,84 @@ def test_every_accepted_model_has_the_engine_set_the_installer_provisions(name):
     assert f"{entry.engine_id}-native" in _manifest_sets()
 
 
-def _provision(model: str, optional: str = "") -> str:
+ENV_WRITER = (
+    "_sed_env_inplace",
+    "_replace_env_value",
+    "_append_env_line",
+    "_upsert_env",
+    "add_chosen_whisper_set",
+)
+KEY = "OT_ENGINE_OPTIONAL_SETS"
+
+
+def _provision(tmp_path, model: str, dotenv: str = "", env: str = "") -> tuple[str, str]:
+    """Run the installer's step in a scratch directory: (the exported value, the generated .env)."""
+    (tmp_path / ".env").write_text(dotenv)
     script = "\n".join(
         [
-            extract_function(INSTALLER, "add_chosen_whisper_set"),
+            *(extract_function(INSTALLER, name) for name in ENV_WRITER),
             f"WHISPER_MODEL={model}",
-            f"OT_ENGINE_OPTIONAL_SETS={optional}",
+            *([f"{KEY}={env}"] if env else []),
             "add_chosen_whisper_set",
-            'echo "[${OT_ENGINE_OPTIONAL_SETS}]"',
+            f'echo "[${{{KEY}:-}}]"',
         ]
     )
-    return run_shell(script)
+    exported = run_shell(script, cwd=tmp_path)
+    return exported, (tmp_path / ".env").read_text()
 
 
-def test_a_chosen_light_model_is_named_for_the_download_script():
-    assert _provision("small") == "[whisper-small-native]"
+def test_a_chosen_light_model_is_named_for_the_download_script(tmp_path):
+    exported, dotenv = _provision(tmp_path, "small", "WHISPER_MODEL=small\n")
+    assert exported == "[whisper-small-native]"
+    assert f"{KEY}=whisper-small-native\n" in dotenv
+    assert "WHISPER_MODEL=small\n" in dotenv
 
 
-def test_a_chosen_model_is_added_to_the_operators_list():
-    assert _provision("medium", "whisper-large-v3-native") == (
-        "[whisper-large-v3-native,whisper-medium-native]"
+def test_a_chosen_model_is_added_to_the_operators_list(tmp_path):
+    _, dotenv = _provision(tmp_path, "medium", f"{KEY}=whisper-large-v3-native\n")
+    assert dotenv.count(f"{KEY}=") == 1
+    assert f"{KEY}=whisper-large-v3-native,whisper-medium-native\n" in dotenv
+    again, dotenv = _provision(tmp_path, "medium", dotenv)
+    assert again == "[whisper-large-v3-native,whisper-medium-native]"
+    assert dotenv.count("whisper-medium-native") == 1
+
+
+def test_the_environment_wins_over_the_env_file(tmp_path):
+    exported, dotenv = _provision(
+        tmp_path, "small", f"{KEY}=whisper-base-native\n", "whisper-tiny-native"
     )
+    assert exported == "[whisper-tiny-native,whisper-small-native]"
+    assert f"{KEY}=whisper-tiny-native,whisper-small-native\n" in dotenv
 
 
-def test_the_default_model_and_all_add_nothing():
-    assert _provision(DEFAULT) == "[]"
-    assert _provision("small", "all") == "[all]"
+def test_the_default_model_and_all_add_nothing(tmp_path):
+    assert _provision(tmp_path, DEFAULT, "A=1\n") == ("[]", "A=1\n")
+    assert _provision(tmp_path, "small", f"{KEY}=all\n")[1] == f"{KEY}=all\n"
+
+
+def _download_main(tmp_path, dotenv: str, env: dict[str, str] | None = None) -> str:
+    """The value `download_engine_models` sees when download-models.sh runs `main` in a deployment."""
+    (tmp_path / ".env").write_text(dotenv)
+    script = "\n".join(
+        [
+            *(
+                extract_function(DOWNLOADER, name)
+                for name in ("read_env_value", "env_or_dotenv", "main")
+            ),
+            "print_header() { :; }; print_info() { :; }; print_warning() { :; }; print_error() { :; }",
+            "show_summary() { :; }; download_nltk_corpora() { :; }",
+            f'download_engine_models() {{ echo "[${{{KEY}:-}}]"; }}',
+            f'REPO_ROOT="{tmp_path}"; MODEL_CACHE_DIR="{tmp_path}"',
+            "main",
+        ]
+    )
+    return run_shell(script, env=env, cwd=tmp_path).splitlines()[-1]
+
+
+def test_the_download_script_reads_the_sets_from_the_env_file(tmp_path):
+    assert _download_main(tmp_path, f"{KEY}=whisper-small-native\n") == "[whisper-small-native]"
+
+
+def test_an_explicit_environment_value_beats_the_env_file_in_the_download_script(tmp_path):
+    out = _download_main(tmp_path, f"{KEY}=whisper-small-native\n", {KEY: "whisper-base-native"})
+    assert out == "[whisper-base-native]"

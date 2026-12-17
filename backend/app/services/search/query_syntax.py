@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from dataclasses import field
 
 from app.core.exceptions import InvalidInputError
+from app.utils.language import normalize_language
 
 MAX_QUERY_CHARS = 1024
 MAX_TOKENS = 64
@@ -316,7 +317,12 @@ def _parse_language(value: str) -> str:
     parts = value.lower().split("-")
     if len(value) > 12 or not all(part.isalpha() and part.isascii() for part in parts):
         raise QuerySyntaxError(KEY_INVALID_LANGUAGE, "lang")
-    return value.lower()
+    # The index stores the bare code (``en``), so ``en-US`` and ``english`` must reach it as
+    # ``en``; a value that names no language is refused, never dropped (which would widen).
+    code = normalize_language(value)
+    if code is None:
+        raise QuerySyntaxError(KEY_INVALID_LANGUAGE, "lang")
+    return code
 
 
 def _period(text: str) -> tuple[datetime.date, datetime.date]:

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.search_helpers import _require_iso_date_bounds
 from app.services.collection_visibility import resolve_collection_filter
 from app.services.request_context import RequestContext
+from app.utils.language import normalize_language
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,10 @@ def search_filter_params(
 ) -> SearchFilterParams:
     """Parse and validate the shared filters: 400 on a bad date or on both collection forms."""
     _require_iso_date_bounds(date_from=date_from, date_to=date_to)
+    if language:
+        language = normalize_language(language)
+        if language is None:
+            raise HTTPException(status_code=400, detail="Unknown language code")
     if collection_uuid is not None and collection_id is not None:
         raise HTTPException(
             status_code=400, detail="Pass collection_uuid or collection_id, not both"

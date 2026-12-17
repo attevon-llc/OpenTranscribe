@@ -111,6 +111,7 @@ def retrieve_context(
     wants_digest: bool = False,
     digest_size: int = 6,
     speaker_focus_names: list[str] | None = None,
+    exclude_file_uuids: list[str] | None = None,
     recorder: TraceRecorder | None = None,
     parent: str | None = None,
 ) -> RetrievalResult:
@@ -128,6 +129,8 @@ def retrieve_context(
         search_mode: ``hybrid`` | ``semantic`` | ``keyword``.
         wants_digest: Run the digest leg as well (the router's summarize tier).
         digest_size: How many digest sections to fetch.
+        exclude_file_uuids: The caller's hidden files of an unscoped turn (issue #1102), left out
+            of every leg's query and part of the cache identity.
         speaker_focus_names: Names ``chat.speaker_resolver`` resolved
             from a MENTION in the question text (behind
             ``chat.speaker_resolver_enabled``, off by default) — NOT the
@@ -155,7 +158,9 @@ def retrieve_context(
     result = RetrievalResult()
     started = time.monotonic()
 
-    scope_digest = retrieval_cache.scope_hash(file_uuids, speakers)
+    scope_digest = retrieval_cache.scope_hash(
+        file_uuids, speakers, exclude_file_uuids=exclude_file_uuids
+    )
     space = resolve(organization_id)
     key = retrieval_cache.cache_key(
         user_id=user_id,
@@ -191,6 +196,7 @@ def retrieve_context(
             user_id=user_id,
             organization_id=organization_id,
             file_uuids=file_uuids,
+            exclude_file_uuids=exclude_file_uuids,
             size=digest_size,
             search_mode=search_mode,
             diagnostics=digest_diagnostics,
@@ -320,6 +326,7 @@ def retrieve_context(
         user_id=user_id,
         organization_id=organization_id,
         file_uuids=file_uuids,
+        exclude_file_uuids=exclude_file_uuids,
         speakers=speakers,
         size=effective_pool,
         search_mode=search_mode,
@@ -368,6 +375,7 @@ def retrieve_context(
             user_id=user_id,
             organization_id=organization_id,
             file_uuids=file_uuids,
+            exclude_file_uuids=exclude_file_uuids,
             speakers=speaker_focus_names,
             size=effective_pool,
             search_mode=search_mode,

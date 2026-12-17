@@ -57,7 +57,7 @@ def test_operators_map_onto_filters() -> None:
         ("legal", "hr"),
         "Q3",
         ("audio", "video"),
-        "en-us",
+        "en",
         ("Bob",),
     )
     assert parsed.text == "x"

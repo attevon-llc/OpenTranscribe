@@ -5712,6 +5712,91 @@
         "title": "CsvKind",
         "type": "string"
       },
+      "CustomVocabularyCreate": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "domain": {
+            "default": "general",
+            "title": "Domain",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "title": "CustomVocabularyCreate",
+        "type": "object"
+      },
+      "CustomVocabularyUpdate": {
+        "description": "A partial update: a field that is absent is left alone, and only ``category`` may be null.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          }
+        },
+        "title": "CustomVocabularyUpdate",
+        "type": "object"
+      },
       "DecisionNoteBody": {
         "description": "Deny / revoke. The note goes to the audit event only, never to the grant row.",
         "properties": {
@@ -46499,9 +46584,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/CustomVocabularyCreate"
               }
             }
           },
@@ -46787,9 +46870,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/CustomVocabularyUpdate"
               }
             }
           },

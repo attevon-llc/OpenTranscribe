@@ -125,30 +125,30 @@ def test_create_defaults_to_general_domain(client, user_token_headers):
     assert resp.json()["domain"] == "general"
 
 
-def test_create_empty_term_is_400(client, user_token_headers):
+def test_create_empty_term_is_422(client, user_token_headers):
     resp = client.post(_BASE, json={"term": "   "}, headers=user_token_headers)
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.json()["detail"] == "'term' is required and must not be empty"
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert "Term cannot be empty" in resp.text
 
 
-def test_create_oversized_term_is_400(client, user_token_headers):
+def test_create_oversized_term_is_422(client, user_token_headers):
     resp = client.post(_BASE, json={"term": "x" * 201}, headers=user_token_headers)
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert "must not exceed 200 characters" in resp.json()["detail"]
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert "200 characters or less" in resp.text
 
 
-def test_create_oversized_category_is_400(client, user_token_headers):
+def test_create_oversized_category_is_422(client, user_token_headers):
     resp = client.post(
         _BASE, json={"term": "abc", "category": "c" * 101}, headers=user_token_headers
     )
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert "'category' must not exceed 100 characters" in resp.json()["detail"]
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert "Category must be 100 characters or less" in resp.text
 
 
-def test_create_invalid_domain_is_400(client, user_token_headers):
+def test_create_invalid_domain_is_422(client, user_token_headers):
     resp = client.post(_BASE, json={"term": "abc", "domain": "bogus"}, headers=user_token_headers)
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert "Invalid domain 'bogus'" in resp.json()["detail"]
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert "Domain must be one of" in resp.text
 
 
 def test_create_duplicate_is_409(client, user_token_headers):
@@ -188,18 +188,18 @@ def test_update_system_term_is_403(client, user_token_headers, db_session):
     assert resp.json()["detail"] == "System vocabulary terms are read-only"
 
 
-def test_update_empty_term_is_400(client, user_token_headers, normal_user, db_session):
+def test_update_empty_term_is_422(client, user_token_headers, normal_user, db_session):
     term = _make_user_term(db_session, normal_user, term="keep")
     resp = client.put(f"{_BASE}/{term.id}", json={"term": "  "}, headers=user_token_headers)
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.json()["detail"] == "'term' must not be empty"
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert "Term cannot be empty" in resp.text
 
 
-def test_update_invalid_domain_is_400(client, user_token_headers, normal_user, db_session):
+def test_update_invalid_domain_is_422(client, user_token_headers, normal_user, db_session):
     term = _make_user_term(db_session, normal_user, term="dom")
     resp = client.put(f"{_BASE}/{term.id}", json={"domain": "bogus"}, headers=user_token_headers)
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert "Invalid domain 'bogus'" in resp.json()["detail"]
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+    assert "Domain must be one of" in resp.text
 
 
 def test_update_toggle_active(client, user_token_headers, normal_user, db_session):

@@ -498,16 +498,26 @@ def expected_speaker_labels(
 
 
 def indexed_speaker_labels(file_uuids: list[str]) -> dict[str, set[str]]:
-    """``{file uuid: distinct speaker labels in its chunk documents}``; ``{}`` if unreachable.
+    """``{file uuid: distinct speaker labels in its chunk documents}``.
 
     A file with no chunk documents is absent from the answer (the maintenance task's own
-    unindexed-file arm handles it); the unknown-speaker spellings are left out.
+    unindexed-file arm handles it); the unknown-speaker spellings are left out. A missing chunk
+    alias means "no chunks"; any other failure is an outage and propagates, so the drift scan
+    stops with its cursor where it was instead of reporting "no drift".
+
+    Raises:
+        RuntimeError: No OpenSearch client exists.
+        opensearchpy.exceptions.OpenSearchException: The index could not be read.
     """
+    from opensearchpy.exceptions import NotFoundError
+
     from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
     from app.services.opensearch_service import opensearch_client
 
-    if not opensearch_client or not file_uuids:
+    if not file_uuids:
         return {}
+    if not opensearch_client:
+        raise RuntimeError("OpenSearch client is not available for the label drift scan")
     try:
         response = opensearch_client.search(
             index=all_alias(),
@@ -524,8 +534,7 @@ def indexed_speaker_labels(file_uuids: list[str]) -> dict[str, set[str]]:
                 },
             },
         )
-    except Exception:
-        logger.exception("privacy: could not read the indexed speaker labels for the drift scan")
+    except NotFoundError:
         return {}
     found: dict[str, set[str]] = {}
     for bucket in response.get("aggregations", {}).get("files", {}).get("buckets", []):

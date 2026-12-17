@@ -42,6 +42,7 @@ from app.services.transcript_export_turns import group_turns
 from app.services.transcript_export_turns import masked_segments
 from app.services.transcript_export_turns import speaker_namer
 from app.services.transcript_export_turns import voiceprint_names_for
+from app.utils.download_names import download_base_name
 
 if TYPE_CHECKING:
     from app.schemas.transcript_export import TranscriptDocumentExportRequest
@@ -173,7 +174,7 @@ def prepare_document(
     )
 
     source_name = str(media_file.filename or media_file.uuid)
-    base = source_name.rsplit(".", 1)[0] if "." in source_name else source_name
+    base = download_base_name(source_name, live=bool(media_file.live))
     meta = DocumentMeta(
         title=str(media_file.title or base or source_name),
         exported_at=now,

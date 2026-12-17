@@ -101,7 +101,7 @@ def test_another_users_unscoped_turn_keeps_my_hidden_file(db_session, normal_use
     assert unscoped_hidden_file_uuids(db_session, _ctx(other_user), None) == frozenset()
 
 
-# --- phase 3.5 of a turn ----------------------------------------------------------------------
+# --- the retrieval query of a turn ------------------------------------------------------------
 
 
 def _hit(file_uuid: str, index: int) -> ChunkHit:
@@ -109,11 +109,14 @@ def _hit(file_uuid: str, index: int) -> ChunkHit:
 
 
 def _run_turn(monkeypatch, db_session, *, file_uuids, hidden, hits):
-    monkeypatch.setattr(
-        context_prep,
-        "retrieve_context",
-        lambda **_kwargs: RetrievalResult(chunks=list(hits), retrieved=len(hits)),
-    )
+    """Run a turn; return the masked files, the meta and what retrieval was asked for."""
+    asked: dict = {}
+
+    def _retrieve(**kwargs):
+        asked.update(kwargs)
+        return RetrievalResult(chunks=list(hits), retrieved=len(hits))
+
+    monkeypatch.setattr(context_prep, "retrieve_context", _retrieve)
     monkeypatch.setattr(
         context_prep,
         "mask_chunks",
@@ -140,20 +143,25 @@ def _run_turn(monkeypatch, db_session, *, file_uuids, hidden, hits):
         rewrite_enabled=False,
         hidden_file_uuids=hidden,
     )
-    return [m.source.file_uuid for m in masked], meta
+    return [m.source.file_uuid for m in masked], meta, asked
 
 
-def test_an_unscoped_turn_drops_the_hidden_files_evidence(monkeypatch, db_session, normal_user):
+def test_an_unscoped_turn_leaves_the_hidden_files_out_of_the_query(
+    monkeypatch, db_session, normal_user
+):
     hidden = str(_file(db_session, normal_user).uuid)
     shown = str(_file(db_session, normal_user).uuid)
-    hits = [_hit(hidden, 1), _hit(shown, 2)]
 
-    kept, meta = _run_turn(
-        monkeypatch, db_session, file_uuids=None, hidden=frozenset({hidden}), hits=hits
+    kept, meta, asked = _run_turn(
+        monkeypatch,
+        db_session,
+        file_uuids=None,
+        hidden=frozenset({hidden}),
+        hits=[_hit(shown, 2)],
     )
 
+    assert asked["exclude_file_uuids"] == [hidden]
     assert kept == [shown]
-    assert meta["chunks_dropped_hidden"] == 1
     assert "chunks_dropped_quarantined" not in meta, "a hide is never counted as a takedown"
 
 
@@ -162,7 +170,7 @@ def test_a_scoped_turn_keeps_a_hidden_file_it_names(monkeypatch, db_session, nor
     shown = str(_file(db_session, normal_user).uuid)
     hits = [_hit(hidden, 1), _hit(shown, 2)]
 
-    kept, meta = _run_turn(
+    kept, meta, asked = _run_turn(
         monkeypatch,
         db_session,
         file_uuids=[hidden, shown],
@@ -171,4 +179,4 @@ def test_a_scoped_turn_keeps_a_hidden_file_it_names(monkeypatch, db_session, nor
     )
 
     assert sorted(kept) == sorted([hidden, shown])
-    assert "chunks_dropped_hidden" not in meta
+    assert not asked["exclude_file_uuids"]

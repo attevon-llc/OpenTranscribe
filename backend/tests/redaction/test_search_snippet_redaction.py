@@ -30,7 +30,6 @@ in ``tests/integration/test_redaction_engine_live.py``.
 
 from __future__ import annotations
 
-import contextlib
 import re
 
 import pytest
@@ -42,6 +41,7 @@ from app.services.search.search_types import SearchHit
 from app.services.search.search_types import SearchOccurrence
 from app.services.search.search_types import SearchResponse
 from app.services.search.snippet_redaction import WITHHELD_SNIPPET
+from tests.unit._request_session import bridge_own_session
 
 EMAIL = "john.smith@example.com"
 PROFANITY = "damn"
@@ -92,19 +92,13 @@ def detector(monkeypatch) -> _FakeDetector:
 
 @pytest.fixture
 def bridged_session(db_session, monkeypatch):
-    """Point ``_redact_snippets``'s own ``session_scope`` at the savepointed test session.
+    """Point ``_redact_snippets``'s own session at the savepointed test session.
 
-    The method deliberately opens its own session and closes it before any
-    detector runs, so under the savepoint harness it would otherwise see none of
-    the ``UserSetting`` rows these tests create.
+    A caller with no request session (``db=None``) gets a short session of its own that is
+    closed before any detector runs, so under the savepoint harness it would otherwise see
+    none of the ``UserSetting`` rows these tests create.
     """
-
-    @contextlib.contextmanager
-    def _scope():
-        yield db_session
-
-    monkeypatch.setattr("app.db.session_utils.session_scope", _scope)
-    return db_session
+    return bridge_own_session(monkeypatch, db_session)
 
 
 def _policy(
@@ -402,12 +396,10 @@ def test_a_pii_detector_failure_does_not_withhold_from_a_profanity_only_user(
 def test_an_unresolvable_config_withholds_the_snippets(db_session, normal_user, monkeypatch):
     """Pre-existing behaviour, kept: if we cannot tell what to mask, show nothing."""
 
-    @contextlib.contextmanager
     def _broken():
         raise RuntimeError("database is on fire")
-        yield
 
-    monkeypatch.setattr("app.db.session_utils.session_scope", _broken)
+    monkeypatch.setattr("app.db.session_utils.SessionLocal", _broken)
     response = _response(f"Mail {EMAIL} today.")
 
     assert _redact(response, normal_user) == [WITHHELD_SNIPPET]

@@ -48,6 +48,9 @@ pub enum PcmError {
     /// The file could not be read.
     #[error("PCM read failed: {0}")]
     Io(#[from] io::Error),
+    /// A wait for a growing spool was called from a thread no tokio runtime can drive it on.
+    #[error("a wait for the PCM writer needs a tokio runtime (call it from spawn_blocking)")]
+    NoRuntime,
 }
 
 /// Bounded read access to a job's 16 kHz mono PCM behind the writer's watermark. Implemented by
@@ -65,12 +68,17 @@ pub trait PcmRead: Send + Sync {
     /// follows a writer ([`SpoolReader`]) parks on the writer's signal, so it must be called from
     /// a blocking-pool thread of the tokio runtime that drives the writer, never from an async
     /// task.
-    fn wait_for_more(&self, seen: u64, _timeout: Duration) -> Wait {
-        if self.watermark() > seen || self.is_complete() {
+    ///
+    /// # Errors
+    ///
+    /// [`PcmError::NoRuntime`] when a reader that follows a writer is called from a thread with
+    /// no tokio runtime: it cannot wait there, and the recording has not ended.
+    fn wait_for_more(&self, seen: u64, _timeout: Duration) -> Result<Wait, PcmError> {
+        Ok(if self.watermark() > seen || self.is_complete() {
             Wait::Ready
         } else {
             Wait::Ended
-        }
+        })
     }
 
     /// Reads `range` into `out` as f32 in [-1, 1).
@@ -144,8 +152,10 @@ impl PcmRead for SpoolReader {
 
     /// Waits on the writer's `watch` channel (`Receiver::wait_for`), driven by
     /// `Handle::block_on`, which tokio documents for calling async code from a thread that
-    /// `spawn_blocking` runs.
-    fn wait_for_more(&self, seen: u64, timeout: Duration) -> Wait {
+    /// `spawn_blocking` runs
+    /// (<https://docs.rs/tokio/1.54.1/tokio/runtime/struct.Handle.html#method.block_on>). With no
+    /// runtime on the calling thread the wait cannot be driven: an error, never a false `Ended`.
+    fn wait_for_more(&self, seen: u64, timeout: Duration) -> Result<Wait, PcmError> {
         let ready = |mark: &Mark| match *mark {
             Mark::Open(n) => n > seen,
             Mark::Done(_) | Mark::Aborted => true,
@@ -156,17 +166,17 @@ impl PcmRead for SpoolReader {
         };
         let now = *self.rx.borrow();
         if ready(&now) {
-            return settled(now);
+            return Ok(settled(now));
         }
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return Wait::Ended;
-        };
+        let runtime = tokio::runtime::Handle::try_current().map_err(|_| PcmError::NoRuntime)?;
         let mut rx = self.rx.clone();
-        match runtime.block_on(tokio::time::timeout(timeout, rx.wait_for(ready))) {
-            Err(_elapsed) => Wait::TimedOut,
-            Ok(Err(_closed)) => Wait::Ended,
-            Ok(Ok(mark)) => settled(*mark),
-        }
+        Ok(
+            match runtime.block_on(tokio::time::timeout(timeout, rx.wait_for(ready))) {
+                Err(_elapsed) => Wait::TimedOut,
+                Ok(Err(_closed)) => Wait::Ended,
+                Ok(Ok(mark)) => settled(*mark),
+            },
+        )
     }
 
     fn read_f32(&self, range: Range<u64>, out: &mut [f32]) -> Result<(), PcmError> {

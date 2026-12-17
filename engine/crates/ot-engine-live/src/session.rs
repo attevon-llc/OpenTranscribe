@@ -162,7 +162,8 @@ pub(crate) async fn run(
     };
     sink.close();
     if let Some(report) = report {
-        tokio::spawn(report_end(Arc::clone(&svc), token.clone(), report));
+        svc.tasks
+            .spawn(report_end(Arc::clone(&svc), token.clone(), report));
     }
     if ending.abandon {
         stop_writer.cancel();

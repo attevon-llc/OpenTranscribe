@@ -277,7 +277,8 @@ impl Ingest {
         let mut session = self.start(&fetched, params)?;
         let probe = race(job, &mut session.probe)
             .await?
-            .map_err(|_| DecodeError::Cancelled)??;
+            // The decode task always answers the probe; a dropped sender means it died.
+            .map_err(|_| DecodeError::Interrupted)??;
         if let Some(duration) = probe.duration {
             (job.correct_duration)(duration);
         }

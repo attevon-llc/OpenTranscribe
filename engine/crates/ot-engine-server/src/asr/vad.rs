@@ -379,7 +379,10 @@ impl VadPool {
             }
             // Until the watermark holds one more whole frame.
             let seen = scan.frames().audio_samples() + FRAME_SAMPLES - 1;
-            match pcm.wait_for_more(seen, GROW_WAIT) {
+            let waited = pcm
+                .wait_for_more(seen, GROW_WAIT)
+                .map_err(|e| EngineError::Internal(e.to_string()))?;
+            match waited {
                 Wait::Ready => {}
                 Wait::TimedOut if last_block.elapsed() < GROW_STALL => {}
                 Wait::TimedOut => return Err(EngineError::DeadlineExceeded),

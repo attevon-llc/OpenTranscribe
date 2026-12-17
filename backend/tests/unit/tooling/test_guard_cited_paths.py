@@ -80,6 +80,8 @@ def test_a_citation_resolves_from_a_directory_above_the_citing_file(tmp_path: Pa
         "# every file under docs/*.md\n",
         "# upstream/docs/gone.md lives elsewhere\n",
         "v = 'docs/gone.md'\n",
+        # a `#` inside a Python string literal is not a comment (a test fixture tree)
+        '{"src/b.py": "x = 1  # noqa", "docs/gone.md": "y"}\n',
     ],
 )
 def test_urls_placeholders_globs_and_non_comments_are_not_citations(

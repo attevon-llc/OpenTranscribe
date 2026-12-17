@@ -30,7 +30,9 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import tokenize
 import tomllib
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +65,24 @@ def comment_text(line: str) -> str | None:
         if marker in line:
             return line.split(marker, 1)[1]
     return None
+
+
+def comments_of(rel: str, text: str) -> list[str]:
+    """The comment texts of a file.
+
+    Python is read with ``tokenize``, so a ``#`` inside a string literal is not a comment; a
+    file that does not tokenize falls back to the line rule.
+    """
+    if rel.endswith('.py'):
+        try:
+            return [
+                tok.string.lstrip('#').strip()
+                for tok in tokenize.generate_tokens(StringIO(text).readline)
+                if tok.type == tokenize.COMMENT
+            ]
+        except (tokenize.TokenError, SyntaxError):
+            pass
+    return [c for c in map(comment_text, text.splitlines()) if c]
 
 
 def cited_exists(exists: set[str], rel: str, cited: str) -> bool:
@@ -115,10 +135,7 @@ def scan(root: Path) -> dict[str, int]:
             msg = f'cannot read {rel}: {exc}'
             raise bl.ScanError(msg) from exc
         hits = 0
-        for line in text.splitlines():
-            comment = comment_text(line)
-            if not comment:
-                continue
+        for comment in comments_of(rel, text):
             hits += sum(
                 1
                 for cited in citation.findall(comment)

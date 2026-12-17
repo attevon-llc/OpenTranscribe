@@ -66,6 +66,44 @@ def test_user_at_private_ip_fails_but_placeholder_passes(tmp_path: Path) -> None
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"ssh {_PRIVATE}@{'.'.join(['192', '168', '30', '26'])} 'echo hi'\n",
+        f"Host: {_PRIVATE.capitalize()} (Mac Studio)\n",
+        f"rsynced to {_PRIVATE.upper()}:~/repos/x/\n",
+    ],
+)
+def test_private_identifier_fails_with_any_case_and_surrounding_syntax(
+    tmp_path: Path, text: str
+) -> None:
+    assert _run(_tree(tmp_path, {"notes.txt": text})) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "ip",
+    [
+        ".".join(["10", "0", "0", "5"]),
+        ".".join(["172", "20", "1", "1"]),
+        ".".join(["192", "168", "50", "7"]),
+    ],
+)
+def test_user_at_private_ip_fails_in_every_rfc1918_range(tmp_path: Path, ip: str) -> None:
+    assert _run(_tree(tmp_path, {"a.txt": f"ssh someone@{ip}\n"})) == 1
+
+
+@pytest.mark.unit
+def test_documented_placeholders_and_plain_prose_stay_clean(tmp_path: Path) -> None:
+    clean = {
+        "a.txt": "ssh user@mac-studio.local 'echo hi'\n",
+        "b.txt": "ssh username@192.168.1.100 'echo hi'\n",
+        "c.txt": "This file has nothing suspicious in it.\n",
+    }
+    assert _run(_tree(tmp_path, clean)) == 0
+
+
+@pytest.mark.unit
 def test_vendor_name_fails_in_app_passes_in_docs(tmp_path: Path) -> None:
     bad = _tree(tmp_path / "bad", {"backend/app/x.py": f"# {_VENDOR} auth\n"})
     assert _run(bad) == 1

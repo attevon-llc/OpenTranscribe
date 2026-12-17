@@ -11,7 +11,8 @@ Branch this was planned against: `feat/v0.6.0-frontend-ux` @ `8ec69ebc`
 `rg -n` before editing, the tree moves fast.
 
 Related plan (read its premise corrections PC4-PC6 first, they still hold):
-`docs/design/v060_transcription_speaker_settings_plan.md`.
+`v060_transcription_speaker_settings_plan.md` (shipped in v0.6.0 and removed from the tree;
+`git log --diff-filter=D -- docs/design/` finds it).
 
 ## 0. The request (owner intent)
 

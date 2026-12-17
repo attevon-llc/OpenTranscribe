@@ -493,5 +493,4 @@ All figures verified against hand-labeled reference data and published in `docs/
 
 *Detailed profiles: `cloud-asr-market-research.md` · `competitor-landscape.md`*
 *Benchmark raw data: `docs/BENCHMARK_RESULTS.md` · `docs/diarization-boundary-results/cloud-comparison.md`*
-*Technical deep-dives: `docs/PYANNOTE_OPTIMIZATION_SUMMARY.md` · `docs/GPU_OPTIMIZATION_RESULTS.md`*
 *Academic whitepaper: `docs/performance-whitepaper/main.tex` → `main.pdf`*

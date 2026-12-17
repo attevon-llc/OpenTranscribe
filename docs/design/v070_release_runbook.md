@@ -3,7 +3,7 @@
 What happens after the code is final: verification, rehearsal, and the public artifacts. A fresh agent must
 be able to run it standalone. The release is cut ONLY through `./scripts/release.sh` (never hand-run
 `git tag`, `docker push` or `gh release`); `tag`, `publish`, `promote` and `finish` need `--yes` and the
-owner's go. Companion: `v060_release_runbook.md` (the same flow for 0.6.0),
+owner's go. Companions:
 `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
 
 ## Branch and checkout

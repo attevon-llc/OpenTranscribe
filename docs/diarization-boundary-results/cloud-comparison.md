@@ -16,8 +16,8 @@ This is the "bar to beat" measurement: can a fully local/offline stack match the
   permutation) is reported. **Bleed-island count** = short (≤3-word) wrong-speaker runs flanked by
   the same speaker — the literal boundary-bleed signature.
 - **Speed**: wall-clock to result and **realtime factor** (`audio_seconds / wall_seconds`).
-- **Harness**: `backend/scripts/compare_cloud_boundaries.py` of v0.6.1 (reproduce command at the
-  bottom). It drove the in-process Python engine, which v0.7.0 removed (37fa6fa25), so these are
+- **Harness**: `compare_cloud_boundaries.py`, in the `backend/scripts` folder of the `v0.6.1` tag
+  (reproduce command at the bottom). It drove the in-process Python engine, which v0.7.0 removed (37fa6fa25), so these are
   v0.6.1 measurements and the harness exists only in that release.
 
 ## Results — local vs all six cloud providers

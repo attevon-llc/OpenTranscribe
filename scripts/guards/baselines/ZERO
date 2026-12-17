@@ -13,3 +13,4 @@ suppressions.txt
 svelte_unused.txt
 type_ignore.txt
 vulture.txt
+cited_paths.txt

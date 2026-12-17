@@ -470,7 +470,7 @@ fi
 # Gate on project_gpu_count's output being a COUNT before anything compares it numerically.
 #
 # A separate function purely so it can be driven directly by
-# backend/tests/unit/test_dev_test_gpu_count_validation.py — the call site below is inside an
+# backend/tests/unit/test_dev_test_gpu_scale_selection.py — the call site below is inside an
 # `if $WITH_GPU_SCALE` block that would otherwise need the whole stack to reach. Echoes the
 # count on success, and on failure echoes what it got instead (for the caller's message) and
 # returns 1. Empty, "0", "two" and " " are all failures; "1" is a legitimate answer, so the

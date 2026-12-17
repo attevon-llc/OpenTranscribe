@@ -3,7 +3,7 @@
 //! This follows the "quick search" of Triton's Model Analyzer (hill climbing, one parameter at a
 //! time, from a starting configuration), not its brute-force grid: the grid over ten knobs is far
 //! beyond a GPU-hour budget. Docs: `triton-inference-server/model_analyzer`,
-//! `docs/config_search.md`.
+//! `triton-inference-server/model_analyzer/docs/config_search.md`.
 //!
 //! - Each pass visits every knob and runs all of its candidate values against the incumbent.
 //! - A candidate that breaks a constraint is never adopted, however fast.

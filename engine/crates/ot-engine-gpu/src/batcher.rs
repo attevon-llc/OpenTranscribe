@@ -4,7 +4,7 @@
 //! **Order is not decided here.** Items wait in the [`ClassQueue`], which already orders them
 //! (class, the backfill share, round-robin over `FairnessKey`, FIFO inside a key); this type only
 //! decides *when* a batch leaves and *how big* it is, with the semantics of Triton's dynamic
-//! batcher (`docs/user_guide/batcher.md`):
+//! batcher (`triton-inference-server/server/docs/user_guide/batcher.md`):
 //!
 //! - A batch of the largest `preferred_batch_sizes` entry that can be formed is sent at once; so
 //!   is a batch of the cap.

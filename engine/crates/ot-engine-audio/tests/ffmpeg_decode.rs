@@ -1,5 +1,5 @@
 //! The audio decoder on the sandboxed ffmpeg child, over a fixture matrix the pinned ffmpeg makes:
-//! the broken inputs `backend/tests/integration/test_preprocess_broken_inputs.py` covers (corrupt,
+//! the broken inputs `v0.6.1:backend/tests/integration/test_preprocess_broken_inputs.py` covers (corrupt,
 //! video without audio, zero length), a `moov`-at-end MP4, an MKV with two audio tracks, a missing
 //! track, cancellation, and the decoders the child opened.
 

@@ -1,5 +1,5 @@
 //! The v4 embedding window rule, ported from `fit_to_window` / `embed_waveform` in
-//! `backend/app/services/native_embedding_client.py` so speakrs embeddings are produced from the
+//! `v0.6.1:backend/app/services/native_embedding_client.py` so speakrs embeddings are produced from the
 //! same audio the sidecar embeds today.
 //!
 //! * Shorter than one model window (10 s = 160 000 samples): the clip is repeated until it fills

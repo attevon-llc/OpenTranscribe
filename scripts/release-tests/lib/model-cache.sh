@@ -181,7 +181,7 @@ mc_live_cache_dir() {
 # mc_cold_seed_usable DIR
 #
 # True when DIR (Scenario D's `cache`, OT_COLD_CACHE_SEED) holds a VERIFIED engine provisioning
-# run: `engine/engine-provision.json`, the marker `ot-engine models verify` writes, non-empty.
+# run: the `engine-provision.json` in the engine model directory, the marker `ot-engine models verify` writes, non-empty.
 #
 # Keyed on what D produces. Provisioning is engine-only (`download-models.sh` pulls the engine's
 # sets and the punkt_tab data into `engine/` and `nltk_data/`), so D's cache has no

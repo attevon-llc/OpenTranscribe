@@ -3,7 +3,7 @@
 //! speakrs picks each layer's kernel from "matching user tune file > built-in recipe > device
 //! default > library fallback", and a tune file is only ever written by an explicit
 //! `speakrs::inference::cuda::tune_cuda` call: "There is no automatic tuning at startup"
-//! (speakrs `docs/cuda.md`, Tuning and Tune files). The file's key holds the device name, compute
+//! (`avencera/speakrs/docs/cuda.md`, Tuning and Tune files). The file's key holds the device name, compute
 //! capability, SM count, driver release, library versions, speakrs version, artifact digest and
 //! accuracy policy version, so it is written on the host that serves and rejected whole after a
 //! driver or engine upgrade. `tune_cuda`'s own doc says "The caller must serialize GPU

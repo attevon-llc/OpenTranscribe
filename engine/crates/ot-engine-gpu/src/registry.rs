@@ -59,7 +59,7 @@
 //! blocking pool, never on a tokio worker.
 //!
 //! Triton's model control has the same split of "what is loaded" from "what is scheduled"
-//! (`docs/user_guide/model_management.md`); its explicit mode does not evict, so the eviction
+//! (`triton-inference-server/server/docs/user_guide/model_management.md`); its explicit mode does not evict, so the eviction
 //! policy here is the engine's own.
 
 mod error;

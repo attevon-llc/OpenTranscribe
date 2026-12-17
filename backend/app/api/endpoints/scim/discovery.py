@@ -36,8 +36,8 @@ router = APIRouter()
 #: ``patch_ops.py`` ARE the specification of what this server accepts, and their
 #: module docstrings list the unsupported half by name. A ``documentationUri`` an
 #: administrator follows to a 404 — or to a page that has drifted from the code — is
-#: worse than none, and this one cannot drift. Repoint it at ``docs/SCIM_SETUP.md``
-#: when that page exists.
+#: worse than none, and this one cannot drift. Repoint it at a SCIM setup page
+#: when one exists.
 DOCS_URI = (
     "https://github.com/attevon-llc/OpenTranscribe/tree/master/backend/app/api/endpoints/scim"
 )

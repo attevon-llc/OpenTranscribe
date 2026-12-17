@@ -36,7 +36,7 @@
 # USAGE
 #
 #   scripts/safe-precommit.sh run --all-files
-#   scripts/safe-precommit.sh run --files backend/app/foo.py
+#   scripts/safe-precommit.sh run --files <paths>
 #
 # Any arguments are passed through verbatim to the real `pre-commit`.
 #

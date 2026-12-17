@@ -2,7 +2,7 @@
 //!
 //! Exit codes: 0 done, 1 the tuner failed, 2 bad input (a set other than `diar`, a configuration
 //! that does not load), 4 this build has no CUDA backend, 5 the card or the tune lock is busy.
-//! speakrs docs/cuda.md (Tuning: "Run tuning when other GPU work is stopped").
+//! `avencera/speakrs/docs/cuda.md` (Tuning: "Run tuning when other GPU work is stopped").
 
 use std::io::Write;
 use std::path::PathBuf;

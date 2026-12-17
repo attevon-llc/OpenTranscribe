@@ -2,7 +2,7 @@
 //! pooled into one vector, and the quality figure that goes with it.
 //!
 //! The window rule is a port of `fit_to_window` in
-//! `backend/app/services/native_embedding_client.py` (issue #571, whose tests are ported to
+//! `v0.6.1:backend/app/services/native_embedding_client.py` (issue #571, whose tests are ported to
 //! `tests/embed_rule.rs`): a clip shorter than the model window is **repeated** to fill it,
 //! never zero-padded, because padding pools silence at full mask weight.
 

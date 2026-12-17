@@ -30,7 +30,7 @@ CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 # (subdirectory list, and the ownership check looped over every subdirectory, not just the
 # parent) — it cannot fall back to a newer common.sh. A real install ran with these
 # diverged (missing diar-native, parent-only check); both are pinned by
-# backend/tests/unit/test_fix_model_cache_permissions_parity.py.
+# backend/tests/unit/test_shipped_scripts_p0_regressions.py.
 if [ -f ./scripts/common.sh ]; then
     # shellcheck source=scripts/common.sh
     . ./scripts/common.sh
@@ -324,7 +324,7 @@ fix_model_cache_permissions() {
     fi
 
     # Kept in lockstep with scripts/common.sh's subdirectory list — pinned by
-    # backend/tests/unit/test_fix_model_cache_permissions_parity.py, do not let these two
+    # backend/tests/unit/test_shipped_scripts_p0_regressions.py, do not let these two
     # lists diverge again. Unconditional (not gated behind "parent dir didn't exist"):
     # an install whose MODEL_CACHE_DIR already existed before a directory was added to
     # this list never re-entered the old `if [ ! -d ... ]` branch, so it was never
@@ -577,7 +577,7 @@ warn_engine_models_missing() {
 # --- BEGIN layout-migration ---
 # Moves an install to this release's layout once, with a backup first (docs/design/repo-hardening,
 # README "What the 0.7.0 manager does"). The offline package ships no opentranscribe.sh, so
-# scripts/build-offline-package.sh writes this block into it as scripts/layout-migration.sh, which
+# scripts/build-offline-package.sh writes this block into it as layout-migration.sh, which
 # its installer sources: this is the only copy (test_manager_layout_migration.py).
 
 # Every root overlay a 0.5.x or 0.6.x release shipped: release-manifest.txt at v0.5.0, v0.5.1,

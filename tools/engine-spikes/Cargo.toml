@@ -26,14 +26,14 @@ spike-common = { path = "crates/spike-common" }
 spike-diar = { path = "crates/spike-diar" }
 clap = { version = "=4.6.10", features = ["derive"] }
 # speakrs 0.8.1: https://docs.rs/speakrs/0.8.1, https://github.com/avencera/speakrs (README,
-# docs/cuda.md). No backend is on by default; a spike enables `cuda-rtx30` or `cuda` itself.
+# avencera/speakrs/docs/cuda.md). No backend is on by default; a spike enables `cuda-rtx30` or `cuda` itself.
 speakrs = { version = "=0.8.1", default-features = false, features = ["online"] }
 # scriptrs 0.5.1: https://docs.rs/scriptrs/0.5.1, https://github.com/avencera/scriptrs (README
 # "CUDA", "Many inputs and concurrent requests"). `cuda` is chosen per spike.
 # Features are chosen per crate: the ASR spikes use the offline set (cuda, vad, low-precision; weights
 # provisioned by pinned revision and sha256, owner ruling D2), the co-residency spike uses online + long-form.
 scriptrs = { version = "=0.5.1", default-features = false }
-# cudakit 0.3.0: https://docs.rs/cudakit/0.3.0, https://github.com/avencera/cudakit (docs/guide.md).
+# cudakit 0.3.0: https://docs.rs/cudakit/0.3.0, https://github.com/avencera/cudakit (avencera/cudakit/docs/guide.md).
 cudakit = { version = "=0.3.0", features = ["libraries"] }
 # ct2rs 0.11.5 (CTranslate2 bindings): https://docs.rs/ct2rs/0.11.5. Default features build the
 # CPU backend; a spike adds `cuda` for the GPU build.

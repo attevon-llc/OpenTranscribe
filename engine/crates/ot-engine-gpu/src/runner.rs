@@ -4,7 +4,7 @@
 //! - **One thread per model.** Model execution blocks (CTranslate2 and the CUDA driver are
 //!   synchronous), so it never runs on a tokio worker; one thread per model also gives one
 //!   ordered stream of units per model, like Triton's one instance per model
-//!   (`docs/user_guide/model_configuration.md`, "Instance Groups": concurrency comes from
+//!   (`triton-inference-server/server/docs/user_guide/model_configuration.md`, "Instance Groups": concurrency comes from
 //!   batching, not from instances).
 //! - **Bounded input.** Producers call [`RunnerHandle::submit`] from any thread; it never blocks
 //!   and returns [`SubmitError::Busy`] with a retry hint when the item's class is full. The

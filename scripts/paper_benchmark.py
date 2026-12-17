@@ -31,7 +31,7 @@ Model ladder (every speech model with diarization on AMI and ICSI; recipe: scrip
 
 Analysis (CPU only, no lock)::
 
-    paper_benchmark.py stats      # docs/benchmark-results/v080/paper/stats.json
+    paper_benchmark.py stats      # prints the stats JSON
     paper_benchmark.py numbers --stats <stats.json>
     paper_benchmark.py figures --stats <stats.json>
     paper_benchmark.py manifest   # model table from engine/models/manifest.toml

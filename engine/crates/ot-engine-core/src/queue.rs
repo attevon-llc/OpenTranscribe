@@ -12,7 +12,7 @@
 //!
 //! Each class holds at most [`QueueConfig::max_queue_size`] items: a push beyond that returns
 //! the item in [`QueueFull`] (Triton's `max_queue_size` with `timeout_action = reject`,
-//! `docs/user_guide/batcher.md`). The state sits behind one `std::sync::Mutex` that is never
+//! `triton-inference-server/server/docs/user_guide/batcher.md`). The state sits behind one `std::sync::Mutex` that is never
 //! held across an `.await`; waiting poppers use `tokio::sync::Notify` with the documented
 //! `enable()` pattern, which makes [`ClassQueue::pop`] cancel-safe.
 

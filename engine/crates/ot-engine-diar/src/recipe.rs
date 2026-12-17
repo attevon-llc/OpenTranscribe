@@ -45,7 +45,7 @@ const SAME_INPUT: f32 = 0.999;
 /// With U16 a 2 s clip is normalized over its own frames, so it embeds unlike the same clip that
 /// the caller zero padded to the whole window (padding the caller adds is real input); without
 /// U16 speakrs pads the clip with the same zeros itself and the two embeddings are equal. A build
-/// against the unpatched crates.io package (a `cargo` run without `engine/.cargo/patches.local.toml`)
+/// against the unpatched crates.io package (a `cargo` run without the untracked `patches.local.toml` of `engine/.cargo/`)
 /// would otherwise report the new identity for vectors of the old space.
 ///
 /// # Errors

@@ -1,7 +1,7 @@
 # deptry config for the backend (https://deptry.com/usage/). Kept in its own file because
 # pyproject.toml's [project] table declares no dependencies, which would make deptry ignore
 # the requirements files (https://deptry.com/supported-dependency-managers/).
-# Run: scripts/guards/check_deptry.py   (push-stage pre-commit hook `guard-deptry`).
+# Run: the push-stage pre-commit hook `guard-deptry`.
 [tool.deptry]
 known_first_party = ["app", "alembic", "tests"]
 requirements_files = ["requirements.txt"]

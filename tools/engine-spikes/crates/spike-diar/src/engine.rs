@@ -1,7 +1,7 @@
 //! speakrs construction shared by the spikes (compiled only with a CUDA feature).
 //!
 //! Docs: <https://docs.rs/speakrs/0.8.1> (`PipelineBuilder`, `RuntimeConfig`, `CudaMath`),
-//! speakrs `docs/cuda.md`. CUDA defaults: segmentation FP32 (TF32 moved the logits by up to
+//! `avencera/speakrs/docs/cuda.md`. CUDA defaults: segmentation FP32 (TF32 moved the logits by up to
 //! about 0.23 and worsened one VoxConverse file's DER), embedding TF32.
 
 use std::path::PathBuf;

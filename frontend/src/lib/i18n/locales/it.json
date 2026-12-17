@@ -4444,6 +4444,7 @@
   "settings.redactionPolicy.save": "Salva policy",
   "settings.redactionPolicy.saved": "Policy di redazione salvata",
   "settings.redactionPolicy.reindex": "Rianalizza tutti i file",
+  "settings.redactionPolicy.reindexAlreadyRunning": "Una rianalisi è già in corso",
   "settings.redactionPolicy.reindexHelp": "La rianalisi ricalcola il rilevamento su tutte le trascrizioni esistenti (ad es. dopo un aggiornamento del modello). Viene eseguita in background.",
   "settings.redactionPolicy.reindexQueued": "Rianalisi in coda",
   "settings.redactionPolicy.loadError": "Impossibile caricare la policy di redazione",

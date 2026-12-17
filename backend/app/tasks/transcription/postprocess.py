@@ -45,6 +45,7 @@ from .enrich import enrich_and_dispatch
 from .notifications import send_completion_notification
 from .notifications import send_progress_notification
 from .run_ownership import SUPERSEDED
+from .run_ownership import superseded_or_none
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -83,6 +84,12 @@ def finalize_transcription(self: Any, gpu_result: dict) -> dict:
     task_id = gpu_result.get("task_id")
     if not task_id or gpu_result.get("status") in _NO_WORK_STATUSES:
         return _finalize(gpu_result)
+    # A replaced run, or a second delivery of this message (reaper requeue, redelivery after
+    # it finished), stands down here like every other stage: run again it would queue the
+    # speaker post stage and the whole LLM fan-out a second time.
+    superseded = superseded_or_none(gpu_result, stage="Postprocess")
+    if superseded is not None:
+        return superseded
     with (
         run_heartbeat(str(task_id)),
         stage_timing.stage(

@@ -246,6 +246,7 @@ class TestTaskStages:
     def test_postprocess_records_its_reported_outcome(self, capture, monkeypatch, status, outcome):
         from app.tasks.transcription import postprocess
 
+        monkeypatch.setattr(postprocess, "superseded_or_none", lambda *a, **k: None)
         monkeypatch.setattr(postprocess, "run_heartbeat", lambda *_: contextlib.nullcontext())
         monkeypatch.setattr(postprocess, "_finalize", lambda _r: {"status": status})
         monkeypatch.setattr(postprocess, "_run_completed", lambda _t: False)

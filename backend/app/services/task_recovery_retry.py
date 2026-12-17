@@ -230,10 +230,14 @@ class TaskRecoveryRetryMixin:
                         if self.schedule_file_retry_after_release(db, int(media_file.id)):
                             stats["tasks_retried"] += 1
 
-                elif media_file.status == FileStatus.PENDING and file_age > timedelta(
-                    hours=self.config.PENDING_FILE_RETRY_THRESHOLD
+                elif (
+                    active_tasks == 0
+                    and media_file.status == FileStatus.PENDING
+                    and file_age > timedelta(hours=self.config.PENDING_FILE_RETRY_THRESHOLD)
                 ):
-                    # File has been pending too long, retry it
+                    # Pending too long with nothing queued for it. A file whose run is still
+                    # waiting for a worker has an active Task row (created at dispatch), and
+                    # re-dispatching it would queue the file twice.
                     media_file.retry_count = int(media_file.retry_count or 0) + 1
                     if self.schedule_file_retry_after_release(db, int(media_file.id)):
                         stats["tasks_retried"] += 1

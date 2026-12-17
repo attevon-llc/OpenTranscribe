@@ -56,8 +56,12 @@
   async function reindex() {
     reindexing = true;
     try {
-      await triggerRedactionReindex(true);
-      toastStore.success($t('settings.redactionPolicy.reindexQueued'));
+      const result = await triggerRedactionReindex(true);
+      if (result.status === 'already_running') {
+        toastStore.info($t('settings.redactionPolicy.reindexAlreadyRunning'));
+      } else {
+        toastStore.success($t('settings.redactionPolicy.reindexQueued'));
+      }
     } catch {
       toastStore.error($t('settings.redactionPolicy.saveError'));
     } finally {

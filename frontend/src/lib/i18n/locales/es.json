@@ -4444,6 +4444,7 @@
   "settings.redactionPolicy.save": "Guardar política",
   "settings.redactionPolicy.saved": "Política de censura guardada",
   "settings.redactionPolicy.reindex": "Volver a analizar todos los archivos",
+  "settings.redactionPolicy.reindexAlreadyRunning": "Ya hay un reanálisis en curso",
   "settings.redactionPolicy.reindexHelp": "Volver a analizar recalcula la detección en las transcripciones existentes (p. ej., tras actualizar un modelo). Se ejecuta en segundo plano.",
   "settings.redactionPolicy.reindexQueued": "Reanálisis en cola",
   "settings.redactionPolicy.loadError": "No se pudo cargar la política de redacción",

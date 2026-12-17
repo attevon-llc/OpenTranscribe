@@ -132,6 +132,7 @@ def startup_recovery_task(self: Any) -> dict[str, Any]:
     acks_late=True,
     reject_on_worker_lost=True,
 )
+@with_task_lock("system.recover_user_files", timeout=900)
 def recover_user_files_task(
     self: Any,
     user_id: int | None = None,
@@ -141,6 +142,11 @@ def recover_user_files_task(
     """
     Task to recover files for a specific user or all users.
     Useful when a user reports missing/stuck files.
+
+    Guarded by ``with_task_lock`` like ``system.startup_recovery``: three API routes send it
+    and it is late-acked, so two runs can overlap (a double click, the admin sweep beside a
+    user's own request, a redelivery) and each would re-dispatch the same stuck file. An
+    overlapping run is skipped; the run holding the lock covers the files it found.
 
     Args:
         user_id: If provided, only recover files for this user. Otherwise recover all.

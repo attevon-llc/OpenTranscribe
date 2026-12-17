@@ -4330,6 +4330,7 @@
   "settings.redactionPolicy.save": "정책 저장",
   "settings.redactionPolicy.saved": "마스킹 정책이 저장되었습니다",
   "settings.redactionPolicy.reindex": "모든 파일 다시 스캔",
+  "settings.redactionPolicy.reindexAlreadyRunning": "다시 스캔이 이미 진행 중입니다",
   "settings.redactionPolicy.reindexHelp": "다시 스캔하면 기존 전사 결과 전체에 대해 감지를 다시 계산합니다(예: 모델 업그레이드 후). 백그라운드에서 실행됩니다.",
   "settings.redactionPolicy.reindexQueued": "다시 스캔이 대기열에 추가되었습니다",
   "settings.redactionPolicy.loadError": "마스킹 정책을 불러오지 못했습니다",

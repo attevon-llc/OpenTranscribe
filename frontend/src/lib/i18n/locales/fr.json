@@ -4444,6 +4444,7 @@
   "settings.redactionPolicy.save": "Enregistrer la politique",
   "settings.redactionPolicy.saved": "Politique de masquage enregistrée",
   "settings.redactionPolicy.reindex": "Réanalyser tous les fichiers",
+  "settings.redactionPolicy.reindexAlreadyRunning": "Une réanalyse est déjà en cours",
   "settings.redactionPolicy.reindexHelp": "La nouvelle analyse recalcule la détection sur les transcriptions existantes (p. ex. après une mise à niveau du modèle). S'exécute en arrière-plan.",
   "settings.redactionPolicy.reindexQueued": "Réanalyse en file d’attente",
   "settings.redactionPolicy.loadError": "Échec du chargement de la politique d'expurgation",

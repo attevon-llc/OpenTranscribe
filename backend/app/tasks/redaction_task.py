@@ -18,8 +18,13 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
+import redis
+from redis.lock import Lock
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
@@ -27,6 +32,7 @@ from app.core.constants import NOTIFICATION_TYPE_REDACTION_STATUS
 from app.core.enums import PostProcessingTask
 from app.core.queues import RedactionPriority
 from app.core.redaction_defaults import REDACTION_MODEL_VERSION
+from app.core.redis import get_request_redis
 from app.services.engine_roles.backoff import DEFAULT_POLICY
 from app.services.engine_roles.waiting import WaitingState
 from app.services.engine_roles.waiting import mark_waiting
@@ -34,9 +40,26 @@ from app.services.engine_roles.waiting import waiting_message
 from app.services.post_processing_status import tracks_post_processing
 from app.services.redaction.engine_waiting import RedactionEngineWaitingError
 from app.utils import benchmark_timing
+from app.utils.redis_lease import LeaseHeartbeat
+from app.utils.redis_lease import adopt_lease_lock
+from app.utils.redis_lease import make_lease_lock
 from app.utils.task_utils import task_error_text
 
 logger = logging.getLogger(__name__)
+
+#: One admin reindex run at a time: a second run would queue a second detector scan of every
+#: file, each able to bill the owner's LLM detector. The trigger claims this lease and hands
+#: its token to the task, which renews it while it dispatches and then releases it. A lease
+#: (``app/utils/redis_lease.py``), like ``task_lock``, and it fails closed the same way: no
+#: Redis, no run (the broker is the same Redis, so nothing could be queued anyway).
+REINDEX_LEASE_KEY = "redaction_reindex_all"
+#: How long a claim waits for its task to start. Nothing renews it before the task runs and the
+#: redaction queue can be busy with scans; a claim whose task never runs lapses after this.
+REINDEX_CLAIM_TTL_S = 3600
+#: The lease TTL once the task holds it and renews it.
+REINDEX_LEASE_TTL_S = 60
+#: Longest the task renews the lease (dispatching is one publish per file).
+REINDEX_MAX_HOLD_S = 1800
 
 
 def _mark_redaction_task(
@@ -231,13 +254,63 @@ def redaction_detect_task(
         return {"status": "failed", "file_id": file_id, "error": error_text}
 
 
+def claim_reindex_run() -> str | None:
+    """Claim the reindex lease for a new run: its token, or ``None`` while a run holds it."""
+    token = uuid.uuid4().hex
+    lock = make_lease_lock(get_request_redis(), REINDEX_LEASE_KEY, REINDEX_CLAIM_TTL_S)
+    return token if lock.acquire(blocking=False, token=token) else None
+
+
+def release_reindex_claim(token: str) -> None:
+    """Withdraw a claim whose task could not be queued, so the next trigger is not refused."""
+    _release(adopt_lease_lock(get_request_redis(), REINDEX_LEASE_KEY, REINDEX_CLAIM_TTL_S, token))
+
+
+def _release(lock: Lock) -> None:
+    try:
+        lock.release()
+    except redis.exceptions.LockError:
+        logger.warning("The redaction reindex lease was no longer ours at release")
+
+
+def _take_reindex_lease(lease_id: str | None) -> Lock | None:
+    """The run's lease: the trigger's claim, or a fresh one when nothing else holds it."""
+    client = get_request_redis()
+    if lease_id is not None:
+        lock = adopt_lease_lock(client, REINDEX_LEASE_KEY, REINDEX_LEASE_TTL_S, lease_id)
+        try:
+            lock.reacquire()
+            return lock
+        except redis.exceptions.LockNotOwnedError:
+            logger.info("Redaction reindex claim lapsed while queued; taking the lease afresh")
+    lock = make_lease_lock(client, REINDEX_LEASE_KEY, REINDEX_LEASE_TTL_S)
+    return lock if lock.acquire(blocking=False) else None
+
+
+@contextmanager
+def _reindex_lease(lease_id: str | None) -> Iterator[bool]:
+    """Hold the run's lease for the block; yields False when another run holds it."""
+    lock = _take_reindex_lease(lease_id)
+    heartbeat = None
+    if lock is not None:
+        heartbeat = LeaseHeartbeat(
+            lock, ttl=REINDEX_LEASE_TTL_S, max_hold=REINDEX_MAX_HOLD_S, name=REINDEX_LEASE_KEY
+        ).start()
+    try:
+        yield lock is not None
+    finally:
+        if heartbeat is not None and lock is not None:
+            heartbeat.stop()
+            _release(lock)
+
+
 @celery_app.task(
     bind=True,
     name="redaction.reindex_all",
     priority=RedactionPriority.ADMIN_BACKFILL,
 )
 def redaction_reindex_all_task(
-    self: Any, only_stale: bool = True, limit: int | None = None
+    self: Any, only_stale: bool = True, limit: int | None = None, lease_id: str | None = None
 ) -> dict:
     """Backfill/re-index redaction spans across completed files.
 
@@ -245,7 +318,18 @@ def redaction_reindex_all_task(
     already detected at the current REDACTION_MODEL_VERSION. Chunked dispatch — each file
     is processed by its own ``redaction.detect`` for isolation/retry. Held files are left out:
     a rescan would change what a held file displays (legal-hold freeze, plan §3.4).
+
+    ``lease_id`` is the trigger's claim (:func:`claim_reindex_run`). A run that finds the
+    lease held by another run does nothing, so one run's files are scanned once.
     """
+    with _reindex_lease(lease_id) as held:
+        if not held:
+            logger.info("Redaction reindex already running; this run does nothing")
+            return {"status": "already_running", "files": 0}
+        return _dispatch_reindex(only_stale, limit)
+
+
+def _dispatch_reindex(only_stale: bool, limit: int | None) -> dict:
     from app.core.enums import FileStatus
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile

@@ -21,15 +21,14 @@ classifiers = [
 ]
 
 [tool.ruff]
-# Same as Black.
-line-length = 100
+# The root pyproject.toml is the base (line-length, target-version, lint and format settings the
+# two trees share). This file keeps what differs: rule selection, per-file ignores, isort, quotes,
+# excludes. Ruff reads `extend` relative to this file; a child key replaces the base key.
+extend = "../pyproject.toml"
 # Generated protobuf/gRPC stubs (scripts/gen-engine-proto.sh): linted by nobody, regenerated
 # from engine/proto. force-exclude makes the exclusion hold for paths pre-commit passes in.
 extend-exclude = ["app/engine_client/_gen"]
 force-exclude = true
-
-# py312 matches the runtime; the 3.12+ pyupgrade codemod landed with this bump.
-target-version = "py312"
 
 [tool.ruff.lint]
 # Enable pycodestyle (`E`) and Pyflakes (`F`) codes by default.
@@ -37,7 +36,7 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "S", "SIM", "PIE", "RUF100"]
 ignore = [
     "E501",  # Line too long (handled by formatter)
-    "E203",  # Whitespace before ':' (conflicts with black)
+    "E203",  # Whitespace before ':' (conflicts with the formatter)
     "S101",  # Use of assert (common in tests)
     "B008",  # Do not perform function call in argument defaults (FastAPI dependencies)
 ]
@@ -77,14 +76,13 @@ docstring-quotes = "double"
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
-[tool.bandit]
-# `mutants` is mutmut's generated tree (gitignored, but bandit walks the FILESYSTEM,
-# not the index). Without it a mutation run leaves ~330k lines of deliberately
-# corrupted source behind and bandit reports findings in mutated code — the first
-# run failed pre-commit on a `token_algorithm = ""` in mutants/app/core/security.py.
-exclude_dirs = ["tests", "*/mutants/*"]
-# Test files have legitimate use of hardcoded credentials and other security patterns
-# These are flagged by bandit but are appropriate for test fixtures
+[tool.ruff.format]
+# Explicit on purpose: the base sets quote-style = "single" for scripts/, and a child without this
+# table would inherit it and rewrite every backend file. These are the backend's own values.
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
 
 # Import-linter: enforce the cloud seam direction as a build invariant.
 # The closed-source cloud edition imports this open-source core (`app.*`),

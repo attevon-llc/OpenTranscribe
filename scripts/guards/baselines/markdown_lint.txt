@@ -48,8 +48,6 @@ docs/design/v060_org_content_governance_plan.md::MD018	1	Markdown written before
 docs/design/v060_pipeline_composition_plan.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/design/v060_privacy_controls_plan.md::MD018	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/design/v070_release_runbook.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/diarization-vram-profile/README.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-docs/diarization-vram-profile/cpu-feasibility-plan.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/market-research/SPEAKER_CLUSTERING_RESEARCH.md::MD040	5	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/market-research/competitor-landscape.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs/market-research/market-and-roadmap.md::MD040	3	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

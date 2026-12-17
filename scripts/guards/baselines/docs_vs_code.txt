@@ -9,7 +9,6 @@ docs/PKI_SETUP.md::setting::PKI_CRL_REFRESH_HOURS	1	doc names a link, setting or
 docs/PKI_SETUP.md::setting::PKI_CRL_URL	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/PKI_SETUP.md::setting::PKI_OCSP_ENABLED	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/PKI_SETUP.md::setting::PKI_OCSP_RESPONDER_URL	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
-docs/diarization-vram-profile/README.md::setting::PYANNOTE_FORCE_EMBEDDING_BATCH_SIZE	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/rag-results/rag-evaluation-record.md::link::./rag-chat.md	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/upstream-patches/PROGRESS_REPORT.md::setting::PYANNOTE_CLUSTERING_VRAM_BUDGET_MB	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs/upstream-patches/PROGRESS_REPORT.md::setting::PYANNOTE_ONNX_EMB_ENABLED	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest

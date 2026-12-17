@@ -48,4 +48,4 @@ On 625 batches of a 4.7h run, that's **~0.5–1s saved** out of 161s embedding =
 
 - [NVIDIA: CUDA Graphs](https://developer.nvidia.com/blog/cuda-graphs/)
 - [PyTorch: torch.cuda.graph](https://pytorch.org/docs/stable/generated/torch.cuda.graph.html)
-- Phase A embedding batch size analysis: `docs/diarization-vram-profile/README.md`
+- Phase A embedding batch size analysis: the archived diarization VRAM profile (`docs/results/README.md` says where it is)

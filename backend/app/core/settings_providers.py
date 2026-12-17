@@ -26,7 +26,7 @@ class ProviderSettings(BaseSettings):
 
     # Diarization embedding batch size is pinned at 16 in
     # the v0.6.1 backend (v0.6.1:backend/app/transcription/diarizer.py). See
-    # docs/diarization-vram-profile/README.md for the Phase A measurements
+    # docs/results/README.md (the archived VRAM profile) for the Phase A measurements
     # that justify the fixed ceiling (identical throughput from bs=16 to
     # bs=128; 3-7 GB VRAM savings at bs=16). No env var is offered for
     # production because the measured-optimal value is a constant.

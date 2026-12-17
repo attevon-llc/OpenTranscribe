@@ -5,7 +5,6 @@ backend/app/tasks/CLAUDE.md::engine/execution/merge	1	stale doc reference found 
 backend/app/transcription/CLAUDE.md::engine/progress.emit	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
 database/README.md::./opentr.sh for	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
 docs/FIPS_COMPLIANCE.md::docker-compose.fips.yml	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
-docs/diarization-vram-profile/README.md::docker-compose.benchmark.yml	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
 scripts/README.md::./opentr.sh clean	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
 scripts/README.md::./opentr.sh restart	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line
 scripts/README.md::uninstall.sh	1	stale doc reference found when the guard began reading engine, deploy, nginx, security, root files and CLI commands; DOC-1a and DOC-1b fix the page or drop the line

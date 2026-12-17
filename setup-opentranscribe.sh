@@ -2118,6 +2118,17 @@ offer_int8_whisper() {
     echo
 }
 
+# The Whisper model chosen above is an optional engine set unless it is the default: name it for
+# scripts/download-models.sh, or the engine would have no weights for the model the installer
+# just recorded in .env. `all` already names every set.
+add_chosen_whisper_set() {
+    case "${WHISPER_MODEL:-large-v3-turbo}:${OT_ENGINE_OPTIONAL_SETS:-}" in
+        large-v3-turbo:* | *:all) return 0 ;;
+    esac
+    OT_ENGINE_OPTIONAL_SETS="${OT_ENGINE_OPTIONAL_SETS:+$OT_ENGINE_OPTIONAL_SETS,}whisper-${WHISPER_MODEL}-native"
+    export OT_ENGINE_OPTIONAL_SETS
+}
+
 download_ai_models() {
     print_header "AI Model Provisioning"
 
@@ -2172,6 +2183,7 @@ download_ai_models() {
     export OT_LICENCE_METHOD=setup_script
 
     prepare_model_cache_dirs
+    add_chosen_whisper_set
 
     # Run the download script and capture exit status
     # Important: Use || true to prevent script exit on download failure

@@ -5,9 +5,9 @@ installer. It archives every root overlay an older release shipped and this one 
 file the previous manifest listed that the new one drops, into ``backups/layout-<UTC time>/``. It
 stops the stack with ``down --remove-orphans`` and never ``-v``, refuses a Compose older than 2.24.0
 before it changes anything, and a second run changes nothing. ``update-full`` hands over to the
-script it downloaded.
+script it downloaded, and the upgrade waits for ``/health/ready``, not ``/health``.
 
-Each case runs the real functions lifted out of the scripts, with ``docker`` as a
+Each case runs the real functions lifted out of the scripts, with ``docker`` (and ``curl``) as a
 stub on ``PATH`` that logs its arguments, the way ``tests/unit/manager_update_stub.py`` runs
 ``update``.
 """
@@ -411,3 +411,59 @@ def test_update_full_with_an_old_compose_stops_before_any_file_changes(tmp_path:
     assert not (tmp_path / "opentranscribe.sh.bak").exists()
     assert not (tmp_path / "docker-compose.yml.bak").exists()
     assert not (tmp_path / "release-manifest.txt.previous").exists()
+
+
+# --- the wait: readiness, not liveness ----------------------------------------------------------
+
+
+def _run_phased_restart(tmp_path: Path, *, ready: bool) -> tuple[str, list[str]]:
+    urls = tmp_path / "curl.urls"
+    body = (
+        '{"status":"not_ready","checks":{"postgres":"ok","redis":"ok","schema":"behind head e1f2"}}'
+    )
+    snippet = f"""
+RED=''; YELLOW=''; GREEN=''; BLUE=''; NC=''
+STACK_HEALTH_TIMEOUT=10
+read_env_value() {{ echo ""; }}
+ensure_engine_secret() {{ :; }}
+remove_finished_oneshots() {{ :; }}
+sleep() {{ :; }}
+curl() {{
+    local url="${{*: -1}}"
+    echo "$url" >> {urls}
+    case "$url" in
+        */health/ready) {"return 0" if ready else ""}
+            case " $* " in *" -sf "*) return 22 ;; esac
+            echo '{body}'; return 0 ;;
+    esac
+    return {0 if ready else 7}
+}}
+docker() {{ case "$*" in *" ps -a --format "*) echo "running:0" ;; esac; return 0; }}
+{extract_function(MANAGER, "perform_phased_restart")}
+perform_phased_restart "-f docker-compose.yml"
+echo "RC:$?"
+"""
+    proc = subprocess.run(
+        ["bash", "-c", snippet],
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin"},
+        check=False,
+    )
+    return proc.stdout + proc.stderr, urls.read_text().splitlines() if urls.exists() else []
+
+
+def test_the_wait_asks_for_health_ready(tmp_path: Path):
+    out, urls = _run_phased_restart(tmp_path, ready=True)
+
+    assert "RC:0" in out, out
+    polls = [u for u in urls if "/health" in u]
+    assert polls and all(u.endswith("/health/ready") for u in polls), urls
+
+
+def test_a_backend_that_never_gets_ready_names_the_failing_dependency(tmp_path: Path):
+    out, urls = _run_phased_restart(tmp_path, ready=False)
+
+    assert "RC:1" in out, out
+    assert "schema: behind head e1f2" in out, out
+    assert "postgres: ok" not in out, "only the failing dependencies are named"

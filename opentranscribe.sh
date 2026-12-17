@@ -58,8 +58,8 @@ fi
 : "${OT_STOP_GRACE_GPU:=30}"
 
 # Seconds `start`, `restart` and `update` wait for the stack to become healthy: the backend's 600s
-# healthcheck start_period plus margin. One budget for both waits (perform_phased_restart's /health
-# poll and `up --wait`), so they cannot drift apart.
+# healthcheck start_period plus margin. One budget for both waits (perform_phased_restart's
+# /health/ready poll and `up --wait`), so they cannot drift apart.
 STACK_HEALTH_TIMEOUT=900
 
 # Fallback definition: common.sh is sourced conditionally above (an install predating
@@ -1208,7 +1208,7 @@ perform_phased_restart() {
     local compose_files="$1"
     local -a compose_chain
     read -r -a compose_chain <<< "$compose_files"
-    local backend_port waited max_wait state failure
+    local backend_port waited max_wait state failure body checks
 
     ensure_engine_secret
     backend_port=$(read_env_value BACKEND_PORT)
@@ -1223,15 +1223,16 @@ perform_phased_restart() {
         return 1
     fi
 
-    # Phase 2: poll /health directly. 15 minutes covers any realistic cold-boot
-    # migration path.
+    # Phase 2: poll /health/ready, not /health: liveness answers before the schema is at head,
+    # readiness only once PostgreSQL, Redis and the schema are (backend/app/api/health.py).
+    # 15 minutes covers any realistic cold-boot migration path.
     echo -e "${BLUE}⏳ Waiting for backend to become healthy (up to 15 minutes)...${NC}"
     waited=0
     max_wait=$STACK_HEALTH_TIMEOUT
     failure="failed to become healthy within ${max_wait}s"
     while [ $waited -lt $max_wait ]; do
         if curl -sf --connect-timeout 2 --max-time 4 \
-            "http://localhost:${backend_port}/health" >/dev/null 2>&1; then
+            "http://localhost:${backend_port}/health/ready" >/dev/null 2>&1; then
             echo -e "${GREEN}✓ Backend healthy after ${waited}s${NC}"
             failure=""
             break
@@ -1254,6 +1255,17 @@ perform_phased_restart() {
 
     if [ -n "$failure" ]; then
         echo -e "${RED}❌ Backend ${failure}${NC}"
+        # Name the failing dependency from one unfiltered read of the readiness body
+        # ({"status":"not_ready","checks":{"postgres":"ok","schema":"..."}}); no jq on an install.
+        body=$(curl -s --connect-timeout 2 --max-time 4 "http://localhost:${backend_port}/health/ready" 2>/dev/null || true)
+        checks=$(printf '%s' "$body" | sed -n 's/.*"checks"[[:space:]]*:[[:space:]]*{\([^}]*\)}.*/\1/p' | tr ',' '\n' |
+            sed -E 's/^[[:space:]]*"([^"]+)"[[:space:]]*:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1: \2/' | grep -v ': ok$' || true)
+        if [ -n "$checks" ]; then
+            echo -e "${YELLOW}Not ready (/health/ready):${NC}"
+            printf '  • %s\n' "$checks"
+        elif [ -z "$body" ]; then
+            echo -e "${YELLOW}The backend never answered /health/ready.${NC}"
+        fi
         echo -e "${YELLOW}Last 40 lines of backend logs:${NC}"
         docker compose "${compose_chain[@]}" logs --tail 40 backend 2>&1 || true
         return 1

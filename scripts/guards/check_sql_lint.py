@@ -39,7 +39,7 @@ _VERSION = re.compile(r'version (?P<v>\d+\.\d+\.\d+)')
 
 def tool_version(tool: str) -> str:
     """Return the version ``sqlfluff --version`` reports, or ''."""
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # fixed argv
         [tool, '--version'], capture_output=True, text=True, check=False
     )
     match = _VERSION.search(proc.stdout + proc.stderr)
@@ -69,14 +69,14 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if found != PINNED:
         msg = f'{tool} {PINNED} required, got {found!r}'
         raise bl.ScanError(msg)
-    tracked = subprocess.run(  # fixed argv  # nosec B603 B607
+    tracked = subprocess.run(  # fixed argv
         ['git', 'ls-files', '-z', '*.sql'], cwd=root, capture_output=True, text=True, check=True
     ).stdout.split('\0')
     files = [f for f in tracked if f and (root / f).is_file()]
     if not files:
         msg = f'no tracked SQL under {root}'
         raise bl.ScanError(msg)
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # fixed argv
         [
             tool,
             'lint',

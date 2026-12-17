@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "guards" / "check_yaml_lint.py"
+_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "guards" / "check_yaml_lint.py"
 REASON = "the yamllint ratchet written before it was linted"
 
 

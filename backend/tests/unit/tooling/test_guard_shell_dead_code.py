@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "guards" / "check_shell_dead_code.py"
+_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "guards" / "check_shell_dead_code.py"
 REASON = "the shell dead-code ratchet written before it was linted"
 
 

@@ -40,7 +40,7 @@ _VERSION = re.compile(r'^version: (?P<v>\d+\.\d+\.\d+)', re.MULTILINE)
 
 def tool_version(tool: str) -> str:
     """Return the version ``shellcheck --version`` reports, or ''."""
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # fixed argv
         [tool, '--version'], capture_output=True, text=True, check=False
     )
     match = _VERSION.search(proc.stdout)
@@ -69,7 +69,7 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if found != PINNED:
         msg = f'{tool} {PINNED} required, got {found!r}'
         raise bl.ScanError(msg)
-    tracked = subprocess.run(  # fixed argv  # nosec B603 B607
+    tracked = subprocess.run(  # fixed argv
         ['git', 'ls-files', '-z', '*.sh', '*.bash'],
         cwd=root,
         capture_output=True,
@@ -80,7 +80,7 @@ def scan(root: Path, tool: str = TOOL) -> dict[str, int]:
     if not files:
         msg = f'no tracked shell files under {root}'
         raise bl.ScanError(msg)
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # fixed argv
         [tool, '--severity=info', '--include=SC2329,SC2317', '--format=json1', '--norc', *files],
         cwd=root,
         capture_output=True,

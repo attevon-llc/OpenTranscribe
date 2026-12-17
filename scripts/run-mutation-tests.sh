@@ -80,10 +80,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKEND="$REPO_ROOT/backend"
 # OT_MUTATION_VENV: a --parallel worktree shares the main checkout's venv (one install, not N).
 VENV_BIN="${OT_MUTATION_VENV:-$BACKEND/venv}/bin"
-#: The directory mutmut runs in, holding its mutants/ cache (a test points it elsewhere).
-#: Read by the sourced lib/mutation-evidence.sh; the shellcheck hook runs without -x, so it cannot see that use.
-# shellcheck disable=SC2034
-MUTANTS_ROOT="$BACKEND"
+#: The directory mutmut runs in, holding its mutants/ cache (a test points it elsewhere). Exported because the sourced lib/mutation-evidence.sh reads it.
+export MUTANTS_ROOT="$BACKEND"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
 

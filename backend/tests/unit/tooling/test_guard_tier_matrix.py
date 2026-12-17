@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_tier_matrix.py"
 _ROOT_TOML = '[tool.pytest.ini_options]\nmarkers = ["unit: fast"]\n'
 _BACKEND_TOML = '[tool.pytest.ini_options]\nmarkers = ["gpu: needs a card"]\n'

@@ -4,8 +4,9 @@ The cross-cutting choices, made once. Topic plans cite them as D1-D10. Each give
 measured reason, and the official page it rests on. "Read" means read for this plan on
 2026-12-13; work items re-read the page for the pinned version of the tool before they act.
 
-User-facing contracts (C1-C18) are in the [README](README.md#upgrade-and-compatibility). Where a
-decision meets a contract, the contract wins.
+User-facing contracts (C1-C19) are in the [README](README.md#upgrade-and-compatibility). Where a
+decision meets a contract, the contract wins. The layout inside `backend/`, `frontend/`,
+`scripts/` and the test tree is in the [layout standards](00-layout-standards.md) (L1-L6).
 
 ## D1 Repo root: an allowlist
 
@@ -17,9 +18,9 @@ decision meets a contract, the contract wins.
 | Project files | `README.md`, `LICENSE`, `NOTICE`, `SECURITY.md`, `CHANGELOG.md`, `CLAUDE.md`, `VERSION` |
 | User contract (C1, C4) | `docker-compose.yml`, `opentranscribe.sh`, `setup-opentranscribe.sh`, `release-manifest.txt`, `.env.example` |
 | Developer entry | `opentr.sh`, `pyproject.toml` |
-| Tool configuration found by path | `.gitignore`, `.gitleaksignore`, `.hadolint.yaml`, `.markdownlint-cli2.jsonc`, `.pre-commit-config.yaml`, `.shellcheckrc`, `.dockleignore` |
+| Tool configuration found by path | `.gitignore`, `.gitleaksignore`, `.hadolint.yaml`, `.markdownlint-cli2.jsonc`, `.pre-commit-config.yaml`, `.shellcheckrc`, `.dockleignore`, `.git-blame-ignore-revs` (new, FE-2: the hosting site reads it at the root) |
 
-That is 32 entries, down from 82.
+That is 33 entries, down from 82.
 
 **Where the rest goes.**
 
@@ -39,11 +40,12 @@ That is 32 entries, down from 82.
 | `README-OFFLINE.md`, `TELEMETRY.md` | Docs-site pages (D6) | The offline package builder renders its copy from the page |
 | `.env.test.example` | `backend/tests/.env.test.example` | One reference |
 | Root `package.json`, `package-lock.json` | Deleted, or moved to the one consumer | One dependency; ROOT-1 finds the consumer |
-| `tools/engine-spikes/` | Deleted (maintainer decision pending) | See D7 |
+| `tools/engine-spikes/` | Deleted once the paper benchmark has run (decided). Until then `tools/` stays, as one entry of the root baseline with that reason | See D7; RS-2 is held |
 | `.claude/v0.5.0-release-plan.md` | Deleted | Shipped long ago |
 
-**Guard.** `guard-root-entries`: `git ls-files` root entries must be in an allowlist file. The
-allowlist starts as today's 82 and may only shrink, in the same commit as each move.
+**Guard.** `guard-root-entries`: every tracked root entry is one of the 33 above, or is in the
+guard's baseline (`layout_root.txt`, the 50 other entries of today), which only shrinks, in the
+same commit as each move ([L6](00-layout-standards.md#l6-the-layout-guard)).
 
 ## D2 Compose files
 
@@ -78,7 +80,7 @@ base file. References to compose file names: about 1,960 lines in 455 files.
    | Kind | Where | How it is selected |
    |---|---|---|
    | **Mode overlay**: changes base services (prod, gpu, gpu-scale, engine-gpu, engine-scale, lite, nginx, pki, offline, db-roles, backup, scratch-tmpfs, demo, local, nas, watch, home) | `deploy/compose/docker-compose.<name>.yml` | `-f`, chosen by the CLI from one table |
-   | **Optional service set**: only adds services (monitoring, embeddings) | `deploy/compose/services/<name>.yml`, each service with a profile | `-f` plus `--profile`, chosen by the CLI |
+   | **Optional service set**: only adds services (monitoring, embeddings) | `deploy/compose/services/docker-compose.<name>.yml`, each service with a profile | `-f` plus `--profile`, chosen by the CLI |
    | **Dev and test set** (the dev file, keycloak, authentik, ldap-test, smb-test, mocks, bench) | `deploy/compose/dev/` | The dev file with `-f`. Additive sets: `include:` from the dev file, with a profile. Sets that change a service: `-f` |
 
 4. **`include:` is used only from the dev file, never from the base file.** Compose has no
@@ -127,7 +129,7 @@ was broken for 22 days earlier this year.
 | Python (Typer) | Rewrite 8.8K lines and re-point about 230 tests; a Python runtime and packages on every user's host, which today needs only Docker | Typed arguments, generated help, completion |
 | Rust (clap) | Same rewrite; a signed binary per OS and architecture; a bash bootstrap to fetch it anyway | The same, with no host runtime |
 
-**Decision.** Keep bash for both CLIs (maintainer decision pending).
+**Decision.** Keep bash for both CLIs (decided).
 
 - `setup-opentranscribe.sh` stays one self-contained file: it runs before anything is downloaded.
 - `opentranscribe.sh` keeps its name, path, subcommands and flags (C1, C2).
@@ -138,8 +140,9 @@ was broken for 22 days earlier this year.
 
 ## D4 `scripts/` layout
 
-**Measured.** 178 loose files and 37 directories at the top level. 43 of 169 loose scripts are not
-named in `scripts/README.md` or `scripts/CLAUDE.md`. 22 of the directories are benchmark, oracle
+**Measured.** 178 loose files and 37 directories at the top level (179 on 2026-12-17: one audit
+script was added). 43 of 169 loose scripts are not named in `scripts/README.md` or
+`scripts/CLAUDE.md`. 22 of the directories are benchmark, oracle
 or parity tooling.
 
 **Decision.** The top level of `scripts/` holds directories, `README.md` and `CLAUDE.md` only.
@@ -164,13 +167,17 @@ or parity tooling.
 - A script with no caller in CI, a hook, another script, a doc or the manifest is deleted, not
   moved. ROOT-1 lists the evidence.
 - Paths in `release-manifest.txt` move like any other: a manifest and the scripts it lists are
-  always fetched at the same ref.
+  always fetched at the same ref. The 0.7.0 manager archives a shipped file the new manifest no
+  longer lists (UPG-2), and a script a docs page tells a user to run by path is contract C19.
+- A script that finds the repo root or a library from its own location is fixed in the commit
+  that moves it ([L3](00-layout-standards.md#l3-scripts) rule 6).
 - `backend/scripts/` keeps only what the image runs (entry points, health checks, bucket and index
   creation). Its benchmark files move to `scripts/bench/` or are deleted.
 - `backend/app/scripts/` stays: modules run as `python -m app.scripts.<name>` inside the image.
 
 **Guard.** `guard-scripts-layout`: no loose file at the top of `scripts/` except the two docs. It
-starts as a shrinking baseline of the 178.
+starts as a shrinking baseline of today's loose files and ends empty. Naming, the `--help` rule
+and "anything an install runs ships" are in [L3](00-layout-standards.md#l3-scripts).
 
 ## D5 Settings tiers
 
@@ -287,7 +294,9 @@ pages in UI sections have no image. 35 pages name a removed component. Per page:
 6. **`docs/` is the engineering record, not published:** `design/` (live plans), `results/`,
    `research/`, `agent-workflow/`, `whitepaper/`, `upstream-patches/`, `security/`, `releases/`.
    Its 57 loose guides duplicate docs-site pages or are history: each is merged into the site or
-   deleted (maintainer decision pending).
+   deleted (decided; git history keeps them). The 61 MB of profile data in
+   `docs/diarization-vram-profile/` leaves the tree as a release asset, with no history rewrite
+   (decided).
 7. **Public images are neutral:** demo data only, no real names, people or personal data.
 8. **Acknowledgements are generated.** One data file is the source for the in-app About view,
    the docs-site acknowledgements page and the README pointer. A check compares each entry's
@@ -320,8 +329,9 @@ workspaces (20.8K lines) with 11 pre-commit hooks; its own manifest says it is t
    model or numeric library; `ot-*-ptx-sm*` holds generated kernel artefacts.
 3. **The crate map lives in `engine/README.md`**, as a table the layering test checks.
 4. **`members` stays an explicit list.** A new crate is added to the map first.
-5. **`tools/engine-spikes/` is deleted** once the paper benchmark data is captured (a pending maintainer decision). Any
+5. **`tools/engine-spikes/` is deleted** once the paper benchmark has run (decided). Any
    harness still used moves into `ot-engine-bench` first. The `tools/` directory then goes.
+   RS-2 is held until then: it is skipped in the phase-2 order and runs alone afterwards.
 6. **Engine tasks:** cargo-only tasks are `cargo xtask` subcommands; tasks that need Docker or
    the stack are in `scripts/engine/` (D4).
 7. **`CLAUDE.md` guides:** one `engine/CLAUDE.md` of at most 200 lines (D9).
@@ -344,7 +354,7 @@ lines. 5 of 11 external base images are pinned by digest. 3 files set no `USER`.
 1. **A Dockerfile lives at the top of its component.** The shipped image is `Dockerfile.prod`;
    variants are `Dockerfile.<variant>` (`dev`, `test`, `lite`). The repo keeps its existing
    convention: moving 7 files to the other spelling would touch about 180 files for no gain.
-2. **Three outliers change.**
+2. **Four outliers change.**
 
    | Today | Target |
    |---|---|
@@ -354,14 +364,22 @@ lines. 5 of 11 external base images are pinned by digest. 3 files set no `USER`.
    | `docker/keycloak/Dockerfile` | `deploy/compose/dev/keycloak/Dockerfile` |
 
    `frontend/ffmpeg-wasm-build/Dockerfile` stays: it is the only file of a self-contained build.
+   A test image's Dockerfile sits beside its test: `deploy/compose/dev/<name>/` and
+   `deploy/helm/tests/<name>/`.
 3. **Image names, tags and build contexts do not change (C12).**
 4. **One backend Dockerfile with targets** (`cuda`, `lite`), if CTR-1 confirms the 89 shared
    lines are whole stages. Otherwise the two files stay.
-5. **Every external base image is pinned by digest.** Every image that runs in a deployment ends
-   as a non-root user. A builder-only image is exempt, with the reason in the file.
+5. **Every external base image is pinned by digest**, written `image:tag@sha256:...` so the tag
+   stays readable, and so is every third-party image a compose file names, and every image a
+   script or a hook runs by name. Every image that
+   runs in a deployment ends as a non-root user. A builder-only image is exempt, with the
+   reason in the file.
 
 **Guard.** A test over `git ls-files`: every Dockerfile path matches the rule, every external
-`FROM` has a digest, every runtime image sets `USER`. `hadolint` already runs.
+`FROM` has a digest, every runtime image sets `USER`. `hadolint` already runs. The existing
+image tests are extended, not repeated (plan 11 lists them). ROOT-3 creates the test with the
+path rule; CTR-3 adds every other rule and makes every digest pin, in Dockerfiles and compose
+files alike.
 
 ## D9 `CLAUDE.md` guides
 
@@ -389,7 +407,7 @@ removed component. The root file still presents the old Python engine as the pro
    work item that brings the files under it . A total-lines ratchet starts at 13,534 with a
    target of 9,000.
 6. **Order:** this is the last phase (DOC-3), after paths settle. Two things happen earlier: the
-   root file's false statements are fixed in phase 0 (DOC-1), and `engine/CLAUDE.md` is written in
+   root file's false statements are fixed in phase 0 (DOC-1b), and `engine/CLAUDE.md` is written in
    phase 3.
 
 ## D10 Kubernetes: one vendor-neutral Helm chart
@@ -417,7 +435,8 @@ toolkit, `--gpus`, the device plugin and `runtimeClassName: nvidia`
    D5 names: an `env:` map passes the `UPPER_SNAKE` names unchanged into the ConfigMap, so the
    chart adds no second name for a setting.
 4. **Footprints map to values files.** `standard` and `scale` from plan 05 become `values.yaml`
-   and `values-scale.yaml`. The home footprints are compose-only.
+   and `values-scale.yaml`. The home footprints are compose-only. There is no compose `scale`
+   chain: `scale` is the chart.
 5. **Data services are in-chart StatefulSets with the images compose pins**, each with an
    `enabled` switch and an external-endpoint alternative. No third-party subcharts. The search
    service needs `vm.max_map_count` raised on the node; the chart documents it and offers an
@@ -425,7 +444,7 @@ toolkit, `--gpus`, the device plugin and `runtimeClassName: nvidia`
 6. **The chart is tested as a real leg, in three steps:**
    - **Static:** `helm lint --strict`; `helm template` into kubeconform; a `values.schema.json`;
      `ct lint`.
-   - **CPU install:** a throwaway k3d (or kind) cluster in Docker; install; readiness through
+   - **CPU install:** a throwaway k3d (or kind) cluster in Docker; install with `--wait`; readiness through
      probes; upload one short file through the API; it completes with segments and speakers;
      search finds it; uninstall cleanly.
    - **GPU install (required):** k3d with the NVIDIA runtime image and the device plugin. The
@@ -433,11 +452,15 @@ toolkit, `--gpus`, the device plugin and `runtimeClassName: nvidia`
      install the script asserts that the cluster sees exactly one GPU and that it is the
      reserved UUID, and refuses otherwise. Then the same smoke, plus proof that the engine pod
      used that GPU.
-7. **Where it runs:** the static step and the CPU install in CI where runners allow; all three
-   as a stage of the release test matrix (`scripts/test-matrix.sh`) and of the release
-   rehearsal, not in a separate harness. Cloud-provider tests are out of scope for this repo.
+7. **Where it runs:** the static step and the CPU install in CI where runners allow; the static
+   step as a leg of the release test matrix (`scripts/test-matrix.sh`); the two installs as
+   one scenario of the release rehearsal, which the matrix's stage 3 runs. Not in a separate
+   harness. Cloud-provider tests are out of scope for this repo.
 8. **No drift from compose:** a test compares the chart's workloads, images and tags with the
-   compose `scale` layout and `VERSION`.
+   `standard` compose chain (the base file plus the production overlay) and `VERSION`.
+9. **Migration and bucket set-up are not hooks by default.** A pre-install hook runs before
+   the in-chart database exists, and a post-install hook waits on a readiness that needs the
+   migration. K8S-1 decides the shape.
 
 ## Guidelines followed
 
@@ -462,3 +485,8 @@ are read and cited by the work item that applies them.
 | pytest docs: parametrize, fixtures; pytest-xdist | Plan 02 | None |
 | PEP 735 dependency groups; pip hash-checking mode | Plan 03 | None |
 | Claude Code memory docs (read; link in D9) | D9 | The cap steps down to 200 lines over time instead of at once |
+| FastAPI "Bigger Applications"; PEP 8 names; pytest "Good Integration Practices"; SvelteKit "Project structure"; Celery task names (links in the layout standards) | L1-L6 | Shell file names stay kebab-case, where the Google guide prefers underscores: 218 of 229 names and the user-facing CLIs already use it |
+| The official page of each formatter, linter, dead-code and duplication tool, per language (links in plan 15, "Coverage per language") | R16, plan 15 | Dockerfiles have no published formatter; Windows scripts are not linted; bandit's three skipped tests are left to ruff's equal rules. Each is a stated exemption |
+| pre-commit: `run --all-files`, stages, hook languages (<https://pre-commit.com/>) | R16, the phase exit gate, XL-W | None |
+| Trivy: severity filtering, VEX; Docker: pin base image versions, `ADD --checksum` (links in plan 03) | DEP-6, CTR-3 | None |
+| Alembic: naming constraints, `Operations.f`, `alembic check` (links in plan 06) | MIG-1 | No naming convention is adopted, so `op.f()` is not used: adding a convention would rename existing constraints |

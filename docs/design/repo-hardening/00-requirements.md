@@ -1,4 +1,4 @@
-# Repo hardening: requirements (owner, 2026-12-13)
+# Repo hardening: requirements (owner, 2026-12-13; R15-R18 added 2026-12-17)
 
 This is the single list every plan, work item and review checks against. A requirement changes only when the owner changes it.
 
@@ -148,3 +148,32 @@ Every structural decision and work item follows a recognised published guideline
 - each language's style guide.
 
 Where guidelines disagree, the plan says which one it follows and why.
+
+## R15. Full clean-up, not frozen debt
+- Every ratchet baseline under `scripts/guards/baselines/` reaches zero entries by the end of this work, and every baseline a new guard adds does too.
+- Each phase burns the baselines of the area it touches. The plan names, per baseline file, the work item that empties it and the phase ([plan 15](15-cleanup-to-zero-and-gates.md)).
+- The only survivors are allowlist entries with a written reason that a phase review accepted.
+- Existing suppressions are audited in every language (`noqa`, `type: ignore`, `nosec`, `eslint-disable`, `stylelint-disable`, `#[allow]` and `#[expect]`, `shellcheck disable`, and the rest): each is removed by fixing the code, or kept with a coded reason.
+- A finding is never silenced to empty a baseline.
+
+## R16. Hooks pass on all the code
+- The pre-commit hooks for formatting, linting, type checks, dead code, duplication, complexity and the other industry-standard checks pass on the **whole repo**, in both tiers:
+  - `scripts/safe-precommit.sh run --all-files`;
+  - `scripts/safe-precommit.sh run --all-files --hook-stage pre-push`.
+- That run is the exit gate of every phase, on the integration branch. A work item still runs hooks on the files it touched only.
+- Every language in the repo has a formatter, a linter, a dead-code check and a duplication check: Python, TypeScript and Svelte, Rust, shell, Dockerfiles, Compose and YAML, SQL and migrations, Markdown. A gap is filled with an established tool, citing its official docs.
+
+## R17. Organisation
+- Files, folders, code and scripts are fully organised.
+- The backend, the frontend and `scripts/` each have a written layout standard: folders by concern, naming, and where a new file goes ([layout standards](00-layout-standards.md)). A layout guard enforces each one.
+- The move ledger covers each of those trees completely: every tracked path has a row (keep, move or delete), not a sample.
+
+## R18. Fix what is broken today, and prove the app works
+- **Inventory first.** Phase 0 lists every known red or broken thing: failing and skipped tests, findings frozen in baselines, open `TODO` and `FIXME` markers, and known-broken paths (the 0.6.x updater among them). Each row names the work item that **fixes** it; a guard alone does not close a row.
+- **Every phase exit proves the app works.** Beside the whole-repo hooks (R16), each phase exit runs a functional proof on a stack started from a clean checkout: upload, transcript, speakers, search, export, the admin and sign-in paths, and the browser smoke. The plan names the suite that proves each one, per phase.
+- **The work ends with one gated test round, in this order:**
+  1. G0: hooks on all files, the release checks, the image build with its scan, the database tier;
+  2. the full round: installs, the upgrade from the last release, GPU, browser;
+  3. one fix round;
+  4. the final build and install.
+- Nothing is tagged until the owner has driven the app.

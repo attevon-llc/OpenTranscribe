@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from typing import TypedDict
 
 from app.services.search.availability_field import AVAILABILITY_FIELD
+from app.utils.language import normalize_language
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -67,7 +68,7 @@ class FileIndexMetadata:
             title=media_file.title or media_file.filename or f"File {file_id}",
             tag_names=tuple(link.tag.name for link in media_file.file_tags if link.tag),
             upload_time=when.isoformat() if when else None,
-            language=media_file.language or "en",
+            language=normalize_language(media_file.language) or media_file.language or "en",
             content_type=media_file.content_type or "",
             duration=media_file.duration,
             file_size=media_file.file_size,

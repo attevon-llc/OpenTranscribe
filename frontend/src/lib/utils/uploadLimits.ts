@@ -10,7 +10,8 @@
  * `backend/app/core/config.py`, enforced by `files/upload.py::validate_file_size_for_tenant`)
  * — it used to be a hardcoded 15 GB literal here that silently went stale the moment an admin
  * changed the env var (issue G10). `GET /api/system/capabilities` (`$stores/capabilities`,
- * fetched once at app bootstrap) now carries the live value; this module reads it, falling
+ * fetched at bootstrap and again after sign-in) carries the caller's own effective ceiling: the
+ * global value, tightened by a per-organization limit when one applies; this module reads it, falling
  * back to `DEFAULT_MAX_UPLOAD_BYTES` (the backend's own coded default) only before that fetch
  * resolves or if it fails — never falling open to "no limit" on a fetch failure.
  */

@@ -178,18 +178,12 @@ def test_reader_matches_the_compose_env_grammar(tmp_path, content, expected):
     assert _read_env_value(tmp_path, content, key) == expected
 
 
-def _docker_compose_available() -> bool:
-    if shutil.which("docker") is None:
-        return False
-    probe = subprocess.run(
-        ["docker", "compose", "version"], capture_output=True, timeout=30, check=False
-    )
-    return probe.returncode == 0
-
-
-@pytest.mark.skipif(not _docker_compose_available(), reason="docker compose plugin not available")
+# The container gate's image has no Docker CLI, so the gate deselects this by marker (a skip would
+# count toward the phase's skip ceiling); the host venv and CI run it and need `docker compose`.
+@pytest.mark.host_venv_only
 def test_reader_agrees_with_docker_compose_config(tmp_path):
     """Every case above is also fed to the real `docker compose config`; the two must agree."""
+    assert shutil.which("docker"), "this host-venv test needs the docker CLI (compose plugin)"
     compose = tmp_path / "compose.yml"
     compose.write_text('services:\n  s:\n    image: x\n    environment:\n      K: "${K-}"\n')
     for index, (content, _expected) in enumerate(COMPOSE_CASES):

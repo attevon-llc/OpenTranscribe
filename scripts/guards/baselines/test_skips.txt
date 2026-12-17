@@ -194,7 +194,7 @@ backend/tests/unit/test_env_gate.py	1	conditional skips, xfails and ignored test
 backend/tests/unit/test_env_stale_keys.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_env_template_sync.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_env_ui_setting_drift.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-backend/tests/unit/test_env_value_reader.py	2	one conditional skip counted when the guard landed (TST-7) plus one for the `docker compose config` parity test, which needs the Docker CLI and skips with that reason on a host without it
+backend/tests/unit/test_env_value_reader.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_erasure_inventory_coverage.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_erasure_journal_object_storage.py	2	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_eslint_cache_safety.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

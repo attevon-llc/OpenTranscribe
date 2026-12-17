@@ -972,7 +972,6 @@ backend/tests/unit/test_l2_ge_policy_errors.py	1	a loose test file that TST-8 mo
 backend/tests/unit/test_l2_gf_error_handlers.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_label_resync_scope_event.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_lan_harness_script.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_lan_hostname_guard.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_lan_install_probe_arguments.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_lan_install_scripts.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_lan_nginx_install.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

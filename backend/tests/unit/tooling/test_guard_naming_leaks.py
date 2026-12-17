@@ -14,7 +14,7 @@ from types import ModuleType
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_naming_leaks.py"
 
 

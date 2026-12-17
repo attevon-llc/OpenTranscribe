@@ -28,7 +28,6 @@ scripts/check-architecture-diagram-drift.py	1	a loose or mis-named script that R
 scripts/check-dependency-parity.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/check-docs-live.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/check-image-hygiene.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-lan-hostnames.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/check-licenses.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/check-prometheus-rules.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/check-public-headers.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty

@@ -18,7 +18,9 @@ What it does
 * Accounts that differ ONLY in case (``Ann@x.org`` and ``ann@x.org``) are left exactly as they
   are: merging or renaming one would hand a person's data or sign-in to another, and that is an
   administrator's decision. Sign-in resolves such an address deterministically (the account
-  stored with the exact spelling typed, else the oldest). The upgrade never fails on them.
+  stored in lower case, else the oldest). The upgrade never fails on them. Two accounts count as
+  one address when ``lower(btrim(email))`` agrees, the form the application stores
+  (``normalize_identity_email``); the startup runner counts them the same way.
 * ``system_settings`` ``auth.email_case_normalisation`` records JSON ``{"revision", "lowered",
   "invitations_lowered", "collisions", "recorded_at"}``: counts, and each colliding group as its
   account ids (no address is copied into the record). The record is written on every upgrade,
@@ -30,9 +32,11 @@ What it does
   and logs an ERROR on every start. So the revision takes only the row locks of the rows it
   updates.
 
-A re-run finds the record and changes nothing. The downgrade deletes the record only: a
-lower-cased address is what every older release's login compared against already, so there is
-nothing to restore (forward only on released data).
+A re-run finds the record and changes nothing. The downgrade deletes the record and drops the
+two indexes the startup runner built for this revision (``uq_user_lower_email``,
+``ix_user_lower_email``), so a downgraded database matches the schema of the release before.
+Lower-cased addresses stay: that is what every older release's login compared against already,
+so there is nothing to restore (forward only on released data).
 
 Community edition: same behaviour; nothing here is edition-specific.
 
@@ -105,6 +109,11 @@ RECORD_DESCRIPTION = (
 
 DELETE_RECORD_SQL = "DELETE FROM system_settings WHERE key = :key"
 
+#: The two ``lower(email)`` indexes ``app.db.lookup_indexes.ensure_email_index`` builds after
+#: the upgrade (names mirror ``USER_LOWER_EMAIL_UNIQUE`` / ``USER_LOWER_EMAIL``; the
+#: consistency test pins them equal). A downgrade must remove whichever exists.
+RUNNER_INDEXES = ("uq_user_lower_email", "ix_user_lower_email")
+
 
 def lower_and_record(conn) -> dict:
     """Lower-case every address that collides with no other account, and write the record.
@@ -140,7 +149,7 @@ def lower_and_record(conn) -> dict:
     for ids in collisions:
         logger.warning(
             "v502: accounts %s hold one email address in different case; left unchanged. "
-            "Sign-in picks the exact spelling typed, else account %d. Rename or delete all but "
+            "Sign-in picks the lower-case spelling, else account %d. Rename or delete all but "
             "one to let the case-insensitive unique index be built.",
             ids,
             ids[0],
@@ -153,6 +162,13 @@ def upgrade() -> None:
     lower_and_record(op.get_bind())
 
 
+def drop_record_and_indexes(conn) -> None:
+    """Delete the record and the runner-built indexes. Module-level for the consistency test."""
+    conn.execute(sa.text(DELETE_RECORD_SQL), {"key": RECORD_KEY})
+    for name in RUNNER_INDEXES:
+        conn.execute(sa.text(f"DROP INDEX IF EXISTS {name}"))
+
+
 def downgrade() -> None:
-    """Delete the record; lower-cased addresses stay (older releases log in with them)."""
-    op.get_bind().execute(sa.text(DELETE_RECORD_SQL), {"key": RECORD_KEY})
+    """Delete the record and the runner-built indexes; lower-cased addresses stay."""
+    drop_record_and_indexes(op.get_bind())

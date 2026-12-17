@@ -159,6 +159,65 @@ def test_round_trip_downgrade_deletes_the_record_and_upgrade_writes_it_again(
     assert module.lower_and_record(conn)["revision"] == REVISION
 
 
+def _index_exists(conn, name: str) -> bool:
+    return (
+        conn.execute(text("SELECT 1 FROM pg_indexes WHERE indexname = :n"), {"n": name}).first()
+        is not None
+    )
+
+
+def test_the_runner_indexes_the_downgrade_drops_are_the_ones_the_runner_builds():
+    from app.db import lookup_indexes
+
+    module = load_revision_module(REVISION)
+    assert set(module.RUNNER_INDEXES) == {
+        lookup_indexes.USER_LOWER_EMAIL_UNIQUE.name,
+        lookup_indexes.USER_LOWER_EMAIL.name,
+    }
+
+
+@pytest.mark.parametrize("index", ["uq_user_lower_email", "ix_user_lower_email"])
+def test_downgrade_drops_the_runner_built_index_and_the_record(
+    ddl_session, no_lower_email_index, index
+):
+    """A downgraded database carries neither the record nor an index only v502 introduced."""
+    module = load_revision_module(REVISION)
+    conn = no_lower_email_index
+    conn.execute(text("DROP INDEX IF EXISTS ix_user_lower_email"))
+    unique = "UNIQUE" if index.startswith("uq_") else ""
+    conn.execute(text(f'CREATE {unique} INDEX {index} ON "user" ((lower(email)))'))
+    conn.execute(text("DELETE FROM system_settings WHERE key = :k"), {"k": module.RECORD_KEY})
+    module.lower_and_record(conn)
+    assert _index_exists(conn, index)
+
+    module.drop_record_and_indexes(conn)
+
+    assert not _index_exists(conn, index)
+    assert conn.execute(text(module.RECORD_EXISTS_SQL), {"key": module.RECORD_KEY}).first() is None
+    module.drop_record_and_indexes(conn)  # idempotent: nothing left to drop
+
+
+def test_the_migration_and_the_runner_group_a_whitespace_twin_as_one_address(
+    ddl_session, no_lower_email_index
+):
+    """``lower(btrim(email))`` everywhere: the migration leaves the pair, the runner counts it."""
+    from app.db import lookup_indexes
+
+    module = load_revision_module(REVISION)
+    conn = no_lower_email_index
+    tag = uuid.uuid4().hex[:8]
+    conn.execute(text("DELETE FROM system_settings WHERE key = :k"), {"k": module.RECORD_KEY})
+    padded = _user(ddl_session, f" Pad.{tag}@example.org")
+    clean = _user(ddl_session, f"pad.{tag}@example.org")
+
+    record = module.lower_and_record(conn)
+
+    assert [padded, clean] in record["collisions"]
+    assert _email(conn, padded) == f" Pad.{tag}@example.org", "a twin is never renamed"
+    groups, accounts = lookup_indexes.email_case_collisions(conn)
+    assert groups >= 1 and accounts >= 2
+
+
 def test_detection_arm_returns_v502_or_later_on_current_schema(db_session):
     conn = db_session.connection()
     assert_detected_at_or_after(conn, inspect(conn).get_table_names(), REVISION)

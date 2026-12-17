@@ -85,3 +85,17 @@ task-no-caller::export_transcript_baseline	1	endpoint or task that no caller or 
 task-no-caller::recovery.youtube_metadata_backfill	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::recovery.youtube_metadata_fetch	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::tenant_backfill_organization_id	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
+task-no-test::account.inactivity_sweep	1	x
+task-no-test::legal.acceptance_retention_sweep	1	x
+task-no-test::live.redispatch_assembly	1	x
+task-no-test::live.sweep_orphan_archives	1	x
+task-no-test::live.sweep_sessions	1	x
+task-no-test::privacy.retention_sweep	1	x
+task-no-test::privacy.voiceprint_retention_sweep	1	x
+task-no-test::search.chunk_index_maintain	1	x
+task-no-test::search.chunk_rebuild_batch	1	x
+task-no-test::search.chunk_rebuild_rollback	1	x
+task-no-test::search.tenant_move_maintain	1	x
+task-no-test::search.tenant_move_start	1	x
+task-no-test::speaker_profile_opensearch_sync	1	x
+task-no-test::system.reclaim_orphaned_deliveries	1	x

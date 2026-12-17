@@ -183,6 +183,31 @@ def test_dispatch_shapes_are_callers(tmp_path: Path, task: str) -> None:
     assert "task-no-caller::s.truly_unused" in found
 
 
+def test_a_task_no_test_names_is_found_and_a_named_one_is_not(tmp_path: Path) -> None:
+    tests = (
+        "from app.tasks.jobs import literal_task\n"
+        "def test_a(): literal_task()\n"
+        'def test_b(): assert "t.by_name"\n'
+    )
+    found = _findings(_tree(tmp_path, **{"backend/tests/test_jobs.py": tests}))
+    assert "task-no-test::t.unused" in found
+    assert "task-no-test::t.literal" not in found, "named by its function"
+    assert "task-no-test::t.by_name" not in found, "named by its task name"
+
+
+def test_a_planted_untested_task_fails_the_guard(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    base = tmp_path / "baseline.txt"
+    base.write_text("".join(f"{k}\t1\t{REASON}\n" for k in sorted(guard.scan(root))))
+    argv = ["--root", str(root), "--baseline", str(base)]
+    assert guard.main(argv) == 0
+    (root / "backend/app/tasks/planted.py").write_text(
+        'from app.celery import celery_app\n@celery_app.task(name="t.planted")\ndef p(): ...\n'
+    )
+    (root / "backend/app/caller.py").write_text("from app.tasks.planted import p\np.delay()\n")
+    assert guard.main(argv) == 1  # called, so only task-no-test can be the finding
+
+
 def test_a_test_request_covers_only_its_method_and_path(tmp_path: Path) -> None:
     found = _findings(_tree(tmp_path))
     assert "endpoint-no-test::GET /api/files/{file_uuid}" not in found

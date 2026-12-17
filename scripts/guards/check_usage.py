@@ -19,8 +19,10 @@ be resolved exits 2 (fails closed). A task has a caller when ``backend/app`` has
 ``signature``, a dispatch helper), a beat entry (``"task": name``) or a ``.tasks[name]`` lookup.
 A routing table that merely lists the name is not a caller.
 
+A task has a *test* when some ``test_*.py`` under ``backend/tests`` names the task or its function.
+
 Findings are keyed ``<kind>::<subject>`` (kinds: ``endpoint-no-caller``, ``endpoint-no-test``,
-``task-no-caller``) in ``baselines/usage.txt``. The baseline only shrinks (BE-7 empties the
+``task-no-caller``, ``task-no-test``) in ``baselines/usage.txt``. The baseline only shrinks (BE-7 empties the
 endpoint kinds, JOB-3 the task kind).
 
 Usage:
@@ -437,10 +439,25 @@ def task_findings(root: Path) -> dict[str, int]:
         visitor.visit(tree)
         functions |= visitor.functions
         names |= visitor.names
-    return {
+    found = {
         f'task-no-caller::{name}': 1
         for name, where in sorted(defs.items())
         if name not in names and where.rsplit('::', 1)[1] not in functions
+    }
+    found.update(_untested_tasks(root, defs))
+    return found
+
+
+def _untested_tasks(root: Path, defs: dict[str, str]) -> dict[str, int]:
+    """``task-no-test`` findings: tasks whose name or function no backend test mentions."""
+    corpus = '\n'.join(
+        _read(p) for p in _files(root, 'backend/tests', ('.py',)) if p.name.startswith('test_')
+    )
+    identifiers = set(re.findall(r'\w+', corpus))
+    return {
+        f'task-no-test::{name}': 1
+        for name, where in sorted(defs.items())
+        if name not in corpus and where.rsplit('::', 1)[1] not in identifiers
     }
 
 

@@ -19,7 +19,7 @@ MATRIX = REPO / "scripts" / "test-matrix.sh"
 
 # Legs whose command `release.sh run` already executes: preflight/verify (stage 1), `test` (the
 # backend gate, whose superset 2a is), `rehearse` (3) and `scan` (4).
-RELEASE_COVERED = {"1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2a", "3", "4"}
+RELEASE_COVERED = {"1.1", "1.2", "1.6", "1.8", "1.9", "2a", "3", "4"}
 
 
 def _dry(*args: str) -> str:

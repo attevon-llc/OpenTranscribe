@@ -57,6 +57,12 @@ EXIT_NOT_MEASURED=5
 
 DOC="docs-site/docs/developer-guide/full-test-matrix.md"
 
+# The commit-stage hooks CI skips because a push-stage hook supersedes them, read from the workflow
+# so leg 1.1 cannot drift from it (see the 1.1 entry in LEGS).
+OT_SUPERSEDED_COMMIT_HOOKS="$(sed -n 's/^  SUPERSEDED_COMMIT_HOOKS: //p' .github/workflows/pre-commit.yml)"
+[[ -n "$OT_SUPERSEDED_COMMIT_HOOKS" ]] || { echo "test-matrix: SUPERSEDED_COMMIT_HOOKS not found in .github/workflows/pre-commit.yml" >&2; exit 1; }
+export OT_SUPERSEDED_COMMIT_HOOKS
+
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
 err() { echo -e "${RED}error:${NC} $*" >&2; }
@@ -116,25 +122,18 @@ EXPECT_HEAD=""
 # would otherwise vanish into a 0, propagates to THIS script's own exit code as
 # EXIT_NOT_MEASURED (5). See the note beside that constant.
 LEGS=(
-    "1.1|1|safe-precommit full run|scripts/safe-precommit.sh run --all-files|standard"
+    # The commit-stage hooks CI skips because a push-stage hook supersedes them (frontend-check,
+    # bandit, ...) are skipped here too, read from the workflow so the list cannot drift: leg 1.1b
+    # runs their supersets, and running both made one stage-1 run build the frontend checks twice.
+    "1.1|1|safe-precommit full run|SKIP=\$OT_SUPERSEDED_COMMIT_HOOKS scripts/safe-precommit.sh run --all-files|standard"
     # The push-stage tier (frontend production build, whole-tree bandit): `--all-files` alone runs
     # default-stage hooks only, so leg 1.1 does not prove what CI's second pre-commit step proves.
     "1.1b|1|safe-precommit push-stage run|scripts/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
+    # Legs 1.3, 1.4, 1.5 and 1.7 are not here: each ran a check one of the two hook legs above
+    # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
+    # covering hook). A check lives in exactly one leg of a stage-1 run.
     "1.2|1|backend test summary|scripts/run-backend-tests.sh --require-fresh --summary|standard"
-    # ⚠️ Named "backend + frontend test-quality audits" until 2026-09-07, with a command that
-    # had no frontend half — and this leg name was the ONLY place the matrix claimed to run the
-    # frontend auditor, so the rehearsal read as covering it while running nothing. Renamed
-    # rather than extended: `npm run test:audit` and `test:audit:selftest` are now steps inside
-    # frontend-check.sh, so leg 1.4 below executes both. Adding them here as well would be a
-    # second execution of a check already covered — the same duplication removed from
-    # run-integration-tests.sh's FIPS-off phase in the same change.
-    "1.3|1|backend test-quality audit|python3 scripts/audit-tests.py backend/tests|standard"
-    # Runs eslint, check:i18n, svelte-check, **vitest**, the frontend test auditor and its
-    # self-test. --check-only skips only the vite build.
-    "1.4|1|frontend check + vitest (no rebuild)|scripts/frontend-check.sh --no-claude --check-only|standard"
-    "1.5|1|docs-site build|cd docs-site && npm run build|standard"
     "1.6|1|deployment matrix validation|scripts/validate-deployments.sh --json|standard"
-    "1.7|1|version consistency|python3 scripts/release/check-version-consistency.py|standard"
     "1.8|1|route coverage|backend/venv/bin/python3 scripts/audit-route-coverage.py --json|standard"
     "1.9|1|dependency advisory audit|python3 scripts/dependency-audit.py|standard"
     # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
@@ -162,6 +161,15 @@ LEGS=(
     "3|3|deployment mode rehearsal (fresh-install + upgrade + lite)|scripts/release/65-rehearse.sh \"\$(tr -d '[:space:]' < VERSION)\"|standard"
     "3-pki|3|PKI/mTLS (prod+nginx only)|scripts/pki/run-pki-e2e-leg.sh --yes|standard"
     "4|4|image/release gates confirmation|scripts/release/50-scan.sh \"\$(tr -d '[:space:]' < VERSION)\"|standard"
+)
+
+# Leg ids that used to exist: `--only <id>` says where the check runs now instead of "unknown leg".
+# id|covering leg and hook
+REMOVED_LEGS=(
+    "1.3|leg 1.1 (hooks audit-tests and audit-tests-selftest, the backend audit and its self-test) and leg 1.1b (hook frontend-build runs the frontend test auditor and its self-test)"
+    "1.4|leg 1.1b (hook frontend-build: i18n, svelte-check, vitest with floors, the frontend audits and the vite build; hook guard-eslint-ratchet: eslint). Leg 1.1 skips the commit-stage frontend-check that 1.1b supersedes"
+    "1.5|leg 1.1b (hook docs-build)"
+    "1.7|leg 1.1 (hook version-consistency, the same --mode ci)"
 )
 
 usage() {
@@ -232,10 +240,10 @@ check_doc_sync() {
     # Stage 1: doc has a "| N | \`cmd\`" row for each numbered leg (1b is leg 1.1b).
     local stage1_rows
     stage1_rows="$(grep -cE '^\| [0-9]+b? \| ' "$DOC" || true)"
-    for n in 1 1b 2 3 4 5 6 7 8 9 10; do
+    for n in 1 1b 2 6 8 9 10; do
         grep -qE "^\| $n \| " "$DOC" || missing_in_doc+=("1.$n")
     done
-    [[ "$stage1_rows" -ge 11 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/11)")
+    [[ "$stage1_rows" -ge 7 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/7)")
 
     # Stage 2/3/4: doc has the matching header/anchor text.
     grep -q "Cycle 2A" "$DOC" || missing_in_doc+=("2a")
@@ -250,7 +258,7 @@ check_doc_sync() {
     grep -q '`2a-auth`' "$DOC" || missing_in_doc+=("2a-auth")
 
     # Reverse direction: every doc leg id has a LEGS entry.
-    local doc_leg_ids=(1.1 1.1b 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 1.10 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
+    local doc_leg_ids=(1.1 1.1b 1.2 1.6 1.8 1.9 1.10 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
     for id in "${doc_leg_ids[@]}"; do
         local found=false
         for entry in "${LEGS[@]}"; do
@@ -452,7 +460,13 @@ run_leg_inner() {
     for entry in "${LEGS[@]}"; do
         [[ "${entry%%|*}" == "$id" ]] && { IFS='|' read -r _ stage desc cmd contract <<< "$entry"; break; }
     done
-    [[ -n "${cmd:-}" ]] || { err "unknown leg: $id"; return $EXIT_MISUSE; }
+    if [[ -z "${cmd:-}" ]]; then
+        local removed
+        for removed in "${REMOVED_LEGS[@]}"; do
+            [[ "${removed%%|*}" == "$id" ]] && { err "leg $id was removed: its check runs in ${removed#*|}"; return $EXIT_MISUSE; }
+        done
+        err "unknown leg: $id"; return $EXIT_MISUSE
+    fi
     contract="${contract:-standard}"
 
     if [[ "$MODE_DRY_RUN" == "true" ]]; then

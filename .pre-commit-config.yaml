@@ -793,7 +793,6 @@ repos:
         pass_filenames: false
         files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|generate-architecture-diagrams\.sh)$)
 
-  # Shell script linting
   # Rust gates for the engine measurement spike workspace (tools/engine-spikes/).
   # One hook per gate so a failure names it; all call scripts/engine-spikes-gate.sh, the single
   # home of the cargo invocations. `language: system` needs cargo (rustup stable >= the workspace
@@ -856,11 +855,15 @@ repos:
         pass_filenames: false
         files: ^(engine/proto/|backend/app/engine_client/_gen/|scripts/gen-engine-proto\.sh$|backend/requirements-dev\.txt$)
 
+  # Shell script linting. 0.12.0.1 is the shellcheck-py release backend/requirements-dev.txt
+  # pins (the guard-shell-dead-code ratchet runs the same binary). `-x` follows `source`d files and
+  # `--source-path=SCRIPTDIR` resolves them relative to the script, so a sourced helper is linted
+  # with its caller's context (https://www.shellcheck.net/wiki/SC1091, `shellcheck --help`).
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1-1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
-        args: [--severity=warning]
+        args: [--severity=warning, -x, --source-path=SCRIPTDIR]
 
   # buf (https://buf.build/docs/): lint and breaking-change detection for engine/proto, the
   # contract between the backend and ot-engine. Built from the pinned release by pre-commit with

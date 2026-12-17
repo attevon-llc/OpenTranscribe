@@ -809,6 +809,14 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+      # A baseline that reached zero stays there: every file named in scripts/guards/baselines/ZERO
+      # must exist and hold no entry. The change that empties a baseline adds its name to ZERO.
+      - id: guard-baseline-zero
+        name: baselines that reached zero stay empty (scripts/guards/baselines/ZERO)
+        entry: python3 scripts/guards/check_baseline_zero.py
+        language: system
+        pass_filenames: false
+        files: ^scripts/guards/(baselines/|check_baseline_zero\.py$)
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

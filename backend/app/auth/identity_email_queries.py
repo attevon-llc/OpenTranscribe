@@ -84,7 +84,7 @@ def open_invitations_for(db: Session, email: str) -> Query[UserInvitation]:
     """The unused, unrevoked invitations to an address (stored normalised, so compared exactly).
 
     ``user_invitation.email`` is written only through ``normalize_identity_email`` and v502
-    lowered the older rows, so the plain ``ix_user_invitation_email`` index serves this.
+    lowered the older rows, so the plain ``idx_user_invitation_email`` index (v377) serves this.
     """
     return db.query(UserInvitation).filter(
         UserInvitation.email == normalize_identity_email(email),

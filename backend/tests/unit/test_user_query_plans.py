@@ -160,12 +160,17 @@ def test_the_direct_sql_login_read_is_a_point_read_on_the_lower_email_index(seed
 
 
 def test_open_invitations_are_found_by_the_stored_address_index(seed_session):
-    """Invitations store the normalised address, so the plain email index serves the lookup."""
+    """Invitations store the normalised address, so the plain email index serves the lookup.
+
+    The migrated schema names that index (``idx_user_invitation_email``, revision v377), not
+    the model's ``index=True``, so the test asks the database which indexes lead with ``email``.
+    """
     db = seed_session
     plan = explain_last(
         db, lambda: ieq.open_invitations_for(db, "Someone@Example.com").all(), forced=True
     )
-    assert_index_used(plan, "ix_user_invitation_email")
+    served_by = indexes_led_by(db, "user_invitation", "email")
+    assert index_names_read(plan) & served_by, f"none of {sorted(served_by)} read\n{render(plan)}"
 
 
 def test_counting_email_case_collisions_reads_the_directory_once(seed_session):

@@ -54,7 +54,15 @@ _FRONTEND_SUFFIXES = ('.ts', '.js', '.svelte')
 _CALLER_TREES = ('scripts', 'backend/scripts', 'frontend/scripts', '.github', 'monitoring', 'nginx')
 _CALLER_SUFFIXES = ('.sh', '.py', '.js', '.mjs', '.yml', '.yaml', '.conf', '.json', '.toml')
 _DOC_SUFFIXES = ('.md', '.mdx')
-_API_TOKEN = r'/(?:{roots})/[\w\-./{{}}$<>:]*[\w}}>]'
+_API_TOKEN = r'/(?:{roots})(?:/[\w\-./{{}}$<>:]*[\w}}>]|(?![\w\-/]))'
+_DOC_CALL = re.compile(r'\b(GET|POST|PUT|PATCH|DELETE)\s+`?(/[\w\-./{}:<>$]*[\w}>])')
+_VERB_CALL = re.compile(r'\.(get|post|put|patch|delete)\s*(?:<[^()]*>)?\(\s*$')
+_VERB_OPTION = re.compile(r"""method\s*:\s*['"`](get|post|put|patch|delete)['"`]""", re.IGNORECASE)
+_CALLER_EXCLUDED = (
+    'audit-route-coverage',
+    'bench',
+    '/perf/',
+)  # tools that test routes call nothing
 _CONST = re.compile(r'\b([A-Za-z_]\w*)\s*(?::[^=\n]+)?=\s*(["\'`])(/[^"\'`]*)\2')
 _LITERAL = re.compile(r'(["\'`])((?:\\.|(?!\1).)*)\1')
 _PLACEHOLDER_REF = re.compile(r'\$\{(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*)\}')
@@ -131,30 +139,49 @@ def _api_segments(path: str) -> tuple[str, ...]:
     return segs if segs[:2] == ('', 'api') else ('', 'api', *segs[1:])
 
 
-def _matches(route: tuple[str, ...], candidate: tuple[str, ...]) -> bool:
+def _is_param(seg: str) -> bool:
+    return seg.startswith('{') and seg.endswith('}')
+
+
+def _matches(route: tuple[str, ...], candidate: tuple[str, ...], *, strict: bool = False) -> bool:
+    """Same shape; a wildcard stands only for a parameter. ``strict``: a literal never does."""
     if len(route) != len(candidate):
         return False
     for r_seg, c_seg in zip(route, candidate, strict=True):
-        r_param = r_seg.startswith('{') and r_seg.endswith('}')
         if _WILD in c_seg:
-            if not r_param:
+            if not _is_param(r_seg):
                 return False
-        elif not r_param and r_seg != c_seg:
+        elif _is_param(r_seg):
+            if strict:
+                return False
+        elif r_seg != c_seg:
             return False
     return True
 
 
+def _literal_over_param(route: tuple[str, ...], candidate: tuple[str, ...]) -> int:
+    """How many parameters of ``route`` a literal segment of ``candidate`` stands in for."""
+    return sum(1 for r, c in zip(route, candidate, strict=True) if _is_param(r) and _WILD not in c)
+
+
 class _Named:
-    """Paths the repo names: whole ones, and tails whose leading base is a variable."""
+    """Paths the repo names, each with the HTTP method it names it with (``None`` = unknown).
+
+    Whole paths, and tails whose leading base is a variable. A literal never satisfies a route
+    parameter when a route spells that literal (``/tasks/recover`` is not ``/tasks/{task_id}``),
+    and a one-segment tail must be the literal last segment of a route.
+    """
 
     def __init__(self) -> None:
-        self.whole: set[tuple[str, ...]] = set()
-        self.tails: set[tuple[str, ...]] = set()
+        self.whole: set[tuple[str | None, tuple[str, ...]]] = set()
+        self.tails: set[tuple[str | None, tuple[str, ...]]] = set()
 
-    def add_literal(self, body: str, consts: dict[str, list[str]]) -> None:
+    def add_literal(
+        self, body: str, consts: dict[str, list[str]], method: str | None = None
+    ) -> None:
         """Record one string or template literal of the frontend source.
 
-        A base constant defined more than once in a file (one per class) stands for each value.
+        A base constant with more than one preceding definition stands for the nearest one.
         """
         texts = [body]
         for name in dict.fromkeys(_PLACEHOLDER_REF.findall(body)):
@@ -166,21 +193,49 @@ class _Named:
                     for v in consts[name]
                 ] or texts
         for text in texts:
-            self._add(text)
+            self._add(text, method)
 
-    def _add(self, text: str) -> None:
+    def _add(self, text: str, method: str | None) -> None:
         if text.startswith('/') and len(text) > 1:
-            self.whole.add(_api_segments(text))
+            self.whole.add((method, _api_segments(text)))
         elif text.startswith('${') and '}/' in text:
             tail = _segments('/' + text.split('}/', 1)[1])[1:]
             if any(seg and seg != _WILD for seg in tail):
-                self.tails.add(tail)
+                self.tails.add((method, tail))
 
-    def matches(self, route: tuple[str, ...]) -> bool:
-        """True when some recorded path can be the call of ``route``."""
-        return any(_matches(route, c) for c in self.whole) or any(
-            len(route) > len(t) and _matches(route[-len(t) :], t) for t in self.tails
-        )
+    def matching(
+        self, routes: list[tuple[str, tuple[str, ...]]]
+    ) -> set[tuple[str, tuple[str, ...]]]:
+        """The ``(method, route)`` pairs some recorded path can be the call of."""
+        credited: set[tuple[str, tuple[str, ...]]] = set()
+        for method, cand in self.whole:
+            same = [r for _, r in routes if _matches(r, cand)]
+            best = min((_literal_over_param(r, cand) for r in same), default=0)
+            credited.update(
+                (m, r)
+                for m, r in routes
+                if method in (None, m)
+                and _matches(r, cand)
+                and _literal_over_param(r, cand) == best
+            )
+        for method, tail in self.tails:
+            credited.update(
+                (m, r)
+                for m, r in routes
+                if method in (None, m)
+                and len(r) > len(tail)
+                and _matches(r[-len(tail) :], tail, strict=len(tail) == 1)
+            )
+        return credited
+
+
+def _literal_method(line: str, start: int) -> str | None:
+    """The HTTP verb a literal is the URL of: ``axios.get(<literal>`` or ``method: 'post'``."""
+    if m := _VERB_CALL.search(line[:start]):
+        return m[1].upper()
+    if m := _VERB_OPTION.search(line):
+        return m[1].upper()
+    return None
 
 
 def called_paths(root: Path, roots: tuple[str, ...]) -> _Named:
@@ -192,21 +247,27 @@ def called_paths(root: Path, roots: tuple[str, ...]) -> _Named:
         if 'generated' not in p.parts and '.test.' not in p.name and 'test-mocks' not in p.parts
     ]
     for path in frontend:
-        text = _read(path)
         consts: dict[str, list[str]] = {}
-        for m in _CONST.finditer(text):
-            consts.setdefault(m[1], []).append(m[3])
-        for line in text.splitlines():
-            for _quote, body in _LITERAL.findall(line):
-                named.add_literal(body, consts)
+        for line in _read(path).splitlines():
+            for m in _CONST.finditer(line):
+                consts[m[1]] = [m[3]]  # the nearest preceding definition
+            for lit in _LITERAL.finditer(line):
+                named.add_literal(lit[2], consts, _literal_method(line, lit.start()))
     token = re.compile(_API_TOKEN.format(roots='|'.join(roots)))
     others = [
-        p for tree in _CALLER_TREES for p in _files(root, tree, _CALLER_SUFFIXES, optional=True)
+        p
+        for tree in _CALLER_TREES
+        for p in _files(root, tree, _CALLER_SUFFIXES, optional=True)
+        if not any(x in p.relative_to(root).as_posix() for x in _CALLER_EXCLUDED)
     ]
     others += sorted(root.glob('docker-compose*.yml'))
-    others += _files(root, 'docs-site/docs', _DOC_SUFFIXES)
-    for path in others:
-        named.whole.update(_segments(m) for m in token.findall(_read(path)))
+    others += [p for p in (root / 'opentr.sh', root / 'opentranscribe.sh') if p.is_file()]
+    docs = _files(root, 'docs-site/docs', _DOC_SUFFIXES)
+    for path in [*others, *docs]:
+        named.whole.update((None, _segments(m)) for m in token.findall(_read(path)))
+    for path in docs:  # ``POST /search/repair-indices``: a method and a path, with or without /api
+        for method, doc_path in _DOC_CALL.findall(_read(path)):
+            named.whole.add((method, _api_segments(doc_path)))
     return named
 
 
@@ -240,10 +301,12 @@ def endpoint_findings(root: Path) -> dict[str, int]:
     roots = tuple(sorted({p.split('/')[1] for _, p in found_endpoints}))
     named = called_paths(root, roots)
     evidence = tested(root, roots)
+    routes = [(m, tuple(p.rstrip('/').split('/'))) for m, p in found_endpoints]
+    called = named.matching(routes)
     found: dict[str, int] = {}
     for method, path in found_endpoints:
         route = tuple(path.rstrip('/').split('/'))
-        if not named.matches(route):
+        if (method, route) not in called:
             found[f'endpoint-no-caller::{method} {path}'] = 1
         if not audit._covered(method, path, evidence):
             found[f'endpoint-no-test::{method} {path}'] = 1

@@ -208,6 +208,97 @@ def test_a_planted_untested_task_fails_the_guard(tmp_path: Path) -> None:
     assert guard.main(argv) == 1  # called, so only task-no-test can be the finding
 
 
+MATCHER_SPEC = json.dumps(
+    {
+        "paths": {
+            "/api/items/{item_id}": {"get": {}, "delete": {}},
+            "/api/items/search": {"post": {}},
+            "/api/items/{item_id}/edit": {"put": {}},
+            "/api/things/{thing_id}": {"get": {}},
+            "/health": {"get": {}},
+            "/api/docs-only/{doc_id}": {"get": {}},
+            "/api/launcher/start": {"post": {}},
+            "/api/tooling/hit": {"get": {}},
+            "/api/dup/all": {"delete": {}},
+            "/api/dup/other": {"get": {}},
+        }
+    }
+)
+
+
+def _no_caller(tmp_path: Path, **files: str) -> set[str]:
+    found = _findings(_tree(tmp_path, **{"backend/openapi.json": MATCHER_SPEC, **files}))
+    return {f.split("::", 1)[1] for f in found if f.startswith("endpoint-no-caller::")}
+
+
+def test_g1_a_one_segment_tail_credits_only_a_route_that_ends_in_that_literal(
+    tmp_path: Path,
+) -> None:
+    ts = "const a = `${x}/edit`;\nconst b = `(${phase.done}/${phase.total})`;\n"
+    missing = _no_caller(tmp_path, **{"frontend/src/lib/api/t.ts": ts})
+    assert "PUT /api/items/{item_id}/edit" not in missing
+    assert "GET /api/things/{thing_id}" in missing, "a UI label is not a call"
+    assert "DELETE /api/items/{item_id}" in missing
+
+
+def test_g2_a_literal_does_not_credit_a_parameter_route_when_a_literal_route_spells_it(
+    tmp_path: Path,
+) -> None:
+    ts = "axios.post('/items/search');\naxios.get('/things/abc');\n"
+    missing = _no_caller(tmp_path, **{"frontend/src/lib/api/t.ts": ts})
+    assert "POST /api/items/search" not in missing
+    assert "GET /api/items/{item_id}" in missing, "search is the literal route, not an id"
+    assert "GET /api/things/{thing_id}" not in missing, "no literal route: a literal id is a call"
+
+
+def test_g3_the_http_method_must_agree(tmp_path: Path) -> None:
+    ts = "axios.get(`/items/${id}`);\nfetch('/things/x', { method: 'DELETE' });\n"
+    missing = _no_caller(tmp_path, **{"frontend/src/lib/api/t.ts": ts})
+    assert "GET /api/items/{item_id}" not in missing
+    assert "DELETE /api/items/{item_id}" in missing, "only GET is called"
+    assert "GET /api/things/{thing_id}" in missing, "only DELETE is called"
+
+
+def test_g4_a_base_constant_means_its_nearest_preceding_definition(tmp_path: Path) -> None:
+    ts = (
+        "class A {\n  BASE = '/dup';\n  other = () => axios.get(`${this.BASE}/other`);\n}\n"
+        "class B {\n  BASE = '/items';\n  all = () => axios.delete(`${this.BASE}/all`);\n}\n"
+    )
+    missing = _no_caller(tmp_path, **{"frontend/src/lib/api/t.ts": ts})
+    assert "DELETE /api/dup/all" in missing, "B.BASE is /items, not /dup"
+    assert "GET /api/dup/other" not in missing
+
+
+def test_g5_a_bare_root_path_is_a_caller(tmp_path: Path) -> None:
+    probe = {"scripts/probe.sh": "curl localhost/health\n"}
+    assert "GET /health" not in _no_caller(tmp_path, **probe)
+
+
+def test_g6_route_test_and_benchmark_tools_are_not_callers(tmp_path: Path) -> None:
+    missing = _no_caller(
+        tmp_path,
+        **{
+            "scripts/audit-route-coverage2.py": "X = '/api/tooling/hit'\n",
+            "scripts/perf/load/routes.py": "X = '/api/tooling/hit'\n",
+        },
+    )
+    assert "GET /api/tooling/hit" in missing
+
+
+def test_g10_a_documented_method_and_path_without_the_api_prefix_is_a_caller(
+    tmp_path: Path,
+) -> None:
+    doc = "Call `POST /launcher/start` and GET /docs-only/{doc_id}.\n"
+    missing = _no_caller(tmp_path, **{"docs-site/docs/x.md": doc})
+    assert "POST /api/launcher/start" not in missing
+    assert "GET /api/docs-only/{doc_id}" not in missing
+
+
+def test_g11_the_root_launchers_are_callers(tmp_path: Path) -> None:
+    missing = _no_caller(tmp_path, **{"opentr.sh": "curl localhost/api/launcher/start\n"})
+    assert "POST /api/launcher/start" not in missing
+
+
 def test_a_test_request_covers_only_its_method_and_path(tmp_path: Path) -> None:
     found = _findings(_tree(tmp_path))
     assert "endpoint-no-test::GET /api/files/{file_uuid}" not in found

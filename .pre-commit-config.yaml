@@ -787,6 +787,16 @@ repos:
         language: system
         pass_filenames: false
         files: \.sh$|^scripts/guards/(check_shell_helpers\.py|_baseline\.py|(baselines|allowlists)/shell_helpers\.txt)$
+      # Endpoints nothing calls or tests, and Celery tasks nothing dispatches (baselines/usage.txt).
+      # Its callers are the frontend, scripts, workflows, compose, docs and the backend tests, so
+      # nearly any change can alter it; about 17 s, so always_run at the push stage.
+      - id: guard-usage
+        name: endpoints with no caller or test, tasks with no dispatcher (baselined)
+        entry: python3 scripts/guards/check_usage.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

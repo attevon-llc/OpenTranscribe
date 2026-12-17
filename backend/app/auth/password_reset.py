@@ -276,6 +276,7 @@ def confirm_password_reset(
     result = validate_password(
         new_password,
         email=str(user.email),
+        full_name=user.full_name,
         mfa_protected=user_is_mfa_protected(db, user),
     )
     if not result.is_valid:

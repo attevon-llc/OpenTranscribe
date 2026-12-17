@@ -128,6 +128,7 @@ class _FakeUser:
     def __init__(self):
         self.id = 1
         self.email = "user@example.com"
+        self.full_name = None
         self.hashed_password = _OLD_HASH
         self.password_changed_at = None
         self.must_change_password = True

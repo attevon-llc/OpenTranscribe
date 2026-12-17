@@ -302,6 +302,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Request bodies are limited (`MAX_REQUEST_BODY_BYTES`, 1 MiB); password-reset and verification take the same path whether or not the account exists; user text is escaped in HTML email; SMTP never sends credentials unencrypted.
 - A stored secret that cannot be decrypted raises an error (`409 stored_value_unreadable`) instead of reading as "not set".
 - MediaCMS tokens are percent-encoded in the media-info URL.
+- An emailed password reset now refuses a new password that contains part of the account's name, as every other way of setting a password already did.
 - S3 and SMB watch sources refuse cloud instance-metadata addresses even when `WATCH_ALLOW_PRIVATE_ENDPOINTS` is on (the default); before, the flag skipped the check entirely. The server name is now resolved in both modes, so a host DNS cannot resolve (such as a NetBIOS-only SMB name) is refused: use its DNS name or IP address. [Watch sources](https://docs.opentranscribe.app/docs/user-guide/watch-sources).
 - A plain admin can no longer restore a removed super admin; the last-super-admin rule is checked on every erasure run.
 - An organization admin's erase-file route answers 404 for a recording under platform quarantine.

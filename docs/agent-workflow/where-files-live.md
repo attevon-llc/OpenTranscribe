@@ -26,5 +26,5 @@ Rules of thumb:
   exists (a missing source creates empty root-owned folders in `/`).
 - A worktree borrows another checkout's frontend packages with `scripts/link-shared-node-modules.sh
   <other>/frontend/node_modules` (one link per package, `$app` and the tool caches local), never by symlinking the
-  whole `node_modules`: SvelteKit 3 writes `node_modules/$app/tsconfig.json` with relative paths, so `$lib` and the
+  whole `node_modules` (knip follows a symlinked `node_modules` out of the checkout: 348 false findings, 0 with a `cp -al` hardlink copy of the main checkout's, which is the simplest option): SvelteKit 3 writes `node_modules/$app/tsconfig.json` with relative paths, so `$lib` and the
   route types would resolve into the other checkout and svelte-check (guard-nuia) would judge the wrong tree.

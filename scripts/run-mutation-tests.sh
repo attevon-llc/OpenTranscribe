@@ -332,7 +332,7 @@ check_baseline() {
     esc="${dotted//./[.]}"
     blk=$(tr '\r' '\n' < "$log" | sed $'s/\033\\[[0-9;]*m//g' \
           | sed -n "/^$SUMMARY_BEGIN key=$key /,/^$SUMMARY_END key=$key /p")
-    end_line=$(printf '%s\n' "$blk" | grep -m1 -F "$SUMMARY_END key=$key " || true)
+    end_line=$(grep -m1 -F "$SUMMARY_END key=$key " <<<"$blk" || true)
     if [[ -z "$end_line" ]]; then
         echo -e "${YELLOW}$key: $log has no completed-run marker — NOT MEASURED.${NC}" >&2
         echo -e "${YELLOW}  The summary block is written only when the run finishes, so an${NC}" >&2
@@ -501,7 +501,7 @@ MODULE=""
 DRY_RUN=false
 SHOW_ID=""
 PARALLEL=false
-# exported: read only by the sourced lib/mutation-stack.sh, which shellcheck does not follow (SC2034)
+# exported: read only by the sourced lib/mutation-stack.sh
 export FRESH_NAME="" PAR_MODULES="" PAR_JOBS=3
 COMPARE_A=""
 COMPARE_B=""

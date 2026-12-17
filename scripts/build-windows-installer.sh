@@ -249,13 +249,13 @@ download_models() {
         print_error "No verified engine models at ${model_cache}/engine (engine-provision.json missing)"
         exit 1
     fi
-    cp -r "${model_cache}/engine"/. "${PACKAGE_DIR}/models/engine/"
+    cp -R "${model_cache}/engine"/. "${PACKAGE_DIR}/models/engine/"
     # The builder's licence acceptances are not the installing operator's (plan D15).
     rm -rf "${PACKAGE_DIR}/models/engine/licences"
     print_info "  Copied verified engine models"
 
     if [ -d "${model_cache}/nltk_data" ] && [ "$(ls -A "${model_cache}/nltk_data" 2>/dev/null)" ]; then
-        cp -r "${model_cache}/nltk_data"/. "${PACKAGE_DIR}/models/nltk_data/"
+        cp -R "${model_cache}/nltk_data"/. "${PACKAGE_DIR}/models/nltk_data/"
         print_info "  Copied NLTK data files"
     else
         print_warning "No NLTK data found to copy"

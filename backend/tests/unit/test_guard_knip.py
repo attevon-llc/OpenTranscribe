@@ -5,7 +5,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -177,6 +179,23 @@ def test_committed_baselines_are_well_formed_and_reasoned():
         assert len(entry.reason.split()) >= 3
 
 
+@pytest.fixture
+def same_fs_tmp():
+    """A scratch dir on the repo's filesystem, so ``node_modules`` can be hardlink-copied (pytest's tmp_path is on /)."""
+    base = _REPO / ".claude" / "tmp"
+    base.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="knip-test-", dir=base) as name:
+        yield Path(name)
+
+
+def _hardlink_node_modules(frontend: Path) -> None:
+    """knip follows a symlinked node_modules out of the tree; a ``cp -al`` copy is what it measures correctly."""
+    subprocess.run(
+        ["cp", "-al", str(_REPO / "frontend" / "node_modules"), str(frontend / "node_modules")],
+        check=True,
+    )
+
+
 @pytest.mark.host_venv_only
 def test_real_repo_passes_with_committed_baselines(capsys):
     """Runs knip and madge for real (about 15 s)."""
@@ -185,14 +204,15 @@ def test_real_repo_passes_with_committed_baselines(capsys):
 
 
 @pytest.mark.host_venv_only
-def test_real_repo_with_planted_export_fails(tmp_path, capsys):
+def test_real_repo_with_planted_export_fails(same_fs_tmp, capsys):
+    tmp_path = same_fs_tmp
     """A copy of the frontend tree with a new unused export is caught by the real tools."""
     frontend = tmp_path / "frontend"
     shutil.copytree(
         _REPO / "frontend", frontend, symlinks=True,
         ignore=shutil.ignore_patterns("node_modules", ".svelte-kit", "dist", "coverage"),
     )  # fmt: skip
-    (frontend / "node_modules").symlink_to(_REPO / "frontend" / "node_modules")
+    _hardlink_node_modules(frontend)
     (frontend / "src" / "lib" / "_probe.ts").write_text("export const plantedUnused = 1;\n")
     assert guard.main(["--root", str(tmp_path)]) == 1
     assert "exports::src/lib/_probe.ts::plantedUnused" in capsys.readouterr().out
@@ -343,12 +363,13 @@ def test_committed_production_baseline_is_well_formed_and_reasoned():
 
 
 @pytest.mark.host_venv_only
-def test_real_knip_flags_an_export_that_only_a_test_imports(tmp_path):
+def test_real_knip_flags_an_export_that_only_a_test_imports(same_fs_tmp):
+    tmp_path = same_fs_tmp
     """The shipped knip.production.json, run for real on a tiny tree with one planted export."""
     frontend = tmp_path / "frontend"
     for name in ("src/routes", "src/lib"):
         (frontend / name).mkdir(parents=True)
-    (frontend / "node_modules").symlink_to(_REPO / "frontend" / "node_modules")
+    _hardlink_node_modules(frontend)
     shutil.copy(_REPO / "frontend" / "knip.production.json", frontend)
     (frontend / "package.json").write_text('{"name": "t", "type": "module", "version": "0.0.0"}')
     (frontend / "src/lib/x.ts").write_text("export const used = 1;\nexport const onlyTested = 2;\n")

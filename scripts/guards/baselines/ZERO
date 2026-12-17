@@ -1,0 +1,15 @@
+# Baselines that reached zero and must stay empty (scripts/guards/check_baseline_zero.py).
+# The list only grows: the change that empties a baseline adds its name here in the same commit.
+api_boundary.txt
+buf_lint.txt
+hidden_mypy.txt
+knip.txt
+madge_cycles.txt
+migration_safety.txt
+process_ids.txt
+raw_env.txt
+stylelint.txt
+suppressions.txt
+svelte_unused.txt
+type_ignore.txt
+vulture.txt

@@ -139,8 +139,8 @@ if ! declare -F resolve_default_branch >/dev/null 2>&1; then
     resolve_default_branch() {
         curl -fsSL --connect-timeout 10 --max-time 20 \
             "https://api.github.com/repos/attevon-llc/OpenTranscribe" 2>/dev/null \
-            | grep -m1 '"default_branch"' \
-            | sed -E 's/.*"default_branch"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
+            | grep '"default_branch"' \
+            | sed -E '1!d; s/.*"default_branch"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
             || true
     }
 fi
@@ -155,8 +155,8 @@ resolve_latest_release() {
     local tag
     tag=$(curl -fsSL --connect-timeout 10 --max-time 20 \
         "${OPENTRANSCRIBE_API_BASE:-https://api.github.com/repos/attevon-llc/OpenTranscribe}/releases/latest" 2>/dev/null \
-        | grep -m1 '"tag_name"' \
-        | sed -E 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
+        | grep '"tag_name"' \
+        | sed -E '1!d; s/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
         || true)
     [[ $tag =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
     printf 'v%s\n' "${tag#v}"
@@ -337,26 +337,14 @@ fix_model_cache_permissions() {
 # ===== hardware detection =====
 
 detect_nvidia_runtime() {
-    # ⚠️ THIS `| grep -q` IS SAFE ONLY BECAUSE THIS FILE DOES NOT SET `pipefail`.
-    # DO NOT ADD `set -o pipefail` TO THIS SCRIPT WITHOUT REWRITING THIS PROBE.
-    #
-    # `grep -q` exits at its first match while `docker info` is still writing, so
-    # `docker info` takes SIGPIPE and exits 141. Without pipefail the pipeline's
-    # status is grep's (0 = matched) and the answer is correct. WITH pipefail the
-    # 141 wins and a MATCH is read as a NON-MATCH — intermittently, once per a few
-    # hundred invocations, which is how it survives review.
-    #
-    # That inversion is not hypothetical: it is exactly what happened in opentr.sh
-    # (`set -uo pipefail`), where it dropped the GPU overlays and ran an entire
-    # dev stack on CPU, and in
-    # setup-opentranscribe.sh (`set -uo pipefail` + `set -e`), where the wrong answer
-    # is written into the user's .env and never re-detected. Both now capture
-    # `docker info` into a variable and substring-match; see
-    # `docker_runtime_has_nvidia` in either file, and
-    # backend/tests/unit/test_opentr_docker_probe_sigpipe.py.
+    # `grep -c`, never `| grep -q`: grep -q exits at its first match while `docker info` is
+    # still writing, `docker info` takes SIGPIPE, and under `pipefail` a MATCH reads as a
+    # NON-MATCH, intermittently (about 1 in 250 here). This file sets no pipefail, but the
+    # same probe inverted in opentr.sh and setup-opentranscribe.sh, which do; grep -c reads to
+    # EOF and is right either way. See backend/tests/unit/test_opentr_docker_probe_sigpipe.py.
     #
     # Check if NVIDIA Container Runtime is available
-    if docker info 2>/dev/null | grep -q "Runtimes.*nvidia"; then
+    if [ "$(docker info 2>/dev/null | grep -c "Runtimes.*nvidia")" -gt 0 ]; then
         echo "nvidia"
     else
         echo "default"
@@ -2303,7 +2291,7 @@ cmd_health() {
             echo "  ✅ NGINX: Healthy (https://$nginx_server_name)"
         else
             # Check if container is running but not responding
-            if docker compose "${compose_chain[@]}" ps nginx 2>/dev/null | grep -q "Up"; then
+            if [ "$(docker compose "${compose_chain[@]}" ps nginx 2>/dev/null | grep -c "Up")" -gt 0 ]; then
                 echo "  ⚠️  NGINX: Running but not responding"
             else
                 echo "  ❌ NGINX: Not running"
@@ -2481,7 +2469,7 @@ version_detect_local() {
     [ -n "$local_version" ] || local_version="unknown"
 
     # Fallback: ask the container directly (backend up, port not published).
-    if [ "$local_version" = "unknown" ] && docker compose ps 2>/dev/null | grep -q "backend.*Up"; then
+    if [ "$local_version" = "unknown" ] && [ "$(docker compose ps 2>/dev/null | grep -c "backend.*Up")" -gt 0 ]; then
         local_version=$(docker compose exec -T backend printenv APP_VERSION 2>/dev/null | tr -d '\r' || echo "unknown")
         [ -n "$local_version" ] || local_version="unknown"
     fi

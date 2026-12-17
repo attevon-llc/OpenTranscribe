@@ -57,17 +57,11 @@ class Gap:
 
 #: Known gaps. Add nothing without a reason and a closing work item; remove an entry when its
 #: work item widens the hook pattern (the test then fails until the entry is deleted).
-_ENGINE_FIXTURES = (
-    "two fixture generators beside Rust tests; no Python hook pattern reaches engine/"
-)
 _SPIKES = (
     "the Python half of the engine spikes, which RS-2 deletes once the paper benchmark has run"
 )
 
 GAPS: list[Gap] = [
-    Gap("ruff-check", "engine/crates/", _ENGINE_FIXTURES, "XL-W (widen the hook `files`)"),
-    Gap("ruff-format", "engine/crates/", _ENGINE_FIXTURES, "XL-W (widen the hook `files`)"),
-    Gap("mypy", "engine/crates/", _ENGINE_FIXTURES, "XL-W (widen the hook `files`)"),
     Gap(
         "mypy",
         "scripts/",
@@ -78,38 +72,27 @@ GAPS: list[Gap] = [
     Gap("mypy", "tools/engine-spikes/", _SPIKES, "RS-2"),
     Gap(
         "bandit",
-        ".claude/skills/",
-        "the hook is `files: ^backend/`",
-        "XL-W (widen the hook `files`)",
-    ),
-    Gap("bandit", "engine/crates/", _ENGINE_FIXTURES, "XL-W (widen the hook `files`)"),
-    Gap(
-        "bandit",
         "scripts/",
-        "the hook is `files: ^backend/`; ruff's `S` family (flake8-bandit rules) is the "
-        "enforcement for scripts/ once PY-1b selects it for the shared base",
+        "the bandit hooks cover backend/ and .claude/skills/; ruff's `S` family "
+        "(flake8-bandit rules) is the enforcement for scripts/ once PY-1b selects it for the "
+        "shared base",
         "PY-1b",
     ),
-    Gap("bandit", "tools/engine-spikes/", _SPIKES, "RS-2"),
     Gap(
-        "vulture",
-        ".claude/skills/",
-        "check_vulture.py scans backend/app, backend/scripts and scripts only",
-        "XL-W (widen the hook `files` and TARGETS)",
+        "bandit",
+        "engine/crates/",
+        "the two Python files there are fixture generators under `tests/`, and bandit skips "
+        "test directories (`exclude_dirs` in the root pyproject.toml), as it does backend/tests/",
+        "none: by design",
     ),
+    Gap("bandit", "tools/engine-spikes/", _SPIKES, "RS-2"),
     Gap(
         "vulture",
         "backend/alembic/",
         "revisions are loaded by name from the migration runner, so nothing imports them; "
         "check_vulture.py does not scan the directory",
-        "XL-W (widen the hook `files` and TARGETS), with BE-7 for the findings",
-    ),
-    Gap(
-        "vulture",
-        "backend/scripts/",
-        "check_vulture.py scans it, but the hook `files` omits it, so editing a file there does "
-        "not run the guard",
-        "XL-W (widen the hook `files`)",
+        "BE-7: whitelist the 36 module constants vulture flags in 18 shipped revisions (their "
+        "code is never edited), then widen the hook `files` and TARGETS",
     ),
     Gap(
         "vulture",
@@ -118,7 +101,6 @@ GAPS: list[Gap] = [
         "(check_vulture.py docstring); a test-only helper is a test-integrity finding, not dead code",
         "none: by design",
     ),
-    Gap("vulture", "engine/crates/", _ENGINE_FIXTURES, "XL-W (widen the hook `files`)"),
     Gap("vulture", "tools/engine-spikes/", _SPIKES, "RS-2"),
 ]
 

@@ -74,7 +74,7 @@ check_docker() {
     return 0
   fi
 
-  if echo "$docker_output" | grep -qi "permission denied"; then
+  if grep -qi "permission denied" <<<"$docker_output"; then
     echo ""
     echo "❌ Error: Permission denied accessing Docker."
     echo ""
@@ -90,7 +90,7 @@ check_docker() {
     echo "  newgrp docker"
     echo ""
     echo "Or re-run this script with sudo."
-  elif echo "$docker_output" | grep -qi "cannot connect\|is the docker daemon running\|no such file"; then
+  elif grep -qi "cannot connect\|is the docker daemon running\|no such file" <<<"$docker_output"; then
     echo ""
     echo "❌ Error: Docker daemon is not running."
     echo ""
@@ -1338,7 +1338,7 @@ restore_database() {
   # isn't up to do that decryption.
   if [ "$from_s3" = true ]; then
     # shellcheck disable=SC2086
-    if ! docker compose $compose_files ps backend 2>/dev/null | grep -q "Up"; then
+    if [ "$(docker compose $compose_files ps backend 2>/dev/null | grep -c "Up")" -eq 0 ]; then
       echo "❌ Error: --from-s3 needs the backend container running (it holds the only"
       echo "   decryption key for the S3 credentials). Start it with '$frontend_cmd start dev'"
       echo "   (or 'start prod'), or fetch manually:"

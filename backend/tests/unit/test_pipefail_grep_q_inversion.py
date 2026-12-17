@@ -81,10 +81,7 @@ _GREP_Q_RE = re.compile(r"\|\s*grep\s+-[a-zA-Z]*q")
 # failing at a QUARTER of the buffer and is already intermittent there, which is the same
 # time-not-size story as everything else in this file. Pinned by
 # `test_opentr_docker_probe_sigpipe.py::test_the_printf_exemption_has_a_measured_ceiling`.)
-SAFE_PRODUCERS: dict[str, str] = {
-    'scripts/release-tests/selftest-rollback-fault-injection.sh::bash "$WORKDIR/bare-check.sh" 2>/dev/null': "the marker is the fixture's FINAL write — its only other statement redirects to /dev/null — so a match leaves the producer with nothing more to write, and no match means grep read to EOF",
-    'scripts/release-tests/selftest-rollback-fault-injection.sh::bash "$WORKDIR/guarded-check.sh" 2>/dev/null': "as above — the sibling fixture, same last-write-is-the-marker structure",
-}
+SAFE_PRODUCERS: dict[str, str] = {}
 
 
 def _producer(segment: str) -> str:

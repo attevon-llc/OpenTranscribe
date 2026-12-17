@@ -99,6 +99,23 @@ def test_list_resolves_every_guard_from_the_real_config():
         "check-i18n",
         "audit-tests",
         "test-audit",
+        "layout-root",
+        "layout-scripts",
+        "layout-backend",
+        "layout-frontend",
+        "layout-tests",
+        "naming-leaks",
+        "yaml-lint",
+        "sql-lint",
+        "shell-dead-code",
+        "docs-typecheck",
+        "test-skips",
+        "tier-matrix",
+        "parity-ledger",
+        "docs-vs-code",
+        "shell-helpers",
+        "usage",
+        "baseline-zero",
     ):
         assert expected in names
     real = yaml.safe_load((_REPO / ".pre-commit-config.yaml").read_text(encoding="utf-8"))

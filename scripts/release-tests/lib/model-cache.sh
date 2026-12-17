@@ -71,17 +71,17 @@ mc_seed_split_subdir() {
                 rsync -a --copy-links "${excl[@]}" --max-size="$((MC_LINK_MIN_BYTES - 1))" "$src/" "$dst/"
         } 2>/dev/null || {
             gr_warn "could not link-seed $src; falling back to a full copy"
-            cp -rL "$src/." "$dst/" 2>/dev/null || gr_warn "could not seed $src — it will download on first start"
+            cp -RL "$src/." "$dst/" 2>/dev/null || gr_warn "could not seed $src — it will download on first start"
             return 0
         }
     else
-        cp -rL "$src/." "$dst/" 2>/dev/null || gr_warn "could not seed $src — it will download on first start"
+        cp -RL "$src/." "$dst/" 2>/dev/null || gr_warn "could not seed $src — it will download on first start"
         return 0
     fi
     for name in "${MC_ENGINE_WRITABLE[@]}"; do
         [[ -e "$src/$name" ]] || continue
         rm -rf "${dst:?}/$name"
-        cp -rL "$src/$name" "$dst/$name" 2>/dev/null || gr_warn "could not copy $name into $dst"
+        cp -RL "$src/$name" "$dst/$name" 2>/dev/null || gr_warn "could not copy $name into $dst"
     done
 }
 
@@ -118,10 +118,10 @@ mc_seed_subdir() {
     else
         if command -v rsync >/dev/null 2>&1; then
             rsync -a --link-dest="$src/" "$src/" "$dst/" 2>/dev/null ||
-                cp -rL "$src/." "$dst/" 2>/dev/null ||
+                cp -RL "$src/." "$dst/" 2>/dev/null ||
                 gr_warn "could not seed $sub — it will download on first start"
         else
-            cp -rL "$src/." "$dst/" 2>/dev/null ||
+            cp -RL "$src/." "$dst/" 2>/dev/null ||
                 gr_warn "could not seed $sub — it will download on first start"
         fi
     fi

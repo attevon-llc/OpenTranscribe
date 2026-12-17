@@ -258,7 +258,7 @@ preflight → bump → verify → build → test → scan → rehearse
   `lib/raw-mirror.sh`, edit `.env`, `update-full`, restart) with `OT_IMAGE_TAG` unset and pinned;
   **B-legacy** runs the source release's own `update-full` (must fail, data intact), then the new one,
   which must pass every B-doc assertion. Assertions: project, volumes, rows, `.env` byte-identical,
-  `backups/layout-*`, no root overlay, chain under `deploy/compose/`, no removed-service container, engine
+  the layout read from the TARGET's `release-manifest.txt` (`lib/upgrade-layout.sh`: every file the chain names is listed; no root overlay it dropped; `backups/layout-*` holds exactly what the source had and it dropped, none required when nothing moved), no removed-service container, engine
   ready, and the C2/C3/C4/C10 surfaces of `backend/tests/unit/snapshots/contracts/` (`lib/contracts.sh`).
   Each variant appends a verdict line to `UPGRADE_VARIANT_VERDICT_FILE`; `65-rehearse.sh` turns them into
   the blocking criteria `upgrade-b-doc` and `upgrade-b-legacy` (not-measured when a source has no line,

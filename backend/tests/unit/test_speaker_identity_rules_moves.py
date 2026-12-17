@@ -109,7 +109,7 @@ def test_has_other_identity_cases(db_session, normal_user):
     b.display_name = "  bob "
     assert rules.has_other_identity(db_session, b, bob.id) is False  # same name, casefolded
     b.display_name = "Zed"
-    assert rules.has_other_identity(db_session, b, bob.id) is True  # typed someone else
+    assert rules.has_other_identity(db_session, b, bob.id) is True  # renamed to someone else
     assert rules.has_other_identity(db_session, b, 10**9) is True  # profile row gone
 
     cl = make_cluster(db_session, normal_user, c)  # not promoted: never a conflict

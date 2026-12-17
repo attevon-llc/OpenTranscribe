@@ -46,8 +46,8 @@ ATTRS = ('NORM', 'PREFIX', 'SUFFIX', 'SHAPE', 'SPACY', 'IS_SPACE')
 
 # In-house strings (no third-party text), written for these tests: whitespace tokens and runs,
 # so the NER's "no entity starts on whitespace" rule and IS_SPACE are exercised; sentences whose
-# parse spaCy lifts (non-projective, so deprojectivize must re-attach a token); several entity
-# types; and multi-sentence documents for the parser's sentence breaks.
+# parse spaCy lifts (non-projective, so deprojectivize must re-attach a token); several
+# entity types; and multi-sentence documents for the parser's sentence breaks.
 IN_HOUSE_DOCS = [
     ('synthetic-ws-1', 'Revenue rose  12% in Q3 2024.\n\nJane Doe joined Acme Corp in Boston.'),
     ('synthetic-ws-2', '  Call me at 555-0100 tomorrow.\tThanks,\n Bob'),

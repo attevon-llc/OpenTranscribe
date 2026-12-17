@@ -169,8 +169,8 @@ def _run_uncached(frontend: Path, tsconfig: str, timeout: int) -> str:
         msg = f'{frontend}/{tsconfig} is missing'
         raise bl.ScanError(msg)
     try:
-        # Generates node_modules/$app/tsconfig.json (tsconfig.json extends it) and the route
-        # types in .svelte-kit/types that its rootDirs point at.
+        # Generates node_modules/$app/tsconfig.json (tsconfig.json extends it) and the
+        # route types in .svelte-kit/types that its rootDirs point at.
         sync = subprocess.run(
             ['npx', '--no-install', 'svelte-kit', 'sync'],
             cwd=frontend,

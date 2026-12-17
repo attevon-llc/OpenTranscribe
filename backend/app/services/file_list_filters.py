@@ -230,7 +230,7 @@ def apply_file_type_filter(query: Query, file_type: list[str] | None) -> Query:
                 type_conditions.append(MediaFile.content_type.like(f"{prefix}%"))
             else:
                 type_conditions.append(MediaFile.content_type == ft)
-        # type_conditions is never empty here (every branch above appends exactly one
+        # `type_conditions` is never empty here (every branch above appends exactly one
         # condition per requested value) — no "if type_conditions:" guard. That guard was
         # the bug: it let an all-unrecognized file_type list fall through unfiltered.
         query = query.filter(sa.or_(*type_conditions))

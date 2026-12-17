@@ -2,6 +2,14 @@
 # See https://pre-commit.com for more information
 
 repos:
+  # Meta hooks (https://pre-commit.com/#meta-hooks): a hook that applies to no file, or an
+  # exclude that matches no file (left behind after its files moved), fails here instead of
+  # passing unnoticed.
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes
+
   # General pre-commit hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -26,12 +34,17 @@ repos:
       - id: check-added-large-files
         args: [--maxkb=10240]  # 10MB max file size
       - id: check-merge-conflict
+      - id: check-case-conflict
       - id: check-toml
       - id: mixed-line-ending
         args: [--fix=lf]
         exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
+      # test_saml_sp.py hands the SP config builder a placeholder PEM whose body is the word
+      # `fake`: the header is real, the key is not.
+      - id: detect-private-key
+        exclude: ^backend/tests/unit/test_saml_sp\.py$
 
   # Python formatting and linting with Ruff (replaces Black, isort, flake8)
   #
@@ -56,6 +69,12 @@ repos:
         files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
       - id: ruff-format
         files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
+
+  # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: v1.10.0
+    hooks:
+      - id: python-use-type-annotations
 
   # Python type checking
   #

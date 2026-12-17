@@ -22,7 +22,7 @@ For any OTHER stage-3 leg, a reachable port first triggers the same release-test
 real stack remains after that attempt.
 
 This test extracts the real, unmodified `LEGS` table and the `check_stage3_precondition` /
-`run_leg` / `run_stage` functions out of the shipped script (same technique used elsewhere
+`run_leg_inner` / `run_leg` / `run_stage` functions out of the shipped script (same technique used elsewhere
 in this repo for shell logic) and runs `run_stage 3` against a throwaway `REPO_ROOT`
 containing STUB leg scripts at the exact relative paths `LEGS` references — so it proves the
 real control flow the review was worried about, without spending 45-120 minutes rebuilding
@@ -150,6 +150,7 @@ def _stage3_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
 def _run_stage3(fake_repo: Path, state_file: Path) -> str:
     legs = _extract_legs_array(TEST_MATRIX)
     check_precond = _extract_function(TEST_MATRIX, "check_stage3_precondition")
+    run_leg_inner = _extract_function(TEST_MATRIX, "run_leg_inner")
     run_leg = _extract_function(TEST_MATRIX, "run_leg")
     run_stage = _extract_function(TEST_MATRIX, "run_stage")
 
@@ -170,6 +171,8 @@ SKIP_COUNT=0
 declare -a SKIPPED_LEGS=()
 LEDGER_DIR="{fake_repo}/.test-matrix"
 REPORT_FILE="$LEDGER_DIR/REPORT.md"
+STATUS_FILE="$LEDGER_DIR/status.tsv"
+PINNED_COMMIT=0000000000000000000000000000000000000000
 
 # The one function replaced outright: the network primitive itself is a one-liner and not
 # what this test is verifying. It answers from the state file the stub leg scripts
@@ -179,6 +182,7 @@ service_reachable() {{ [ -f "{state_file}" ]; }}
 
 {legs}
 {check_precond}
+{run_leg_inner}
 {run_leg}
 {run_stage}
 

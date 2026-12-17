@@ -21,8 +21,16 @@
 # same commit.
 #
 # Usage:
-#   scripts/test-matrix.sh <1|2|3|4|all|pre-release> [--only <leg>] [--json] [--dry-run] [--yes]
+#   scripts/test-matrix.sh <1|2|3|4|all|pre-release> [--only <leg>] [--expect-head <sha>]
+#                          [--json] [--dry-run] [--yes]
 #   scripts/test-matrix.sh --list
+#
+# THE GATED ROUND (one pinned commit, one verdict file): --expect-head <sha> refuses to start
+# (exit 3, before any leg) on a dirty tree or a HEAD that is not <sha>. Every run writes
+# .test-matrix/<timestamp>/status.tsv beside REPORT.md: one line per leg,
+# `leg<TAB>verdict<TAB>commit<TAB>seconds`, verdict one of PASS FAIL SKIP BLOCKED ABORT. A red
+# leg is never retried into green: a fix round reruns only the legs the fix touched
+# (`--only <leg>`), on the new pinned commit, and gets its own directory and status.tsv.
 #
 # Exit codes: 0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 4 operator abort.
 # Identical meaning to scripts/release.sh's contract.
@@ -63,6 +71,7 @@ AUTO_STOP_STACK=false
 STACK_WAS_STOPPED_BY_US=false
 ONLY=""
 STAGE_ARG=""
+EXPECT_HEAD=""
 
 # ------------------------------------------------------------- the leg table
 #
@@ -108,6 +117,9 @@ STAGE_ARG=""
 # EXIT_NOT_MEASURED (5). See the note beside that constant.
 LEGS=(
     "1.1|1|safe-precommit full run|scripts/safe-precommit.sh run --all-files|standard"
+    # The push-stage tier (frontend production build, whole-tree bandit): `--all-files` alone runs
+    # default-stage hooks only, so leg 1.1 does not prove what CI's second pre-commit step proves.
+    "1.1b|1|safe-precommit push-stage run|scripts/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
     "1.2|1|backend test summary|scripts/run-backend-tests.sh --require-fresh --summary|standard"
     # ⚠️ Named "backend + frontend test-quality audits" until 2026-09-07, with a command that
     # had no frontend half — and this leg name was the ONLY place the matrix claimed to run the
@@ -124,6 +136,7 @@ LEGS=(
     "1.6|1|deployment matrix validation|scripts/validate-deployments.sh --json|standard"
     "1.7|1|version consistency|python3 scripts/release/check-version-consistency.py|standard"
     "1.8|1|route coverage|backend/venv/bin/python3 scripts/audit-route-coverage.py --json|standard"
+    "1.9|1|dependency advisory audit|python3 scripts/dependency-audit.py|standard"
     "2a|2|Cycle 2A — integration gate + full e2e + frontend + auth e2e (real vLLM leg excluded, see doc)|scripts/run-dev-tests.sh --full --all-overlays --search-quality && scripts/run-auth-e2e.sh --cleanup --skip-pki|standard"
     # ─── `pre-release` selector (R8): the legs `release.sh` does NOT run ───────────────────────
     # Stage "pre" keeps them out of stages 1-4 and `all` (leg 2a already runs the whole of this
@@ -155,8 +168,12 @@ Usage: scripts/test-matrix.sh <1|2|3|4|all|pre-release> [options]
        scripts/test-matrix.sh --list
 
   1|2|3|4|all   Run the named stage (or all four) from full-test-matrix.md
-  pre-release   Only the legs `release.sh run` does not repeat (2a-overlays, 2a-auth, 2b, 2c, 2d, 3-pki)
+  pre-release   Only the legs `release.sh run` does not repeat (1.1b, 2a-overlays, 2a-auth, 2b, 2c, 2d, 3-pki)
   --only <leg>  Run a single leg id (e.g. 1.2, 2b, 3-pki)
+  --expect-head <sha>
+                Refuse (exit 3, no leg runs) unless the tree is clean and HEAD is <sha>
+                (a full or abbreviated commit id). Every run also writes status.tsv
+                (leg, verdict, commit, seconds) beside REPORT.md.
   --list        Print every leg parsed from the doc, run nothing
   --json        Machine-readable {stage, leg, status, criteria[], next[]} lines
   --dry-run     Print every command that would run, execute nothing
@@ -187,6 +204,9 @@ while [[ $# -gt 0 ]]; do
         --yes) ASSUME_YES=true; shift ;;
         --auto-stop-stack) AUTO_STOP_STACK=true; shift ;;
         --only) ONLY="$2"; shift 2 ;;
+        --expect-head)
+            [[ $# -ge 2 ]] || { err "--expect-head needs a commit id"; exit $EXIT_MISUSE; }
+            EXPECT_HEAD="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         -*) err "unknown option: $1"; usage; exit $EXIT_MISUSE ;;
         *) POSITIONAL+=("$1"); shift ;;
@@ -207,13 +227,13 @@ check_doc_sync() {
 
     local missing_in_doc=() missing_in_script=()
 
-    # Stage 1: doc has a "| N | \`cmd\`" row for each of 8 legs.
+    # Stage 1: doc has a "| N | \`cmd\`" row for each numbered leg (1b is leg 1.1b).
     local stage1_rows
-    stage1_rows="$(grep -cE '^\| [0-9]+ \| ' "$DOC" || true)"
-    for n in 1 2 3 4 5 6 7 8; do
+    stage1_rows="$(grep -cE '^\| [0-9]+b? \| ' "$DOC" || true)"
+    for n in 1 1b 2 3 4 5 6 7 8 9; do
         grep -qE "^\| $n \| " "$DOC" || missing_in_doc+=("1.$n")
     done
-    [[ "$stage1_rows" -ge 8 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/8)")
+    [[ "$stage1_rows" -ge 10 ]] || missing_in_doc+=("stage1-table-incomplete(${stage1_rows}/10)")
 
     # Stage 2/3/4: doc has the matching header/anchor text.
     grep -q "Cycle 2A" "$DOC" || missing_in_doc+=("2a")
@@ -228,7 +248,7 @@ check_doc_sync() {
     grep -q '`2a-auth`' "$DOC" || missing_in_doc+=("2a-auth")
 
     # Reverse direction: every doc leg id has a LEGS entry.
-    local doc_leg_ids=(1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
+    local doc_leg_ids=(1.1 1.1b 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2a 2a-overlays 2a-auth 2b 2c 2d 3 3-pki 4)
     for id in "${doc_leg_ids[@]}"; do
         local found=false
         for entry in "${LEGS[@]}"; do
@@ -424,7 +444,7 @@ not_measured_reason() {
 # whether --yes is required); the run itself, the exit-code reading and the report line are
 # identical everywhere. Stages 2/3/4 used to stop after the precondition and write a
 # NOT-MEASURED placeholder — see the LEGS header for why that had to go.
-run_leg() {
+run_leg_inner() {
     local id="$1"
     local entry desc cmd stage contract
     for entry in "${LEGS[@]}"; do
@@ -457,8 +477,10 @@ run_leg() {
     started=$(date +%s)
     bash -c "$cmd" > "$log_file" 2>&1 || leg_rc=$?
     elapsed=$(( $(date +%s) - started ))
+    LEG_SECONDS=$elapsed
 
     if [[ $leg_rc -eq 0 ]]; then
+        LEG_VERDICT=PASS
         echo "PASS  $id  $desc  (${elapsed}s)" >> "$REPORT_FILE"
         info "  ${GREEN}PASS${NC} (${elapsed}s)"
         return 0
@@ -468,11 +490,13 @@ run_leg() {
     # under the standard contract, "NOT MEASURED" under the smoke one. Read it per the leg's
     # declared contract rather than guessing.
     if [[ "$contract" == "standard" && $leg_rc -eq 4 ]]; then
+        LEG_VERDICT=ABORT
         echo "ABORT  $id  $desc  (operator abort, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
         info "  ${YELLOW}ABORT${NC} — the leg reported an operator abort, not a failure"
         return $EXIT_ABORT
     fi
     if [[ "$contract" == "standard" && $leg_rc -eq 3 ]]; then
+        LEG_VERDICT=BLOCKED
         echo "BLOCKED  $id  $desc  (precondition unmet, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
         info "  ${YELLOW}BLOCKED${NC} — precondition unmet inside the leg; see $log_file"
         return $EXIT_PRECONDITION
@@ -484,6 +508,7 @@ run_leg() {
     if [[ "$contract" == "standard" && $leg_rc -eq $EXIT_NOT_MEASURED ]]; then
         local std_reason
         std_reason="$(not_measured_reason "$log_file")"
+        LEG_VERDICT=SKIP
         echo "SKIP  $id  $desc  — NOT MEASURED: $std_reason  (see $log_file)" >> "$REPORT_FILE"
         info "  ${YELLOW}SKIP${NC} — NOT MEASURED: $std_reason"
         SKIP_COUNT=$((SKIP_COUNT + 1))
@@ -493,6 +518,7 @@ run_leg() {
     if [[ "$contract" == "smoke" && $leg_rc -eq 4 ]]; then
         local reason
         reason="$(not_measured_reason "$log_file")"
+        LEG_VERDICT=SKIP
         echo "SKIP  $id  $desc  — NOT MEASURED: $reason  (see $log_file)" >> "$REPORT_FILE"
         info "  ${YELLOW}SKIP${NC} — NOT MEASURED: $reason"
         SKIP_COUNT=$((SKIP_COUNT + 1))
@@ -500,9 +526,32 @@ run_leg() {
         return 0
     fi
 
+    LEG_VERDICT=FAIL
     echo "FAIL  $id  $desc  (exit $leg_rc, ${elapsed}s — see $log_file)" >> "$REPORT_FILE"
     info "  ${RED}FAIL${NC} exit $leg_rc (${elapsed}s) — see $log_file"
     return $EXIT_GATE
+}
+
+# Writes the machine-readable verdict line for a leg, whatever way run_leg_inner ended: a
+# precondition that refused the leg before it ran leaves LEG_VERDICT empty and is read from the
+# exit code it returned. A leg is run once; nothing here, or anywhere in this script, retries it.
+run_leg() {
+    LEG_VERDICT=""
+    LEG_SECONDS=0
+    local rc=0
+    run_leg_inner "$1" || rc=$?
+    if [[ "$MODE_DRY_RUN" == "true" || $rc -eq $EXIT_MISUSE ]]; then
+        return $rc
+    fi
+    if [[ -z "$LEG_VERDICT" ]]; then
+        case $rc in
+            "$EXIT_PRECONDITION") LEG_VERDICT=BLOCKED ;;
+            "$EXIT_ABORT") LEG_VERDICT=ABORT ;;
+            *) LEG_VERDICT=FAIL ;;
+        esac
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$1" "$LEG_VERDICT" "$PINNED_COMMIT" "$LEG_SECONDS" >> "$STATUS_FILE"
+    return $rc
 }
 
 run_stage() {
@@ -520,7 +569,7 @@ run_stage() {
 # so repeating those from the matrix runs the release twice. This is the remainder.
 # Union check: tests/unit/test_test_matrix_pre_release.py proves PRE_RELEASE_LEGS plus the release
 # stages cover every LEGS id.
-PRE_RELEASE_LEGS=(2a-overlays 2a-auth 2b 2c 2d 3-pki)
+PRE_RELEASE_LEGS=(1.1b 2a-overlays 2a-auth 2b 2c 2d 3-pki)
 run_pre_release() {
     local id rc=0
     for id in "${PRE_RELEASE_LEGS[@]}"; do run_leg "$id" || rc=$?; done
@@ -542,13 +591,33 @@ fi
 
 [[ -n "$STAGE_ARG" || -n "$ONLY" ]] || { usage; exit $EXIT_MISUSE; }
 
+# One pinned commit: with --expect-head, nothing runs unless the tree is clean and HEAD is the
+# commit the round was planned against. Resolved through git so an abbreviated id works; a name
+# that is not a commit refuses too.
+PINNED_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+if [[ -n "$EXPECT_HEAD" ]]; then
+    expected_full="$(git rev-parse --verify --quiet "${EXPECT_HEAD}^{commit}" 2>/dev/null || true)"
+    if [[ -z "$expected_full" || "$expected_full" != "$PINNED_COMMIT" ]]; then
+        err "--expect-head $EXPECT_HEAD does not match HEAD ($PINNED_COMMIT); no leg was run"
+        exit $EXIT_PRECONDITION
+    fi
+    if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+        err "--expect-head: the working tree is dirty, so the legs would not test commit $PINNED_COMMIT; no leg was run"
+        exit $EXIT_PRECONDITION
+    fi
+fi
+
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LEDGER_DIR="$REPO_ROOT/.test-matrix/$TIMESTAMP"
 REPORT_FILE="$LEDGER_DIR/REPORT.md"
+STATUS_FILE="$LEDGER_DIR/status.tsv"
 if [[ "$MODE_DRY_RUN" != "true" ]]; then
     mkdir -p "$LEDGER_DIR"
+    : > "$STATUS_FILE"
     {
         echo "# Test matrix run — $TIMESTAMP"
+        echo
+        echo "Commit: $PINNED_COMMIT"
         echo
         echo "| Status | Leg | Description |"
         echo "|---|---|---|"

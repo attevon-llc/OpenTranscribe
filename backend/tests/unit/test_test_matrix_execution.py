@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import re
 import shlex
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -559,3 +561,153 @@ def test_a_clean_interleg_cleanup_stays_quiet(tmp_path: Path):
     rc, out = _run_shell(snippet)
     assert rc == 0, out
     assert "did not complete" not in out, f"a successful cleanup was reported as a problem: {out}"
+
+
+# ─────────────────────────── the gated round: one pinned commit, one verdict file (REL-1)
+#
+# These run the REAL script inside a scratch git repository, so "dirty tree" and "wrong commit"
+# are true states of a real checkout and no leg touches this host's stack.
+
+_GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+# Replaced with `true` in the scratch copy so one leg can PASS without the repo's tooling.
+_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/audit-route-coverage.py --json"
+
+
+def _git(root: Path, *args: str) -> str:
+    done = subprocess.run(
+        [*_GIT, *args], cwd=root, capture_output=True, text=True, check=True, timeout=60
+    )
+    return done.stdout.strip()
+
+
+def _scratch_repo(tmp_path: Path, *, drop_doc_text: str | None = None) -> Path:
+    """A committed, clean copy of the dispatcher, its one library and its doc page."""
+    root = tmp_path / "repo"
+    (root / "scripts" / "lib").mkdir(parents=True)
+    (root / DOC.relative_to(REPO_ROOT)).parent.mkdir(parents=True)
+    script = MATRIX.read_text(encoding="utf-8").replace(_PASSING_LEG_CMD, "true")
+    (root / "scripts" / "test-matrix.sh").write_text(script, encoding="utf-8")
+    shutil.copy(REPO_ROOT / "scripts" / "lib" / "stack-target.sh", root / "scripts" / "lib")
+    doc = DOC.read_text(encoding="utf-8")
+    if drop_doc_text is not None:
+        assert drop_doc_text in doc, f"fixture is stale: {drop_doc_text!r} not in the doc"
+        doc = doc.replace(drop_doc_text, "")
+    (root / DOC.relative_to(REPO_ROOT)).write_text(doc, encoding="utf-8")
+    (root / ".gitignore").write_text(".test-matrix/\n", encoding="utf-8")
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "scratch")
+    return root
+
+
+def _matrix(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", "scripts/test-matrix.sh", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def _status_rows(root: Path) -> list[list[str]]:
+    files = sorted((root / ".test-matrix").glob("*/status.tsv"))
+    assert len(files) == 1, f"expected one run directory with a status.tsv, found {files}"
+    return [line.split("\t") for line in files[0].read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
+    done = subprocess.run(
+        ["bash", "scripts/test-matrix.sh", "--dry-run", "1"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    assert re.search(
+        r"^\[dry-run\] 1\.1b .*scripts/safe-precommit\.sh run --all-files --hook-stage pre-push",
+        done.stderr,
+        re.MULTILINE,
+    ), done.stderr
+    assert re.search(
+        r"^\[dry-run\] 1\.9 .*python3 scripts/dependency-audit\.py", done.stderr, re.MULTILINE
+    ), done.stderr
+
+
+@pytest.mark.parametrize(
+    "missing_row",
+    [
+        pytest.param(
+            "| 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push`", id="1.1b"
+        ),
+        pytest.param("| 9 | `python3 scripts/dependency-audit.py`", id="1.9"),
+    ],
+)
+def test_a_leg_with_no_doc_row_still_fails_the_run(tmp_path: Path, missing_row: str):
+    """The doc-sync check must see the new legs: dropping a doc row is a gate failure.
+
+    Control: the unmodified scratch copy lists every leg and exits 0.
+    """
+    control = _matrix(_scratch_repo(tmp_path / "ok"), "--list")
+    assert control.returncode == 0, control.stderr
+    assert "1.1b" in control.stdout and "1.9" in control.stdout, control.stdout
+
+    doc = DOC.read_text(encoding="utf-8")
+    row = next(line for line in doc.splitlines() if line.startswith(missing_row))
+    broken = _matrix(_scratch_repo(tmp_path / "broken", drop_doc_text=row + "\n"), "--list")
+    assert broken.returncode == 1, broken.stderr
+    assert "anti-staleness" in broken.stderr
+
+
+def test_expect_head_with_a_wrong_commit_exits_3_and_runs_no_leg(tmp_path: Path):
+    root = _scratch_repo(tmp_path)
+    done = _matrix(root, "--only", "1.8", "--expect-head", "0" * 40)
+    assert done.returncode == 3, done.stderr
+    assert "expect-head" in done.stderr
+    assert not (root / ".test-matrix").exists(), "a leg (or its ledger) ran despite the refusal"
+
+
+def test_expect_head_with_a_dirty_tree_exits_3_and_runs_no_leg(tmp_path: Path):
+    root = _scratch_repo(tmp_path)
+    head = _git(root, "rev-parse", "HEAD")
+    (root / "stray.txt").write_text("uncommitted\n", encoding="utf-8")
+    done = _matrix(root, "--only", "1.8", "--expect-head", head)
+    assert done.returncode == 3, done.stderr
+    assert "dirty" in done.stderr
+    assert not (root / ".test-matrix").exists(), "a leg (or its ledger) ran despite the refusal"
+
+
+def test_expect_head_on_the_pinned_clean_commit_runs_and_names_the_commit(tmp_path: Path):
+    """Control for the two refusals above: the same call passes when tree and commit match."""
+    root = _scratch_repo(tmp_path)
+    head = _git(root, "rev-parse", "HEAD")
+    done = _matrix(root, "--only", "1.8", "--expect-head", head[:12])
+    assert done.returncode == 0, done.stderr
+    [row] = _status_rows(root)
+    assert row[:3] == ["1.8", "PASS", head]
+    assert row[3].isdigit()
+
+
+def test_status_tsv_has_one_line_per_leg_and_a_red_leg_is_not_retried(tmp_path: Path):
+    """Stage 1 in a scratch repo: every leg but 1.8 names a script that is not there, so it is
+    red. Each leg appears exactly once, with the verdict word the report uses."""
+    root = _scratch_repo(tmp_path)
+    head = _git(root, "rev-parse", "HEAD")
+    done = _matrix(root, "1", "--expect-head", head)
+    assert done.returncode == 1, done.stderr
+    rows = _status_rows(root)
+    stage1 = ["1.1", "1.1b", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"]
+    assert [r[0] for r in rows] == stage1
+    assert all(len(r) == 4 and r[2] == head and r[3].isdigit() for r in rows), rows
+    assert {r[0]: r[1] for r in rows}["1.8"] == "PASS"
+    assert {r[1] for r in rows if r[0] != "1.8"} == {"FAIL"}
+
+
+def test_an_aborted_leg_is_written_to_status_tsv_as_abort(tmp_path: Path):
+    """Stage 3 without --yes never starts; the verdict file still says so, not nothing."""
+    root = _scratch_repo(tmp_path)
+    done = _matrix(root, "--only", "3")
+    assert done.returncode == 4, done.stderr
+    [row] = _status_rows(root)
+    assert row[:2] == ["3", "ABORT"]

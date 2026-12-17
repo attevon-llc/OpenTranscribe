@@ -113,6 +113,7 @@ still exits 0?" and write that test first.
 | # | Command | Pass criterion |
 |---|---|---|
 | 1 | `scripts/safe-precommit.sh run --all-files` | Exit 0, no `files were modified by this hook` |
+| 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push` | Exit 0. `--all-files` alone runs the commit-stage hooks only; this is the push tier CI runs as its second pre-commit step (frontend production build, whole-tree bandit, the whole-tree guards) |
 | 2 | `./scripts/run-backend-tests.sh --require-fresh --summary` | Exit 0, 0 failures. ⚠️ `--summary` runs **no tests** — it re-reports `/tmp/ot-backend-tests/<checkout-hash>/last.xml`. `--require-fresh` refuses an artifact from a different commit or older than `OT_SUMMARY_MAX_AGE_S` (default 7200s); without it this leg passed on a two-day-old, 5-test artifact from another commit. Run the suite first: `./scripts/run-backend-tests.sh` |
 | 3 | `python3 scripts/audit-tests.py backend/tests` + `python3 scripts/audit-tests.py --selftest`; `cd frontend && npm run test:audit && npm run test:audit:selftest` | Exit 0, no `SELF-TEST BROKEN`, DEFERRED (backlog) count not increased vs the prior run |
 | 4 | `./scripts/frontend-check.sh --no-claude --check-only` | Exit 0 |
@@ -120,6 +121,22 @@ still exits 0?" and write that test first.
 | 6 | `./scripts/validate-deployments.sh --json` | Every permutation `ok`, no "documented flag with no matrix entry" |
 | 7 | `python3 scripts/release/check-version-consistency.py` | All version sources agree, single Alembic head |
 | 8 | `backend/venv/bin/python3 scripts/audit-route-coverage.py --json` | Uncovered-route count not increased vs the prior run |
+| 9 | `python3 scripts/dependency-audit.py` | Exit 0: no critical or high advisory in the locked npm, pip or cargo dependencies that is not in `security/dependency-audit-allowlist.yaml`. Exit 3 (a tool did not run, for example no network) is not a pass |
+
+Leg ids are `1.<row>`: row `1b` is leg `1.1b`. The G0 command of a gated round is
+`scripts/test-matrix.sh 1 --expect-head <sha>`, which runs both hook stages and the dependency audit.
+
+### The gated round: one pinned commit, one verdict file
+
+`--expect-head <sha>` makes the run refuse to start (exit 3, no leg runs, no ledger written) when
+the working tree is not clean or `HEAD` is not `<sha>` (a full or abbreviated commit id). Every run
+that executes legs writes, beside `REPORT.md` in `.test-matrix/<timestamp>/`, a `status.tsv`: one
+line per leg, tab-separated `leg`, `verdict`, `commit`, `seconds`. The verdict is one of the
+words `REPORT.md` uses: `PASS`, `FAIL`, `SKIP` (not measured), `BLOCKED` (a precondition was not
+met) or `ABORT` (the operator declined). A red leg is never retried into green. A fix round reruns
+only the legs the fix touched, `scripts/test-matrix.sh --only <leg> --expect-head <new sha>`, and
+writes its own `status.tsv` for the new commit. Nothing reads the file yet; the release round
+reads it by hand.
 
 This overlaps with, but is not identical to, what `./scripts/release.sh preflight <v>` and
 `verify <v>` run (version consistency, the deployment matrix and the docs build are in both).
@@ -477,7 +494,7 @@ does not read as a thorough one. `build`/`publish`/`promote` remain `release.sh`
 
 | Stage | Time |
 |---|---|
-| Stage 1 | 6-9 min |
+| Stage 1 (legs 1.1 to 1.9; 1.1b adds the frontend production build) | 6-9 min before 1.1b and 1.9 were added; not re-measured |
 | Cycle 2A | 90-120 min |
 | Cycle 2B | 30-45 min |
 | Cycle 2C | 20 min |
@@ -492,9 +509,9 @@ Stage 4 happens naturally as part of an actual `release.sh run` — don't schedu
 
 ## Before a release: `test-matrix.sh pre-release`
 
-`release.sh run` already runs Stage 1 (`preflight`/`verify`), the backend gate and smoke e2e (`test`),
+`release.sh run` already runs Stage 1 (`preflight`/`verify`, except leg `1.1b`, which no release stage runs), the backend gate and smoke e2e (`test`),
 Stage 3's rehearsal (`rehearse`) and Stage 4's scan (`scan`). `scripts/test-matrix.sh pre-release` runs only
-the rest: `2a-overlays` (`run-dev-tests.sh --overlay-only --search-quality`: only the tests marked `overlay_gated`, the watch-sources e2e and the mock-ASR lite-mode integration tests, with their overlays up, plus the search harness; the rest of the backend gate is not repeated; `release.sh test` runs without the watch overlay, so the watch tests only execute here; add the marker to any new test that skips without an overlay and `test_overlay_gated_selection.py` enforces it), `2a-auth`, `2b`, `2c`, `2d` and
+the rest: `1.1b` (the push-stage hooks), `2a-overlays` (`run-dev-tests.sh --overlay-only --search-quality`: only the tests marked `overlay_gated`, the watch-sources e2e and the mock-ASR lite-mode integration tests, with their overlays up, plus the search harness; the rest of the backend gate is not repeated; `release.sh test` runs without the watch overlay, so the watch tests only execute here; add the marker to any new test that skips without an overlay and `test_overlay_gated_selection.py` enforces it), `2a-auth`, `2b`, `2c`, `2d` and
 `3-pki`. Those two `2a-*` legs carry stage `pre`, so `all` and stage 2 do not run them a second time.
 
 ## Build once: test wave, soak and release checks on one set of images

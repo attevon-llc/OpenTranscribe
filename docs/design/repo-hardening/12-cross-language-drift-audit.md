@@ -1,9 +1,9 @@
 # 12 Cross-language drift audit
 
 - Status: planned
-- Requirements: R2, R4, R11, R12, R13, R14 ([list](00-requirements.md))
+- Requirements: R2, R4, R11, R12, R13, R14, R15, R16 ([list](00-requirements.md))
 - Depends on: none
-- Work items: XL-G, XL-1, XL-2, XL-3, XL-4, XL-5, SH-1
+- Work items: XL-G, XL-1, XL-2, XL-3, XL-4, XL-5, SH-1, SH-2
 
 Tracked in this file only. The repo was written in many hands across three rewrites. This plan looks for what
 that leaves behind (repeated code, parallel implementations, abandoned paths, helpers that should
@@ -25,10 +25,13 @@ Each directory has one auditing work item, so nothing is audited twice.
 | TypeScript and Svelte | FE-1 (plan 08) | FE-2 to FE-8 |
 | Rust | RS-1 (plan 10) | RS-2 to RS-5 |
 | Dockerfiles | CTR-1 (plan 11) | ROOT-3 (renames), CTR-3 |
-| Shell and Python tooling under `scripts/` | **XL-1** (here) | **SH-1** (here) |
+| Shell under `scripts/` and the root | **XL-1** (here) | **SH-1**, **SH-2** (here) |
+| Python tooling under `scripts/` | **XL-1** (here) | SCR-1 (plan 15) |
+| Compose and YAML | ROOT-1 (plan 04) | CMP-1 (plan 15) |
+| Suppressions and allowlists, every language | SUP-1 (plan 15) | The owner of each tree |
 | Facts repeated across languages | **XL-2** (here) | **XL-4** (here) |
 | Verification of every audit | **XL-3** (here) | |
-| Guards for all languages | | **XL-G** (here) |
+| Guards for all languages | | **XL-G** (here); XL-S, XL-N, XL-H, LAY-1, XL-W (plan 15); TST-7 (plan 02); MIG-1 (plan 06) |
 
 ## Measured
 
@@ -58,43 +61,55 @@ Facts kept in more than one language, by hand or generated:
 
 ## Work items
 
-### XL-G Phase-0 guards (R2, R4, R6, R13)
+### XL-G Phase-0 guards (R2, R4, R6, R13, R15, R16)
 
-One work item, because every part edits `.pre-commit-config.yaml` and `scripts/guards/`. Each
-part is a separate commit, is proven on a planted defect, and runs in pre-commit, in CI and in
-`scripts/lane-check.sh`.
+Six parts, each a separate commit, each proven on a planted defect by the script's own tests.
+XL-G writes the checks, their baselines and their tests. It does **not** edit
+`.pre-commit-config.yaml`: XL-W (plan 15) wires every phase-0 guard, so the guard authors never
+meet in one file. The layout rules that were part of this work item are LAY-1 (plan 15).
 
-- **Owns:** `scripts/guards/**` (new and changed checks, baselines, tests), the hook entries in
-  `.pre-commit-config.yaml`, the guard list of `scripts/lane-check.sh`, the matching CI steps.
+- **Owns:** `scripts/guards/check_duplicates.py`, `check_doc_references.py`, `check_knip.py`,
+  new `check_shell_helpers.py`, `check_usage.py`, `check_docs_vs_code.py`, `guards.toml` and
+  the unused-`pub` check, with their baselines and tests. Not the other files under
+  `scripts/guards/`.
 - **Steps:**
-  1. **Duplicates in Rust and shell.** Add `engine/crates`, `engine/xtask` (format `rust`) and
-     the shell trees (format `bash`) to `check_duplicates.py`; record today's 105 and 11 clones
-     as baseline entries; keep the 100-token threshold.
-  2. **Layout.** New `check_layout.py`, two rules with shrinking lists: tracked root entries (82
-     today) and loose files at the top of `scripts/` (178 today). Hooks `guard-root-entries` and
-     `guard-scripts-layout`.
-  3. **Shell helpers.** New `check_shell_helpers.py`: definitions of the logging and exit helpers
+  1. **Duplicates in every language jscpd reads.** Add `engine/crates`, `engine/xtask` (format
+     `rust`) and the shell trees (format `bash`) to `check_duplicates.py`; record today's 105
+     and 11 clones as baseline entries; keep the 100-token threshold. Then add the compose and
+     YAML files (`yaml`), the `.sql` files (`sql`), the Dockerfiles (`docker`) and
+     `docs-site/docs` (`markdown`), each only if the format is in jscpd's supported-formats
+     list; a format that is not is recorded as not covered. Each new baseline names the work
+     item that empties it ([plan 15](15-cleanup-to-zero-and-gates.md)).
+  2. **Shell helpers.** New `check_shell_helpers.py`: definitions of the logging and exit helpers
      (`die`, `log`, `print_*`, `info`, `ok`, `fail`, `bad`) outside `scripts/lib/`, per file,
      only shrinking. The single-file installer is exempt, with the reason in the allowlist.
-  4. **Docs paths and commands.** Extend `check_doc_references.py`: the prefixes `engine/`,
+  3. **Docs checked against code.** Extend `check_doc_references.py`: the prefixes `engine/`,
      `deploy/`, `nginx/`, `security/` and root file names; a fenced `./opentr.sh <sub>` or
-     `./opentranscribe.sh <sub>` must name a real subcommand. New findings start as a shrinking
-     baseline.
-  5. **knip production mode.** A second run of `check_knip.py` with `--production` and its own
+     `./opentranscribe.sh <sub>` must name a real subcommand; an API route a page names must be
+     in `backend/openapi.json`; a setting name a page names must be a settings field or a name
+     a compose file reads. For links, setting names and routes, port the shared standards
+     kit's `check_docs_vs_code.py` with a `scripts/guards/guards.toml` (the setting prefixes;
+     `backend/openapi.json` as the route source) instead of writing those checks again; keep
+     `check_doc_references.py` for repo paths, module paths and CLI commands, which the kit's
+     script does not cover. New findings start as a shrinking baseline that DOC-1 and DOC-3
+     empty.
+  4. **knip production mode.** A second run of `check_knip.py` with `--production` and its own
      shrinking baseline: exports that only tests use.
-  6. **Unused Rust `pub` items across crates.** A ratchet on the count RS-1 measures, with the
+  5. **Unused Rust `pub` items across crates.** A ratchet on the count RS-1 measures, with the
      tool RS-1 chose.
-  7. **Endpoint and task usage.** New `check_usage.py`. Endpoints come from the app's route
+  6. **Endpoint and task usage.** New `check_usage.py`. It builds on
+     `scripts/audit-route-coverage.py`, which already resolves the URLs tests call, and does
+     not repeat it. Endpoints come from the app's route
      table; a caller is the generated frontend client, a script, a documented external API or a
      recorded exception; a test is a route hit in the test suite. Tasks come from the registered
      task table; a caller is an `apply_async`, `delay` or `send_task` site, a beat entry or a
      chain. Today's gaps start as a shrinking baseline that BE-7 and JOB-3 burn.
 - **Checks:** each guard's own tests; one planted violation per part; fail closed on unreadable
   input.
-- **Guard:** the seven checks themselves; `test_precommit_stage_ci_parity.py`.
-- **Done:** a new clone in any of four languages, a new root entry, a private shell helper, a
-  dead doc path, a test-only export, an unused exported Rust item or an uncalled endpoint each
-  fails a commit. Part 6 lands after RS-1.
+- **Guard:** the six checks themselves, wired by XL-W.
+- **Done:** a new clone in any covered language, a private shell helper, a dead doc path,
+  command, route or setting name, a test-only export, an unused exported Rust item or an
+  uncalled endpoint each fails the check. Part 5 lands after RS-1; the coordinator wires it then.
 
 ### XL-1 Shell and tooling audit (R2)
 
@@ -131,14 +146,34 @@ part is a separate commit, is proven on a planted defect, and runs in pre-commit
 ### SH-1 Shell fixes (R2)
 
 - **Owns:** `scripts/**/*.sh` helper definitions and the concepts on XL-1's list. Not `opentr.sh`
-  and `scripts/cli/` (CLI-1), not `scripts/release-tests/` (UPG-1), not `run-backend-tests.sh`
-  and `scripts/lib/throwaway-pg.sh` (TST-5), not the manager and installer (UPG-2, ENV-3, FP-4).
+  and `scripts/cli/` (CLI-1), not the four files of SH-2, not `run-backend-tests.sh` and
+  `scripts/lib/throwaway-pg.sh` (TST-5), not the manager and installer (UPG-2, ENV-3, FP-4).
 - **Steps:** replace each private helper with the `scripts/lib/` one; move each duplicated
-  concept to its home; split the oversize files by concern, following the Google Shell Style
-  Guide for function layout, `main` and quoting.
+  concept to its home, comparing behaviour first (two helpers that look alike may print
+  different things); delete the functions ShellCheck SC2329 reports as never invoked; apply
+  SUP-1's verdict to each `shellcheck disable` in these files (114 in the tree): fix the code,
+  or keep the directive with its reason. Follow the Google Shell Style Guide for function
+  layout, `main` and quoting.
 - **Checks:** `shellcheck`; `shfmt`; each script's `--help`; self-tests where they exist.
-- **Guard:** the shell-helper baseline and the shell duplicates baseline shrink to empty.
-- **Done:** XL-1's list is done; 5 of the 6 shell entries leave the file-size baseline.
+- **Guard:** the shell-helper, shell-duplicates and shell-suppression baselines.
+- **Done:** XL-1's list is done; the three baselines are empty for the files this work item
+  owns, and on the `ZERO` list once SH-2 and CLI-1 have emptied theirs.
+
+### SH-2 Split the oversize shell files (R15)
+
+- **Owns:** `scripts/e2e/update-visual-baselines.sh` (1,022 lines),
+  `scripts/fetch-rag-eval-data.sh` (1,219), `scripts/release-tests/lib/guardrails.sh` (1,112),
+  `scripts/release-tests/test-upgrade.sh` (2,820), the new modules they split into, and
+  `scripts/guards/allowlists/file_size.txt`. Runs in phase 3a, after UPG-1 has merged.
+- **Steps:** capture `--help` and the dry-run output of each; split by concern into sourced
+  modules beside the file (`scripts/release-tests/lib/` already holds the pattern); move code
+  verbatim first, then re-point callers; point tests that read a script's text at the module
+  that now holds it; apply SUP-1's verdicts for these files.
+- **Checks:** the captures are equal before and after; `shellcheck`; `shfmt`; the release-test
+  self-tests (`selftest-cleanup.sh`, `selftest-feature-checks.sh`); the unit tests that read
+  these scripts. The scenario runs are pending the full test run.
+- **Guard:** `guard-file-size`: the four entries leave the baseline.
+- **Done:** no shell file is over the cap; with CLI-1 and CTR-3 done, `file_size.txt` is empty.
 
 ### XL-4 One source per repeated fact (R2)
 
@@ -159,10 +194,15 @@ part is a separate commit, is proven on a planted defect, and runs in pre-commit
 - **Steps:** reviewers who have not seen the plans repeat every audit; run each guard with an
   empty baseline; compare with phase 1; list anything new. Stop when a pass finds nothing new,
   and after three passes at most; what is still open then goes to the maintainer as a list.
-- **Checks and guard:** every guard green on the final tree.
-- **Done:** every metric in the README's starting table has an end value, at target or with a
-  smaller, reasoned baseline.
+  Check the two tables of [plan 15](15-cleanup-to-zero-and-gates.md): every baseline file is
+  empty and on the `ZERO` list, every allowlist entry has a reason a phase review accepted,
+  every row of `inventory/known-red.tsv` is closed by a fix.
+- **Checks and guard:** every guard green on the final tree, with its committed baseline and
+  with an empty one; `guard-baseline-zero`.
+- **Done:** every metric in the README's starting table has an end value; no baseline has an
+  entry (R15). The release round of plan 15 follows.
 
 ## Depends on
 
-Nothing for the guards. Fix work items follow the phase 2 moves.
+Nothing for the guards. Fix work items follow the phase 2 moves. XL-W (plan 15) wires XL-G's
+checks.

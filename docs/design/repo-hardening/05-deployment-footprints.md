@@ -134,8 +134,12 @@ Order: FP-1 → FP-2 → FP-4 → FP-5. All in phase 4, after JOB-3 and ENV-3.
   2. `footprint` prints the active one and its values; `footprint set <name>` rewrites the one
      line after a backup and restarts; refused while a job is running.
   3. `doctor` checks Docker and Compose versions, GPU and driver, free disk, ports in use, the
-     model cache, service health and the active footprint; one fix per failed check; non-zero
-     exit on a failure.
+     model cache, service health (through `/health/ready`) and the active footprint; one fix
+     per failed check; non-zero exit on a failure.
+  4. Measure how many processes one fresh install starts (`strace -f -c -e trace=execve`, or
+     the shell's own trace, in the fresh-install scenario). Record it in the rehearsal report.
+     Add a ceiling test only if the count shows waste: more than twice the count of commands
+     the installer needs by design. The ceiling may then only go down.
 - **Checks:** unit tests with stubbed hardware probes and commands.
 - **Guard:** the C2 and C3 snapshots gain the new flag and subcommands; nothing is removed.
 - **Done:** both CLIs give the same answers. Rows C2, C3, C9.

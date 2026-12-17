@@ -1,7 +1,7 @@
 # 13 Audience paths: READMEs and the docs site
 
 - Status: planned
-- Requirements: R3, R6, R7, R10, R14 ([list](00-requirements.md))
+- Requirements: R3, R6, R7, R10, R14, R15 ([list](00-requirements.md))
 - Depends on: 01, 04
 - Work items: AUD-1, AUD-2, AUD-3, AUD-4, AUD-5, AUD-6, AUD-7, AUD-8, AUD-9
 
@@ -72,7 +72,9 @@ target section, first-pass verdict).
 - **Checks:** `guard-doc-references`; the offline builder's unit tests; `guard-markdown`.
 - **Guard:** `guard-readme-budget`: root at most 80 lines; top-level directory READMEs at most 60;
   every other tracked README in a baseline that only shrinks, so none can grow.
-- **Done:** budgets hold; every link resolves; a planted 81st line fails the hook.
+- **Done:** budgets hold for all 52 READMEs, so the budget baseline is empty (R15); the 17
+  README entries leave the markdown-lint baseline; every link resolves; a planted 81st line
+  fails the hook.
 
 ### AUD-3 Sections, sidebars and guards (R6, R10)
 
@@ -109,8 +111,9 @@ Four work items with separate page sets, by `target_section`:
 - **Steps:** apply AUD-1's verdict to each page, in the order cut, merge, split, trim; apply the
   density standard; mark each place a screenshot is needed with its shot id from AUD-1.
 - **Checks:** the docs build; `guard-docs-pages --tighten`; `guard-doc-references`.
-- **Guard:** the length baseline shrinks.
-- **Done:** no page of the work item's sections is over budget; every verdict is applied.
+- **Guard:** the length baseline and the docs-page part of the duplicates baseline (XL-G).
+- **Done:** no page of the work item's sections is over budget; every verdict is applied; no
+  block of text is repeated across its pages (density rule 7).
 
 ### AUD-8 Screenshot pass (R6)
 

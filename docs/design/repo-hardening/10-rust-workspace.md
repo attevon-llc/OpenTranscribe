@@ -1,7 +1,7 @@
 # 10 Rust workspace
 
 - Status: planned
-- Requirements: R1, R2, R4, R13, R14 ([list](00-requirements.md))
+- Requirements: R1, R2, R4, R13, R14, R15, R16 ([list](00-requirements.md))
 - Depends on: 12
 - Work items: RS-1, RS-2, RS-3, RS-4, RS-5
 
@@ -27,7 +27,7 @@ short guide for it.
 | Name families | 13 `ot-engine-*`; 12 model and numeric crates; 8 kernel-artefact holders |
 | Other workspaces | `engine/kernels` (own toolchain), `engine/fuzz`, `tools/engine-spikes` (8 crates) and `tools/engine-spikes/whisper-native`: 20.8K lines, 11 pre-commit hooks |
 | Layering | `ot-engine-server/tests/layering.rs` reads `cargo metadata`. The crate map it mirrors is in a design note that is not in the repo |
-| Lints | `unwrap_used`, `expect_used`, `panic`, `allow_attributes` denied workspace-wide; 0 `#[allow]`, 144 `#[expect]` with a reason; 81 unsafe sites, 81 `SAFETY:` comments; 22 crates forbid unsafe code |
+| Lints | `unwrap_used`, `expect_used`, `panic`, `allow_attributes` denied workspace-wide; 0 `#[allow]`; 343 `#[expect]` attributes, each with a reason (295 in `crates` and `xtask`, 139 of those outside tests; 48 in the kernel and fuzz workspaces); 85 `#[ignore]` tests; 81 unsafe sites, 81 `SAFETY:` comments; 22 crates forbid unsafe code |
 | Lint baseline | 8 lines, all `missing_debug_implementations` (61 findings) |
 | Duplicates | jscpd, 100 tokens: 105 clones (0.64%); 36 outside tests; 24 across crates, most between `ot-whisper`, `ot-encoder`, `ot-nn` and `ot-engine-asr` |
 | Largest source files | 13 between 860 and 1,214 lines |
@@ -46,7 +46,7 @@ upstream checks, all in CI). This plan is about organisation, not about adding l
 | No `unwrap`, `expect` or `panic` outside tests | workspace clippy lints |
 | Silencing only with `#[expect(..., reason)]` | `allow_attributes = "deny"` |
 | Unsafe behind a documented safe API | `undocumented_unsafe_blocks = "deny"` |
-| Exact pins, committed lock | workspace dependencies; `engine-shear` |
+| Exact pins, committed lock; no unused dependency | workspace dependencies; `engine-shear` (cargo-shear) |
 | Crate dependency direction | `layering.rs` |
 | Duplicates across crates | Not checked today: plan 12, XL-G |
 | Bounded channels, timeouts on network calls | Not checked today: RS-1 lists them |
@@ -71,8 +71,11 @@ upstream checks, all in CI). This plan is about organisation, not about adding l
   8. Public items a library crate exports that no other workspace crate uses. `unreachable_pub`
      is already denied, but rustc cannot see across crates. Evaluate an established tool for
      this (or rustdoc JSON with `cargo metadata`), cite it, and record the count.
+  9. The 139 `#[expect]` attributes outside tests: which lint, and whether the code can be
+     fixed so the attribute goes. The 85 `#[ignore]` tests: why each is ignored and which gate
+     leg runs it (for TST-7's tier map).
 - **Checks and guard:** n/a, read-only; verified by XL-3.
-- **Done:** eight lists with evidence, each row with an owner work item.
+- **Done:** nine lists with evidence, each row with an owner work item.
 
 ### RS-2 Remove the spikes (R1, R4)
 
@@ -104,11 +107,15 @@ upstream checks, all in CI). This plan is about organisation, not about adding l
 - **Steps:** move each real shared helper to the crate RS-1 named, respecting the layering;
   split the files RS-1 found to mix concerns; add `Debug` to the 61 public types (a manual
   implementation where a field cannot derive it); narrow each unused exported item from RS-1 to
-  `pub(crate)`, so `dead_code` fires, then delete what it reports.
+  `pub(crate)`, so `dead_code` fires, then delete what it reports; remove each `#[expect]`
+  RS-1 marked fixable by fixing the code.
 - **Checks:** `cargo test -p <crate>` for each touched crate; clippy; the layering test. GPU
   tests are pending the full test run.
-- **Guard:** the Rust duplicates baseline (XL-G) and `rust_lints.txt` shrink.
-- **Done:** `rust_lints.txt` empty; cross-crate clones at most 5, each with a reason.
+- **Guard:** the Rust duplicates baseline (XL-G), the unused-`pub` baseline, `rust_lints.txt` and
+  the Rust suppression count.
+- **Done:** `rust_lints.txt`, the Rust duplicates baseline and the unused-`pub` baseline are
+  empty and on the `ZERO` list. A clone that is generated code or cannot be shared across the
+  layering is an allowlist entry with a reason the phase review accepted, not a baseline line.
 
 ### RS-5 Engine tasks and fixtures (R1, R2)
 

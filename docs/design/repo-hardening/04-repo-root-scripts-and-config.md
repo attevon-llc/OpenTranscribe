@@ -1,11 +1,12 @@
 # 04 Repo root, scripts and configuration
 
 - Status: planned
-- Requirements: R1, R4, R5, R10, R13, R14 ([list](00-requirements.md))
+- Requirements: R1, R4, R5, R10, R13, R14, R15, R17, R18 ([list](00-requirements.md))
 - Depends on: 02, 12
 - Work items: UPG-1, UPG-2, ROOT-1, ROOT-2, ROOT-3, CLI-1, ENV-0, ENV-1, ENV-2a, ENV-2b, ENV-3
 
-Issue #1400. Decisions: [D1, D2, D3, D4, D5](00-structural-decisions.md). Contracts:
+Issue #1400. Decisions: [D1, D2, D3, D4, D5](00-structural-decisions.md); layout standard
+[L3, L5](00-layout-standards.md). Contracts:
 [C1-C10, C16, C17](README.md#upgrade-and-compatibility).
 
 Sources: the Compose merge, profiles and include pages (D2); the Twelve-Factor App, "Config"
@@ -25,10 +26,11 @@ screen. An existing install upgrades with its data, `.env` and certificates unto
 |---|---|---|---|
 | Tracked root entries | 82 | 32 | `guard-root-entries` |
 | Compose files at the root | 37 | 1 | same guard |
-| Loose files at the top of `scripts/` | 178 | 0 | `guard-scripts-layout` |
+| Loose files at the top of `scripts/` | 179 (two are the docs that stay) | 0 | `guard-scripts-layout` |
 | `.env.example` | 523 names, 1,223 lines | at most 30 names, 80 lines | env-count ratchet |
 | Names used by compose but documented nowhere | 75 | 0 | reference-coverage test |
 | `opentr.sh` | 3,770 lines | a dispatcher of at most 300 | `guard-file-size` baseline entry removed |
+| Move ledger | none | A row for every tracked path under `scripts/`, `backend/app`, `backend/tests`, `frontend/src` (L5) | `apply-move-map.py --coverage` |
 
 ## Work items
 
@@ -53,9 +55,19 @@ time) → CLI-1 (phase 3a) → ENV-1, ENV-2a, ENV-2b, ENV-3 (phase 3b, in that o
   5. Add variant **B-legacy**: the source release's own `update-full` through the wrapper. It
      must fail without data loss; the new `update-full` must then pass every B-doc assertion.
      This replaces the row the scenario records as skipped today.
+  6. `test-upgrade.sh` is 2,820 lines and in the file-size baseline. The new variants go into
+     modules under `scripts/release-tests/lib/`, so the file does not grow; SH-2 splits the
+     rest in phase 3a.
+  7. **Verification fails closed.** A test that the installer and the manager refuse to
+     continue when the checksum list they verify downloads against is missing or empty,
+     instead of passing every file.
+  8. **Anything an install runs ships.** New `test_install_closure.py`: every file the
+     installed manager sources or runs, followed through `source` lines, is a row of
+     `release-manifest.txt`.
 - **Checks:** unit tests for the wrapper and the snapshots; `shellcheck`; `scripts/lane-check.sh`.
   The scenario runs are pending the full test run.
-- **Guard:** `test_user_contracts.py`; both variants are required rows of the rehearsal report.
+- **Guard:** `test_user_contracts.py`; `test_install_closure.py`; both variants are required rows
+  of the rehearsal report.
 - **Done:** removing a flag or renaming a volume fails a unit test; B-doc and B-legacy are green
   from v0.6.1 and v0.6.0.
 
@@ -74,6 +86,9 @@ time) → CLI-1 (phase 3a) → ENV-1, ENV-2a, ENV-2b, ENV-3 (phase 3b, in that o
   4. Handover: after the artifacts are downloaded and verified, `exec` the downloaded script with
      `update-full --continue`.
   5. `.env` is copied to the backup and never edited.
+  6. **Wait for readiness, not liveness.** The manager's start wait polls `/health` today,
+     which answers before the schema is at head. It polls `/health/ready` instead, with the
+     same time limit, and names the failing dependency when the limit passes.
 - **Checks:** the unit test, on the existing manager stub: the old layout is archived; a second
   run changes nothing; a backup exists before any move; no `-v` reaches `docker`; the handover
   runs the new file; an old Compose version stops the run before any change.
@@ -95,6 +110,10 @@ time) → CLI-1 (phase 3a) → ENV-1, ENV-2a, ENV-2b, ENV-3 (phase 3b, in that o
   4. C6: every docs-site page that tells a reader to pass a compose file with `-f`.
   5. Confirm D2 item 7 (the two engine overlays) and find the consumer of the root `package.json`.
   6. Check the ledger: no path twice as `old`; no `new` equal to another row's `old`.
+  7. **Complete coverage (L5).** Start the ledger from `git ls-files`: one `keep` row for every
+     tracked path under `scripts/`, `backend/app`, `backend/tests` and `frontend/src`. ROOT-1 settles
+     the `scripts/` rows, with the naming rule of L3; BE-1, JOB-1 and FE-1 settle theirs.
+  8. For each `.sql` file and each Windows script: its caller, or the evidence that it has none.
 - **Checks and guard:** n/a, read-only; verified by XL-3.
 - **Done:** every row can be approved or rejected on its evidence.
 
@@ -110,7 +129,10 @@ time) → CLI-1 (phase 3a) → ENV-1, ENV-2a, ENV-2b, ENV-3 (phase 3b, in that o
   1. Write the golden test first: the resolved configuration for the chain matrix of D2,
      captured on the untouched tree.
   2. Write `apply-move-map.py` (`git mv` plus tree-wide reference rewrite from the ledger;
-     `--check` reports leftover references).
+     `--check` reports leftover references). It rewrites file paths **and** Python module
+     paths: imports, `mock.patch("...")` targets, `import-linter` contract entries, Celery
+     `include` lists, `python -m` commands. `--coverage <tree>` checks that every tracked
+     path of a tree has exactly one row (L5).
   3. Apply the compose rows to the layout of D2. Create `deploy/compose/overlays.tsv`; both CLIs
      build their chains from it; rows marked shipped are the manifest's compose rows.
   4. `docker-compose.override.yml` becomes `deploy/compose/dev/docker-compose.dev.yml`. Additive
@@ -141,8 +163,8 @@ time) → CLI-1 (phase 3a) → ENV-1, ENV-2a, ENV-2b, ENV-3 (phase 3b, in that o
 - **Checks:** `apply-move-map.py --check`; the golden test; `shellcheck` on moved files;
   `hadolint`; `scripts/lane-check.sh`; the manifest unit tests. Image builds are pending the full
   test run.
-- **Guard:** `guard-root-entries` at 32; `guard-scripts-layout` with an empty baseline; the path
-  rule of `test_dockerfile_rules.py`.
+- **Guard:** `guard-root-entries` at 32; `guard-scripts-layout` with an empty baseline, both on
+  the `ZERO` list; the path rule of `test_dockerfile_rules.py`.
 - **Done:** the root matches D1; `ls scripts` shows only directories and two docs. Rows C1, C10,
   C12, C16.
 
@@ -155,7 +177,8 @@ time) → CLI-1 (phase 3a) → ENV-1, ENV-2a, ENV-2b, ENV-3 (phase 3b, in that o
   command group to `scripts/cli/<group>.sh`; point tests that read the script's text at the
   module that now holds it.
 - **Checks:** the captures are equal before and after; `shellcheck`; `shfmt`; CLI unit tests.
-- **Guard:** the `opentr.sh` entry leaves the file-size baseline.
+- **Guard:** the `opentr.sh` entry leaves the file-size baseline; the C2-style capture of
+  `opentr.sh --help` stays as a snapshot test.
 - **Done:** at most 300 lines in `opentr.sh`; no flag changed.
 
 ### ENV-0 Classify every setting (R5)
@@ -222,8 +245,15 @@ starts on the settings components.
      shorter file is safe; its key list is cut to the same tier.
   3. Make each compose default equal the coded default, or remove it.
   4. `update-full` lists the `.env` lines now editable in the admin UI. It never edits the file.
+     The list it reads is generated from the settings registry, with a `--check` hook
+     (`env-reference-current`) that also covers the reference page: one source, one generator,
+     no hand-kept copy.
+  5. Only if ENV-0 finds a name whose installer default changed between releases: the
+     installer records the values it wrote, so a later run can tell its own default from a
+     user's choice. Otherwise `scripts/lib/stale-env-values.sh` stays as it is.
 - **Checks:** the golden config test (an empty `.env` resolves as before); installer unit tests.
-- **Guard:** env-count ratchet; reference-coverage test; default-equality test.
+- **Guard:** env-count ratchet; reference-coverage test; default-equality test; hook
+  `env-reference-current`.
 - **Done:** 30 names or fewer in 80 lines or fewer; a v0.6.1 `.env` resolves to the same
   configuration in Scenario B. Rows C8, C9.
 

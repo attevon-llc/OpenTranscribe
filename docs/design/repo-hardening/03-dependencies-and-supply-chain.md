@@ -1,9 +1,9 @@
 # 03 Dependencies and supply chain
 
 - Status: planned
-- Requirements: R1, R2, R7, R13, R14 ([list](00-requirements.md))
+- Requirements: R1, R2, R7, R13, R14, R15, R18 ([list](00-requirements.md))
 - Depends on: 04, 11
-- Work items: DEP-1, DEP-2, DEP-3, DEP-4, DEP-5
+- Work items: DEP-1, DEP-2, DEP-3, DEP-4, DEP-5, DEP-6
 
 Issue #1399. Decisions: [D6 item 8](00-structural-decisions.md). Contract:
 [C12](README.md#upgrade-and-compatibility) (image names do not change).
@@ -11,7 +11,11 @@ Issue #1399. Decisions: [D6 item 8](00-structural-decisions.md). Contract:
 Sources: PEP 735 dependency groups (<https://peps.python.org/pep-0735/>); pip hash-checking mode
 (<https://pip.pypa.io/en/stable/topics/secure-installs/>); OpenSSF Scorecard checks
 (<https://github.com/ossf/scorecard/blob/main/docs/checks.md>): Pinned-Dependencies,
-Dependency-Update-Tool, Vulnerabilities, Token-Permissions.
+Dependency-Update-Tool, Vulnerabilities, Token-Permissions; Trivy on severity filtering and VEX
+(<https://trivy.dev/latest/docs/configuration/filtering/>,
+<https://trivy.dev/latest/docs/supply-chain/vex/>); Docker, "Pin base image versions" and
+`ADD --checksum` (<https://docs.docker.com/build/building/best-practices/#pin-base-image-versions>,
+<https://docs.docker.com/reference/dockerfile/#add---checksum>).
 
 ## Goal
 
@@ -22,10 +26,14 @@ credit the projects the app is built on from that same data.
 
 | What | State |
 |---|---|
-| Python requirements | 7 files, 963 lines (`requirements.txt` 285); no lock file with hashes |
+| Python requirements | 7 files, 967 lines; no lock file with hashes |
 | Unused-package guards | `guard-deptry` (Python), `guard-knip` (npm, baseline empty), `engine-shear` (Rust) all exist |
 | Licence gates | npm: `license-gate-npm` hook. Rust: `engine-deny` and a generated `engine/THIRD_PARTY_LICENSES.md`. Python: a classifier and CSV report exist (`scripts/check-licenses.py`), not a commit gate |
 | Scans | CodeQL, dependency review, OSV, Scorecard and a scheduled security scan workflow exist; SBOM report script exists |
+| Advisory gate (merged 2026-12-13) | `scripts/dependency-audit.py`: npm at high and above for `frontend`, `docs-site` and the root; pip-audit for six requirements files; cargo-deny for every Rust workspace. It runs on every pull request (`.github/workflows/dependency-audit.yml`), in the weekly scan, and in the release `verify` stage (criterion `dependency-audit-clean`). Exceptions: `security/dependency-audit-allowlist.yaml` (0 entries), each with a reason and an expiry |
+| Dependabot | 26 entries: cargo 7, Docker 6, GitHub Actions 5, pip 4, npm 3, Compose 1; every group applies to version and to security updates |
+| Image scan gate | `scripts/security-scan.sh` (Trivy, Grype, Dockle) blocks on critical findings and reports from medium; exceptions are OpenVEX statements in `security/vex/` |
+| External base images | 5 of 11 pinned by digest; in the base compose file, 3 of 4 third-party images are tag-only |
 | Credits | `NOTICE` (240 lines, by hand); the About view's credits are links written in `AboutModal.svelte`; models and their licences are in `engine/models/manifest.toml` |
 | Old-engine leftovers | `requirements-test.txt` pins a scoring library from the old stack; legitimate if the scoring tests still use it |
 
@@ -92,35 +100,63 @@ credit the projects the app is built on from that same data.
 - **Done:** one list feeds the About view, the docs page and `NOTICE`; changing a model's licence
   in the manifest without updating the list fails the hook.
 
-### DEP-5 Blocking advisory gates (R13)
+### DEP-5 Advisory gates: verify what merged (R13)
 
-The open advisories and four gates are being fixed in a security change that lands before
-phase 0. This work item verifies that change and fills only what it left. The advisory baselines
-are taken after it merges.
+The security change merged on 2026-12-13 (the tip this plan was re-checked against). It fixed
+the open advisories and added the gate. Read from the tree:
 
-- **Owns:** what the checklist finds missing, in `.github/workflows/security-scan.yml`,
-  `.github/dependabot.yml`, the allowlist file, the `preflight` stage of the release scripts.
-- **Steps:** confirm each line, on the merged tree, by planting a defect:
-  - [ ] pip-audit blocks on high and critical;
-  - [ ] `npm audit --audit-level=high` blocks for the frontend **and** the docs site;
-  - [ ] cargo-deny advisories block (already true);
-  - [ ] one ignore allowlist holds every ignore with advisory id, reason and expiry; the
-        per-tool ignore lists are generated from it or checked against it; an expired entry fails;
-  - [ ] the release preflight refuses a tree with a known high or critical advisory, overridable
-        only with a recorded reason;
-  - [ ] Dependabot covers every ecosystem with grouped security updates, including cargo for the
-        engine and the engine's Docker directory;
-  - [ ] Trivy runs on release images (already true);
-  - [ ] secret scanning and push protection are on for the public repo (already true).
+| Line | State | Where |
+|---|---|---|
+| pip-audit blocks | Done. pip-audit reports no severity, so every known vulnerability blocks | `scripts/dependency-audit.py` |
+| `npm audit` at high and above, frontend and docs site | Done, and the repo root too | same |
+| cargo-deny advisories block | Done, for every Rust workspace | same; each `deny.toml` |
+| One allowlist with advisory id, reason and expiry; an expired entry fails | Done for npm and pip. Rust ignores stay in each `deny.toml`, where they carry the same three things. Accepted as the design | `security/dependency-audit-allowlist.yaml` |
+| The release refuses a tree with a known advisory | Done, in the `verify` stage, not `preflight`. "Could not run" also stops the release | `scripts/release/release-criteria.yaml`, `scripts/release/30-verify.sh` |
+| Dependabot covers every ecosystem with grouped security updates | Done: 26 entries | `.github/dependabot.yml`, `test_dependabot_yml_validity.py` |
+| Scans run on release images | Done; the gate level is DEP-6 | `scripts/security-scan.sh` |
+| Secret scanning and push protection | On. The extended patterns are not available to this repository and stay off | Recorded on the standards page (XL-5) |
 
-  Then implement whatever is unticked, and nothing else.
-- **Checks:** a fixture with a known-vulnerable pin fails each audit; an expired allowlist entry
-  fails; `actionlint`; `zizmor`.
-- **Guard:** the gates themselves, in pre-commit or CI and the release preflight;
-  `test_precommit_stage_ci_parity.py`.
-- **Done:** every box is ticked with its proof; the Scorecard result is recorded before and after.
+- **Owns:** a note, `inventory/advisory-gates.md`; nothing else unless a proof fails.
+- **Steps:**
+  1. Prove each "Done" row once on the merged tree: a fixture pin with a known advisory fails
+     the audit; an expired allowlist entry fails; an entry that matches nothing is reported.
+     `test_dependency_audit.py` and `test_release_dependency_audit_gate.py` hold most of this;
+     run them and add only a missing case.
+  2. Check each `deny.toml` ignore has a reason, a date and what retires it (SUP-1 reads them).
+  3. Record the Scorecard result before the work starts.
+  4. The audit is not a pre-commit hook: it needs the network. It is a line of every phase
+     exit ([plan 15](15-cleanup-to-zero-and-gates.md#phase-exit-gates-r16-r18)).
+- **Checks:** the two test files; `actionlint`; `zizmor`.
+- **Guard:** the gate itself, in CI and the release `verify` stage.
+- **Done:** every row has its proof in the note; the Dependabot `directory:` entries are on
+  ROOT-3's list for the Dockerfile moves.
+
+### DEP-6 Image scan gate at high and critical (R13, R18)
+
+Phase 4, after CTR-3 has pinned and rebuilt the images.
+
+- **Owns:** `scripts/security-scan.sh`, `scripts/lib/scan-*.sh`,
+  `.github/actions/trivy-report-gate/action.yml`, `security/vex/`, the `scan` criteria in
+  `scripts/release/release-criteria.yaml`, `scripts/release/50-scan.sh`, their unit tests.
+- **Steps:**
+  1. Read the Trivy pages on severity filtering and VEX for the pinned version.
+  2. Measure: the high and critical findings in each image's last report. A finding with a
+     fixed version is fixed by a version or base bump; one that needs a Dockerfile change is a
+     row for CTR-3.
+  3. A finding in a prebuilt binary that an image copies in is fixed at its source: bump the
+     binary, or rebuild it from a source archive checked with `ADD --checksum`, on a pinned
+     toolchain. A prebuilt Go binary carries the standard library it was built with, so its
+     findings do not go away with a base bump. CTR-1 lists the prebuilt binaries per image.
+  4. Make the gate fail on high and critical, in the script, the CI action and the release
+     criterion alike. An accepted finding is an OpenVEX statement with a status and a written
+     justification; a statement with no justification is rejected.
+  5. Keep the three outcomes apart, as today: clean, findings, could not scan.
+- **Checks:** a planted high finding fails the gate; a VEX statement with no justification
+  fails; the scan unit tests (`test_grype_vex.py` and its siblings).
+- **Guard:** the gate, in the release `scan` stage and CI; `scan-not-a-pass`.
+- **Done:** no image has an unaccepted high or critical finding; every exception has a reason.
 
 ## Depends on
 
 DEP-2 after phase 2 (paths). DEP-4 after DEP-3 (it reads the reports). Plan 11 owns Dockerfile
-content; DEP-2 changes only the install lines.
+content; DEP-2 changes only the install lines. DEP-6 after CTR-3.

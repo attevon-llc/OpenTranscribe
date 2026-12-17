@@ -5,7 +5,8 @@ measured reason, and the official page it rests on. "Read" means read for this p
 2026-12-13; work items re-read the page for the pinned version of the tool before they act.
 
 User-facing contracts (C1-C18) are in the [README](README.md#upgrade-and-compatibility). Where a
-decision meets a contract, the contract wins.
+decision meets a contract, the contract wins. The layout inside `backend/`, `frontend/`,
+`scripts/` and the test tree is in the [layout standards](00-layout-standards.md) (L1-L6).
 
 ## D1 Repo root: an allowlist
 
@@ -138,8 +139,9 @@ was broken for 22 days earlier this year.
 
 ## D4 `scripts/` layout
 
-**Measured.** 178 loose files and 37 directories at the top level. 43 of 169 loose scripts are not
-named in `scripts/README.md` or `scripts/CLAUDE.md`. 22 of the directories are benchmark, oracle
+**Measured.** 178 loose files and 37 directories at the top level (179 on 2026-12-17: one audit
+script was added). 43 of 169 loose scripts are not named in `scripts/README.md` or
+`scripts/CLAUDE.md`. 22 of the directories are benchmark, oracle
 or parity tooling.
 
 **Decision.** The top level of `scripts/` holds directories, `README.md` and `CLAUDE.md` only.
@@ -170,7 +172,8 @@ or parity tooling.
 - `backend/app/scripts/` stays: modules run as `python -m app.scripts.<name>` inside the image.
 
 **Guard.** `guard-scripts-layout`: no loose file at the top of `scripts/` except the two docs. It
-starts as a shrinking baseline of the 178.
+starts as a shrinking baseline of today's loose files and ends empty. Naming, the `--help` rule
+and "anything an install runs ships" are in [L3](00-layout-standards.md#l3-scripts).
 
 ## D5 Settings tiers
 
@@ -357,8 +360,10 @@ lines. 5 of 11 external base images are pinned by digest. 3 files set no `USER`.
 3. **Image names, tags and build contexts do not change (C12).**
 4. **One backend Dockerfile with targets** (`cuda`, `lite`), if CTR-1 confirms the 89 shared
    lines are whole stages. Otherwise the two files stay.
-5. **Every external base image is pinned by digest.** Every image that runs in a deployment ends
-   as a non-root user. A builder-only image is exempt, with the reason in the file.
+5. **Every external base image is pinned by digest**, written `image:tag@sha256:...` so the tag
+   stays readable, and so is every third-party image a compose file names. Every image that
+   runs in a deployment ends as a non-root user. A builder-only image is exempt, with the
+   reason in the file.
 
 **Guard.** A test over `git ls-files`: every Dockerfile path matches the rule, every external
 `FROM` has a digest, every runtime image sets `USER`. `hadolint` already runs.
@@ -462,3 +467,8 @@ are read and cited by the work item that applies them.
 | pytest docs: parametrize, fixtures; pytest-xdist | Plan 02 | None |
 | PEP 735 dependency groups; pip hash-checking mode | Plan 03 | None |
 | Claude Code memory docs (read; link in D9) | D9 | The cap steps down to 200 lines over time instead of at once |
+| FastAPI "Bigger Applications"; PEP 8 names; pytest "Good Integration Practices"; SvelteKit "Project structure"; Celery task names (links in the layout standards) | L1-L6 | Shell file names stay kebab-case, where the Google guide prefers underscores: 218 of 229 names and the user-facing CLIs already use it |
+| The official page of each formatter, linter, dead-code and duplication tool, per language (links in plan 15, "Coverage per language") | R16, plan 15 | Dockerfiles have no published formatter; Windows scripts are not linted. Both are stated exemptions |
+| pre-commit: `run --all-files`, stages, hook languages (<https://pre-commit.com/>) | R16, the phase exit gate, XL-W | None |
+| Trivy: severity filtering, VEX; Docker: pin base image versions, `ADD --checksum` (links in plan 03) | DEP-6, CTR-3 | None |
+| Alembic: naming constraints, `Operations.f`, `alembic check` (links in plan 06) | MIG-1 | No naming convention is adopted, so `op.f()` is not used: adding a convention would rename existing constraints |

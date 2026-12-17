@@ -1,528 +1,600 @@
-name	state	readers	first_pass_class	reason
-ANTHROPIC_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-AUDIT_LOG_FALLBACK_PATH	active	compose-shipped+compose-dev+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-BACKEND_BIND_HOST	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-BACKEND_IMAGE	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-BACKEND_LITE_IMAGE	commented	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-BACKEND_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-BACKUP_HOST_PATH	active	compose-shipped+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-BACKUP_MIRROR_HOST_PATH	active	compose-shipped+backend+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-BACKUP_OVERLAY_ENABLED	commented	manager	a-bootstrap	the manager reads it or the installer writes it before the app starts
-COMPOSE_PROJECT_NAME	commented	compose-shipped+compose-dev+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-CONTAINER_UID_GID	commented	compose-shipped+compose-dev+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-DEMO_MODE	active	compose-shipped+backend+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts
-DEMO_USER_PASSWORD	commented	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-DEPLOYMENT_MODE	active	compose-shipped+backend+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-DETECTED_DEVICE	not in file	installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-DOCS_BIND_HOST	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-DOCS_PORT	active	compose-shipped+compose-dev	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-ENCRYPTION_KEY	active	compose-shipped+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-ENGINE_GPU_DEVICE_ID	commented	compose-shipped+compose-dev+backend+engine	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-ENGINE_GPU_DEVICE_IDS	commented	compose-shipped+compose-dev	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-ENGINE_MODELS_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-ENGINE_SHARED_MODELS_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-ENGINE_SHARED_VOLUME_PATH	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-ENVIRONMENT	commented	compose-dev+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-FLOWER_PASSWORD	active	compose-shipped+backend+frontend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-FLOWER_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-FORCE_CPU_MODE	active	backend+frontend+manager+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-FRONTEND_BIND_HOST	active	compose-shipped+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-FRONTEND_PORT	active	compose-shipped+compose-dev+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-GPU_DEVICE_ID	active	compose-dev+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-JWT_SECRET_KEY	active	backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-LLM_PROVIDER	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-MINIO_CONSOLE_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-MINIO_HOST	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-MINIO_KMS_AUTO_ENCRYPTION	active	compose-shipped+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-MINIO_KMS_SECRET_KEY	active	compose-shipped+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-MINIO_PORT	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-MINIO_ROOT_PASSWORD	active	compose-shipped+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-MINIO_ROOT_USER	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-MODEL_CACHE_DIR	active	compose-shipped+compose-dev+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-NGINX_CERT_FILE	active	compose-shipped+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts
-NGINX_CERT_KEY	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-NGINX_HTTPS_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-NGINX_HTTP_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-NGINX_SERVER_NAME	not in file	compose-shipped+manager+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-OLLAMA_BASE_URL	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-OLLAMA_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-OPENAI_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-OPENROUTER_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-OPENSEARCH_ADMIN_PASSWORD	active	compose-shipped+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OPENSEARCH_ADMIN_PORT	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OPENSEARCH_HOST	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OPENSEARCH_JAVA_OPTS	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OPENSEARCH_PASSWORD	active	backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OPENSEARCH_PORT	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OT_ENGINE_IMAGE	commented	compose-shipped+compose-dev+engine	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OT_ENGINE_LITE_IMAGE	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OT_ENGINE_SECRET_FILE	commented	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OT_IMAGE_TAG	commented	compose-shipped+compose-dev+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OT_KEEP_ONESHOT_CONTAINERS	commented	manager	a-bootstrap	the manager reads it or the installer writes it before the app starts
-OT_LIVE_KEY_FILE	commented	compose-shipped+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts
-OT_LIVE_PUBLIC_KEYS_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-OT_STOP_GRACE_GPU	commented	compose-shipped+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts
-POSTGRES_APP_PASSWORD	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-POSTGRES_APP_USER	active	compose-shipped+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-POSTGRES_DB	active	compose-dev+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-POSTGRES_HOST	active	compose-shipped+compose-dev+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-POSTGRES_PASSWORD	active	compose-shipped+compose-dev+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-POSTGRES_PORT	active	compose-shipped+compose-dev+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-POSTGRES_USER	active	compose-shipped+compose-dev+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-REDIS_HOST	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-REDIS_PASSWORD	active	compose-shipped+compose-dev+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-REDIS_PORT	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-SEARCH_SYNONYMS_HOST_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap
-STORAGE_BACKEND	active	backend+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts
-USE_GPU	not in file	installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-USE_NVIDIA_RUNTIME	not in file	installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-VLLM_BASE_URL	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-VLLM_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-WHISPER_MODEL	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts
-ALERTMANAGER_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-ALERTMANAGER_WEBHOOK_TOKEN	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-AWS_SECRET_ACCESS_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-AZURE_SPEECH_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-EMBEDDINGS_A_PORT	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-EMBEDDINGS_B_PORT	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-EMBEDDINGS_C_PORT	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-EMBEDDINGS_GPU_DEVICE_ID	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-EMBEDDINGS_TOKENIZATION_WORKERS	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-GRAFANA_PASSWORD	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-GRAFANA_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-HUGGINGFACE_TOKEN	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-INITIAL_ADMIN_PASSWORD	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-JWT_ACCESS_TOKEN_EXPIRE_MINUTES	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-JWT_REFRESH_TOKEN_EXPIRE_DAYS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-LDAP_BIND_DN	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-LDAP_BIND_PASSWORD	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-LDAP_PORT	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-MFA_TOKEN_EXPIRE_MINUTES	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-MINIO_NAS_PATH	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-MINIO_PUBLIC_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-OIDC_CLIENT_SECRET	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-OPENSEARCH_DATA_PATH	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-OT_ENGINE_GRPC_PORT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_BLOCKLIST_ENABLED	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_BLOCKLIST_PATH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_CONTEXT_WORDS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_HIBP_ENABLED	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_HIBP_TIMEOUT_SECONDS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_HIBP_URL	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_HISTORY_COUNT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_MAX_AGE_DAYS	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_MAX_LENGTH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_MIN_LENGTH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_POLICY_ENABLED	commented	backend+frontend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_POLICY_PROFILE	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_REQUIRE_DIGIT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_REQUIRE_LOWERCASE	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_REQUIRE_SPECIAL	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PASSWORD_REQUIRE_UPPERCASE	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PIPELINE_SCRATCH_DIR	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PKI_CA_CERT_PATH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PKI_HTTP_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-POSTGRES_APP_ROLE_PROVISION	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-POSTGRES_DATA_PATH	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-POSTGRES_SSLMODE	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PROMETHEUS_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-PROXY_SHARED_SECRET	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-REDIS_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-SAML_SP_PRIVATE_KEY	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-SMTP_PASSWORD	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-SMTP_PORT	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-STORAGE_PUBLIC_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-TOKEN_REVOCATION_ENABLED	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-WATCH_HOST_PATH	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-WATCH_TEMP_DIR	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-WORKER_METRICS_PORT	commented	backend+frontend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm
-ABUSE_CONTACT_EMAIL	active	backend	b-admin-ui	read only by the backend at run time
-ACCOUNT_INACTIVE_DAYS	active	backend	b-admin-ui	read only by the backend at run time
-ACCOUNT_LOCKOUT_DURATION_MINUTES	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-ACCOUNT_LOCKOUT_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time
-ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES	commented	backend	b-admin-ui	read only by the backend at run time
-ACCOUNT_LOCKOUT_PROGRESSIVE	commented	backend	b-admin-ui	read only by the backend at run time
-ACCOUNT_LOCKOUT_THRESHOLD	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-ANTHROPIC_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-ANTHROPIC_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time
-API_THREADPOOL_SIZE	commented	backend	b-admin-ui	read only by the backend at run time
-ASR_ALLOW_PRIVATE_ENDPOINTS	active	compose-dev+backend	b-admin-ui	read only by the backend at run time
-ASSEMBLYAI_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-ASSEMBLYAI_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-AUDIT_LOG_ASYNC_INDEXING	active	backend	b-admin-ui	read only by the backend at run time
-AUDIT_LOG_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-AUDIT_LOG_FALLBACK_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-AUDIT_LOG_FORMAT	active	backend	b-admin-ui	read only by the backend at run time
-AUDIT_LOG_RETENTION_DAYS	active	backend	b-admin-ui	read only by the backend at run time
-AUDIT_LOG_TO_OPENSEARCH	active	backend	b-admin-ui	read only by the backend at run time
-AWS_ACCESS_KEY_ID	active	backend	b-admin-ui	read only by the backend at run time
-AWS_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-AWS_REGION	active	backend	b-admin-ui	read only by the backend at run time
-AWS_TRANSCRIBE_BUCKET	active	backend	b-admin-ui	read only by the backend at run time
-AWS_TRANSCRIBE_BUCKET_OWNER	active	backend	b-admin-ui	read only by the backend at run time
-AZURE_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-AZURE_SPEECH_REGION	active	backend	b-admin-ui	read only by the backend at run time
-BEDROCK_MAX_ATTEMPTS	active	backend	b-admin-ui	read only by the backend at run time
-BEDROCK_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time
-BEDROCK_REGION	active	backend	b-admin-ui	read only by the backend at run time
-BEDROCK_RETRY_MODE	active	backend	b-admin-ui	read only by the backend at run time
-BROKER_ORPHAN_MAX_REQUEUES	active	backend	b-admin-ui	read only by the backend at run time
-BROKER_ORPHAN_STALE_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-BROKER_ORPHAN_UNTRACKED_STALE_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-CACHE_BUCKET_NAME	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_HARD_TIME_LIMIT	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_PROC_ALIVE_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_REDIS_CONNECT_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_REDIS_SOCKET_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_REDIS_SSL_CERT_REQS	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_SOFT_TIME_LIMIT	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_VISIBILITY_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_WORKER_MAX_MEMORY_PER_CHILD_KB	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_WORKER_MAX_TASKS_PER_CHILD	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_WORKER_SOFT_SHUTDOWN_ON_IDLE	active	backend	b-admin-ui	read only by the backend at run time
-CELERY_WORKER_SOFT_SHUTDOWN_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time
-CHAT_MAX_CONCURRENT_STREAMS_GLOBAL	commented	backend	b-admin-ui	read only by the backend at run time
-CHAT_THREADPOOL_SIZE	commented	backend	b-admin-ui	read only by the backend at run time
-CONCURRENT_SESSION_POLICY	commented	backend	b-admin-ui	read only by the backend at run time
-DATABASE_URL	active	backend	b-admin-ui	read only by the backend at run time
-DB_IDLE_IN_TRANSACTION_TIMEOUT_MS	active	backend	b-admin-ui	read only by the backend at run time
-DB_OVERLOAD_RETRY_AFTER_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-DB_POOL_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-DEEPGRAM_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-DEEPGRAM_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-DERIVED_CACHE_RETENTION_DAYS	active	backend	b-admin-ui	read only by the backend at run time
-EMBEDDINGS_A_MODEL_ID	commented	compose-dev	b-admin-ui	read only by the backend at run time
-EMBEDDINGS_A_REVISION	commented	compose-dev	b-admin-ui	read only by the backend at run time
-EMBEDDINGS_B_MODEL_ID	commented	compose-dev	b-admin-ui	read only by the backend at run time
-EMBEDDINGS_B_REVISION	commented	compose-dev	b-admin-ui	read only by the backend at run time
-EMBEDDINGS_CACHE_MODE	commented	compose-dev	b-admin-ui	read only by the backend at run time
-EMBEDDINGS_CPUS	commented	compose-dev	b-admin-ui	read only by the backend at run time
-EMBEDDINGS_HF_OFFLINE	commented	compose-dev	b-admin-ui	read only by the backend at run time
-ENABLE_OVERLAP_DETECTION	active	backend	b-admin-ui	read only by the backend at run time
-ENGINE_SHARED_VOLUME_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time
-EXTERNAL_SESSION_ABSOLUTE_TIMEOUT_ENFORCED	commented	backend	b-admin-ui	read only by the backend at run time
-FIPS_MIGRATION_MODE	active	backend	b-admin-ui	read only by the backend at run time
-FIPS_MODE	active	backend	b-admin-ui	read only by the backend at run time
-FIPS_VALIDATE_ENTROPY	active	backend	b-admin-ui	read only by the backend at run time
-FIPS_VERSION	active	backend	b-admin-ui	read only by the backend at run time
-FRONTEND_URL	active	backend	b-admin-ui	read only by the backend at run time
-GEMINI_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-GEMINI_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time
-GEMINI_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time
-GLADIA_API_BASE_URL	active	compose-dev+backend	b-admin-ui	read only by the backend at run time
-GLADIA_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-GLADIA_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-GOOGLE_APPLICATION_CREDENTIALS	commented	backend	b-admin-ui	read only by the backend at run time
-GOOGLE_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-GOOGLE_CLOUD_CREDENTIALS	active	backend	b-admin-ui	read only by the backend at run time
-GOOGLE_CLOUD_PROJECT	commented	backend	b-admin-ui	read only by the backend at run time
-GROQ_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-GROQ_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time
-GROQ_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time
-INITIAL_ADMIN_EMAIL	active	backend	b-admin-ui	read only by the backend at run time
-JWT_ALGORITHM	active	backend	b-admin-ui	read only by the backend at run time
-JWT_ALGORITHM_V3	active	backend	b-admin-ui	read only by the backend at run time
-LDAP_ADMIN_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time
-LDAP_ADMIN_USERS	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_CA_CERT_FILE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_EMAIL_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_ENABLED	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_GROUP_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_NAME_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_RECURSIVE_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time
-LDAP_SEARCH_BASE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_SERVER	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_TIMEOUT	commented	backend	b-admin-ui	read only by the backend at run time
-LDAP_TLS_SERVER_NAME	commented	backend	b-admin-ui	read only by the backend at run time
-LDAP_USERNAME_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_USER_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time
-LDAP_USER_SEARCH_FILTER	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_USE_SSL	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LDAP_USE_TLS	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LLM_ALLOW_PRIVATE_ENDPOINTS	active	compose-dev+backend	b-admin-ui	read only by the backend at run time
-LOCAL_AUTH_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-LOGIN_BANNER_CLASSIFICATION	commented	backend	b-admin-ui	read only by the backend at run time
-LOGIN_BANNER_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time
-LOGIN_BANNER_TEXT	commented	backend	b-admin-ui	read only by the backend at run time
-LOG_FORMAT	active	backend	b-admin-ui	read only by the backend at run time
-MFA_BACKUP_CODE_COUNT	commented	backend	b-admin-ui	read only by the backend at run time
-MFA_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time
-MFA_ISSUER_NAME	commented	backend	b-admin-ui	read only by the backend at run time
-MFA_REQUIRED_FOR_ADMINS	commented	backend	b-admin-ui	read only by the backend at run time
-MFA_REQUIRE_REDIS	active	backend	b-admin-ui	read only by the backend at run time
-MIGRATION_LOCK_TIMEOUT_S	commented	backend	b-admin-ui	read only by the backend at run time
-MINIO_SECURE	active	backend	b-admin-ui	read only by the backend at run time
-MULTIPART_THRESHOLD_MB	active	backend	b-admin-ui	read only by the backend at run time
-OIDC_ADMIN_ROLE	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_ALLOWED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_AUDIENCE	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_BLOCKED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_CALLBACK_URL	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_CLIENT_ID	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_DISCOVERY_URL	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_INTERNAL_URL	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_ISSUER	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_REALM	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_ROLES_CLAIM	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_SCOPES	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_SERVER_URL	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_TIMEOUT	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_USE_PKCE	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_VERIFY_AUDIENCE	commented	backend	b-admin-ui	read only by the backend at run time
-OIDC_VERIFY_ISSUER	commented	backend	b-admin-ui	read only by the backend at run time
-OPENAI_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-OPENAI_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-OPENAI_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time
-OPENROUTER_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-OPENROUTER_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time
-OPENROUTER_HTTP_REFERER	commented	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_AUTH	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_AWS_REGION	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_AWS_SERVICE	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_CHUNKS_INDEX_REPLICAS	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_CHUNKS_INDEX_SHARDS	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_EMBEDDING_MODE	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_INDEX_TIMEOUT_RETRIES	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_INDEX_TIMEOUT_S	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_NEURAL_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_NEURAL_MODEL_ID	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_NEURAL_PIPELINE	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_NEURAL_SEARCH_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_USER	active	backend	b-admin-ui	read only by the backend at run time
-OPENSEARCH_VERIFY_CERTS	active	backend	b-admin-ui	read only by the backend at run time
-OPENTRANSCRIBE_TELEMETRY_ENDPOINT	commented	backend	b-admin-ui	read only by the backend at run time
-OT_ENGINE_READY_CACHE_TTL_S	commented	backend	b-admin-ui	read only by the backend at run time
-PBKDF2_ITERATIONS	active	backend	b-admin-ui	read only by the backend at run time
-PBKDF2_ITERATIONS_V3	active	backend	b-admin-ui	read only by the backend at run time
-PIPELINE_SCRATCH_SHARED	active	backend	b-admin-ui	read only by the backend at run time
-PKI_ADMIN_DNS	commented	backend	b-admin-ui	read only by the backend at run time
-PKI_CERT_DN_HEADER	commented	backend	b-admin-ui	read only by the backend at run time
-PKI_CERT_HEADER	commented	backend	b-admin-ui	read only by the backend at run time
-PKI_CRL_CACHE_MAX_SIZE	active	backend	b-admin-ui	read only by the backend at run time
-PKI_CRL_CACHE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-PKI_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-PKI_OCSP_CACHE_MAX_SIZE	active	backend	b-admin-ui	read only by the backend at run time
-PKI_OCSP_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-PKI_REVOCATION_SOFT_FAIL	commented	backend	b-admin-ui	read only by the backend at run time
-PKI_VERIFY_REVOCATION	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_ALLOWED_DOMAINS	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_EMAIL_HEADER	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-PROXY_GROUPS_HEADER	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_GROUPS_SEPARATOR	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_JIT_PROVISIONING	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_NAME_HEADER	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_ROLE_HEADER	commented	backend	b-admin-ui	read only by the backend at run time
-PROXY_TRUSTED_PROXIES	active	backend	b-admin-ui	read only by the backend at run time
-PYANNOTE_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-PYANNOTE_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-RATE_LIMIT_API_PER_MINUTE	active	backend	b-admin-ui	read only by the backend at run time
-RATE_LIMIT_AUTH_METHODS_PER_MINUTE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-RATE_LIMIT_AUTH_PER_MINUTE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-RATE_LIMIT_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time
-RATE_LIMIT_LLM_OUTBOUND_PER_MINUTE	commented	backend	b-admin-ui	read only by the backend at run time
-READINESS_CACHE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-READ_CACHE_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-REDIS_REQUEST_CONNECT_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-REDIS_REQUEST_SOCKET_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-REDIS_USE_TLS	active	backend	b-admin-ui	read only by the backend at run time
-REINDEX_PARALLEL_WORKERS	active	backend	b-admin-ui	read only by the backend at run time
-REQUEST_DEADLINE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-REQUIRE_ACCOUNT_APPROVAL	commented	backend	b-admin-ui	read only by the backend at run time
-S3_CONFIGURE_BUCKET_CORS	active	backend	b-admin-ui	read only by the backend at run time
-S3_CORS_ALLOWED_ORIGINS	active	backend	b-admin-ui	read only by the backend at run time
-S3_ENDPOINT_URL	active	backend	b-admin-ui	read only by the backend at run time
-S3_REGION	active	backend	b-admin-ui	read only by the backend at run time
-S3_USE_IAM_ROLE	active	backend	b-admin-ui	read only by the backend at run time
-SAML_ADMIN_GROUP	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_ALLOWED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_BLOCKED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_EMAIL_ATTRIBUTE	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_GROUPS_ATTRIBUTE	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_IDP_ENTITY_ID	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_IDP_SLO_URL	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_IDP_SSO_URL	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_IDP_X509_CERT	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_NAME_ATTRIBUTE	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_SIGN_AUTHN_REQUESTS	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_SP_ACS_URL	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_SP_ENTITY_ID	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_SP_SLS_URL	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_SP_X509_CERT	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_WANT_ASSERTIONS_SIGNED	commented	backend	b-admin-ui	read only by the backend at run time
-SAML_WANT_MESSAGES_SIGNED	commented	backend	b-admin-ui	read only by the backend at run time
-SEARCH_BULK_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_COLLAPSE_MAX_CONCURRENT	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_COMBINATION_TECHNIQUE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_COMBINATION_WEIGHTS	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_EMBEDDING_INFLIGHT	commented	backend	b-admin-ui	read only by the backend at run time
-SEARCH_EMBEDDING_MAX_SPACES	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-SEARCH_EMBEDDING_PROVIDER	active	compose-dev+backend	b-admin-ui	read only by the backend at run time
-SEARCH_EMBEDDING_REMOTE_API_KEY	active	compose-dev+backend+engine	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-SEARCH_EMBEDDING_REMOTE_URLS	active	compose-dev+backend	b-admin-ui	read only by the backend at run time
-SEARCH_FUSION_STRATEGY	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_HYBRID_MIN_SCORE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_INDEX_RETRY_BASE_DELAY_S	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_INDEX_RETRY_HORIZON_S	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_INDEX_RETRY_MAX_DELAY_S	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_INDEX_SWEEP_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_INDEX_SWEEP_COOLDOWN_S	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_INDEX_SWEEP_LOOKBACK_HOURS	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_LARGE_TRANSCRIPT_CHUNKS	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_MAX_OVERFETCH	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_NEURAL_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_NORMALIZATION_TECHNIQUE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_RRF_RANK_CONSTANT	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_RRF_WINDOW_SIZE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_SEMANTIC_HIGH_CONFIDENCE	active	backend	b-admin-ui	read only by the backend at run time
-SEARCH_SEMANTIC_SUPPRESS_RATIO	active	backend	b-admin-ui	read only by the backend at run time
-SESSION_ABSOLUTE_TIMEOUT_MINUTES	commented	backend	b-admin-ui	read only by the backend at run time
-SESSION_IDLE_TIMEOUT_MINUTES	commented	backend	b-admin-ui	read only by the backend at run time
-SETTINGS_CACHE_TTL	active	backend	b-admin-ui	read only by the backend at run time
-SLOW_QUERY_MS	active	backend	b-admin-ui	read only by the backend at run time
-SMTP_FROM	active	backend	b-admin-ui	read only by the backend at run time
-SMTP_USER	active	backend	b-admin-ui	read only by the backend at run time
-SMTP_USE_TLS	active	backend	b-admin-ui	read only by the backend at run time
-SPEECHMATICS_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-SPEECHMATICS_MODEL	active	backend	b-admin-ui	read only by the backend at run time
-STORAGE_PRESIGN_IDENTITY_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-STORAGE_TAG_PROBE_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-TASK_LOCK_LEASE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time
-TASK_MAX_DURATION_DEFAULT_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-TASK_MAX_DURATION_TRANSCRIPTION_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-TASK_RECOVERY_ORPHANED_HOURS	active	backend	b-admin-ui	read only by the backend at run time
-TASK_RECOVERY_STALENESS_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-TINFOIL_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-TINFOIL_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time
-TINFOIL_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time
-TOTP_ALGORITHM	active	backend	b-admin-ui	read only by the backend at run time
-TOTP_VALID_WINDOW	active	backend	b-admin-ui	read only by the backend at run time
-TRANSCRIPTION_HEARTBEAT_INTERVAL_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-TRANSCRIPTION_HEARTBEAT_TTL_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD	active	backend	b-admin-ui	read only by the backend at run time
-TRANSCRIPTION_MAX_INFRA_REQUEUES	active	backend	b-admin-ui	read only by the backend at run time
-TRANSCRIPTION_QUEUE_MAX_WAIT_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-TRANSCRIPTION_RECLAIM_GRACE_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-TRANSCRIPT_IMPORT_MAX_BYTES	commented	backend	b-admin-ui	read only by the backend at run time
-USE_NATIVE_SPEAKER_EMBEDDINGS	active	backend	b-admin-ui	read only by the backend at run time
-VERTEX_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time
-VERTEX_PROJECT_ID	active	backend	b-admin-ui	read only by the backend at run time
-VERTEX_REGION	active	backend	b-admin-ui	read only by the backend at run time
-VLLM_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it
-WATCH_ALLOW_PRIVATE_ENDPOINTS	active	backend	b-admin-ui	read only by the backend at run time
-WHISPER_BEAM_SIZE	commented	backend	b-admin-ui	read only by the backend at run time
-WS_HANDSHAKES_PER_IP_PER_MINUTE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time
-WS_MAX_SOCKETS_PER_PROCESS	commented	backend	b-admin-ui	read only by the backend at run time
-WS_MAX_SOCKETS_PER_USER	commented	backend	b-admin-ui	read only by the backend at run time
-WS_SEND_QUEUE_SIZE	commented	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_COOKIE_BROWSER	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_COOKIE_FILE	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_DOWNLOAD_RATE_LIMIT	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_PLAYLIST_STAGGER_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_PLAYLIST_STAGGER_INCREMENT	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_PLAYLIST_STAGGER_MAX_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_PLAYLIST_STAGGER_MIN_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_PRE_DOWNLOAD_JITTER_ENABLED	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_PRE_DOWNLOAD_JITTER_MAX_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-YOUTUBE_PRE_DOWNLOAD_JITTER_MIN_SECONDS	active	backend	b-admin-ui	read only by the backend at run time
-ACCOUNT_EXPIRATION_ENABLED	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-ALLOW_INSECURE_COOKIES	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-ALLOW_OPEN_REGISTRATION	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-ALLOW_UNENCRYPTED_OBJECT_STORE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-API_MEDIATED_UPLOAD_ENABLED	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-ASR_PROVIDER	active	backend+engine	d-advanced	a shipped compose file or the engine needs it at container start
-CLOUD_ASR_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-CORS_ORIGINS	commented	compose-shipped+backend+engine+frontend	d-advanced	a shipped compose file or the engine needs it at container start
-CPU_WORKER_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-DB_MAX_OVERFLOW	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-DB_POOL_SIZE	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-DB_STATEMENT_TIMEOUT_MS	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-DEMO_RATE_LIMIT_PER_MINUTE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-DEMO_STATUS_FILE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-DEMO_USER_EMAIL	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-DENO_NO_UPDATE_CHECK	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-DOWNLOAD_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-DOWNLOAD_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-DO_NOT_TRACK	commented	compose-shipped+compose-dev+backend+frontend	d-advanced	a shipped compose file or the engine needs it at container start
-ENABLE_API_DOCS	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-ENGINE_BUILD_JOBS	commented	compose-shipped+engine	d-advanced	a shipped compose file or the engine needs it at container start
-ENGINE_GPU_B_OPERATOR_FILE	commented	compose-dev+engine	d-advanced	a shipped compose file or the engine needs it at container start
-ENGINE_RESERVED_EXTERNAL_MB	commented	compose-shipped+engine	d-advanced	a shipped compose file or the engine needs it at container start
-ENGINE_TARGET_CACHE_ID	commented	compose-shipped+engine	d-advanced	a shipped compose file or the engine needs it at container start
-FLOWER_URL_PREFIX	active	compose-shipped+frontend	d-advanced	a shipped compose file or the engine needs it at container start
-FLOWER_USER	active	compose-shipped+frontend	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_CONCURRENT_REQUESTS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_MAX_TASKS	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_SCALE_DEFAULT_WORKER	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_SCALE_DEVICE_ID	active	compose-shipped+compose-dev	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_SCALE_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_SCALE_POOL	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_SCALE_WORKERS	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-GPU_WORKER_POOL	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-HF_HUB_DISABLE_TELEMETRY	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start
-HF_HUB_OFFLINE	active	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start
-LDAP_TLS_SKIP_VERIFY	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-MAX_CONCURRENT_SESSIONS	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start
-MAX_REQUEST_BODY_BYTES	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-MAX_UPLOAD_BYTES	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-MEDIA_BUCKET_NAME	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-MEDIA_URL_EXPIRE_SECONDS	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-MFA_REQUIRED	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-MIGRATION_DATABASE_URL	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-MINIO_API_STALE_UPLOADS_EXPIRY	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-MINIO_CALLHOME_ENABLE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-MINIO_UPDATE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-NLP_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-NLP_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-OPENSEARCH_DISABLE_SECURITY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-OPENSEARCH_USE_TLS	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-OPENTRANSCRIBE_DEMO_MODE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-OPENTRANSCRIBE_TELEMETRY	commented	compose-shipped+compose-dev+backend+frontend	d-advanced	a shipped compose file or the engine needs it at container start
-OT_ENGINE_CATALOG_PROFILE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-OT_ENGINE_CPU_PROFILE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-OT_ENGINE_GPU_PROFILE	commented	compose-shipped+compose-dev	d-advanced	a shipped compose file or the engine needs it at container start
-OT_ENGINE_MAX_INFLIGHT	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-OT_ENGINE_URL	active	compose-shipped+compose-dev+backend+engine+frontend	d-advanced	a shipped compose file or the engine needs it at container start
-OT_FORBIDDEN_GPUS	commented	compose-shipped+compose-dev+engine	d-advanced	a shipped compose file or the engine needs it at container start
-PG_EFFECTIVE_CACHE_SIZE	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-PG_EFFECTIVE_IO_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-PG_MAINTENANCE_WORK_MEM	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-PG_MAX_CONNECTIONS	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-PG_RANDOM_PAGE_COST	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-PG_SHARED_BUFFERS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-PG_WORK_MEM	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-PKI_TRUSTED_PROXIES	active	compose-dev+backend+frontend	d-advanced	read by dev overlays or the frontend build only
-PRESIGNED_URL_MAX_SECONDS	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-PULL_POLICY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-RATE_LIMIT_DIRECTORY_PER_MINUTE	commented	compose-dev+backend+frontend	d-advanced	read by dev overlays or the frontend build only
-RATE_LIMIT_SEARCH_PER_MINUTE	commented	compose-dev+backend+frontend	d-advanced	read by dev overlays or the frontend build only
-RATE_LIMIT_TRUSTED_PROXIES	active	compose-shipped+compose-dev+backend+frontend	d-advanced	a shipped compose file or the engine needs it at container start
-REDACTION_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-REDACTION_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-REDACTION_NICE	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-REDACTION_PII_USE_GLINER	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-REDACTION_WORKER_POOL	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-RUN_MIGRATIONS_ON_STARTUP	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start
-SCRATCH_TMPFS_SIZE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-SEARCH_INDEX_ROLLBACK_RETENTION_HOURS	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-SMTP_HOST	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-TENANCY_MODE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-THREADED_WORKER_DB_MAX_OVERFLOW	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-THUMBNAIL_URL_EXPIRE_SECONDS	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only
-UVICORN_LIMIT_CONCURRENCY	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start
-UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-UVICORN_TIMEOUT_WORKER_HEALTHCHECK	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-UVICORN_WORKERS	active	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start
-VITE_FLOWER_URL_PREFIX	active	frontend	d-advanced	read by dev overlays or the frontend build only
-WORKER_DB_MAX_OVERFLOW	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start
-WORKER_DB_POOL_SIZE	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start
-EMBEDDINGS_GPU_BUDGET_MB	commented	-	d-advanced?	read only by scripts: confirm whether an operations script or a test
-EMBEDDINGS_RAM_BUDGET_MB	commented	-	d-advanced?	read only by scripts: confirm whether an operations script or a test
-OT_ENGINE_INT8_MODELS	commented	-	d-advanced?	read only by scripts: confirm whether an operations script or a test
-ENABLE_VRAM_PROFILING	active	-	t-test	read only by bench, test or tooling scripts
+# env-classification.tsv: every .env name, classified (ENV-0, plan 04; decision D5).
+# Rows: 527 (523 names in .env.example at 874949b7d, plus 4 the installer writes or the manager reads).
+# Columns name..reason are the first pass, kept as they were. final_class and target are ENV-0's,
+# confirmed in code: each name's readers were found in the settings classes, the manager
+# (opentranscribe.sh and the scripts release-manifest.txt ships), the installer
+# (setup-opentranscribe.sh, install-offline-package.sh), the shipped compose files (release-manifest
+# plus docker-compose.offline.yml), the source-checkout overlays, the engine and the frontend, and the
+# reader lines were read (comments and docs excluded; dynamic reads such as getattr(settings,
+# f"{prefix}_MODEL_NAME") in llm_factory and AuthConfigService.env_var_for counted).
+#
+# Counts per final_class: a=120 b=197 c=5 d=203 t=2
+# Counts per target: basic=23 reference=300 admin=197 delete=5 test-only=2
+#
+# final_class: a bootstrap (secret, port, bind address, path, image, GPU choice, data-service
+#   bootstrap); b admin UI; c dead or shadowed (delete); d advanced (needed when a container starts,
+#   or read before the database is up, or a deploy-time boundary); t test tier.
+# target: basic = the short .env.example (at most 30 names; 23 chosen) | reference = the
+#   generated reference page, with its default | admin: <page>; setting=<key> (<store>), new or none;
+#   seed=<did a migration seed a row>; field=<does the page already have a form field> (auth keys
+#   only); lane=<ENV-2a or ENV-2b> | delete; lane=<who removes it> | test-only = neither file.
+#   "reference (source checkout: ...)" names an overlay only opentr.sh loads; "reference (set by
+#   the stack)" names a value compose fixes for every app service.
+#
+# Rule applied (plan 04 ENV-0 step 2): no name the manager reads, the installer writes or a
+# shipped compose file interpolates is class b. The one exception is the plan's own (step 5, D5
+# item 3): the 12 LLM provider names the installer's LLM step writes are b; their target names
+# ENV-3, which drops them from the installer's writer.
+# Shadowed (step 3): no name is shadowed by a seeded database row (the 7 seeding migrations seed
+# transcription.*, search.embedding_*, search.chunk_*, files.retention_*, ai.summary_enabled,
+# asr.local_model, privacy.identity_source_backfill: none is backed by a .env name except
+# asr.local_model, which is seeded only where an unserved model is replaced, and which already
+# wins over WHISPER_MODEL in the documented order). 5 names are shadowed by compose (a fixed value
+# in every shipped app service; target "set by the stack"). Two names are read with the opposite
+# precedence (F2) and one is read past its admin key (F3).
+# Admin keys (step 4): 197 b rows; 124 have a stored key today (auth_config, system_settings or
+# the designated mail config), 22 need a new key, 51 (LLM and ASR provider defaults) have no
+# system-level store; seed=no for all 197. Auth keys without a form field: PASSWORD_POLICY_ENABLED,
+# RATE_LIMIT_AUTH_PER_MINUTE, PASSWORD_CONTEXT_WORDS.
+# Installer defaults (ENV-3 step 5): none changed between v0.6.1 and 874949b7d (WHISPER_MODEL
+# recommendation table, MODEL_CACHE_DIR, OT_IMAGE_TAG, GPU_DEVICE_ID, FORCE_CPU_MODE, DEPLOYMENT_MODE
+# compared), so scripts/lib/stale-env-values.sh stays as it is. The v0.6.1 installer also wrote
+# BATCH_SIZE, COMPUTE_TYPE, TORCH_DEVICE and HUGGINGFACE_TOKEN; the first three are read by nothing
+# now (extra="ignore") and are names for the update-full report of ENV-3.
+#
+# Findings, each with the lane that fixes it:
+# F1 LIVE DEFECT, fix lane ENV-3 (owns compose default expressions; hand to a fix lane now): the
+#   installer writes GPU_DEVICE_ID (the card the user picked, default 0), but the shipped overlays
+#   reserve ${ENGINE_GPU_DEVICE_ID:-1} (docker-compose.engine-gpu.yml device_ids,
+#   docker-compose.gpu.yml ENGINE_GPU_CARDS). The pick never reaches the engine, and a single-GPU
+#   install asks Docker for card 1. Fix: ${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-0}} in both, as
+#   scripts/download-models.sh already does, with a compose-default test.
+# F2 fix lane ENV-1: auth/mfa_policy.py, api/endpoints/auth/methods.py, api/endpoints/auth/mfa_tokens.py
+#   (MFA_ENABLED) and api/endpoints/auth/methods.py, api/endpoints/auth/pki.py (PKI_ENABLED) compute
+#   auth_settings.<key> or settings.<NAME>: a database false cannot override a .env true, the
+#   reverse of D5's order. Route through the one resolver, with a test that a database false wins.
+# F3 fix lane ENV-1: services/video_processing_service.py reads settings.DERIVED_CACHE_RETENTION_DAYS
+#   directly while services/cache_management_service.py resolves system_settings
+#   cache.derived_retention_days first; a value saved in Settings > Cache is ignored there.
+# F4 fix lane ENV-3: MINIO_PORT, OPENSEARCH_PORT, POSTGRES_PORT, REDIS_PORT mean the host port in
+#   compose (127.0.0.1:${POSTGRES_PORT:-5176}) and the container port in the settings classes
+#   (default 5432, compose fixes it per service): two defaults for one name (D5 item 6). Rename the
+#   host-port use (for example POSTGRES_HOST_PORT) with a read of the old name for two minor
+#   releases (contract C8 (c)).
+# F5 fix lane ENV-3: shipped compose files interpolate or pass through 7 names that are in no row
+#   and no file: APP_VERSION, DEMO_WORKER_REPLICAS, OT_ENGINE__GPU__CLASSES,
+#   OT_ENGINE__GPU__DECLARED, OT_ENGINE__GPU__FORBIDDEN, OT_ENGINE__GPU__RESERVED_EXTERNAL_MB,
+#   OT_ENGINE__GPU__VRAM_BUDGET_MB. The reference page must list them (reference-coverage test).
+# F6 fix lane ENV-3: the 5 class c rows (DETECTED_DEVICE, USE_NVIDIA_RUNTIME, USE_GPU written by the
+#   installers and read by nothing; FLOWER_URL_PREFIX and VITE_FLOWER_URL_PREFIX, whose only
+#   working value is the default) are advertised in .env.example or written to a user's .env;
+#   backend/tests/unit/test_installer_env_rewrite.py pins the three installer writes and changes
+#   with them.
+name	state	readers	first_pass_class	reason	final_class	target
+ANTHROPIC_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+AUDIT_LOG_FALLBACK_PATH	active	compose-shipped+compose-dev+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+BACKEND_BIND_HOST	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+BACKEND_IMAGE	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+BACKEND_LITE_IMAGE	commented	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+BACKEND_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+BACKUP_HOST_PATH	active	compose-shipped+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+BACKUP_MIRROR_HOST_PATH	active	compose-shipped+backend+frontend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+BACKUP_OVERLAY_ENABLED	commented	manager	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	reference
+COMPOSE_PROJECT_NAME	commented	compose-shipped+compose-dev+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+CONTAINER_UID_GID	commented	compose-shipped+compose-dev+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+DEMO_MODE	active	compose-shipped+backend+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	reference
+DEMO_USER_PASSWORD	commented	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+DEPLOYMENT_MODE	active	compose-shipped+backend+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+DETECTED_DEVICE	not in file	installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	c	delete; lane=ENV-3; note=the installer writes it (configure_environment) and nothing reads it back, not the manager, compose, the backend or the installer on a re-run; the persisted GPU verdict is FORCE_CPU_MODE
+DOCS_BIND_HOST	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+DOCS_PORT	active	compose-shipped+compose-dev	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+ENCRYPTION_KEY	active	compose-shipped+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+ENGINE_GPU_DEVICE_ID	commented	compose-shipped+compose-dev+backend+engine	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference; note=GPU choice the engine actually reserves; the shipped default is 1 and it ignores GPU_DEVICE_ID: finding F1
+ENGINE_GPU_DEVICE_IDS	commented	compose-shipped+compose-dev	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	d	reference (source checkout: opentr.sh --gpu-scale, docker-compose.engine-scale.yml)
+ENGINE_MODELS_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+ENGINE_SHARED_MODELS_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+ENGINE_SHARED_VOLUME_PATH	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	d	reference
+ENVIRONMENT	commented	compose-dev+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+FLOWER_PASSWORD	active	compose-shipped+backend+frontend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+FLOWER_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+FORCE_CPU_MODE	active	backend+frontend+manager+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	basic; note=GPU choice (CPU-only switch); the installer writes it, the manager reads it
+FRONTEND_BIND_HOST	active	compose-shipped+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+FRONTEND_PORT	active	compose-shipped+compose-dev+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+GPU_DEVICE_ID	active	compose-dev+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic; note=GPU choice. The installer writes it; no shipped compose file reads it: finding F1 (ENV-3 derives ENGINE_GPU_DEVICE_ID from it)
+JWT_SECRET_KEY	active	backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+LLM_PROVIDER	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+MINIO_CONSOLE_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+MINIO_HOST	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference (set by the stack); shadow=compose-fixed: every shipped app service sets a fixed value, so a .env value never reaches a container; leaves .env.example (ENV-3)
+MINIO_KMS_AUTO_ENCRYPTION	active	compose-shipped+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+MINIO_KMS_SECRET_KEY	active	compose-shipped+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+MINIO_PORT	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference; note=in .env it is the HOST port compose publishes; inside the containers compose fixes the service port, so one name holds two values: finding F4 (ENV-3)
+MINIO_ROOT_PASSWORD	active	compose-shipped+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+MINIO_ROOT_USER	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+MODEL_CACHE_DIR	active	compose-shipped+compose-dev+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+NGINX_CERT_FILE	active	compose-shipped+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	reference
+NGINX_CERT_KEY	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+NGINX_HTTPS_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+NGINX_HTTP_PORT	active	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+NGINX_SERVER_NAME	not in file	compose-shipped+manager+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	basic
+OLLAMA_BASE_URL	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+OLLAMA_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+OPENAI_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+OPENROUTER_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+OPENSEARCH_ADMIN_PASSWORD	active	compose-shipped+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+OPENSEARCH_ADMIN_PORT	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+OPENSEARCH_HOST	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference (set by the stack); shadow=compose-fixed: every shipped app service sets a fixed value, so a .env value never reaches a container; leaves .env.example (ENV-3)
+OPENSEARCH_JAVA_OPTS	active	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	d	reference
+OPENSEARCH_PASSWORD	active	backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+OPENSEARCH_PORT	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference; note=in .env it is the HOST port compose publishes; inside the containers compose fixes the service port, so one name holds two values: finding F4 (ENV-3)
+OT_ENGINE_IMAGE	commented	compose-shipped+compose-dev+engine	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+OT_ENGINE_LITE_IMAGE	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+OT_ENGINE_SECRET_FILE	commented	compose-shipped+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+OT_IMAGE_TAG	commented	compose-shipped+compose-dev+manager+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+OT_KEEP_ONESHOT_CONTAINERS	commented	manager	a-bootstrap	the manager reads it or the installer writes it before the app starts	d	reference
+OT_LIVE_KEY_FILE	commented	compose-shipped+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	reference
+OT_LIVE_PUBLIC_KEYS_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+OT_STOP_GRACE_GPU	commented	compose-shipped+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts	d	reference
+POSTGRES_APP_PASSWORD	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+POSTGRES_APP_USER	active	compose-shipped+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+POSTGRES_DB	active	compose-dev+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+POSTGRES_HOST	active	compose-shipped+compose-dev+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference (set by the stack); shadow=compose-fixed: every shipped app service sets a fixed value, so a .env value never reaches a container; leaves .env.example (ENV-3)
+POSTGRES_PASSWORD	active	compose-shipped+compose-dev+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+POSTGRES_PORT	active	compose-shipped+compose-dev+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference; note=in .env it is the HOST port compose publishes; inside the containers compose fixes the service port, so one name holds two values: finding F4 (ENV-3)
+POSTGRES_USER	active	compose-shipped+compose-dev+backend+manager	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+REDIS_HOST	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference (set by the stack); shadow=compose-fixed: every shipped app service sets a fixed value, so a .env value never reaches a container; leaves .env.example (ENV-3)
+REDIS_PASSWORD	active	compose-shipped+compose-dev+backend+installer	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	basic
+REDIS_PORT	active	compose-shipped+backend	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference; note=in .env it is the HOST port compose publishes; inside the containers compose fixes the service port, so one name holds two values: finding F4 (ENV-3)
+SEARCH_SYNONYMS_HOST_DIR	commented	compose-shipped	a-bootstrap	secret, port, path, image, GPU or data-service bootstrap	a	reference
+STORAGE_BACKEND	active	backend+manager	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	reference
+USE_GPU	not in file	installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	c	delete; lane=ENV-3; note=the installer and install-offline-package.sh write it; no shipped reader; opentr.sh computes and exports its own value and never reads the .env one
+USE_NVIDIA_RUNTIME	not in file	installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	c	delete; lane=ENV-3; note=the installer writes it (configure_environment) and nothing reads it back, not the manager, compose, the backend or the installer on a re-run; the persisted GPU verdict is FORCE_CPU_MODE
+VLLM_BASE_URL	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+VLLM_MODEL_NAME	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+WHISPER_MODEL	active	backend+installer	a-bootstrap	the manager reads it or the installer writes it before the app starts	a	basic; note=the installer writes its hardware pick; the admin key system_settings:asr.local_model (Settings > Transcription) already wins over it (database, then .env, then default)
+ALERTMANAGER_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.monitoring.yml)
+ALERTMANAGER_WEBHOOK_TOKEN	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.monitoring.yml)
+AWS_SECRET_ACCESS_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+AZURE_SPEECH_KEY	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+EMBEDDINGS_A_PORT	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.embeddings.yml)
+EMBEDDINGS_B_PORT	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.embeddings.yml)
+EMBEDDINGS_C_PORT	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.embeddings.yml)
+EMBEDDINGS_GPU_DEVICE_ID	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.embeddings.yml)
+EMBEDDINGS_TOKENIZATION_WORKERS	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+GRAFANA_PASSWORD	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.monitoring.yml)
+GRAFANA_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.monitoring.yml)
+HUGGINGFACE_TOKEN	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.embeddings.yml)
+INITIAL_ADMIN_PASSWORD	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	basic
+JWT_ACCESS_TOKEN_EXPIRE_MINUTES	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Session; setting=jwt_access_token_expire_minutes (auth_config); seed=no; field=yes; lane=ENV-2a; note=restart-bound (RESTART_REQUIRED_KEYS)
+JWT_REFRESH_TOKEN_EXPIRE_DAYS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Session; setting=jwt_refresh_token_expire_days (auth_config); seed=no; field=yes; lane=ENV-2a; note=restart-bound (RESTART_REQUIRED_KEYS)
+LDAP_BIND_DN	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > LDAP; setting=ldap_bind_dn (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_BIND_PASSWORD	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > LDAP; setting=ldap_bind_password (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_PORT	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > LDAP; setting=ldap_port (auth_config); seed=no; field=yes; lane=ENV-2a
+MFA_TOKEN_EXPIRE_MINUTES	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (MFA); setting=mfa_token_expire_minutes (auth_config); seed=no; field=yes; lane=ENV-2a
+MINIO_NAS_PATH	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.nas.yml)
+MINIO_PUBLIC_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+OIDC_CLIENT_SECRET	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > OIDC; setting=oidc_client_secret (auth_config); seed=no; field=yes; lane=ENV-2a
+OPENSEARCH_DATA_PATH	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.nas.yml)
+OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	d	reference
+OT_ENGINE_GRPC_PORT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+PASSWORD_BLOCKLIST_ENABLED	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_blocklist_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_BLOCKLIST_PATH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+PASSWORD_CONTEXT_WORDS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_context_words (auth_config) (resolved by get_effective_config but not in CONFIG_CATEGORIES, so not editable); seed=no; field=no; lane=ENV-2a
+PASSWORD_HIBP_ENABLED	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_hibp_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_HIBP_TIMEOUT_SECONDS	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	d	reference
+PASSWORD_HIBP_URL	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	d	reference
+PASSWORD_HISTORY_COUNT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_history_count (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_MAX_AGE_DAYS	commented	compose-dev+backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_max_age_days (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_MAX_LENGTH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_max_length (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_MIN_LENGTH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_min_length (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_POLICY_ENABLED	commented	backend+frontend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_policy_enabled (auth_config); seed=no; field=no; lane=ENV-2a
+PASSWORD_POLICY_PROFILE	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_policy_profile (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_REQUIRE_DIGIT	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_require_digit (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_REQUIRE_LOWERCASE	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_require_lowercase (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_REQUIRE_SPECIAL	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_require_special (auth_config); seed=no; field=yes; lane=ENV-2a
+PASSWORD_REQUIRE_UPPERCASE	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Local (password policy); setting=password_require_uppercase (auth_config); seed=no; field=yes; lane=ENV-2a
+PIPELINE_SCRATCH_DIR	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	d	reference
+PKI_CA_CERT_PATH	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > PKI; setting=pki_ca_cert_path (auth_config); seed=no; field=yes; lane=ENV-2a
+PKI_HTTP_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	t	test-only (docker-compose.pki-dev.yml, the PKI e2e leg)
+POSTGRES_APP_ROLE_PROVISION	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+POSTGRES_DATA_PATH	commented	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.nas.yml)
+POSTGRES_SSLMODE	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+PROMETHEUS_PORT	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.monitoring.yml)
+PROXY_SHARED_SECRET	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Proxy; setting=proxy_shared_secret (auth_config); seed=no; field=yes; lane=ENV-2a
+REDIS_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+SAML_SP_PRIVATE_KEY	commented	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > SAML; setting=saml_sp_private_key (auth_config); seed=no; field=yes; lane=ENV-2a
+SMTP_PASSWORD	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Mail; setting=email_notification_config row + system_settings:email.auth_config_uuid (store exists; .env is the fallback when no config is designated); seed=no; lane=ENV-2a
+SMTP_PORT	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	b	admin: Settings > Authentication > Mail; setting=email_notification_config row + system_settings:email.auth_config_uuid (store exists; .env is the fallback when no config is designated); seed=no; lane=ENV-2a
+STORAGE_PUBLIC_URL	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+TOKEN_REVOCATION_ENABLED	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	d	reference
+WATCH_HOST_PATH	active	compose-dev	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference (source checkout: opentr.sh, docker-compose.watch.yml)
+WATCH_TEMP_DIR	active	backend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	d	reference
+WORKER_METRICS_PORT	commented	backend+frontend	a-bootstrap?	bootstrap-shaped name read only by the app: confirm	a	reference
+ABUSE_CONTACT_EMAIL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Legal (takedown notices); setting=new; seed=no; lane=ENV-2a
+ACCOUNT_INACTIVE_DAYS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Users > Account status; setting=new; seed=no; lane=ENV-2a
+ACCOUNT_LOCKOUT_DURATION_MINUTES	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (lockout); setting=account_lockout_duration_minutes (auth_config); seed=no; field=yes; lane=ENV-2a
+ACCOUNT_LOCKOUT_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (lockout); setting=account_lockout_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+ACCOUNT_LOCKOUT_MAX_DURATION_MINUTES	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (lockout); setting=account_lockout_max_duration_minutes (auth_config); seed=no; field=yes; lane=ENV-2a
+ACCOUNT_LOCKOUT_PROGRESSIVE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (lockout); setting=account_lockout_progressive (auth_config); seed=no; field=yes; lane=ENV-2a
+ACCOUNT_LOCKOUT_THRESHOLD	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (lockout); setting=account_lockout_threshold (auth_config); seed=no; field=yes; lane=ENV-2a
+ANTHROPIC_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+ANTHROPIC_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+API_THREADPOOL_SIZE	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+ASR_ALLOW_PRIVATE_ENDPOINTS	active	compose-dev+backend	b-admin-ui	read only by the backend at run time	d	reference
+ASSEMBLYAI_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+ASSEMBLYAI_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+AUDIT_LOG_ASYNC_INDEXING	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+AUDIT_LOG_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+AUDIT_LOG_FALLBACK_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+AUDIT_LOG_FORMAT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+AUDIT_LOG_RETENTION_DAYS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Audit log; setting=new; seed=no; lane=ENV-2a
+AUDIT_LOG_TO_OPENSEARCH	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+AWS_ACCESS_KEY_ID	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+AWS_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+AWS_REGION	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+AWS_TRANSCRIBE_BUCKET	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+AWS_TRANSCRIBE_BUCKET_OWNER	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+AZURE_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+AZURE_SPEECH_REGION	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+BEDROCK_MAX_ATTEMPTS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+BEDROCK_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+BEDROCK_REGION	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+BEDROCK_RETRY_MODE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+BROKER_ORPHAN_MAX_REQUEUES	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+BROKER_ORPHAN_STALE_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+BROKER_ORPHAN_UNTRACKED_STALE_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CACHE_BUCKET_NAME	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+CELERY_HARD_TIME_LIMIT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_PROC_ALIVE_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_REDIS_CONNECT_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_REDIS_SOCKET_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_REDIS_SSL_CERT_REQS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_SOFT_TIME_LIMIT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_VISIBILITY_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_WORKER_MAX_MEMORY_PER_CHILD_KB	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_WORKER_MAX_TASKS_PER_CHILD	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_WORKER_SOFT_SHUTDOWN_ON_IDLE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CELERY_WORKER_SOFT_SHUTDOWN_TIMEOUT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+CHAT_MAX_CONCURRENT_STREAMS_GLOBAL	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+CHAT_THREADPOOL_SIZE	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+CONCURRENT_SESSION_POLICY	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Session; setting=concurrent_session_policy (auth_config); seed=no; field=yes; lane=ENV-2a
+DATABASE_URL	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+DB_IDLE_IN_TRANSACTION_TIMEOUT_MS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+DB_OVERLOAD_RETRY_AFTER_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+DB_POOL_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+DEEPGRAM_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+DEEPGRAM_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+DERIVED_CACHE_RETENTION_DAYS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Cache; setting=cache.derived_retention_days (system_settings); seed=no; lane=ENV-2b; finding F3: services/video_processing_service.py reads the .env value directly, so a value saved in the UI is ignored there (ENV-1)
+EMBEDDINGS_A_MODEL_ID	commented	compose-dev	b-admin-ui	read only by the backend at run time	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+EMBEDDINGS_A_REVISION	commented	compose-dev	b-admin-ui	read only by the backend at run time	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+EMBEDDINGS_B_MODEL_ID	commented	compose-dev	b-admin-ui	read only by the backend at run time	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+EMBEDDINGS_B_REVISION	commented	compose-dev	b-admin-ui	read only by the backend at run time	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+EMBEDDINGS_CACHE_MODE	commented	compose-dev	b-admin-ui	read only by the backend at run time	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+EMBEDDINGS_CPUS	commented	compose-dev	b-admin-ui	read only by the backend at run time	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+EMBEDDINGS_HF_OFFLINE	commented	compose-dev	b-admin-ui	read only by the backend at run time	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+ENABLE_OVERLAP_DETECTION	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+ENGINE_SHARED_VOLUME_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+EXTERNAL_SESSION_ABSOLUTE_TIMEOUT_ENFORCED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Session; setting=new; seed=no; lane=ENV-2a
+FIPS_MIGRATION_MODE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+FIPS_MODE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+FIPS_VALIDATE_ENTROPY	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+FIPS_VERSION	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+FRONTEND_URL	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+GEMINI_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+GEMINI_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+GEMINI_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+GLADIA_API_BASE_URL	active	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+GLADIA_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+GLADIA_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+GOOGLE_APPLICATION_CREDENTIALS	commented	backend	b-admin-ui	read only by the backend at run time	a	reference
+GOOGLE_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+GOOGLE_CLOUD_CREDENTIALS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+GOOGLE_CLOUD_PROJECT	commented	backend	b-admin-ui	read only by the backend at run time	a	reference
+GROQ_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+GROQ_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+GROQ_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+INITIAL_ADMIN_EMAIL	active	backend	b-admin-ui	read only by the backend at run time	a	basic
+JWT_ALGORITHM	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+JWT_ALGORITHM_V3	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+LDAP_ADMIN_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_admin_groups (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_ADMIN_USERS	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_admin_users (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_CA_CERT_FILE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_ca_cert_file (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_EMAIL_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_email_attr (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_ENABLED	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_GROUP_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_group_attr (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_NAME_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_name_attr (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_RECURSIVE_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_recursive_groups (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_SEARCH_BASE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_search_base (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_SERVER	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_server (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_TIMEOUT	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_timeout (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_TLS_SERVER_NAME	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_tls_server_name (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_USERNAME_ATTR	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_username_attr (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_USER_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_user_groups (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_USER_SEARCH_FILTER	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_user_search_filter (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_USE_SSL	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_use_ssl (auth_config); seed=no; field=yes; lane=ENV-2a
+LDAP_USE_TLS	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > LDAP; setting=ldap_use_tls (auth_config); seed=no; field=yes; lane=ENV-2a
+LLM_ALLOW_PRIVATE_ENDPOINTS	active	compose-dev+backend	b-admin-ui	read only by the backend at run time	d	reference
+LOCAL_AUTH_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local; setting=local_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+LOGIN_BANNER_CLASSIFICATION	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (login banner); setting=login_banner_classification (auth_config); seed=no; field=yes; lane=ENV-2a
+LOGIN_BANNER_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (login banner); setting=login_banner_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+LOGIN_BANNER_TEXT	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (login banner); setting=login_banner_text (auth_config); seed=no; field=yes; lane=ENV-2a
+LOG_FORMAT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+MFA_BACKUP_CODE_COUNT	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (MFA); setting=mfa_backup_code_count (auth_config); seed=no; field=yes; lane=ENV-2a
+MFA_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (MFA); setting=mfa_enabled (auth_config); seed=no; field=yes; lane=ENV-2a; finding F2: readers OR the database value with settings.MFA_ENABLED, so .env true cannot be turned off in the UI (ENV-1)
+MFA_ISSUER_NAME	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (MFA); setting=mfa_issuer_name (auth_config); seed=no; field=yes; lane=ENV-2a
+MFA_REQUIRED_FOR_ADMINS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (MFA); setting=mfa_required_for_admins (auth_config); seed=no; field=yes; lane=ENV-2a
+MFA_REQUIRE_REDIS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+MIGRATION_LOCK_TIMEOUT_S	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+MINIO_SECURE	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+MULTIPART_THRESHOLD_MB	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OIDC_ADMIN_ROLE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_admin_role (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_ALLOWED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_allowed_groups (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_AUDIENCE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_audience (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_BLOCKED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_blocked_groups (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_CALLBACK_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_callback_url (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_CLIENT_ID	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_client_id (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_DISCOVERY_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_discovery_url (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_INTERNAL_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_internal_url (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_ISSUER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_issuer (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_REALM	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_realm (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_ROLES_CLAIM	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_roles_claim (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_SCOPES	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_scopes (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_SERVER_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_server_url (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_TIMEOUT	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_timeout (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_USE_PKCE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_use_pkce (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_VERIFY_AUDIENCE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_verify_audience (auth_config); seed=no; field=yes; lane=ENV-2a
+OIDC_VERIFY_ISSUER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > OIDC; setting=oidc_verify_issuer (auth_config); seed=no; field=yes; lane=ENV-2a
+OPENAI_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+OPENAI_ASR_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+OPENAI_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+OPENROUTER_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+OPENROUTER_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+OPENROUTER_HTTP_REFERER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+OPENSEARCH_AUTH	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+OPENSEARCH_AWS_REGION	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+OPENSEARCH_AWS_SERVICE	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+OPENSEARCH_CHUNKS_INDEX_REPLICAS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_CHUNKS_INDEX_SHARDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_EMBEDDING_MODE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+OPENSEARCH_INDEX_TIMEOUT_RETRIES	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_INDEX_TIMEOUT_S	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_NEURAL_MODEL	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_NEURAL_MODEL_ID	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_NEURAL_PIPELINE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_NEURAL_SEARCH_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+OPENSEARCH_USER	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+OPENSEARCH_VERIFY_CERTS	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+OPENTRANSCRIBE_TELEMETRY_ENDPOINT	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+OT_ENGINE_READY_CACHE_TTL_S	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+PBKDF2_ITERATIONS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+PBKDF2_ITERATIONS_V3	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+PIPELINE_SCRATCH_SHARED	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+PKI_ADMIN_DNS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_admin_dns (auth_config); seed=no; field=yes; lane=ENV-2a
+PKI_CERT_DN_HEADER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_cert_dn_header (auth_config); seed=no; field=yes; lane=ENV-2a
+PKI_CERT_HEADER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_cert_header (auth_config); seed=no; field=yes; lane=ENV-2a
+PKI_CRL_CACHE_MAX_SIZE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+PKI_CRL_CACHE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_crl_cache_seconds (auth_config); seed=no; field=yes; lane=ENV-2a
+PKI_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_enabled (auth_config); seed=no; field=yes; lane=ENV-2a; finding F2: readers OR the database value with settings.PKI_ENABLED, so .env true cannot be turned off in the UI (ENV-1)
+PKI_OCSP_CACHE_MAX_SIZE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+PKI_OCSP_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_ocsp_timeout_seconds (auth_config); seed=no; field=yes; lane=ENV-2a
+PKI_REVOCATION_SOFT_FAIL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_revocation_soft_fail (auth_config); seed=no; field=yes; lane=ENV-2a
+PKI_VERIFY_REVOCATION	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > PKI; setting=pki_verify_revocation (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_ALLOWED_DOMAINS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_allowed_domains (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_EMAIL_HEADER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_email_header (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_GROUPS_HEADER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_groups_header (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_GROUPS_SEPARATOR	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_groups_separator (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_JIT_PROVISIONING	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_jit_provisioning (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_NAME_HEADER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_name_header (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_ROLE_HEADER	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_role_header (auth_config); seed=no; field=yes; lane=ENV-2a
+PROXY_TRUSTED_PROXIES	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Proxy; setting=proxy_trusted_proxies (auth_config); seed=no; field=yes; lane=ENV-2a
+PYANNOTE_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+PYANNOTE_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+RATE_LIMIT_API_PER_MINUTE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+RATE_LIMIT_AUTH_METHODS_PER_MINUTE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	d	reference
+RATE_LIMIT_AUTH_PER_MINUTE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (lockout); setting=rate_limit_auth_per_minute (auth_config); seed=no; field=no; lane=ENV-2a; note=restart-bound (RESTART_REQUIRED_KEYS)
+RATE_LIMIT_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local (lockout); setting=rate_limit_enabled (auth_config); seed=no; field=yes; lane=ENV-2a; note=restart-bound (RESTART_REQUIRED_KEYS)
+RATE_LIMIT_LLM_OUTBOUND_PER_MINUTE	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+READINESS_CACHE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+READ_CACHE_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+REDIS_REQUEST_CONNECT_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+REDIS_REQUEST_SOCKET_TIMEOUT_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+REDIS_USE_TLS	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+REINDEX_PARALLEL_WORKERS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+REQUEST_DEADLINE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+REQUIRE_ACCOUNT_APPROVAL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Local; setting=require_account_approval (auth_config); seed=no; field=yes; lane=ENV-2a
+S3_CONFIGURE_BUCKET_CORS	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+S3_CORS_ALLOWED_ORIGINS	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+S3_ENDPOINT_URL	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+S3_REGION	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+S3_USE_IAM_ROLE	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+SAML_ADMIN_GROUP	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_admin_group (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_ALLOWED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_allowed_groups (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_BLOCKED_GROUPS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_blocked_groups (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_EMAIL_ATTRIBUTE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_email_attribute (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_ENABLED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_enabled (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_GROUPS_ATTRIBUTE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_groups_attribute (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_IDP_ENTITY_ID	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_idp_entity_id (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_IDP_SLO_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_idp_slo_url (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_IDP_SSO_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_idp_sso_url (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_IDP_X509_CERT	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_idp_x509_cert (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_NAME_ATTRIBUTE	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_name_attribute (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_SIGN_AUTHN_REQUESTS	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_sign_authn_requests (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_SP_ACS_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_sp_acs_url (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_SP_ENTITY_ID	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_sp_entity_id (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_SP_SLS_URL	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_sp_sls_url (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_SP_X509_CERT	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_sp_x509_cert (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_WANT_ASSERTIONS_SIGNED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_want_assertions_signed (auth_config); seed=no; field=yes; lane=ENV-2a
+SAML_WANT_MESSAGES_SIGNED	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > SAML; setting=saml_want_messages_signed (auth_config); seed=no; field=yes; lane=ENV-2a
+SEARCH_BULK_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_COLLAPSE_MAX_CONCURRENT	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_COMBINATION_TECHNIQUE	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_COMBINATION_WEIGHTS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_EMBEDDING_INFLIGHT	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_EMBEDDING_MAX_SPACES	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_EMBEDDING_PROVIDER	active	compose-dev+backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_EMBEDDING_REMOTE_API_KEY	active	compose-dev+backend+engine	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	d	reference
+SEARCH_EMBEDDING_REMOTE_URLS	active	compose-dev+backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_FUSION_STRATEGY	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_HYBRID_MIN_SCORE	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_INDEX_RETRY_BASE_DELAY_S	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_INDEX_RETRY_HORIZON_S	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_INDEX_RETRY_MAX_DELAY_S	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_INDEX_SWEEP_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_INDEX_SWEEP_COOLDOWN_S	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_INDEX_SWEEP_LOOKBACK_HOURS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_LARGE_TRANSCRIPT_CHUNKS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_MAX_OVERFETCH	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_NEURAL_BATCH_SIZE	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SEARCH_NORMALIZATION_TECHNIQUE	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_RRF_RANK_CONSTANT	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_RRF_WINDOW_SIZE	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_SEMANTIC_HIGH_CONFIDENCE	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SEARCH_SEMANTIC_SUPPRESS_RATIO	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Search & indexing; setting=new (search.* namespace); seed=no; lane=ENV-2b
+SESSION_ABSOLUTE_TIMEOUT_MINUTES	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Session; setting=session_absolute_timeout_minutes (auth_config); seed=no; field=yes; lane=ENV-2a
+SESSION_IDLE_TIMEOUT_MINUTES	commented	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Session; setting=session_idle_timeout_minutes (auth_config); seed=no; field=yes; lane=ENV-2a
+SETTINGS_CACHE_TTL	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SLOW_QUERY_MS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+SMTP_FROM	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Mail; setting=email_notification_config row + system_settings:email.auth_config_uuid (store exists; .env is the fallback when no config is designated); seed=no; lane=ENV-2a
+SMTP_USER	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Mail; setting=email_notification_config row + system_settings:email.auth_config_uuid (store exists; .env is the fallback when no config is designated); seed=no; lane=ENV-2a
+SMTP_USE_TLS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Authentication > Mail; setting=email_notification_config row + system_settings:email.auth_config_uuid (store exists; .env is the fallback when no config is designated); seed=no; lane=ENV-2a
+SPEECHMATICS_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+SPEECHMATICS_MODEL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+STORAGE_PRESIGN_IDENTITY_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+STORAGE_TAG_PROBE_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TASK_LOCK_LEASE_SECONDS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+TASK_MAX_DURATION_DEFAULT_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TASK_MAX_DURATION_TRANSCRIPTION_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TASK_RECOVERY_ORPHANED_HOURS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TASK_RECOVERY_STALENESS_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TINFOIL_API_KEY	active	backend	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+TINFOIL_BASE_URL	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+TINFOIL_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+TOTP_ALGORITHM	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TOTP_VALID_WINDOW	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TRANSCRIPTION_HEARTBEAT_INTERVAL_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TRANSCRIPTION_HEARTBEAT_TTL_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TRANSCRIPTION_INFRA_REQUEUE_ALERT_THRESHOLD	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TRANSCRIPTION_MAX_INFRA_REQUEUES	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TRANSCRIPTION_QUEUE_MAX_WAIT_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TRANSCRIPTION_RECLAIM_GRACE_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+TRANSCRIPT_IMPORT_MAX_BYTES	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+USE_NATIVE_SPEAKER_EMBEDDINGS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+VERTEX_MODEL_NAME	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+VERTEX_PROJECT_ID	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+VERTEX_REGION	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b
+VLLM_API_KEY	active	backend+installer	b-admin-ui	provider key: providers are configured in the admin UI; the installer and compose stop passing it	b	admin: Settings > LLM; setting=none (the system fallback provider has no stored row; per-user and shared configs live in user_llm_settings); seed=no; lane=ENV-2b; note=the installer writes it today; provider settings go to the admin tier (D5), so ENV-3 drops it from the installer's writer and LLM prompt
+WATCH_ALLOW_PRIVATE_ENDPOINTS	active	backend	b-admin-ui	read only by the backend at run time	d	reference
+WHISPER_BEAM_SIZE	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+WS_HANDSHAKES_PER_IP_PER_MINUTE	commented	compose-dev+backend	b-admin-ui	read only by the backend at run time	d	reference
+WS_MAX_SOCKETS_PER_PROCESS	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+WS_MAX_SOCKETS_PER_USER	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+WS_SEND_QUEUE_SIZE	commented	backend	b-admin-ui	read only by the backend at run time	d	reference
+YOUTUBE_COOKIE_BROWSER	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+YOUTUBE_COOKIE_FILE	active	backend	b-admin-ui	read only by the backend at run time	a	reference
+YOUTUBE_DOWNLOAD_RATE_LIMIT	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+YOUTUBE_PLAYLIST_STAGGER_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+YOUTUBE_PLAYLIST_STAGGER_INCREMENT	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+YOUTUBE_PLAYLIST_STAGGER_MAX_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+YOUTUBE_PLAYLIST_STAGGER_MIN_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+YOUTUBE_PRE_DOWNLOAD_JITTER_ENABLED	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+YOUTUBE_PRE_DOWNLOAD_JITTER_MAX_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+YOUTUBE_PRE_DOWNLOAD_JITTER_MIN_SECONDS	active	backend	b-admin-ui	read only by the backend at run time	b	admin: Settings > Task health > YouTube policy; setting=new (youtube.* namespace of services/youtube_policy.py); seed=no; lane=ENV-2b
+ACCOUNT_EXPIRATION_ENABLED	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	b	admin: Settings > Users > Account status; setting=new; seed=no; lane=ENV-2a
+ALLOW_INSECURE_COOKIES	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+ALLOW_OPEN_REGISTRATION	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	b	admin: Settings > Authentication > Local; setting=allow_registration (auth_config); seed=no; field=yes; lane=ENV-2a
+ALLOW_UNENCRYPTED_OBJECT_STORE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+API_MEDIATED_UPLOAD_ENABLED	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+ASR_PROVIDER	active	backend+engine	d-advanced	a shipped compose file or the engine needs it at container start	b	admin: Settings > Transcription > ASR providers; setting=none (the .env default provider has no stored row; per-user and shared configs live in user_asr_settings); seed=no; lane=ENV-2b
+CLOUD_ASR_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+CORS_ORIGINS	commented	compose-shipped+backend+engine+frontend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+CPU_WORKER_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DB_MAX_OVERFLOW	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DB_POOL_SIZE	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DB_STATEMENT_TIMEOUT_MS	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DEMO_RATE_LIMIT_PER_MINUTE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DEMO_STATUS_FILE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+DEMO_USER_EMAIL	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+DENO_NO_UPDATE_CHECK	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DOWNLOAD_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DOWNLOAD_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+DO_NOT_TRACK	commented	compose-shipped+compose-dev+backend+frontend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+ENABLE_API_DOCS	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+ENGINE_BUILD_JOBS	commented	compose-shipped+engine	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+ENGINE_GPU_B_OPERATOR_FILE	commented	compose-dev+engine	d-advanced	a shipped compose file or the engine needs it at container start	d	reference (source checkout: opentr.sh --gpu-scale, docker-compose.engine-scale.yml)
+ENGINE_RESERVED_EXTERNAL_MB	commented	compose-shipped+engine	d-advanced	a shipped compose file or the engine needs it at container start	d	reference (source checkout: opentr.sh, scripts/lib/engine-overlay.sh)
+ENGINE_TARGET_CACHE_ID	commented	compose-shipped+engine	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+FLOWER_URL_PREFIX	active	compose-shipped+frontend	d-advanced	a shipped compose file or the engine needs it at container start	c	delete; lane=ENV-3; note=both nginx configs (nginx/site.conf.template, frontend/nginx.conf) route the fixed path /flower/ and the frontend link is baked at build time, so any value but the default breaks the Flower dashboard; hard-code flower
+FLOWER_USER	active	compose-shipped+frontend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+GPU_CONCURRENT_REQUESTS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+GPU_MAX_TASKS	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+GPU_SCALE_DEFAULT_WORKER	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+GPU_SCALE_DEVICE_ID	active	compose-shipped+compose-dev	d-advanced	a shipped compose file or the engine needs it at container start	d	reference (source checkout: opentr.sh --gpu-scale, docker-compose.engine-scale.yml)
+GPU_SCALE_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+GPU_SCALE_POOL	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+GPU_SCALE_WORKERS	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+GPU_WORKER_POOL	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+HF_HUB_DISABLE_TELEMETRY	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+HF_HUB_OFFLINE	active	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+LDAP_TLS_SKIP_VERIFY	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	b	admin: Settings > Authentication > LDAP; setting=ldap_tls_skip_verify (auth_config); seed=no; field=yes; lane=ENV-2a
+MAX_CONCURRENT_SESSIONS	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start	b	admin: Settings > Authentication > Session; setting=max_concurrent_sessions (auth_config); seed=no; field=yes; lane=ENV-2a
+MAX_REQUEST_BODY_BYTES	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+MAX_UPLOAD_BYTES	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+MEDIA_BUCKET_NAME	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+MEDIA_URL_EXPIRE_SECONDS	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+MFA_REQUIRED	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	b	admin: Settings > Authentication > Local (MFA); setting=mfa_required (auth_config); seed=no; field=yes; lane=ENV-2a
+MIGRATION_DATABASE_URL	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+MINIO_API_STALE_UPLOADS_EXPIRY	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+MINIO_CALLHOME_ENABLE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+MINIO_UPDATE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+NLP_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+NLP_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+OPENSEARCH_DISABLE_SECURITY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+OPENSEARCH_USE_TLS	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference
+OPENTRANSCRIBE_DEMO_MODE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+OPENTRANSCRIBE_TELEMETRY	commented	compose-shipped+compose-dev+backend+frontend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+OT_ENGINE_CATALOG_PROFILE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+OT_ENGINE_CPU_PROFILE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+OT_ENGINE_GPU_PROFILE	commented	compose-shipped+compose-dev	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+OT_ENGINE_MAX_INFLIGHT	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+OT_ENGINE_URL	active	compose-shipped+compose-dev+backend+engine+frontend	d-advanced	a shipped compose file or the engine needs it at container start	a	reference (set by the stack); shadow=compose-fixed: every shipped app service sets a fixed value, so a .env value never reaches a container; leaves .env.example (ENV-3)
+OT_FORBIDDEN_GPUS	commented	compose-shipped+compose-dev+engine	d-advanced	a shipped compose file or the engine needs it at container start	d	reference (source checkout: opentr.sh, scripts/lib/engine-overlay.sh)
+PG_EFFECTIVE_CACHE_SIZE	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+PG_EFFECTIVE_IO_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+PG_MAINTENANCE_WORK_MEM	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+PG_MAX_CONNECTIONS	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+PG_RANDOM_PAGE_COST	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+PG_SHARED_BUFFERS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+PG_WORK_MEM	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+PKI_TRUSTED_PROXIES	active	compose-dev+backend+frontend	d-advanced	read by dev overlays or the frontend build only	b	admin: Settings > Authentication > PKI; setting=pki_trusted_proxies (auth_config); seed=no; field=yes; lane=ENV-2a
+PRESIGNED_URL_MAX_SECONDS	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+PULL_POLICY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+RATE_LIMIT_DIRECTORY_PER_MINUTE	commented	compose-dev+backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+RATE_LIMIT_SEARCH_PER_MINUTE	commented	compose-dev+backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+RATE_LIMIT_TRUSTED_PROXIES	active	compose-shipped+compose-dev+backend+frontend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+REDACTION_CONCURRENCY	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+REDACTION_MAX_TASKS	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+REDACTION_NICE	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+REDACTION_PII_USE_GLINER	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference; note=compose interpolates it (worker start-up probe); at run time the admin key system_settings:redaction.pii_use_gliner already wins (database, then .env)
+REDACTION_WORKER_POOL	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+RUN_MIGRATIONS_ON_STARTUP	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+SCRATCH_TMPFS_SIZE	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+SEARCH_INDEX_ROLLBACK_RETENTION_HOURS	commented	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+SMTP_HOST	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only	b	admin: Settings > Authentication > Mail; setting=email_notification_config row + system_settings:email.auth_config_uuid (store exists; .env is the fallback when no config is designated); seed=no; lane=ENV-2a
+TENANCY_MODE	commented	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+THREADED_WORKER_DB_MAX_OVERFLOW	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+THUMBNAIL_URL_EXPIRE_SECONDS	active	backend+frontend	d-advanced	read by dev overlays or the frontend build only	d	reference
+UVICORN_LIMIT_CONCURRENCY	commented	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+UVICORN_TIMEOUT_WORKER_HEALTHCHECK	commented	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+UVICORN_WORKERS	active	compose-shipped+compose-dev+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+VITE_FLOWER_URL_PREFIX	active	frontend	d-advanced	read by dev overlays or the frontend build only	c	delete; lane=ENV-3; note=a Vite build-time variable no image build passes (no ARG in frontend/Dockerfile*): a .env value never reaches a shipped frontend; goes with FLOWER_URL_PREFIX
+WORKER_DB_MAX_OVERFLOW	active	compose-shipped	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+WORKER_DB_POOL_SIZE	active	compose-shipped+backend	d-advanced	a shipped compose file or the engine needs it at container start	d	reference
+EMBEDDINGS_GPU_BUDGET_MB	commented	-	d-advanced?	read only by scripts: confirm whether an operations script or a test	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+EMBEDDINGS_RAM_BUDGET_MB	commented	-	d-advanced?	read only by scripts: confirm whether an operations script or a test	d	reference (source checkout: opentr.sh --with-embeddings, docker-compose.embeddings.yml)
+OT_ENGINE_INT8_MODELS	commented	-	d-advanced?	read only by scripts: confirm whether an operations script or a test	d	reference
+ENABLE_VRAM_PROFILING	active	-	t-test	read only by bench, test or tooling scripts	t	test-only (read by benchmark scripts only)

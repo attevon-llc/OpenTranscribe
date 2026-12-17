@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.models.invitation import UserInvitation
 from app.models.user import User
 from app.utils.identity_email import identity_email_match
+from app.utils.identity_email import identity_email_order
 from app.utils.identity_email import normalize_identity_email
 
 
@@ -32,7 +33,7 @@ def find_user_by_identity_email(db: Session, email: str) -> User | None:
         email: The address as typed or asserted.
 
     Returns:
-        The exact-spelling account when legacy accounts differ only in case, else the oldest.
+        The lower-case account when legacy accounts differ only in case, else the oldest.
     """
     where, order_by = identity_email_match(User.email, User.id, email)
     return db.query(User).filter(where).order_by(*order_by).first()
@@ -47,8 +48,8 @@ def find_other_user_by_identity_email(db: Session, email: str, exclude_user_id: 
 def find_users_by_identity_emails(db: Session, emails: Collection[str]) -> dict[str, User]:
     """One account per address, keyed by the normalised address (one query for the batch).
 
-    Where legacy accounts differ only in case, the one stored in the normalised spelling wins,
-    then the oldest: the order :func:`find_user_by_identity_email` applies to such an address.
+    Where legacy accounts differ only in case, :func:`identity_email_order` picks one, the same
+    order :func:`find_user_by_identity_email` applies to such an address.
     """
     keys = sorted({normalize_identity_email(e) for e in emails})
     if not keys:
@@ -56,7 +57,7 @@ def find_users_by_identity_emails(db: Session, emails: Collection[str]) -> dict[
     rows = (
         db.query(User)
         .filter(func.lower(User.email).in_(keys))
-        .order_by((User.email == func.lower(User.email)).desc(), User.id)
+        .order_by(*identity_email_order(User.email, User.id))
         .all()
     )
     found: dict[str, User] = {}

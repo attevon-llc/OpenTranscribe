@@ -79,7 +79,7 @@ def ensure_email_index(conn: Connection) -> dict[str, str]:
             "Not building %s: %d email address(es) are held by %d accounts that differ only "
             "in case (left by revision v502; see system_settings %r). Sign-in resolves each "
             "address to the account "
-            "stored with the exact spelling typed, else the oldest. An administrator resolves "
+            "stored with the lower-case spelling, else the oldest. An administrator resolves "
             "them by renaming or deleting one account of each pair; the index is built on the "
             "next start.",
             USER_LOWER_EMAIL_UNIQUE.name,

@@ -49,7 +49,8 @@ def _compiled(statement) -> str:
 
 def test_the_direct_sql_login_matches_lower_email_and_prefers_the_exact_spelling(monkeypatch):
     """The fast login path read ``WHERE email = :email`` with the input lower-cased, so a row
-    stored as ``Mixed@example.com`` was never found."""
+    stored as ``Mixed@example.com`` was never found. (The name is kept for the parity ledger:
+    the order is now the lower-case row first, whatever spelling was typed.)"""
     from app.auth import direct_auth
 
     executed: list = []
@@ -76,7 +77,8 @@ def test_the_direct_sql_login_matches_lower_email_and_prefers_the_exact_spelling
     assert "ORDER BY" in sql and "LIMIT" in sql
     bound = statement.compile(dialect=postgresql.dialect()).params
     assert "mixed@example.com" in bound.values()
-    assert "Mixed@Example.com" in bound.values(), "the exact spelling orders a legacy twin first"
+    assert "Mixed@Example.com" not in bound.values(), "the typed spelling never picks the row"
+    assert 'ORDER BY "user".email = lower("user".email) DESC, "user".id' in sql
 
 
 def _exact_email_comparisons(path: Path, root: Path = APP) -> list[str]:

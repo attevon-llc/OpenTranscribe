@@ -45,7 +45,7 @@ def _tree(tmp_path: Path, files: dict[str, str] | None = None) -> Path:
 
 
 def _run(root: Path, *extra: str) -> tuple[int, str]:
-    cx, be = root / "cx.txt", root / "be.txt"
+    cx, be, fam = root / "cx.txt", root / "be.txt", root / "fam.txt"
     return guard.main(
         [
             "--root",
@@ -54,14 +54,17 @@ def _run(root: Path, *extra: str) -> tuple[int, str]:
             str(cx),
             "--broad-except-baseline",
             str(be),
+            "--families-baseline",
+            str(fam),
             *extra,
         ]
     ), ""
 
 
-def _write(root: Path, cx: str = "", be: str = "") -> None:
+def _write(root: Path, cx: str = "", be: str = "", fam: str = "") -> None:
     (root / "cx.txt").write_text(cx, encoding="utf-8")
     (root / "be.txt").write_text(be, encoding="utf-8")
+    (root / "fam.txt").write_text(fam, encoding="utf-8")
 
 
 def test_clean_tree_passes(tmp_path: Path) -> None:
@@ -211,3 +214,38 @@ def test_empty_reports_the_baselined_function_and_writes_nothing(
     assert _run(root, "--empty")[0] == 1
     assert "backend/app/_probe.py::probe: 16 CC (new violation" in capsys.readouterr().err
     assert (root / "cx.txt").read_text(encoding="utf-8") == cx
+
+
+PERF_LOOP = (
+    "def f(xs):\n    out = []\n    for x in xs:\n        out.append(x * 2)\n    return out\n"
+)
+
+
+def test_ratcheted_family_finding_fails_until_baselined(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"scripts/_probe.py": PERF_LOOP})
+    _write(root)
+    assert _run(root)[0] == 1
+    _write(root, fam="scripts/_probe.py::PERF401\t1\tfamily: hand work planned\n")
+    assert _run(root)[0] == 0
+
+
+def test_ratcheted_family_noqa_does_not_hide_a_finding(tmp_path: Path) -> None:
+    hidden = PERF_LOOP.replace("out.append(x * 2)", "out.append(x * 2)  # noqa: PERF401")
+    root = _tree(tmp_path, {"scripts/_probe.py": hidden})
+    _write(root)
+    assert _run(root)[0] == 1
+
+
+def test_family_findings_in_released_migrations_are_not_counted(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"backend/alembic/versions/0001_probe.py": PERF_LOOP})
+    _write(root)
+    assert _run(root)[0] == 0
+
+
+def test_bandit_family_is_counted_only_where_the_backend_config_lacks_it(tmp_path: Path) -> None:
+    risky = "import random\n\n\ndef f():\n    return random.random()\n"
+    root = _tree(tmp_path, {"backend/app/_probe.py": risky})
+    _write(root)
+    assert _run(root)[0] == 0
+    root = _tree(tmp_path, {"scripts/_probe.py": risky})
+    assert _run(root)[0] == 1

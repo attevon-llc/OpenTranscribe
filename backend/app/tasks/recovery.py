@@ -119,7 +119,7 @@ def startup_recovery_task(self: Any) -> dict[str, Any]:
             )
 
     except Exception as e:
-        logger.exception(f"Error in startup recovery: {str(e)}")
+        logger.exception(f"Error in startup recovery: {e!s}")
         summary["error"] = str(e)
 
     return summary
@@ -189,7 +189,7 @@ def recover_user_files_task(
             )
 
     except Exception as e:
-        logger.exception(f"Error in user file recovery: {str(e)}")
+        logger.exception(f"Error in user file recovery: {e!s}")
         summary["error"] = str(e)
 
     return summary
@@ -561,7 +561,7 @@ def periodic_health_check_task(self: Any) -> dict[str, Any]:
             _log_health_check_summary(summary)
 
     except Exception as e:
-        logger.exception(f"Error in periodic health check: {str(e)}")
+        logger.exception(f"Error in periodic health check: {e!s}")
         summary["error"] = str(e)
 
     # Step 8: Check and repair OpenSearch indices (corrupted HNSW vector segments)

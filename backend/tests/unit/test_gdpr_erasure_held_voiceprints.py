@@ -29,7 +29,7 @@ from tests.fixtures.tag_world import make_user
 pytestmark = pytest.mark.usefixtures("no_receipt_measurement", "no_erasure_extras")
 
 
-@pytest.fixture()
+@pytest.fixture
 def index(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", fake)

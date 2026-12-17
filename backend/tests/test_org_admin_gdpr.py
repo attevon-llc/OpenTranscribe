@@ -128,7 +128,7 @@ def _no_receipt_measurement():
         yield
 
 
-@pytest.fixture()
+@pytest.fixture
 def fake_opensearch():
     """Install an :class:`ErasureCluster` at every attribute the erasure reads.
 
@@ -154,7 +154,7 @@ def fake_opensearch():
     return _install
 
 
-@pytest.fixture()
+@pytest.fixture
 def captured_audit():
     """Capture the audit events the erasure writes, without emitting them."""
 
@@ -194,7 +194,7 @@ def _speaker_indices() -> set[str]:
     }
 
 
-@pytest.fixture()
+@pytest.fixture
 def two_orgs(db_session):
     """Two orgs, an admin member each, plus files/speakers/profiles/collections."""
     db = db_session

@@ -12,7 +12,7 @@ class ListTraceRecorder:
     turn's memory without limit, and a trace is a diagnostic, not a ledger.
     """
 
-    __slots__ = ("events", "_cap", "_truncated")
+    __slots__ = ("_cap", "_truncated", "events")
 
     def __init__(self, cap: int = 200) -> None:
         self.events: list[TraceEvent] = []

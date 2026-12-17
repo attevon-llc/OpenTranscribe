@@ -26,7 +26,7 @@ def session_scope() -> Iterator[Session]:
         yield session
         session.commit()
     except Exception as e:
-        logger.error(f"Session error, rolling back: {str(e)}")
+        logger.error(f"Session error, rolling back: {e!s}")
         session.rollback()
         raise
     finally:

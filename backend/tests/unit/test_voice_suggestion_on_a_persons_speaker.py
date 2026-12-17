@@ -391,7 +391,7 @@ class _KeepOpen:
         pass
 
 
-@pytest.fixture()
+@pytest.fixture
 def opensearch(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", fake)

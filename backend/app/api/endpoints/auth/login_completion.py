@@ -183,7 +183,7 @@ def _check_mfa_requirement(
     if user_mfa and user_mfa.totp_enabled:
         # User has MFA enabled - return MFA token instead of access token
         mfa_token = _create_mfa_token(user_uuid_str, user_role)
-        logger.info(f"MFA verification required for user: {str(user.email)}")
+        logger.info(f"MFA verification required for user: {user.email!s}")
         return JSONResponse(
             content={
                 "mfa_required": True,
@@ -205,7 +205,7 @@ def _check_mfa_requirement(
         # to enrolment: it carries the "mfa" type claim (so every access-token consumer
         # rejects it) and only authorizes /mfa/setup + /mfa/verify-setup.
         mfa_token = _create_mfa_token(user_uuid_str, user_role, scope=MFA_SCOPE_ENROLL)
-        logger.info(f"MFA enrollment required before access for user: {str(user.email)}")
+        logger.info(f"MFA enrollment required before access for user: {user.email!s}")
         return JSONResponse(
             content={
                 "mfa_required": True,
@@ -285,7 +285,7 @@ def _generate_login_tokens(
         audit_stager=audit_outbox.stage,
     )
 
-    logger.info(f"Login successful for user: {str(user.email)}")
+    logger.info(f"Login successful for user: {user.email!s}")
     response = JSONResponse(
         content={
             "access_token": access_token,

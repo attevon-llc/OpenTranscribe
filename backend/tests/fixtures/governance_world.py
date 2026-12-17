@@ -209,13 +209,13 @@ def _build_world(db) -> GovWorld:
     return world
 
 
-@pytest.fixture()
+@pytest.fixture
 def gov(db_session) -> GovWorld:
     """The governance world on the shared ``db_session``."""
     return _build_world(db_session)
 
 
-@pytest.fixture()
+@pytest.fixture
 def gov_txn(production_txn_session) -> GovWorld:
     """The governance world on a session whose ``rollback()`` behaves as in production.
 

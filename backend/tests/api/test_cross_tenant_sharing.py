@@ -57,7 +57,7 @@ class World:
         return {"A": self.org_a.id, "B": self.org_b.id, None: None}[name]
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session) -> World:
     db = db_session
     org_a, org_b = make_org(db, "A"), make_org(db, "B")

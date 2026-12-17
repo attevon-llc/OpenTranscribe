@@ -45,7 +45,7 @@ def test_cef_without_extensions_or_event_type():
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def emitted(monkeypatch):
     """Lines the audit logger writes, with OpenSearch off."""
     monkeypatch.setattr(audit_module.settings, "AUDIT_LOG_ENABLED", True)

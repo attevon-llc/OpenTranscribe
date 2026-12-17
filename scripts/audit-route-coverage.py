@@ -305,11 +305,8 @@ def _collect_bindings(tree: ast.AST, env: _Env) -> None:
                     env.aliases.setdefault(target.id, set()).update(verbs)
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             env.bind(node.target.id, _strings(node.value, env))
-        elif (
-            isinstance(node, ast.For | ast.AsyncFor)
-            and isinstance(node.target, ast.Name)
-            or isinstance(node, ast.comprehension)
-            and isinstance(node.target, ast.Name)
+        elif (isinstance(node, ast.For | ast.AsyncFor) and isinstance(node.target, ast.Name)) or (
+            isinstance(node, ast.comprehension) and isinstance(node.target, ast.Name)
         ):
             env.bind(node.target.id, _iter_strings(node.iter, env))
         elif isinstance(node, ast.Call):

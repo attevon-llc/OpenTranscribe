@@ -21,7 +21,7 @@ from app.services.system_settings_service import set_setting
 pytestmark = pytest.mark.xdist_group("content_audit_settings")
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))

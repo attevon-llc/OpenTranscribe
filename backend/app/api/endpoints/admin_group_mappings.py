@@ -209,7 +209,7 @@ def update_group_mapping(
     if "group_uuid" in fields:
         group = _resolve_group(db, fields["group_uuid"])
         mapping.user_group_id = group.id if group else None
-    if "claim_value" in fields and fields["claim_value"]:
+    if fields.get("claim_value"):
         _assert_claim_free(db, str(mapping.source), fields["claim_value"], exclude_id=mapping.id)
         mapping.claim_value = fields["claim_value"].strip()
     if "description" in fields:

@@ -213,9 +213,9 @@ def read_benchmark_csv(csv_path: str) -> dict:
         gpu_durations = []
         total_durations = []
         for row in rows:
-            if 'gpu_duration' in row and row['gpu_duration']:
+            if row.get('gpu_duration'):
                 gpu_durations.append(float(row['gpu_duration']))
-            if 'total_dispatch_to_postprocess' in row and row['total_dispatch_to_postprocess']:
+            if row.get('total_dispatch_to_postprocess'):
                 total_durations.append(float(row['total_dispatch_to_postprocess']))
         return {
             'iterations': len(rows),

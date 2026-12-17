@@ -365,7 +365,7 @@ def _verify_mfa_token(
         return cast(str, user_uuid_str), cast(str, user_role), cast(str, jti)
 
     except JoseError as e:
-        logger.warning(f"MFA token verification failed: {str(e)}")
+        logger.warning(f"MFA token verification failed: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired MFA token",
@@ -405,7 +405,7 @@ def _get_user_for_mfa(db: Session, mfa_token: str) -> tuple[User, UserMFA, str, 
     # to finish the login: /mfa/verify persists a RefreshToken row, so skipping this check
     # handed a disabled account a durable session. login.py and sessions.py both gate here.
     if not user.is_active:
-        logger.warning(f"MFA verification refused for inactive user: {str(user.email)}")
+        logger.warning(f"MFA verification refused for inactive user: {user.email!s}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Inactive user account",

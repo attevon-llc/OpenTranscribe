@@ -39,7 +39,7 @@ BEFORE = ERASED_AT - timedelta(days=30)
 AFTER = ERASED_AT + timedelta(days=3)
 
 
-@pytest.fixture()
+@pytest.fixture
 def index(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", fake)

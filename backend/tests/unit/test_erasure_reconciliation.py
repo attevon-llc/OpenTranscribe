@@ -101,7 +101,7 @@ def _mk_file(db, *, user: User, legal_hold: bool = False, org_id: int | None = N
     return media
 
 
-@pytest.fixture()
+@pytest.fixture
 def quiet_stores(no_receipt_measurement):
     """Patch object storage / OpenSearch, leaving every relational delete real.
 
@@ -132,7 +132,7 @@ def quiet_stores(no_receipt_measurement):
         yield
 
 
-@pytest.fixture()
+@pytest.fixture
 def sweep(db_session, quiet_stores, tmp_path, monkeypatch):
     """Run the real sweep task body against the savepoint session.
 

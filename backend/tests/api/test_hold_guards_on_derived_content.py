@@ -48,7 +48,7 @@ def _speaker(db_session, owner, mf) -> Speaker:
     return speaker
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))

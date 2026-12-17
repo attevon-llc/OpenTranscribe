@@ -31,7 +31,7 @@ def _quiet_externals(tmp_path, monkeypatch):
     monkeypatch.setattr(gdpr_erasure_service, "_erase_speaker_voiceprints", lambda **kw: 0)
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session, normal_user):
     org = Organization(name="Rerun Org", slug=f"org-{uuid_pkg.uuid4().hex[:8]}")
     db_session.add(org)

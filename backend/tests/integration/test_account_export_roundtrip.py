@@ -48,7 +48,7 @@ SECRET_HASH = "$argon2id$SEEDED-PASSWORD-HASH-1d4f"
 NOW = datetime(2026, 12, 9, tzinfo=UTC)
 
 
-@pytest.fixture()
+@pytest.fixture
 def shared_session(db_session, monkeypatch):
     @contextlib.contextmanager
     def scope():
@@ -73,7 +73,7 @@ def _transcribe(db, media, speaker_name="SPEAKER_00", text="Hello from the seede
     return speaker
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(shared_session):
     db = shared_session
     user = make_user(db, "exp")

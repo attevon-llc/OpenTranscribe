@@ -52,7 +52,7 @@ def _empty_and_remove(client, bucket: str) -> None:
     client.remove_bucket(bucket)
 
 
-@pytest.fixture()
+@pytest.fixture
 def bucket(monkeypatch):
     root = _root()
     name = f"{BUCKET_PREFIX}{uuid.uuid4().hex[:12]}"
@@ -66,7 +66,7 @@ def bucket(monkeypatch):
         _empty_and_remove(root, name)
 
 
-@pytest.fixture()
+@pytest.fixture
 def limited_client(bucket):
     """A real MinIO identity with the staging role's permissions: no ``s3:PutObjectTagging``."""
     from minio import Minio

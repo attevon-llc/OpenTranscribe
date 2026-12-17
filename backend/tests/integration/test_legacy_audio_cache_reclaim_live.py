@@ -83,7 +83,7 @@ def _seed(monkeypatch, name: str, *, versioned: bool) -> None:
         _put(name, key)
 
 
-@pytest.fixture()
+@pytest.fixture
 def plain_bucket(monkeypatch):
     name = f"{BUCKET_PREFIX}{uuid.uuid4().hex[:12]}"
     _root().make_bucket(name)
@@ -94,7 +94,7 @@ def plain_bucket(monkeypatch):
         _empty_and_remove(name)
 
 
-@pytest.fixture()
+@pytest.fixture
 def versioned_bucket(monkeypatch):
     name = f"{BUCKET_PREFIX}{uuid.uuid4().hex[:12]}"
     _root().make_bucket(name)

@@ -115,7 +115,7 @@ def _world(db, owner, *, held: bool) -> World:
     return World(mf, seg, sp1, sp2, comment, tag, tag2, col, col2, profile, cluster)
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))

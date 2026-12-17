@@ -85,7 +85,7 @@ def voiceprint_consent_granted(db: Session, request: VoiceprintConsentRequest) -
 
     Fails closed: a hook that raises, or returns a non-``True`` value, denies.
     """
-    for hook in list(_hooks):
+    for hook in _hooks:
         name = getattr(hook, "__name__", repr(hook))
         # A savepoint per hook: a hook whose query fails must not leave the borrowed
         # session's transaction aborted for the caller.

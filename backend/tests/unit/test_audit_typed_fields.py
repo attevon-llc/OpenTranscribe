@@ -25,7 +25,7 @@ from app.models.media import MediaFile
 from app.models.user import User
 
 
-@pytest.fixture()
+@pytest.fixture
 def logger_and_events(monkeypatch):
     monkeypatch.setattr(audit_module.settings, "AUDIT_LOG_ENABLED", True)
     monkeypatch.setattr(audit_module.settings, "AUDIT_LOG_TO_OPENSEARCH", True)

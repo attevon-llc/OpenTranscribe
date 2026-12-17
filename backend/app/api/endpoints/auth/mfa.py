@@ -172,7 +172,7 @@ def setup_mfa(
         user_agent=user_agent,
     )
 
-    logger.info(f"MFA setup initiated for user: {str(current_user.email)}")
+    logger.info(f"MFA setup initiated for user: {current_user.email!s}")
 
     return MFASetupResponse(
         secret=totp_secret,
@@ -230,7 +230,7 @@ def verify_mfa_setup(
     try:
         decrypted_secret = MFAService.decrypt_totp_secret(str(user_mfa.totp_secret))
     except ValueError as e:
-        logger.error(f"Failed to decrypt TOTP secret for user: {str(current_user.email)}: {e}")
+        logger.error(f"Failed to decrypt TOTP secret for user: {current_user.email!s}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to verify MFA setup. Please try again.",
@@ -239,7 +239,7 @@ def verify_mfa_setup(
     # Verify the TOTP code
     client_ip, user_agent = _get_client_info(request)
     if not MFAService.verify_totp(decrypted_secret, request_body.code, user_id=current_user.id):
-        logger.warning(f"MFA setup verification failed for user: {str(current_user.email)}")
+        logger.warning(f"MFA setup verification failed for user: {current_user.email!s}")
         # Log MFA setup verification failure
         audit_logger.log_mfa_event(
             event_type=AuditEventType.AUTH_MFA_SETUP,
@@ -287,7 +287,7 @@ def verify_mfa_setup(
         user_agent=user_agent,
     )
 
-    logger.info(f"MFA enabled successfully for user: {str(current_user.email)}")
+    logger.info(f"MFA enabled successfully for user: {current_user.email!s}")
 
     body = {
         "success": True,
@@ -343,7 +343,7 @@ def verify_mfa(
     try:
         decrypted_secret = MFAService.decrypt_totp_secret(str(user_mfa.totp_secret))
     except ValueError as e:
-        logger.error(f"Failed to decrypt TOTP secret for user: {str(user.email)}: {e}")
+        logger.error(f"Failed to decrypt TOTP secret for user: {user.email!s}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to verify MFA. Please contact support.",
@@ -364,7 +364,7 @@ def verify_mfa(
     client_ip, user_agent = _get_client_info(request)
 
     if not is_valid:
-        logger.warning(f"MFA verification failed for user: {str(user.email)}")
+        logger.warning(f"MFA verification failed for user: {user.email!s}")
         audit_logger.log_mfa_event(
             event_type=AuditEventType.AUTH_MFA_VERIFY,
             outcome=AuditOutcome.FAILURE,
@@ -433,7 +433,7 @@ def disable_mfa(
     try:
         decrypted_secret = MFAService.decrypt_totp_secret(str(user_mfa.totp_secret))
     except ValueError as e:
-        logger.error(f"Failed to decrypt TOTP secret for user: {str(current_user.email)}: {e}")
+        logger.error(f"Failed to decrypt TOTP secret for user: {current_user.email!s}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to verify MFA. Please contact support.",
@@ -455,7 +455,7 @@ def disable_mfa(
             user_mfa.backup_codes = [c for c in backup_codes_list if c != matched_hash]
             db.commit()
             logger.info(
-                f"Backup code consumed for MFA disable by user: {str(current_user.email)}. "
+                f"Backup code consumed for MFA disable by user: {current_user.email!s}. "
                 f"{len(user_mfa.backup_codes)} codes remaining."
             )
 
@@ -463,7 +463,7 @@ def disable_mfa(
     client_ip, user_agent = _get_client_info(request)
 
     if not is_valid:
-        logger.warning(f"MFA disable attempt failed for user: {str(current_user.email)}")
+        logger.warning(f"MFA disable attempt failed for user: {current_user.email!s}")
         # Log MFA disable failure
         audit_logger.log_mfa_event(
             event_type=AuditEventType.AUTH_MFA_DISABLE,
@@ -493,6 +493,6 @@ def disable_mfa(
         user_agent=user_agent,
     )
 
-    logger.info(f"MFA disabled for user: {str(current_user.email)}")
+    logger.info(f"MFA disabled for user: {current_user.email!s}")
 
     return JSONResponse(content={"message": "MFA has been disabled successfully"})

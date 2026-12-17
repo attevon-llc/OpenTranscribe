@@ -54,7 +54,7 @@ def _no_external_copies(monkeypatch, db_session):
     monkeypatch.setattr(trash_purge, "session_scope", _same_session)
 
 
-@pytest.fixture()
+@pytest.fixture
 def operator(gov):
     user = gov.user("operator")
     user.role = "admin"

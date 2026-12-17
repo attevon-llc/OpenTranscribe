@@ -36,7 +36,7 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(audit_outbox, "deliver_staged", lambda db: None)
 
 
-@pytest.fixture()
+@pytest.fixture
 def org(db_session) -> Organization:
     row = Organization(external_org_id="org_sched_svc", name="Sched Svc Org", is_active=True)
     db_session.add(row)

@@ -420,7 +420,7 @@ class MFAService:
             logger.debug("TOTP verification successful")
             return True
         except (ValueError, TypeError) as e:
-            logger.error(f"TOTP verification error: {str(e)}", exc_info=True)
+            logger.error(f"TOTP verification error: {e!s}", exc_info=True)
             return False
 
     @staticmethod

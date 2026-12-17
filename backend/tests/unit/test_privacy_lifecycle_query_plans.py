@@ -46,7 +46,7 @@ _TABLES = (
 _NOW = datetime(2026, 12, 9, tzinfo=UTC)
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session) -> dict[str, Any]:
     user = make_user(db_session, "lcplan")
     media = make_file(db_session, user)

@@ -46,7 +46,7 @@ def journal_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
 
 
-@pytest.fixture()
+@pytest.fixture
 def enabled(db_session):
     set_setting(db_session, GDPR_SELF_ERASURE_ENABLED_KEY, True)
     set_setting(db_session, GDPR_SELF_ERASURE_GRACE_DAYS_KEY, 14)

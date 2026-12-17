@@ -538,7 +538,7 @@ def recover_stuck_files_bulk(
                     logger.exception(f"Stuck-file recovery failed for file {file_id}")
                     errors_list = cleanup_results["errors"]
                     if isinstance(errors_list, list):
-                        errors_list.append(f"Error processing file {file_id}: {str(e)}")
+                        errors_list.append(f"Error processing file {file_id}: {e!s}")
 
         return cleanup_results
 

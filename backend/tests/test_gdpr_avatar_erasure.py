@@ -85,7 +85,7 @@ _SCOPES: dict[str, Callable[[Any, User, Organization], dict[str, Any]]] = {
 }
 
 
-@pytest.fixture()
+@pytest.fixture
 def subject(db_session):
     """A user in an organization, with an org-stamped speaker profile that has an avatar."""
     user = _mk_user(db_session)

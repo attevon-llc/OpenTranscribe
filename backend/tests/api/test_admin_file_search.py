@@ -25,7 +25,7 @@ ORG_SEARCH = "/api/org-admin/holds/files/search"
 PLATFORM_SEARCH = "/api/admin/holds/files/search"
 
 
-@pytest.fixture()
+@pytest.fixture
 def holds_on():
     set_capability_resolver(
         lambda _r: {**COMMUNITY_CAPABILITIES, "organizations": True, "org.legal_hold": True}
@@ -39,7 +39,7 @@ def _no_storage(monkeypatch):
     monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", lambda *a, **k: True)
 
 
-@pytest.fixture()
+@pytest.fixture
 def operator(gov):
     user = gov.user("operator")
     user.role = "admin"
@@ -53,7 +53,7 @@ def _trashed() -> dict:
     return {"deleted_at": now, "purge_after": now + timedelta(days=30), "trash_origin": "user"}
 
 
-@pytest.fixture()
+@pytest.fixture
 def word() -> str:
     """A title fragment no other row in the database carries."""
     return f"deposition{uuid_pkg.uuid4().hex[:8]}"

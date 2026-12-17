@@ -395,7 +395,7 @@ def _fake_docker(tmp_path: Path, inspect_json: dict[str, str], ps_ids: dict[str,
     log = tmp_path / "docker.log"
     script = tmp_path / "docker"
     cases = "\n".join(
-        f'    *"inspect"*"{ref}"*) printf %s {repr(body)} ;;' for ref, body in inspect_json.items()
+        f'    *"inspect"*"{ref}"*) printf %s {body!r} ;;' for ref, body in inspect_json.items()
     )
     ps_cases = "\n".join(
         f'    "ps "*"{flt}"*) printf "%s\\n" {ids} ;;' for flt, ids in ps_ids.items()

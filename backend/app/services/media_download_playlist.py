@@ -169,7 +169,7 @@ def _process_playlist_videos(
                 {
                     "video_id": video_id,
                     "title": video_title,
-                    "reason": f"error: {str(e)}",
+                    "reason": f"error: {e!s}",
                 }
             )
 

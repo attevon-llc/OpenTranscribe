@@ -99,7 +99,7 @@ def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:membe
         app.dependency_overrides.pop(get_current_context, None)
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session):
     """Org A and org B, alice a member of both, bob a member of org A only."""
     db = db_session

@@ -62,7 +62,7 @@ def _capabilities():
     clear_write_backstop_cache()
 
 
-@pytest.fixture()
+@pytest.fixture
 def index(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", fake)
@@ -525,7 +525,7 @@ def _filters_of(search_body: dict) -> str:
     return search_body if isinstance(search_body, str) else json.dumps(search_body)
 
 
-@pytest.fixture()
+@pytest.fixture
 def recording_cluster(monkeypatch):
     """A recording search client plus a patched organization-file listing."""
     from unittest.mock import MagicMock

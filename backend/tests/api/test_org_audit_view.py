@@ -32,14 +32,14 @@ def _capabilities(**keys: bool):
     set_capability_resolver(lambda _request: {**COMMUNITY_CAPABILITIES, **keys})
 
 
-@pytest.fixture()
+@pytest.fixture
 def caps_on():
     _capabilities(organizations=True, **{"org.audit_logs": True})
     yield
     reset_capability_resolver()
 
 
-@pytest.fixture()
+@pytest.fixture
 def read_only_caps():
     """The read is on, the export capability is off: the community and a typical cloud default."""
     _capabilities(organizations=True, **{"org.audit_logs": False})
@@ -56,7 +56,7 @@ class _Queries(list):
         self.total: int | None = None
 
 
-@pytest.fixture()
+@pytest.fixture
 def queries(monkeypatch) -> _Queries:
     """Record the arguments of every ``query_audit_logs`` call and serve ``queries.logs``."""
     calls = _Queries()
@@ -71,7 +71,7 @@ def queries(monkeypatch) -> _Queries:
     return calls
 
 
-@pytest.fixture()
+@pytest.fixture
 def exported_events(monkeypatch) -> list[dict]:
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))

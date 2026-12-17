@@ -42,7 +42,7 @@ class FakeOpenSearch:
         return {"updated": 1, "version_conflicts": 0, "failures": []}
 
 
-@pytest.fixture()
+@pytest.fixture
 def dispatched(monkeypatch) -> list[dict]:
     """Restamp messages the transfer queued (the task itself is tested in its own cases)."""
     sent: list[dict] = []
@@ -53,12 +53,12 @@ def dispatched(monkeypatch) -> list[dict]:
     return sent
 
 
-@pytest.fixture()
+@pytest.fixture
 def search(dispatched: list[dict]) -> list[dict]:
     return dispatched
 
 
-@pytest.fixture()
+@pytest.fixture
 def staged(monkeypatch) -> list[dict]:
     written: list[dict] = []
     real = audit_outbox.stage
@@ -259,7 +259,7 @@ def test_the_owner_is_preferred_as_default_target(gov):
 # --- account deletion hook ---------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def _no_external(monkeypatch):
     monkeypatch.setattr("app.services.account_purge.purge_account_external_copies", lambda plan: [])
     monkeypatch.setattr(

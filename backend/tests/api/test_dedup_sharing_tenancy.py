@@ -140,7 +140,7 @@ def _acting_as(user: User, org_id: int | None, org_role: str | None = "org:membe
         app.dependency_overrides.pop(get_current_context, None)
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session):
     db = db_session
     org_a = make_org(db, "A")

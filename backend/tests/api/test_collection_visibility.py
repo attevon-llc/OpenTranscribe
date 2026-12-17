@@ -21,7 +21,7 @@ from app.models.collection import CollectionMember
 from app.models.topic import TopicSuggestion
 
 
-@pytest.fixture()
+@pytest.fixture
 def restricted(gov):
     """A restricted collection created by alice, holding bob's file and one of alice's."""
     collection = gov.collection(gov.alice, name="Matter 7 review", visibility="restricted")
@@ -298,7 +298,7 @@ class _Recorder:
         self.events.append((args, kwargs))
 
 
-@pytest.fixture()
+@pytest.fixture
 def side_effects(monkeypatch):
     from app.api.endpoints import media_collections
     from app.services import audit_outbox

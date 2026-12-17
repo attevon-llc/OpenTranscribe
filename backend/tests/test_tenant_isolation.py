@@ -89,7 +89,7 @@ def _mk_file(db, *, user: User, org_id: int | None, public: bool = False) -> Med
     return f
 
 
-@pytest.fixture()
+@pytest.fixture
 def two_orgs(db_session):
     """Two orgs, one member each, one file + one speaker per org."""
     db = db_session

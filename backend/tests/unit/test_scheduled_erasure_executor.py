@@ -29,7 +29,7 @@ def journal_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
 
 
-@pytest.fixture()
+@pytest.fixture
 def calls(monkeypatch) -> list[tuple]:
     seen: list[tuple] = []
 
@@ -51,7 +51,7 @@ def calls(monkeypatch) -> list[tuple]:
     return seen
 
 
-@pytest.fixture()
+@pytest.fixture
 def org(db_session) -> Organization:
     row = Organization(external_org_id="org_sched_exec", name="Sched Exec Org", is_active=True)
     db_session.add(row)

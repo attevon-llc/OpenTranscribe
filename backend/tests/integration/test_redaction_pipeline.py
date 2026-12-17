@@ -24,7 +24,7 @@ pytestmark = pytest.mark.integration
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "redaction"
 
 
-@pytest.fixture()
+@pytest.fixture
 def seeded_file():
     """Create a throwaway user + completed media file + segments; yield ids; remove all of it.
 

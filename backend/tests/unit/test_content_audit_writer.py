@@ -72,20 +72,20 @@ def _rec(
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def written(monkeypatch):
     events: list[dict] = []
     monkeypatch.setattr(content_audit.audit_logger, "log", lambda **kw: events.append(kw))
     return events
 
 
-@pytest.fixture()
+@pytest.fixture
 def auditing_on(db_session, monkeypatch):
     monkeypatch.setattr(content_audit, "capability_enabled", lambda key, request=None: True)
     set_setting(db_session, AUDIT_CONTENT_ACCESS_SETTING_KEY, True)
 
 
-@pytest.fixture()
+@pytest.fixture
 def redis(monkeypatch):
     fake = _Redis()
     monkeypatch.setattr("app.core.redis.get_probe_redis", lambda: fake)

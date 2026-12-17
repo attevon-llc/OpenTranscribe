@@ -89,7 +89,7 @@ if _env_file.exists():
 _db_vars = ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"]
 _minio_vars = ["MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "MEDIA_BUCKET_NAME"]
 for _var in _db_vars + _minio_vars:
-    if _var in _env_values and _env_values[_var]:
+    if _env_values.get(_var):
         os.environ.setdefault(_var, _env_values[_var])
 
 # Create temporary directories for testing. One per process (each xdist worker imports this

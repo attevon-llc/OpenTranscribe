@@ -17,7 +17,7 @@ from app.core.capabilities import reset_capability_resolver
 from app.core.capabilities import set_capability_resolver
 
 
-@pytest.fixture()
+@pytest.fixture
 def holds_on(monkeypatch):
     monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", lambda *a, **k: True)
     set_capability_resolver(

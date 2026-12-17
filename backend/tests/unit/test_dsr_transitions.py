@@ -45,14 +45,14 @@ def _row(status: str = "received", **over: Any) -> DataSubjectRequest:
     return DataSubjectRequest(**{**base, **over})
 
 
-@pytest.fixture()
+@pytest.fixture
 def settings_values(monkeypatch) -> dict[str, int]:
     values = {PRIVACY_DSR_RESPONSE_DAYS_KEY: 30, PRIVACY_DSR_LOG_RETENTION_DAYS_KEY: 0}
     monkeypatch.setattr(dsr_service, "int_setting", lambda db, key: values[key])
     return values
 
 
-@pytest.fixture()
+@pytest.fixture
 def store(monkeypatch, settings_values) -> dict[int, DataSubjectRequest]:
     """Rows by id behind a ``transition`` with the real one's contract."""
     rows: dict[int, DataSubjectRequest] = {}

@@ -61,7 +61,7 @@ def _mk_tracking_row(db, source: WatchSource, filename: str) -> WatchSourceFile:
     return row
 
 
-@pytest.fixture()
+@pytest.fixture
 def media_file_stubs(monkeypatch, tmp_path):
     """Stub the storage/validation externals of ingest_prepared_file."""
     import app.services.watch_sources.processing as processing

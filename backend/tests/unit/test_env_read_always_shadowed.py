@@ -55,10 +55,8 @@ def always_overridden_fields(source: str) -> set[str]:
     sets: list[set[str]] = []
     for node in ast.walk(ast.parse(source)):
         value = None
-        if (
-            isinstance(node, ast.AnnAssign)
-            and getattr(node.target, "id", "") == "overrides"
-            or isinstance(node, ast.Assign)
+        if (isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "overrides") or (
+            isinstance(node, ast.Assign)
             and any(getattr(t, "id", "") == "overrides" for t in node.targets)
         ):
             value = node.value

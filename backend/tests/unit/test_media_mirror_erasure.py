@@ -14,7 +14,7 @@ import pytest
 from app.services import media_mirror_erasure as mirror
 
 
-@pytest.fixture()
+@pytest.fixture
 def folder(tmp_path):
     for key in (
         "user_7/file_1/original.mp4",

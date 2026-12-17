@@ -90,12 +90,16 @@ def format_timestamp_with_tenths(seconds: float) -> str:
         seconds: Time value in seconds.
 
     Returns:
-        Formatted timestamp string (e.g. "0:45.2" or "1:05:30.0").
+        Formatted timestamp string (e.g. "0:45.2" or "1:05:30.0"); the tenth is truncated.
     """
     hours, minutes, remaining_seconds = _split_hms(seconds)
+    # Truncated, not rounded: rounding 59.96 to one decimal carries the field to "60.0".
+    # The epsilon absorbs float noise (45.2 is stored as 45.19999...) without crossing a tenth.
+    tenths = int(remaining_seconds * 10 + 1e-6)
+    whole, tenth = divmod(tenths, 10)
     if hours:
-        return f"{hours}:{minutes:02d}:{remaining_seconds:04.1f}"
-    return f"{minutes}:{remaining_seconds:04.1f}"
+        return f"{hours}:{minutes:02d}:{whole:02d}.{tenth}"
+    return f"{minutes}:{whole:02d}.{tenth}"
 
 
 def format_srt_timestamp(seconds: float) -> str:

@@ -67,7 +67,7 @@ paths = ["backend/tests/e2e/**"]
 markers = [
     "e2e", "auth", "keycloak", "ldap", "watch", "gallery", "upload", "search", "settings",
     "transcription", "responsive", "visual", "visual_corpus", "chat", "pipeline_smoke", "tags",
-    "collections", "support_access", "first_run", "a11y",
+    "collections", "support_access", "first_run", "a11y", "golden_path",
 ]
 
 [tier.gpu]

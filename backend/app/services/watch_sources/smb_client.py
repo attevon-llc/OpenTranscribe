@@ -49,10 +49,18 @@ class SMBWatchClient(BaseWatchSourceClient):
         password: str | None = None,
         domain: str | None = None,
         port: int = 445,
+        connect_host: str | None = None,
     ) -> None:
         if not server or not share:
             raise ValueError("SMB source requires server and share")
         self._server = server
+        # The address ``create_client`` validated, dialled in place of the name so that
+        # smbprotocol never resolves the name a second time (DNS rebinding). Paths handed out
+        # (``RemoteFileInfo.path``, the dedup key stored per file) keep the configured name, so
+        # a source's history survives a changed address; ``_to_wire`` / ``_to_logical`` swap
+        # the two at the smbclient boundary. NTLM does not bind a session to a hostname;
+        # Kerberos would, so an address-pinned source authenticates with NTLM.
+        self._host = connect_host or server
         self._share = share.strip("/")
         self._path = (path or "/").strip("/")
         self._username = username
@@ -69,13 +77,26 @@ class SMBWatchClient(BaseWatchSourceClient):
             unc += "\\" + self._path.replace("/", "\\")
         return unc
 
+    def _to_wire(self, path: str) -> str:
+        """``path`` with the configured server name replaced by the address that is dialled."""
+        return self._swap_host(path, self._server, self._host)
+
+    def _to_logical(self, path: str) -> str:
+        """The inverse of :meth:`_to_wire`: what is stored and shown."""
+        return self._swap_host(path, self._host, self._server)
+
+    @staticmethod
+    def _swap_host(path: str, old: str, new: str) -> str:
+        prefix = f"\\\\{old}\\"
+        return f"\\\\{new}\\" + path[len(prefix) :] if path.startswith(prefix) else path
+
     def _register(self) -> None:
         if self._registered:
             return
         import smbclient
 
         smbclient.register_session(
-            self._server,
+            self._host,
             username=self._username,
             password=self._password,
             port=self._port,
@@ -88,7 +109,7 @@ class SMBWatchClient(BaseWatchSourceClient):
 
             self._register()
             # Listing the root path validates auth + path existence.
-            smbclient.listdir(self._base_unc)
+            smbclient.listdir(self._to_wire(self._base_unc))
             return True, f"OK — \\\\{self._server}\\{self._share} reachable"
         except _smb_errors(ValueError, ImportError) as e:
             # Returned directly as the response body of
@@ -110,7 +131,7 @@ class SMBWatchClient(BaseWatchSourceClient):
 
         self._register()
         results: list[RemoteFileInfo] = []
-        base = self._base_unc
+        base = self._to_wire(self._base_unc)
 
         walker = smbclient.walk(base) if recursive else [(base, [], smbclient.listdir(base))]
         for dirpath, _dirnames, filenames in walker:
@@ -128,7 +149,7 @@ class SMBWatchClient(BaseWatchSourceClient):
                     continue
                 results.append(
                     RemoteFileInfo(
-                        path=full,
+                        path=self._to_logical(full),
                         name=fname,
                         size=int(st.st_size),
                         modified_time=modified,
@@ -140,6 +161,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         import smbclient
 
         self._register()
+        remote_path = self._to_wire(remote_path)
         budget = TransferBudget(max_bytes)
         with smbclient.open_file(remote_path, mode="rb") as src, open(local_path, "wb") as dst:
             written = copy_bounded(src, dst, budget, chunk_size=_CHUNK)
@@ -164,6 +186,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         import smbclient
 
         self._register()
+        remote_path = self._to_wire(remote_path)
         with open(local_path, "rb") as src, smbclient.open_file(remote_path, mode="wb") as dst:
             while True:
                 chunk = src.read(_CHUNK)
@@ -178,7 +201,7 @@ class SMBWatchClient(BaseWatchSourceClient):
         try:
             import smbclient
 
-            smbclient.delete_session(self._server, port=self._port)
+            smbclient.delete_session(self._host, port=self._port)
         except _smb_errors():
             logger.debug("smb delete_session failed", exc_info=True)
         finally:

@@ -431,6 +431,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Search filters `lang:en-US`, `lang:english` and `?language=EN` now match transcripts indexed as `en`; a language value that names no language is refused with 400 instead of matching nothing.
 - Chat leaves hidden files out of the retrieval query itself, so an unscoped turn gets the full number of excerpts it asked for, and hiding a file is never answered from a cached result that still holds it.
 - Counted chat answers (how many meetings mention a word, who spoke) no longer count files you hid when the question covers all transcripts.
+- Watch sources connect to the address their S3 endpoint or SMB server was checked at, so a hostname that changes its DNS answer after the check can no longer redirect a scan to a cloud metadata address.
 - Speaker identification checks the speaker-suggestions AI connection, the one the task uses, before it starts, so a 503 is no longer answered for the wrong connection.
 
 #### Interface

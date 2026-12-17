@@ -533,7 +533,7 @@ def test_container_augassign_must_fire() -> None:
 
 # --- Case 23: MUST STAY CLEAN — the prescribed fix ---
 #
-# type(e).__name__ plus logger.exception is what this gate asks for; a gate that
+# `type(e).__name__` plus logger.exception is what this gate asks for; a gate that
 # still fired here is a gate people learn to route around.
 
 _CONTAINER_SANITIZED = """

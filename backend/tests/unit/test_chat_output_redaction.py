@@ -37,8 +37,8 @@ from app.services.search.chunk_retrieval import ChunkHit
 
 def _cfg(**over) -> EffectiveRedactionConfig:
     """A config with display redaction ON and PII masked (not the default set)."""
-    # Annotated: without it mypy infers dict[str, object] from the mixed value
-    # types, and every **base argument then fails its parameter type.
+    # Annotated: without it mypy infers dict[str, object] from the mixed value types,
+    # and every **base argument then fails its parameter type.
     base: dict[str, Any] = {
         "enabled": True,
         "enabled_categories": {"pii", "profanity", "custom"},

@@ -342,3 +342,19 @@ def test_type_ignore_allowlist_entry_passes_and_stale_one_fails(tmp_path: Path) 
     assert guard.main(argv) == 0
     (root / "backend/app/m.py").write_text("x = 1\n", encoding="utf-8")
     assert guard.main(argv) == 1
+
+
+@pytest.mark.unit
+def test_empty_reports_the_baselined_suppression_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = _tree(tmp_path, {"backend/app/_probe.py": "x = 1  # noqa\n"})
+    reason = ("--reason", "suppression: reason to be added")
+    assert _run(tmp_path, monkeypatch, files, "--write-baseline", *reason) == 0
+    before = (tmp_path / "base.txt").read_text(encoding="utf-8")
+    assert _run(tmp_path, monkeypatch, files) == 0
+    capsys.readouterr()
+    assert _run(tmp_path, monkeypatch, files, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "backend/app/_probe.py" in captured.out + captured.err
+    assert (tmp_path / "base.txt").read_text(encoding="utf-8") == before

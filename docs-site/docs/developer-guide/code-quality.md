@@ -21,7 +21,7 @@ Two rules hold everywhere:
 
 | Language | Format | Lint | Types and contracts | Dead code and unused dependencies | Comments and docs |
 |---|---|---|---|---|---|
-| **Python** | ruff-format 0.17.5 | ruff 0.17.5 (`E F W I N UP B A S SIM PIE`), bandit 1.7.7, ratchets for complexity and broad `except` | mypy 2.4.1, scripts and hidden-mypy ratchets, import-linter | vulture, deptry | Google docstrings: `guard-docstrings` ratchet over ruff `D` |
+| **Python** | ruff-format 0.17.6 | ruff 0.17.6 (`E F W I N UP B A S SIM PIE`), bandit 1.7.7, ratchets for complexity and broad `except` | mypy 2.4.1, scripts and hidden-mypy ratchets, import-linter | vulture, deptry | Google docstrings: `guard-docstrings` ratchet over ruff `D` |
 | **TypeScript, Svelte, JS** | prettier 3.1.0 | eslint (plain and type-aware), stylelint, a11y via svelte | svelte-check, `noUncheckedIndexedAccess` ratchet | knip, svelte-unused, unused-css, madge cycles | no JSDoc rule (see below) |
 | **Rust** (`engine/`) | rustfmt | clippy `-D warnings` plus the workspace lint table in `engine/Cargo.toml` | rustc | cargo-shear 1.14.1, `unreachable_pub`, `unused_qualifications` | `missing_docs`, `missing_errors_doc`, `missing_panics_doc`, rustdoc broken links denied |
 | **Rust** (`tools/engine-spikes/`) | rustfmt | clippy `-D warnings` | rustc | cargo-shear 1.14.1 | rustdoc warnings denied |

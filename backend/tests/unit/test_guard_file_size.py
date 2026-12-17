@@ -302,3 +302,17 @@ def test_real_repo_passes_against_committed_baseline() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.unit
+def test_empty_reports_a_baselined_file_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _make_repo(tmp_path, {"backend/app/big.py": 1200})
+    baseline = _baseline(tmp_path, ("backend/app/big.py", 1200))
+    before = baseline.read_text(encoding="utf-8")
+    assert _run(root, baseline) == 0
+    capsys.readouterr()
+    assert _run(root, baseline, "--empty") == 1
+    assert "backend/app/big.py" in capsys.readouterr().err
+    assert baseline.read_text(encoding="utf-8") == before

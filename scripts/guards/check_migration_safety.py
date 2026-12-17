@@ -355,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--allowlist', type=Path, default=None, help='allowlist file')
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = bl.parse_guard_args(parser, argv)
     try:
         root = args.root or bl.find_root(_HERE, ('backend/alembic',))
         baseline_path = args.baseline or _DEFAULT_BASELINE
@@ -363,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_baseline:
             written: int = bl.run_write_baseline(args, baseline_path, findings)
             return written
-        baseline = bl.load(baseline_path)
+        baseline = bl.load_baseline(args, baseline_path)
         allowlist = bl.load_allowlist(args.allowlist or root / _ALLOWLIST_REL)
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
@@ -371,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.tighten:
         changed = bl.tighten(baseline_path, findings, baseline) if baseline_path.exists() else 0
         print(f'tightened {changed} baseline lines in {baseline_path}')
-        baseline = bl.load(baseline_path)
+        baseline = bl.load_baseline(args, baseline_path)
     errors = bl.compare(findings, baseline, unit='risky ops', allowlist=allowlist)
     if errors:
         print(

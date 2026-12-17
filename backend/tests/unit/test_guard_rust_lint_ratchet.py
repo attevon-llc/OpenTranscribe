@@ -80,3 +80,19 @@ def test_other_lints_kernel_sources_and_dependencies_are_not_counted() -> None:
 def test_unreadable_json_is_an_error_not_a_pass() -> None:
     with pytest.raises(guard.bl.ScanError):
         guard.parse("{not json")
+
+
+def test_empty_reports_the_baselined_lint_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    found = guard.parse(_message("crates/ot-engine-core/src/a.rs", 10))
+    monkeypatch.setattr(guard, "scan", lambda _root: found)
+    baseline = tmp_path / "b.txt"
+    line = f"ot-engine-core::{LINT}\t1\tDebug impls land with the crate split\n"
+    baseline.write_text(line, encoding="utf-8")
+    argv = ["--root", str(tmp_path), "--baseline", str(baseline)]
+    assert guard.main(argv) == 0
+    capsys.readouterr()
+    assert guard.main([*argv, "--empty"]) == 1
+    assert f"ot-engine-core::{LINT}: 1 finding(s) (new violation" in capsys.readouterr().err
+    assert baseline.read_text(encoding="utf-8") == line

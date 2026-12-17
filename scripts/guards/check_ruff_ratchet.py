@@ -35,7 +35,7 @@ import _baseline
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINES = REPO_ROOT / 'scripts' / 'guards' / 'baselines'
 TARGETS = ('backend/app', 'backend/scripts', 'scripts', 'backend/alembic')
-PINNED_RUFF = '0.17.5'
+PINNED_RUFF = '0.17.6'
 MAX_COMPLEXITY = 15
 _SCORE = re.compile(r'`(?P<name>[^`]+)` is too complex \((?P<score>\d+) >')
 
@@ -207,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=('complexity', 'broad_except'),
         help='with --write-baseline: write just this baseline (each needs its own reason)',
     )
-    args = parser.parse_args(argv)
+    args = _baseline.parse_guard_args(parser, argv)
 
     try:
         check_ruff_version(args.root)
@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         ('broad except', broad, args.broad_except_baseline, 'handler(s)'),
     ):
         try:
-            baseline = _baseline.load(path)
+            baseline = _baseline.load_baseline(args, path)
         except ValueError as exc:
             sys.stderr.write(f'ERROR: {exc}\n')
             return 2

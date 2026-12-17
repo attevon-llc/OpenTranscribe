@@ -93,21 +93,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--baseline', type=Path, default=None)
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     _baseline.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = _baseline.parse_guard_args(parser, argv)
     path = args.baseline or args.root / 'scripts/guards/baselines/scripts_mypy.txt'
     try:
         current = scripts_errors(args.root)
         if args.write_baseline:
             code: int = _baseline.run_write_baseline(args, path, current)
             return code
-        baseline = _baseline.load(path)
+        baseline = _baseline.load_baseline(args, path)
     except (_baseline.ScanError, ValueError, OSError) as exc:
         sys.stderr.write(f'error: {exc}\n')
         return 2
     if args.tighten:
         changed = _baseline.tighten(path, current, baseline) if path.exists() else 0
         sys.stderr.write(f'tightened {changed} line(s) in {path.name}\n')
-        baseline = _baseline.load(path)
+        baseline = _baseline.load_baseline(args, path)
     errors = _baseline.compare(current, baseline, unit='mypy error(s)')
     if errors:
         sys.stderr.write(

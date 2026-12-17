@@ -156,3 +156,13 @@ def test_real_repo_matches_committed_baseline(capsys):
         pytest.skip("frontend/node_modules not installed")
     code = guard.main(["--root", str(_REPO)])
     assert code == 0, capsys.readouterr().err
+
+
+def test_empty_reports_every_baselined_bucket_and_writes_nothing(env, capsys):
+    _, baseline = env
+    before = baseline.read_text()
+    code, out = _run(env, OK, "--empty", capsys=capsys)
+    assert code == 1
+    assert "frontend/src/a.ts::no-explicit-any: 2 warnings (new violation" in out.err
+    assert "frontend/src/b.ts::prefer-const: 1 warnings (new violation" in out.err
+    assert baseline.read_text() == before

@@ -2,9 +2,17 @@
 # See https://pre-commit.com for more information
 
 repos:
+  # Meta hooks (https://pre-commit.com/#meta-hooks): a hook that applies to no file, or an
+  # exclude that matches no file (left behind after its files moved), fails here instead of
+  # passing unnoticed.
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes
+
   # General pre-commit hooks
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
+    rev: v6.0.0
     hooks:
       # engine/upstream/patches/ holds `git format-patch` output for avencera's crates: a
       # blank context line is a single space, so stripping whitespace corrupts the patch.
@@ -26,12 +34,17 @@ repos:
       - id: check-added-large-files
         args: [--maxkb=10240]  # 10MB max file size
       - id: check-merge-conflict
+      - id: check-case-conflict
       - id: check-toml
       - id: mixed-line-ending
         args: [--fix=lf]
         exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
+      # test_saml_sp.py hands the SP config builder a placeholder PEM whose body is the word
+      # `fake`: the header is real, the key is not.
+      - id: detect-private-key
+        exclude: ^backend/tests/unit/test_saml_sp\.py$
 
   # Python formatting and linting with Ruff (replaces Black, isort, flake8)
   #
@@ -49,13 +62,19 @@ repos:
   # `files:` pattern gets both. Do NOT "unify" them by deleting a config — that reformats a
   # thousand files to settle a question nobody asked.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.5
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix, --show-fixes]
         files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
       - id: ruff-format
         files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
+
+  # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: v1.10.0
+    hooks:
+      - id: python-use-type-annotations
 
   # Python type checking
   #
@@ -147,11 +166,17 @@ repos:
           - webvtt-py==0.9.0
         args: [--ignore-missing-imports, --check-untyped-defs]
 
-  # Frontend formatting with Prettier
-  - repo: https://github.com/pre-commit/mirrors-prettier
-    rev: v3.1.0
+  # Frontend formatting with Prettier. pre-commit/mirrors-prettier is archived, so prettier runs as
+  # a local node hook (https://pre-commit.com/#node): pre-commit installs exactly the pinned
+  # `prettier@` below, which must equal frontend/package.json's prettier
+  # (backend/tests/unit/test_prettier_hook_version_parity.py).
+  - repo: local
     hooks:
       - id: prettier
+        name: prettier
+        language: node
+        entry: prettier --write --ignore-unknown
+        additional_dependencies: ['prettier@3.1.0']
         files: ^frontend/
         # ffmpeg-wasm-build/ (issue #473): generated build output, vendored third-party
         # sources, and binary test fixtures (test/fixtures/ts_aac.ts is an MPEG transport
@@ -160,7 +185,6 @@ repos:
         # resolves ignores itself, not to files pre-commit passes explicitly).
         exclude: ^frontend/(ffmpeg-wasm-build/(src|test/fixtures)/|src/lib/(api|live)/generated/)
         types_or: [javascript, jsx, ts, tsx, json, yaml, html, css, scss, markdown]
-        args: [--write, --ignore-unknown]
 
   # Frontend type checking and build verification — TWO TIERS (issue #688).
   #
@@ -265,7 +289,7 @@ repos:
 
   # Secret detection
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.18.1
+    rev: v8.30.1
     hooks:
       - id: gitleaks
         args: [--verbose, --no-banner]
@@ -488,7 +512,7 @@ repos:
         name: complexity and broad-except ratchet (baselined, ignores noqa)
         entry: python scripts/guards/check_ruff_ratchet.py
         language: python
-        additional_dependencies: ['ruff==0.17.5']
+        additional_dependencies: ['ruff==0.17.6']
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
       # pydocstyle (ruff `D`, Google convention) counted per file and rule; same pin and scope as
@@ -497,7 +521,7 @@ repos:
         name: docstring (pydocstyle D) ratchet (baselined, ignores noqa)
         entry: python scripts/guards/check_docstring_ratchet.py
         language: python
-        additional_dependencies: ['ruff==0.17.5']
+        additional_dependencies: ['ruff==0.17.6']
         pass_filenames: false
         files: ^((backend/app|backend/alembic|scripts)/.*\.py|scripts/guards/.*)$
       # markdownlint-cli2 (a pinned node tool pre-commit installs) over every tracked .md with the
@@ -833,7 +857,7 @@ repos:
         files: ^(engine/proto/|backend/app/engine_client/_gen/|scripts/gen-engine-proto\.sh$|backend/requirements-dev\.txt$)
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.9.0.6
+    rev: v0.11.0.1-1
     hooks:
       - id: shellcheck
         args: [--severity=warning]
@@ -1076,11 +1100,24 @@ repos:
 
   # Commit message linting (optional)
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v3.0.0
+    rev: v4.5.0
     hooks:
+      # --strict keeps what v3 enforced and v4 relaxed: a merge commit needs a conventional
+      # message too (v4 skips "Merge branch ..." unless --strict). It also refuses fixup!
+      # commits, which are squashed before a merge anyway.
       - id: conventional-pre-commit
         stages: [commit-msg]
-        args: [--force-scope]
+        args: [--force-scope, --strict]
+  # v4 also accepts a comma list in the scope (`fix(a,b): ...`), which v3 refused and this repo
+  # forbids (one scope per commit, CLAUDE.md "Work order and tools"). pygrep fails on a match.
+  - repo: local
+    hooks:
+      - id: commit-msg-one-scope
+        name: commit message names one scope (no comma list)
+        language: pygrep
+        entry: '\A[a-z]+\([^)\n]*,'
+        args: [--multiline]
+        stages: [commit-msg]
 
 # Configuration for specific hooks
 #

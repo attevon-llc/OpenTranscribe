@@ -151,3 +151,19 @@ def test_real_repo_matches_committed_baseline() -> None:
     # Measured 2026-12-12 on a loaded host: 1.35-1.4 s CPU, was 4.1-5.1 s before the lazy re-export
     # parse. 3 s leaves 2x headroom and still fails on a return to parsing every app module.
     assert time.process_time() - start < 3
+
+
+@pytest.mark.unit
+def test_empty_reports_the_baselined_finding_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_tree(tmp_path, {QUERIES: REPO_FN})
+    baseline = tmp_path / "b.txt"
+    record_baseline(guard, root, baseline, "uncovered at landing")
+    before = baseline.read_text(encoding="utf-8")
+    assert run_guard(guard, root, baseline) == 0
+    capsys.readouterr()
+    assert run_guard(guard, root, baseline, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "new violation" in captured.out + captured.err
+    assert baseline.read_text(encoding="utf-8") == before

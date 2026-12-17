@@ -393,3 +393,14 @@ def test_stale_allowlist_entry_fails_and_untagged_reason_is_refused(tmp_path):
     assert _run_allow(root) == 1
     _allowlist(root, "just because we said so")
     assert _run_allow(root) == 2
+
+
+def test_empty_reports_the_baselined_revision_and_writes_nothing(tmp_path, capsys):
+    root = _repo(tmp_path, {PROBE: DROP_ONE})
+    _write_baseline(root)
+    before = (root / "baseline.txt").read_text(encoding="utf-8")
+    assert _run(root) == 0
+    capsys.readouterr()
+    assert _run(root, "--empty") == 1
+    assert f"{KEY}: 1 risky ops (new violation" in capsys.readouterr().err
+    assert (root / "baseline.txt").read_text(encoding="utf-8") == before

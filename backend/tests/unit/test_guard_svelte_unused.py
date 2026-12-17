@@ -57,3 +57,16 @@ def test_tighten_drops_fixed_file(tmp_path: Path) -> None:
     baseline = f"frontend/src/A.svelte::TS6133\t1\t{REASON}\n"
     assert run(tmp_path, output(), baseline, "--tighten") == 0
     assert (tmp_path / "baseline.txt").read_text(encoding="utf-8") == ""
+
+
+def test_empty_reports_the_baselined_symbol_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = output(diag("src/A.svelte", 6133))
+    baseline = f"frontend/src/A.svelte::TS6133\t1\t{REASON}\n"
+    assert run(tmp_path, text, baseline) == 0
+    capsys.readouterr()
+    assert run(tmp_path, text, baseline, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "frontend/src/A.svelte::TS6133: 1 " in captured.out + captured.err
+    assert (tmp_path / "baseline.txt").read_text(encoding="utf-8") == baseline

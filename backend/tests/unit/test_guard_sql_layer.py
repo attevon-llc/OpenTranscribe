@@ -237,3 +237,21 @@ def test_real_repo_matches_committed_baseline() -> None:
     # prefilter and the single-pass walk. The budget sits between the two so a regression to a
     # full parse fails it.
     assert time.process_time() - start < 13
+
+
+@pytest.mark.unit
+def test_empty_reports_the_baselined_finding_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_tree(tmp_path, {"backend/app/services/x.py": TEXT})
+    baseline = tmp_path / "b.txt"
+    record_baseline(
+        guard, root, baseline, "pre-existing SQL outside the repository layer, planted by the test"
+    )
+    before = baseline.read_text(encoding="utf-8")
+    assert run_guard(guard, root, baseline) == 0
+    capsys.readouterr()
+    assert run_guard(guard, root, baseline, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "new violation" in captured.out + captured.err
+    assert baseline.read_text(encoding="utf-8") == before

@@ -148,3 +148,15 @@ def test_baseline_freezes_existing_debt_and_goes_stale_when_fixed(tmp_path):
 
 def test_real_tree_is_clean():
     assert guard.main(["--root", str(_REAL_ROOT)]) == 0
+
+
+def test_empty_reports_the_baselined_class_and_writes_nothing(tmp_path, capsys):
+    root = _repo(tmp_path, {CSS: ".dead { color: red; }\n", COMP: "<div></div>\n"})
+    reason = "css: dead class removal lands with the styling plan"
+    assert _run(root, "--write-baseline", "--reason", reason) == 0
+    before = (root / "baseline.txt").read_text(encoding="utf-8")
+    assert _run(root) == 0
+    capsys.readouterr()
+    assert _run(root, "--empty") == 1
+    assert "frontend/src/styles/app.css::dead" in capsys.readouterr().err
+    assert (root / "baseline.txt").read_text(encoding="utf-8") == before

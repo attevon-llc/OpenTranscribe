@@ -34,8 +34,8 @@ depends_on = None
 
 
 def upgrade():
-    # Discover every base table that has a column literally named "uuid" whose
-    # type is not yet native ``uuid``, and convert it in place. A single DO block
+    # Discover every base table that has a column literally named "uuid" whose type
+    # is not yet native ``uuid``, and convert it in place. A single DO block
     # keeps this self-contained, idempotent, and a true no-op on native schemas
     # (the inner SELECT returns zero rows when all uuid columns are already uuid).
     op.execute(

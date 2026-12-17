@@ -63,6 +63,11 @@ def main(argv: list[str] | None = None) -> int:
         '--full', required=True, type=Path, help='manifest of the unsplit collection'
     )
     parser.add_argument('shards', nargs='+', type=Path, help='one manifest per shard')
+    parser.add_argument(
+        '--empty',
+        action='store_true',
+        help='accepted like every guard; this check has no baseline, so it changes nothing',
+    )
     args = parser.parse_args(argv)
     full = read_ids(args.full)
     shards = {str(p): read_ids(p) for p in args.shards}

@@ -87,3 +87,16 @@ def test_fixing_the_docstring_leaves_a_stale_entry_that_tighten_removes(tmp_path
 
 def test_missing_target_directory_is_an_error_not_a_pass(tmp_path: Path) -> None:
     assert _run(tmp_path) == 2
+
+
+def test_empty_reports_the_baselined_finding_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, {"backend/app/bad.py": '"""Module."""\n\n' + UNDOCUMENTED})
+    assert _run(root, "--write-baseline", "--reason", REASON) == 0
+    before = (root / "ds.txt").read_text(encoding="utf-8")
+    assert _run(root) == 0
+    capsys.readouterr()
+    assert _run(root, "--empty") == 1
+    assert "backend/app/bad.py::D103" in capsys.readouterr().err
+    assert (root / "ds.txt").read_text(encoding="utf-8") == before

@@ -153,3 +153,16 @@ def test_the_cache_key_covers_the_installed_packages(tmp_path: Path) -> None:
     installed.write_text('{"packages": {"node_modules/svelte-check": "4.1.0"}}', encoding="utf-8")
     assert before is not None
     assert sc._tree_key(frontend) != before
+
+
+def test_empty_reports_the_baselined_file_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = output(diag("src/a.test.ts"))
+    baseline = f"frontend/src/a.test.ts\t1\t{REASON}\n"
+    assert run(tmp_path, text, baseline) == 0
+    capsys.readouterr()
+    assert run(tmp_path, text, baseline, "--empty") == 1
+    captured = capsys.readouterr()
+    assert "frontend/src/a.test.ts: 1 " in captured.out + captured.err
+    assert (tmp_path / "baseline.txt").read_text(encoding="utf-8") == baseline

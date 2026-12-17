@@ -121,8 +121,8 @@ def get_admin_stats(
                     "physical_cores": 0,
                 },
                 # A LIST, like every `get_gpu_usage()` return: one entry per GPU
-                # (`--gpu-scale` runs several). A bare dict here made the key's
-                # type depend on whether psutil happened to raise, so a client
+                # (`--gpu-scale` runs several). A bare dict here made the key's type
+                # depend on whether psutil happened to raise, so a client
                 # indexing `gpu[0]` broke only in the failure path.
                 "gpu": [
                     {

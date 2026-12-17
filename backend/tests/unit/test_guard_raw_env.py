@@ -139,3 +139,14 @@ def test_write_baseline_requires_real_reason(tmp_path):
 def test_real_repo_passes_with_committed_baseline():
     assert os.path.isdir(_REAL_ROOT / "backend" / "app")
     assert guard.main(["--root", str(_REAL_ROOT)]) == 0
+
+
+def test_empty_reports_the_baselined_site_and_writes_nothing(tmp_path, capsys):
+    root = _repo(tmp_path, {PROBE: "import os\nX = os.getenv('A')\n"})
+    _write_baseline(root)
+    before = (root / "baseline.txt").read_text(encoding="utf-8")
+    assert _run(root) == 0
+    capsys.readouterr()
+    assert _run(root, "--empty") == 1
+    assert "backend/app/services/_probe.py" in capsys.readouterr().err
+    assert (root / "baseline.txt").read_text(encoding="utf-8") == before

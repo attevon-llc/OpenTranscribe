@@ -8,7 +8,10 @@ $lib/..., $components/..., $stores/...) and for dotted ``app.x.y`` module
 paths, and checks each resolves. Intentional mentions of removed things go in
 scripts/guards/allowlists/doc_references.txt as ``<doc>::<reference>  # reason``.
 
-Usage: check_doc_references.py [--selftest]
+Usage: check_doc_references.py [--selftest] [--empty]
+
+``--empty`` is accepted like every guard's; this guard has no baseline (its allowlist holds
+intentional mentions, which stay), so the flag changes nothing.
 """
 
 from __future__ import annotations

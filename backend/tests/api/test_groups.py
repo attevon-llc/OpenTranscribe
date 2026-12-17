@@ -447,8 +447,8 @@ def test_remove_member_not_a_member_404(
 
 
 # ---------------------------------------------------------------------------
-# Group membership audit events (issue #443's smaller half — these three event
-# types + collection/tag RESOURCE_SHARE/UNSHARE previously emitted nothing).
+# Group membership audit events (issue #443's smaller half — these three event types
+# + collection/tag RESOURCE_SHARE/UNSHARE previously emitted nothing).
 # ---------------------------------------------------------------------------
 
 

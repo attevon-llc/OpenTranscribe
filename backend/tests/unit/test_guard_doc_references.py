@@ -46,3 +46,9 @@ def test_placeholders_and_globs_are_not_reported() -> None:
 
 def test_repository_docs_have_no_unlisted_stale_references(capsys) -> None:
     assert guard.main() == 0, capsys.readouterr().out
+
+
+def test_empty_is_accepted_and_changes_nothing(capsys, monkeypatch) -> None:
+    # No baseline to drop: --empty must give the same verdict as a plain run, not fail on the flag.
+    monkeypatch.setattr(sys, "argv", ["check_doc_references.py", "--empty"])
+    assert guard.main() == 0, capsys.readouterr().out

@@ -464,3 +464,69 @@ def test_compare_uncapped_class_accepts_any_size_but_still_goes_stale():
     assert "grew past" in bl.compare({"setup.sh": 11}, {}, unit="u", allowlist=allow)[0]
     stale = bl.compare({}, {}, unit="u", allowlist=allow, uncapped=uncapped)
     assert len(stale) == 1 and "stale allowlist entry" in stale[0]
+
+
+# --- --empty: audit the true state, never write (XL-B) -------------------------------------
+
+
+def _scan_guard(tmp_path, *flags):
+    """Run ``run_scan_guard`` over a tree whose only finding ``a.py`` (3) is in the baseline."""
+    baseline = tmp_path / "g.tsv"
+    if not baseline.exists():
+        baseline.write_text(f"a.py\t3\t{REASON}\n")
+    code = bl.run_scan_guard(
+        ["--root", str(tmp_path), "--baseline", str(baseline), *flags],
+        doc="test guard",
+        here=tmp_path,
+        marker="unused-marker",
+        baseline_name="g.tsv",
+        scan=lambda _root: {"a.py": 3},
+        unit="lines",
+        heading="test guard failed:",
+        ok_message=lambda found: f"{len(found)} baselined",
+    )
+    return code, baseline
+
+
+def test_empty_reports_a_baselined_finding_and_exits_1(tmp_path, capsys):
+    code, _ = _scan_guard(tmp_path)
+    assert code == 0
+    capsys.readouterr()
+    code, baseline = _scan_guard(tmp_path, "--empty")
+    assert code == 1
+    assert "a.py: 3 lines (new violation, not in the baseline)" in capsys.readouterr().err
+    assert baseline.read_text() == f"a.py\t3\t{REASON}\n"
+
+
+def test_empty_never_writes_a_baseline_it_would_otherwise_self_tighten(tmp_path, capsys):
+    # A stale entry is what the hook-mode self-tighten rewrites; --empty must leave it alone.
+    (tmp_path / "g.tsv").write_text(f"a.py\t3\t{REASON}\nstale.py\t9\t{REASON}\n")
+    before = (tmp_path / "g.tsv").read_text()
+    code, baseline = _scan_guard(tmp_path, "--empty")
+    assert code == 1
+    assert baseline.read_text() == before
+    assert "stale" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", [["--tighten"], ["--write-baseline", "--reason", REASON]])
+def test_empty_refuses_a_writing_flag(tmp_path, capsys, flag):
+    with pytest.raises(SystemExit) as exc:
+        _scan_guard(tmp_path, "--empty", *flag)
+    assert exc.value.code == 2
+    assert "--empty writes nothing" in capsys.readouterr().err
+    assert (tmp_path / "g.tsv").read_text() == f"a.py\t3\t{REASON}\n"
+
+
+def test_empty_keeps_the_allowlist():
+    # An allowlist holds what is legitimate forever, not debt: --empty drops only the baseline.
+    args = _parser().parse_args(["--empty"])
+    allow = {"a.py": bl.Entry(3, "intentional-parallel: two entry points by design")}
+    assert bl.load_baseline(args, Path("/nonexistent")) == {}
+    assert (
+        bl.compare({"a.py": 3}, bl.load_baseline(args, Path("/x")), unit="l", allowlist=allow) == []
+    )
+
+
+def test_load_baseline_without_empty_reads_the_file(tmp_path):
+    path = _write(tmp_path, f"a.py\t3\t{REASON}\n")
+    assert bl.load_baseline(_parser().parse_args([]), path) == {"a.py": bl.Entry(3, REASON)}

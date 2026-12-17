@@ -601,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     parser.add_argument('--report', action='store_true', help='print per-category totals and exit')
     bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = bl.parse_guard_args(parser, argv)
     try:
         root = args.root or bl.find_root(_HERE, ('backend/app',))
         baseline_path = args.baseline or (
@@ -617,7 +617,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_baseline:
             written: int = bl.run_write_baseline(args, baseline_path, findings)
             return written
-        baseline = bl.load(baseline_path)
+        baseline = bl.load_baseline(args, baseline_path)
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2

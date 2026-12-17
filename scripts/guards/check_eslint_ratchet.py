@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT)
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     bl.add_baseline_args(parser)
-    args = parser.parse_args(argv)
+    args = bl.parse_guard_args(parser, argv)
 
     try:
         root = args.root or bl.find_root(
@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             written: int = bl.run_write_baseline(args, baseline_path, current)
             return written
-        baseline = bl.load(baseline_path)
+        baseline = bl.load_baseline(args, baseline_path)
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2

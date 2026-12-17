@@ -89,3 +89,20 @@ def test_warm_cache_still_catches_a_cross_module_type_change(tmp_path: Path) -> 
     assert guard.scripts_errors(root) == {"scripts/guards/user.py::assignment": 1}
     (root / "scripts/guards/m.py").write_text("def f() -> int:\n    return 1\n")
     assert guard.scripts_errors(root) == {}
+
+
+@pytest.mark.unit
+def test_empty_reports_the_baselined_error_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path, BAD)
+    line = "scripts/guards/m.py::assignment\t1\tfirst measurement\n"
+    argv = _argv(root, line)
+    assert guard.main(argv) == 0
+    capsys.readouterr()
+    assert guard.main([*argv, "--empty"]) == 1
+    captured = capsys.readouterr()
+    assert "scripts/guards/m.py::assignment: 1 mypy error(s) (new violation" in (
+        captured.out + captured.err
+    )
+    assert (root / "b.txt").read_text() == line

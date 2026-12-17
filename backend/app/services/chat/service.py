@@ -454,7 +454,7 @@ class ChatService:
             file_uuids: Resolved scope; None = all accessible transcripts.
             speakers: Restrict retrieval to these speakers' turns.
             hidden_file_uuids: The caller's hidden files (issue #1102), resolved by the
-                route for an unscoped turn only; dropped from the ranked evidence.
+                route for an unscoped turn only; left out of the retrieval queries.
             scope_files_dropped: How many of the caller's EXPLICIT file picks
                 (never collections/tags) `resolve_scope_file_uuids` could not
                 resolve into `file_uuids` — inaccessible, deleted, or

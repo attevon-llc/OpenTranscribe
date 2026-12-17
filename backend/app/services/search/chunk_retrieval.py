@@ -370,6 +370,7 @@ def retrieve_chunks(
     fusion: FusionConfig | None = None,
     diagnostics: dict[str, Any] | None = None,
     text_fields: list[str] | None = None,
+    exclude_file_uuids: list[str] | None = None,
 ) -> list[ChunkHit]:
     """Retrieve the best-matching transcript chunks for ``query``.
 
@@ -382,6 +383,9 @@ def retrieve_chunks(
         speakers: Restrict to chunks spoken by these display names. Exact, because
             chunks are speaker turns — one chunk is one person talking.
         size: Candidate pool size to return before reranking.
+        exclude_file_uuids: Files left out IN THE QUERY (the caller's hidden files, issue #1102),
+            so the pool still holds ``size`` chunks of the other files instead of losing some to a
+            filter applied afterwards.
         search_mode: ``hybrid`` (BM25 + vector), ``semantic``, or ``keyword``.
         fusion: Hybrid fusion strategy for **this call** (#363). None uses the
             configured default. Chat fuses over ``dynamic_rrf_window(size)``
@@ -430,6 +434,7 @@ def retrieve_chunks(
         None,
         organization_id=organization_id,
         file_uuids=file_uuids,
+        exclude_file_uuids=exclude_file_uuids,
     )
 
     space = resolve(organization_id)
@@ -521,6 +526,7 @@ def retrieve_digests(
     fusion: FusionConfig | None = None,
     text_fields: list[str] | None = None,
     diagnostics: dict[str, Any] | None = None,
+    exclude_file_uuids: list[str] | None = None,
 ) -> list[ChunkHit]:
     """Retrieve digest-plane documents for ``query`` (#403 Stage 4).
 
@@ -545,6 +551,7 @@ def retrieve_digests(
         file_uuids: Resolved scope. ``None`` = every accessible transcript; an
             empty list matches nothing.
         size: How many digest sections to return.
+        exclude_file_uuids: Files left out in the query, as for :func:`retrieve_chunks`.
         search_mode: ``hybrid`` | ``semantic`` | ``keyword``.
         fusion: Hybrid fusion strategy for **this call** (#363); None uses the
             configured default. Threaded separately from ``retrieve_chunks``
@@ -586,6 +593,7 @@ def retrieve_digests(
         None,
         organization_id=organization_id,
         file_uuids=file_uuids,
+        exclude_file_uuids=exclude_file_uuids,
     )
     # `_build_filters` hard-codes the CHUNK plane (that is its job for every
     # other reader). Swap that one clause rather than forking the function, so

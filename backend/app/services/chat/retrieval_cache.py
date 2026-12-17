@@ -107,16 +107,26 @@ def bump_corpus_version() -> None:
         )
 
 
-def scope_hash(file_uuids: list[str] | None, speakers: list[str] | None = None) -> str:
+def scope_hash(
+    file_uuids: list[str] | None,
+    speakers: list[str] | None = None,
+    exclude_file_uuids: list[str] | None = None,
+) -> str:
     """Stable digest of a resolved scope (``None`` files = all accessible).
 
     Speakers are part of the scope identity: without them, "what did Dana say
     about pricing" and "what did Ravi say about pricing" would share a cache
-    entry and one would be answered with the other's passages.
+    entry and one would be answered with the other's passages. So are the files
+    left out of the query (the caller's hidden files): hiding one must not be
+    answered from a pool that still holds it. With nothing excluded the digest is
+    the one it always was.
     """
     files_part = "all" if file_uuids is None else ",".join(sorted(file_uuids))
     speakers_part = ",".join(sorted(speakers)) if speakers else ""
-    return hashlib.sha256(f"{files_part}|{speakers_part}".encode()).hexdigest()[:16]
+    material = f"{files_part}|{speakers_part}"
+    if exclude_file_uuids:
+        material += f"|x{','.join(sorted(exclude_file_uuids))}"
+    return hashlib.sha256(material.encode()).hexdigest()[:16]
 
 
 def space_token(space: SpaceHandle) -> str:

@@ -262,7 +262,7 @@ def unscoped_hidden_file_uuids(
     Only an unscoped turn (``file_uuids is None``, "All transcripts") leaves them out: a
     chosen scope keeps every file in it, because hide is a view preference and not access
     control. Resolved here, in the route's session, so the turn's phases open none for it;
-    ``context_prep._drop_quarantined`` filters the ranked hits by it in memory.
+    ``context_prep._prepare_context`` hands it to retrieval, which leaves the files out of the query.
     """
     if file_uuids is not None:
         return frozenset()

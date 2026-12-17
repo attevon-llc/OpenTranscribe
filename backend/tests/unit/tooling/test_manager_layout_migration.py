@@ -159,6 +159,24 @@ def test_the_old_layout_is_archived(tmp_path: Path):
     assert (backup / ".env").read_bytes() == env_before
 
 
+@pytest.mark.parametrize("marker", ["dir", "file"])
+def test_a_git_checkout_is_never_migrated(tmp_path: Path, marker: str):
+    """A dev checkout tracks docker-compose.offline.yml: starting from it must not move or stop anything."""
+    install = _old_install(tmp_path)
+    if marker == "dir":
+        (install / ".git").mkdir()
+    else:  # a linked worktree has a `.git` file
+        (install / ".git").write_text("gitdir: /elsewhere\n")
+    before = _tree(install)
+
+    out = _run_migration(tmp_path, install)
+
+    assert "RC:0" in out, out
+    assert _tree(install) == before
+    assert _backups(install) == []
+    assert [c for c in _calls(tmp_path) if " down" in c] == []
+
+
 def test_a_second_run_changes_nothing(tmp_path: Path):
     install = _old_install(tmp_path)
     assert "RC:0" in _run_migration(tmp_path, install)

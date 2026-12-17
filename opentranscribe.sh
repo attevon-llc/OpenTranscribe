@@ -660,6 +660,9 @@ ot_layout_stale_paths() {
 # copied, never edited. A second run finds nothing stale and changes nothing.
 migrate_install_layout() {
     local current="$1" previous="${2:-}" stop_stack="$3" stale backup path
+    # A git checkout (a dev repo or its worktree) tracks the overlays this would archive and owns
+    # its own stack: never stop it or move tracked files out of it.
+    if [ -e .git ]; then return 0; fi
     ot_compose_version_ok || return 1
     stale=$(ot_layout_stale_paths "$current" "$previous")
     if [ -z "$stale" ]; then

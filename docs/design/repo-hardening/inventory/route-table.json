@@ -1,0 +1,3536 @@
+{
+  "source": "backend/app/main.py:app.router.routes, imported with TESTING=True at 317e394d8; one row per (route, method) in registration order; the first matching route wins",
+  "count": 706,
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "name": "login_for_access_token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/token",
+      "name": "login_for_access_token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register",
+      "name": "register"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/password-policy",
+      "name": "get_password_policy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password-reset/request",
+      "name": "request_password_reset_endpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password-reset/confirm",
+      "name": "confirm_password_reset_endpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/invitations",
+      "name": "create_invitation_endpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/invitations",
+      "name": "list_invitations"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/auth/invitations/{invitation_uuid}",
+      "name": "revoke_invitation_endpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/invitations/lookup",
+      "name": "lookup_invitation_endpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/invitations/accept",
+      "name": "accept_invitation_endpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/verify-email",
+      "name": "verify_email_endpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/verify-email/resend",
+      "name": "resend_verification_endpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "name": "read_users_me"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/session",
+      "name": "session_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me/certificate",
+      "name": "get_user_certificate_info"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/oidc/login",
+      "name": "oidc_login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/oidc/callback",
+      "name": "oidc_callback"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/saml/metadata",
+      "name": "saml_metadata"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/saml/login",
+      "name": "saml_login"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/saml/acs",
+      "name": "saml_acs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/saml/sls",
+      "name": "saml_sls"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/saml/sls",
+      "name": "saml_sls"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/pki/authenticate",
+      "name": "pki_login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/demo",
+      "name": "get_demo_info"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/demo/session",
+      "name": "start_demo_session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/demo/attributions",
+      "name": "get_demo_attributions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/proxy/authenticate",
+      "name": "proxy_login"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/methods",
+      "name": "get_auth_methods"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/banner",
+      "name": "get_login_banner"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/banner/acknowledge",
+      "name": "acknowledge_banner"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/mfa/status",
+      "name": "get_mfa_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/mfa/setup",
+      "name": "setup_mfa"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/mfa/verify-setup",
+      "name": "verify_mfa_setup"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/mfa/verify",
+      "name": "verify_mfa"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/mfa/disable",
+      "name": "disable_mfa"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/token/refresh",
+      "name": "refresh_access_token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "name": "logout"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout/all",
+      "name": "logout_all_sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/sessions",
+      "name": "get_active_sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/flower-authz",
+      "name": "flower_authz"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/trash",
+      "name": "list_trash"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/restore",
+      "name": "restore_file"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{file_uuid}/purge",
+      "name": "purge_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/trash/empty",
+      "name": "empty_trash"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{file_uuid}",
+      "name": "cancel_upload"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/prepare",
+      "name": "prepare_upload"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/files/{file_uuid}/voiceprint-consent",
+      "name": "set_file_voiceprint_consent"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/files/{file_uuid}/hidden",
+      "name": "hide_file"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{file_uuid}/hidden",
+      "name": "unhide_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/playback-session",
+      "name": "open_playback_session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/hls/{token}/release",
+      "name": "hls_release"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/hls/{token}/main.m3u8",
+      "name": "hls_playlist"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/hls/{token}/init.mp4",
+      "name": "hls_init"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s",
+      "name": "hls_segment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/complete",
+      "name": "complete_upload"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/multipart/parts",
+      "name": "sign_upload_parts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/subtitles",
+      "name": "get_subtitles"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/subtitles/validate",
+      "name": "validate_subtitles"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/bulk-export/prepare",
+      "name": "prepare_bulk_export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/bulk-export-stream",
+      "name": "bulk_export_stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/supported-formats",
+      "name": "get_supported_formats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/export",
+      "name": "export_transcript"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/export/document",
+      "name": "request_document_export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/waveform",
+      "name": "get_audio_waveform"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/waveform/peaks",
+      "name": "get_audio_waveform_peaks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/waveform/generate",
+      "name": "generate_waveform_for_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/waveforms/generate",
+      "name": "generate_waveforms_for_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/waveforms/status",
+      "name": "get_waveform_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/process-url",
+      "name": "process_media_url"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/youtube/quota",
+      "name": "get_youtube_download_quota"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/segments",
+      "name": "get_file_segments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/speaker-timeline",
+      "name": "get_speaker_timeline"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/captions",
+      "name": "get_caption_track"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/summary-status",
+      "name": "get_summary_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/retry-summary",
+      "name": "retry_summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/post-processing",
+      "name": "get_post_processing_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/stage-timings",
+      "name": "get_stage_timings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files",
+      "name": "upload_media_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files",
+      "name": "list_media_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/metadata-filters",
+      "name": "get_metadata_filters_endpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/owners",
+      "name": "list_file_owners"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}",
+      "name": "get_media_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/info",
+      "name": "get_media_file_info"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/files/{file_uuid}",
+      "name": "update_media_file_endpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/stream-url",
+      "name": "get_media_file_stream_url"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/prepare-download",
+      "name": "prepare_download"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/download-stream",
+      "name": "download_stream"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/thumbnail",
+      "name": "get_thumbnail"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/files/{file_uuid}/transcript/segments/{segment_uuid}",
+      "name": "update_transcript_segment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/reprocess",
+      "name": "reprocess_media_file"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{file_uuid}/cache",
+      "name": "clear_video_cache"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/analytics",
+      "name": "get_file_analytics"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/analytics/refresh",
+      "name": "refresh_analytics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/status-detail",
+      "name": "get_file_status_detail"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/cancel",
+      "name": "cancel_file_processing"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/retry",
+      "name": "retry_file_processing"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/recover",
+      "name": "recover_file"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{file_uuid}/force",
+      "name": "force_delete_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/management/stuck",
+      "name": "get_stuck_files"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/management/bulk-action",
+      "name": "bulk_file_action"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/management/cleanup-orphaned",
+      "name": "recover_stuck_files_bulk"
+    },
+    {
+      "method": "GET",
+      "path": "/api/imports/formats",
+      "name": "get_transcript_formats"
+    },
+    {
+      "method": "POST",
+      "path": "/api/imports/transcript",
+      "name": "import_transcript"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search",
+      "name": "search_transcripts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/count",
+      "name": "search_match_count"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/suggestions",
+      "name": "search_suggestions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/did-you-mean",
+      "name": "search_did_you_mean"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/facets",
+      "name": "get_search_facets"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/reindex",
+      "name": "trigger_reindex"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/reindex/stop",
+      "name": "stop_reindex"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/degraded-embeddings",
+      "name": "get_degraded_embeddings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/reembed-degraded",
+      "name": "trigger_reembed_degraded"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/reindex/status",
+      "name": "reindex_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/chunking",
+      "name": "get_chunking"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/search/chunking",
+      "name": "update_chunking"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/rebuild",
+      "name": "rebuild_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/rebuild",
+      "name": "start_rebuild"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/rebuild/cancel",
+      "name": "cancel_rebuild"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/rebuild/rollback",
+      "name": "rollback_rebuild"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/rebuild/finish",
+      "name": "finish_rebuild"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/spaces",
+      "name": "get_search_spaces"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/search/allowed-models",
+      "name": "set_allowed_models"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/space-runs",
+      "name": "list_space_runs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/search/personal-model",
+      "name": "move_personal_scope"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/space-runs/{run_uuid}/rollback",
+      "name": "rollback_space_run"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/space-runs/{run_uuid}/cancel",
+      "name": "cancel_space_run"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/synonyms",
+      "name": "get_synonyms"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/search/synonyms",
+      "name": "put_synonyms"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/index-health",
+      "name": "get_index_health"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/repair-indices",
+      "name": "repair_indices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/models/neural",
+      "name": "get_neural_models"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/models/neural/{model_name:path}/register",
+      "name": "register_neural_model"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/models/neural/{model_name:path}/deploy",
+      "name": "deploy_neural_model"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/models/neural/{model_name:path}/undeploy",
+      "name": "undeploy_neural_model"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/models/neural/status",
+      "name": "get_neural_search_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/occurrences",
+      "name": "list_file_matches"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speakers",
+      "name": "create_speaker"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speakers",
+      "name": "list_speakers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speakers/cleanup-orphaned-embeddings",
+      "name": "cleanup_orphaned_embeddings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speakers/debug/cross-media-data",
+      "name": "debug_cross_media_data"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speakers/debug/cross-media-by-name",
+      "name": "debug_cross_media_by_name"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speakers/{speaker_uuid}/cross-media",
+      "name": "get_speaker_cross_media_occurrences"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speakers/{speaker_uuid}/verify",
+      "name": "verify_speaker_identification"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speakers/{speaker_uuid}/confirm-gender",
+      "name": "confirm_speaker_gender"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}",
+      "name": "merge_speakers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speakers/{speaker_uuid}/identity-history",
+      "name": "get_speaker_identity_history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speakers/{speaker_uuid}",
+      "name": "get_speaker"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/speakers/{speaker_uuid}",
+      "name": "update_speaker"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/speakers/{speaker_uuid}",
+      "name": "delete_speaker"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-profiles/profiles",
+      "name": "list_speaker_profiles"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-profiles/profiles",
+      "name": "create_speaker_profile"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/speaker-profiles/profiles/{profile_uuid}",
+      "name": "update_speaker_profile"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-profiles/speakers/{speaker_uuid}/assign-profile",
+      "name": "assign_speaker_to_profile"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-profiles/speakers/{speaker_uuid}/suggestions",
+      "name": "get_speaker_profile_suggestions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-profiles/profiles/{profile_uuid}/occurrences",
+      "name": "get_speaker_profile_occurrences"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/speaker-profiles/profiles/{profile_uuid}",
+      "name": "delete_speaker_profile"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-profiles/profiles/{profile_uuid}/avatar",
+      "name": "upload_profile_avatar"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/speaker-profiles/profiles/{profile_uuid}/avatar",
+      "name": "delete_profile_avatar"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-profiles/profiles/{profile_uuid}/confirm-gender",
+      "name": "confirm_profile_gender"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-profiles/collections",
+      "name": "list_speaker_collections"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-profiles/collections",
+      "name": "create_speaker_collection"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-clusters",
+      "name": "list_clusters"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-clusters/recluster",
+      "name": "trigger_recluster"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-clusters/unverified/inbox",
+      "name": "get_unverified_inbox"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-clusters/batch-verify",
+      "name": "batch_verify"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-clusters/speakers/{speaker_uuid}/media-preview",
+      "name": "get_speaker_media_preview"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-clusters/stats",
+      "name": "get_clustering_stats"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-clusters/{cluster_uuid}/analyze-outliers",
+      "name": "analyze_outliers"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-clusters/{cluster_uuid}/unassign",
+      "name": "unassign_speakers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-clusters/{cluster_uuid}",
+      "name": "get_cluster_detail"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/speaker-clusters/{cluster_uuid}",
+      "name": "update_cluster"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/speaker-clusters/{cluster_uuid}",
+      "name": "delete_cluster"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-clusters/{cluster_uuid}/promote",
+      "name": "promote_cluster"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-clusters/{source_uuid}/merge/{target_uuid}",
+      "name": "merge_clusters"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-clusters/{cluster_uuid}/split",
+      "name": "split_cluster"
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments/files/{file_uuid}/comments",
+      "name": "get_comments_for_file_nested"
+    },
+    {
+      "method": "POST",
+      "path": "/api/comments/files/{file_uuid}/comments",
+      "name": "create_comment_for_file_nested"
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments",
+      "name": "get_comments_for_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/comments",
+      "name": "create_comment_standalone"
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments/{comment_uuid}",
+      "name": "get_comment"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/comments/{comment_uuid}",
+      "name": "update_comment"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/comments/{comment_uuid}",
+      "name": "delete_comment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tags",
+      "name": "create_tag"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags",
+      "name": "list_tags"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags/unused",
+      "name": "list_unused_tags"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tags/cleanup",
+      "name": "cleanup_unused_tags"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tags/files/{file_uuid}/tags",
+      "name": "add_tag_to_file"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tags/files/{file_uuid}/tags/{tag_name}",
+      "name": "remove_tag_from_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags/collisions",
+      "name": "list_tag_collisions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags/similar",
+      "name": "find_similar_tag"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags/for-files",
+      "name": "list_tags_on_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags/{tag_uuid}/files",
+      "name": "list_files_for_tag"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags/impact",
+      "name": "get_tag_impact"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tags/promote",
+      "name": "promote_tags_endpoint"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/tags/{tag_uuid}",
+      "name": "rename_tag_endpoint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tags/{tag_uuid}/merge",
+      "name": "merge_tags_endpoint"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tags",
+      "name": "delete_tags_endpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags/{tag_uuid}/shares",
+      "name": "list_tag_shares"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tags/{tag_uuid}/shares",
+      "name": "create_tag_share"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tags/{tag_uuid}/shares/{share_uuid}",
+      "name": "revoke_tag_share"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/support-access",
+      "name": "list_my_workspace_grants"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/support-access/{grant_uuid}/uses",
+      "name": "list_my_workspace_grant_uses"
+    },
+    {
+      "method": "POST",
+      "path": "/api/users/me/support-access/{grant_uuid}/approve",
+      "name": "approve_my_workspace_grant"
+    },
+    {
+      "method": "POST",
+      "path": "/api/users/me/support-access/{grant_uuid}/deny",
+      "name": "deny_my_workspace_grant"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me/erasure-request",
+      "name": "get_self_erasure_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/users/me/erasure-request",
+      "name": "request_erasure"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/users/me/erasure-request/{ledger_uuid}",
+      "name": "cancel_erasure"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/self-erasure",
+      "name": "get_self_erasure_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/self-erasure",
+      "name": "put_self_erasure_settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/profiles/{profile_uuid}/withdraw-consent",
+      "name": "withdraw_profile_consent"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/privacy/profiles/{profile_uuid}/restriction",
+      "name": "put_profile_restriction"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/removed-members",
+      "name": "list_removed_members"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/removed-members/{ledger_uuid}/restore",
+      "name": "restore_removed_member"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users",
+      "name": "list_users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/me",
+      "name": "get_current_user_info"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/users/me",
+      "name": "update_current_user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/search",
+      "name": "search_users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/{user_uuid}",
+      "name": "get_user"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/users/{user_uuid}",
+      "name": "update_user"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/users/{user_uuid}",
+      "name": "delete_user"
+    },
+    {
+      "method": "POST",
+      "path": "/api/support-access/grants",
+      "name": "create_grant"
+    },
+    {
+      "method": "POST",
+      "path": "/api/support-access/grants/break-glass",
+      "name": "create_break_glass_grant"
+    },
+    {
+      "method": "GET",
+      "path": "/api/support-access/grants",
+      "name": "list_my_grants"
+    },
+    {
+      "method": "GET",
+      "path": "/api/support-access/targets/organizations",
+      "name": "search_target_organizations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/support-access/grants/{grant_uuid}",
+      "name": "get_grant"
+    },
+    {
+      "method": "GET",
+      "path": "/api/support-access/grants/{grant_uuid}/uses",
+      "name": "get_grant_uses"
+    },
+    {
+      "method": "POST",
+      "path": "/api/support-access/grants/{grant_uuid}/revoke",
+      "name": "revoke_grant"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/capabilities",
+      "name": "get_capabilities"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/browse",
+      "name": "browse_directories"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/test-multipart-regex",
+      "name": "test_multipart_regex"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/settings",
+      "name": "get_global_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/watch-sources/settings",
+      "name": "update_global_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/email-configs",
+      "name": "list_email_configs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/email-configs",
+      "name": "create_email_config"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/watch-sources/email-configs/{config_uuid}",
+      "name": "update_email_config"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/watch-sources/email-configs/{config_uuid}",
+      "name": "delete_email_config"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/email-configs/{config_uuid}/test",
+      "name": "test_email_config"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources",
+      "name": "list_watch_sources"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources",
+      "name": "create_watch_source"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/{source_uuid}",
+      "name": "get_watch_source"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/watch-sources/{source_uuid}",
+      "name": "update_watch_source"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/watch-sources/{source_uuid}",
+      "name": "delete_watch_source"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/{source_uuid}/test",
+      "name": "test_watch_source"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/{source_uuid}/scan",
+      "name": "scan_watch_source"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/{source_uuid}/files",
+      "name": "list_source_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/{source_uuid}/files/stats",
+      "name": "source_file_stats"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/watch-sources/{source_uuid}/files/{file_uuid}",
+      "name": "delete_source_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/{source_uuid}/files/retry",
+      "name": "retry_source_files"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/{source_uuid}/files/bulk-delete",
+      "name": "bulk_delete_source_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/{source_uuid}/emails",
+      "name": "list_email_links"
+    },
+    {
+      "method": "GET",
+      "path": "/api/watch-sources/{source_uuid}/emails/available",
+      "name": "list_available_email_configs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/watch-sources/{source_uuid}/emails",
+      "name": "link_email_config"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/watch-sources/{source_uuid}/emails/{config_uuid}",
+      "name": "unlink_email_config"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/progress/active",
+      "name": "get_active_progress"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks",
+      "name": "list_tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/system/health",
+      "name": "task_system_health"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/recover-stuck-tasks",
+      "name": "recover_all_stuck_tasks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/system/startup-recovery",
+      "name": "trigger_startup_recovery"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/system/recover-all-user-files",
+      "name": "trigger_all_user_file_recovery"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/system/recover-user-files/{user_uuid}",
+      "name": "trigger_user_file_recovery"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/system/recover-task/{task_id}",
+      "name": "recover_task"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/system/fix-file/{file_uuid}",
+      "name": "fix_inconsistent_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/fix-inconsistent-files",
+      "name": "fix_all_inconsistent_files"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/retry/{file_uuid}",
+      "name": "retry_file_processing"
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{task_id}",
+      "name": "get_task"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/stats",
+      "name": "get_admin_stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/users",
+      "name": "get_admin_users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users",
+      "name": "create_admin_user"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/users/{user_uuid}",
+      "name": "delete_admin_user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/retry-config",
+      "name": "get_retry_configuration"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/settings/retry-config",
+      "name": "update_retry_configuration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/garbage-cleanup",
+      "name": "get_garbage_cleanup_configuration"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/settings/garbage-cleanup",
+      "name": "update_garbage_cleanup_configuration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/retention-config",
+      "name": "get_retention_configuration"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/settings/retention-config",
+      "name": "update_retention_configuration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/cache-config",
+      "name": "get_cache_configuration"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/settings/cache-config",
+      "name": "update_cache_configuration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/settings/cache-config/clear",
+      "name": "clear_cache_now"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/retention-config/preview",
+      "name": "preview_retention_deletion"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/settings/retention-config/run",
+      "name": "trigger_retention_run"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/retention-config/status",
+      "name": "get_retention_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/media-sources",
+      "name": "get_media_sources"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/settings/media-sources",
+      "name": "add_media_source"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/settings/media-sources/{source_id}",
+      "name": "update_media_source"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/settings/media-sources/{source_id}",
+      "name": "delete_media_source"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings/playback",
+      "name": "get_playback_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/settings/playback",
+      "name": "update_playback_settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/playback/pre-render",
+      "name": "start_pre_render_backfill"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/{user_uuid}/reset-password",
+      "name": "admin_reset_user_password"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/{user_uuid}/unlock",
+      "name": "admin_unlock_account"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/locked-accounts",
+      "name": "admin_list_locked_accounts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/locked-accounts/{identifier}/reset",
+      "name": "admin_reset_lockout_counter"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/{user_uuid}/lock",
+      "name": "admin_lock_account"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/users/{user_uuid}/sessions",
+      "name": "admin_terminate_user_sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/users/{user_uuid}/sessions",
+      "name": "admin_get_user_sessions"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/users/{user_uuid}/role",
+      "name": "admin_change_user_role"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/users/{user_uuid}/link-identity",
+      "name": "admin_link_external_identity"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/users/{user_uuid}/external-email",
+      "name": "admin_update_external_email"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/{user_uuid}/mfa/reset",
+      "name": "admin_reset_user_mfa"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/users/search",
+      "name": "admin_search_users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/account-status",
+      "name": "get_account_status_report"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/audit-logs",
+      "name": "get_audit_logs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/audit-logs/export",
+      "name": "export_audit_logs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/gdpr/erase-user/{user_uuid}",
+      "name": "admin_erase_user"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/data-integrity",
+      "name": "start_data_integrity_check"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/data-integrity/status",
+      "name": "get_data_integrity_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/data-integrity/counts",
+      "name": "get_data_integrity_counts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/media-duration-backfill",
+      "name": "start_media_duration_backfill"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/profile-embeddings/repair",
+      "name": "repair_profile_embeddings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/system/ai-summary",
+      "name": "get_system_ai_summary_setting"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/system/ai-summary",
+      "name": "update_system_ai_summary_setting"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/imohash-recompute/status",
+      "name": "get_imohash_recompute_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/imohash-recompute/start",
+      "name": "start_imohash_recompute"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/files/quarantined",
+      "name": "list_quarantined_files"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/files/{file_uuid}/quarantine",
+      "name": "quarantine_media_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/files/{file_uuid}/release",
+      "name": "release_media_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/holds",
+      "name": "list_admin_holds"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/holds/files/search",
+      "name": "search_admin_hold_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/holds/{hold_uuid}",
+      "name": "get_admin_hold"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/holds",
+      "name": "place_admin_hold"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/holds/{hold_uuid}/release",
+      "name": "release_admin_hold"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/youtube-settings",
+      "name": "get_youtube_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/youtube-settings",
+      "name": "update_youtube_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/media-private-hosts",
+      "name": "get_private_hosts"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/media-private-hosts",
+      "name": "put_private_hosts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/transcription-defaults",
+      "name": "get_transcription_defaults"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/transcription-defaults",
+      "name": "put_transcription_defaults"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/timing/{task_id}",
+      "name": "get_timing"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/timing",
+      "name": "list_recent_timings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/timing-summary/recent",
+      "name": "list_recent_timings_summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/data-integrity/storage/counts",
+      "name": "get_storage_orphan_counts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/data-integrity/storage/keys",
+      "name": "get_storage_key_uniqueness"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/data-integrity/storage/status",
+      "name": "get_storage_sweep_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/data-integrity/storage",
+      "name": "start_storage_orphan_sweep"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/takedown-notices",
+      "name": "create_takedown_notice"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/takedown-notices",
+      "name": "list_takedown_notices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/takedown-notices/export",
+      "name": "export_takedown_notices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/takedown-notices/{notice_uuid}",
+      "name": "get_takedown_notice"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/takedown-notices/{notice_uuid}/files/{file_uuid}",
+      "name": "update_takedown_notice_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/takedown-notices/{notice_uuid}/notify",
+      "name": "notify_takedown_notice"
+    },
+    {
+      "method": "GET",
+      "path": "/api/takedown-notices/mine",
+      "name": "list_my_takedowns"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/user-approvals",
+      "name": "list_pending_accounts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/user-approvals/{user_uuid}/approve",
+      "name": "approve_account"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/user-approvals/{user_uuid}/reject",
+      "name": "reject_account"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/gdpr/erasures",
+      "name": "list_erasures"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/gdpr/erasures/{ledger_uuid}/receipts",
+      "name": "read_receipts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/gdpr/erase-file/{file_uuid}",
+      "name": "admin_erase_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/gdpr/erasure-receipt/ignored-indices",
+      "name": "read_ignored_indices"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/gdpr/erasure-receipt/ignored-indices",
+      "name": "write_ignored_indices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/gdpr/erasures/{ledger_uuid}/receipts",
+      "name": "read_org_receipts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/gdpr/erase-file/{file_uuid}",
+      "name": "org_erase_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/audit-logs",
+      "name": "get_org_audit_logs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/gdpr/erase-user/{user_uuid}",
+      "name": "erase_org_member"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/gdpr/erase-organization",
+      "name": "erase_own_organization"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/gdpr/erasures",
+      "name": "list_scheduled_erasures"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/gdpr/erasures/{ledger_uuid}/cancel",
+      "name": "cancel_scheduled_erasure"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/ownership/transfer",
+      "name": "transfer_ownership"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/files/quarantined",
+      "name": "list_org_quarantined_files"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/files/{file_uuid}/quarantine",
+      "name": "quarantine_org_file"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/files/{file_uuid}/release",
+      "name": "release_org_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/audit-logs/export",
+      "name": "export_org_audit_logs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/holds",
+      "name": "list_org_holds"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/holds/files/search",
+      "name": "search_org_hold_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/holds/{hold_uuid}",
+      "name": "get_org_hold"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/holds",
+      "name": "place_org_hold"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/holds/{hold_uuid}/release",
+      "name": "release_org_hold"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/policy",
+      "name": "get_org_policy"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/org-admin/policy",
+      "name": "patch_org_policy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/policy/purge",
+      "name": "purge_org_data"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/search-model",
+      "name": "get_search_model"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/search-model/language-mix",
+      "name": "get_language_mix"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/org-admin/search-model",
+      "name": "start_search_model_move"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/search-model/rollback",
+      "name": "rollback_search_model_move"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/search-model/cancel",
+      "name": "cancel_search_model_move"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/support-access",
+      "name": "list_org_grants"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/support-access/{grant_uuid}/uses",
+      "name": "list_org_grant_uses"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/support-access/{grant_uuid}/approve",
+      "name": "approve_org_grant"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/support-access/{grant_uuid}/deny",
+      "name": "deny_org_grant"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/auth-config",
+      "name": "get_all_configs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/auth-config/status",
+      "name": "get_auth_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/auth-config/{category}",
+      "name": "get_config_by_category"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/auth-config/{category}",
+      "name": "update_config_category"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/auth-config/{category}/test",
+      "name": "test_auth_connection"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/auth-config/audit/{category}",
+      "name": "get_audit_log"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/auth-config/migrate",
+      "name": "migrate_from_env"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/auth-config/email/designation",
+      "name": "get_auth_mail_designation"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/auth-config/email/designation",
+      "name": "update_auth_mail_designation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/email/readiness",
+      "name": "get_auth_mail_readiness"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/group-mappings",
+      "name": "list_group_mappings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/group-mappings",
+      "name": "create_group_mapping"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/group-mappings/{mapping_uuid}",
+      "name": "update_group_mapping"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/group-mappings/{mapping_uuid}",
+      "name": "delete_group_mapping"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/group-mappings/test",
+      "name": "test_group_mapping"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/directory-sync",
+      "name": "get_directory_sync_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/directory-sync",
+      "name": "update_directory_sync_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/directory-sync/status",
+      "name": "get_directory_sync_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/directory-sync/run",
+      "name": "run_directory_sync_now"
+    },
+    {
+      "method": "GET",
+      "path": "/api/legal/documents",
+      "name": "list_legal_documents"
+    },
+    {
+      "method": "GET",
+      "path": "/api/legal/documents/{key}",
+      "name": "get_legal_document"
+    },
+    {
+      "method": "POST",
+      "path": "/api/legal/acknowledgments",
+      "name": "acknowledge_legal_document"
+    },
+    {
+      "method": "GET",
+      "path": "/api/legal/acknowledgments",
+      "name": "list_legal_acknowledgments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/first-run-wizard/status",
+      "name": "get_first_run_wizard_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/first-run-wizard/complete",
+      "name": "complete_first_run_wizard"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/scim-tokens",
+      "name": "list_scim_tokens"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/scim-tokens",
+      "name": "create_scim_token"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/scim-tokens/{token_uuid}",
+      "name": "revoke_scim_token"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/service-accounts",
+      "name": "list_service_accounts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/service-accounts",
+      "name": "create_service_account"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/service-accounts/{account_uuid}/tokens",
+      "name": "list_service_tokens"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/service-accounts/{account_uuid}/tokens",
+      "name": "create_service_token"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}/rotate",
+      "name": "rotate_service_token"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/service-accounts/{account_uuid}/tokens/{token_uuid}",
+      "name": "revoke_service_token"
+    },
+    {
+      "method": "GET",
+      "path": "/api/system/capabilities",
+      "name": "get_system_capabilities"
+    },
+    {
+      "method": "GET",
+      "path": "/api/system/stats",
+      "name": "get_system_stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/system/config/protected-media-auth",
+      "name": "get_protected_media_auth"
+    },
+    {
+      "method": "GET",
+      "path": "/api/version/",
+      "name": "get_version"
+    },
+    {
+      "method": "GET",
+      "path": "/api/version",
+      "name": "get_version"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/shared-with-me",
+      "name": "list_shared_collections"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/for-files",
+      "name": "list_collections_on_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections",
+      "name": "list_collections"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections",
+      "name": "create_collection"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/{collection_uuid}",
+      "name": "get_collection"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/collections/{collection_uuid}",
+      "name": "update_collection"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/collections/{collection_uuid}/visibility",
+      "name": "set_collection_visibility"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/{collection_uuid}",
+      "name": "delete_collection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/{collection_uuid}/media",
+      "name": "add_media_to_collection"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/{collection_uuid}/media",
+      "name": "remove_media_from_collection"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/{collection_uuid}/media",
+      "name": "get_collection_media"
+    },
+    {
+      "method": "GET",
+      "path": "/api/collections/{collection_uuid}/shares",
+      "name": "list_collection_shares"
+    },
+    {
+      "method": "POST",
+      "path": "/api/collections/{collection_uuid}/shares",
+      "name": "create_collection_share"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/collections/{collection_uuid}/shares/{share_uuid}",
+      "name": "update_collection_share"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/collections/{collection_uuid}/shares/{share_uuid}",
+      "name": "delete_collection_share"
+    },
+    {
+      "method": "GET",
+      "path": "/api/groups",
+      "name": "list_groups"
+    },
+    {
+      "method": "POST",
+      "path": "/api/groups",
+      "name": "create_group"
+    },
+    {
+      "method": "GET",
+      "path": "/api/groups/{group_uuid}",
+      "name": "get_group"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/groups/{group_uuid}",
+      "name": "update_group"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/groups/{group_uuid}",
+      "name": "delete_group"
+    },
+    {
+      "method": "POST",
+      "path": "/api/groups/{group_uuid}/members",
+      "name": "add_member"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/groups/{group_uuid}/members/{user_uuid}",
+      "name": "update_member_role"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/groups/{group_uuid}/members/{user_uuid}",
+      "name": "remove_member"
+    },
+    {
+      "method": "GET",
+      "path": "/api/my-files/status",
+      "name": "get_user_file_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/my-files/{file_uuid}/status",
+      "name": "get_file_detailed_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/my-files/{file_uuid}/retry",
+      "name": "retry_file_processing"
+    },
+    {
+      "method": "POST",
+      "path": "/api/my-files/request-recovery",
+      "name": "request_user_recovery"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/summarize",
+      "name": "trigger_summarization"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/summary",
+      "name": "get_file_summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/summary/export",
+      "name": "export_summary"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/identify-speakers",
+      "name": "identify_speakers"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{file_uuid}/summary",
+      "name": "delete_summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/prompts",
+      "name": "get_prompts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/prompts/by-content-type/{content_type}",
+      "name": "get_prompts_by_content_type"
+    },
+    {
+      "method": "POST",
+      "path": "/api/prompts",
+      "name": "create_prompt"
+    },
+    {
+      "method": "GET",
+      "path": "/api/prompts/active/current",
+      "name": "get_active_prompt"
+    },
+    {
+      "method": "POST",
+      "path": "/api/prompts/active/set",
+      "name": "set_active_prompt"
+    },
+    {
+      "method": "GET",
+      "path": "/api/prompts/shared/library",
+      "name": "get_shared_prompt_library"
+    },
+    {
+      "method": "POST",
+      "path": "/api/prompts/shared/{prompt_uuid}/toggle",
+      "name": "share_prompt"
+    },
+    {
+      "method": "GET",
+      "path": "/api/prompts/{prompt_uuid}",
+      "name": "get_prompt"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/prompts/{prompt_uuid}",
+      "name": "update_prompt"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/prompts/{prompt_uuid}",
+      "name": "delete_prompt"
+    },
+    {
+      "method": "POST",
+      "path": "/api/prompts/{prompt_uuid}/clone",
+      "name": "clone_prompt"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/local-endpoints",
+      "name": "get_local_endpoints"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/providers",
+      "name": "get_supported_providers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings",
+      "name": "get_user_configurations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/status",
+      "name": "get_llm_settings_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/config/{config_uuid}",
+      "name": "get_user_configuration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm-settings",
+      "name": "create_user_llm_configuration"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/llm-settings/config/{config_uuid}",
+      "name": "update_user_llm_configuration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm-settings/set-active",
+      "name": "set_active_configuration"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/llm-settings/config/{config_uuid}",
+      "name": "delete_user_llm_configuration"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/llm-settings/all",
+      "name": "delete_all_user_configurations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm-settings/test",
+      "name": "test_llm_connection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm-settings/test-current",
+      "name": "test_active_configuration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm-settings/test-config/{config_uuid}",
+      "name": "test_specific_configuration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/config/{config_uuid}/reasoning",
+      "name": "get_reasoning_capability"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm-settings/config/{config_uuid}/reasoning-probe",
+      "name": "probe_reasoning_capability"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/config/{config_uuid}/context-window",
+      "name": "get_context_window"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm-settings/config/{config_uuid}/context-window-probe",
+      "name": "probe_context_window"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/ollama/models",
+      "name": "get_ollama_models"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/openai-compatible/models",
+      "name": "get_openai_compatible_models"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/anthropic/models",
+      "name": "get_anthropic_models"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/task-assignments",
+      "name": "list_task_assignments"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/llm-settings/task-assignments/{task}",
+      "name": "assign_task_connection"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/encryption-test",
+      "name": "test_encryption_endpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm-settings/bedrock/server-credentials",
+      "name": "get_bedrock_server_credentials"
+    },
+    {
+      "method": "GET",
+      "path": "/api/llm/status",
+      "name": "get_llm_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/llm/test-connection",
+      "name": "test_llm_connection"
+    },
+    {
+      "method": "GET",
+      "path": "/api/asr-settings/providers",
+      "name": "get_providers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/asr-settings/local-models",
+      "name": "get_local_models"
+    },
+    {
+      "method": "GET",
+      "path": "/api/asr-settings/status",
+      "name": "get_asr_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/asr-settings",
+      "name": "list_asr_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/asr-settings/config/{config_uuid}",
+      "name": "get_asr_config"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asr-settings",
+      "name": "create_asr_config"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/asr-settings/config/{config_uuid}",
+      "name": "update_asr_config"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asr-settings/set-active",
+      "name": "set_active_asr_config"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/asr-settings/config/{config_uuid}",
+      "name": "delete_asr_config"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asr-settings/clear-active",
+      "name": "clear_active_asr_config"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/asr-settings/all",
+      "name": "delete_all_asr_configs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asr-settings/test",
+      "name": "test_asr_connection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asr-settings/test-config/{config_uuid}",
+      "name": "test_saved_asr_config"
+    },
+    {
+      "method": "GET",
+      "path": "/api/asr-settings/local-model/active",
+      "name": "get_active_local_model"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asr-settings/local-model/replacement-notice/dismiss",
+      "name": "dismiss_local_model_replacement_notice"
+    },
+    {
+      "method": "POST",
+      "path": "/api/asr-settings/local-model/set",
+      "name": "set_active_local_model"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/asr-providers",
+      "name": "get_provider_policy"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/asr-providers",
+      "name": "put_provider_policy"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/security/audit-integrity",
+      "name": "get_audit_integrity"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/audit/content-access",
+      "name": "get_content_access_audit"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/audit/content-access",
+      "name": "set_content_access_audit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/effective",
+      "name": "get_effective_privacy"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/me",
+      "name": "get_my_privacy"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/privacy/me",
+      "name": "put_my_privacy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/me/purge",
+      "name": "purge_my_data"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/purge/{task_id}",
+      "name": "get_purge_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/me/exports",
+      "name": "request_my_export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/me/exports",
+      "name": "list_my_exports"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/me/exports/{export_uuid}",
+      "name": "get_my_export"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/me/exports/{export_uuid}/download",
+      "name": "download_my_export"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/me/requests",
+      "name": "create_my_request"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/me/requests",
+      "name": "list_my_requests"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/me/requests/{request_uuid}/cancel",
+      "name": "cancel_my_request"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/privacy/exports",
+      "name": "admin_export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/privacy/requests",
+      "name": "admin_list_requests"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/privacy/requests",
+      "name": "admin_record_request"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/privacy/requests/{request_uuid}",
+      "name": "admin_get_request"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/privacy/requests/{request_uuid}",
+      "name": "admin_patch_request"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/privacy/exports",
+      "name": "org_export"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/privacy/requests",
+      "name": "org_list_requests"
+    },
+    {
+      "method": "POST",
+      "path": "/api/org-admin/privacy/requests",
+      "name": "org_record_request"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/privacy/requests/{request_uuid}",
+      "name": "org_get_request"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/org-admin/privacy/requests/{request_uuid}",
+      "name": "org_patch_request"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/privacy-policy",
+      "name": "get_instance_privacy_policy"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/privacy-policy",
+      "name": "put_instance_privacy_policy"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/privacy-policy/presets",
+      "name": "list_privacy_presets"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/privacy-policy/presets/{name}/apply",
+      "name": "apply_privacy_preset"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/privacy-policy/purge",
+      "name": "purge_instance_data"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/privacy-policy/purge-reverify",
+      "name": "reverify_pending_purges"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/notices",
+      "name": "list_notices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/consent/profiles/{profile_uuid}",
+      "name": "get_profile_consent"
+    },
+    {
+      "method": "POST",
+      "path": "/api/privacy/consent/profiles/{profile_uuid}/grant",
+      "name": "grant_profile_consent_route"
+    },
+    {
+      "method": "GET",
+      "path": "/api/privacy/consent/me",
+      "name": "get_my_consent_summary"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/privacy-notices/{key}",
+      "name": "put_notice"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/privacy-notices/{key}",
+      "name": "delete_notice"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/privacy/consent",
+      "name": "list_consent_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/api/org-admin/privacy/consent",
+      "name": "list_consent_org_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/legal-processing-gate",
+      "name": "get_processing_gate_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/legal-processing-gate",
+      "name": "put_processing_gate_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/telemetry",
+      "name": "get_telemetry_status"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/telemetry",
+      "name": "set_telemetry_enabled"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/engine-roles",
+      "name": "get_engine_roles"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/local-models",
+      "name": "list_local_models"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/local-models/install",
+      "name": "start_local_model_install"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/local-models/licence-acceptances",
+      "name": "accept_model_licence"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/local-models/install/cancel",
+      "name": "cancel_local_model_install"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/local-models/uninstall",
+      "name": "uninstall_local_model"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/local-models/precision",
+      "name": "set_local_model_precision"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/engine-settings",
+      "name": "get_engine_settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/engine-settings/update",
+      "name": "update_engine_settings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/engine-settings/{key}",
+      "name": "reset_engine_setting"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/engine-settings/metrics",
+      "name": "get_engine_metrics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/custom-vocabulary/domains",
+      "name": "list_domains"
+    },
+    {
+      "method": "GET",
+      "path": "/api/custom-vocabulary",
+      "name": "list_vocabulary"
+    },
+    {
+      "method": "POST",
+      "path": "/api/custom-vocabulary",
+      "name": "create_vocabulary_term"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/custom-vocabulary/{term_id}",
+      "name": "update_vocabulary_term"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/custom-vocabulary/all",
+      "name": "delete_all_user_vocabulary"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/custom-vocabulary/{term_id}",
+      "name": "delete_vocabulary_term"
+    },
+    {
+      "method": "POST",
+      "path": "/api/custom-vocabulary/bulk",
+      "name": "bulk_import_vocabulary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/custom-vocabulary/export",
+      "name": "export_vocabulary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/recording",
+      "name": "get_recording_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/recording",
+      "name": "update_recording_settings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/recording",
+      "name": "reset_recording_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/audio-extraction",
+      "name": "get_audio_extraction_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/audio-extraction",
+      "name": "update_audio_extraction_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/all",
+      "name": "get_all_user_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/transcription",
+      "name": "get_transcription_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/transcription",
+      "name": "update_transcription_settings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/transcription",
+      "name": "reset_transcription_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/transcription/system-defaults",
+      "name": "get_transcription_system_defaults"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/organization-context",
+      "name": "get_organization_context"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/organization-context",
+      "name": "update_organization_context"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/organization-context",
+      "name": "reset_organization_context"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/organization-context/shared",
+      "name": "get_shared_organization_contexts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user-settings/organization-context/use-shared",
+      "name": "use_shared_organization_context"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/speaker-attributes",
+      "name": "get_speaker_attribute_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/speaker-attributes",
+      "name": "update_speaker_attribute_settings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/speaker-attributes",
+      "name": "reset_speaker_attribute_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/speaker-attributes/system-defaults",
+      "name": "get_speaker_attribute_system_defaults"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/download",
+      "name": "get_download_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/download",
+      "name": "update_download_settings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/download",
+      "name": "reset_download_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/download/system-defaults",
+      "name": "get_download_system_defaults"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/auto-label",
+      "name": "get_auto_label_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/auto-label",
+      "name": "update_auto_label_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/ai-summary",
+      "name": "get_ai_summary_setting"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/ai-summary",
+      "name": "update_ai_summary_setting"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/media-sources",
+      "name": "get_media_sources"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user-settings/media-sources",
+      "name": "create_media_source"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/media-sources/{source_uuid}",
+      "name": "update_media_source"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/media-sources/{source_uuid}",
+      "name": "delete_media_source"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/diarization/pyannote",
+      "name": "get_pyannote_credential_status"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/diarization/pyannote",
+      "name": "save_pyannote_credential"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/diarization/pyannote",
+      "name": "delete_pyannote_credential"
+    },
+    {
+      "method": "POST",
+      "path": "/api/user-settings/diarization/pyannote/test",
+      "name": "test_pyannote_credential"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/pipeline",
+      "name": "get_pipeline"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/redaction",
+      "name": "get_redaction_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/redaction",
+      "name": "update_redaction_settings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/redaction",
+      "name": "reset_redaction_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/redaction/defaults",
+      "name": "get_redaction_defaults"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/projects",
+      "name": "create_project"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/projects",
+      "name": "list_projects"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/projects/{project_uuid}",
+      "name": "get_project"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/chat/projects/{project_uuid}",
+      "name": "update_project"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/chat/projects/{project_uuid}",
+      "name": "delete_project"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/conversations",
+      "name": "create_conversation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/conversations",
+      "name": "list_conversations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/conversations/{conversation_uuid}",
+      "name": "get_conversation"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/chat/conversations/{conversation_uuid}",
+      "name": "update_conversation"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/chat/conversations/{conversation_uuid}",
+      "name": "delete_conversation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/conversations/{conversation_uuid}/messages",
+      "name": "list_messages"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/conversations/{conversation_uuid}/messages",
+      "name": "send_message"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/conversations/{conversation_uuid}/regenerate",
+      "name": "regenerate"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/conversations/{conversation_uuid}/messages/{message_uuid}/edit",
+      "name": "edit_message"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/messages/{message_uuid}/cancel",
+      "name": "cancel_message"
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/context/estimate",
+      "name": "estimate_context"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/answer-budget",
+      "name": "answer_budget"
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/conversations/{conversation_uuid}/export",
+      "name": "export_conversation"
+    },
+    {
+      "method": "GET",
+      "path": "/api/user-settings/chat",
+      "name": "get_chat_user_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/user-settings/chat",
+      "name": "update_chat_user_settings"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/user-settings/chat",
+      "name": "reset_chat_user_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/chat-settings",
+      "name": "get_chat_admin_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/chat-settings",
+      "name": "update_chat_admin_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/redaction-policy",
+      "name": "get_redaction_policy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/redaction-policy/update",
+      "name": "update_redaction_policy"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/redaction-policy/reindex",
+      "name": "trigger_redaction_reindex"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/backup",
+      "name": "get_backup_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/backup",
+      "name": "update_backup_settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/backup/status",
+      "name": "get_backup_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/backup/test-s3",
+      "name": "test_s3_connection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/backup/run",
+      "name": "run_backup_now"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/backup/list",
+      "name": "list_backup_files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/backup/mirror",
+      "name": "get_mirror_settings"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/backup/mirror",
+      "name": "update_mirror_settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/backup/mirror/test-s3",
+      "name": "test_mirror_s3_connection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/backup/mirror/run",
+      "name": "run_mirror_now"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/batch-extract",
+      "name": "batch_extract_topics"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/retroactive-auto-label/status",
+      "name": "get_retroactive_auto_label_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/retroactive-auto-label",
+      "name": "retroactive_auto_label"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/auto-label",
+      "name": "auto_label_single_file"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{file_uuid}/suggestions",
+      "name": "get_topic_suggestions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/extract",
+      "name": "extract_topics"
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{file_uuid}/apply",
+      "name": "apply_topic_suggestions"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{file_uuid}/suggestions",
+      "name": "dismiss_topic_suggestions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/me",
+      "name": "get_my_usage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/me/daily",
+      "name": "get_my_daily_usage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/llm-budget",
+      "name": "get_llm_budget"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/llm-budget/users",
+      "name": "get_llm_spend_per_user"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/llm-budget",
+      "name": "update_llm_budget"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/transcripts/segments/{segment_uuid}/speaker",
+      "name": "update_segment_speaker"
+    },
+    {
+      "method": "GET",
+      "path": "/api/embeddings/migration/status",
+      "name": "get_migration_status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/embeddings/migration/progress",
+      "name": "get_migration_progress"
+    },
+    {
+      "method": "POST",
+      "path": "/api/embeddings/migration/stop",
+      "name": "stop_migration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/embeddings/migration/finalize",
+      "name": "finalize_migration"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/embeddings/migration/progress",
+      "name": "clear_progress"
+    },
+    {
+      "method": "POST",
+      "path": "/api/embeddings/migration/force-complete",
+      "name": "force_complete_migration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/embeddings/migration/mode",
+      "name": "get_embedding_mode"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-attributes/migration/status",
+      "name": "get_attribute_migration_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-attributes/migration/start",
+      "name": "start_attribute_migration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-attributes/migration/stop",
+      "name": "stop_attribute_migration"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/speaker-attributes/migration/progress",
+      "name": "clear_attribute_progress"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/voiceprint-upgrade",
+      "name": "get_upgrade_status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/voiceprint-upgrade/pause",
+      "name": "pause_upgrade"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/voiceprint-upgrade/resume",
+      "name": "resume_upgrade"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/voiceprint-upgrade/stop",
+      "name": "stop_upgrade"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/voiceprint-upgrade/throttle",
+      "name": "set_upgrade_throttle"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/voiceprint-upgrade/export.csv",
+      "name": "export_upgrade_csv"
+    },
+    {
+      "method": "GET",
+      "path": "/api/voiceprint-upgrade/banner",
+      "name": "get_upgrade_banner"
+    },
+    {
+      "method": "POST",
+      "path": "/api/live/sessions",
+      "name": "create_session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/live/sessions/{session_uuid}/token",
+      "name": "reissue_token"
+    },
+    {
+      "method": "GET",
+      "path": "/api/live/sessions/{session_uuid}",
+      "name": "get_session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/live/engines",
+      "name": "list_engines"
+    },
+    {
+      "method": "POST",
+      "path": "/api/live/sessions/{session_uuid}/recover",
+      "name": "recover_session"
+    },
+    {
+      "method": "GET",
+      "path": "/api/speaker-reviews",
+      "name": "list_speaker_reviews"
+    },
+    {
+      "method": "POST",
+      "path": "/api/speaker-reviews/{review_uuid}/resolve",
+      "name": "resolve_speaker_review"
+    },
+    {
+      "method": "WEBSOCKET",
+      "path": "/api/ws",
+      "name": "websocket_endpoint"
+    },
+    {
+      "method": "GET",
+      "path": "/metrics",
+      "name": "metrics"
+    },
+    {
+      "method": "GET",
+      "path": "/metrics/queues",
+      "name": "queue_metrics"
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "name": "health_check"
+    },
+    {
+      "method": "GET",
+      "path": "/health/live",
+      "name": "live_check"
+    },
+    {
+      "method": "GET",
+      "path": "/health/ready",
+      "name": "readiness_check"
+    },
+    {
+      "method": "POST",
+      "path": "/internal/alertmanager/webhook",
+      "name": "alertmanager_webhook"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/ServiceProviderConfig",
+      "name": "service_provider_config"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/ResourceTypes",
+      "name": "resource_types"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/ResourceTypes/{resource_id}",
+      "name": "resource_type"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/Schemas",
+      "name": "schemas"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/Schemas/{schema_id}",
+      "name": "schema_by_id"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/Users",
+      "name": "list_users"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/Users/{user_id}",
+      "name": "get_user"
+    },
+    {
+      "method": "POST",
+      "path": "/scim/v2/Users",
+      "name": "create_user"
+    },
+    {
+      "method": "PUT",
+      "path": "/scim/v2/Users/{user_id}",
+      "name": "replace_user"
+    },
+    {
+      "method": "PATCH",
+      "path": "/scim/v2/Users/{user_id}",
+      "name": "patch_user"
+    },
+    {
+      "method": "DELETE",
+      "path": "/scim/v2/Users/{user_id}",
+      "name": "delete_user"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/Groups",
+      "name": "list_groups"
+    },
+    {
+      "method": "GET",
+      "path": "/scim/v2/Groups/{group_id}",
+      "name": "get_group"
+    },
+    {
+      "method": "POST",
+      "path": "/scim/v2/Groups",
+      "name": "create_group"
+    },
+    {
+      "method": "PUT",
+      "path": "/scim/v2/Groups/{group_id}",
+      "name": "replace_group"
+    },
+    {
+      "method": "PATCH",
+      "path": "/scim/v2/Groups/{group_id}",
+      "name": "patch_group"
+    },
+    {
+      "method": "DELETE",
+      "path": "/scim/v2/Groups/{group_id}",
+      "name": "delete_group"
+    }
+  ]
+}

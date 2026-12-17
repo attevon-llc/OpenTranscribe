@@ -1,0 +1,1622 @@
+old_path	new_path	work_item	contract_row	self_paths	status	reason
+backend/app/README.md	keep	-	-	-	keep	-
+backend/app/api/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/api/README.md	keep	-	-	-	keep	-
+backend/app/api/audit_export.py	keep	-	-	-	keep	-
+backend/app/api/capability_dependency.py	keep	-	-	-	keep	-
+backend/app/api/consent_errors.py	keep	-	-	-	keep	-
+backend/app/api/cookies.py	keep	-	-	-	keep	-
+backend/app/api/deps_context.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/api/endpoints/admin.py	backend/app/api/endpoints/system/admin.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/admin_accounts.py	backend/app/api/endpoints/accounts/admin_accounts.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/admin_approvals.py	backend/app/api/endpoints/accounts/admin_approvals.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/admin_audit_content_access.py	backend/app/api/endpoints/audit/admin_audit_content_access.py	BE-6	C13	-	planned	flat module -> domain audit
+backend/app/api/endpoints/admin_audit_integrity.py	backend/app/api/endpoints/audit/admin_audit_integrity.py	BE-6	C13	-	planned	flat module -> domain audit
+backend/app/api/endpoints/admin_audit_logs.py	backend/app/api/endpoints/audit/admin_audit_logs.py	BE-6	C13	-	planned	flat module -> domain audit
+backend/app/api/endpoints/admin_email_readiness.py	backend/app/api/endpoints/auth/admin_email_readiness.py	BE-6	C13	-	planned	flat module -> domain auth
+backend/app/api/endpoints/admin_engine_roles.py	backend/app/api/endpoints/engine_roles/admin_engine_roles.py	BE-6	C13	-	planned	flat module -> domain engine_roles
+backend/app/api/endpoints/admin_group_mappings.py	backend/app/api/endpoints/auth/admin_group_mappings.py	BE-6	C13	-	planned	flat module -> domain auth
+backend/app/api/endpoints/admin_holds.py	backend/app/api/endpoints/holds/admin_holds.py	BE-6	C13	-	planned	flat module -> domain holds
+backend/app/api/endpoints/admin_identity.py	backend/app/api/endpoints/auth/admin_identity.py	BE-6	C13	-	planned	flat module -> domain auth
+backend/app/api/endpoints/admin_llm_budget.py	backend/app/api/endpoints/llm/admin_llm_budget.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/admin_maintenance.py	backend/app/api/endpoints/system/admin_maintenance.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/admin_playback_settings.py	backend/app/api/endpoints/playback/admin_playback_settings.py	BE-6	C13	-	planned	flat module -> domain playback
+backend/app/api/endpoints/admin_quarantine.py	backend/app/api/endpoints/takedown/admin_quarantine.py	BE-6	C13	-	planned	flat module -> domain takedown
+backend/app/api/endpoints/admin_removed_members.py	backend/app/api/endpoints/organizations/admin_removed_members.py	BE-6	C13	-	planned	flat module -> domain organizations
+backend/app/api/endpoints/admin_scim_tokens.py	backend/app/api/endpoints/scim/admin_scim_tokens.py	BE-6	C13	-	planned	flat module -> domain scim
+backend/app/api/endpoints/admin_service_accounts.py	backend/app/api/endpoints/accounts/admin_service_accounts.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/admin_settings.py	backend/app/api/endpoints/system/admin_settings.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/admin_storage_integrity.py	backend/app/api/endpoints/storage/admin_storage_integrity.py	BE-6	C13	-	planned	flat module -> domain storage
+backend/app/api/endpoints/admin_system_metrics.py	backend/app/api/endpoints/system/admin_system_metrics.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/admin_takedown_notices.py	backend/app/api/endpoints/takedown/admin_takedown_notices.py	BE-6	C13	-	planned	flat module -> domain takedown
+backend/app/api/endpoints/admin_telemetry.py	backend/app/api/endpoints/system/admin_telemetry.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/admin_timing.py	backend/app/api/endpoints/transcription/admin_timing.py	BE-6	C13	-	planned	flat module -> domain transcription
+backend/app/api/endpoints/alertmanager_webhook.py	backend/app/api/endpoints/system/alertmanager_webhook.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/asr_config_state.py	backend/app/api/endpoints/asr/asr_config_state.py	BE-6	C13	-	planned	flat module -> domain asr
+backend/app/api/endpoints/asr_connection_tests.py	backend/app/api/endpoints/asr/asr_connection_tests.py	BE-6	C13	-	planned	flat module -> domain asr
+backend/app/api/endpoints/asr_local_model.py	backend/app/api/endpoints/local_models/asr_local_model.py	BE-6	C13	-	planned	flat module -> domain local_models
+backend/app/api/endpoints/asr_provider_catalog.py	backend/app/api/endpoints/asr/asr_provider_catalog.py	BE-6	C13	-	planned	flat module -> domain asr
+backend/app/api/endpoints/asr_provider_policy.py	backend/app/api/endpoints/asr/asr_provider_policy.py	BE-6	C13	-	planned	flat module -> domain asr
+backend/app/api/endpoints/asr_settings.py	backend/app/api/endpoints/asr/asr_settings.py	BE-6	C13	-	planned	flat module -> domain asr
+backend/app/api/endpoints/auth/__init__.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/approval_gate.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/authenticators.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/demo_session.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/dependencies.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/email_verification.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/external_token.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/flower.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/invitations.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/lifecycle_gates.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/local_auth_gate.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/login.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/login_completion.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/methods.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/mfa.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/mfa_enrollment.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/mfa_tokens.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/oidc.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/pki.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/profile.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/proxy.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/registration.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/saml.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/service_token_auth.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth/sessions.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/auth_config.py	backend/app/api/endpoints/auth/auth_config.py	BE-6	C13	-	planned	flat module -> domain auth
+backend/app/api/endpoints/auth_config_connection_tests.py	backend/app/api/endpoints/auth/auth_config_connection_tests.py	BE-6	C13	-	planned	flat module -> domain auth
+backend/app/api/endpoints/auth_email_delivery.py	backend/app/api/endpoints/auth/auth_email_delivery.py	BE-6	C13	-	planned	flat module -> domain auth
+backend/app/api/endpoints/backup_settings.py	backend/app/api/endpoints/backup/backup_settings.py	BE-6	C13	-	planned	flat module -> domain backup
+backend/app/api/endpoints/bedrock_settings.py	backend/app/api/endpoints/llm/bedrock_settings.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/chat/__init__.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/admin_settings.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/citation_takedown.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/common.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/conversations.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/export.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/export_redaction.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/messages.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/projects.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/chat/user_settings.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/comments.py	backend/app/api/endpoints/files/comments.py	BE-6	C13	-	planned	flat module -> domain files
+backend/app/api/endpoints/custom_vocabulary.py	backend/app/api/endpoints/asr/custom_vocabulary.py	BE-6	C13	-	planned	flat module -> domain asr
+backend/app/api/endpoints/diarization_settings.py	backend/app/api/endpoints/diarization/diarization_settings.py	BE-6	C13	-	planned	flat module -> domain diarization
+backend/app/api/endpoints/directory_sync_settings.py	backend/app/api/endpoints/auth/directory_sync_settings.py	BE-6	C13	-	planned	flat module -> domain auth
+backend/app/api/endpoints/embedding_migration.py	backend/app/api/endpoints/embeddings/embedding_migration.py	BE-6	C13	-	planned	flat module -> domain embeddings
+backend/app/api/endpoints/engine_settings.py	backend/app/api/endpoints/engine_roles/engine_settings.py	BE-6	C13	-	planned	flat module -> domain engine_roles
+backend/app/api/endpoints/erasure_receipts.py	backend/app/api/endpoints/erasure_receipt/erasure_receipts.py	BE-6	C13	-	planned	flat module -> domain erasure_receipt
+backend/app/api/endpoints/files/__init__.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/audio_track.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/bulk_action_handlers.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/bulk_actions.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/bulk_rework_actions.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/bulk_trash_actions.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/cancel_upload.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/captions.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/complete_upload.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/crud.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/detail_response.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/hidden.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/listing.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/management.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/media_delivery.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/media_less_guard.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/multipart.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/playback.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/post_processing.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/prepare_upload.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/redaction_gate.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/reprocess.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/reprocess_clear.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/reprocess_dispatch.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/segment_edit_guard.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/segments.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/single_file.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/speaker_timeline.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/stage_timings.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/streaming.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/subtitles.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/summary_status.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/transcript_document_export.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/transcript_export.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/transcript_view.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/trash.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/upload.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/upload_dispatch.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/url_processing.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/url_request.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/url_video_import.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/voiceprint_consent.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/files/waveform.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/first_run_wizard.py	backend/app/api/endpoints/system/first_run_wizard.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/groups.py	backend/app/api/endpoints/access/groups.py	BE-6	C13	-	planned	flat module -> domain access
+backend/app/api/endpoints/imports.py	backend/app/api/endpoints/transcript_import/imports.py	BE-6	C13	-	planned	flat module -> domain transcript_import
+backend/app/api/endpoints/legal.py	backend/app/api/endpoints/accounts/legal.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/legal_processing_gate.py	backend/app/api/endpoints/accounts/legal_processing_gate.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/live.py	backend/app/api/endpoints/live/live.py	BE-6	C13	-	planned	flat module -> domain live; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/llm_config_helpers.py	backend/app/api/endpoints/llm/llm_config_helpers.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_connection_tests.py	backend/app/api/endpoints/llm/llm_connection_tests.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_endpoint_safety.py	backend/app/api/endpoints/llm/llm_endpoint_safety.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_local_endpoints.py	backend/app/api/endpoints/llm/llm_local_endpoints.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_model_discovery.py	backend/app/api/endpoints/llm/llm_model_discovery.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_provider_catalog.py	backend/app/api/endpoints/llm/llm_provider_catalog.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_settings.py	backend/app/api/endpoints/llm/llm_settings.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_status.py	backend/app/api/endpoints/llm/llm_status.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/llm_task_assignments.py	backend/app/api/endpoints/llm/llm_task_assignments.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/local_model_precision.py	backend/app/api/endpoints/local_models/local_model_precision.py	BE-6	C13	-	planned	flat module -> domain local_models
+backend/app/api/endpoints/local_models.py	backend/app/api/endpoints/local_models/local_models.py	BE-6	C13	-	planned	flat module -> domain local_models; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/media_collections.py	backend/app/api/endpoints/media_collections/media_collections.py	BE-6	C13	-	planned	flat module -> domain media_collections; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/media_collections_access.py	backend/app/api/endpoints/media_collections/media_collections_access.py	BE-6	C13	-	planned	flat module -> domain media_collections
+backend/app/api/endpoints/media_collections_listing.py	backend/app/api/endpoints/media_collections/media_collections_listing.py	BE-6	C13	-	planned	flat module -> domain media_collections
+backend/app/api/endpoints/media_collections_membership.py	backend/app/api/endpoints/media_collections/media_collections_membership.py	BE-6	C13	-	planned	flat module -> domain media_collections
+backend/app/api/endpoints/media_collections_shares.py	backend/app/api/endpoints/media_collections/media_collections_shares.py	BE-6	C13	-	planned	flat module -> domain media_collections
+backend/app/api/endpoints/media_mirror_settings.py	backend/app/api/endpoints/backup/media_mirror_settings.py	BE-6	C13	-	planned	flat module -> domain backup
+backend/app/api/endpoints/media_private_hosts.py	backend/app/api/endpoints/media_sources/media_private_hosts.py	BE-6	C13	-	planned	flat module -> domain media_sources
+backend/app/api/endpoints/metrics.py	backend/app/api/endpoints/system/metrics.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/migration_stop.py	backend/app/api/endpoints/embeddings/migration_stop.py	BE-6	C13	-	planned	flat module -> domain embeddings
+backend/app/api/endpoints/org_admin.py	backend/app/api/endpoints/organizations/org_admin.py	BE-6	C13	-	planned	flat module -> domain organizations
+backend/app/api/endpoints/org_admin_audit.py	backend/app/api/endpoints/audit/org_admin_audit.py	BE-6	C13	-	planned	flat module -> domain audit
+backend/app/api/endpoints/org_admin_erasure.py	backend/app/api/endpoints/privacy/org_admin_erasure.py	BE-6	C13	-	planned	flat module -> domain privacy
+backend/app/api/endpoints/org_admin_holds.py	backend/app/api/endpoints/holds/org_admin_holds.py	BE-6	C13	-	planned	flat module -> domain holds
+backend/app/api/endpoints/org_admin_ownership.py	backend/app/api/endpoints/organizations/org_admin_ownership.py	BE-6	C13	-	planned	flat module -> domain organizations
+backend/app/api/endpoints/org_admin_policy.py	backend/app/api/endpoints/organizations/org_admin_policy.py	BE-6	C13	-	planned	flat module -> domain organizations
+backend/app/api/endpoints/org_admin_search_model.py	backend/app/api/endpoints/search/org_admin_search_model.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/org_admin_takedown.py	backend/app/api/endpoints/takedown/org_admin_takedown.py	BE-6	C13	-	planned	flat module -> domain takedown
+backend/app/api/endpoints/pipeline_settings.py	backend/app/api/endpoints/transcription/pipeline_settings.py	BE-6	C13	-	planned	flat module -> domain transcription
+backend/app/api/endpoints/privacy.py	backend/app/api/endpoints/privacy/privacy.py	BE-6	C13	-	planned	flat module -> domain privacy; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/privacy_consent.py	backend/app/api/endpoints/privacy/privacy_consent.py	BE-6	C13	-	planned	flat module -> domain privacy
+backend/app/api/endpoints/privacy_rights.py	backend/app/api/endpoints/privacy/privacy_rights.py	BE-6	C13	-	planned	flat module -> domain privacy
+backend/app/api/endpoints/privacy_rights_wire.py	backend/app/api/endpoints/privacy/privacy_rights_wire.py	BE-6	C13	-	planned	flat module -> domain privacy
+backend/app/api/endpoints/prompts.py	backend/app/api/endpoints/summaries/prompts.py	BE-6	C13	-	planned	flat module -> domain summaries
+backend/app/api/endpoints/prompts_access.py	backend/app/api/endpoints/summaries/prompts_access.py	BE-6	C13	-	planned	flat module -> domain summaries
+backend/app/api/endpoints/prompts_active.py	backend/app/api/endpoints/summaries/prompts_active.py	BE-6	C13	-	planned	flat module -> domain summaries
+backend/app/api/endpoints/prompts_sharing.py	backend/app/api/endpoints/summaries/prompts_sharing.py	BE-6	C13	-	planned	flat module -> domain summaries
+backend/app/api/endpoints/redaction_settings.py	backend/app/api/endpoints/redaction/redaction_settings.py	BE-6	C13	-	planned	flat module -> domain redaction
+backend/app/api/endpoints/scim/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/__init__.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/auth.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/discovery.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/errors.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/filters.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/groups.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/patch_ops.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/scim/users.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/search.py	backend/app/api/endpoints/search/search.py	BE-6	C13	-	planned	flat module -> domain search; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/search_chunking.py	backend/app/api/endpoints/search/search_chunking.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_helpers.py	backend/app/api/endpoints/search/search_helpers.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_index_health.py	backend/app/api/endpoints/search/search_index_health.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_models.py	backend/app/api/endpoints/search/search_models.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_occurrences.py	backend/app/api/endpoints/search/search_occurrences.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_params.py	backend/app/api/endpoints/search/search_params.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_rebuild.py	backend/app/api/endpoints/search/search_rebuild.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_reindex.py	backend/app/api/endpoints/search/search_reindex.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_spaces.py	backend/app/api/endpoints/search/search_spaces.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/search_synonyms.py	backend/app/api/endpoints/search/search_synonyms.py	BE-6	C13	-	planned	flat module -> domain search
+backend/app/api/endpoints/self_erasure.py	backend/app/api/endpoints/privacy/self_erasure.py	BE-6	C13	-	planned	flat module -> domain privacy
+backend/app/api/endpoints/speaker_attribute_migration.py	backend/app/api/endpoints/embeddings/speaker_attribute_migration.py	BE-6	C13	-	planned	flat module -> domain embeddings
+backend/app/api/endpoints/speaker_clusters.py	backend/app/api/endpoints/clustering/speaker_clusters.py	BE-6	C13	-	planned	flat module -> domain clustering
+backend/app/api/endpoints/speaker_match_notify.py	backend/app/api/endpoints/speaker_matching/speaker_match_notify.py	BE-6	C13	-	planned	flat module -> domain speaker_matching
+backend/app/api/endpoints/speaker_profile_privacy.py	backend/app/api/endpoints/privacy/speaker_profile_privacy.py	BE-6	C13	-	planned	flat module -> domain privacy
+backend/app/api/endpoints/speaker_profiles.py	backend/app/api/endpoints/speakers/speaker_profiles.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speaker_profiles_attributes.py	backend/app/api/endpoints/speakers/speaker_profiles_attributes.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speaker_profiles_collections.py	backend/app/api/endpoints/speakers/speaker_profiles_collections.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speaker_profiles_matching.py	backend/app/api/endpoints/speakers/speaker_profiles_matching.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speaker_reviews.py	backend/app/api/endpoints/voiceprint_upgrade/speaker_reviews.py	BE-6	C13	-	planned	flat module -> domain voiceprint_upgrade
+backend/app/api/endpoints/speaker_update.py	backend/app/api/endpoints/speakers/speaker_update.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers.py	backend/app/api/endpoints/speakers/speakers.py	BE-6	C13	-	planned	flat module -> domain speakers; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/speakers_debug.py	backend/app/api/endpoints/speakers/speakers_debug.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers_history.py	backend/app/api/endpoints/speakers/speakers_history.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers_list.py	backend/app/api/endpoints/speakers/speakers_list.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers_list_filters.py	backend/app/api/endpoints/speakers/speakers_list_filters.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers_merge.py	backend/app/api/endpoints/speakers/speakers_merge.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers_occurrences.py	backend/app/api/endpoints/speakers/speakers_occurrences.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers_profile_workflow.py	backend/app/api/endpoints/speakers/speakers_profile_workflow.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/speakers_suggestions.py	backend/app/api/endpoints/speakers/speakers_suggestions.py	BE-6	C13	-	planned	flat module -> domain speakers
+backend/app/api/endpoints/summarization.py	backend/app/api/endpoints/summaries/summarization.py	BE-6	C13	-	planned	flat module -> domain summaries
+backend/app/api/endpoints/support_access.py	backend/app/api/endpoints/access/support_access.py	BE-6	C13	-	planned	flat module -> domain access
+backend/app/api/endpoints/system.py	backend/app/api/endpoints/system/system.py	BE-6	C13	-	planned	flat module -> domain system; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/tags/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/api/endpoints/tags/__init__.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/tags/_common.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/tags/crud.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/tags/discovery.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/tags/operations.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/tags/sharing.py	keep	-	-	-	keep	-
+backend/app/api/endpoints/takedown_notices_user.py	backend/app/api/endpoints/takedown/takedown_notices_user.py	BE-6	C13	-	planned	flat module -> domain takedown
+backend/app/api/endpoints/tasks.py	backend/app/api/endpoints/jobs/tasks.py	BE-6	C13	-	planned	flat module -> domain jobs
+backend/app/api/endpoints/tasks_file_repair.py	backend/app/api/endpoints/jobs/tasks_file_repair.py	BE-6	C13	-	planned	flat module -> domain jobs
+backend/app/api/endpoints/tasks_recovery.py	backend/app/api/endpoints/jobs/tasks_recovery.py	BE-6	C13	-	planned	flat module -> domain jobs
+backend/app/api/endpoints/tasks_system_health.py	backend/app/api/endpoints/jobs/tasks_system_health.py	BE-6	C13	-	planned	flat module -> domain jobs
+backend/app/api/endpoints/topics.py	backend/app/api/endpoints/summaries/topics.py	BE-6	C13	-	planned	flat module -> domain summaries
+backend/app/api/endpoints/transcript_segments.py	backend/app/api/endpoints/transcripts/transcript_segments.py	BE-6	C13	-	planned	flat module -> domain transcripts
+backend/app/api/endpoints/transcription_defaults.py	backend/app/api/endpoints/transcription/transcription_defaults.py	BE-6	C13	-	planned	flat module -> domain transcription
+backend/app/api/endpoints/usage.py	backend/app/api/endpoints/llm/usage.py	BE-6	C13	-	planned	flat module -> domain llm
+backend/app/api/endpoints/user_files.py	backend/app/api/endpoints/files/user_files.py	BE-6	C13	-	planned	flat module -> domain files
+backend/app/api/endpoints/user_settings.py	backend/app/api/endpoints/accounts/user_settings.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_ai_features.py	backend/app/api/endpoints/accounts/user_settings_ai_features.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_audio_extraction.py	backend/app/api/endpoints/accounts/user_settings_audio_extraction.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_download.py	backend/app/api/endpoints/accounts/user_settings_download.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_media_sources.py	backend/app/api/endpoints/accounts/user_settings_media_sources.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_organization_context.py	backend/app/api/endpoints/accounts/user_settings_organization_context.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_recording.py	backend/app/api/endpoints/accounts/user_settings_recording.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_speaker_attributes.py	backend/app/api/endpoints/accounts/user_settings_speaker_attributes.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_transcription.py	backend/app/api/endpoints/accounts/user_settings_transcription.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/user_settings_transcription_validators.py	backend/app/api/endpoints/accounts/user_settings_transcription_validators.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/users.py	backend/app/api/endpoints/accounts/users.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/users_admin_edit.py	backend/app/api/endpoints/accounts/users_admin_edit.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/users_self_service.py	backend/app/api/endpoints/accounts/users_self_service.py	BE-6	C13	-	planned	flat module -> domain accounts
+backend/app/api/endpoints/version.py	backend/app/api/endpoints/system/version.py	BE-6	C13	-	planned	flat module -> domain system
+backend/app/api/endpoints/voiceprint_upgrade.py	backend/app/api/endpoints/voiceprint_upgrade/voiceprint_upgrade.py	BE-6	C13	-	planned	flat module -> domain voiceprint_upgrade; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/voiceprint_upgrade_wire.py	backend/app/api/endpoints/voiceprint_upgrade/voiceprint_upgrade_wire.py	BE-6	C13	-	planned	flat module -> domain voiceprint_upgrade
+backend/app/api/endpoints/watch_sources.py	backend/app/api/endpoints/watch_sources/watch_sources.py	BE-6	C13	-	planned	flat module -> domain watch_sources; the old module path becomes the new package path: the move tool must match the exact module, not a prefix
+backend/app/api/endpoints/watch_sources_access.py	backend/app/api/endpoints/watch_sources/watch_sources_access.py	BE-6	C13	-	planned	flat module -> domain watch_sources
+backend/app/api/endpoints/watch_sources_email_configs.py	backend/app/api/endpoints/watch_sources/watch_sources_email_configs.py	BE-6	C13	-	planned	flat module -> domain watch_sources
+backend/app/api/endpoints/watch_sources_email_links.py	backend/app/api/endpoints/watch_sources/watch_sources_email_links.py	BE-6	C13	-	planned	flat module -> domain watch_sources
+backend/app/api/endpoints/watch_sources_files.py	backend/app/api/endpoints/watch_sources/watch_sources_files.py	BE-6	C13	-	planned	flat module -> domain watch_sources
+backend/app/api/endpoints/watch_sources_settings.py	backend/app/api/endpoints/watch_sources/watch_sources_settings.py	BE-6	C13	-	planned	flat module -> domain watch_sources
+backend/app/api/endpoints/youtube_settings.py	backend/app/api/endpoints/media_sources/youtube_settings.py	BE-6	C13	-	planned	flat module -> domain media_sources
+backend/app/api/error_handlers.py	keep	-	-	-	keep	-
+backend/app/api/health.py	keep	-	-	-	keep	-
+backend/app/api/hold_refusal.py	keep	-	-	-	keep	-
+backend/app/api/inert_routes.py	keep	-	-	-	keep	-
+backend/app/api/masked_media_delivery.py	keep	-	-	-	keep	-
+backend/app/api/overload_response.py	keep	-	-	-	keep	-
+backend/app/api/rate_limit.py	keep	-	-	-	keep	-
+backend/app/api/router.py	keep	-	-	-	keep	-
+backend/app/api/saml_request.py	keep	-	-	-	keep	-
+backend/app/api/service_scopes.py	keep	-	-	-	keep	-
+backend/app/api/validation_errors.py	keep	-	-	-	keep	-
+backend/app/api/websockets.py	keep	-	-	-	keep	-
+backend/app/auth/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/auth/account_linking.py	keep	-	-	-	keep	-
+backend/app/auth/approval.py	keep	-	-	-	keep	-
+backend/app/auth/audit.py	keep	-	-	-	keep	-
+backend/app/auth/audit_events.py	keep	-	-	-	keep	-
+backend/app/auth/audit_query.py	keep	-	-	-	keep	-
+backend/app/auth/auth_type_admission.py	keep	-	-	-	keep	-
+backend/app/auth/bearer_secret.py	keep	-	-	-	keep	-
+backend/app/auth/bulk_revocation.py	keep	-	-	-	keep	-
+backend/app/auth/constants.py	keep	-	-	-	keep	-
+backend/app/auth/direct_auth.py	keep	-	-	-	keep	-
+backend/app/auth/email_verification.py	backend/app/services/auth/email_verification.py	BE-6	-	-	planned	layering (a): a mail flow, imported by auth endpoints and auth_mail_tasks only; fixes auth -> services.email_service
+backend/app/auth/external_session.py	keep	-	-	-	keep	-
+backend/app/auth/external_sync.py	keep	-	-	-	keep	-
+backend/app/auth/header_trust.py	keep	-	-	-	keep	-
+backend/app/auth/invitations.py	backend/app/services/auth/invitations.py	BE-6	-	-	planned	layering (a): fixes auth -> services.email_service
+backend/app/auth/ldap_auth.py	keep	-	-	-	keep	-
+backend/app/auth/ldap_directory.py	keep	-	-	-	keep	-
+backend/app/auth/ldap_probe.py	keep	-	-	-	keep	-
+backend/app/auth/lockout.py	keep	-	-	-	keep	-
+backend/app/auth/lockout_admin.py	keep	-	-	-	keep	-
+backend/app/auth/lockout_store.py	keep	-	-	-	keep	-
+backend/app/auth/mfa.py	keep	-	-	-	keep	-
+backend/app/auth/mfa_policy.py	keep	-	-	-	keep	-
+backend/app/auth/notes/admission-control.md	keep	-	-	-	keep	-
+backend/app/auth/notes/auth-type-checks.md	keep	-	-	-	keep	-
+backend/app/auth/notes/service-tokens.md	keep	-	-	-	keep	-
+backend/app/auth/oidc/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/auth/oidc/__init__.py	keep	-	-	-	keep	-
+backend/app/auth/oidc/admission.py	keep	-	-	-	keep	-
+backend/app/auth/oidc/claims.py	keep	-	-	-	keep	-
+backend/app/auth/oidc/config.py	keep	-	-	-	keep	-
+backend/app/auth/oidc/discovery.py	keep	-	-	-	keep	-
+backend/app/auth/oidc/endpoints.py	keep	-	-	-	keep	-
+backend/app/auth/oidc/flow.py	keep	-	-	-	keep	-
+backend/app/auth/oidc/provisioning.py	keep	-	-	-	keep	-
+backend/app/auth/password_blocklist.py	keep	-	-	-	keep	-
+backend/app/auth/password_history.py	keep	-	-	-	keep	-
+backend/app/auth/password_policy.py	keep	-	-	-	keep	-
+backend/app/auth/password_reset.py	backend/app/services/auth/password_reset.py	BE-6	-	-	planned	layering (a): fixes auth -> services.email_service
+backend/app/auth/pki_auth.py	keep	-	-	-	keep	-
+backend/app/auth/pki_certificate.py	keep	-	-	-	keep	-
+backend/app/auth/pki_ocsp.py	keep	-	-	-	keep	-
+backend/app/auth/pki_provisioning.py	keep	-	-	-	keep	-
+backend/app/auth/pki_revocation.py	keep	-	-	-	keep	-
+backend/app/auth/provider_registry.py	keep	-	-	-	keep	-
+backend/app/auth/proxy/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/auth/proxy/__init__.py	keep	-	-	-	keep	-
+backend/app/auth/proxy/assertion.py	keep	-	-	-	keep	-
+backend/app/auth/proxy/config.py	keep	-	-	-	keep	-
+backend/app/auth/proxy/provisioning.py	keep	-	-	-	keep	-
+backend/app/auth/refresh_token_queries.py	keep	-	-	-	keep	-
+backend/app/auth/refresh_tokens.py	keep	-	-	-	keep	-
+backend/app/auth/refusal_audit.py	keep	-	-	-	keep	-
+backend/app/auth/revocation_backlog.py	keep	-	-	-	keep	-
+backend/app/auth/revocation_error.py	keep	-	-	-	keep	-
+backend/app/auth/revocation_fallback.py	keep	-	-	-	keep	-
+backend/app/auth/roles.py	keep	-	-	-	keep	-
+backend/app/auth/saml/__init__.py	keep	-	-	-	keep	-
+backend/app/auth/saml/admission.py	keep	-	-	-	keep	-
+backend/app/auth/saml/assertion.py	keep	-	-	-	keep	-
+backend/app/auth/saml/config.py	keep	-	-	-	keep	-
+backend/app/auth/saml/provisioning.py	keep	-	-	-	keep	-
+backend/app/auth/saml/sp.py	keep	-	-	-	keep	-
+backend/app/auth/service_accounts.py	keep	-	-	-	keep	-
+backend/app/auth/service_token_format.py	keep	-	-	-	keep	-
+backend/app/auth/session.py	keep	-	-	-	keep	-
+backend/app/auth/session_ceiling.py	keep	-	-	-	keep	-
+backend/app/auth/token_service.py	keep	-	-	-	keep	-
+backend/app/auth/utils.py	keep	-	-	-	keep	-
+backend/app/core/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/core/auth_mail.py	keep	-	-	-	keep	-
+backend/app/core/auth_settings.py	keep	-	-	-	keep	-
+backend/app/core/auth_settings_checks.py	keep	-	-	-	keep	-
+backend/app/core/auth_types.py	keep	-	-	-	keep	-
+backend/app/core/backup_metrics.py	backend/app/services/system/backup_metrics.py	BE-6	-	-	planned	layering (a): imports five services; fixes 5 core -> services lines
+backend/app/core/broker_connection.py	keep	-	-	-	keep	-
+backend/app/core/broker_orphans.py	keep	-	-	-	keep	-
+backend/app/core/capabilities.py	keep	-	-	-	keep	-
+backend/app/core/celery.py	keep	-	-	-	keep	-
+backend/app/core/celery_beat.py	keep	-	-	-	keep	-
+backend/app/core/celery_metrics.py	keep	-	-	-	keep	-
+backend/app/core/celery_routing.py	keep	-	-	-	keep	-
+backend/app/core/celery_worker_lifecycle.py	keep	-	-	-	keep	-
+backend/app/core/chat_defaults.py	keep	-	-	-	keep	-
+backend/app/core/chat_flag_registry.py	backend/app/services/chat/chat_flag_registry.py	BE-6	-	-	planned	imported only by the chat domain
+backend/app/core/chat_metadata_budget.py	backend/app/services/chat/chat_metadata_budget.py	BE-6	-	-	planned	imported only by the chat domain
+backend/app/core/config.py	keep	-	-	-	keep	-
+backend/app/core/constants.py	keep	-	-	-	keep	-
+backend/app/core/cookie_names.py	keep	-	-	-	keep	-
+backend/app/core/db_metrics.py	keep	-	-	-	keep	-
+backend/app/core/db_overload.py	keep	-	-	-	keep	-
+backend/app/core/default_prompts.py	keep	-	-	-	keep	-
+backend/app/core/degradation.py	keep	-	-	-	keep	-
+backend/app/core/demo_info.py	keep	-	-	-	keep	-
+backend/app/core/demo_publish.py	keep	-	-	-	keep	-
+backend/app/core/embedding_models.py	keep	-	-	-	keep	-
+backend/app/core/entropy.py	keep	-	-	-	keep	-
+backend/app/core/enums.py	keep	-	-	-	keep	-
+backend/app/core/env.py	keep	-	-	-	keep	-
+backend/app/core/exceptions.py	keep	-	-	-	keep	-
+backend/app/core/inert.py	keep	-	-	-	keep	-
+backend/app/core/inert_reach.py	keep	-	-	yes	keep	-
+backend/app/core/infra_requeue_reset.py	keep	-	-	-	keep	-
+backend/app/core/languages.py	keep	-	-	-	keep	-
+backend/app/core/legacy_auth_env.py	keep	-	-	-	keep	-
+backend/app/core/live_streaming_catalog.py	backend/app/services/local_models/live_streaming_catalog.py	BE-6	-	-	planned	imported only by the local_models domain
+backend/app/core/llm_defaults.py	keep	-	-	-	keep	-
+backend/app/core/llm_providers.py	keep	-	-	-	keep	-
+backend/app/core/local_asr_catalog.py	keep	-	-	-	keep	-
+backend/app/core/local_asr_precision.py	backend/app/services/local_models/local_asr_precision.py	BE-6	-	-	planned	imported only by the local_models domain
+backend/app/core/locked_settings.py	keep	-	-	-	keep	-
+backend/app/core/logging_config.py	keep	-	-	-	keep	-
+backend/app/core/loop_lag.py	keep	-	-	-	keep	-
+backend/app/core/media_origin.py	keep	-	-	-	keep	-
+backend/app/core/metrics.py	keep	-	-	-	keep	-
+backend/app/core/metrics_multiprocess.py	keep	-	-	-	keep	-
+backend/app/core/note_template_prompts.py	keep	-	-	-	keep	-
+backend/app/core/opensearch_auth.py	keep	-	-	-	keep	-
+backend/app/core/pipeline_constants.py	keep	-	-	-	keep	-
+backend/app/core/pipeline_stages.py	keep	-	-	-	keep	-
+backend/app/core/privacy_defaults.py	keep	-	-	-	keep	-
+backend/app/core/privacy_env.py	keep	-	-	-	keep	-
+backend/app/core/process_auth_settings.py	keep	-	-	-	keep	-
+backend/app/core/prompt_content_types.py	keep	-	-	-	keep	-
+backend/app/core/prompt_seeds.py	keep	-	-	-	keep	-
+backend/app/core/queue_wait.py	keep	-	-	-	keep	-
+backend/app/core/queues.py	keep	-	-	-	keep	-
+backend/app/core/redaction_config.py	keep	-	-	-	keep	-
+backend/app/core/redaction_defaults.py	keep	-	-	-	keep	-
+backend/app/core/redis.py	keep	-	-	-	keep	-
+backend/app/core/request_context.py	keep	-	-	-	keep	-
+backend/app/core/request_scope.py	keep	-	-	-	keep	-
+backend/app/core/route_template.py	keep	-	-	-	keep	-
+backend/app/core/scratch_paths.py	keep	-	-	-	keep	-
+backend/app/core/search_model_baselines.py	backend/app/services/search/search_model_baselines.py	BE-6	-	-	planned	imported only by the search domain
+backend/app/core/security.py	keep	-	-	-	keep	-
+backend/app/core/service_scopes.py	keep	-	-	-	keep	-
+backend/app/core/settings_cache.py	backend/app/core/settings/settings_cache.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_capacity.py	backend/app/core/settings/settings_capacity.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_concurrency.py	backend/app/core/settings/settings_concurrency.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_deployment.py	backend/app/core/settings/settings_deployment.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_identity.py	backend/app/core/settings/settings_identity.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_providers.py	backend/app/core/settings/settings_providers.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_proxy_auth.py	backend/app/core/settings/settings_proxy_auth.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_request_limits.py	backend/app/core/settings/settings_request_limits.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_search.py	backend/app/core/settings/settings_search.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_security.py	backend/app/core/settings/settings_security.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/settings_storage.py	backend/app/core/settings/settings_storage.py	BE-6	-	-	planned	L1: the 11 settings modules form core/settings/
+backend/app/core/stage_records.py	keep	-	-	-	keep	-
+backend/app/core/stage_timing.py	keep	-	-	-	keep	-
+backend/app/core/startup_validation.py	keep	-	-	-	keep	-
+backend/app/core/task_cancellation.py	keep	-	-	-	keep	-
+backend/app/core/task_config.py	keep	-	-	-	keep	-
+backend/app/core/task_liveness.py	keep	-	-	-	keep	-
+backend/app/core/task_replay.py	keep	-	-	-	keep	-
+backend/app/core/tenancy.py	keep	-	-	-	keep	-
+backend/app/core/tenant_limits.py	backend/app/services/organizations/tenant_limits.py	BE-6	-	-	planned	layering (a): reads the organization policy; no foundation importer
+backend/app/core/threadpool.py	keep	-	-	-	keep	-
+backend/app/core/version.py	keep	-	-	yes	keep	-
+backend/app/core/worker_metrics.py	keep	-	-	-	keep	-
+backend/app/core/worker_shutdown.py	keep	-	-	-	keep	-
+backend/app/core/youtube_defaults.py	keep	-	-	-	keep	-
+backend/app/db/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/db/README.md	keep	-	-	-	keep	-
+backend/app/db/audit_protection.py	keep	-	-	-	keep	-
+backend/app/db/base.py	keep	-	-	-	keep	-
+backend/app/db/chat_indexes.py	keep	-	-	-	keep	-
+backend/app/db/concurrent_indexes.py	keep	-	-	-	keep	-
+backend/app/db/hold_indexes.py	keep	-	-	-	keep	-
+backend/app/db/keyset.py	keep	-	-	-	keep	-
+backend/app/db/list_indexes.py	keep	-	-	-	keep	-
+backend/app/db/live_indexes.py	keep	-	-	-	keep	-
+backend/app/db/llm_usage_indexes.py	keep	-	-	-	keep	-
+backend/app/db/lookup_indexes.py	keep	-	-	-	keep	-
+backend/app/db/migration_connection.py	keep	-	-	-	keep	-
+backend/app/db/migrations.py	keep	-	-	yes	keep	-
+backend/app/db/object_key_indexes.py	keep	-	-	-	keep	-
+backend/app/db/probe_engine.py	keep	-	-	-	keep	-
+backend/app/db/request_deadline.py	keep	-	-	-	keep	-
+backend/app/db/role_check.py	keep	-	-	-	keep	-
+backend/app/db/roles.py	keep	-	-	-	keep	-
+backend/app/db/savepoint.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/__init__.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/auth_identity.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/catalog.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/cloud_seams.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/data_safety.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/governance.py	keep	-	-	yes	keep	-
+backend/app/db/schema_detect/ingest_tenancy.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/ladder.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/legacy.py	keep	-	-	-	keep	-
+backend/app/db/schema_detect/privacy_rights.py	keep	-	-	-	keep	-
+backend/app/db/service_account_indexes.py	keep	-	-	-	keep	-
+backend/app/db/session_utils.py	keep	-	-	-	keep	-
+backend/app/db/source_kind_indexes.py	keep	-	-	-	keep	-
+backend/app/db/speaker_indexes.py	keep	-	-	-	keep	-
+backend/app/db/trash_indexes.py	keep	-	-	-	keep	-
+backend/app/db/trigram_indexes.py	keep	-	-	-	keep	-
+backend/app/engine_client/__init__.py	keep	-	-	-	keep	-
+backend/app/engine_client/_gen/__init__.py	keep	-	-	-	keep	-
+backend/app/engine_client/_gen/engine_pb2.py	keep	-	-	-	keep	-
+backend/app/engine_client/_gen/engine_pb2.pyi	keep	-	-	-	keep	-
+backend/app/engine_client/_gen/engine_pb2_grpc.py	keep	-	-	-	keep	-
+backend/app/engine_client/admin_status.py	keep	-	-	-	keep	-
+backend/app/engine_client/affinity.py	keep	-	-	-	keep	-
+backend/app/engine_client/align.py	keep	-	-	-	keep	-
+backend/app/engine_client/chunked.py	keep	-	-	-	keep	-
+backend/app/engine_client/client.py	keep	-	-	-	keep	-
+backend/app/engine_client/cluster.py	keep	-	-	-	keep	-
+backend/app/engine_client/contract.py	keep	-	-	-	keep	-
+backend/app/engine_client/dispatch.py	keep	-	-	-	keep	-
+backend/app/engine_client/embed.py	keep	-	-	-	keep	-
+backend/app/engine_client/errors.py	keep	-	-	-	keep	-
+backend/app/engine_client/fleet.py	keep	-	-	-	keep	-
+backend/app/engine_client/fleet_metrics.py	keep	-	-	-	keep	-
+backend/app/engine_client/health.py	keep	-	-	-	keep	-
+backend/app/engine_client/http_auth.py	keep	-	-	-	keep	-
+backend/app/engine_client/location.py	keep	-	-	-	keep	-
+backend/app/engine_client/mapping.py	keep	-	-	-	keep	-
+backend/app/engine_client/media.py	keep	-	-	-	keep	-
+backend/app/engine_client/media_redact.py	keep	-	-	-	keep	-
+backend/app/engine_client/playback.py	keep	-	-	-	keep	-
+backend/app/engine_client/progress.py	keep	-	-	-	keep	-
+backend/app/engine_client/request_builder.py	keep	-	-	-	keep	-
+backend/app/engine_client/stream.py	keep	-	-	-	keep	-
+backend/app/engine_client/text.py	keep	-	-	-	keep	-
+backend/app/initial_data.py	keep	-	-	-	keep	-
+backend/app/internal_rpc/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/internal_rpc/__init__.py	keep	-	-	-	keep	-
+backend/app/internal_rpc/__main__.py	keep	-	-	-	keep	-
+backend/app/internal_rpc/auth.py	keep	-	-	-	keep	-
+backend/app/internal_rpc/live_control.py	keep	-	-	-	keep	-
+backend/app/internal_rpc/profile_control.py	keep	-	-	-	keep	-
+backend/app/internal_rpc/server.py	keep	-	-	-	keep	-
+backend/app/internal_rpc/servicer.py	keep	-	-	-	keep	-
+backend/app/legal/__init__.py	keep	-	-	-	keep	-
+backend/app/legal/acceptance.py	keep	-	-	-	keep	-
+backend/app/legal/documents/.markdownlint.jsonc	keep	-	-	-	keep	-
+backend/app/legal/documents/MANIFEST.json	keep	-	-	-	keep	-
+backend/app/legal/documents/data-flows-annex.md	keep	-	-	-	keep	-
+backend/app/legal/documents/operator-acknowledgment.md	keep	-	-	-	keep	-
+backend/app/legal/documents/privacy-notice.md	keep	-	-	-	keep	-
+backend/app/legal/documents/terms-of-use.md	keep	-	-	-	keep	-
+backend/app/legal/processing_gate.py	keep	-	-	-	keep	-
+backend/app/legal/processing_gate_admin.py	keep	-	-	-	keep	-
+backend/app/legal/registry.py	keep	-	-	yes	keep	-
+backend/app/main.py	keep	-	-	-	keep	-
+backend/app/middleware/__init__.py	keep	-	-	-	keep	-
+backend/app/middleware/audit.py	keep	-	-	-	keep	-
+backend/app/middleware/csrf.py	keep	-	-	-	keep	-
+backend/app/middleware/demo_readonly.py	keep	-	-	-	keep	-
+backend/app/middleware/observability.py	keep	-	-	-	keep	-
+backend/app/middleware/request_deadline.py	keep	-	-	-	keep	-
+backend/app/middleware/robots.py	keep	-	-	-	keep	-
+backend/app/middleware/upload_limit.py	keep	-	-	-	keep	-
+backend/app/models/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/models/README.md	keep	-	-	-	keep	-
+backend/app/models/__init__.py	keep	-	-	-	keep	-
+backend/app/models/audit_outbox.py	keep	-	-	-	keep	-
+backend/app/models/auth_config.py	keep	-	-	-	keep	-
+backend/app/models/chat.py	keep	-	-	-	keep	-
+backend/app/models/collection.py	keep	-	-	-	keep	-
+backend/app/models/content_hold.py	keep	-	-	-	keep	-
+backend/app/models/custom_vocabulary.py	keep	-	-	-	keep	-
+backend/app/models/data_subject_request.py	keep	-	-	-	keep	-
+backend/app/models/email_notification_config.py	keep	-	-	-	keep	-
+backend/app/models/erasure.py	keep	-	-	-	keep	-
+backend/app/models/file_facts.py	keep	-	-	-	keep	-
+backend/app/models/group.py	keep	-	-	-	keep	-
+backend/app/models/hidden_media.py	keep	-	-	-	keep	-
+backend/app/models/invitation.py	keep	-	-	-	keep	-
+backend/app/models/legal_acceptance.py	keep	-	-	-	keep	-
+backend/app/models/live_session.py	keep	-	-	-	keep	-
+backend/app/models/llm_task_assignment.py	keep	-	-	-	keep	-
+backend/app/models/llm_token_budget.py	keep	-	-	-	keep	-
+backend/app/models/media.py	keep	-	-	-	keep	-
+backend/app/models/model_licence_acceptance.py	keep	-	-	-	keep	-
+backend/app/models/organization.py	keep	-	-	-	keep	-
+backend/app/models/organization_policy.py	keep	-	-	-	keep	-
+backend/app/models/ownership.py	keep	-	-	-	keep	-
+backend/app/models/password_history.py	keep	-	-	-	keep	-
+backend/app/models/password_reset.py	keep	-	-	-	keep	-
+backend/app/models/pipeline_stage_record.py	keep	-	-	-	keep	-
+backend/app/models/pipeline_timing.py	keep	-	-	-	keep	-
+backend/app/models/privacy_export.py	keep	-	-	-	keep	-
+backend/app/models/privacy_purge_pending.py	keep	-	-	-	keep	-
+backend/app/models/prompt.py	keep	-	-	-	keep	-
+backend/app/models/refresh_token.py	keep	-	-	-	keep	-
+backend/app/models/scim_token.py	keep	-	-	-	keep	-
+backend/app/models/search_embedding_space.py	keep	-	-	-	keep	-
+backend/app/models/search_index_run.py	keep	-	-	-	keep	-
+backend/app/models/service_token.py	keep	-	-	-	keep	-
+backend/app/models/sharing.py	keep	-	-	-	keep	-
+backend/app/models/speaker.py	keep	-	-	-	keep	-
+backend/app/models/speaker_identity_event.py	keep	-	-	-	keep	-
+backend/app/models/support_access.py	keep	-	-	-	keep	-
+backend/app/models/system_settings.py	keep	-	-	-	keep	-
+backend/app/models/tag.py	keep	-	-	-	keep	-
+backend/app/models/takedown.py	keep	-	-	-	keep	-
+backend/app/models/topic.py	keep	-	-	-	keep	-
+backend/app/models/upload_batch.py	keep	-	-	-	keep	-
+backend/app/models/usage_event.py	keep	-	-	-	keep	-
+backend/app/models/user.py	keep	-	-	-	keep	-
+backend/app/models/user_asr_settings.py	keep	-	-	-	keep	-
+backend/app/models/user_diarization_settings.py	keep	-	-	-	keep	-
+backend/app/models/user_llm_settings.py	keep	-	-	-	keep	-
+backend/app/models/user_media_source.py	keep	-	-	-	keep	-
+backend/app/models/user_mfa.py	keep	-	-	-	keep	-
+backend/app/models/voiceprint_consent_record.py	keep	-	-	-	keep	-
+backend/app/models/voiceprint_upgrade.py	keep	-	-	-	keep	-
+backend/app/models/watch_source.py	keep	-	-	-	keep	-
+backend/app/privacy_templates/eu-art9-explicit-consent.md	keep	-	-	-	keep	-
+backend/app/privacy_templates/us-biometric-release.md	keep	-	-	-	keep	-
+backend/app/privacy_templates/voiceprint-upload-statement.md	keep	-	-	-	keep	-
+backend/app/schemas/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/schemas/__init__.py	keep	-	-	-	keep	-
+backend/app/schemas/admin.py	keep	-	-	-	keep	-
+backend/app/schemas/ai_summary_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/approval.py	keep	-	-	-	keep	-
+backend/app/schemas/asr_provider_policy.py	keep	-	-	-	keep	-
+backend/app/schemas/asr_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/auth_config.py	keep	-	-	-	keep	-
+backend/app/schemas/auth_config_validation.py	keep	-	-	-	keep	-
+backend/app/schemas/base.py	keep	-	-	-	keep	-
+backend/app/schemas/chat.py	keep	-	-	-	keep	-
+backend/app/schemas/collection.py	keep	-	-	-	keep	-
+backend/app/schemas/content_hold.py	keep	-	-	-	keep	-
+backend/app/schemas/custom_vocabulary.py	keep	-	-	-	keep	-
+backend/app/schemas/diarization_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/download_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/email_notification.py	keep	-	-	-	keep	-
+backend/app/schemas/erasure_receipt.py	keep	-	-	-	keep	-
+backend/app/schemas/file_consent.py	keep	-	-	-	keep	-
+backend/app/schemas/group.py	keep	-	-	-	keep	-
+backend/app/schemas/group_mapping.py	keep	-	-	-	keep	-
+backend/app/schemas/invitation.py	keep	-	-	-	keep	-
+backend/app/schemas/legal.py	keep	-	-	-	keep	-
+backend/app/schemas/legal_processing_gate.py	keep	-	-	-	keep	-
+backend/app/schemas/live.py	keep	-	-	-	keep	-
+backend/app/schemas/llm_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/local_models.py	keep	-	-	-	keep	-
+backend/app/schemas/media.py	keep	-	-	-	keep	-
+backend/app/schemas/media_source.py	keep	-	-	-	keep	-
+backend/app/schemas/org_takedown.py	keep	-	-	-	keep	-
+backend/app/schemas/organization_context.py	keep	-	-	-	keep	-
+backend/app/schemas/pipeline.py	keep	-	-	-	keep	-
+backend/app/schemas/playback.py	keep	-	-	-	keep	-
+backend/app/schemas/post_processing.py	keep	-	-	-	keep	-
+backend/app/schemas/privacy.py	keep	-	-	-	keep	-
+backend/app/schemas/privacy_consent.py	keep	-	-	-	keep	-
+backend/app/schemas/privacy_rights.py	keep	-	-	-	keep	-
+backend/app/schemas/privacy_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/processing_provenance.py	keep	-	-	-	keep	-
+backend/app/schemas/processing_request.py	keep	-	-	-	keep	-
+backend/app/schemas/profile_privacy.py	keep	-	-	-	keep	-
+backend/app/schemas/prompt.py	keep	-	-	-	keep	-
+backend/app/schemas/protected_media.py	keep	-	-	-	keep	-
+backend/app/schemas/redaction_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/scheduled_erasure.py	keep	-	-	-	keep	-
+backend/app/schemas/scim.py	keep	-	-	-	keep	-
+backend/app/schemas/search.py	keep	-	-	-	keep	-
+backend/app/schemas/search_facets.py	keep	-	-	-	keep	-
+backend/app/schemas/search_spaces.py	keep	-	-	-	keep	-
+backend/app/schemas/search_synonyms.py	keep	-	-	-	keep	-
+backend/app/schemas/self_erasure.py	keep	-	-	-	keep	-
+backend/app/schemas/service_token.py	keep	-	-	-	keep	-
+backend/app/schemas/sharing.py	keep	-	-	-	keep	-
+backend/app/schemas/speaker.py	keep	-	-	-	keep	-
+backend/app/schemas/speaker_attribute_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/speaker_cluster.py	keep	-	-	-	keep	-
+backend/app/schemas/speaker_timeline.py	keep	-	-	-	keep	-
+backend/app/schemas/stage_timing.py	keep	-	-	-	keep	-
+backend/app/schemas/summary.py	keep	-	-	-	keep	-
+backend/app/schemas/support_access.py	keep	-	-	-	keep	-
+backend/app/schemas/tag.py	keep	-	-	-	keep	-
+backend/app/schemas/takedown_notice.py	keep	-	-	-	keep	-
+backend/app/schemas/telemetry.py	keep	-	-	-	keep	-
+backend/app/schemas/topic.py	keep	-	-	-	keep	-
+backend/app/schemas/transcript.py	keep	-	-	-	keep	-
+backend/app/schemas/transcript_export.py	keep	-	-	-	keep	-
+backend/app/schemas/transcript_export_v2.py	keep	-	-	-	keep	-
+backend/app/schemas/transcript_import.py	keep	-	-	-	keep	-
+backend/app/schemas/transcription_settings.py	keep	-	-	-	keep	-
+backend/app/schemas/trash.py	keep	-	-	-	keep	-
+backend/app/schemas/user.py	keep	-	-	-	keep	-
+backend/app/schemas/watch_source.py	keep	-	-	-	keep	-
+backend/app/schemas/youtube_settings.py	keep	-	-	-	keep	-
+backend/app/scripts/assert_inert.py	keep	-	-	-	keep	-
+backend/app/scripts/backfill_tenant_stamps.py	keep	-	-	-	keep	-
+backend/app/scripts/batch_speaker_matching.py	keep	-	-	-	keep	-
+backend/app/scripts/benchmark_redaction.py	keep	-	-	-	keep	-
+backend/app/scripts/build_password_blocklist.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/__init__.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/__main__.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/__init__.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/ami.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/base.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/ciral.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/elitr_bench.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/miracl.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/mrtydi.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/passage.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/qmsum.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/adapters/synthetic.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/env.py	keep	-	-	yes	keep	-
+backend/app/scripts/corpus_injection/eval_rows.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/injector.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/manifest.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/model.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/nxt.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/nxt_summaries.py	keep	-	-	-	keep	-
+backend/app/scripts/corpus_injection/purge.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/__init__.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/__main__.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/bundle.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/conversations.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/export.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/neural_ready.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/processing.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/relabel.py	keep	-	-	-	keep	-
+backend/app/scripts/demo_seed/subset.py	keep	-	-	-	keep	-
+backend/app/scripts/engine_role_calls.py	keep	-	-	-	keep	-
+backend/app/scripts/engine_role_probe.py	keep	-	-	-	keep	-
+backend/app/scripts/fetch_backup.py	keep	-	-	-	keep	-
+backend/app/scripts/reingest_minio.py	keep	-	-	-	keep	-
+backend/app/scripts/reverify_identity_sources.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/__init__.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/__main__.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/build.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/bundle.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/clean.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/cli.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/cli_args.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/clone_file.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/clone_user.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/dataset_files.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/export_seed.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/ids.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/isolation.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/jitter.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/media_objects.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/pg_activity.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/pg_governance.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/pg_synthetic.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/population.py	keep	-	-	yes	keep	-
+backend/app/scripts/scale_dataset/population.yaml	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/roster.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/seed_rows.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/seed_synthetic.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/snapshots.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/tables.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/verify.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/verify_api.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/verify_checks.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/writers_os.py	keep	-	-	-	keep	-
+backend/app/scripts/scale_dataset/writers_pg.py	keep	-	-	-	keep	-
+backend/app/scripts/split_shared_storage_paths.py	keep	-	-	-	keep	-
+backend/app/scripts/sweep_orphan_voiceprints.py	keep	-	-	-	keep	-
+backend/app/scripts/verify_redaction.py	keep	-	-	-	keep	-
+backend/app/services/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/README.md	keep	-	-	-	keep	-
+backend/app/services/account_lifecycle_service.py	backend/app/services/accounts/account_lifecycle_service.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/account_purge.py	backend/app/services/accounts/account_purge.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/account_security_service.py	backend/app/services/accounts/account_security_service.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/admin_file_queries.py	backend/app/services/files/admin_file_queries.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/admin_file_search.py	backend/app/services/files/admin_file_search.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/ai_insights_companion.py	backend/app/services/summaries/ai_insights_companion.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/analytics_service.py	backend/app/services/files/analytics_service.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/asr/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/asr/__init__.py	keep	-	-	-	keep	-
+backend/app/services/asr/_openai_response.py	keep	-	-	-	keep	-
+backend/app/services/asr/assemblyai_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/aws_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/azure_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/base.py	keep	-	-	-	keep	-
+backend/app/services/asr/catalog.py	keep	-	-	-	keep	-
+backend/app/services/asr/deepgram_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/endpoint_guard.py	keep	-	-	-	keep	-
+backend/app/services/asr/errors.py	keep	-	-	-	keep	-
+backend/app/services/asr/factory.py	keep	-	-	-	keep	-
+backend/app/services/asr/gladia_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/google_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/local_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/locales.py	keep	-	-	-	keep	-
+backend/app/services/asr/model_discovery.py	keep	-	-	-	keep	-
+backend/app/services/asr/openai_compatible_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/openai_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/pyannote_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/speechmatics_provider.py	keep	-	-	-	keep	-
+backend/app/services/asr/types.py	keep	-	-	-	keep	-
+backend/app/services/asr_config_queries.py	backend/app/services/asr/asr_config_queries.py	BE-6	-	-	planned	flat module -> domain asr
+backend/app/services/asr_provider_policy.py	backend/app/services/asr/asr_provider_policy.py	BE-6	-	-	planned	flat module -> domain asr
+backend/app/services/asr_switch_plan.py	backend/app/services/asr/asr_switch_plan.py	BE-6	-	-	planned	flat module -> domain asr
+backend/app/services/audio_extraction.py	backend/app/services/media/audio_extraction.py	BE-6	-	-	planned	flat module -> domain media
+backend/app/services/audio_segment_utils.py	backend/app/services/voiceprint_upgrade/audio_segment_utils.py	BE-6	-	-	planned	flat module -> domain voiceprint_upgrade
+backend/app/services/audit_index_retention.py	backend/app/services/audit/audit_index_retention.py	BE-6	-	-	planned	flat module -> domain audit
+backend/app/services/audit_outbox.py	backend/app/services/audit/audit_outbox.py	BE-6	-	-	planned	flat module -> domain audit
+backend/app/services/audit_spool.py	backend/app/services/audit/audit_spool.py	BE-6	-	-	planned	flat module -> domain audit
+backend/app/services/auth_config_keys.py	backend/app/services/auth/auth_config_keys.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/auth_config_queries.py	backend/app/services/auth/auth_config_queries.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/auth_config_service.py	backend/app/services/auth/auth_config_service.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/auth_mail_config_service.py	backend/app/services/auth/auth_mail_config_service.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/auto_label_service.py	backend/app/services/tags/auto_label_service.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/auto_label_settings.py	backend/app/services/tags/auto_label_settings.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/auto_llm_settings.py	backend/app/services/llm/auto_llm_settings.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/backup_alerts.py	backend/app/services/backup/backup_alerts.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/backup_config.py	backend/app/services/backup/backup_config.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/backup_cron.py	backend/app/services/backup/backup_cron.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/backup_recovery.py	backend/app/services/backup/backup_recovery.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/backup_retention.py	backend/app/services/backup/backup_retention.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/backup_s3.py	backend/app/services/backup/backup_s3.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/backup_service.py	backend/app/services/backup/backup_service.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/bedrock_settings.py	backend/app/services/llm/bedrock_settings.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/cache_management_service.py	backend/app/services/system/cache_management_service.py	BE-6	-	-	planned	flat module -> domain system
+backend/app/services/captions/__init__.py	keep	-	-	-	keep	-
+backend/app/services/captions/linebreak.py	keep	-	-	-	keep	-
+backend/app/services/captions/model.py	keep	-	-	-	keep	-
+backend/app/services/captions/render.py	keep	-	-	-	keep	-
+backend/app/services/captions/rules.py	keep	-	-	-	keep	-
+backend/app/services/captions/scripts.py	keep	-	-	-	keep	-
+backend/app/services/captions/segmenter.py	keep	-	-	-	keep	-
+backend/app/services/captions/source.py	keep	-	-	-	keep	-
+backend/app/services/captions/timing.py	keep	-	-	-	keep	-
+backend/app/services/captions/tokens.py	keep	-	-	-	keep	-
+backend/app/services/chat/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/chat/__init__.py	keep	-	-	-	keep	-
+backend/app/services/chat/aggregation.py	keep	-	-	-	keep	-
+backend/app/services/chat/aggregation_queries.py	keep	-	-	-	keep	-
+backend/app/services/chat/aggregation_service.py	keep	-	-	-	keep	-
+backend/app/services/chat/aggregation_speakers.py	keep	-	-	-	keep	-
+backend/app/services/chat/citations.py	keep	-	-	-	keep	-
+backend/app/services/chat/context_expansion.py	keep	-	-	-	keep	-
+backend/app/services/chat/context_prep.py	keep	-	-	-	keep	-
+backend/app/services/chat/context_resolver.py	keep	-	-	-	keep	-
+backend/app/services/chat/conversation_queries.py	keep	-	-	-	keep	-
+backend/app/services/chat/derived_message_policy.py	keep	-	-	-	keep	-
+backend/app/services/chat/evidence.py	keep	-	-	-	keep	-
+backend/app/services/chat/fanout.py	keep	-	-	-	keep	-
+backend/app/services/chat/frames.py	keep	-	-	-	keep	-
+backend/app/services/chat/hooks.py	keep	-	-	-	keep	-
+backend/app/services/chat/language.py	keep	-	-	-	keep	-
+backend/app/services/chat/legs.py	keep	-	-	-	keep	-
+backend/app/services/chat/limits.py	keep	-	-	-	keep	-
+backend/app/services/chat/mapreduce/__init__.py	keep	-	-	-	keep	-
+backend/app/services/chat/mapreduce/coverage.py	keep	-	-	-	keep	-
+backend/app/services/chat/mapreduce/file_summaries.py	keep	-	-	-	keep	-
+backend/app/services/chat/mapreduce/overview.py	keep	-	-	-	keep	-
+backend/app/services/chat/mapreduce/reducers.py	keep	-	-	-	keep	-
+backend/app/services/chat/mapreduce/speaker_map.py	keep	-	-	-	keep	-
+backend/app/services/chat/masking.py	keep	-	-	-	keep	-
+backend/app/services/chat/message_source_queries.py	keep	-	-	-	keep	-
+backend/app/services/chat/notes/english-only.md	keep	-	-	-	keep	-
+backend/app/services/chat/notes/excerpt-budget-and-citations.md	keep	-	-	-	keep	-
+backend/app/services/chat/notes/query-trace.md	keep	-	-	-	keep	-
+backend/app/services/chat/notes/redaction-masking.md	keep	-	-	-	keep	-
+backend/app/services/chat/notes/reranker.md	keep	-	-	-	keep	-
+backend/app/services/chat/output_redactor.py	keep	-	-	-	keep	-
+backend/app/services/chat/persistence.py	keep	-	-	-	keep	-
+backend/app/services/chat/planner.py	keep	-	-	-	keep	-
+backend/app/services/chat/planning_steps.py	keep	-	-	-	keep	-
+backend/app/services/chat/pricing.py	keep	-	-	-	keep	-
+backend/app/services/chat/prompt_blocks.py	keep	-	-	-	keep	-
+backend/app/services/chat/prompt_budget.py	keep	-	-	-	keep	-
+backend/app/services/chat/prompt_sanitize.py	keep	-	-	-	keep	-
+backend/app/services/chat/prompting.py	keep	-	-	-	keep	-
+backend/app/services/chat/query_rewriter.py	keep	-	-	-	keep	-
+backend/app/services/chat/recurrence.py	keep	-	-	-	keep	-
+backend/app/services/chat/recurrence_service.py	keep	-	-	-	keep	-
+backend/app/services/chat/redactor.py	keep	-	-	-	keep	-
+backend/app/services/chat/redactor_chunk_plans.py	keep	-	-	-	keep	-
+backend/app/services/chat/redactor_digest_plans.py	keep	-	-	-	keep	-
+backend/app/services/chat/reranker.py	keep	-	-	-	keep	-
+backend/app/services/chat/reranker_probe.py	keep	-	-	-	keep	-
+backend/app/services/chat/retrieval.py	keep	-	-	-	keep	-
+backend/app/services/chat/retrieval_cache.py	keep	-	-	-	keep	-
+backend/app/services/chat/router.py	keep	-	-	-	keep	-
+backend/app/services/chat/scope_queries.py	keep	-	-	-	keep	-
+backend/app/services/chat/service.py	keep	-	-	-	keep	-
+backend/app/services/chat/settings.py	keep	-	-	-	keep	-
+backend/app/services/chat/speaker_mention_extract.py	keep	-	-	-	keep	-
+backend/app/services/chat/speaker_name_match.py	keep	-	-	-	keep	-
+backend/app/services/chat/speaker_name_text.py	keep	-	-	-	keep	-
+backend/app/services/chat/speaker_resolver.py	keep	-	-	-	keep	-
+backend/app/services/chat/speaker_roster.py	keep	-	-	-	keep	-
+backend/app/services/chat/streaming.py	keep	-	-	-	keep	-
+backend/app/services/chat/summary_tier.py	keep	-	-	-	keep	-
+backend/app/services/chat/trace.py	keep	-	-	-	keep	-
+backend/app/services/chat/trace_stream.py	keep	-	-	-	keep	-
+backend/app/services/chat/turn.py	keep	-	-	-	keep	-
+backend/app/services/chat/usage.py	keep	-	-	-	keep	-
+backend/app/services/clustering/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/clustering/__init__.py	keep	-	-	-	keep	-
+backend/app/services/clustering/admin_ops.py	keep	-	-	-	keep	-
+backend/app/services/clustering/assignment.py	keep	-	-	-	keep	-
+backend/app/services/clustering/centroids.py	keep	-	-	-	keep	-
+backend/app/services/clustering/cluster_identity.py	keep	-	-	-	keep	-
+backend/app/services/clustering/gender.py	keep	-	-	-	keep	-
+backend/app/services/clustering/queries.py	keep	-	-	-	keep	-
+backend/app/services/clustering/recluster.py	keep	-	-	-	keep	-
+backend/app/services/clustering/recluster_groups.py	keep	-	-	-	keep	-
+backend/app/services/clustering/recluster_profiles.py	keep	-	-	-	keep	-
+backend/app/services/clustering/similarity.py	keep	-	-	-	keep	-
+backend/app/services/clustering/thresholds.py	keep	-	-	-	keep	-
+backend/app/services/clustering/verification.py	keep	-	-	-	keep	-
+backend/app/services/collection_queries.py	backend/app/services/media_collections/collection_queries.py	BE-6	-	-	planned	flat module -> domain media_collections
+backend/app/services/collection_visibility.py	backend/app/services/media_collections/collection_visibility.py	BE-6	-	-	planned	flat module -> domain media_collections
+backend/app/services/comment_queries.py	backend/app/services/files/comment_queries.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/content_audit.py	backend/app/services/audit/content_audit.py	BE-6	-	-	planned	flat module -> domain audit
+backend/app/services/content_hold_queries.py	backend/app/services/holds/content_hold_queries.py	BE-6	-	-	planned	flat module -> domain holds
+backend/app/services/content_hold_records.py	backend/app/services/holds/content_hold_records.py	BE-6	-	-	planned	flat module -> domain holds
+backend/app/services/content_hold_service.py	backend/app/services/holds/content_hold_service.py	BE-6	-	-	planned	flat module -> domain holds
+backend/app/services/custom_vocabulary_queries.py	backend/app/services/asr/custom_vocabulary_queries.py	BE-6	-	-	planned	flat module -> domain asr
+backend/app/services/delete_permissions.py	backend/app/services/access/delete_permissions.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/demo_session_service.py	backend/app/services/auth/demo_session_service.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/diarization/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/diarization/__init__.py	keep	-	-	-	keep	-
+backend/app/services/diarization/asr_adapter.py	keep	-	-	-	keep	-
+backend/app/services/diarization/base.py	keep	-	-	-	keep	-
+backend/app/services/diarization/engine_provider.py	keep	-	-	-	keep	-
+backend/app/services/diarization/errors.py	keep	-	-	-	keep	-
+backend/app/services/diarization/factory.py	keep	-	-	-	keep	-
+backend/app/services/diarization/pyannote_provider.py	keep	-	-	-	keep	-
+backend/app/services/diarization/types.py	keep	-	-	-	keep	-
+backend/app/services/diarization_settings_queries.py	backend/app/services/diarization/diarization_settings_queries.py	BE-6	-	-	planned	flat module -> domain diarization
+backend/app/services/directory_sync_service.py	backend/app/services/auth/directory_sync_service.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/dispatch_priority.py	backend/app/services/jobs/dispatch_priority.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/download_events.py	backend/app/services/files/download_events.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/email_service.py	backend/app/services/auth/email_service.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/embedding_mode_service.py	backend/app/services/embeddings/embedding_mode_service.py	BE-6	-	-	planned	flat module -> domain embeddings
+backend/app/services/embeddings/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/embeddings/__init__.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/base.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/egress.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/endpoint.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/factory.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/opensearch_adapter.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/parity.py	keep	-	-	yes	keep	-
+backend/app/services/embeddings/parity_probe.json	keep	-	-	-	keep	-
+backend/app/services/embeddings/parity_state.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/registry.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/remote_adapter.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/space.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/telemetry.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/truncation.py	keep	-	-	-	keep	-
+backend/app/services/embeddings/types.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/engine_roles/__init__.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/backoff.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/health.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/redrive.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/roles.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/status.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/targets.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/unavailable.py	keep	-	-	-	keep	-
+backend/app/services/engine_roles/waiting.py	keep	-	-	-	keep	-
+backend/app/services/engine_switch.py	backend/app/services/engine_roles/engine_switch.py	BE-6	-	-	planned	flat module -> domain engine_roles
+backend/app/services/erasure_index_reconcile.py	backend/app/services/privacy/erasure_index_reconcile.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/erasure_ledger_service.py	backend/app/services/privacy/erasure_ledger_service.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/erasure_notifications.py	backend/app/services/privacy/erasure_notifications.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/erasure_org_member_rerun.py	backend/app/services/privacy/erasure_org_member_rerun.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/erasure_receipt/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/__init__.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/capture.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/destroy_extras.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/flow.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/inventory.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/measure.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/read_queries.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/receipt.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/stores_engine.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/stores_external.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/stores_pg.py	keep	-	-	-	keep	-
+backend/app/services/erasure_receipt/types.py	keep	-	-	-	keep	-
+backend/app/services/error_categorization_service.py	backend/app/services/transcription/error_categorization_service.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/file_availability.py	backend/app/services/files/file_availability.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_cleanup_cycle.py	backend/app/services/files/file_cleanup_cycle.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_cleanup_service.py	backend/app/services/files/file_cleanup_service.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_created_event.py	backend/app/services/notifications/file_created_event.py	BE-6	-	-	planned	flat module -> domain notifications
+backend/app/services/file_list_filters.py	backend/app/services/files/file_list_filters.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_owner_queries.py	backend/app/services/files/file_owner_queries.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_progress.py	backend/app/services/files/file_progress.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_provenance.py	backend/app/services/files/file_provenance.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_provenance_view.py	backend/app/services/files/file_provenance_view.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_route_queries.py	backend/app/services/files/file_route_queries.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/file_summary_writes.py	backend/app/services/summaries/file_summary_writes.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/formatting_service.py	backend/app/services/files/formatting_service.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/gallery_queries.py	backend/app/services/files/gallery_queries.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/gdpr_erasure_service.py	backend/app/services/privacy/gdpr_erasure_service.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/gdpr_erasure_steps.py	backend/app/services/privacy/gdpr_erasure_steps.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/gdpr_voiceprint_erasure.py	backend/app/services/privacy/gdpr_voiceprint_erasure.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/group_file_index_service.py	backend/app/services/access/group_file_index_service.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/group_mapping_queries.py	backend/app/services/auth/group_mapping_queries.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/group_queries.py	backend/app/services/access/group_queries.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/hidden_media_service.py	backend/app/services/files/hidden_media_service.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/hold_guard.py	backend/app/services/holds/hold_guard.py	BE-6	-	-	planned	flat module -> domain holds
+backend/app/services/idp_group_mapping_service.py	backend/app/services/auth/idp_group_mapping_service.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/imohash_service.py	backend/app/services/files/imohash_service.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/ingest_artifacts/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/__init__.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/date_sources.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/digest.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/facts.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/index_mapping.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/keyphrases.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/provenance.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/recorded_date.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/recorded_date_service.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/service.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/sizing.py	keep	-	-	-	keep	-
+backend/app/services/ingest_artifacts/textrank.py	keep	-	-	-	keep	-
+backend/app/services/invitation_queries.py	backend/app/services/auth/invitation_queries.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/live/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/live/__init__.py	keep	-	-	-	keep	-
+backend/app/services/live/archive_assembly.py	keep	-	-	-	keep	-
+backend/app/services/live/archive_keys.py	keep	-	-	-	keep	-
+backend/app/services/live/archive_orphans.py	keep	-	-	-	keep	-
+backend/app/services/live/archive_recovery.py	keep	-	-	-	keep	-
+backend/app/services/live/assembly_queries.py	keep	-	-	-	keep	-
+backend/app/services/live/assembly_redispatch.py	keep	-	-	-	keep	-
+backend/app/services/live/assembly_run.py	keep	-	-	-	keep	-
+backend/app/services/live/bands.py	keep	-	-	-	keep	-
+backend/app/services/live/checkpoint_queries.py	keep	-	-	-	keep	-
+backend/app/services/live/checkpoints.py	keep	-	-	-	keep	-
+backend/app/services/live/claims_policy.py	keep	-	-	-	keep	-
+backend/app/services/live/draft.py	keep	-	-	-	keep	-
+backend/app/services/live/engine_catalog.py	keep	-	-	-	keep	-
+backend/app/services/live/engine_pick.py	keep	-	-	-	keep	-
+backend/app/services/live/errors.py	keep	-	-	-	keep	-
+backend/app/services/live/finalise.py	keep	-	-	-	keep	-
+backend/app/services/live/heartbeat.py	keep	-	-	-	keep	-
+backend/app/services/live/identity_carry.py	keep	-	-	-	keep	-
+backend/app/services/live/profile_scope.py	keep	-	-	-	keep	-
+backend/app/services/live/profile_scope_queries.py	keep	-	-	-	keep	-
+backend/app/services/live/recording_state.py	keep	-	-	-	keep	-
+backend/app/services/live/recovery.py	keep	-	-	-	keep	-
+backend/app/services/live/session_queries.py	keep	-	-	-	keep	-
+backend/app/services/live/sessions.py	keep	-	-	-	keep	-
+backend/app/services/live/sweeper.py	keep	-	-	-	keep	-
+backend/app/services/live/sweeper_queries.py	keep	-	-	-	keep	-
+backend/app/services/live/tokens.py	keep	-	-	-	keep	-
+backend/app/services/live/voiceprint_events.py	keep	-	-	-	keep	-
+backend/app/services/llm_bedrock.py	backend/app/services/llm/llm_bedrock.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_budget.py	backend/app/services/llm/llm_budget.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_call_events.py	backend/app/services/llm/llm_call_events.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_chunking.py	backend/app/services/llm/llm_chunking.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_claude_capabilities.py	backend/app/services/llm/llm_claude_capabilities.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_completion_probe.py	backend/app/services/llm/llm_completion_probe.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_config_queries.py	backend/app/services/llm/llm_config_queries.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_connection_check.py	backend/app/services/llm/llm_connection_check.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_connection_health.py	backend/app/services/llm/llm_connection_health.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_connection_usage_queries.py	backend/app/services/llm/llm_connection_usage_queries.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_connection_view.py	backend/app/services/llm/llm_connection_view.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_context_window.py	backend/app/services/llm/llm_context_window.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_factory.py	backend/app/services/llm/llm_factory.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_health.py	backend/app/services/llm/llm_health.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_http_stream.py	backend/app/services/llm/llm_http_stream.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_json_extract.py	backend/app/services/llm/llm_json_extract.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_metering.py	backend/app/services/llm/llm_metering.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_payloads.py	backend/app/services/llm/llm_payloads.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_reasoning.py	backend/app/services/llm/llm_reasoning.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_service.py	backend/app/services/llm/llm_service.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_settings_outage.py	backend/app/services/llm/llm_settings_outage.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_speaker_id.py	backend/app/services/llm/llm_speaker_id.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_spend_report.py	backend/app/services/llm/llm_spend_report.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_stream.py	backend/app/services/llm/llm_stream.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_summarization.py	backend/app/services/summaries/llm_summarization.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/llm_task_assignments.py	backend/app/services/llm/llm_task_assignments.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_task_queries.py	backend/app/services/llm/llm_task_queries.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_transport.py	backend/app/services/llm/llm_transport.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_types.py	backend/app/services/llm/llm_types.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_usage.py	backend/app/services/llm/llm_usage.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/llm_vertex_auth.py	backend/app/services/llm/llm_vertex_auth.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/local_models/__init__.py	keep	-	-	-	keep	-
+backend/app/services/local_models/catalog_profile.py	keep	-	-	-	keep	-
+backend/app/services/local_models/engine_install.py	keep	-	-	-	keep	-
+backend/app/services/local_models/licence_acceptance.py	keep	-	-	-	keep	-
+backend/app/services/local_models/licence_acceptance_queries.py	keep	-	-	-	keep	-
+backend/app/services/local_models/licence_acknowledgement.py	keep	-	-	-	keep	-
+backend/app/services/local_models/model_choice.py	keep	-	-	-	keep	-
+backend/app/services/local_models/model_precision.py	keep	-	-	-	keep	-
+backend/app/services/local_models/model_replacement.py	keep	-	-	-	keep	-
+backend/app/services/local_models/streaming_models.py	keep	-	-	-	keep	-
+backend/app/services/media_download_formats.py	backend/app/services/media_sources/media_download_formats.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_download_metadata.py	backend/app/services/media_sources/media_download_metadata.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_download_playlist.py	backend/app/services/media_sources/media_download_playlist.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_download_service.py	backend/app/services/media_sources/media_download_service.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_download_staging.py	backend/app/services/media_sources/media_download_staging.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_download_thumbnails.py	backend/app/services/media_sources/media_download_thumbnails.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_download_ytdlp.py	backend/app/services/media_sources/media_download_ytdlp.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_mirror_engine.py	backend/app/services/backup/media_mirror_engine.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/media_mirror_erasure.py	backend/app/services/privacy/media_mirror_erasure.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/media_mirror_service.py	backend/app/services/backup/media_mirror_service.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/media_private_hosts.py	backend/app/services/media_sources/media_private_hosts.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_revocation.py	backend/app/services/takedown/media_revocation.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/media_revocation_cache.py	backend/app/services/takedown/media_revocation_cache.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/media_revocation_probe.py	backend/app/services/takedown/media_revocation_probe.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/media_source_access.py	backend/app/services/media_sources/media_source_access.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/media_source_resolution.py	backend/app/services/media_sources/media_source_resolution.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/metadata_speaker_extractor.py	backend/app/services/speakers/metadata_speaker_extractor.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/mfa_queries.py	backend/app/services/auth/mfa_queries.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/migration_admin_notify.py	backend/app/services/embeddings/migration_admin_notify.py	BE-6	-	-	planned	flat module -> domain embeddings
+backend/app/services/migration_file_queries.py	backend/app/services/embeddings/migration_file_queries.py	BE-6	-	-	planned	flat module -> domain embeddings
+backend/app/services/migration_lock_service.py	backend/app/services/embeddings/migration_lock_service.py	BE-6	-	-	planned	flat module -> domain embeddings
+backend/app/services/migration_progress_service.py	backend/app/services/embeddings/migration_progress_service.py	BE-6	-	-	planned	flat module -> domain embeddings
+backend/app/services/minio_bucket_admin.py	backend/app/services/storage/minio_bucket_admin.py	BE-6	-	-	planned	flat module -> domain storage
+backend/app/services/minio_service.py	backend/app/services/storage/minio_service.py	BE-6	-	-	planned	flat module -> domain storage
+backend/app/services/multipart_upload.py	backend/app/services/files/multipart_upload.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/notes/llm-features.md	backend/app/services/llm/llm-features.md	BE-6	-	-	planned	services/notes is four guide notes, not a domain: each joins the domain it documents
+backend/app/services/notes/note-templates.md	backend/app/services/summaries/note-templates.md	BE-6	-	-	planned	services/notes is not a domain
+backend/app/services/notes/storage.md	backend/app/services/storage/storage.md	BE-6	-	-	planned	services/notes is not a domain
+backend/app/services/notes/transcript-export.md	backend/app/services/transcripts/transcript-export.md	BE-6	-	-	planned	services/notes is not a domain
+backend/app/services/notification_service.py	backend/app/services/notifications/notification_service.py	BE-6	-	-	planned	flat module -> domain notifications
+backend/app/services/opensearch_erasure.py	backend/app/services/privacy/opensearch_erasure.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/opensearch_service/__init__.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/alias_swap.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/aliases.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/client.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/clusters.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/indices.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/matching.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/profile_reads.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/profiles.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/repair.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/speaker_collections.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/speaker_maintenance.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/speaker_metadata.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/speaker_read.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/speaker_space.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/speaker_write.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/transcripts.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_service/update_by_query.py	keep	-	-	-	keep	-
+backend/app/services/opensearch_snapshot.py	backend/app/services/backup/opensearch_snapshot.py	BE-6	-	-	planned	flat module -> domain backup
+backend/app/services/org_audit_queries.py	backend/app/services/audit/org_audit_queries.py	BE-6	-	-	planned	flat module -> domain audit
+backend/app/services/org_audit_view.py	backend/app/services/audit/org_audit_view.py	BE-6	-	-	planned	flat module -> domain audit
+backend/app/services/org_content_transfer.py	backend/app/services/organizations/org_content_transfer.py	BE-6	-	-	planned	flat module -> domain organizations
+backend/app/services/org_takedown_queries.py	backend/app/services/takedown/org_takedown_queries.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/organization_owner.py	backend/app/services/organizations/organization_owner.py	BE-6	-	-	planned	flat module -> domain organizations
+backend/app/services/organization_service.py	backend/app/services/organizations/organization_service.py	BE-6	-	-	planned	flat module -> domain organizations
+backend/app/services/permission_queries.py	backend/app/services/access/permission_queries.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/permission_service.py	backend/app/services/access/permission_service.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/pipeline_plan.py	backend/app/services/transcription/pipeline_plan.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/pipeline_plan_inputs.py	backend/app/services/transcription/pipeline_plan_inputs.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/pipeline_stage_record_service.py	backend/app/services/transcription/pipeline_stage_record_service.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/pipeline_timing_queries.py	backend/app/services/transcription/pipeline_timing_queries.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/pipeline_timing_service.py	backend/app/services/transcription/pipeline_timing_service.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/platform_access.py	backend/app/services/access/platform_access.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/platform_bypass.py	backend/app/services/access/platform_bypass.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/playback/__init__.py	keep	-	-	-	keep	-
+backend/app/services/playback/decision.py	keep	-	-	-	keep	-
+backend/app/services/playback/delivery.py	keep	-	-	-	keep	-
+backend/app/services/playback/pre_render_service.py	keep	-	-	-	keep	-
+backend/app/services/playback/pre_render_storage.py	keep	-	-	-	keep	-
+backend/app/services/playback/probe.py	keep	-	-	-	keep	-
+backend/app/services/playback/purge_service.py	keep	-	-	-	keep	-
+backend/app/services/playback/queries.py	keep	-	-	-	keep	-
+backend/app/services/playback/session_service.py	keep	-	-	-	keep	-
+backend/app/services/playback/settings.py	keep	-	-	-	keep	-
+backend/app/services/playback/tokens.py	keep	-	-	-	keep	-
+backend/app/services/post_processing_status.py	backend/app/services/files/post_processing_status.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/privacy/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/privacy/__init__.py	keep	-	-	-	keep	-
+backend/app/services/privacy/consent.py	keep	-	-	-	keep	-
+backend/app/services/privacy/consent_admin.py	keep	-	-	-	keep	-
+backend/app/services/privacy/consent_record_queries.py	keep	-	-	-	keep	-
+backend/app/services/privacy/consent_service.py	keep	-	-	-	keep	-
+backend/app/services/privacy/dsr_link_queries.py	keep	-	-	-	keep	-
+backend/app/services/privacy/dsr_queries.py	keep	-	-	-	keep	-
+backend/app/services/privacy/dsr_service.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export/__init__.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export/archive_schema.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export/builder.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export/collect.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export/runner.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export/service.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export/writer.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export_collect_queries.py	keep	-	-	-	keep	-
+backend/app/services/privacy/export_queries.py	keep	-	-	-	keep	-
+backend/app/services/privacy/file_consent.py	keep	-	-	-	keep	-
+backend/app/services/privacy/gates.py	keep	-	-	-	keep	-
+backend/app/services/privacy/identity_reverify.py	keep	-	-	-	keep	-
+backend/app/services/privacy/label_reindex.py	keep	-	-	-	keep	-
+backend/app/services/privacy/measure.py	keep	-	-	-	keep	-
+backend/app/services/privacy/migration_scope.py	keep	-	-	-	keep	-
+backend/app/services/privacy/notices.py	keep	-	-	yes	keep	-
+backend/app/services/privacy/policy.py	keep	-	-	-	keep	-
+backend/app/services/privacy/policy_admin.py	keep	-	-	-	keep	-
+backend/app/services/privacy/presets.py	keep	-	-	-	keep	-
+backend/app/services/privacy/profile_access_log.py	keep	-	-	-	keep	-
+backend/app/services/privacy/profile_authority.py	keep	-	-	-	keep	-
+backend/app/services/privacy/profile_consent_gate.py	keep	-	-	-	keep	-
+backend/app/services/privacy/profile_lifecycle.py	keep	-	-	-	keep	-
+backend/app/services/privacy/profile_privacy_queries.py	keep	-	-	-	keep	-
+backend/app/services/privacy/purge.py	keep	-	-	-	keep	-
+backend/app/services/privacy/purge_file_guard.py	keep	-	-	-	keep	-
+backend/app/services/privacy/purge_pending.py	keep	-	-	-	keep	-
+backend/app/services/privacy/purge_profile_scope.py	keep	-	-	-	keep	-
+backend/app/services/privacy/purge_residual.py	keep	-	-	-	keep	-
+backend/app/services/privacy/purge_voiceprints.py	keep	-	-	-	keep	-
+backend/app/services/privacy/redact_view.py	keep	-	-	-	keep	-
+backend/app/services/privacy/retention_steps.py	keep	-	-	-	keep	-
+backend/app/services/privacy/rights_audit.py	keep	-	-	-	keep	-
+backend/app/services/privacy/settings_admin.py	keep	-	-	-	keep	-
+backend/app/services/privacy/settings_bounds.py	keep	-	-	-	keep	-
+backend/app/services/privacy/settings_linked.py	keep	-	-	-	keep	-
+backend/app/services/privacy/settings_registry.py	keep	-	-	-	keep	-
+backend/app/services/privacy/settings_values.py	keep	-	-	-	keep	-
+backend/app/services/profile_embedding_service.py	backend/app/services/speakers/profile_embedding_service.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/progress_tracker.py	backend/app/services/jobs/progress_tracker.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/protected_media_plugins/__init__.py	backend/app/services/media_sources/protected_media_plugins/__init__.py	BE-6	-	-	planned	package of 1 module joins media_sources (moved whole)
+backend/app/services/protected_media_plugins/mediacms.py	backend/app/services/media_sources/protected_media_plugins/mediacms.py	BE-6	-	-	planned	package of 1 module joins media_sources (moved whole)
+backend/app/services/protected_media_protocol.py	backend/app/services/media_sources/protected_media_protocol.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/protected_media_providers.py	backend/app/services/media_sources/protected_media_providers.py	BE-6	-	-	planned	flat module -> domain media_sources; PLUGIN_PACKAGE is a string literal for import_module: rewrite it (or derive it from the package's __name__) in the move commit, else MediaCMS plugins stop loading with an INFO log
+backend/app/services/protected_media_types.py	backend/app/services/media_sources/protected_media_types.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/reauth.py	backend/app/services/auth/reauth.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/redaction/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/redaction/__init__.py	keep	-	-	-	keep	-
+backend/app/services/redaction/audio_mask.py	keep	-	-	-	keep	-
+backend/app/services/redaction/config.py	keep	-	-	-	keep	-
+backend/app/services/redaction/coverage.py	keep	-	-	-	keep	-
+backend/app/services/redaction/data/profanity_en.txt	keep	-	-	-	keep	-
+backend/app/services/redaction/detector_probe.py	keep	-	-	-	keep	-
+backend/app/services/redaction/detectors/__init__.py	keep	-	-	-	keep	-
+backend/app/services/redaction/detectors/llm.py	keep	-	-	-	keep	-
+backend/app/services/redaction/detectors/pii_engine.py	keep	-	-	-	keep	-
+backend/app/services/redaction/detectors/toxicity.py	keep	-	-	-	keep	-
+backend/app/services/redaction/detectors/wordlist.py	keep	-	-	yes	keep	-
+backend/app/services/redaction/edit_guard.py	keep	-	-	-	keep	-
+backend/app/services/redaction/egress_policy.py	keep	-	-	-	keep	-
+backend/app/services/redaction/engine_waiting.py	keep	-	-	-	keep	-
+backend/app/services/redaction/export_policy.py	keep	-	-	-	keep	-
+backend/app/services/redaction/llm_guard.py	keep	-	-	-	keep	-
+backend/app/services/redaction/masked_media.py	keep	-	-	-	keep	-
+backend/app/services/redaction/masked_render.py	keep	-	-	-	keep	-
+backend/app/services/redaction/rescan_coordination.py	keep	-	-	-	keep	-
+backend/app/services/redaction/reveal_audit.py	keep	-	-	-	keep	-
+backend/app/services/redaction/service.py	keep	-	-	-	keep	-
+backend/app/services/redaction/spans.py	keep	-	-	-	keep	-
+backend/app/services/redaction/summary_redaction.py	keep	-	-	-	keep	-
+backend/app/services/redis_cache_service.py	backend/app/services/system/redis_cache_service.py	BE-6	-	-	planned	flat module -> domain system
+backend/app/services/removed_member_service.py	backend/app/services/organizations/removed_member_service.py	BE-6	-	-	planned	flat module -> domain organizations
+backend/app/services/request_context.py	backend/app/services/access/request_context.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/scheduled_erasure_service.py	backend/app/services/privacy/scheduled_erasure_service.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/scheduled_job_settings.py	backend/app/services/system/scheduled_job_settings.py	BE-6	-	-	planned	flat module -> domain system
+backend/app/services/scim_group_service.py	backend/app/services/scim/scim_group_service.py	BE-6	-	-	planned	flat module -> domain scim
+backend/app/services/scim_queries.py	backend/app/services/scim/scim_queries.py	BE-6	-	-	planned	flat module -> domain scim
+backend/app/services/scim_service.py	backend/app/services/scim/scim_service.py	BE-6	-	-	planned	flat module -> domain scim
+backend/app/services/scim_token_service.py	backend/app/services/scim/scim_token_service.py	BE-6	-	-	planned	flat module -> domain scim
+backend/app/services/search/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/search/__init__.py	keep	-	-	-	keep	-
+backend/app/services/search/access_filter.py	keep	-	-	-	keep	-
+backend/app/services/search/availability_field.py	keep	-	-	-	keep	-
+backend/app/services/search/availability_stamp.py	keep	-	-	-	keep	-
+backend/app/services/search/chunk_index_migration.py	keep	-	-	-	keep	-
+backend/app/services/search/chunk_index_topology.py	keep	-	-	-	keep	-
+backend/app/services/search/chunk_rebuild.py	keep	-	-	-	keep	-
+backend/app/services/search/chunk_rebuild_disk.py	keep	-	-	-	keep	-
+backend/app/services/search/chunk_rebuild_run.py	keep	-	-	-	keep	-
+backend/app/services/search/chunk_rebuild_verify.py	keep	-	-	-	keep	-
+backend/app/services/search/chunk_retrieval.py	keep	-	-	-	keep	-
+backend/app/services/search/chunking_provenance.py	keep	-	-	-	keep	-
+backend/app/services/search/chunking_service.py	keep	-	-	-	keep	-
+backend/app/services/search/chunking_settings.py	keep	-	-	-	keep	-
+backend/app/services/search/collapse_bodies.py	keep	-	-	-	keep	-
+backend/app/services/search/collapsed_search.py	keep	-	-	-	keep	-
+backend/app/services/search/collection_file_index.py	keep	-	-	-	keep	-
+backend/app/services/search/copy_rebuild.py	keep	-	-	-	keep	-
+backend/app/services/search/derived_fields.painless	keep	-	-	-	keep	-
+backend/app/services/search/derived_fields.py	keep	-	-	yes	keep	-
+backend/app/services/search/did_you_mean.py	keep	-	-	-	keep	-
+backend/app/services/search/embedding_provenance.py	keep	-	-	-	keep	-
+backend/app/services/search/embedding_space.py	keep	-	-	-	keep	-
+backend/app/services/search/facet_collections.py	keep	-	-	-	keep	-
+backend/app/services/search/facets.py	keep	-	-	-	keep	-
+backend/app/services/search/field_options.py	keep	-	-	-	keep	-
+backend/app/services/search/file_index_metadata.py	keep	-	-	-	keep	-
+backend/app/services/search/file_rerank.py	keep	-	-	-	keep	-
+backend/app/services/search/filters.py	keep	-	-	-	keep	-
+backend/app/services/search/fusion.py	keep	-	-	-	keep	-
+backend/app/services/search/hidden_exclusion.py	keep	-	-	-	keep	-
+backend/app/services/search/highlighting.py	keep	-	-	-	keep	-
+backend/app/services/search/hybrid_highlight.py	keep	-	-	-	keep	-
+backend/app/services/search/hybrid_search_service.py	keep	-	-	-	keep	-
+backend/app/services/search/index_admin.py	keep	-	-	-	keep	-
+backend/app/services/search/index_health.py	keep	-	-	-	keep	-
+backend/app/services/search/index_inputs.py	keep	-	-	-	keep	-
+backend/app/services/search/index_retry.py	keep	-	-	-	keep	-
+backend/app/services/search/index_schema.py	keep	-	-	-	keep	-
+backend/app/services/search/index_tuning.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/search/indexing/__init__.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/bulk.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/chunk_plane.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/digest_plane.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/orphans.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/summary_plane.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/target.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing/vectors.py	keep	-	-	-	keep	-
+backend/app/services/search/indexing_service.py	keep	-	-	-	keep	-
+backend/app/services/search/infile_paging.py	keep	-	-	-	keep	-
+backend/app/services/search/language_fields.py	keep	-	-	-	keep	-
+backend/app/services/search/ml_ingest_pipelines.py	keep	-	-	-	keep	-
+backend/app/services/search/ml_model_deployment.py	keep	-	-	-	keep	-
+backend/app/services/search/ml_model_host.py	keep	-	-	-	keep	-
+backend/app/services/search/ml_model_registration.py	keep	-	-	-	keep	-
+backend/app/services/search/ml_model_service.py	keep	-	-	-	keep	-
+backend/app/services/search/model_switch.py	keep	-	-	-	keep	-
+backend/app/services/search/neural_bootstrap.py	keep	-	-	-	keep	-
+backend/app/services/search/notes/assistance.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/embedding-models.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/fusion.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/query-syntax.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/reindex-and-model-switch.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/relevance-arms.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/snippet-masking.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/speaker-label-in-index.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/speed-and-limits.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/synonyms-and-language-fields.md	keep	-	-	-	keep	-
+backend/app/services/search/notes/tenant-move.md	keep	-	-	-	keep	-
+backend/app/services/search/pipelines.py	keep	-	-	-	keep	-
+backend/app/services/search/plane_queries.py	keep	-	-	-	keep	-
+backend/app/services/search/query_building.py	keep	-	-	-	keep	-
+backend/app/services/search/query_syntax.py	keep	-	-	-	keep	-
+backend/app/services/search/query_syntax_apply.py	keep	-	-	-	keep	-
+backend/app/services/search/query_view.py	keep	-	-	-	keep	-
+backend/app/services/search/rebuild_run_queries.py	keep	-	-	-	keep	-
+backend/app/services/search/reindex_cancel.py	keep	-	-	-	keep	-
+backend/app/services/search/reindex_dispatch.py	keep	-	-	-	keep	-
+backend/app/services/search/reindex_lock.py	keep	-	-	-	keep	-
+backend/app/services/search/reindex_metadata.py	keep	-	-	-	keep	-
+backend/app/services/search/reindex_scope.py	keep	-	-	-	keep	-
+backend/app/services/search/relevance_arms.py	keep	-	-	-	keep	-
+backend/app/services/search/result_processing.py	keep	-	-	-	keep	-
+backend/app/services/search/search_cursor.py	keep	-	-	-	keep	-
+backend/app/services/search/search_infra.py	keep	-	-	-	keep	-
+backend/app/services/search/search_profile.py	keep	-	-	-	keep	-
+backend/app/services/search/search_totals.py	keep	-	-	-	keep	-
+backend/app/services/search/search_types.py	keep	-	-	-	keep	-
+backend/app/services/search/semantic_clause.py	keep	-	-	-	keep	-
+backend/app/services/search/semantic_highlight.py	keep	-	-	-	keep	-
+backend/app/services/search/sentence_splitter.py	keep	-	-	-	keep	-
+backend/app/services/search/settings_service.py	keep	-	-	-	keep	-
+backend/app/services/search/snippet_redaction.py	keep	-	-	-	keep	-
+backend/app/services/search/space_admin.py	keep	-	-	-	keep	-
+backend/app/services/search/space_health.py	keep	-	-	-	keep	-
+backend/app/services/search/space_overview.py	keep	-	-	-	keep	-
+backend/app/services/search/space_overview_queries.py	keep	-	-	-	keep	-
+backend/app/services/search/space_queries.py	keep	-	-	-	keep	-
+backend/app/services/search/space_registry.py	keep	-	-	-	keep	-
+backend/app/services/search/space_routing.py	keep	-	-	-	keep	-
+backend/app/services/search/split_bm25.py	keep	-	-	-	keep	-
+backend/app/services/search/suggestions.py	keep	-	-	-	keep	-
+backend/app/services/search/summary_plane_search.py	keep	-	-	-	keep	-
+backend/app/services/search/summary_search.py	keep	-	-	-	keep	-
+backend/app/services/search/synonym_analysis.py	keep	-	-	-	keep	-
+backend/app/services/search/synonym_rules.py	keep	-	-	-	keep	-
+backend/app/services/search/synonyms.py	keep	-	-	-	keep	-
+backend/app/services/search/syntax_clause.py	keep	-	-	-	keep	-
+backend/app/services/search/tenant_move.py	keep	-	-	-	keep	-
+backend/app/services/search/tenant_move_db.py	keep	-	-	-	keep	-
+backend/app/services/search/tenant_move_end.py	keep	-	-	-	keep	-
+backend/app/services/search/tenant_move_progress.py	keep	-	-	-	keep	-
+backend/app/services/search/tenant_move_queries.py	keep	-	-	-	keep	-
+backend/app/services/search/tenant_scope.py	keep	-	-	-	keep	-
+backend/app/services/search/tenant_space_cache.py	keep	-	-	-	keep	-
+backend/app/services/search/two_phase_search.py	keep	-	-	-	keep	-
+backend/app/services/search_reindex_queries.py	backend/app/services/search/search_reindex_queries.py	BE-6	-	-	planned	flat module -> domain search
+backend/app/services/segment_words.py	backend/app/services/transcripts/segment_words.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/self_erasure_service.py	backend/app/services/privacy/self_erasure_service.py	BE-6	-	-	planned	flat module -> domain privacy
+backend/app/services/service_token_queries.py	backend/app/services/accounts/service_token_queries.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/service_token_service.py	backend/app/services/accounts/service_token_service.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/session_cap_service.py	backend/app/services/auth/session_cap_service.py	BE-6	-	-	planned	flat module -> domain auth
+backend/app/services/similarity_service.py	backend/app/services/speakers/similarity_service.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/smart_speaker_suggestion_service.py	backend/app/services/speakers/smart_speaker_suggestion_service.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_attribute_settings.py	backend/app/services/speakers/speaker_attribute_settings.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_avatar_service.py	backend/app/services/speakers/speaker_avatar_service.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_cleanup.py	backend/app/services/speakers/speaker_cleanup.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_cluster_queries.py	backend/app/services/clustering/speaker_cluster_queries.py	BE-6	-	-	planned	flat module -> domain clustering
+backend/app/services/speaker_clustering_service.py	backend/app/services/clustering/speaker_clustering_service.py	BE-6	-	-	planned	flat module -> domain clustering
+backend/app/services/speaker_correction_carryover.py	backend/app/services/speakers/speaker_correction_carryover.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_gender.py	backend/app/services/speakers/speaker_gender.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_identity_history.py	backend/app/services/speakers/speaker_identity_history.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_identity_moves.py	backend/app/services/speakers/speaker_identity_moves.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_identity_rules.py	backend/app/services/speakers/speaker_identity_rules.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_label_backfill.py	backend/app/services/speakers/speaker_label_backfill.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_label_queries.py	backend/app/services/speakers/speaker_label_queries.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_list_queries.py	backend/app/services/speakers/speaker_list_queries.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_lookup_queries.py	backend/app/services/speakers/speaker_lookup_queries.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_match_errors.py	backend/app/services/speaker_matching/speaker_match_errors.py	BE-6	-	-	planned	flat module -> domain speaker_matching
+backend/app/services/speaker_matching/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/__init__.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/match_handling.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/match_queries.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/match_storage.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/processing.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/profiles.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/propagation.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching/thresholds.py	keep	-	-	-	keep	-
+backend/app/services/speaker_matching_service.py	backend/app/services/speaker_matching/speaker_matching_service.py	BE-6	-	-	planned	flat module -> domain speaker_matching
+backend/app/services/speaker_profile_activity.py	backend/app/services/speakers/speaker_profile_activity.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_profile_queries.py	backend/app/services/speakers/speaker_profile_queries.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_profile_rename.py	backend/app/services/speakers/speaker_profile_rename.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_provenance_view.py	backend/app/services/speakers/speaker_provenance_view.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_rename_tracker.py	backend/app/services/speakers/speaker_rename_tracker.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_status_service.py	backend/app/services/speakers/speaker_status_service.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_timeline.py	backend/app/services/speakers/speaker_timeline.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/speaker_timeline_queries.py	backend/app/services/speakers/speaker_timeline_queries.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/storage_absence.py	backend/app/services/storage/storage_absence.py	BE-6	-	-	planned	flat module -> domain storage
+backend/app/services/storage_backend.py	backend/app/services/storage/storage_backend.py	BE-6	-	-	planned	flat module -> domain storage
+backend/app/services/storage_presign_identity.py	backend/app/services/storage/storage_presign_identity.py	BE-6	-	-	planned	flat module -> domain storage
+backend/app/services/storage_recovery_service.py	backend/app/services/storage/storage_recovery_service.py	BE-6	-	-	planned	flat module -> domain storage
+backend/app/services/storage_versions.py	backend/app/services/storage/storage_versions.py	BE-6	-	-	planned	flat module -> domain storage
+backend/app/services/subtitle_service.py	backend/app/services/captions/subtitle_service.py	BE-6	-	-	planned	flat module -> domain captions
+backend/app/services/summary_envelope.py	backend/app/services/summaries/summary_envelope.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/summary_export_service.py	backend/app/services/summaries/summary_export_service.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/summary_in_flight.py	backend/app/services/summaries/summary_in_flight.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/summary_prompt_queries.py	backend/app/services/summaries/summary_prompt_queries.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/summary_template_resolution.py	backend/app/services/summaries/summary_template_resolution.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/support_access_lifecycle.py	backend/app/services/access/support_access_lifecycle.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/support_access_queries.py	backend/app/services/access/support_access_queries.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/support_access_service.py	backend/app/services/access/support_access_service.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/system_setting_queries.py	backend/app/services/system/system_setting_queries.py	BE-6	-	-	planned	flat module -> domain system
+backend/app/services/system_settings_service.py	backend/app/services/system/system_settings_service.py	BE-6	-	-	planned	flat module -> domain system
+backend/app/services/tag_bulk.py	backend/app/services/tags/tag_bulk.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_catalog.py	backend/app/services/tags/tag_catalog.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_collisions.py	backend/app/services/tags/tag_collisions.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_files.py	backend/app/services/tags/tag_files.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_fold.py	backend/app/services/tags/tag_fold.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_operations.py	backend/app/services/tags/tag_operations.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_scope.py	backend/app/services/tags/tag_scope.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_service.py	backend/app/services/tags/tag_service.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_sharing.py	backend/app/services/tags/tag_sharing.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_stored_names.py	backend/app/services/tags/tag_stored_names.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/tag_tenant_repair.py	backend/app/services/tags/tag_tenant_repair.py	BE-6	-	-	planned	flat module -> domain tags
+backend/app/services/takedown_authority.py	backend/app/services/takedown/takedown_authority.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/takedown_notice_queries.py	backend/app/services/takedown/takedown_notice_queries.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/takedown_notice_service.py	backend/app/services/takedown/takedown_notice_service.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/takedown_notices.py	backend/app/services/takedown/takedown_notices.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/takedown_notification_service.py	backend/app/services/takedown/takedown_notification_service.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/takedown_predicates.py	backend/app/services/takedown/takedown_predicates.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/takedown_service.py	backend/app/services/takedown/takedown_service.py	BE-6	-	-	planned	flat module -> domain takedown
+backend/app/services/task_detection_errors.py	backend/app/services/jobs/task_detection_errors.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_detection_post_transcription.py	backend/app/services/jobs/task_detection_post_transcription.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_detection_service.py	backend/app/services/jobs/task_detection_service.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_detection_stuck.py	backend/app/services/jobs/task_detection_stuck.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_endpoint_queries.py	backend/app/services/jobs/task_endpoint_queries.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_filtering_service.py	backend/app/services/jobs/task_filtering_service.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_list_query.py	backend/app/services/jobs/task_list_query.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_recovery_post_transcription.py	backend/app/services/jobs/task_recovery_post_transcription.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_recovery_retry.py	backend/app/services/jobs/task_recovery_retry.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_recovery_service.py	backend/app/services/jobs/task_recovery_service.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_recovery_stuck.py	backend/app/services/jobs/task_recovery_stuck.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/task_row_supersede.py	backend/app/services/jobs/task_row_supersede.py	BE-6	-	-	planned	flat module -> domain jobs
+backend/app/services/telemetry.py	backend/app/services/system/telemetry.py	BE-6	-	-	planned	flat module -> domain system
+backend/app/services/temp_audio_probe.py	backend/app/services/media/temp_audio_probe.py	BE-6	-	-	planned	flat module -> domain media
+backend/app/services/tenant_scope.py	backend/app/services/access/tenant_scope.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/tenant_stamp_backfill.py	backend/app/services/organizations/tenant_stamp_backfill.py	BE-6	-	yes	planned	flat module -> domain organizations
+backend/app/services/text_preprocessing.py	backend/app/services/summaries/text_preprocessing.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/thumbnail.py	backend/app/services/media/thumbnail.py	BE-6	-	-	planned	flat module -> domain media
+backend/app/services/topic_extraction_service.py	backend/app/services/summaries/topic_extraction_service.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/topic_suggestion_queries.py	backend/app/services/summaries/topic_suggestion_queries.py	BE-6	-	-	planned	flat module -> domain summaries
+backend/app/services/transcript_document/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/transcript_document/__init__.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/blocks.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/build.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/docx_renderer.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/fonts.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/layout.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/model.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/pdf_renderer.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/render.py	keep	-	-	-	keep	-
+backend/app/services/transcript_document/scripts.py	keep	-	-	-	keep	-
+backend/app/services/transcript_export_json.py	backend/app/services/transcripts/transcript_export_json.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_export_markdown.py	backend/app/services/transcripts/transcript_export_markdown.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_export_markdown_text.py	backend/app/services/transcripts/transcript_export_markdown_text.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_export_service.py	backend/app/services/transcripts/transcript_export_service.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_export_summary.py	backend/app/services/transcripts/transcript_export_summary.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_export_summary_markdown.py	backend/app/services/transcripts/transcript_export_summary_markdown.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_export_text.py	backend/app/services/transcripts/transcript_export_text.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_export_turns.py	backend/app/services/transcripts/transcript_export_turns.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcript_import/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/transcript_import/__init__.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/ids.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/model.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/parsers/__init__.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/parsers/base.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/parsers/captions.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/parsers/opentranscribe_json.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/parsers/registry.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/reasons.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/rows.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/service.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/staging.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/submit.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/timings.py	keep	-	-	-	keep	-
+backend/app/services/transcript_import/writer.py	keep	-	-	-	keep	-
+backend/app/services/transcript_realign/CLAUDE.md	backend/app/services/transcripts/transcript_realign/CLAUDE.md	BE-6	-	-	planned	moved whole with its package
+backend/app/services/transcript_realign/__init__.py	backend/app/services/transcripts/transcript_realign/__init__.py	BE-6	-	-	planned	package of 2 modules joins transcripts (segment edits), moved whole; departs from 'depends on most' (redaction.spans, a check only) with that reason
+backend/app/services/transcript_realign/realign.py	backend/app/services/transcripts/transcript_realign/realign.py	BE-6	-	-	planned	moved whole with its package
+backend/app/services/transcript_realign/repository.py	backend/app/services/transcripts/transcript_realign/repository.py	BE-6	-	-	planned	moved whole with its package
+backend/app/services/transcript_segment_queries.py	backend/app/services/transcripts/transcript_segment_queries.py	BE-6	-	-	planned	flat module -> domain transcripts
+backend/app/services/transcription_defaults.py	backend/app/services/transcription/transcription_defaults.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/transcription_fairness.py	backend/app/services/transcription/transcription_fairness.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/transcription_retry.py	backend/app/services/transcription/transcription_retry.py	BE-6	-	-	planned	flat module -> domain transcription
+backend/app/services/trash_access.py	backend/app/services/trash/trash_access.py	BE-6	-	-	planned	flat module -> domain trash
+backend/app/services/trash_purge.py	backend/app/services/trash/trash_purge.py	BE-6	-	-	planned	flat module -> domain trash
+backend/app/services/trash_queries.py	backend/app/services/trash/trash_queries.py	BE-6	-	-	planned	flat module -> domain trash
+backend/app/services/trash_service.py	backend/app/services/trash/trash_service.py	BE-6	-	-	planned	flat module -> domain trash
+backend/app/services/upload_prepare_queries.py	backend/app/services/files/upload_prepare_queries.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/usage_service.py	backend/app/services/llm/usage_service.py	BE-6	-	-	planned	flat module -> domain llm
+backend/app/services/user_deletion_service.py	backend/app/services/accounts/user_deletion_service.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/user_file_queries.py	backend/app/services/files/user_file_queries.py	BE-6	-	-	planned	flat module -> domain files
+backend/app/services/user_media_source_queries.py	backend/app/services/media_sources/user_media_source_queries.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/user_queries.py	backend/app/services/accounts/user_queries.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/user_setting_queries.py	backend/app/services/accounts/user_setting_queries.py	BE-6	-	-	planned	flat module -> domain accounts
+backend/app/services/uuid_helpers.py	backend/app/services/access/uuid_helpers.py	BE-6	-	-	planned	flat module -> domain access
+backend/app/services/video_processing_host.py	backend/app/services/media/video_processing_host.py	BE-6	-	-	planned	flat module -> domain media
+backend/app/services/video_processing_service.py	backend/app/services/media/video_processing_service.py	BE-6	-	-	planned	flat module -> domain media
+backend/app/services/video_subtitle_burn.py	backend/app/services/captions/video_subtitle_burn.py	BE-6	-	-	planned	flat module -> domain captions
+backend/app/services/voiceprint_extractor.py	backend/app/services/speakers/voiceprint_extractor.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/voiceprint_orphan_sweep.py	backend/app/services/speakers/voiceprint_orphan_sweep.py	BE-6	-	-	planned	flat module -> domain speakers
+backend/app/services/voiceprint_upgrade/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/__init__.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/_db.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/catchup.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/control.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/csv_export.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/detect.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/embed_file.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/embed_phase.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/fingerprint.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/finish.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/held.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/notify.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/rebuild.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/reembed.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/rematch.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/__init__.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/_common.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/catchup.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/exports.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/holds.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/items.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/review_display.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/reviews.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/runs.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/scans.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/repository/worker_reads.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/retire.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/review_actions.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/review_queue.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/runner.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/scope.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/source_index.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/step_types.py	keep	-	-	-	keep	-
+backend/app/services/voiceprint_upgrade/vocab.py	keep	-	-	-	keep	-
+backend/app/services/watch_email_queries.py	backend/app/services/watch_sources/watch_email_queries.py	BE-6	-	-	planned	flat module -> domain watch_sources
+backend/app/services/watch_email_service.py	backend/app/services/watch_sources/watch_email_service.py	BE-6	-	-	planned	flat module -> domain watch_sources
+backend/app/services/watch_settings_service.py	backend/app/services/watch_sources/watch_settings_service.py	BE-6	-	-	planned	flat module -> domain watch_sources
+backend/app/services/watch_source_queries.py	backend/app/services/watch_sources/watch_source_queries.py	BE-6	-	-	planned	flat module -> domain watch_sources
+backend/app/services/watch_sources/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/services/watch_sources/__init__.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/base.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/folder_browser.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/fs_events/__init__.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/fs_events/detection.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/fs_events/dispatcher.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/fs_events/handler.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/fs_events/observers.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/fs_events/status.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/fs_events/supervisor.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/local_client.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/multipart.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/processing.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/s3_client.py	keep	-	-	-	keep	-
+backend/app/services/watch_sources/smb_client.py	keep	-	-	-	keep	-
+backend/app/services/ws_admission.py	backend/app/services/notifications/ws_admission.py	BE-6	-	-	planned	flat module -> domain notifications
+backend/app/services/youtube_policy.py	backend/app/services/media_sources/youtube_policy.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/services/youtube_rate_limiter.py	backend/app/services/media_sources/youtube_rate_limiter.py	BE-6	-	-	planned	flat module -> domain media_sources
+backend/app/startup/__init__.py	keep	-	-	-	keep	-
+backend/app/startup/maintenance.py	keep	-	-	-	keep	-
+backend/app/startup/migrate.py	keep	-	-	-	keep	-
+backend/app/startup/warmups.py	keep	-	-	-	keep	-
+backend/app/transcription/CLAUDE.md	DELETE	BE-6	-	-	planned	still-true text merged into services/diarization/CLAUDE.md in the same commit; re-point its readers (root CLAUDE.md map, engine_client/contract.py:5, tasks/transcription docstrings)
+backend/app/transcription/__init__.py	DELETE	BE-6	-	-	planned	re-exports only; tasks/transcription/pipelines.py re-pointed in the move commit. The same commit removes app.transcription from backend/pyproject.toml (no-api source_modules and the layer 'services : transcription') and from backend/tests/unit/test_import_contracts.py:175, or lint-imports fails ('Module app.transcription does not exist')
+backend/app/transcription/boundary_resolver.py	backend/app/services/diarization/boundary_resolver.py	BE-6	-	-	planned	app/transcription folded
+backend/app/transcription/config.py	backend/app/services/transcription/config.py	BE-6	-	-	planned	app/transcription folded: per-job settings sent to the engine
+backend/app/transcription/diarize_result.py	backend/app/services/diarization/diarize_result.py	BE-6	-	-	planned	app/transcription folded
+backend/app/transcription/engine/__init__.py	DELETE	BE-6	-	-	planned	re-exports only
+backend/app/transcription/engine/audio_loader.py	backend/app/engine_client/audio_loader.py	BE-6	-	-	planned	app/transcription folded: cleans the shared-volume WAV of an engine job
+backend/app/transcription/engine/config.py	backend/app/engine_client/config.py	BE-6	-	-	planned	app/transcription folded: the engine request's settings half, beside request_builder. Keeps its function-level import of services.system_settings_service and gains engine_client -> services.transcription.config; engine_client is in no import-linter contract and already has six such edges (BE-2 decides whether it gets one)
+backend/app/transcription/engine/job.py	backend/app/engine_client/job.py	BE-6	-	-	planned	app/transcription folded: the engine result half, beside mapping
+backend/app/transcription/segment_dedup.py	backend/app/services/diarization/segment_dedup.py	BE-6	-	-	planned	app/transcription folded. No production importer: the Python oracle of the ot-engine-assemble goldens (test_segment_dedup.py, backend/scripts/boundary_replay.py, scripts/engine_fixtures/gen_assembly_goldens.py import it; it imports app.engine_client.text). Moved, not deleted; the owner decides when the goldens are frozen and it goes (BE-7)
+backend/app/transcription/speaker_assigner.py	backend/app/services/diarization/speaker_assigner.py	BE-6	-	-	planned	app/transcription folded: the diarization merge step
+backend/app/utils/CLAUDE.md	keep	-	-	-	keep	-
+backend/app/utils/README.md	keep	-	-	-	keep	-
+backend/app/utils/__init__.py	keep	-	-	-	keep	-
+backend/app/utils/audio_stream.py	keep	-	-	-	keep	-
+backend/app/utils/benchmark_timing.py	keep	-	-	-	keep	-
+backend/app/utils/boot_once.py	keep	-	-	-	keep	-
+backend/app/utils/bounded_transfer.py	keep	-	-	-	keep	-
+backend/app/utils/client_ip.py	keep	-	-	-	keep	-
+backend/app/utils/content_disposition.py	keep	-	-	-	keep	-
+backend/app/utils/cosine_space.py	keep	-	-	-	keep	-
+backend/app/utils/csv_safe.py	keep	-	-	-	keep	-
+backend/app/utils/db_helpers.py	keep	-	-	-	keep	-
+backend/app/utils/download_names.py	keep	-	-	-	keep	-
+backend/app/utils/encryption.py	keep	-	-	-	keep	-
+backend/app/utils/error_classification.py	keep	-	-	-	keep	-
+backend/app/utils/exception_log_safety.py	keep	-	-	-	keep	-
+backend/app/utils/file_hash.py	backend/app/services/files/file_hash.py	BE-6	-	-	planned	layering (a): fixes 4 planned and 2 kept utils lines
+backend/app/utils/file_retry.py	backend/app/services/jobs/file_retry.py	BE-6	-	-	planned	layering (a): fixes 7 planned and 2 kept lines
+backend/app/utils/file_validation.py	keep	-	-	-	keep	-
+backend/app/utils/filename.py	keep	-	-	-	keep	-
+backend/app/utils/gpu_stats.py	backend/app/services/system/gpu_stats.py	BE-6	-	-	planned	follows stats_helpers, its only foundation importer
+backend/app/utils/hf_hub_offline.py	keep	-	-	-	keep	-
+backend/app/utils/language.py	keep	-	-	-	keep	-
+backend/app/utils/lite_mode.py	keep	-	-	-	keep	-
+backend/app/utils/llm_log_safety.py	keep	-	-	-	keep	-
+backend/app/utils/media_origin.py	keep	-	-	-	keep	-
+backend/app/utils/media_private_hosts.py	keep	-	-	-	keep	-
+backend/app/utils/media_types.py	keep	-	-	-	keep	-
+backend/app/utils/module_probe.py	keep	-	-	-	keep	-
+backend/app/utils/prompt_manager.py	backend/app/services/summaries/prompt_manager.py	BE-6	-	-	planned	layering (a) and L1: imported only by the summaries domain
+backend/app/utils/redis_lease.py	keep	-	-	-	keep	-
+backend/app/utils/rttm.py	backend/app/services/transcription/rttm.py	BE-6	-	-	planned	L1: its only app importer is transcript_comparison, which moves to services/transcription (other users: backend/scripts, tests)
+backend/app/utils/scratch_volume.py	keep	-	-	-	keep	-
+backend/app/utils/segment_postprocess.py	backend/app/services/diarization/segment_postprocess.py	BE-6	-	-	planned	layering (a): imported only by transcription tasks; follows boundary_resolver
+backend/app/utils/smtp_transport.py	keep	-	-	-	keep	-
+backend/app/utils/speaker_identity_detail.py	keep	-	-	-	keep	-
+backend/app/utils/speaker_identity_history.py	keep	-	-	-	keep	-
+backend/app/utils/speaker_identity_source.py	keep	-	-	-	keep	-
+backend/app/utils/speaker_labels.py	keep	-	-	-	keep	-
+backend/app/utils/speaker_name_rules.py	keep	-	-	-	keep	-
+backend/app/utils/speaker_stats.py	keep	-	-	-	keep	-
+backend/app/utils/sql_like.py	keep	-	-	-	keep	-
+backend/app/utils/stats_helpers.py	backend/app/services/system/stats_helpers.py	BE-6	-	-	planned	layering (a): fixes 5 planned and 2 kept utils lines
+backend/app/utils/stuck_file_recovery.py	backend/app/services/jobs/stuck_file_recovery.py	BE-6	-	-	planned	layering (a): fixes 4 planned and 2 kept lines
+backend/app/utils/summary_settings.py	backend/app/services/summaries/summary_settings.py	BE-6	-	-	planned	layering (a): fixes 2 utils lines
+backend/app/utils/task_cancel.py	backend/app/services/jobs/task_cancel.py	BE-6	-	-	planned	layering (a): its foundation importers (file_retry, stuck_file_recovery) move too
+backend/app/utils/task_lock.py	keep	-	-	-	keep	-
+backend/app/utils/task_secret_handoff.py	keep	-	-	-	keep	-
+backend/app/utils/task_utils.py	keep	-	-	-	keep	-
+backend/app/utils/tenant_sharing.py	backend/app/services/access/tenant_sharing.py	BE-6	-	-	planned	layering (a): its foundation importers (file_hash, prompt_manager) move too
+backend/app/utils/time_format.py	keep	-	-	-	keep	-
+backend/app/utils/transcript_builders.py	backend/app/services/transcripts/transcript_builders.py	BE-6	-	-	planned	layering (a): fixes utils -> services.redaction.service
+backend/app/utils/transcript_comparison.py	backend/app/services/transcription/transcript_comparison.py	BE-6	-	-	planned	layering (a): only importer is tasks/baseline_export (JOB-1 places it; follow that domain if it differs)
+backend/app/utils/url_validation.py	keep	-	-	-	keep	-
+backend/app/utils/user_settings_helpers.py	backend/app/services/accounts/user_settings_helpers.py	BE-6	-	-	planned	layering (a): only task importers; user settings are the accounts domain
+backend/app/utils/uuid7.py	keep	-	-	-	keep	-
+backend/app/utils/uuid_parse.py	keep	-	-	-	keep	-
+backend/app/utils/websocket_notify.py	keep	-	-	-	keep	-

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_parity_ledger.py"
 _LEDGER = "backend/tests/parity/ledger/be-7.tsv"
 _TWO_TESTS = (

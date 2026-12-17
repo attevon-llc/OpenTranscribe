@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_test_skips.py"
 # Built from pieces so this file carries no skip site of its own.
 _PY_SKIP = "def test_a():\n    pytest." + "skip('no')\n"

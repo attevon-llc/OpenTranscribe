@@ -135,6 +135,7 @@ def test_engine_proto_drift_hook_uses_the_exact_dev_pin() -> None:
     [
         ("guard-yaml-lint", "yamllint"),
         ("guard-sql-lint", "sqlfluff"),
+        ("guard-shell-dead-code", "shellcheck-py"),
     ],
 )
 def test_lint_ratchet_hooks_use_the_exact_dev_pin(hook_id: str, package: str) -> None:
@@ -142,3 +143,15 @@ def test_lint_ratchet_hooks_use_the_exact_dev_pin(hook_id: str, package: str) ->
     # constant); the hook env must carry exactly that pin or the guard refuses every CI run.
     config, req = _load()
     assert _hook_dependencies(config, hook_id) == [f"{package}=={_dev_pin(req, package)}"]
+
+
+def test_shellcheck_hook_rev_equals_the_dead_code_ratchet_pin() -> None:
+    # The shellcheck hook and guard-shell-dead-code must run one ShellCheck release: the hook
+    # repository's tags are the shellcheck-py versions (v0.12.0.1).
+    config, req = _load()
+    revs = [
+        str(r["rev"])
+        for r in config["repos"]
+        if r.get("repo") == "https://github.com/shellcheck-py/shellcheck-py"
+    ]
+    assert revs == [f"v{_dev_pin(req, 'shellcheck-py')}"]

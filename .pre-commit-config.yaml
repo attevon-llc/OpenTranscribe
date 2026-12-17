@@ -716,6 +716,18 @@ repos:
         additional_dependencies: ['sqlfluff==4.6.1']
         pass_filenames: false
         files: \.sql$|^scripts/guards/(check_sql_lint\.py|_baseline\.py|config/sqlfluff\.cfg|baselines/sql_lint\.txt)$
+      # ShellCheck's dead-code findings, SC2329 (function never invoked) and SC2317 (unreachable
+      # command), are `info`, below the shellcheck hook's --severity=warning, and ShellCheck has no
+      # baseline; this ratchet counts them per path::code (baselines/shell_dead_code.txt). Same
+      # shellcheck-py pin as the shellcheck hook. About 75 s over every tracked script, so push stage.
+      - id: guard-shell-dead-code
+        name: shell dead code ratchet (shellcheck SC2329/SC2317, baselined)
+        entry: python scripts/guards/check_shell_dead_code.py
+        language: python
+        additional_dependencies: ['shellcheck-py==0.12.0.1']
+        pass_filenames: false
+        files: \.(sh|bash)$|^scripts/guards/(check_shell_dead_code\.py|_baseline\.py|baselines/shell_dead_code\.txt)$
+        stages: [pre-push]
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

@@ -123,7 +123,7 @@ stages:
         severity: blocking
 
       - id: gh-active-account
-        description: The active `gh` account on github.com is the one the release expects (RELEASE_GH_ACCOUNT); tags, releases and comments are made as it
+        description: The active `gh` account on github.com is logged in, and is RELEASE_GH_ACCOUNT when that optional variable is set; its login is recorded
         severity: blocking
 
       - id: remote-builder

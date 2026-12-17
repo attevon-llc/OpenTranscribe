@@ -47,6 +47,7 @@ HOOK_GUARDS=(
     "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"
     "audit-tests=audit-tests"
+    "naming-leaks=guard-naming-leaks"
     "layout-root=guard-root-entries"
     "layout-scripts=guard-scripts-layout"
     "layout-backend=guard-backend-layout"

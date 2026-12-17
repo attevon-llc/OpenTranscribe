@@ -351,7 +351,7 @@ Confirm the UI footer or API response shows the expected version number.
 ### A 0.6.x `update-full` stopped with an error
 
 Your data is intact. Fetch the new release's `opentranscribe.sh` (see
-[Upgrading to 0.7.0](./upgrading-to-0-7-0.md#upgrade-with-the-070-manager)), set `OT_IMAGE_TAG` in
+[Upgrading to 0.7.0](./upgrading-to-0-7-0.md#upgrade-from-06x-with-the-070-manager)), set `OT_IMAGE_TAG` in
 `.env` to that release, and run `./opentranscribe.sh update-full` once more. The new manager needs
 Docker Compose 2.24.0 or newer and stops before changing anything if yours is older.
 

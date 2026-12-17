@@ -29,8 +29,10 @@ or `#which-combinations-are-valid` instead.
 
 - Partials start with `_` (never routed) and are imported as MDX components
   (`import X from './_generated/x.md'`). Comments in MDX are `{/* ... */}`, not `<!-- -->`.
-- Custom heading ids (`## Title {#id}`) do NOT parse in this MDX setup and break the build; rely
-  on the generated slug.
+- Custom heading ids: rely on the generated slug and link to it. The bare form (`## Title {#id}`)
+  does NOT parse in this MDX setup and breaks the build
+  (`backend/tests/unit/tooling/test_docs_heading_id_syntax.py` fails on it at commit time), and the
+  comment form `{/* #id */}` builds but trips markdownlint (MD037, MD051).
 - Describe UI with its real labels from `frontend/src/lib/i18n/locales/en.json`. A feature that
   only the API exposes (today: `disable_diarization` upload flag) must be described as API-only.
 - Claims about processing must match `services/pipeline_plan.py`, not intent: e.g.

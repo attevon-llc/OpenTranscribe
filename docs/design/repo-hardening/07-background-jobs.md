@@ -1,6 +1,7 @@
 # 07 Background jobs (Celery)
 
-- Status: planned
+- Status: in progress. Phase 1 done: JOB-1 (`inventory/jobs.tsv`,
+  `inventory/move-map.tasks.tsv`), verified by XL-3
 - Requirements: R2, R9, R10, R13, R14, R15, R17 ([list](00-requirements.md))
 - Depends on: 02
 - Work items: JOB-1, JOB-2, JOB-3, JOB-4, JOB-5
@@ -36,9 +37,9 @@ Re-measured 2026-12-17 at 874949b7d (`ast` over the decorators; no worker was st
 | `backend/app/tasks` | 119 Python files, 30.6K lines |
 | Task functions | 143, all under `tasks/`. **Every one has an explicit `name=`** (for example `watch_source.scan_all`); none takes its name from its module path |
 | Registration | `core/celery.py` lists the task modules by dotted path in `include=`. A module missing from the list is not imported, so its tasks are not registered |
-| Routes | `TASK_ROUTES` has 141 entries; `INTENTIONALLY_UNROUTED_TASKS` has 1; `test_task_routes_complete.py` fails on a task with neither. 11 queues in `core/queues.py` |
+| Routes | 143 registered tasks = 142 routed + 1 allowlisted (`transcription.gpu_transcribe` in `INTENTIONALLY_UNROUTED_TASKS`); `test_task_routes_complete.py` fails on a task with neither. 11 queues in `core/queues.py` |
 | Schedule | 37 entries in `core/celery_beat.py` |
-| Retry and time-limit options on decorators | 137 in all, set per task: `max_retries` 38, `acks_late` 16, `reject_on_worker_lost` 14, `default_retry_delay` 13, `retry_backoff` 13, `autoretry_for` 10, `soft_time_limit` 10, `time_limit` 9, `retry_backoff_max` 8, `retry_jitter` 6. No task uses a shared base class |
+| Retry and time-limit options on decorators | Set per task: `max_retries` 42, `acks_late` 16, `reject_on_worker_lost` 14, `default_retry_delay` 13, `retry_backoff` 13, `autoretry_for` 10, `soft_time_limit` 10, `time_limit` 9, `retry_backoff_max` 8, `retry_jitter` 6. No task uses a shared base class |
 | Likely one-off migration tasks | 8 modules and one package by name (`*migration*`, `*backfill*`, `voiceprint_upgrade/`: embedding, speaker, thumbnail and playback migrations, a tenant backfill, the voiceprint upgrade); JOB-1 confirms |
 | Leftovers | `tasks/speaker_tasks.py`, a re-export module "for legacy imports", still in `include=` |
 | `CLAUDE.md` guide | `backend/app/tasks/CLAUDE.md`, 395 lines, including the session-lifetime rule |
@@ -104,9 +105,17 @@ Phase 3a, first in the tasks chain. BE-2 (plan 06) waits for it.
   for the base task classes (in `core/`, because the top of `tasks/` holds domain folders
   only); decorator lines across `backend/app/tasks/`; `scripts/session-lifetime-allowlist.txt`.
 - **Steps:**
-  1. Define the policies JOB-1 proposed (short, long, external-call) as base task classes with
-     retry, backoff, acknowledgement and time limits as class attributes, the way the Celery
-     guide describes custom task classes. One commit, with unit tests of each policy.
+  1. Define the three policies JOB-1 proposed (`inventory/jobs.tsv`, column `policy`) as base
+     task classes with retry, backoff, acknowledgement and time limits as class attributes, the
+     way the Celery guide describes custom task classes. One commit, with unit tests of each
+     policy:
+     - `none`: early acknowledgement, `max_retries = 0`;
+     - `transient`: `autoretry_for` the transient errors, `retry_backoff` from 30 s up to
+       `retry_backoff_max` 600 s, `retry_jitter`, `max_retries = 4`;
+     - `durable`: `transient` plus `acks_late` and `reject_on_worker_lost`, only for tasks JOB-1
+       classed idempotent.
+     A row whose `finding` says the retry options configure nothing (no `self.retry`, no
+     `autoretry_for`) gets its policy set explicitly.
   2. Move each task to its policy with `base=`, one commit per domain folder; delete the
      options the policy now carries. A task that needs different values keeps them, with the
      reason in one line, and goes on the exception list.
@@ -116,6 +125,10 @@ Phase 3a, first in the tasks chain. BE-2 (plan 06) waits for it.
      it twice. A change of retry, acknowledgement or time limit for a task is a behaviour
      change: say so in the commit, with the old and new values.
   4. Names: nothing to add (every task has `name=`). The task snapshot must stay equal.
+  5. Two gaps JOB-1 found, each with a failing test first: the reindex lease covers only the
+     dispatch phase of `reindex_transcripts`, not the batches it sends, so a second run can
+     start while batches still run; and an overlapping `recover_user_files` skips another
+     user's request instead of queueing it.
 - **Checks:** unit tests of the policies; the task snapshot test; `test_task_routes_complete.py`;
   `audit-session-lifetime`.
 - **Guard:** a test over the registered task table: every task has a named policy or a recorded
@@ -129,7 +142,8 @@ in task modules; BE-5 in four of them).
 
 - **Owns:** the task modules JOB-1 classed delete or merge, with their routes, schedule
   entries, `include=` lines and tests; a generated queue-map page in the developer guide, its
-  generator and hook stanza; the recovery test. Not `backend/app/api`: endpoints that sent a
+  generator and hook stanza; the recovery test; `scripts/guards/check_usage.py` and its test
+  (the task-no-test detector, step 6). Not `backend/app/api`: endpoints that sent a
   deleted task were removed by BE-7.
 - **Steps:**
   1. Delete in groups by area. Before each group, show that no sender of the name is left
@@ -143,7 +157,12 @@ in task modules; BE-5 in four of them).
   4. Generate the queue-map page from `celery_routing.py`: queue, tasks, pool type and
      concurrency constraint, which worker consumes it per footprint, longest task.
   5. Add a test that a job interrupted by a worker restart completes.
-  6. Give each task in the usage baseline a caller and a test, or delete it.
+  6. Tighten the task-no-test detector of `check_usage.py`: a docstring, a table row or a
+     monkeypatched fake that names a task is not a test of it; a test calls the task, runs it,
+     or asserts its dispatch. Red first: a planted test file that only names a task in a
+     docstring no longer counts. Then baseline the true list, 41 tasks with no exercising
+     test (`jobs.tsv`, column `test_files` as XL-3 corrected it), and give each a caller and a
+     test, or delete it.
 - **Checks:** `test_task_routes_complete.py`; `guard-vulture`; unit collection; generator
   `--check`. The recovery test is pending the full test run.
 - **Guard:** a ratchet on the registered task count; hook `queue-map-current` (the coordinator

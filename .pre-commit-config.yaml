@@ -768,6 +768,16 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # Docs name only links, setting names and routes that exist (the shared kit's guard; settings
+      # in scripts/guards/guards.toml). guard-doc-references keeps paths, modules and commands. Any
+      # code change can orphan a doc, so always_run, at the push stage like guard-doc-references.
+      - id: docs-vs-code
+        name: docs name only links, settings and routes that exist (baselined)
+        entry: python3 scripts/guards/check_docs_vs_code.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

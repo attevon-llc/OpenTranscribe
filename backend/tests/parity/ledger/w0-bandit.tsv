@@ -1,0 +1,3 @@
+# W0 bandit: the exclude_dirs check moved from entry syntax to the paths bandit really drops (its substring-or-fnmatch rule), so the venv-eval regression is caught
+backend/tests/unit/tooling/test_bandit_exclude_dirs.py::test_bandit_exclude_dirs_are_whole_path_segments	backend/tests/unit/tooling/test_bandit_exclude_dirs.py::test_developer_venvs_and_tests_are_not_scanned
+backend/tests/unit/tooling/test_bandit_exclude_dirs.py::test_the_check_rejects_a_bare_word	backend/tests/unit/tooling/test_bandit_exclude_dirs.py::test_the_rule_catches_the_two_entries_that_failed

@@ -114,9 +114,12 @@ module = "app.engine_client._gen.*"
 ignore_errors = true
 
 [tool.bandit]
-exclude_dirs = ["/tests/", "/venv/", "/.venv/", "/node_modules/"]
-# exclude_dirs entries are matched as SUBSTRINGS of the path, so each is wrapped in slashes: a bare
-# "tests" also skipped app modules such as api/endpoints/asr_connection_tests.py (0 lines scanned).
+exclude_dirs = ["/tests/", "*/venv*/*", "/.venv/", "/node_modules/"]
+# bandit drops a path when an entry is a SUBSTRING of it or an fnmatch glob matching it, so each
+# entry names whole path segments: a bare "tests" also skipped app modules such as
+# api/endpoints/asr_connection_tests.py (0 lines scanned). The venv entry is a glob, like
+# backend/.dockerignore's venv*/, because every developer venv must go: "/venv/" alone let the
+# recursive hook walk backend/venv-eval (the RAG judge venv, 5.0M lines, 2,105 findings).
 # Both bandit hooks read this file (`-c pyproject.toml` from the repo root); the backend file has no
 # bandit table. Each skip has a ruff rule that checks the same thing where the code is linted
 # with the backend's `S` family, so the finding is not lost, only reported once.

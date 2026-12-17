@@ -129,3 +129,31 @@ def test_unusable_root_exits_two(tmp_path: Path) -> None:
 @pytest.mark.unit
 def test_real_tree_is_clean() -> None:
     assert guard.main(["--root", str(_REPO), "--empty"]) == 0
+
+
+@pytest.mark.unit
+def test_given_files_are_checked_alone(tmp_path: Path) -> None:
+    root = _tree(tmp_path, {"docs/bad.md": f"ssh {_PRIVATE}:~/x\n", "docs/ok.md": "clean\n"})
+    assert _run(root, "docs/bad.md") == 1
+    assert _run(root, "docs/ok.md") == 0, "a leak in a file that was not given is the push stage's"
+    assert _run(root) == 1
+
+
+@pytest.mark.unit
+def test_given_files_apply_the_vendor_rule_by_path(tmp_path: Path) -> None:
+    root = _tree(
+        tmp_path,
+        {"backend/app/x.py": f"# {_VENDOR} auth\n", "docs/x.md": f"{_VENDOR} auth\n"},
+    )
+    assert _run(root, "backend/app/x.py") == 1
+    assert _run(root, "docs/x.md") == 0
+
+
+@pytest.mark.unit
+def test_given_files_judge_an_allowlist_line_only_for_those_paths(tmp_path: Path) -> None:
+    line = "docs/x.md::private-name\t1\textension-seam documented\n"
+    root = _tree(tmp_path, {"docs/x.md": f"{_PRIVATE}\n", "docs/y.md": "clean\n"}, allow=line)
+    assert _run(root, "docs/x.md") == 0
+    assert _run(root, "docs/y.md") == 0, (
+        "the line for docs/x.md is not stale for a run on docs/y.md"
+    )

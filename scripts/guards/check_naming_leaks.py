@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Guard: no private identifier and no cloud-vendor name where they must not appear.
 
-Two rule sets over ``git ls-files`` (no file arguments; one result in pre-commit and CI):
+Two rule sets over ``git ls-files``, or over the files given as arguments (the commit-stage hook
+passes the staged ones; the push stage and CI give none and walk the whole tree). With files, an
+allowlist line is judged only for the paths given:
 
 * ``private-name``, every tracked file, no directory exempt:
   (a) the literal private username that this repo once leaked (issue #874), stored base64-encoded
@@ -60,15 +62,15 @@ def _tracked(root: Path) -> list[str]:
     return [p for p in out.decode('utf-8', 'surrogateescape').split('\0') if p]
 
 
-def scan(root: Path) -> dict[str, int]:
-    """Hits per ``path::rule`` over the tracked files of ``root``."""
+def scan(root: Path, files: list[str] | None = None) -> dict[str, int]:
+    """Hits per ``path::rule`` over ``files``, or over the tracked files of ``root``."""
     found: dict[str, int] = {}
 
     def add(rel: str, rule: str, n: int) -> None:
         if n:
             found[f'{rel}::{rule}'] = found.get(f'{rel}::{rule}', 0) + n
 
-    for rel in _tracked(root):
+    for rel in _tracked(root) if files is None else files:
         path = root / rel
         if not path.is_file() or path.is_symlink():
             continue
@@ -104,12 +106,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
     parser.add_argument('--allowlist', type=Path, default=None, help='allowlist file')
     parser.add_argument('--empty', action='store_true', help='ignore the allowlist; print all')
+    parser.add_argument('files', nargs='*', help='check only these repo-relative files')
     args = parser.parse_args(argv)
     try:
         root = args.root or bl.find_root(_HERE, ('backend/app',))
         allow_path = args.allowlist or _HERE / 'allowlists' / 'naming_leaks.txt'
         allow = {} if args.empty else bl.load(allow_path)
-        findings = scan(root)
+        files = sorted(set(args.files)) if args.files else None
+        if files is not None:
+            allow = {k: v for k, v in allow.items() if k.split('::', 1)[0] in files}
+        findings = scan(root, files)
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2

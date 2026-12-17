@@ -16,7 +16,7 @@ bring-your-own AI and transcription connections, transcript import, and a broad 
 interface, the backend, privacy controls and security. Upgrading from 0.6.x: read
 [Upgrading to 0.7.0](https://docs.opentranscribe.app/docs/operations/upgrading-to-0-7-0) and the
 Upgrade Notes below first. The voiceprint upgrade is one-way, so back up the database and snapshot
-OpenSearch before you upgrade. Database revisions `v458` to `v497`.
+OpenSearch before you upgrade. Database revisions `v458` to `v502`.
 
 ### Highlights
 
@@ -39,6 +39,8 @@ Items marked **Action** can stop an existing install until you change something.
 - **Action: upgrading from 0.6.x, fetch the 0.7.0 `opentranscribe.sh` first and do not run your current `update-full`.** The 0.6.x updater keeps running its own old code after it downloads the new files, and that code cannot start 0.7.0 (the 0.7.0 images ship no curl and the 0.6.x compose files' healthchecks need it). Back up, stop, fetch the manager from the v0.7.0 tag, set `OT_IMAGE_TAG=v0.7.0` in `.env` to pin this release (with the tag unset or `latest`, `update-full` takes the latest published release and says so), then run `./opentranscribe.sh update-full` and `./opentranscribe.sh download-models`. It needs Docker Compose 2.24.0 or newer and stops before changing anything if yours is older; it verifies the release signature first; files this release no longer ships (including the old root compose overlays) move to `backups/layout-<UTC time>/` with a copy of `.env`; volumes and `.env` are untouched. If the 0.6.x `update-full` already ran and stopped with an error, your data is intact: run the new `update-full` once more. `update --version` and `update --rollback` stay images-only, and they now refuse before stopping anything when a target image does not exist (0.6.x has no engine image) or when the target would downgrade the OpenSearch or Postgres data (`--force-downgrade` does not override this). Going back to 0.6.x means a fresh 0.6.x install with both backups restored. [Upgrade steps](https://docs.opentranscribe.app/docs/operations/upgrading-to-0-7-0#upgrade-from-06x-with-the-070-manager). [Rolling back to 0.6.x](https://docs.opentranscribe.app/docs/operations/upgrading-to-0-7-0#rolling-back-to-06x).
 - **Action: provision the engine's models** with `./opentranscribe.sh download-models` (or `scripts/download-models.sh`). The engine is not ready, and files wait in processing, until its pinned models are downloaded and verified. No Hugging Face token is needed.
 - **Action: NVIDIA driver 570 or newer** for GPU installs (the engine uses the driver's CUDA and the hardware video encoder).
+- **Action: Docker Compose 2.24.0 or newer** for every launcher, including the one-line installer and the offline manager (each refuses an older Compose before changing anything).
+- **Email case:** migration `v502` lowercases stored email addresses. Two accounts that differ only in case are left as they are and recorded in the `auth.email_case_normalisation` setting; merge or rename one before expecting both to sign in.
 - **Action: OpenSearch 3.10.1** (was 3.4.0). Existing indices open without a reindex, but OpenSearch cannot be downgraded. [OpenSearch](https://docs.opentranscribe.app/docs/operations/upgrading-to-0-7-0#opensearch-moves-from-340-to-3101).
 - **Action: saved local model choices.** A saved choice of any Whisper model faster-whisper names (`tiny` to `large-v3`, the `.en` builds, `large-v3-turbo`, the distil-whisper builds, and the short names `large` and `turbo`) is kept, and so is a choice of CrisperWhisper; install the model's optional set (`OT_ENGINE_OPTIONAL_SETS`) for it to run (CrisperWhisper's asks for its non-commercial licence to be accepted first). Migration `v496` sets a saved default model, a local ASR configuration or an unfinished file request naming a model outside the catalog to `large-v3-turbo`, records what it changed and shows a one-time notice on the model card. The per-file Fast choice is gone.
 - **Action: production ports bind to loopback.** The API (5174), docs (5183) and, with HTTPS, the web UI listen on `127.0.0.1`; widen with `BACKEND_BIND_HOST`, `DOCS_BIND_HOST` and `FRONTEND_BIND_HOST`. The offline file publishes docs on 5183 (was 3030).
@@ -337,6 +339,9 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Request middleware is pure ASGI; task list, speaker clusters, inbox, admin stats and erasure work happen in the database; search and storage clients use sized pools; chat replies stream without holding a thread or connection.
 - Settings moved to the admin UI (existing `YOUTUBE_*` values copied once); `SEARCH_CHUNK_TARGET_WORDS` and `SEARCH_CHUNK_OVERLAP_WORDS` are now Search settings (chunk size 50 to 1000 words, default 200; overlap 0 to 200, default 40) with **Save and reindex all**, and migration `v497` copies a set environment value once; boolean variables accept one set of spellings; tuning variables read through one environment reader that logs and uses the default on a malformed value.
 - About 600 broad exception handlers narrowed and every `type: ignore` removed from app code.
+- **API change:** custom vocabulary create, update and bulk import validate their body with a schema. A bad value (for example a non-boolean `is_active`, an over-long term, an unknown domain or an explicit `null` for `term`, `domain` or `is_active`) is now `422`; these rejections were `400`, and a non-boolean `is_active` on create was a 500. Update changes only the fields sent, and `"false"` is no longer stored as true.
+- **API change:** `GET /api/system/capabilities` reports `max_upload_bytes` as the signed-in caller's own organization ceiling (the global limit for anonymous callers), so the browser pre-check matches what the upload gate enforces.
+- **Behaviour change:** email addresses are case-insensitive for sign-in and identity. Addresses are stored in lower case, an account registered as `Mixed@Example.com` can now sign in, and the same address in another case can no longer register twice. Migration `v502` lowercases stored addresses and pending invitations. Two accounts whose addresses differ only in case are not merged or renamed: they are logged as warnings and recorded in the `auth.email_case_normalisation` setting for an administrator to resolve, and until then the unique index on lower-cased email is not built.
 
 ### Deployment and operations
 
@@ -355,6 +360,8 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Cheaper image builds: pip and npm cache mounts, build metadata below the last layer, one shared backend image in dev, and frontend and docs images without duplicate layers.
 - `opentr.sh` commands exit with the status of what they ran and refuse arguments they ignore; `remove` and `purge` no longer act on the live stack when given `--fresh`.
 - The HTTPS proxy and frontend run `nginx:1.31.10`; optional upstreams (Flower, docs) resolve per request, so a missing service answers 502 on its path instead of stopping the site.
+- **Action: Docker Compose 2.24.0 or newer is required** by the one-line installer and the offline manager as well as `opentranscribe.sh`; each now stops before changing anything, with a clear message, when Compose is older.
+- One `.env` reader, matching Docker Compose, is used by the launchers and scripts: the last repeated key wins, single quotes are stripped, and spaces inside a value are kept (`MODEL_CACHE_DIR=/data/my models` used to read as `/data/mymodels`).
 
 ### Developer tooling and tests
 
@@ -397,6 +404,9 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - A speaker merged or deleted mid-rename is logged once instead of two error tracebacks; a merge no longer waits on a background task's row lock.
 - `/playback-session` no longer serves the unmasked original to a reader whose audio is masked (`409 audio_masked`), and burned-in subtitles use the masked audio.
 - Live: identity carry restarts the profile's retention clock, a close frame survives in-flight audio, a revoked session's archive is aborted, and live state is cleared when the signed-in user changes.
+- Exports of a title containing a dot (a live recording named `Standup 10.30`) keep the whole title in the summary, transcript, subtitle and privacy export file names instead of cutting it at the dot.
+- Transcript timestamps no longer print `0:60.0` (or `1:60.0`) just below a minute; the tenth is truncated, so it reads `0:59.9`.
+- The speaker label drift check stops, and keeps its place, when OpenSearch is unreachable, instead of reporting no drift.
 
 #### Privacy, erasure and holds
 
@@ -418,6 +428,9 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - The chat **Rerank excerpts** toggle shows the effective value.
 - Testing a connection with a saved key no longer reports an authentication failure when the settings database is unreachable; an undecryptable Bedrock credential no longer breaks the LLM settings list.
 - The per-user LLM spend report showed 0 tokens on a default install; it now reads recorded usage and returns public user ids.
+- Search filters `lang:en-US`, `lang:english` and `?language=EN` now match transcripts indexed as `en`; a language value that names no language is refused with 400 instead of matching nothing.
+- Chat leaves hidden files out of the retrieval query itself, so an unscoped turn gets the full number of excerpts it asked for, and hiding a file is never answered from a cached result that still holds it.
+- Speaker identification checks the speaker-suggestions AI connection, the one the task uses, before it starts, so a 503 is no longer answered for the wrong connection.
 
 #### Interface
 
@@ -451,6 +464,17 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Error messages no longer put paths, hosts or SQL into notifications, task results or the Tasks UI.
 - Microsoft 365 email rejections report a failed test instead of a 500; outgoing mail carries `Date`, `Message-ID` and a plain-text part; OIDC tokens without `sub` are refused; LDAP StartTLS sign-in works again.
 - Docs corrected against the code: transcription, speaker detection, privacy controls, watch sources, legal holds, audit integrity, backup and production deployment.
+- The installer saves the Whisper model set you chose to `.env`, so a later `download-models` fetches the same set, and the installer provisions the model it records.
+- The GPU you pick in the installer now reaches the engine: the engine reserves the card named by `GPU_DEVICE_ID` when `ENGINE_GPU_DEVICE_ID` is not set, instead of always asking Docker for card 1.
+- The derived-cache retention rule saved under Settings, Cache (including "keep forever") is no longer overridden by `DERIVED_CACHE_RETENTION_DAYS` in `.env` on the next request.
+- Turning MFA or PKI off in the admin settings now takes effect even when `MFA_ENABLED` or `PKI_ENABLED` is `true` in `.env`; the database setting wins, then `.env`.
+- Only one `recover_user_files` run queues a file at a time, and a file still waiting for a worker is not queued again; a duplicate delivery of the post-processing step no longer queues a file's AI tasks twice.
+- Starting a redaction re-scan while one is already queuing answers "A re-scan is already running" (in all 12 languages) instead of queuing every file twice, which could bill an LLM detector twice.
+- Engine: a decode that dies part way now fails the job instead of passing truncated audio as the whole recording; a live session's end report is sent before a graceful shutdown completes; pulling a model no longer stalls the engine's other work.
+- Backups and `yt-dlp` work on the lite image: it now ships `pg_dump`, `gpg` and `deno`, and its `/app/data` and `/var/log/opentranscribe` volumes are writable by the non-root user (the erasure journal and audit fallback log failed with a permission error before).
+- The lite image installs every Python requirement the full image does, so `LOG_FORMAT=json`, Microsoft sign-in, SMB and folder watch sources, metrics and the speaker cross-check no longer fail there with a missing module.
+- The offline package now ships `scripts/fix-model-permissions.sh`, which its installer names when it cannot set the models folder's owner.
+- Errors printed by the shared shell logging helper go to stderr, so a captured command output no longer swallows them.
 
 ## [0.6.1] - 2026-11-03
 

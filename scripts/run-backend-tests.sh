@@ -51,16 +51,29 @@
 #                                                   # exit (failure, INT, TERM); --keep leaves them and
 #                                                   # prints the removal command. Exit codes: 2 misuse,
 #                                                   # 3 precondition (docker, port, readiness), 4
-#                                                   # migration failed, otherwise pytest's. Only
+#                                                   # migration failed, otherwise the run's (below). Only
 #                                                   # Postgres is provisioned; MinIO/OpenSearch tests
 #                                                   # skip (use `./opentr.sh start dev --fresh <name>`).
 #                                                   # Engine: scripts/lib/throwaway-pg.sh.
+#
+# Exit codes of a run (not of --affected, which keeps pytest's own):
+#   0   tests ran and none failed
+#   1   the product failed: the run's JUnit names at least one failed or errored test
+#   70  HARNESS FAILED: pytest ended non-zero (or with nothing run) and no test is recorded as
+#       failed: no tests ran, a usage or internal error, an interrupted collection. One line
+#       starting "HARNESS FAILED:" says which. 70 is sysexits.h EX_SOFTWARE; pytest's own 2-5 are
+#       never passed on, because scripts/test-matrix.sh reads 3 as BLOCKED, 4 as an operator
+#       abort and 5 as NOT MEASURED (a skip that returns 0).
+#   A status above 5 is not pytest's (a signal is 128+N) and is passed on, with the same line.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT/backend" || exit 2
+
+# "The harness failed", as opposed to "the product failed" (1). See the exit codes above.
+EXIT_HARNESS=70
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -493,6 +506,59 @@ prune_old_runs() {
 }
 prune_old_runs
 
+# ── Verdict: whose failure is it? ──────────────────────────────────────────
+#
+# pytest's status alone cannot say. 2 is both "a test module failed to import" (the product's)
+# and "the run was cut short"; 5 is "no tests ran"; and every one of 2-5 means something else to
+# the scripts that call this one. The JUnit this run wrote is the evidence: a failed or errored
+# test in it is the product's failure, anything else non-zero is the harness's.
+xml_counts() {
+    python3 - "$1" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (OSError, ET.ParseError):
+    print("0 0")
+    sys.exit(0)
+suites = root.findall(".//testsuite") or [root]
+print(sum(int(s.get("tests", 0)) for s in suites),
+      sum(int(s.get("failures", 0)) + int(s.get("errors", 0)) for s in suites))
+PY
+}
+
+HARNESS_REASON=""
+pytest_rc=$rc
+xml_tests=0
+xml_bad=0
+if $PUBLISHED_XML; then
+    read -r xml_tests xml_bad < <(xml_counts "$XML")
+fi
+selected_paths=0
+for _a in "${ARGS[@]}"; do
+    [[ "$_a" != -* && -e "${_a%%::*}" ]] && selected_paths=$((selected_paths + 1))
+done
+asked="${#ARGS[@]} argument(s), ${selected_paths} path(s) that exist under backend/"
+if ((pytest_rc == 0)); then
+    if $PUBLISHED_XML && ((xml_tests == 0)); then
+        HARNESS_REASON="pytest exited 0 but its JUnit holds no test (${asked})"
+    fi
+elif ((xml_bad > 0)); then
+    rc=1
+elif ((pytest_rc > 5)); then
+    HARNESS_REASON="pytest ended with status ${pytest_rc}, which is not a pytest exit code (a signal is 128+N), and no test is recorded as failed"
+else
+    case "$pytest_rc" in
+        1) HARNESS_REASON="pytest exited 1 but no test is recorded as failed (a crashed worker or a plugin)" ;;
+        2) HARNESS_REASON="pytest was interrupted or could not collect (exit 2) and no test is recorded as failed" ;;
+        3) HARNESS_REASON="pytest internal error (exit 3)" ;;
+        4) HARNESS_REASON="pytest usage error (exit 4): check the arguments; paths are relative to backend/ (${asked})" ;;
+        5) HARNESS_REASON="no tests ran (pytest exit 5): the selection collected nothing (${asked})" ;;
+    esac
+fi
+if [[ -n "$HARNESS_REASON" ]]; then
+    ((pytest_rc > 5)) || rc=$EXIT_HARNESS
+fi
+
 echo
 # Never summarise from an artifact this run did not produce — a tally that belongs to the
 # previous run is the "green result you cannot attribute" this whole script exists to prevent.
@@ -505,6 +571,8 @@ if [[ $rc -ne 0 ]]; then
     # failures, and listing them under a fresh run's exit code is worse than listing none.
     $PUBLISHED_XML && report_failures
     echo
+    [[ -z "$HARNESS_REASON" ]] ||
+        echo -e "${RED}HARNESS FAILED: ${HARNESS_REASON}. Not a verdict on the code (exit ${rc}).${NC}" >&2
     echo -e "${RED}Full output: $RUN_LOG${NC}"
     echo -e "${YELLOW}Re-report without re-running: $0 --failures${NC}"
 else

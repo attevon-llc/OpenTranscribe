@@ -168,7 +168,9 @@ repos:
         language: node
         entry: prettier --write --ignore-unknown
         additional_dependencies: ['prettier@3.1.0']
-        files: ^frontend/
+        # docs-site/ TypeScript too (its own docs-site/.prettierrc, equal to frontend's). Not YAML yet:
+        # formatting the tracked YAML is its own format-only change.
+        files: ^(frontend/|docs-site/(src/|docusaurus\.config\.ts$|sidebars\.ts$))
         # ffmpeg-wasm-build/ (issue #473): generated build output, vendored third-party
         # sources, and binary test fixtures (test/fixtures/ts_aac.ts is an MPEG transport
         # stream, not TypeScript — its .ts extension makes pre-commit misclassify it as a

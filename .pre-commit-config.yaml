@@ -939,17 +939,17 @@ repos:
     hooks:
       - id: actionlint
 
-  # A real internal LAN username/hostname must never land in a tracked file (issue #874).
-  # Three prior manual scrubs each caught only the `user@<RFC1918-IP>` shape and missed a
-  # bare `host:~/path` form and a `.local` hostname with no `@` at all — see
-  # scripts/check-lan-hostnames.sh's own header for why it checks BOTH the literal leaked
-  # identifier and the generic pattern, not just the latter.
+  # A private username or user@<private address> must not land in any tracked file (issue #874),
+  # and a cloud-vendor name must not land in backend/app or frontend/src. One scan, the same
+  # entry as .github/workflows/seam-guard.yml; it reads git ls-files, so it takes no filenames.
   - repo: local
     hooks:
-      - id: check-lan-hostnames
-        name: no real internal LAN username/hostname in tracked files
-        entry: scripts/check-lan-hostnames.sh
+      - id: guard-naming-leaks
+        name: no private names or cloud-vendor names in tracked files
+        entry: python3 scripts/guards/check_naming_leaks.py
         language: system
+        pass_filenames: false
+        always_run: true
 
   # A component that was never scanned must never read as a clean one (issue #681).
   #

@@ -15,6 +15,7 @@ import tomllib
 import pytest
 
 from app.core import local_asr_catalog as catalog
+from tests.unit._shell_extract import COMMON
 from tests.unit._shell_extract import DOWNLOADER
 from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import REPO_ROOT
@@ -137,10 +138,8 @@ def _download_main(tmp_path, dotenv: str, env: dict[str, str] | None = None) -> 
     (tmp_path / ".env").write_text(dotenv)
     script = "\n".join(
         [
-            *(
-                extract_function(DOWNLOADER, name)
-                for name in ("read_env_value", "env_or_dotenv", "main")
-            ),
+            extract_function(COMMON, "read_env_value"),
+            *(extract_function(DOWNLOADER, name) for name in ("env_or_dotenv", "main")),
             "print_header() { :; }; print_info() { :; }; print_warning() { :; }; print_error() { :; }",
             "show_summary() { :; }; download_nltk_corpora() { :; }",
             f'download_engine_models() {{ echo "[${{{KEY}:-}}]"; }}',

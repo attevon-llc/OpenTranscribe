@@ -107,37 +107,84 @@ check_docker() {
 }
 
 # read_env_value KEY [ENV_FILE]
-#   Reads one plain-config value out of a dotenv file, honouring the dotenv inline-comment
-#   convention: a `#` PRECEDED BY WHITESPACE starts a comment, a bare `#` inside a value does
-#   not. `ENVIRONMENT=production  # prod box` used to yield `production#prodbox`, silently
-#   breaking every prod-hardening string comparison in opentranscribe.sh (issue #590).
+#   Reads one plain-config value out of a dotenv file the way `docker compose` reads it, so a
+#   gate here never sees a different value than the container gets. Grammar, from
+#   https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
+#   ("Env file syntax"), confirmed against `docker compose config` (Compose v5.8.1) by
+#   backend/tests/unit/test_env_value_reader.py:
+#     - a repeated key: the LAST line wins (the docs are silent; Compose does this);
+#     - `'single quoted'` is literal and its quotes are removed (`\'` is a quote);
+#     - `"double quoted"` has its quotes removed and processes \n \r \t \\ \"; any other
+#       backslash stays;
+#     - an unquoted value keeps backslashes, keeps inner spaces, loses surrounding whitespace;
+#     - an inline comment on an unquoted value starts at a `#` preceded by whitespace (a bare `#`
+#       inside a value is data); on a quoted value it follows the closing quote;
+#     - leading whitespace before the key and an `export ` prefix are accepted.
+#   Not done: `$VAR` / `${VAR}` interpolation (a plain-config read; none of our keys use it) and
+#   multi-line quoted values.
 #
-#   NOT for secrets. REDIS_PASSWORD / JWT_SECRET_KEY / ENCRYPTION_KEY may legitimately
-#   contain `#` (even ` #`), so those reads deliberately do NOT go through this and must
-#   keep their raw `cut -d= -f2-` form.
+#   NOT for secrets. REDIS_PASSWORD / JWT_SECRET_KEY / ENCRYPTION_KEY may legitimately contain
+#   `#` (even ` #`), so those reads deliberately do NOT go through this and keep their raw
+#   `cut -d= -f2-` form.
 #
-#   `|| true` is load-bearing: callers run under `set -e`, and an ABSENT optional key is the
-#   normal case (grep exits 1). Same reasoning as setup-opentranscribe.sh's `_env_val`.
-#   `-f2-` not `-f2`: a value may legitimately contain `=`.
-#
-#   Also honours the two spellings `docker compose` itself accepts in a `.env` file but this
-#   parser used to miss (verified with `docker compose config` against a real compose file):
-#   leading whitespace before the key (`  KEY=value`) and an `export ` prefix (`export
-#   KEY=value`). Missing either meant the CONTAINER got the value while this function read
-#   back empty — e.g. a leading-space `GPU_DEVICE_ID=1` ran on card 1 in the
-#   container while every gate here still saw "" and defaulted to card 0, starting/guarding
-#   for a device nothing was using. Stripped ONCE up front so `^${key}=` keeps anchoring on
-#   the bare key, rather than growing a second regex per caller.
+#   The key is compared as a string, not a regex. `|| true` is load-bearing: callers run under
+#   `set -e`. opentranscribe.sh keeps one identical copy (it can run without this file);
+#   test_env_value_reader.py fails if the two differ.
 read_env_value() {
   local key="$1" env_file="${2:-.env}"
   [ -f "$env_file" ] || { echo ""; return 0; }
-  sed -E 's/^[[:space:]]+//; s/^export[[:space:]]+//' "$env_file" 2>/dev/null \
-    | grep -E "^${key}=" \
-    | head -1 \
-    | cut -d= -f2- \
-    | sed -E 's/[[:space:]]+#.*$//' \
-    | tr -d ' "' \
-    || true
+  awk -v key="$key" '
+    function value_of(v,    q, i, c, n, out) {
+      sub(/^[ \t]+/, "", v)
+      q = substr(v, 1, 1)
+      if (q == "\047") {
+        out = ""
+        for (i = 2; i <= length(v); i++) {
+          c = substr(v, i, 1)
+          if (c == "\\" && substr(v, i + 1, 1) == "\047") { out = out "\047"; i++ }
+          else if (c == "\047") break
+          else out = out c
+        }
+        return out
+      }
+      if (q == "\"") {
+        out = ""
+        for (i = 2; i <= length(v); i++) {
+          c = substr(v, i, 1)
+          if (c == "\\") {
+            n = substr(v, i + 1, 1)
+            if (n == "n") { out = out "\n"; i++ }
+            else if (n == "r") { out = out "\r"; i++ }
+            else if (n == "t") { out = out "\t"; i++ }
+            else if (n == "\\" || n == "\"") { out = out n; i++ }
+            else out = out c
+          }
+          else if (c == "\"") break
+          else out = out c
+        }
+        return out
+      }
+      if (v ~ /^#/) return ""
+      if (match(v, /[ \t]#/)) v = substr(v, 1, RSTART - 1)
+      sub(/[ \t]+$/, "", v)
+      return v
+    }
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      sub(/^[ \t]+/, "", line)
+      if (line ~ /^#/) next
+      sub(/^export[ \t]+/, "", line)
+      eq = index(line, "=")
+      if (eq == 0) next
+      name = substr(line, 1, eq - 1)
+      sub(/[ \t]+$/, "", name)
+      if (name != key) next
+      found = 1
+      val = value_of(substr(line, eq + 1))
+    }
+    END { if (found) print val }
+  ' "$env_file" 2>/dev/null || true
 }
 
 # Lock a dotenv file to owner-only. Idempotent, safe to call on every startup.

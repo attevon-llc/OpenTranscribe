@@ -74,25 +74,66 @@ if ! declare -F ot_drain_gpu_workers >/dev/null 2>&1; then
     }
 fi
 
-# Fallback definition: common.sh is sourced conditionally above (an install predating
-# release-manifest.txt:52 may not have it), and every non-DB command must keep working
-# without it. Identical body; common.sh's wins when present. Same standalone-shipping
-# rationale as CONTAINER_UID_GID above.
+# Fallback definition: common.sh is sourced conditionally above (an install predating the
+# `scripts/common.sh` row of release-manifest.txt may not have it), and every non-DB command must
+# keep working without it. Identical body to common.sh's read_env_value (its comment holds the
+# grammar); common.sh's wins when present. Pinned by test_env_value_reader.py.
 if ! declare -F read_env_value >/dev/null 2>&1; then
     read_env_value() {
-        local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || { echo ""; return 0; }
-        # Kept in lockstep with scripts/common.sh's read_env_value (including the
-        # leading-whitespace / `export ` stripping — compose honours both, see that
-        # function's docstring) since this is the standalone fallback for an install
-        # predating release-manifest.txt:52.
-        sed -E 's/^[[:space:]]+//; s/^export[[:space:]]+//' "$env_file" 2>/dev/null \
-            | grep -E "^${key}=" \
-            | head -1 \
-            | cut -d= -f2- \
-            | sed -E 's/[[:space:]]+#.*$//' \
-            | tr -d ' "' \
-            || true
+      local key="$1" env_file="${2:-.env}"
+      [ -f "$env_file" ] || { echo ""; return 0; }
+      awk -v key="$key" '
+        function value_of(v,    q, i, c, n, out) {
+          sub(/^[ \t]+/, "", v)
+          q = substr(v, 1, 1)
+          if (q == "\047") {
+            out = ""
+            for (i = 2; i <= length(v); i++) {
+              c = substr(v, i, 1)
+              if (c == "\\" && substr(v, i + 1, 1) == "\047") { out = out "\047"; i++ }
+              else if (c == "\047") break
+              else out = out c
+            }
+            return out
+          }
+          if (q == "\"") {
+            out = ""
+            for (i = 2; i <= length(v); i++) {
+              c = substr(v, i, 1)
+              if (c == "\\") {
+                n = substr(v, i + 1, 1)
+                if (n == "n") { out = out "\n"; i++ }
+                else if (n == "r") { out = out "\r"; i++ }
+                else if (n == "t") { out = out "\t"; i++ }
+                else if (n == "\\" || n == "\"") { out = out n; i++ }
+                else out = out c
+              }
+              else if (c == "\"") break
+              else out = out c
+            }
+            return out
+          }
+          if (v ~ /^#/) return ""
+          if (match(v, /[ \t]#/)) v = substr(v, 1, RSTART - 1)
+          sub(/[ \t]+$/, "", v)
+          return v
+        }
+        {
+          line = $0
+          sub(/\r$/, "", line)
+          sub(/^[ \t]+/, "", line)
+          if (line ~ /^#/) next
+          sub(/^export[ \t]+/, "", line)
+          eq = index(line, "=")
+          if (eq == 0) next
+          name = substr(line, 1, eq - 1)
+          sub(/[ \t]+$/, "", name)
+          if (name != key) next
+          found = 1
+          val = value_of(substr(line, eq + 1))
+        }
+        END { if (found) print val }
+      ' "$env_file" 2>/dev/null || true
     }
 fi
 

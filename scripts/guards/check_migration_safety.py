@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ratchet guard: lock-heavy operations in new Alembic revisions.
+"""Ratchet guard: lock-heavy, unnamed or unfrozen operations in new Alembic revisions.
 
 Scans ``backend/alembic/versions/*.py`` (stdlib ``ast``). Only code reachable from
 ``upgrade()`` / ``upgrade_<engine>()`` (sync or async, any signature, plus same-module helpers
@@ -19,6 +19,18 @@ into statements on ``;``. Findings are counted per ``<revision path>::<rule>``:
   ``create_foreign_key`` / ``create_check_constraint``.
 * ``R6`` any R1-R5 finding or a ``LOCK TABLE`` in a revision that never sets ``lock_timeout``
   (counted once per revision).
+* ``R7`` an index or constraint created without a name, so the database invents one
+  (``CREATE INDEX ON``; an inline or table-level ``PRIMARY KEY`` / ``UNIQUE`` / ``REFERENCES`` /
+  ``CHECK`` / ``FOREIGN KEY`` / ``EXCLUDE`` not led by ``CONSTRAINT <name>``; ``op.create_index``
+  / ``op.create_*_constraint`` / ``op.create_foreign_key`` with a ``None`` name; ``sa.Column``
+  ``primary_key=True`` with no named ``PrimaryKeyConstraint``, ``unique=True`` without
+  ``index=True``; an unnamed ``sa.ForeignKey`` / ``sa.*Constraint`` / ``sa.Index``). The models
+  use no naming convention, so the name is spelled out, not ``op.f()``. Alembic 1.20.1, "The
+  Importance of Naming Constraints"; PostgreSQL 17, CREATE INDEX ("If the name is omitted,
+  PostgreSQL chooses a suitable name"). Upgrade and downgrade are both read.
+* ``R8`` an import of anything but ``alembic``, ``sqlalchemy`` and the standard library
+  (``app`` above all), anywhere in the revision: a shipped revision must not change when the
+  application does, so it carries its own constants.
 * ``DYNAMIC-SQL`` SQL built with an f-string, ``+``, ``%`` or ``.format``: the literal parts are
   still checked, but a human has to read what the variables add.
 
@@ -45,6 +57,7 @@ import argparse
 import ast
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -270,6 +283,24 @@ def _op_rules(calls: list[ast.Call], new_tables: set[str]) -> list[tuple[str, in
     return out
 
 
+def _executed_sql(calls: list[ast.Call], sql: _Sql) -> Iterator[tuple[ast.Call, str | None, bool]]:
+    """``(call, sql_text, built_dynamically)`` for every SQL-executing call in ``calls``.
+
+    The text is ``None`` when the call spells no literal this walk has not already read, so
+    ``op.execute(sa.text('...'))`` and a constant executed twice are counted once.
+    """
+    for c in calls:
+        if _call_name(c) not in _SQL_CALLS:
+            continue
+        first = c.args[0] if c.args else next((k.value for k in c.keywords), None)
+        if first is None:
+            continue
+        before_leaves, before_dynamic = set(sql.leaves), set(sql.dynamic)
+        body = sql.text(first)
+        fresh = bool(sql.leaves - before_leaves)
+        yield c, body if fresh else None, bool(sql.dynamic - before_dynamic)
+
+
 def findings_for(tree: ast.Module) -> list[tuple[str, int]]:
     """``(rule, lineno)`` for every risky operation reachable from ``upgrade()``."""
     scanned = _reachable(tree)
@@ -291,19 +322,10 @@ def findings_for(tree: ast.Module) -> list[tuple[str, int]]:
         for root in scanned
         for n in ast.walk(root)
     )
-    for c in calls:
-        if _call_name(c) not in _SQL_CALLS:
-            continue
-        first = c.args[0] if c.args else next((k.value for k in c.keywords), None)
-        if first is None:
-            continue
-        before_leaves, before_dynamic = set(sql.leaves), set(sql.dynamic)
-        body = sql.text(first)
-        fresh_leaves = sql.leaves - before_leaves
-        fresh_dynamic = sql.dynamic - before_dynamic
-        if fresh_dynamic:
+    for c, body, dynamic in _executed_sql(calls, sql):
+        if dynamic:
             out.append(('DYNAMIC-SQL', c.lineno))
-        if not fresh_leaves:
+        if body is None:
             continue
         lock_timeout = lock_timeout or bool(_RX_LOCK_TIMEOUT.search(body))
         statements.extend((s, c.lineno) for s in _statements(body))
@@ -320,6 +342,206 @@ def findings_for(tree: ast.Module) -> list[tuple[str, int]]:
     if risky and not lock_timeout:
         out.append(('R6', 0))
     return out
+
+
+# --- R7: explicit names ------------------------------------------------------------------------
+
+_RX_UNNAMED_INDEX = re.compile(r'\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?ON\b', _I)
+_RX_TABLE_HEAD = re.compile(
+    rf'\bCREATE\s+(?:\w+\s+)*?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?{_NAME}\s*\(', _I
+)
+_RX_ALTER_HEAD = re.compile(rf'\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?{_NAME}\s+', _I)
+_RX_TABLE_CONSTRAINT = re.compile(r'(?:PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|CHECK|EXCLUDE)\b', _I)
+_RX_COLUMN_CONSTRAINT = re.compile(r'\b(?:PRIMARY\s+KEY|UNIQUE|REFERENCES|CHECK)\b', _I)
+_RX_NAMED_BEFORE = re.compile(r'\bCONSTRAINT\s+(?:"[^"]+"|\w+)\s*$', _I)
+_RX_STRING = re.compile(r"'(?:[^']|'')*'")
+_RX_INNER_PARENS = re.compile(r'\([^()]+\)')
+#: A call that creates a named object -> (position, keyword) of its name argument. ``op.*`` take the
+#: name first; ``sa.*Constraint`` / ``sa.ForeignKey`` take it as ``name=`` (also positionally
+#: where the class allows it); ``sa.Index`` takes it first.
+_NAME_ARG: dict[str, tuple[int | None, str]] = {
+    'create_index': (0, 'index_name'),
+    'create_unique_constraint': (0, 'constraint_name'),
+    'create_foreign_key': (0, 'constraint_name'),
+    'create_check_constraint': (0, 'constraint_name'),
+    'create_primary_key': (0, 'constraint_name'),
+    'create_exclude_constraint': (0, 'constraint_name'),
+    'UniqueConstraint': (None, 'name'),
+    'PrimaryKeyConstraint': (None, 'name'),
+    'ExcludeConstraint': (None, 'name'),
+    'ForeignKey': (None, 'name'),
+    'CheckConstraint': (1, 'name'),
+    'ForeignKeyConstraint': (2, 'name'),
+    'Index': (0, 'name'),
+}
+
+
+def _flat(text: str) -> str:
+    """``text`` with every parenthesised group emptied, so only its top level is left."""
+    while (emptied := _RX_INNER_PARENS.sub('()', text)) != text:
+        text = emptied
+    return text
+
+
+def _split_top(body: str) -> list[str]:
+    """``body`` split on the commas outside parentheses."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(body):
+        depth += {'(': 1, ')': -1}.get(ch, 0)
+        if ch == ',' and depth == 0:
+            parts.append(body[start:i])
+            start = i + 1
+    parts.append(body[start:])
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _closing(text: str, start: int) -> int:
+    """Index of the ``)`` closing the group opened just before ``start`` (or the end)."""
+    depth = 1
+    for i in range(start, len(text)):
+        depth += {'(': 1, ')': -1}.get(text[i], 0)
+        if depth == 0:
+            return i
+    return len(text)
+
+
+def _unnamed_in_column(column: str) -> int:
+    """Inline constraints of one column definition that are not ``CONSTRAINT <name>``-led."""
+    flat = _flat(column)
+    return sum(
+        1
+        for m in _RX_COLUMN_CONSTRAINT.finditer(flat)
+        if not _RX_NAMED_BEFORE.search(flat[: m.start()])
+    )
+
+
+def _unnamed_in_element(element: str) -> int:
+    """Unnamed constraints in one ``CREATE TABLE`` element or ``ALTER TABLE ... ADD`` target."""
+    if re.match(r'CONSTRAINT\b', element, _I):
+        return 0
+    if _RX_TABLE_CONSTRAINT.match(element):
+        return 1
+    if re.match(r'LIKE\b', element, _I):
+        return 0
+    return _unnamed_in_column(element)
+
+
+def _unnamed_sql(stmt: str) -> int:
+    """Indexes and constraints one SQL statement creates without naming them."""
+    text = _RX_STRING.sub("''", stmt)
+    hits = len(_RX_UNNAMED_INDEX.findall(text))
+    for head in _RX_TABLE_HEAD.finditer(text):
+        body = text[head.end() : _closing(text, head.end())]
+        hits += sum(_unnamed_in_element(e) for e in _split_top(body))
+    for head in _RX_ALTER_HEAD.finditer(text):
+        for action in _split_top(text[head.end() :]):
+            added = re.match(
+                r'ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(.*)', action, _I | re.S
+            )
+            if added:
+                hits += _unnamed_in_element(added.group(1))
+    return hits
+
+
+def _unnamed_arg(call: ast.Call, position: int | None, keyword: str) -> bool:
+    """True when the name argument of ``call`` is missing or ``None``."""
+    node = _kw(call, keyword)
+    if node is None and position is not None and len(call.args) > position:
+        node = call.args[position]
+    return node is None or _is_const(node, None)
+
+
+def _primary_key_columns(create_table: ast.Call) -> tuple[list[ast.Call], bool]:
+    """``(Column calls with primary_key=True, whether a PrimaryKeyConstraint is given)``."""
+    args = [
+        a
+        for a in (*create_table.args, *(k.value for k in create_table.keywords))
+        if isinstance(a, ast.Call)
+    ]
+    columns = [
+        a for a in args if _call_name(a) == 'Column' and _is_const(_kw(a, 'primary_key'), True)
+    ]
+    return columns, any(_call_name(a) == 'PrimaryKeyConstraint' for a in args)
+
+
+def _unnamed_op_calls(calls: list[ast.Call]) -> list[int]:
+    """Line of every Alembic/SQLAlchemy construct in ``calls`` left for the database to name.
+
+    A table's primary key counts once: on the ``create_table`` when no ``PrimaryKeyConstraint``
+    is given (the constraint's own ``name`` is checked otherwise), on the column outside one.
+    """
+    lines: list[int] = []
+    table_pk_columns: set[int] = set()
+    for c in calls:
+        name = _call_name(c)
+        if name == 'create_table':
+            columns, has_constraint = _primary_key_columns(c)
+            table_pk_columns.update(id(col) for col in columns)
+            if columns and not has_constraint:
+                lines.append(c.lineno)
+        elif name in _NAME_ARG and _unnamed_arg(c, *_NAME_ARG[name]):
+            lines.append(c.lineno)
+        elif name == 'Column':
+            if _is_const(_kw(c, 'primary_key'), True) and id(c) not in table_pk_columns:
+                lines.append(c.lineno)
+            # unique=True with index=True becomes SQLAlchemy's own named ``ix_`` unique index.
+            if _is_const(_kw(c, 'unique'), True) and not _is_const(_kw(c, 'index'), True):
+                lines.append(c.lineno)
+    return lines
+
+
+def naming_findings(tree: ast.Module) -> list[tuple[str, int]]:
+    """``('R7', lineno)`` for every index or constraint the revision leaves the database to name.
+
+    The whole module is read, downgrade included: a downgrade that re-creates what its upgrade
+    dropped creates a constraint as well.
+    """
+    sql = _Sql(_assignments(tree, [tree]))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    out = [('R7', line) for line in _unnamed_op_calls(calls)]
+    for c, body, _dynamic in _executed_sql(calls, sql):
+        if body is not None:
+            out.extend(('R7', c.lineno) for s in _statements(body) for _ in range(_unnamed_sql(s)))
+    return out
+
+
+# --- R8: frozen revisions ----------------------------------------------------------------------
+
+_ALLOWED_IMPORT_ROOTS = frozenset({'alembic', 'sqlalchemy', *sys.stdlib_module_names})
+
+
+def import_findings(tree: ast.Module) -> list[tuple[str, int]]:
+    """``('R8', lineno)`` for every import of a module outside alembic, sqlalchemy and the stdlib.
+
+    Anywhere in the module, a function body included, and ``importlib.import_module('x')`` /
+    ``__import__('x')`` with a literal name. A relative import counts: the versions directory is
+    not a package, so it can only reach something that is not frozen with the revision.
+    """
+    out: list[tuple[str, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import | ast.ImportFrom | ast.Call):
+            out.extend(
+                ('R8', node.lineno)
+                for root in _imported_roots(node)
+                if root not in _ALLOWED_IMPORT_ROOTS
+            )
+    return out
+
+
+def _imported_roots(node: ast.Import | ast.ImportFrom | ast.Call) -> list[str]:
+    """Top-level package names ``node`` imports (``'.'`` for a relative import)."""
+    if isinstance(node, ast.Import):
+        return [alias.name.split('.')[0] for alias in node.names]
+    if isinstance(node, ast.ImportFrom):
+        return [node.module.split('.')[0] if node.level == 0 and node.module else '.']
+    first = node.args[0] if node.args else None
+    if (
+        _call_name(node) in {'import_module', '__import__'}
+        and isinstance(first, ast.Constant)
+        and isinstance(first.value, str)
+    ):
+        return [first.value.split('.')[0] or '.']
+    return []
 
 
 def scan(root: Path) -> dict[str, int]:
@@ -340,7 +562,7 @@ def scan(root: Path) -> dict[str, int]:
         except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
             msg = f'cannot parse {rel}: {exc}'
             raise bl.ScanError(msg) from exc
-        for rule, _line in findings_for(tree):
+        for rule, _line in (*findings_for(tree), *naming_findings(tree), *import_findings(tree)):
             key = f'{rel}::{rule}'
             findings[key] = findings.get(key, 0) + 1
     return findings
@@ -376,7 +598,10 @@ def main(argv: list[str] | None = None) -> int:
     if errors:
         print(
             'migration safety: use CONCURRENTLY, NOT VALID, a server_default, expand/contract and a\n'
-            'short SET LOCAL lock_timeout (see v449), or allowlist it with a class-tagged reason:',
+            'short SET LOCAL lock_timeout (see v449); name every index and constraint\n'
+            '(CREATE INDEX ix_<t>_<c> ON, CONSTRAINT <name> UNIQUE|CHECK|REFERENCES|PRIMARY KEY)\n'
+            '(R7); import only alembic, sqlalchemy and the stdlib, copying any value the revision\n'
+            'needs into it (R8); or allowlist it with a class-tagged reason:',
             file=sys.stderr,
         )
         for line in errors:

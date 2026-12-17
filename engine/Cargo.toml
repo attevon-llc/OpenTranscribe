@@ -1,7 +1,7 @@
 # The OpenTranscribe engine workspace (v0.8.0): the Rust media pipeline behind the backend.
-# Crate map and layering: the v0.8.0 engine foundation design notes. A crate is added to
-# the map in that document first; `tests/layering.rs` in ot-engine-server fails when this list
-# and the map disagree.
+# Crate map and layering: the table in engine/README.md. A crate is added to that table and to
+# `tests/layering.rs` in ot-engine-server first; the test fails when this list, the table and
+# its own map disagree.
 #
 # Docs: https://doc.rust-lang.org/cargo/reference/workspaces.html
 [workspace]

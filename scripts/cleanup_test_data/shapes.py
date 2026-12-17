@@ -48,6 +48,10 @@ MEDIA_FILENAME_SPECS: list[MediaFilenameSpec] = [
     MediaFilenameSpec(
         'pipeline-smoke', r'pipeline-smoke-%', re.compile(r'^pipeline-smoke-[0-9a-f]{8}\.wav$')
     ),
+    # e2e/test_golden_path.py's real-speech upload (the TST-9 golden path); deleted at module end.
+    MediaFilenameSpec(
+        'golden-path', r'golden-path-%', re.compile(r'^golden-path-[0-9a-f]{8}\.wav$')
+    ),
     # integration/test_diar_native_{cross_card_placement,multigpu_provider}_live.py's uploads,
     # uniquified by pid: diar-native-crosscard-<pid>.wav, diar-native-<topology>-<pid>.wav.
     MediaFilenameSpec(

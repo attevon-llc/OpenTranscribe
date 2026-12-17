@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import re
 import shlex
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -559,3 +561,94 @@ def test_a_clean_interleg_cleanup_stays_quiet(tmp_path: Path):
     rc, out = _run_shell(snippet)
     assert rc == 0, out
     assert "did not complete" not in out, f"a successful cleanup was reported as a problem: {out}"
+
+
+# ─────────────────────────── the gated round: one pinned commit, one verdict file (REL-1)
+#
+# These run the REAL script inside a scratch git repository, so "dirty tree" and "wrong commit"
+# are true states of a real checkout and no leg touches this host's stack.
+
+_GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+# Replaced with `true` in the scratch copy so one leg can PASS without the repo's tooling.
+_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/audit-route-coverage.py --json"
+
+
+def _git(root: Path, *args: str) -> str:
+    done = subprocess.run(
+        [*_GIT, *args], cwd=root, capture_output=True, text=True, check=True, timeout=60
+    )
+    return done.stdout.strip()
+
+
+def _scratch_repo(tmp_path: Path, *, drop_doc_text: str | None = None) -> Path:
+    """A committed, clean copy of the dispatcher, its one library and its doc page."""
+    root = tmp_path / "repo"
+    (root / "scripts" / "lib").mkdir(parents=True)
+    (root / DOC.relative_to(REPO_ROOT)).parent.mkdir(parents=True)
+    script = MATRIX.read_text(encoding="utf-8").replace(_PASSING_LEG_CMD, "true")
+    (root / "scripts" / "test-matrix.sh").write_text(script, encoding="utf-8")
+    shutil.copy(REPO_ROOT / "scripts" / "lib" / "stack-target.sh", root / "scripts" / "lib")
+    doc = DOC.read_text(encoding="utf-8")
+    if drop_doc_text is not None:
+        assert drop_doc_text in doc, f"fixture is stale: {drop_doc_text!r} not in the doc"
+        doc = doc.replace(drop_doc_text, "")
+    (root / DOC.relative_to(REPO_ROOT)).write_text(doc, encoding="utf-8")
+    (root / ".gitignore").write_text(".test-matrix/\n", encoding="utf-8")
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "scratch")
+    return root
+
+
+def _matrix(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", "scripts/test-matrix.sh", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
+    done = subprocess.run(
+        ["bash", "scripts/test-matrix.sh", "--dry-run", "1"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    assert re.search(
+        r"^\[dry-run\] 1\.1b .*scripts/safe-precommit\.sh run --all-files --hook-stage pre-push",
+        done.stderr,
+        re.MULTILINE,
+    ), done.stderr
+    assert re.search(
+        r"^\[dry-run\] 1\.9 .*python3 scripts/dependency-audit\.py", done.stderr, re.MULTILINE
+    ), done.stderr
+
+
+@pytest.mark.parametrize(
+    "missing_row",
+    [
+        pytest.param(
+            "| 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push`", id="1.1b"
+        ),
+        pytest.param("| 9 | `python3 scripts/dependency-audit.py`", id="1.9"),
+    ],
+)
+def test_a_leg_with_no_doc_row_still_fails_the_run(tmp_path: Path, missing_row: str):
+    """The doc-sync check must see the new legs: dropping a doc row is a gate failure.
+
+    Control: the unmodified scratch copy lists every leg and exits 0.
+    """
+    control = _matrix(_scratch_repo(tmp_path / "ok"), "--list")
+    assert control.returncode == 0, control.stderr
+    assert "1.1b" in control.stdout and "1.9" in control.stdout, control.stdout
+
+    doc = DOC.read_text(encoding="utf-8")
+    row = next(line for line in doc.splitlines() if line.startswith(missing_row))
+    broken = _matrix(_scratch_repo(tmp_path / "broken", drop_doc_text=row + "\n"), "--list")
+    assert broken.returncode == 1, broken.stderr
+    assert "anti-staleness" in broken.stderr

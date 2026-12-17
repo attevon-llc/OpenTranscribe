@@ -19,7 +19,7 @@ MATRIX = REPO / "scripts" / "test-matrix.sh"
 
 # Legs whose command `release.sh run` already executes: preflight/verify (stage 1), `test` (the
 # backend gate, whose superset 2a is), `rehearse` (3) and `scan` (4).
-RELEASE_COVERED = {"1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "2a", "3", "4"}
+RELEASE_COVERED = {"1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2a", "3", "4"}
 
 
 def _dry(*args: str) -> str:
@@ -51,7 +51,7 @@ def test_pre_release_repeats_nothing_release_sh_runs():
 
 
 def test_pre_release_runs_the_overlay_auth_and_hardware_legs():
-    assert _pre_release_ids() == ["2a-overlays", "2a-auth", "2b", "2c", "2d", "3-pki"]
+    assert _pre_release_ids() == ["1.1b", "2a-overlays", "2a-auth", "2b", "2c", "2d", "3-pki"]
 
 
 def test_pre_legs_are_not_run_again_by_stage_2_or_all():

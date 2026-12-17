@@ -122,6 +122,10 @@ pub fn engine_error(error: IngestError) -> EngineError {
     };
     match &decode {
         DecodeError::Cancelled => EngineError::Cancelled,
+        // Our decode task died, not the file: never reported as a bad file.
+        DecodeError::Interrupted => {
+            EngineError::Internal("the decode stopped before the end of the recording".into())
+        }
         DecodeError::Source(fetch) => source_error(fetch),
         DecodeError::Child(FailureReason::Timeout) => EngineError::DeadlineExceeded,
         DecodeError::Spool(crate::spool::SpoolError::Io(_)) => {
@@ -179,6 +183,10 @@ mod tests {
         assert!(matches!(
             case(DecodeError::Cancelled),
             EngineError::Cancelled
+        ));
+        assert!(matches!(
+            case(DecodeError::Interrupted),
+            EngineError::Internal(_)
         ));
         assert!(matches!(
             case(DecodeError::Source(F::Timeout)),

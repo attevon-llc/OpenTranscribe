@@ -20,8 +20,8 @@ from app.services.bedrock_settings import BedrockConnection
 
 _APP = Path(__file__).resolve().parents[2] / "app"
 
-KEY_ID = "AKIAEXAMPLE0FAKE0KEY"  # gitleaks:allow - fabricated fixture
-SECRET = "fakeSecretAccessKey0123456789ABCDEFGHIJ"  # gitleaks:allow - fabricated fixture
+KEY_ID = "AKIAEXAMPLE0FAKE0KEY"
+SECRET = "fakeSecretAccessKey0123456789ABCDEFGHIJ"
 
 
 def test_region_prefers_the_configuration_over_the_server(monkeypatch):
@@ -112,14 +112,14 @@ def test_merge_replaces_the_pair_and_drops_the_old_token():
         stored,
         region="eu-west-1",
         region_given=True,
-        access_key_id="AKIANEWEXAMPLE0KEY0",  # gitleaks:allow - fabricated fixture
-        secret_access_key="newFakeSecret0123456789ABCDEFG",  # gitleaks:allow - fabricated
+        access_key_id="AKIANEWEXAMPLE0KEY0",
+        secret_access_key="newFakeSecret0123456789ABCDEFG",
         session_token=None,
         clear_credentials=False,
     )
 
     assert merged.region == "eu-west-1"
-    assert merged.access_key_id == "AKIANEWEXAMPLE0KEY0"  # gitleaks:allow
+    assert merged.access_key_id == "AKIANEWEXAMPLE0KEY0"
     assert merged.session_token is None
 
 

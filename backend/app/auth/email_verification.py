@@ -21,6 +21,7 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_mail import EMAIL_VERIFICATION_TASK
 from app.core.auth_mail import dispatch_auth_mail
@@ -180,7 +181,7 @@ def resend_verification(db: Session, email: str, ip_address: str = "") -> None:
     one, and an already-verified one — otherwise it is an account-existence
     oracle that needs no session.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = find_user_by_identity_email(db, email)
     issue_verification_token(db, user, ip_address)
 
 

@@ -60,7 +60,7 @@ async def get_ollama_models(
     # validate-only check would let aiohttp re-resolve at connect time. This stays OUTSIDE
     # the try: the bare `except Exception` below would turn the 400 into a 200 carrying
     # `success: false`, i.e. a refused SSRF reported as a connection problem.
-    target = _pin_llm_endpoint(models_url, "Ollama model discovery")
+    target = await _pin_llm_endpoint(models_url, "Ollama model discovery")
 
     try:
         async with (
@@ -282,7 +282,7 @@ async def get_openai_compatible_models(
 
     # Validate and PIN the URL actually fetched (`models_url`, not `base_url`). Outside the
     # try, so the 400 is not swallowed into a `success: false` 200 by the handlers below.
-    target = _pin_llm_endpoint(models_url, "OpenAI-compatible model discovery")
+    target = await _pin_llm_endpoint(models_url, "OpenAI-compatible model discovery")
 
     try:
         return await _fetch_and_parse_models(target, headers, base_url, provider_spec)

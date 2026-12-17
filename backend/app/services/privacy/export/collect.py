@@ -48,6 +48,7 @@ from app.services.redaction.summary_redaction import SummaryMaskingUnavailableEr
 from app.services.transcript_export_markdown import MarkdownMeta
 from app.services.transcript_export_service import build_export_content
 from app.services.transcript_export_summary import summary_for_export
+from app.utils.download_names import download_base_name
 
 if TYPE_CHECKING:
     from app.services.privacy.export.archive_schema import Exclusion
@@ -218,7 +219,9 @@ def _meta(media_file: MediaFile, masked: bool) -> MarkdownMeta:
     source_name = media_file.filename or str(media_file.uuid)
     recorded = media_file.recorded_date
     return MarkdownMeta(
-        title=media_file.title or source_name.rsplit(".", 1)[0] or source_name,
+        title=media_file.title
+        or download_base_name(source_name, live=bool(media_file.live))
+        or source_name,
         recorded_date=recorded.date().isoformat() if recorded else None,
         date_source=media_file.recorded_date_source,
         duration_seconds=media_file.duration,

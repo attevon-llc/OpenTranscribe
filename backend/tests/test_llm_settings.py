@@ -71,7 +71,7 @@ def _create_config_payload(name: str = "Test Config", **overrides) -> dict:
         "name": name,
         "provider": "openai",
         "model_name": "gpt-4o-mini",
-        "api_key": "sk-test123456789",  # gitleaks:allow — fake fixture key
+        "api_key": "sk-test123456789",
         "base_url": "https://api.openai.com/v1",
         "max_tokens": 2000,
         "temperature": "0.3",

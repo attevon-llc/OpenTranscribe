@@ -17,8 +17,8 @@ This page is the operator's view. The setup of the default model and the provide
 
 :::warning[Moves need the remote provider]
 Every move, and every rollback, is refused unless `SEARCH_EMBEDDING_PROVIDER=remote`
-("Per-tenant embedding models need `SEARCH_EMBEDDING_PROVIDER=remote`."). With the default
-`opensearch` provider the deployment has one space and the model is whatever OpenSearch serves.
+("Per-tenant embedding models need `SEARCH_EMBEDDING_PROVIDER=remote`."). With the legacy
+`opensearch` provider (a choice, or an upgraded install until the engine's parity check accepts) the deployment has one space and the model is whatever OpenSearch serves.
 The Settings page says so in a banner above the model screens.
 :::
 

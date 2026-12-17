@@ -20,12 +20,12 @@ from app.services.privacy.gates import voiceprints_allowed
 logger = logging.getLogger(__name__)
 
 
+# No retry options, on purpose: a re-run queues every downstream task again, and every
+# dispatch below already contains its own broker error (planned FAILED), so a retry could
+# never fire and would only duplicate work if it did.
 @celery_app.task(
     name="transcription.enrich_and_dispatch",
     priority=CPUPriority.SYSTEM,
-    max_retries=2,
-    autoretry_for=(ConnectionError, TimeoutError),
-    retry_backoff=True,
     ignore_result=True,
 )
 def enrich_and_dispatch(

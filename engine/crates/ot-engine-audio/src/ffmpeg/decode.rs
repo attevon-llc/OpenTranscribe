@@ -11,15 +11,15 @@ use std::time::Duration;
 
 use ot_engine_core::AudioSeconds;
 use tokio::io::AsyncReadExt as _;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::oneshot;
 
 use super::args::Recipe;
 use super::input::InputError;
 use super::log::{Header, LogParser, StreamKind};
 use super::runner::{Ended, Finished, Limits, Runner, Running, StartError};
 use crate::decoder::{
-    BLOCK_CHANNEL_CAPACITY, CodecKind, ContainerKind, DecodeRequest, DecodeSession, Decoder,
-    MAX_BLOCK_SAMPLES, PcmBlock, StreamProbe,
+    BlockSender, CodecKind, ContainerKind, DecodeRequest, DecodeSession, Decoder,
+    MAX_BLOCK_SAMPLES, PcmBlock, StreamProbe, block_channel,
 };
 use crate::errors::DecodeError;
 use crate::metrics::{DecodeMetrics, FailureReason};
@@ -74,7 +74,7 @@ impl Decoder for FfmpegDecoder {
             return Err(DecodeError::EmptyInput);
         }
         let (probe_tx, probe) = oneshot::channel();
-        let (blocks_tx, blocks) = mpsc::channel(BLOCK_CHANNEL_CAPACITY);
+        let (blocks_tx, blocks) = block_channel();
         let mut run = Run {
             req,
             first_audio_timeout: self.first_audio_timeout,
@@ -97,12 +97,10 @@ impl Decoder for FfmpegDecoder {
                 started = runner.start(&recipe, source, limits) => started,
             };
             match started {
-                Ok(running) => {
-                    let outcome = run.drive(running).await;
-                    if let Err(error) = outcome {
-                        run.fail(error).await;
-                    }
-                }
+                Ok(running) => match run.drive(running).await {
+                    Ok(()) => run.blocks_tx.finish().await,
+                    Err(error) => run.fail(error).await,
+                },
                 Err(StartError::Input(e)) => run.fail(input_error(e)).await,
                 Err(StartError::NoSlot) => {
                     run.fail(DecodeError::Child(FailureReason::Timeout)).await
@@ -121,7 +119,7 @@ struct Run {
     first_audio_timeout: Duration,
     metrics: Arc<dyn DecodeMetrics>,
     probe_tx: Option<oneshot::Sender<Result<StreamProbe, DecodeError>>>,
-    blocks_tx: mpsc::Sender<Result<PcmBlock, DecodeError>>,
+    blocks_tx: BlockSender,
 }
 
 /// The decode failure of an input that could not be prepared.
@@ -145,10 +143,10 @@ impl Run {
         if let Some(probe_tx) = self.probe_tx.take() {
             let _ = probe_tx.send(Err(error.duplicate()));
         }
-        let _ = self.blocks_tx.send(Err(error)).await;
+        self.blocks_tx.fail(error).await;
     }
 
-    /// Reads stdout to its end; `Ok` after a complete decode (the stream then ends with `None`).
+    /// Reads stdout to its end; `Ok` after a complete decode (the caller then ends the stream).
     async fn drive(&mut self, mut running: Running) -> Result<(), DecodeError> {
         let mut block = Vec::with_capacity(BLOCK_BYTES);
         let mut buf = vec![0u8; BLOCK_BYTES];
@@ -227,10 +225,7 @@ impl Run {
             samples,
         };
         *index += 1;
-        self.blocks_tx
-            .send(Ok(pcm))
-            .await
-            .map_err(|_| DecodeError::Cancelled)
+        self.blocks_tx.send(pcm).await
     }
 
     async fn send_probe(&mut self, running: &mut Running) -> Result<(), DecodeError> {

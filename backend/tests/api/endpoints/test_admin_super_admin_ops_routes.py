@@ -257,7 +257,22 @@ def test_completing_twice_re_stamps_rather_than_erroring(
 # ---------------------------------------------------------------------------
 # Redaction reindex
 # ---------------------------------------------------------------------------
-def test_reindex_defaults_to_the_stale_only_sweep(client, super_admin_token_headers):
+@pytest.fixture
+def lease_redis(monkeypatch):
+    """The reindex trigger claims its lease in Redis (one run at a time); the shared stand-in.
+
+    Wave W0 run 3: with no stand-in the claim went to the unit environment's unreachable Redis
+    (127.0.0.1:1) and both tests below failed with ``ConnectionError``.
+    """
+    from app.tasks import redaction_task
+    from tests.unit._fake_liveness_redis import FakeRedis
+
+    fake = FakeRedis()
+    monkeypatch.setattr(redaction_task, "get_request_redis", lambda: fake)
+    return fake
+
+
+def test_reindex_defaults_to_the_stale_only_sweep(client, super_admin_token_headers, lease_redis):
     """A bare POST dispatches the cheap sweep and reports that scope.
 
     The default matters: ``only_stale=False`` re-detects every completed file in
@@ -273,9 +288,13 @@ def test_reindex_defaults_to_the_stale_only_sweep(client, super_admin_token_head
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == {"status": "dispatched", "only_stale": True}
     assert delay.call_args.kwargs["only_stale"] is True
+    assert redaction_task.REINDEX_LEASE_KEY in lease_redis.store, "the run holds the lease"
+    assert delay.call_args.kwargs["lease_id"], "the task is handed the claim's token"
 
 
-def test_reindex_full_scope_is_requestable_and_reaches_the_task(client, super_admin_token_headers):
+def test_reindex_full_scope_is_requestable_and_reaches_the_task(
+    client, super_admin_token_headers, lease_redis
+):
     """``only_stale=false`` is honoured in the response **and** in the dispatch.
 
     Catches the query parameter being read for the response but not passed on —

@@ -4,7 +4,7 @@
 //!
 //! The shape follows scriptrs' scheduler (`src/scheduler.rs` at `fdc42fd`: requests split into
 //! windows, results put back by index, `max_requests` backpressure) and Triton's dynamic batcher
-//! (`docs/user_guide/batcher.md`: `preferred_batch_size` equal to the captured graph sizes,
+//! (`triton-inference-server/server/docs/user_guide/batcher.md`: `preferred_batch_size` equal to the captured graph sizes,
 //! `preserve_ordering`). It runs on the caller's
 //! thread, one per model (the engine's `ModelRunner` owns that thread in the engine).
 //!

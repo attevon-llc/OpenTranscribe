@@ -4387,6 +4387,7 @@
   "settings.redactionPolicy.save": "Save policy",
   "settings.redactionPolicy.saved": "Redaction policy saved",
   "settings.redactionPolicy.reindex": "Re-scan all files",
+  "settings.redactionPolicy.reindexAlreadyRunning": "A re-scan is already running",
   "settings.redactionPolicy.reindexHelp": "Re-scan recomputes detection across existing transcripts (e.g. after a model upgrade). Runs in the background.",
   "settings.redactionPolicy.reindexQueued": "Re-scan queued",
   "settings.redactionPolicy.loadError": "Failed to load redaction policy",

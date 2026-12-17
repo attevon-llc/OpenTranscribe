@@ -1,7 +1,7 @@
 //! The stored waveforms, computed while the audio passes through the decoder.
 //!
 //! The oracle is `WaveformGenerator.generate_from_16khz_wav` in
-//! `backend/app/tasks/transcription/waveform_generator.py`: the 16 kHz signal is taken to 22 050 Hz,
+//! `v0.6.1:backend/app/tasks/transcription/waveform_generator.py`: the 16 kHz signal is taken to 22 050 Hz,
 //! cut into `target` equal chunks, each chunk reduced to its RMS, and the result scaled to 0..=255
 //! by the loudest chunk, for three targets (500, 1000, 2000). Resampling preserves a band-limited
 //! signal's energy, so the chunk RMS is read directly from the 16 kHz samples; the chunk edges are

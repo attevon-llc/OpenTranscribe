@@ -2,6 +2,8 @@
 
 Every function takes the request's ``Session`` and plain arguments, and none commits: the
 caller keeps the transaction boundary it had when these queries lived in the router.
+Lookups by identity email live in ``app.auth.identity_email_queries`` (case-insensitive, one
+rule for every login and provisioning path).
 """
 
 from __future__ import annotations
@@ -35,26 +37,6 @@ def get_user_by_id(db: Session, user_id: int) -> User | None:
     return db.query(User).filter(User.id == user_id).first()
 
 
-def get_user_by_email(db: Session, email: str) -> User | None:
-    """The account whose stored email equals ``email`` exactly, or ``None``."""
-    return db.query(User).filter(User.email == email).first()
-
-
-def get_user_by_lower_email(db: Session, lowered_email: str) -> User | None:
-    """The account whose email, lower-cased, equals ``lowered_email``."""
-    return db.query(User).filter(func.lower(User.email) == lowered_email).first()
-
-
-def get_user_by_email_or_ldap_uid(db: Session, username: str) -> User | None:
-    """The account a sign-in name resolves to: its email or its LDAP uid."""
-    return db.query(User).filter(or_(User.email == username, User.ldap_uid == username)).first()
-
-
-def get_users_by_lower_emails(db: Session, lowered_emails: Collection[str]) -> list[User]:
-    """Every account whose lower-cased email is in ``lowered_emails``."""
-    return db.query(User).filter(func.lower(User.email).in_(lowered_emails)).all()
-
-
 def get_users_by_uuids(db: Session, user_uuids: Collection[str]) -> list[User]:
     """Every account whose public UUID is in ``user_uuids``."""
     return db.query(User).filter(User.uuid.in_(user_uuids)).all()
@@ -78,16 +60,6 @@ def find_other_user_by_column(
     return (
         db.query(User)
         .filter(getattr(User, column_name) == value)
-        .filter(User.id != exclude_user_id)
-        .first()
-    )
-
-
-def find_other_user_by_email_ci(db: Session, email: str, exclude_user_id: int) -> User | None:
-    """Another account whose email equals ``email`` ignoring case."""
-    return (
-        db.query(User)
-        .filter(func.lower(User.email) == email.lower())
         .filter(User.id != exclude_user_id)
         .first()
     )

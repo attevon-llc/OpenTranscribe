@@ -47,6 +47,7 @@ from app.services.transcript_export_service import build_export_content
 from app.services.transcript_export_summary import summary_for_export
 from app.services.uuid_helpers import get_file_by_uuid_with_permission
 from app.utils.content_disposition import attachment_header
+from app.utils.download_names import download_base_name
 
 from .redaction_gate import _redaction_pending
 
@@ -93,7 +94,9 @@ def _markdown_meta(
     source_name = media_file.filename or str(media_file.uuid)
     recorded = media_file.recorded_date
     return MarkdownMeta(
-        title=media_file.title or source_name.rsplit(".", 1)[0] or source_name,
+        title=media_file.title
+        or download_base_name(source_name, live=bool(media_file.live))
+        or source_name,
         recorded_date=recorded.astimezone(UTC).date().isoformat() if recorded else None,
         date_source=media_file.recorded_date_source,
         duration_seconds=media_file.duration,
@@ -280,7 +283,7 @@ def export_transcript(
         raise HTTPException(status_code=404, detail="No transcript available for this file")
 
     source_name = media_file.filename or str(media_file.uuid)
-    base_filename = source_name.rsplit(".", 1)[0] if "." in source_name else source_name
+    base_filename = download_base_name(source_name, live=bool(media_file.live))
     filename = f"{base_filename}.{fmt}"
     content_type = _CONTENT_TYPES[fmt]
 

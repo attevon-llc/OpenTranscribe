@@ -69,7 +69,7 @@ def test_guard_is_defined_only_in_the_safety_module() -> None:
         path.name
         for path in ENDPOINTS.glob("*.py")
         for node in ast.walk(ast.parse(path.read_text()))
-        if isinstance(node, ast.FunctionDef)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         and node.name in {"_assert_safe_llm_endpoint", "_pin_llm_endpoint"}
     }
     assert definers == {"llm_endpoint_safety.py"}

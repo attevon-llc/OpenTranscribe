@@ -22,6 +22,7 @@ from joserfc.jwt import JWTClaimsRegistry
 from app.auth.oidc.config import DEFAULT_ROLES_CLAIM
 from app.auth.oidc.config import OIDCConfig
 from app.auth.oidc.discovery import fetch_jwks
+from app.auth.oidc.discovery import send_pinned
 from app.auth.oidc.endpoints import resolve_endpoints
 
 logger = logging.getLogger(__name__)
@@ -248,10 +249,15 @@ async def _roles_from_userinfo(access_token: str, cfg: OIDCConfig, endpoints: di
         return []
 
     try:
-        async with httpx.AsyncClient(timeout=float(cfg.timeout)) as client:
-            response = await client.get(url, headers={"Authorization": f"Bearer {access_token}"})
-            response.raise_for_status()
-            claims = response.json()
+        response = await send_pinned(
+            "GET",
+            url,
+            timeout=float(cfg.timeout),
+            purpose="OIDC userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        response.raise_for_status()
+        claims = response.json()
     except httpx.HTTPError as e:
         logger.warning(f"Failed to fetch userinfo for role mapping: {e}")
         return []

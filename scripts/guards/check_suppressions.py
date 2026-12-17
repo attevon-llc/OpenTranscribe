@@ -26,6 +26,12 @@ never matched; every other language is matched on comment syntax, so a string li
 looks like a comment (``'// @ts-ignore'``) is matched too. A file that cannot be read or tokenised
 fails the run (exit 2).
 
+With file arguments (the commit-stage hook passes the staged files) the same rules apply to those
+files only: the per-file baselines are compared on those paths alone, and the per-tree counts
+are compared only when a file holds more suppressions of a kind than at ``HEAD`` (then the whole
+tree is counted). Lowered and stale entries elsewhere are the push stage's to report; ``--tighten``
+and ``--write-baseline`` need the whole tree.
+
 A fourth ratchet counts every *reasoned* ``# type: ignore[code]`` per ``path::code`` (baseline
 ``baselines/type_ignore.txt``, shrinking to 0). ``allowlists/type_ignore.txt`` holds only a genuine
 stub gap (``stub-gap <upstream issue url>``); ``check_hidden_mypy.py`` measures what the remaining
@@ -36,6 +42,7 @@ Usage::
     check_suppressions.py [--root DIR] [--baseline FILE] [--reasons-baseline FILE]
                           [--counts-baseline FILE] [--allowlist FILE] [--type-ignore-baseline FILE]
     check_suppressions.py --tighten
+    check_suppressions.py FILE...        # commit stage: only these files (see below)
     check_suppressions.py --empty        # the true counts and every unreasoned site
     check_suppressions.py --write-baseline --reason TEXT [--force] [--only type-ignore|reasons|counts]
 """
@@ -95,6 +102,15 @@ _ANY_DIRECTIVE = re.compile(
 )
 
 
+# A shebang, an encoding line or another tool's pragma sits above code and holds words ("bin",
+# "bash") without explaining anything, so it must never stand in as the reason for the line below.
+_NON_PROSE = re.compile(
+    r'^(?:#!|-\*-)|-\*-\s*$'
+    r'|^(?:#|//|/\*|\*)\s*(?:vim?|coding|mypy|pylint|pyright|pytype|isort|flake8|ruff|yapf|black)\s*[:=]',
+    re.IGNORECASE,
+)
+
+
 def _has_reason(text: str) -> bool:
     text = _OTHER_DIRECTIVES.sub(' ', text)
     return re.search(r'[A-Za-z]{3,}', text) is not None
@@ -111,9 +127,11 @@ def _reason_in(tail: str) -> bool:
 
 
 def _comment_above(prev: str) -> bool:
-    """True when ``prev`` is a pure comment line that carries words and no directive."""
+    """True when ``prev`` is a pure prose comment line: words, no directive, no shebang or pragma."""
     text = prev.strip()
     if not text.startswith(('#', '//', '/*', '*', '<!--')) or _ANY_DIRECTIVE.search(text):
+        return False
+    if _NON_PROSE.search(text):
         return False
     return len(re.findall(r'[A-Za-z]{3,}', text)) >= 2
 
@@ -375,6 +393,22 @@ class Scan:
     counts: dict[str, int]
 
 
+def _sites(rel: str, source: str) -> list[Site]:
+    """Every suppression site of ``rel``'s ``source``; none for a file kind the guard skips."""
+    scope = _in_scope(rel)
+    if scope is None:
+        return []
+    return python_sites(source, rel) if scope == 'py' else line_sites(source, rel)
+
+
+def _read(root: Path, rel: str) -> str:
+    try:
+        return (root / rel).read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError) as exc:
+        msg = f'cannot read {rel}: {exc}'
+        raise bl.ScanError(msg) from exc
+
+
 def scan_all(root: Path, files: list[str] | None = None) -> Scan:
     """Scan every in-scope tracked file once."""
     if files is None:
@@ -387,15 +421,9 @@ def scan_all(root: Path, files: list[str] | None = None) -> Scan:
         table[key] = table.get(key, 0) + 1
 
     for rel in sorted(files):
-        scope = _in_scope(rel)
-        if scope is None:
+        if _in_scope(rel) is None:
             continue
-        try:
-            source = (root / rel).read_text(encoding='utf-8')
-        except (OSError, UnicodeDecodeError) as exc:
-            msg = f'cannot read {rel}: {exc}'
-            raise bl.ScanError(msg) from exc
-        for site in python_sites(source, rel) if scope == 'py' else line_sites(source, rel):
+        for site in _sites(rel, _read(root, rel)):
             bump(counts, f'{site.kind}::{tree_of(rel)}')
             if site.hard:
                 bump(hard, f'{site.kind}::{rel}')
@@ -423,6 +451,42 @@ def scan_type_ignores(root: Path, files: list[str] | None = None) -> dict[str, i
         for code, n in type_ignore_codes(source, rel).items():
             findings[f'{rel}::{code}'] = n
     return findings
+
+
+def _at_head(root: Path, rel: str) -> str:
+    """``rel`` as committed at ``HEAD``; empty for a new file or a tree with no ``HEAD``."""
+    proc = subprocess.run(
+        ['git', '-C', str(root), 'show', f'HEAD:{rel}'], capture_output=True, check=False
+    )
+    return proc.stdout.decode('utf-8', 'replace') if proc.returncode == 0 else ''
+
+
+def _kind_counts(sites: list[Site]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for site in sites:
+        counts[site.kind] = counts.get(site.kind, 0) + 1
+    return counts
+
+
+def counts_grew(root: Path, files: list[str]) -> bool:
+    """True when a file holds more suppressions of some kind than at ``HEAD`` (the tree count rose)."""
+    for rel in files:
+        if _in_scope(rel) is None:
+            continue
+        before = _kind_counts(_sites(rel, _at_head(root, rel)))
+        now = _kind_counts(_sites(rel, _read(root, rel)))
+        if any(n > before.get(kind, 0) for kind, n in now.items()):
+            return True
+    return False
+
+
+def _only_paths(
+    table: dict[str, bl.Entry], paths: set[str], *, path_first: bool
+) -> dict[str, bl.Entry]:
+    """The rows of ``paths``; keys are ``kind::path`` or, with ``path_first``, ``path::code``."""
+    if path_first:
+        return {k: v for k, v in table.items() if k.rsplit('::', 1)[0] in paths}
+    return {k: v for k, v in table.items() if k.split('::', 1)[1] in paths}
 
 
 def count_errors(
@@ -464,8 +528,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=('type-ignore', 'reasons', 'counts'),
         help='with --write-baseline: write just this baseline',
     )
+    parser.add_argument('files', nargs='*', help='check only these repo-relative files')
     bl.add_baseline_args(parser)
     args = bl.parse_guard_args(parser, argv)
+    if args.files and (args.tighten or args.write_baseline):
+        print('error: --tighten and --write-baseline take the whole tree', file=sys.stderr)
+        return 2
     try:
         root = args.root or bl.find_root(_HERE, ('backend/app',))
         guards = root / 'scripts' / 'guards'
@@ -481,13 +549,18 @@ def main(argv: list[str] | None = None) -> int:
         allowed = bl.load_allowlist(
             args.allowlist or guards / 'allowlists' / 'suppressions.txt', _ALLOW_CLASSES
         )
-        found = scan_all(root)
+        subset = sorted(set(args.files)) if args.files else None
+        found = scan_all(root, subset)
         current = {
             'hard': found.hard,
             'reasons': found.reasons,
             'counts': found.counts,
-            'type-ignore': scan_type_ignores(root),
+            'type-ignore': scan_type_ignores(root, subset),
         }
+        skip_counts = subset is not None
+        if subset is not None and counts_grew(root, subset):
+            current['counts'] = scan_all(root).counts
+            skip_counts = False
         if args.write_baseline:
             for name, path in paths.items():
                 if args.only in (None, name):
@@ -496,6 +569,12 @@ def main(argv: list[str] | None = None) -> int:
                         return code
             return 0
         baselines = {name: bl.load_baseline(args, path) for name, path in paths.items()}
+        if subset is not None:
+            only = set(subset)
+            for name in ('hard', 'reasons'):
+                baselines[name] = _only_paths(baselines[name], only, path_first=False)
+            baselines['type-ignore'] = _only_paths(baselines['type-ignore'], only, path_first=True)
+            ti_allow = _only_paths(ti_allow, only, path_first=True)
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
@@ -514,9 +593,10 @@ def main(argv: list[str] | None = None) -> int:
             current['reasons'], baselines['reasons'], unit='suppressions with no written reason'
         )
     ]
-    errors += [
-        f'[count] {e}' for e in count_errors(current['counts'], baselines['counts'], allowed)
-    ]
+    if not skip_counts:
+        errors += [
+            f'[count] {e}' for e in count_errors(current['counts'], baselines['counts'], allowed)
+        ]
     errors += [
         f'[type-ignore] {e}'
         for e in bl.compare(

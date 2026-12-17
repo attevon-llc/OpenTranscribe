@@ -59,7 +59,6 @@ const PROVIDERS = [
 const config = (uuid: string, provider: string, model: string) => ({
   id: 1,
   uuid,
-  user_id: 1,
   name: `cfg-${uuid}`,
   provider,
   model_name: model,

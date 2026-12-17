@@ -15,6 +15,7 @@ fails: that is the red proof for this test. The file is deleted when the module 
 from __future__ import annotations
 
 import time
+import uuid
 
 import pytest
 import requests
@@ -36,7 +37,7 @@ def golden_file(api_session: requests.Session, backend_url: str, admin_token: st
         backend_url,
         admin_token,
         title="golden-path",
-        name_prefix="golden-path",
+        filename=f"golden-path-{uuid.uuid4().hex[:8]}.wav",
     ) as uploaded:
         yield uploaded
 

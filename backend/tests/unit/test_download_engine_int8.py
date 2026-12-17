@@ -40,6 +40,7 @@ def _step(tmp_path: Path, env: dict[str, str] | None = None) -> subprocess.Compl
                     "pull_optional_engine_sets",
                     "tune_engine_diar",
                     "int8_disclosure",
+                    "env_or_dotenv",
                     "export_int8_whisper",
                     "download_engine_models",
                 )
@@ -123,6 +124,7 @@ def test_a_failed_int8_copy_fails_the_step_and_names_the_model(tmp_path: Path) -
             'print_warning() { echo "WARN $*"; }',
             'print_error() { echo "ERR $*"; }',
             extract_function(DOWNLOADER, "int8_disclosure"),
+            extract_function(DOWNLOADER, "env_or_dotenv"),
             extract_function(DOWNLOADER, "export_int8_whisper"),
             f'export_int8_whisper img "{TURBO}-native" docker run --rm',
         ]

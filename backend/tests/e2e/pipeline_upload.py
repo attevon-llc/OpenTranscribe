@@ -11,7 +11,6 @@ and the file ends in ``status == "error"``.
 from __future__ import annotations
 
 import time
-import uuid as uuid_pkg
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,7 +32,7 @@ def transcribed_upload(
     admin_token: str,
     *,
     title: str,
-    name_prefix: str,
+    filename: str,
 ) -> Iterator[tuple[str, list[dict]]]:
     """Upload the clip, wait until it is completed with segments, delete it on exit.
 
@@ -43,7 +42,7 @@ def transcribed_upload(
     with open(SAMPLE_WAV, "rb") as fh:
         response = api_session.post(
             f"{backend_url}/api/files",
-            files={"file": (f"{name_prefix}-{uuid_pkg.uuid4().hex[:8]}.wav", fh, "audio/wav")},
+            files={"file": (filename, fh, "audio/wav")},
             data={"title": title},
             timeout=60,
         )

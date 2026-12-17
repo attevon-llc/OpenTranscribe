@@ -16,6 +16,7 @@ from app.db.session_utils import session_or_own
 from app.services.ingest_artifacts.index_mapping import chunk_plane_clause
 from app.services.search.access_filter import access_filter_clause
 from app.services.search.hidden_exclusion import exclude_files_clauses
+from app.utils.language import normalize_language
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +143,11 @@ def facet_selection_clauses(
     if collection_id is not None:
         out["collection"] = [_collection_filter_clause(collection_id, db)]
     if language:
-        out["language"] = [{"term": {"language": language}}]
+        code = normalize_language(language)
+        if code is None:
+            # Dropping the clause would widen the search to every language.
+            raise ValueError(f"unknown language filter {language!r}")
+        out["language"] = [{"term": {"language": code}}]
     date: list[dict[str, Any]] = []
     _append_range_filter(date, "upload_time", date_from, date_to)
     if date:

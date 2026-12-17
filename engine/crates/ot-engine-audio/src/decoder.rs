@@ -7,11 +7,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ot_engine_core::AudioSeconds;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::oneshot;
 
 use crate::errors::DecodeError;
 use crate::source::MediaSource;
 use crate::spool::PcmFormat;
+
+mod stream;
+
+pub use stream::{BlockSender, BlockStream, block_channel};
 
 /// Largest PCM block: one second at 16 kHz.
 pub const MAX_BLOCK_SAMPLES: usize = 16_000;
@@ -152,10 +156,10 @@ pub struct PcmBlock {
 pub struct DecodeSession {
     /// Resolves once, when the child has opened the stream.
     pub probe: oneshot::Receiver<Result<StreamProbe, DecodeError>>,
-    /// The blocks in order; ends with `None` only after a complete decode (the child's `Done`
-    /// matched the samples delivered), otherwise with one `Err`, also when the decode failed
-    /// before its probe (the probe then carries the same error).
-    pub blocks: mpsc::Receiver<Result<PcmBlock, DecodeError>>,
+    /// The blocks in order; ends with `None` only after the decode said it finished (the child
+    /// exited cleanly), otherwise with one `Err`, also when the decode failed before its probe
+    /// (the probe then carries the same error) or its task stopped without ending the stream.
+    pub blocks: BlockStream,
 }
 
 /// Starts decodes.

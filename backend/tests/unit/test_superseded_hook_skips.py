@@ -26,7 +26,19 @@ SUPERSEDED: dict[str, tuple[str, set[str]]] = {
     "bandit": ("bandit-recursive", set()),
     # narrowing = text removed from the skipped entry; staged tier passes the file list through "$@"; the whole-tree tier takes none
     "guard-stylelint-staged": ("guard-stylelint", {' "$@"\' --'}),
+    # same script both tiers: the commit tier is handed the staged files, the tree tier walks the tree
+    "guard-suppressions": ("guard-suppressions-tree", set()),
 }
+
+#: commit-stage hook that is vacuous under ``--all-files`` -> (where the real check runs in the
+#: workflow, a push-stage hook id or a text the workflow must contain).
+VACUOUS: dict[str, tuple[str, str]] = {
+    "gitleaks": ("hook", "gitleaks-tree"),
+    "check-parity-ledger": ("step", "check_parity_ledger.py --merge-base"),
+}
+
+#: hook id skipped in BOTH legs because another workflow runs the same entry over the whole tree.
+SEAM_GUARD = {"guard-naming-leaks": ("guard-naming-leaks-tree", ".github/workflows/seam-guard.yml")}
 
 #: superseding push-stage hook -> {token only it carries: the push-stage hook that does that work}.
 #: frontend-build passes --no-eslint because guard-eslint-ratchet lints the same tree in the same
@@ -42,7 +54,9 @@ def _hooks(config: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _find(hooks: list[dict[str, Any]], hook_id: str, stage: str) -> dict[str, Any]:
     for h in hooks:
-        if (h["id"] == hook_id or h.get("alias") == hook_id) and stage in h.get("stages", []):
+        if (h["id"] == hook_id or h.get("alias") == hook_id) and stage in h.get(
+            "stages", ["pre-commit"]
+        ):  # default_stages
             return h
     raise AssertionError(f"no {stage} hook {hook_id!r}")
 
@@ -68,7 +82,7 @@ def _check(config: dict[str, Any], skip_ids: list[str], files: list[str]) -> lis
         except AssertionError as exc:
             errors.append(str(exc))
             continue
-        sub_re, sup_re = re.compile(sub["files"]), re.compile(sup["files"])
+        sub_re, sup_re = re.compile(sub.get("files", "")), re.compile(sup.get("files", ""))
         lost = [f for f in files if sub_re.search(f) and not sup_re.search(f)]
         if lost:
             errors.append(f"{sup_id} misses files {sid} checks: {lost[:3]}")
@@ -154,3 +168,36 @@ def test_frontend_build_skips_eslint_only_because_the_ratchet_runs_it() -> None:
 def test_must_fire_on_skip_id_not_in_table() -> None:
     cfg, _ = _load()
     assert _check(cfg, ["ruff"], [])
+
+
+def test_vacuous_commit_hooks_are_skipped_and_their_real_check_exists() -> None:
+    cfg, wf = _load()
+    assert set(wf["env"]["VACUOUS_COMMIT_HOOKS"].split(",")) == set(VACUOUS)
+    steps = wf["jobs"]["pre-commit-stage"]["steps"]
+    for hook, (kind, where) in VACUOUS.items():
+        _find(_hooks(cfg), hook, "pre-commit")
+        if kind == "hook":
+            _find(_hooks(cfg), where, "pre-push")
+        else:
+            assert any(where in str(s.get("run", "")) for s in steps), (
+                f"{hook}: no step runs {where}"
+            )
+    commit = next(s for s in steps if s.get("name") == "Run pre-commit (pre-commit stage)")
+    push = next(s for s in steps if s.get("name") == "Run pre-commit (pre-push stage)")
+    assert "VACUOUS_COMMIT_HOOKS" in commit["env"]["SKIP"]
+    assert "VACUOUS_COMMIT_HOOKS" not in push["env"]["SKIP"]
+
+
+def test_naming_leaks_runs_once_in_ci_through_seam_guard() -> None:
+    cfg, wf = _load()
+    assert set(wf["env"]["SEAM_GUARD_HOOKS"].split(",")) == set(SEAM_GUARD)
+    steps = {s["name"]: s for s in wf["jobs"]["pre-commit-stage"]["steps"] if "name" in s}
+    for leg in ("Run pre-commit (pre-commit stage)", "Run pre-commit (pre-push stage)"):
+        assert "SEAM_GUARD_HOOKS" in steps[leg]["env"]["SKIP"]
+    for hook, (tree, workflow) in SEAM_GUARD.items():
+        tree_hook = _find(_hooks(cfg), tree, "pre-push")
+        other = yaml.safe_load((REPO_ROOT / workflow).read_text(encoding="utf-8"))
+        runs = [s.get("run", "") for job in other["jobs"].values() for s in job["steps"]]
+        assert tree_hook["entry"] in runs, f"{workflow} no longer runs {tree_hook['entry']!r}"
+        assert tree_hook.get("pass_filenames") is False
+        assert hook == _find(_hooks(cfg), hook, "pre-commit")["id"]

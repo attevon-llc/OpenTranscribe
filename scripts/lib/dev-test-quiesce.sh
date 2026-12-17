@@ -153,7 +153,7 @@ frontend = "http://localhost:" + os.environ.get("FRONTEND_PORT", "0")
 # here degrades this one probe instead of aborting the whole quiesce.
 try:
     from frontend_warm import find_entry_modules
-except Exception as exc:  # noqa: BLE001
+except ImportError as exc:
     find_entry_modules = None
     _warm_import_error = f"{type(exc).__name__}: {exc}"
 t0 = time.monotonic()
@@ -241,7 +241,9 @@ PYEOF
         # `python -` reads EOF, runs an EMPTY program and exits 0 — measured while writing
         # this: a green leg that had inspected nothing. The empty-output guard below is the
         # second half of that fix, so a future regression is reported rather than silent.
-        celery_out=$(docker exec -i "$worker" python - "$remaining" 2>&1 <<'PYEOF'
+        # `timeout` outlasts the program's own deadline (`remaining`) plus its inspect timeouts, so a
+        # hung exec (daemon stall, wedged container) ends the leg instead of blocking the gate.
+        celery_out=$(timeout "$((remaining + 60))" docker exec -i "$worker" python - "$remaining" 2>&1 <<'PYEOF'
 import sys
 import time
 
@@ -255,7 +257,13 @@ t0 = time.monotonic()
 while time.monotonic() < deadline:
     busy = {}
     for kind in ("active", "reserved"):
-        for worker, tasks in (getattr(inspector, kind)() or {}).items():
+        replies = getattr(inspector, kind)()
+        # None is "no worker replied" (broker down, workers gone), which says nothing about
+        # whether work is running: unknown must not read as idle.
+        if replies is None:
+            busy[f"no reply to {kind}"] = 1
+            continue
+        for worker, tasks in replies.items():
             if tasks:
                 busy[worker] = busy.get(worker, 0) + len(tasks)
     if busy:

@@ -5712,6 +5712,92 @@
         "title": "CsvKind",
         "type": "string"
       },
+      "CustomVocabularyCreate": {
+        "description": "Body of the create route and of each bulk-import item.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "domain": {
+            "default": "general",
+            "title": "Domain",
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "title": "CustomVocabularyCreate",
+        "type": "object"
+      },
+      "CustomVocabularyUpdate": {
+        "description": "A partial update: a field that is absent is left alone, and only ``category`` may be null.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          }
+        },
+        "title": "CustomVocabularyUpdate",
+        "type": "object"
+      },
       "DecisionNoteBody": {
         "description": "Deny / revoke. The note goes to the audit event only, never to the grant row.",
         "properties": {
@@ -38206,7 +38292,7 @@
     },
     "/api/admin/redaction-policy/reindex": {
       "post": {
-        "description": "Backfill / re-index redaction spans across completed files (model upgrade / rollout).",
+        "description": "Backfill / re-index redaction spans across completed files (model upgrade / rollout).\n\nOne run at a time: while a run holds the reindex lease the answer is\n``already_running`` and nothing is queued, so a double click cannot scan every file twice.",
         "operationId": "trigger_redaction_reindex_api_admin_redaction_policy_reindex_post",
         "parameters": [
           {
@@ -46499,9 +46585,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/CustomVocabularyCreate"
               }
             }
           },
@@ -46787,9 +46871,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/CustomVocabularyUpdate"
               }
             }
           },

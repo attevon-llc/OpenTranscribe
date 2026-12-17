@@ -518,6 +518,27 @@ check_network_connectivity() {
     fi
 }
 
+# The base compose file uses `env_file` with `required`, which Compose reads from 2.24.0 on. This
+# installer is downloaded and run alone, so it cannot source the manager's check; it carries an
+# identical copy of opentranscribe.sh's, pinned by backend/tests/unit/tooling/test_compose_floor.py.
+OT_COMPOSE_MIN_VERSION="2.24.0"
+
+# Return 1, with the remedy, when Docker Compose is missing or older than the floor. Runs before
+# anything is downloaded or written.
+ot_compose_version_ok() {
+    local have
+    have=$(docker compose version --short 2>/dev/null || true)
+    have="${have#v}"
+    have="${have%%[-+]*}"
+    case "$have" in [0-9]*.[0-9]*) ;; *) have="" ;; esac
+    if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$OT_COMPOSE_MIN_VERSION" "$have" | sort -V | sed -n 1p)" = "$OT_COMPOSE_MIN_VERSION" ]; then
+        return 0
+    fi
+    echo -e "${RED}❌ Docker Compose ${have:-(not found)} is older than ${OT_COMPOSE_MIN_VERSION}, which this release needs.${NC}" >&2
+    echo -e "${YELLOW}   Nothing was changed. Update Docker Compose, then run this command again.${NC}" >&2
+    return 1
+}
+
 check_dependencies() {
     echo -e "${BLUE}📋 Checking dependencies...${NC}"
 
@@ -560,6 +581,7 @@ check_dependencies() {
         compose_version=$(docker compose version --short)
         echo "✓ Docker Compose $compose_version detected"
     fi
+    ot_compose_version_ok || exit 1
 
     # Check if Docker daemon is running
     local docker_check_output
@@ -1508,6 +1530,24 @@ print_whisper_model_table() {
     echo ""
 }
 
+# The Whisper model chosen is an optional engine set unless it is the default. Name it in
+# OT_ENGINE_OPTIONAL_SETS (merged with what the environment or .env already holds, never twice) and
+# persist it to .env, so this run's download, an unattended install's later download and
+# `./opentranscribe.sh download-models` all fetch weights for the model recorded in WHISPER_MODEL.
+# `all` already names every set.
+add_chosen_whisper_set() {
+    local model="${WHISPER_MODEL:-large-v3-turbo}" current="${OT_ENGINE_OPTIONAL_SETS:-}"
+    [ "$model" != large-v3-turbo ] || return 0
+    [ -n "$current" ] || current=$(grep -E '^OT_ENGINE_OPTIONAL_SETS=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "' || true)
+    case ",$current," in
+        *,all,* | *",whisper-${model}-native,"*) ;;
+        *) current="${current:+$current,}whisper-${model}-native" ;;
+    esac
+    OT_ENGINE_OPTIONAL_SETS="$current"
+    export OT_ENGINE_OPTIONAL_SETS
+    if [ -f .env ]; then _upsert_env OT_ENGINE_OPTIONAL_SETS "$current"; fi
+}
+
 # Ask until the answer is a valid model name (Enter takes the recommendation); sets WHISPER_MODEL.
 choose_whisper_model() {
     local RECOMMENDED_MODEL="$1" user_model
@@ -1538,10 +1578,11 @@ select_whisper_model() {
     # where the template default "large-v3-turbo" would falsely match)
     if [[ "$_FRESH_INSTALL" == "false" ]]; then
         local _existing_model
-        _existing_model=$(grep '^WHISPER_MODEL=' .env 2>/dev/null | cut -d= -f2-)
+        _existing_model=$(grep '^WHISPER_MODEL=' .env 2>/dev/null | cut -d= -f2- || true)
         if [[ -n "$_existing_model" ]]; then
             WHISPER_MODEL="$_existing_model"
             echo "✓ Whisper model already configured: $WHISPER_MODEL"
+            add_chosen_whisper_set
             return 0
         fi
     fi
@@ -1580,6 +1621,7 @@ select_whisper_model() {
     if [ -f .env ]; then
         _replace_env_value WHISPER_MODEL "$WHISPER_MODEL"
     fi
+    add_chosen_whisper_set
 }
 
 # Ask which GPU to use until the answer is a valid index; leaves it in selected_gpu.
@@ -1812,8 +1854,8 @@ configure_llm_settings() {
     # Re-run guard: skip if a non-default provider is already fully configured in .env.
     # vllm without a URL is the "not configured" default — still prompt in that case.
     local _existing_provider _existing_vllm_url
-    _existing_provider=$(grep '^LLM_PROVIDER=' .env 2>/dev/null | cut -d= -f2-)
-    _existing_vllm_url=$(grep '^VLLM_BASE_URL=' .env 2>/dev/null | cut -d= -f2-)
+    _existing_provider=$(grep '^LLM_PROVIDER=' .env 2>/dev/null | cut -d= -f2- || true)
+    _existing_vllm_url=$(grep '^VLLM_BASE_URL=' .env 2>/dev/null | cut -d= -f2- || true)
     if [[ -n "$_existing_provider" ]] && { [[ "$_existing_provider" != "vllm" ]] || [[ -n "$_existing_vllm_url" ]]; }; then
         LLM_PROVIDER="$_existing_provider"
         echo "✓ LLM already configured: $LLM_PROVIDER"
@@ -1954,7 +1996,7 @@ configure_https_settings() {
 
     # Re-run guard: skip if NGINX_SERVER_NAME is already set in .env
     local _existing_nginx
-    _existing_nginx=$(grep '^NGINX_SERVER_NAME=' .env 2>/dev/null | cut -d= -f2- | tr -d '"')
+    _existing_nginx=$(grep '^NGINX_SERVER_NAME=' .env 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
     if [[ -n "$_existing_nginx" ]]; then
         NGINX_SERVER_NAME="$_existing_nginx"
         if [[ -f "nginx/ssl/server.crt" && -f "nginx/ssl/server.key" ]]; then
@@ -2130,7 +2172,7 @@ download_ai_models() {
 
     # Skip if models were already successfully downloaded
     local _model_cache
-    _model_cache=$(grep '^MODEL_CACHE_DIR=' .env 2>/dev/null | cut -d= -f2- | tr -d '"')
+    _model_cache=$(grep '^MODEL_CACHE_DIR=' .env 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
     _model_cache="${_model_cache:-./models}"
     if [ -f "$_model_cache/.download_complete" ]; then
         echo "✓ AI models already downloaded ($(cat "$_model_cache/.download_complete"))"

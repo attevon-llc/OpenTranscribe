@@ -13,7 +13,9 @@ import re
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.auth.account_linking import emails_agree
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.pki_auth import PKI_ASSERTS_EMAIL_VERIFIED
 from app.auth.pki_certificate import PKIUserData
 from app.auth.pki_certificate import extract_display_name_from_gov_dn
@@ -23,6 +25,7 @@ from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.core.auth_types import AUTH_TYPE_PKI
 from app.core.exceptions import AuthenticationError
+from app.utils.identity_email import normalize_identity_email
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -88,7 +91,7 @@ def _create_pki_user(db: Session, pki_data: PKIUserData) -> User:
     # External IdPs grant at most 'admin'; super_admin is local-only.
     role = ROLE_ADMIN if pki_data["is_admin"] else ROLE_USER
     user = User(
-        email=email,
+        email=normalize_identity_email(email),
         full_name=_display_name(pki_data, email),
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
         auth_type=AUTH_TYPE_PKI,
@@ -193,7 +196,7 @@ def _update_pki_user(db: Session, user: User, pki_data: PKIUserData) -> User:
 
     # Log if certificate email differs from stored email for audit purposes
     # PKI users are identified by DN, not email, so we don't auto-update email
-    if cert_email and cert_email != user.email:
+    if cert_email and not emails_agree(cert_email, str(user.email)):
         logger.warning(
             f"SECURITY: PKI certificate email differs from stored email. "
             f"subject_dn={subject_dn}, stored_email={user.email}, cert_email={cert_email}. "
@@ -325,7 +328,7 @@ def sync_pki_user_to_db(db: Session, pki_data: PKIUserData) -> User:
     if not user and email:
         # The email fallback links this certificate to a PRE-EXISTING account,
         # so it is gated too.
-        user = db.query(User).filter(User.email == email).first()
+        user = find_user_by_identity_email(db, email)
         if user:
             assert_email_link_permitted(
                 user,

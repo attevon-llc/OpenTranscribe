@@ -25,7 +25,7 @@ def basic_auth(monkeypatch):
     monkeypatch.setattr(settings, "OPENSEARCH_HOST", "opensearch")
     monkeypatch.setattr(settings, "OPENSEARCH_PORT", "9200")
     monkeypatch.setattr(settings, "OPENSEARCH_USER", "admin")
-    monkeypatch.setattr(settings, "OPENSEARCH_PASSWORD", "admin-pw")  # gitleaks:allow
+    monkeypatch.setattr(settings, "OPENSEARCH_PASSWORD", "admin-pw")
     monkeypatch.setattr(settings, "OPENSEARCH_USE_TLS", False)
     monkeypatch.setattr(settings, "OPENSEARCH_VERIFY_CERTS", False)
 

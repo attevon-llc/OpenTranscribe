@@ -297,6 +297,17 @@ repos:
       - id: gitleaks
         args: [--verbose, --no-banner]
         exclude: ^security-reports/
+      # The hook above scans the staged diff only, so a finding on a line nobody edits stays
+      # latent (24 did before .gitleaks.toml). This one runs the SAME pinned gitleaks (the hook
+      # environment puts it on PATH) over every tracked file, with the tracked .gitleaks.toml.
+      # Push stage: about 35 s on the whole tree, too slow for the edit loop; CI runs this stage.
+      - id: gitleaks
+        alias: gitleaks-tree
+        name: gitleaks (every tracked file)
+        entry: python3 scripts/guards/check_gitleaks_tree.py
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
 
   # Python security linting
   - repo: https://github.com/PyCQA/bandit
@@ -477,12 +488,24 @@ repos:
       # Every kind check_suppressions.py reads, in every file type it reads (its _in_scope): Python,
       # shell, YAML and Helm templates, TOML/INI/config text, Rust, SQL, Markdown, the web sources,
       # stylesheets, and Dockerfiles (`# dockerfile-exempt: <reason>`, `hadolint ignore`).
+      # TWO TIERS, the same split as bandit: the commit stage reads only the staged files (a whole-tree
+      # walk was about 20 s on nearly every commit, and the `files:` pattern matches nearly every
+      # file type); the pre-push stage and CI walk the tree. Counts, the lowered and stale rows of
+      # other files and the type-ignore ratchet are the tree walk's.
       - id: guard-suppressions
+        name: every suppression comment carries a rule and a reason (staged files)
+        entry: python3 scripts/guards/check_suppressions.py
+        language: system
+        files: \.(py|pyi|sh|bash|ya?ml|tpl|toml|cfg|ini|conf|txt|rs|sql|mdx?|ts|tsx|js|mjs|cjs|svelte|css|scss|html)$|(^|/)Dockerfile[^/]*$|\.Dockerfile$|^scripts/guards/
+        stages: [pre-commit]
+      - id: guard-suppressions
+        alias: guard-suppressions-tree
         name: every suppression comment carries a rule and a reason (counts and reasons baselined)
         entry: python3 scripts/guards/check_suppressions.py
         language: system
         pass_filenames: false
         files: \.(py|pyi|sh|bash|ya?ml|tpl|toml|cfg|ini|conf|txt|rs|sql|mdx?|ts|tsx|js|mjs|cjs|svelte|css|scss|html)$|(^|/)Dockerfile[^/]*$|\.Dockerfile$|^scripts/guards/
+        stages: [pre-push]
       - id: guard-style-literals
         name: stylesheet colours, spacing, radii, shadows use design tokens (baselined)
         entry: python3 scripts/guards/check_style_literals.py
@@ -773,7 +796,9 @@ repos:
         always_run: true
       # A deleted or renamed test needs a row in backend/tests/parity/ledger/*.tsv. It compares the
       # staged change with HEAD, so it is a commit-time check: in CI's --all-files run the index is
-      # HEAD and it has nothing to compare (the phase exit runs it with --base <phase base>).
+      # HEAD and it has nothing to compare. CI runs it in --merge-base mode against the PR's target
+      # (the "Parity ledger" step of .github/workflows/pre-commit.yml); the phase exit runs it with
+      # --base <phase base>.
       - id: check-parity-ledger
         name: a deleted or renamed test has a row in the parity ledger
         entry: python3 scripts/guards/check_parity_ledger.py
@@ -786,6 +811,16 @@ repos:
       - id: docs-vs-code
         name: docs name only links, settings and routes that exist (baselined)
         entry: python3 scripts/guards/check_docs_vs_code.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      # A comment that cites a docs/, scripts/, backend/, frontend/, engine/ ... file cites one that
+      # exists (the shared kit's guard; roots in scripts/guards/guards.toml). Any rename can orphan
+      # a citation, so always_run, at the push stage like docs-vs-code. Baseline is empty (ZERO).
+      - id: check-cited-paths
+        name: comments cite repo files that exist
+        entry: python3 scripts/guards/check_cited_paths.py
         language: system
         pass_filenames: false
         always_run: true
@@ -824,7 +859,7 @@ repos:
   # docs-site blog slugs must all agree.
   #
   # Exists because the previous process documented "append a row every release"
-  # for scripts/release-tests/expected-schemas.tsv and enforced it nowhere — so
+  # for the release-tests expected-schemas table and enforced it nowhere — so
   # v0.4.1's row was never added and nobody noticed for four months. A rule with
   # no enforcement is a rule that rots.
   #
@@ -1089,17 +1124,38 @@ repos:
     hooks:
       - id: actionlint
 
-  # A private username or user@<private address> must not land in any tracked file (issue #874),
-  # and a cloud-vendor name must not land in backend/app or frontend/src. One scan, the same
-  # entry as .github/workflows/seam-guard.yml; it reads git ls-files, so it takes no filenames.
+  # Every `uses:` pinned to a full commit SHA with a `# vX.Y.Z` comment (the shared kit's guard; no
+  # baseline). actionlint and zizmor judge semantics and permissions, not the pin.
   - repo: local
     hooks:
+      - id: check-actions-pinned
+        name: Every Actions `uses:` is pinned to a full commit SHA
+        entry: python3 scripts/guards/check_actions_pinned.py
+        language: system
+        pass_filenames: false
+        files: ^\.github/(workflows|actions)/.*\.ya?ml$|^scripts/guards/check_actions_pinned\.py$
+
+  # A private username or user@<private address> must not land in any tracked file (issue #874),
+  # and a cloud-vendor name must not land in backend/app or frontend/src. The same entry as
+  # .github/workflows/seam-guard.yml, which scans the whole tree.
+  - repo: local
+    hooks:
+      # TWO TIERS, the same split as bandit: the commit stage reads only the staged files (the
+      # whole-tree scan was about 5 s on every commit), the pre-push stage walks the tree. CI runs
+      # the tree scan in seam-guard.yml, so pre-commit.yml skips both tiers (SEAM_GUARD_HOOKS).
       - id: guard-naming-leaks
+        name: no private names or cloud-vendor names in staged files
+        entry: python3 scripts/guards/check_naming_leaks.py
+        language: system
+        stages: [pre-commit]
+      - id: guard-naming-leaks
+        alias: guard-naming-leaks-tree
         name: no private names or cloud-vendor names in tracked files
         entry: python3 scripts/guards/check_naming_leaks.py
         language: system
         pass_filenames: false
         always_run: true
+        stages: [pre-push]
 
   # A component that was never scanned must never read as a clean one (issue #681).
   #

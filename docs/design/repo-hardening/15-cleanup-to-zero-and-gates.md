@@ -203,12 +203,15 @@ guard differs from the kit (older or edited): scripts/guards/check_parity_ledger
 guard differs from the kit (older or edited): scripts/guards/check_tier_matrix.py
 guard differs from the kit (older or edited): scripts/guards/check_docs_vs_code.py
 guard differs from the kit (older or edited): scripts/guards/check_ruff_ratchet.py
+guard differs from the kit (older or edited): scripts/guards/check_cited_paths.py
+guard differs from the kit (older or edited): scripts/guards/check_actions_pinned.py
 guard missing: scripts/guards/check_test_assertions.py
 baseline missing: scripts/guards/baselines/test_assertions.txt
 ```
 
-The four ported guards (`check_test_skips.py`, `check_parity_ledger.py`, `check_tier_matrix.py`,
-`check_docs_vs_code.py`) show as "differs" because they import this repo's `_baseline.py`, whose
+The six ported guards (`check_test_skips.py`, `check_parity_ledger.py`, `check_tier_matrix.py`,
+`check_docs_vs_code.py`, and `check_cited_paths.py` and `check_actions_pinned.py`, which the kit gained on
+2026-12-17 and KIT-2 ported) show as "differs" because they import this repo's `_baseline.py`, whose
 functions differ from the kit's; a port that needs no change shows no line, which is also
 accepted. Every pin line, the stock-hook lines, `guards.toml`, `tiers.toml`, `test_skips.txt`
 and the migration-test line must be gone. The coordinator diffs the output with this list at
@@ -351,8 +354,8 @@ may run a single hook over the whole tree (`scripts/safe-precommit.sh run <hook-
      These hooks have no baseline, so a finding is fixed here. Stop rule: if one hook reports
      more than 30 sites that need hand work, stop and report the count; do not add a
      suppression. A new gitleaks hit is triaged: a real secret is reported to the coordinator
-     at once and not committed to a list; a fixture gets a `.gitleaksignore` line with its
-     reason.
+     at once and not committed to a list; a fixture gets a scoped `[[allowlists]]` entry
+     (rule, value shape, description) in `.gitleaks.toml`, never a line number.
   3. Bump ruff in its own commit: the hook `rev`, `ruff==` in `backend/requirements-dev.txt`,
      the `additional_dependencies` of `guard-ruff-ratchet`, and `PINNED_RUFF`. If it reformats
      more than 300 files, stop and report.

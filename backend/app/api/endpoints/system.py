@@ -14,6 +14,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.api.capability_dependency import require_capability
+from app.api.deps_context import resolve_org_context
 from app.api.endpoints.admin_system_metrics import get_cpu_usage
 from app.api.endpoints.admin_system_metrics import get_disk_usage
 from app.api.endpoints.admin_system_metrics import get_gpu_usage
@@ -24,6 +25,7 @@ from app.api.endpoints.auth import get_optional_current_user
 from app.core.config import settings
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
+from app.core.tenant_limits import effective_upload_ceiling
 from app.core.version import APP_VERSION
 from app.db.base import get_db
 from app.models.user import User
@@ -33,6 +35,17 @@ from app.services.protected_media_providers import registry
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _caller_upload_ceiling(request: Request, db: Session, user: User | None) -> int | None:
+    """Upload ceiling in bytes for the caller's active organization (global when anonymous).
+
+    Resolves the organization the way every other route does (``resolve_org_context``) and
+    the ceiling the way the upload gate does (``effective_upload_ceiling``): one definition
+    each, so what the browser pre-checks is what the server enforces.
+    """
+    org_id = resolve_org_context(request, db, user)[0] if user is not None else None
+    return effective_upload_ceiling(org_id).max_bytes
 
 
 @router.get("/capabilities")
@@ -77,11 +90,10 @@ def get_system_capabilities(
         # can surface a "report content" / takedown contact link. See
         # docs/abuse-and-takedown.md.
         "abuse_contact_email": settings.ABUSE_CONTACT_EMAIL,
-        # Admin-configurable server-side upload ceiling (issue G10). `None` means
-        # the admin set MAX_UPLOAD_BYTES=0 (no limit) — the frontend must not
-        # invent one. Kept in step with `validate_file_size_for_tenant`
-        # (files/upload.py), which is what actually enforces it.
-        "max_upload_bytes": settings.MAX_UPLOAD_BYTES,
+        # The ceiling `validate_file_size_for_tenant` (files/upload.py) enforces for THIS
+        # caller: the admin's MAX_UPLOAD_BYTES (issue G10), tightened by the caller's
+        # per-tenant ceiling. `None` means no limit — the frontend must not invent one.
+        "max_upload_bytes": _caller_upload_ceiling(request, db, current_user),
         # False when POST /api/files is disabled (issue #1008): the upload service must
         # then never fall back from the presigned path to the API-mediated POST.
         "api_mediated_upload_enabled": settings.API_MEDIATED_UPLOAD_ENABLED,

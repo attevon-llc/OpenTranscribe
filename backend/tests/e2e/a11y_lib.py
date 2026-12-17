@@ -45,6 +45,7 @@ from types import ModuleType
 from typing import Any
 
 from axe_playwright_python.sync_playwright import Axe
+from login_wait import wait_until_logged_in
 from playwright.sync_api import Page
 from timeouts import LOGIN_FORM_READY_MS
 
@@ -255,7 +256,7 @@ def form_login_with_retry(page: Page, base_url: str, attempts: int = 4) -> None:
             page.fill("#email", "admin@example.com")
             page.fill("#password", "password")
             page.click("button[type=submit]")
-            page.wait_for_selector(".user-button", timeout=20000)
+            wait_until_logged_in(page, timeout=20000)
             return
         except Exception as exc:  # retry on any login-flow failure
             last_error = exc

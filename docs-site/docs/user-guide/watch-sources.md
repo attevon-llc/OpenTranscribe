@@ -25,7 +25,10 @@ mount).
 S3 and SMB need no special startup — just the connection details below. By default they may point
 at private or LAN addresses (a NAS is the normal case). An operator who wants S3 and SMB sources
 limited to publicly reachable hosts sets `WATCH_ALLOW_PRIVATE_ENDPOINTS=false` in `.env`; a source
-that targets an internal address is then refused when it is saved or tested.
+that targets an internal address is then refused when it is saved or tested. In both modes a
+source that points at a cloud instance-metadata address (for example `169.254.169.254` or
+`metadata.google.internal`) is refused, and the server name must resolve in DNS when the source is
+checked: an SMB server known only by its NetBIOS name needs a DNS entry or its IP address.
 
 ## Adding a watch source
 

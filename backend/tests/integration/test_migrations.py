@@ -55,6 +55,7 @@ from app.core.config import settings
 from tests.fixtures.db_template import run_migrate_step
 from tests.unit._migration_detection import _chain_order
 from tests.unit._migration_scratch import scratch_database
+from tests.unit.tooling._catalog_text import canonical_array_casts
 
 pytestmark = pytest.mark.integration
 
@@ -125,6 +126,9 @@ _SNAPSHOT_SQL = {
     "extensions": "SELECT extname FROM pg_extension",
 }
 Snapshot = dict[str, frozenset[str]]
+#: Kinds whose text Postgres decompiles from a stored parse tree (defaults, CHECK expressions,
+#: index predicates, trigger conditions, view queries), so a dump and restore can re-spell it.
+_DECOMPILED = frozenset(("columns", "constraints", "indexes", "triggers", "views"))
 
 #: Kinds compared at the round trip's floor against the release's own dump. ``indexes`` is a
 #: subset check there: the runner builds indexes no revision owns (``_retry_concurrent_indexes``)
@@ -227,10 +231,17 @@ def _restore(engine: Engine, dump: Path) -> None:
 
 
 def _snapshot(engine: Engine) -> Snapshot:
-    """Every comparable schema fact of ``engine``'s database, by kind."""
+    """Every comparable schema fact of ``engine``'s database, by kind.
+
+    Decompiled expressions are read in their created form: a database restored from a dump
+    spells a literal ``IN`` list differently (``tests/unit/tooling/_catalog_text.py``).
+    """
     with engine.connect() as conn:
         snap = {
-            kind: frozenset(conn.execute(text(sql)).scalars())
+            kind: frozenset(
+                canonical_array_casts(line) if kind in _DECOMPILED else line
+                for line in conn.execute(text(sql)).scalars()
+            )
             for kind, sql in _SNAPSHOT_SQL.items()
         }
     assert snap["columns"], "the snapshot read no columns: wrong database or wrong schema"

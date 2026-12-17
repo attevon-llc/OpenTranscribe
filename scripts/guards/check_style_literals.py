@@ -306,8 +306,12 @@ def _blank_strings_and_urls(css: str, rel: str) -> str:
     """
     out: list[str] = []
     i, n = 0, len(css)
+    bracket = (
+        0  # an attribute selector's string, ``[data-theme='dark']``, is kept: selectors match on it
+    )
     while i < n:
         ch = css[i]
+        bracket = max(0, bracket + (ch == '[') - (ch == ']'))
         if ch in '"\'':
             j = css.find(ch, i + 1)
             while j != -1 and css[j - 1] == '\\':
@@ -315,7 +319,7 @@ def _blank_strings_and_urls(css: str, rel: str) -> str:
             if j == -1:
                 msg = f'unterminated string in {rel}'
                 raise bl.ScanError(msg)
-            out.append(ch + ch)
+            out.append(css[i : j + 1] if bracket else ch + ch)
             i = j + 1
         elif css.startswith('url(', i) and (i == 0 or not css[i - 1].isalnum()):
             depth, j, quote = 1, i + 4, ''

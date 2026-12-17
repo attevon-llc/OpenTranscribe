@@ -143,6 +143,9 @@ def test_an_overload_in_the_lockout_account_lookup_is_a_503(
         def filter(self, *_args, **_kwargs):
             return self
 
+        def order_by(self, *_args):
+            return self
+
         def first(self):
             raise _POOL_TIMEOUT
 

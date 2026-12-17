@@ -55,6 +55,7 @@ def _run_plan_fanout(
     meta: dict[str, Any],
     recorder: TraceRecorder | None = None,
     remote_llm: bool = False,
+    exclude_file_uuids: list[str] | None = None,
 ) -> tuple[RetrievalResult, AggregationResult | None, RecurrenceResult | None]:
     """Build and run one turn's parallel leg fan-out (#403).
 
@@ -91,6 +92,9 @@ def _run_plan_fanout(
             `subquestion_legs_with_evidence` (enrichment's own trigger).
         remote_llm: The turn's LLM is remote, so the recurrence leg's items get the
             remote-LLM PII floor before they reach the prompt (decision D1).
+        exclude_file_uuids: The caller's hidden files of an unscoped turn, left out of every
+            chunk and digest query and of the counted leg's counts. The recurrence leg takes
+            none: it declines an unbounded scope, and an exclusion exists only for one.
 
     Returns:
         ``(result, counted, recurrence_result)``.
@@ -112,6 +116,7 @@ def _run_plan_fanout(
                 user_id=user_id,
                 organization_id=organization_id,
                 file_uuids=file_uuids,
+                exclude_file_uuids=exclude_file_uuids,
                 speakers=speakers,
                 size=settings.candidate_pool,
                 search_mode=search_mode,
@@ -137,6 +142,7 @@ def _run_plan_fanout(
                     user_id=user_id,
                     organization_id=organization_id,
                     file_uuids=file_uuids,  # SAME scope as the main leg — T9
+                    exclude_file_uuids=exclude_file_uuids,
                     speakers=speakers,
                     size=max(1, settings.candidate_pool // 2),
                     search_mode=search_mode,
@@ -161,6 +167,7 @@ def _run_plan_fanout(
                     user_id=user_id,
                     organization_id=organization_id,
                     file_uuids=file_uuids,  # SAME scope as the main leg — T9
+                    exclude_file_uuids=exclude_file_uuids,
                     speakers=validated_speakers,
                     size=settings.candidate_pool,
                     search_mode=search_mode,
@@ -186,6 +193,7 @@ def _run_plan_fanout(
                     user_id=user_id,
                     organization_id=organization_id,
                     file_uuids=file_uuids,
+                    exclude_file_uuids=exclude_file_uuids,
                 ),
             )
         )
@@ -271,6 +279,7 @@ def _run_plan_fanout(
             user_id=user_id,
             organization_id=organization_id,
             file_uuids=file_uuids,
+            exclude_file_uuids=exclude_file_uuids,
             size=6,
             search_mode=search_mode,
             diagnostics=digest_diagnostics,

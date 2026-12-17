@@ -38,7 +38,6 @@ const provider = (id: string, extra: Record<string, unknown> = {}) => ({
 const config = (uuid: string, providerId: string, extra: Record<string, unknown> = {}) => ({
   id: 1,
   uuid,
-  user_id: 1,
   name: `cfg-${uuid}`,
   provider: providerId,
   model_name: `${providerId}-m`,

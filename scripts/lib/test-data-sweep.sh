@@ -65,6 +65,8 @@ _tds_on_exit() {
     if [ -n "$TDS_EXTRA_HANDLER" ]; then
         "$TDS_EXTRA_HANDLER" || true
     fi
+    # This trap replaced artifacts_tee_log's: flush the run.log tee here, after the last output.
+    if declare -F artifacts_wait_tee >/dev/null; then artifacts_wait_tee; fi
     exit "$rc"
 }
 

@@ -91,6 +91,58 @@ def test_tee_log_keeps_the_output_and_does_not_double_log_under_a_parent(env, tm
     assert not (root / "other").exists(), "a parent that already logs must not be duplicated"
 
 
+def _slow_tee(tmp_path: Path, env: dict[str, str]) -> dict[str, str]:
+    """An env whose ``tee`` pauses first, so a script that does not wait for it loses its tail."""
+    slow = tmp_path / "slowbin"
+    slow.mkdir()
+    tee = slow / "tee"
+    tee.write_text('#!/bin/bash\nsleep 1\nexec /usr/bin/tee "$@"\n')
+    tee.chmod(0o755)
+    return {**env, "PATH": f"{slow}:{env['PATH']}"}
+
+
+def _run_unpiped(snippet: str, env: dict[str, str]) -> int:
+    """Run ``snippet`` with output to /dev/null, so returning means the SHELL exited.
+
+    A captured pipe would also wait for the tee (it holds the pipe's write end) and hide the bug.
+    """
+    Path(env["TMPDIR"]).mkdir(exist_ok=True)
+    return subprocess.run(
+        ["bash", "-c", f"source {_LIB}; {snippet}"],
+        env=env,
+        cwd=_REPO,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=120,
+        check=False,
+    ).returncode
+
+
+def test_the_tee_is_waited_for_so_the_last_lines_reach_run_log(env, tmp_path):
+    root = tmp_path / "wave"
+    script = f"OT_ARTIFACTS_DIR={root}; artifacts_tee_log comp; echo first-line; echo last-line"
+
+    assert _run_unpiped(script, _slow_tee(tmp_path, env)) == 0
+
+    # No retry: the shell has exited, so the file must already be complete.
+    assert (root / "comp" / "run.log").read_text() == "first-line\nlast-line\n"
+
+
+def test_the_sweep_exit_trap_waits_for_the_tee_too(env, tmp_path):
+    """test-data-sweep.sh replaces the EXIT trap; its handler must flush the tee, not drop it."""
+    root = tmp_path / "wave"
+    sweep = _SCRIPTS / "lib" / "test-data-sweep.sh"
+    script = (
+        f"source {sweep}; TDS_SWEEP_ENABLED=0; OT_ARTIFACTS_DIR={root}; artifacts_tee_log comp; "
+        "tds_sweep_at_exit /bin/true /nonexistent; echo last-line; exit 3"
+    )
+
+    rc = _run_unpiped(script, _slow_tee(tmp_path, env))
+
+    assert rc == 3, "the run's own exit status must survive the flush"
+    assert (root / "comp" / "run.log").read_text() == "last-line\n"
+
+
 # ---------------------------------------------------------------- the runners
 
 

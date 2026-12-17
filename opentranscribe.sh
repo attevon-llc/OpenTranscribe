@@ -14,7 +14,7 @@ NC='\033[0m' # No Color
 # Kept in sync with CONTAINER_UID_GID in scripts/common.sh; this script ships standalone.
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
-# scripts/common.sh ships with every install (release-manifest.txt:52) and holds the ONE
+# scripts/common.sh ships with every install (the `scripts/common.sh` row of release-manifest.txt) and holds the ONE
 # implementation of the database backup/restore path (#599/#600/#610). Sourced here rather
 # than reimplemented so a production install cannot drift from the dev one — issue #613.
 #
@@ -30,7 +30,7 @@ CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 # (subdirectory list, and the ownership check looped over every subdirectory, not just the
 # parent) — it cannot fall back to a newer common.sh. A real install ran with these
 # diverged (missing diar-native, parent-only check); both are pinned by
-# backend/tests/unit/test_fix_model_cache_permissions_parity.py.
+# backend/tests/unit/test_shipped_scripts_p0_regressions.py.
 if [ -f ./scripts/common.sh ]; then
     # shellcheck source=scripts/common.sh
     . ./scripts/common.sh
@@ -59,7 +59,7 @@ fi
 STACK_HEALTH_TIMEOUT=900
 
 # Fallback definition: common.sh is sourced conditionally above (an install predating
-# release-manifest.txt:52 may not have it), and every command that tears the stack down
+# `scripts/common.sh` row of release-manifest.txt may not have it), and every command that tears the stack down
 # must keep working without it. Identical body to common.sh's ot_drain_gpu_workers();
 # common.sh's wins when present. Same standalone-shipping rationale as
 # CONTAINER_UID_GID/read_env_value above.
@@ -74,25 +74,65 @@ if ! declare -F ot_drain_gpu_workers >/dev/null 2>&1; then
     }
 fi
 
-# Fallback definition: common.sh is sourced conditionally above (an install predating
-# release-manifest.txt:52 may not have it), and every non-DB command must keep working
-# without it. Identical body; common.sh's wins when present. Same standalone-shipping
-# rationale as CONTAINER_UID_GID above.
+# Fallback definition: common.sh is sourced conditionally above (an install predating the
+# `scripts/common.sh` row of release-manifest.txt may not have it), and every non-DB command must
+# keep working without it. Identical body to common.sh's read_env_value (its comment holds the
+# grammar); common.sh's wins when present. Pinned by test_env_value_reader.py.
 if ! declare -F read_env_value >/dev/null 2>&1; then
     read_env_value() {
-        local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || { echo ""; return 0; }
-        # Kept in lockstep with scripts/common.sh's read_env_value (including the
-        # leading-whitespace / `export ` stripping — compose honours both, see that
-        # function's docstring) since this is the standalone fallback for an install
-        # predating release-manifest.txt:52.
-        sed -E 's/^[[:space:]]+//; s/^export[[:space:]]+//' "$env_file" 2>/dev/null \
-            | grep -E "^${key}=" \
-            | head -1 \
-            | cut -d= -f2- \
-            | sed -E 's/[[:space:]]+#.*$//' \
-            | tr -d ' "' \
-            || true
+      local key="$1" env_file="${2:-.env}"
+      [ -f "$env_file" ] || { echo ""; return 0; }
+      awk -v key="$key" '
+        function value_of(v,    q, i, c, n, out) {
+          sub(/^[ \t]+/, "", v)
+          q = substr(v, 1, 1)
+          if (q == "\047") {
+            out = ""
+            for (i = 2; i <= length(v); i++) {
+              c = substr(v, i, 1)
+              if (c == "\\" && substr(v, i + 1, 1) == "\047") { out = out "\047"; i++ }
+              else if (c == "\047") break
+              else out = out c
+            }
+            return out
+          }
+          if (q == "\"") {
+            out = ""
+            for (i = 2; i <= length(v); i++) {
+              c = substr(v, i, 1)
+              if (c == "\\") {
+                n = substr(v, i + 1, 1)
+                if (n == "n") { out = out "\n"; i++ }
+                else if (n == "r") { out = out "\r"; i++ }
+                else if (n == "t") { out = out "\t"; i++ }
+                else if (n == "\\" || n == "\"") { out = out n; i++ }
+                else out = out c
+              }
+              else if (c == "\"") break
+              else out = out c
+            }
+            return out
+          }
+          if (match(v, / #/)) v = substr(v, 1, RSTART - 1)
+          sub(/[ \t]+$/, "", v)
+          return v
+        }
+        {
+          line = $0
+          sub(/\r$/, "", line)
+          sub(/^[ \t]+/, "", line)
+          if (line ~ /^#/) next
+          sub(/^export[ \t]+/, "", line)
+          eq = index(line, "=")
+          if (eq == 0) next
+          name = substr(line, 1, eq - 1)
+          sub(/[ \t]+$/, "", name)
+          if (name != key) next
+          found = 1
+          val = value_of(substr(line, eq + 1))
+        }
+        END { if (found) print val }
+      ' "$env_file" 2>/dev/null || true
     }
 fi
 
@@ -283,7 +323,7 @@ fix_model_cache_permissions() {
     fi
 
     # Kept in lockstep with scripts/common.sh's subdirectory list — pinned by
-    # backend/tests/unit/test_fix_model_cache_permissions_parity.py, do not let these two
+    # backend/tests/unit/test_shipped_scripts_p0_regressions.py, do not let these two
     # lists diverge again. Unconditional (not gated behind "parent dir didn't exist"):
     # an install whose MODEL_CACHE_DIR already existed before a directory was added to
     # this list never re-entered the old `if [ ! -d ... ]` branch, so it was never
@@ -536,7 +576,7 @@ warn_engine_models_missing() {
 # --- BEGIN layout-migration ---
 # Moves an install to this release's layout once, with a backup first (docs/design/repo-hardening,
 # README "What the 0.7.0 manager does"). The offline package ships no opentranscribe.sh, so
-# scripts/build-offline-package.sh writes this block into it as scripts/layout-migration.sh, which
+# scripts/build-offline-package.sh writes this block into it as layout-migration.sh, which
 # its installer sources: this is the only copy (test_manager_layout_migration.py).
 
 # Every root overlay a 0.5.x or 0.6.x release shipped: release-manifest.txt at v0.5.0, v0.5.1,
@@ -619,6 +659,9 @@ ot_layout_stale_paths() {
 # copied, never edited. A second run finds nothing stale and changes nothing.
 migrate_install_layout() {
     local current="$1" previous="${2:-}" stop_stack="$3" stale backup path
+    # A git checkout (a dev repo or its worktree) tracks the overlays this would archive and owns
+    # its own stack: never stop it or move tracked files out of it.
+    if [ -e .git ]; then return 0; fi
     ot_compose_version_ok || return 1
     stale=$(ot_layout_stale_paths "$current" "$previous")
     if [ -z "$stale" ]; then
@@ -627,6 +670,9 @@ migrate_install_layout() {
     fi
     backup="backups/layout-$(date -u +%Y%m%dT%H%M%SZ)"
     echo -e "${YELLOW}📦 Moving files this release no longer ships to ${backup}/:${NC}"
+    # backups/ keeps the normal umask (docker-compose.backup.yml bind-mounts it for another uid);
+    # only this run's folder, which holds a copy of .env, is private.
+    mkdir -p backups || return 1
     (umask 077 && mkdir -p "$backup") || return 1
     if [ -f .env ]; then cp -p .env "$backup/.env" || return 1; fi
     while IFS= read -r path; do
@@ -752,7 +798,7 @@ compose_overlay_gpu() {
     fi
     if [ -f docker-compose.engine-gpu.yml ]; then
         printf ' -f %s' docker-compose.engine-gpu.yml
-        echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default 1)${NC}" >&2
+        echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default GPU_DEVICE_ID from .env, else 1)${NC}" >&2
     fi
     return 0
 }
@@ -887,7 +933,7 @@ preflight_check_secrets() {
     # contain a `#` (even ` #`), and read_env_value's inline-comment stripping
     # would silently truncate it.
     local redis_pw
-    redis_pw=$(grep -E '^REDIS_PASSWORD=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    redis_pw=$(grep -E '^REDIS_PASSWORD=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     PREFLIGHT_REDIS_MISSING=false
     if [ -z "$redis_pw" ]; then
         PREFLIGHT_PROBLEMS+=("REDIS_PASSWORD is empty or missing")
@@ -895,13 +941,13 @@ preflight_check_secrets() {
     fi
 
     local jwt
-    jwt=$(grep -E '^JWT_SECRET_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    jwt=$(grep -E '^JWT_SECRET_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$jwt" in
         ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("JWT_SECRET_KEY is unset or still a placeholder") ;;
     esac
 
     local enc
-    enc=$(grep -E '^ENCRYPTION_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    enc=$(grep -E '^ENCRYPTION_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$enc" in
         ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("ENCRYPTION_KEY is unset or still a placeholder") ;;
     esac
@@ -935,6 +981,34 @@ preflight_fix_scratch_permissions() {
                 && echo -e "${BLUE}🔧 pipeline_scratch permissions checked/fixed${NC}" \
                 || echo -e "${YELLOW}⚠️  Could not fix pipeline_scratch permissions — scratch handoff may fall back to MinIO${NC}"
         fi
+    fi
+}
+
+preflight_fix_state_volume_permissions() {
+    # The durable-state volumes app_data and audit_fallback_logs: a named volume takes its owner
+    # from the image only when it is created, so one made by an image that did not reserve the
+    # mount point (the lite image before it did) stays root-owned across an upgrade and the
+    # non-root backend gets EACCES. Standalone twin of scripts/common.sh's
+    # fix_state_volume_permissions, with the same compose-label scoping; best-effort, never
+    # added to `problems`.
+    if command -v fix_state_volume_permissions > /dev/null 2>&1; then
+        fix_state_volume_permissions
+    elif command -v docker > /dev/null 2>&1; then
+        local state_project state_name state_vol state_owner
+        state_project=$(printf '%s' "${COMPOSE_PROJECT_NAME:-${PWD##*/}}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
+        [ -n "$state_project" ] || return 0
+        for state_name in app_data audit_fallback_logs; do
+            state_vol=$(docker volume ls -q \
+                --filter "label=com.docker.compose.project=${state_project}" \
+                --filter "label=com.docker.compose.volume=${state_name}" 2>/dev/null | head -1)
+            [ -n "$state_vol" ] || continue
+            state_owner=$(docker run --rm -v "$state_vol:/state" alpine:3 stat -c '%u' /state 2>/dev/null || echo unknown)
+            [ "$state_owner" = "1000" ] && continue
+            docker run --rm -v "$state_vol:/state" alpine:3 sh -c "chown -R $CONTAINER_UID_GID /state" \
+                > /dev/null 2>&1 \
+                && echo -e "${BLUE}🔧 ${state_name} permissions fixed${NC}" \
+                || echo -e "${YELLOW}⚠️  Could not fix ${state_name} permissions; the backend may fail to write it${NC}"
+        done
     fi
 }
 
@@ -984,6 +1058,7 @@ preflight_upgrade_env() {
     declare -F ot_require_service_credentials >/dev/null && { ot_require_service_credentials .env || return 1; }
 
     preflight_fix_scratch_permissions
+    preflight_fix_state_volume_permissions
 
     preflight_print_notices
 
@@ -1593,7 +1668,7 @@ update_resolve_rollback_target() {
     # key is written commented-out (`^# *OT_PREVIOUS_IMAGE_TAG=`) by design (it's a
     # rollback marker, not an active setting) -- not worth a second helper parameter
     # for this one caller.
-    UPDATE_TARGET_VERSION=$(grep -E '^# *OT_PREVIOUS_IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -d ' "' | head -1)
+    UPDATE_TARGET_VERSION=$(grep -E '^# *OT_PREVIOUS_IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -d ' "' | head -1 || true)
     if [ -z "$UPDATE_TARGET_VERSION" ]; then
         echo -e "${RED}❌ No previous version recorded — nothing to roll back to.${NC}"
         echo -e "${YELLOW}   A rollback target is only recorded by a prior 'update --version'.${NC}"

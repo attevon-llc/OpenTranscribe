@@ -28,7 +28,9 @@ Three tiers:
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -136,6 +138,112 @@ def test_missing_file_returns_empty_and_exits_zero(tmp_path):
     )
     assert proc.returncode == 0
     assert proc.stdout.rstrip("\n") == ""
+
+
+# ─── Compose grammar (FX-1k F1) ─────────────────────────────────────────────
+#
+# Compose's .env syntax, per
+# https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
+# ("Env file syntax"): single-quoted values are literal, double-quoted values process
+# \n \r \t \\ \", an inline comment on an unquoted value must be preceded by a space and on a
+# quoted value must follow the closing quote, escapes are NOT processed in unquoted values.
+# The docs are silent on a repeated key and on `export`; the pinned behaviour below is what
+# `docker compose config` prints (the parity test asserts it against the real binary).
+
+COMPOSE_CASES = [
+    ("DUP=first\nDUP=second\n", "second"),
+    ("DUP=first\nOTHER=x\nDUP=second\n", "second"),
+    ("SQ='quoted'\n", "quoted"),
+    ("SQ='a b'  # trailing\n", "a b"),
+    ("SQ='Let\\'s go'\n", "Let's go"),
+    ('DQ="dq val"\n', "dq val"),
+    ('DQ="a\\tb\\\\c\\"d\\q"\n', 'a\tb\\c"d\\q'),
+    ('DQ="x y" # comment\n', "x y"),
+    ("SP=a b c\n", "a b c"),
+    ("SP=a b  # comment\n", "a b"),
+    ("SP=C:\\path\\tb\n", "C:\\path\\tb"),
+    ("SP=   padded   \n", "padded"),
+    ("SP=abc#def\n", "abc#def"),
+    ("SP=a=b\n", "a=b"),
+    ("SP=\n", ""),
+    ("export SP=exported\n", "exported"),
+    ("  SP=indented\n", "indented"),
+    ("SP=v\r\n", "v"),
+    # `#` is a comment only after a SPACE (compose-go), never after a tab, and never at the start
+    # of the value: all read from `docker compose config` on v5.8.1.
+    ("SP=#abc\n", "#abc"),
+    ("SP= #abc\n", "#abc"),
+    ("SP=\t#abc\n", "#abc"),
+    ("SP=ab\t#c\n", "ab\t#c"),
+    ("SP=ab \t#c\n", "ab \t#c"),
+    ("SP=ab\t #c\n", "ab"),
+    ("SP=ab\t\t\n", "ab"),
+]
+
+
+@pytest.mark.parametrize(("content", "expected"), COMPOSE_CASES)
+def test_reader_matches_the_compose_env_grammar(tmp_path, content, expected):
+    key = content.split("=")[0].split()[-1]
+    assert _read_env_value(tmp_path, content, key) == expected
+
+
+# The container gate's image has no Docker CLI, so the gate deselects this by marker (a skip would
+# count toward the phase's skip ceiling); the host venv and CI run it and need `docker compose`.
+@pytest.mark.host_venv_only
+def test_reader_agrees_with_docker_compose_config(tmp_path):
+    """Every case above is also fed to the real `docker compose config`; the two must agree."""
+    assert shutil.which("docker"), "this host-venv test needs the docker CLI (compose plugin)"
+    compose = tmp_path / "compose.yml"
+    compose.write_text('services:\n  s:\n    image: x\n    environment:\n      K: "${K-}"\n')
+    for index, (content, _expected) in enumerate(COMPOSE_CASES):
+        key = content.split("=")[0].split()[-1]
+        env_file = tmp_path / f"case{index}.env"
+        env_file.write_text(content.replace(key, "K"))
+        proc = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "--project-directory",
+                str(tmp_path),
+                "-f",
+                str(compose),
+                "--env-file",
+                str(env_file),
+                "config",
+                "--format",
+                "json",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        from_compose = json.loads(proc.stdout)["services"]["s"]["environment"]["K"]
+        ours = _read_env_value(tmp_path, content.replace(key, "K"), "K")
+        assert ours == from_compose, f"{content!r}: reader {ours!r}, compose {from_compose!r}"
+
+
+def test_the_manager_fallback_is_identical_to_common_sh():
+    """opentranscribe.sh may be run without scripts/common.sh, so it keeps one copy; the two must not drift."""
+    canonical = _function_body(COMMON.read_text(encoding="utf-8"), "")
+    fallback = _function_body(MANAGER.read_text(encoding="utf-8"), "    ")
+    assert canonical == fallback
+
+
+def _function_body(text: str, indent: str) -> str:
+    match = re.search(rf"^{indent}read_env_value\(\) \{{\n.*?^{indent}\}}\n", text, re.S | re.M)
+    assert match, "read_env_value() not found"
+    return re.sub(r"^\s+", "", match.group(0), flags=re.M)
+
+
+@pytest.mark.parametrize(
+    "script", ["download-models.sh", "fix-model-permissions.sh", "download-password-blocklist.sh"]
+)
+def test_the_shipped_scripts_carry_no_copy_of_the_reader(script):
+    """One implementation: these scripts source common.sh (shipped with them) instead of redefining it."""
+    text = (REPO_ROOT / "scripts" / script).read_text(encoding="utf-8")
+    assert "read_env_value() {" not in text
 
 
 # ─── static drift guard ─────────────────────────────────────────────────────

@@ -204,7 +204,7 @@ def transcribed_file(
         backend_url,
         admin_token,
         title="pipeline-smoke-test",
-        name_prefix="pipeline-smoke",
+        filename=f"pipeline-smoke-{uuid_pkg.uuid4().hex[:8]}.wav",
     ) as uploaded:
         yield uploaded
 

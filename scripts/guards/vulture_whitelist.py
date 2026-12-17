@@ -159,6 +159,6 @@ WHITELIST = (
     _.segment_key,
     # [test-observation] backend/tests/docker_ops.py loads scripts/lib/compose_labels.py with importlib and
     # calls ``module.blank_label_args`` (no static import for vulture to see); its other caller,
-    # scripts/release/image_parity.py, was retired when the release gate began running the built legs.
+    # the image-parity script of the release gate, was retired when the release gate began running the built legs.
     _.blank_label_args,
 )

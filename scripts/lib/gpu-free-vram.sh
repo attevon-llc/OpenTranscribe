@@ -5,7 +5,7 @@
 # The capture stack transcribes the seed corpus on a real GPU. 2026-11-14: another idle
 # compose stack held 7.3 GB of the 12 GB card, every seed file died with CUDA OOM, and the
 # wrapper only noticed ~15 minutes later when it asserted the corpus. Refuse before start.
-# Need = the measured peaks in backend/app/transcription/vram_budget.py (#369 calibration,
+# Need = the measured peaks in v0.6.1:backend/app/transcription/vram_budget.py (#369 calibration,
 # RTX 3080 Ti): resident Whisper+PyAnnote 1090 MB + ASR at batch 16 (100+150*16 = 2500 MB)
 # + diarization 1200 MB = 4790 MB, rounded up. Override: OT_VISUAL_MIN_FREE_VRAM_MB.
 MIN_FREE_VRAM_MB="${OT_VISUAL_MIN_FREE_VRAM_MB:-5000}"

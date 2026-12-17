@@ -8,7 +8,6 @@ endpoint-no-caller::GET /api/asr-settings/local-models	1	endpoint or task that n
 endpoint-no-caller::GET /api/custom-vocabulary/export	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/embeddings/migration/mode	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/embeddings/migration/progress	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::GET /api/embeddings/migration/status	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/files/supported-formats	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/files/waveforms/status	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/files/youtube/quota	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -23,7 +22,6 @@ endpoint-no-caller::GET /api/speakers/debug/cross-media-by-name	1	endpoint or ta
 endpoint-no-caller::GET /api/speakers/debug/cross-media-data	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/tags/unused	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/users	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::GET /health	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /scim/v2/ResourceTypes	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /scim/v2/Schemas	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /scim/v2/ServiceProviderConfig	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -47,7 +45,6 @@ endpoint-no-caller::POST /api/search/models/neural/{model_name}/undeploy	1	endpo
 endpoint-no-caller::POST /api/search/rebuild/cancel	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/search/rebuild/finish	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/search/rebuild/rollback	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::POST /api/search/repair-indices	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/speaker-profiles/collections	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/speaker-profiles/speakers/{speaker_uuid}/assign-profile	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::POST /api/speakers/cleanup-orphaned-embeddings	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -75,7 +72,6 @@ endpoint-no-test::POST /api/search/rebuild/rollback	1	endpoint or task that no c
 endpoint-no-test::POST /api/speakers/cleanup-orphaned-embeddings	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::POST /api/tasks/fix-inconsistent-files	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-test::PUT /api/privacy/profiles/{profile_uuid}/restriction	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-task-no-caller::auth_mail.security_notice	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::backfill_speaker_id_fields	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::cleanup.deep_cleanup	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::cleanup.emergency_recovery	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -83,8 +79,37 @@ task-no-caller::cleanup.health_check	1	endpoint or task that no caller or no tes
 task-no-caller::cleanup.run_periodic_cleanup	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::compare_transcript_baseline	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::export_transcript_baseline	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-task-no-caller::imports.ingest_transcript	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::recovery.youtube_metadata_backfill	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::recovery.youtube_metadata_fetch	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-task-no-caller::search.tenant_move_start	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 task-no-caller::tenant_backfill_organization_id	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
+task-no-test::account.inactivity_sweep	1	shell over account_lifecycle_service.run_inactivity_sweep (tested in test_account_lifecycle_service.py); the overlap-lock skip branch has no task-level test; JOB-3 adds it
+task-no-test::legal.acceptance_retention_sweep	1	beat shell in tasks/legal_retention.py that no test calls; test_legal_acceptance_survives_deletion.py exercises only the retention-days setting; JOB-3 adds the task-level test
+task-no-test::privacy.retention_sweep	1	beat shell over the per-step retention logic tested in test_privacy_retention_steps.py; the task function itself is never called by a test; JOB-3 adds that
+task-no-test::privacy.voiceprint_retention_sweep	1	test_voiceprint_retention_sweep.py calls run_sweep and the module helpers, not the registered task under its task name; JOB-3 adds a call through the task
+task-no-test::search.chunk_index_maintain	1	periodic shell over index_health.check_and_repair_chunks_index; no test names the task or calls maintain_chunk_index_task; JOB-3 adds one
+task-no-test::search.chunk_rebuild_batch	1	no test calls chunk_rebuild_batch_task; the copy it drives (copy_files_into) is covered by test_copy_rebuild.py; JOB-3 adds a task-level test
+task-no-test::search.chunk_rebuild_rollback	1	the rollback integration test calls chunk_rebuild.rollback with a recopier, not rollback_chunk_rebuild_task; JOB-3 adds the task-level test
+task-no-test::search.tenant_move_maintain	1	beat shell that re-drives stuck tenant moves; no test calls maintain_tenant_moves_task or its re-dispatch step (the other legs are covered by test_tenant_move_resume.py); JOB-3 adds the test
+task-no-test::search.tenant_move_start	1	start leg of the tenant move; test_tenant_move_opensearch.py and test_search_model_moves.py reach it through the API and the service, no test calls start_tenant_move_task; JOB-3 adds the test
+task-no-test::speaker_profile_opensearch_sync	1	startup-dispatched sync of speaker profiles into OpenSearch; no test calls the task or its lock; JOB-3 adds one
+task-no-test::system.reclaim_orphaned_deliveries	1	shell over broker_orphans.reclaim_orphaned_deliveries (tested in test_broker_orphans_*.py and test_orphaned_delivery_recovery_live.py); the lock wrapper and warning branch are not; JOB-3 adds the test
+endpoint-no-caller::DELETE /api/custom-vocabulary/all	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::DELETE /api/files/{file_uuid}/suggestions	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::DELETE /api/user-settings/chat	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/admin/auth-config/status	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/admin/stats	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/admin/timing-summary/recent	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/files/management/stuck	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/files/{file_uuid}/info	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/files/{file_uuid}/status-detail	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/files/{file_uuid}/subtitles	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/files/{file_uuid}/thumbnail	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/speaker-clusters/stats	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/speaker-profiles/profiles/{profile_uuid}/occurrences	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /api/speaker-profiles/speakers/{speaker_uuid}/suggestions	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /scim/v2/Groups	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::GET /scim/v2/Users	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::POST /api/files/{file_uuid}/cancel	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::POST /api/speaker-profiles/profiles	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::POST /scim/v2/Groups	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
+endpoint-no-caller::POST /scim/v2/Users	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller

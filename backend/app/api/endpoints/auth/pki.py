@@ -61,7 +61,7 @@ def pki_login(request: Request, response: Response, db: Session = Depends(get_db
     """
     # Check database settings first, then fall back to .env
     auth_settings = get_auth_settings(db)
-    pki_enabled = auth_settings.pki_enabled or settings.PKI_ENABLED
+    pki_enabled = auth_settings.pki_enabled
 
     if not pki_enabled:
         raise HTTPException(

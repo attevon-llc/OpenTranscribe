@@ -23,7 +23,7 @@ from app.services.chat import message_source_queries
 from app.services.chat.hooks import ChatCompletionContext
 from app.services.chat.hooks import fire_message_complete
 from app.services.chat.turn import ChatTurn
-from app.services.redaction.llm_guard import is_local_provider
+from app.services.redaction.llm_guard import is_local_provider_async
 
 if TYPE_CHECKING:
     from app.services.llm_types import TurnAccountingLLM
@@ -103,6 +103,10 @@ async def _finalize_turn(
 
     limits.clear_cancel(assistant_message_uuid)
 
+    # Off the loop: classifying a saved `custom`/`vllm`/`ollama` endpoint may resolve its
+    # hostname, and a slow DNS zone would otherwise stall every stream in the process.
+    local = await is_local_provider_async(getattr(llm, "config", None))
+
     try:
         fire_message_complete(
             ChatCompletionContext(
@@ -121,7 +125,7 @@ async def _finalize_turn(
                 cache_read_tokens=turn.cache_read_tokens or 0,
                 cache_write_tokens=turn.cache_write_tokens or 0,
                 use_context=use_context,
-                local=bool(is_local_provider(getattr(llm, "config", None))),
+                local=local,
                 llm_config_id=getattr(llm.config, "config_id", None),
             )
         )

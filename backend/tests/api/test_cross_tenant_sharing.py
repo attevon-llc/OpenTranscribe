@@ -432,7 +432,7 @@ def test_llm_test_connection_never_lends_a_shared_configs_key(client, world, mon
 
     cfg_uuid = _share_llm(world.db, world.users["a1"])
     cfg = world.db.query(UserLLMSettings).filter(UserLLMSettings.uuid == cfg_uuid).one()
-    cfg.api_key = encrypt_api_key("sk-owner-secret")  # gitleaks:allow - fixture value
+    cfg.api_key = encrypt_api_key("sk-owner-secret")
     world.db.commit()
 
     seen: list[str | None] = []
@@ -469,7 +469,7 @@ def test_model_discovery_never_lends_a_shared_configs_key(world):
 
     cfg_uuid = _share_llm(world.db, world.users["a1"])
     cfg = world.db.query(UserLLMSettings).filter(UserLLMSettings.uuid == cfg_uuid).one()
-    cfg.api_key = encrypt_api_key("sk-owner-secret")  # gitleaks:allow - fixture value
+    cfg.api_key = encrypt_api_key("sk-owner-secret")
     world.db.commit()
 
     assert _get_stored_api_key(world.db, cfg_uuid, world.users["a2"].id) is None

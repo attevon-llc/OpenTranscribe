@@ -36,7 +36,7 @@ TASK_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         "tasks/redaction_task.py::redaction_detect_task",
     ),
     "tasks/redaction_task.py::redaction_reindex_all_task": (
-        "tasks/redaction_task.py::redaction_reindex_all_task",
+        "tasks/redaction_task.py::_dispatch_reindex",
     ),
     # T7 a manual speaker re-detection replaces speakers.
     "tasks/rediarize_task.py::rediarize_task": ("tasks/rediarize_task.py::rediarize_task",),

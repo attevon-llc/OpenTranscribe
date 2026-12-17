@@ -385,11 +385,13 @@ Events are viewable and exportable (CSV or JSON) in **Settings > Audit Logs**; a
 
 `AUDIT_LOG_RETENTION_DAYS` controls retention of the **prunable Postgres audit tables**
 (`auth_config_audit`, `support_access_use`). `0` (the default) keeps them forever; any other
-value must be at least 365 days and is enforced by the database itself. It does **not** manage
-the OpenSearch `audit-logs-*` indices; set their retention with your OpenSearch index
-lifecycle tooling.
+value must be at least 365 days and is enforced by the database itself. The same daily sweep
+also deletes the OpenSearch `audit-logs-YYYY.MM` indices whose month ended more than that many
+days ago (by exact index name, with `AUDIT_LOG_TO_OPENSEARCH` on), so the searchable audit trail
+follows the same value; see [Audit integrity](./audit-integrity.md#retention). The local
+fallback file is not pruned by the application: rotate it with your log tooling.
 
-Match the OpenSearch retention to the minimum that your own compliance regime sets.
+Set the value to at least the minimum that your own compliance regime sets.
 
 See [Audit record integrity](audit-integrity.md) for how the database tables are protected
 from being rewritten or deleted.

@@ -367,7 +367,7 @@ nobody re-implements a solved problem and everyone can tell which parts are deli
 | What it does | Industry name | What actually runs it |
 |---|---|---|
 | keyword scoring | **BM25** | OpenSearch, native |
-| semantic scoring | **dense / kNN vector retrieval** | `all-MiniLM-L6-v2` (384-dim), by default running **inside OpenSearch** via ML Commons; `SEARCH_EMBEDDING_PROVIDER=remote` computes the same vectors app-side (#1232) from one text-embeddings-inference server per served model, and lets each tenant (the personal scope or one organization) use its own model: one vector **space** per model fingerprint, a tenant reads exactly one, moved with a copy, verify, flip and a rollback window ([Embedding spaces](../operations/embedding-spaces.md)) |
+| semantic scoring | **dense / kNN vector retrieval** | `all-MiniLM-L6-v2` (384-dim), by default computed app-side (`SEARCH_EMBEDDING_PROVIDER=remote`, #1232) by the engine's `/v1/embeddings`, or from one text-embeddings-inference server per served model; the legacy `opensearch` provider runs it **inside OpenSearch** via ML Commons. The remote provider lets each tenant (the personal scope or one organization) use its own model: one vector **space** per model fingerprint, a tenant reads exactly one, moved with a copy, verify, flip and a rollback window ([Embedding spaces](../operations/embedding-spaces.md)) |
 | combining the two | **hybrid search + Reciprocal Rank Fusion** | OpenSearch `score-ranker-processor`, `rank_constant` 30 |
 | retrieve a small unit, answer from a bigger one | **parent-document / small-to-big retrieval** | the Stage 2 digest tier — a per-file extractive summary indexed alongside chunks |
 | summarise more documents than fit in a context | **map-reduce summarization** | Stage 4, two levels over digests |
@@ -400,7 +400,7 @@ import a framework to obtain a control-flow pattern**. The test we apply, in ord
 1. **Does the package do genuinely hard work?** Format parsing, tokenization, ranking metrics,
    embeddings, OCR — yes. Fan out N calls and combine the results — no.
 2. **Does it duplicate a layer we already run?** Our embeddings run behind one provider seam
-   (`services/embeddings`: inside OpenSearch via ML Commons by default, or app-side), and fusion
+   (`services/embeddings`: app-side by default, or inside OpenSearch via ML Commons), and fusion
    is OpenSearch-native. A framework that brings its own vector store and
    retriever adds a second implementation of a layer we already have.
 3. **What does it cost the published image?** We publish containers. Dependency weight and

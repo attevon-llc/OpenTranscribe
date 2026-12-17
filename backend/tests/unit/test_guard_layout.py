@@ -127,6 +127,18 @@ def test_frontend_and_tests_rules() -> None:
     ) == {"backend/tests/unit/test_x.py", "backend/tests/test_z.py"}
 
 
+def test_frontend_convention_and_build_check_dirs_are_allowed() -> None:
+    assert (
+        guard.rule_frontend(
+            [
+                "frontend/src/conventions/a.test.ts",
+                "frontend/src/build-checks/b.test.ts",
+            ]
+        )
+        == {}
+    )
+
+
 def test_baselined_violation_passes_and_stale_entry_fails_and_tighten_repairs(
     tmp_path: Path,
 ) -> None:

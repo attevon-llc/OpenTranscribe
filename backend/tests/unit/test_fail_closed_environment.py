@@ -134,7 +134,7 @@ def test_dev_seeds_the_well_known_credential(monkeypatch):
     email, password, generated = _resolve_bootstrap_admin()
 
     assert email == "admin@example.com"
-    assert password == "password"  # gitleaks:allow
+    assert password == "password"
     assert generated is False
 
 
@@ -148,7 +148,7 @@ def test_hardened_never_seeds_the_well_known_password(monkeypatch):
 
     _, password, generated = _resolve_bootstrap_admin()
 
-    assert password != "password"  # gitleaks:allow
+    assert password != "password"
     assert generated is True
     assert len(password) >= 24, "generated password should carry real entropy"
 

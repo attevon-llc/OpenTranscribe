@@ -13,7 +13,7 @@ passwords, MFA secrets) into the database using a key that lives in **`.env`, no
 If you back up the database but lose `.env`, those columns are **permanently undecryptable**, and if
 your scheduled backups are gpg-encrypted, the backup itself is unrecoverable without its passphrase.
 **Back up `.env` and any gpg passphrase separately from, and as carefully as, the database.** See
-[Configuration and secrets](#secrets-gap) below.
+[Configuration and secrets](#configuration-and-secrets) below.
 :::
 
 ## At a glance
@@ -81,7 +81,7 @@ may have been deleted) plus a GPU re-embed run; it is not a reindex. So:
 - `backup.include_opensearch` is on by default; a snapshot that could not run records how many
   voiceprints it left uncovered.
 
-## Configuration and secrets {#secrets-gap}
+## Configuration and secrets
 
 `ENCRYPTION_KEY` and `JWT_SECRET_KEY` are read from the **environment** (`.env`). The encryption key
 derives an AES-256-GCM key per secret (`backend/app/utils/encryption.py`) and protects every sensitive

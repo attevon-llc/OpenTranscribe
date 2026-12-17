@@ -543,6 +543,32 @@ async fn a_refusal_before_the_session_opens_is_reported_to_the_api_as_ended() {
     assert!(end.tail.is_empty());
 }
 
+/// A graceful drain waits on the server's tracker: the end report of a session that just
+/// ended is delivered before the wait returns, even when the API answers slowly.
+#[tokio::test]
+async fn the_drain_waits_for_the_end_report_of_a_session() {
+    let h = serve(1, LiveParts::default(), settings(), false).await;
+    *h.control.end_delay.lock().unwrap() = Duration::from_millis(800);
+    let mut ws = started(&h, &claims()).await;
+    ws.send(Message::Text(r#"{"type":"stop"}"#.into()))
+        .await
+        .unwrap();
+    assert_eq!(close_code(&mut ws).await.0, Some(1000));
+
+    h.svc.tasks.close();
+    tokio::time::timeout(Duration::from_secs(10), h.svc.tasks.wait())
+        .await
+        .unwrap();
+
+    let ended = h.control.ended.lock().unwrap().clone();
+    assert_eq!(
+        ended.len(),
+        1,
+        "the drain returned before the end report went out"
+    );
+    assert_eq!(ended[0].1.reason.as_str(), "client_stop");
+}
+
 #[tokio::test]
 async fn a_busy_refusal_is_reported_to_the_api_as_ended_too() {
     let h = serve(1, LiveParts::default(), settings(), false).await;

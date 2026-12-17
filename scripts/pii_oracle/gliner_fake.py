@@ -121,7 +121,7 @@ def texts(sentences: list[dict[str, str]]) -> list[dict[str, str]]:
     return out
 
 
-# ``GlinerConfig::app()`` in engine/crates/ot-pii/src/gliner.rs: what the app's recognizer asks.
+# ``GlinerConfig::app()`` in engine/crates/ot-engine-text/src/gliner.rs: what the app's recognizer asks.
 APP_OPTIONS = {(False, 0.30, True)}
 
 

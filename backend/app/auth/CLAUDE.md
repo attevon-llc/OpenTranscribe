@@ -192,7 +192,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   `tests/unit/test_optional_auth_lifecycle_gates.py::TestNoGateIsLeftOut` fails when a new
   `_enforce_*` gate is added to the strict dependency without a predicate on this path.
 - `direct_auth.py`, `external_sync.py`, `cookies.py`, `password_policy.py`,
-  `password_history.py`, `password_reset.py`.
+  `password_history.py`, `password_reset.py`, `identity_email_queries.py` (email lookups, D9).
 
 ## Conventions / patterns
 

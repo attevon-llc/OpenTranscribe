@@ -140,7 +140,7 @@ an arbitrary unstaged edit elsewhere in the tree safe** — only those two speci
 > hazards, and a hook that rewrites files still changes the tree. The commit-hook path (plain
 > `git commit`) and a bare `pre-commit run` do stash, so the rest of this section stands.
 >
-> CI's commit-stage leg `SKIP`s `frontend-check`, `bandit`, `guard-stylelint-staged` (their pre-push supersets run in the same workflow; proof: `test_superseded_hook_skips.py`).
+> CI's commit-stage leg `SKIP`s `frontend-check`, `bandit`, `guard-stylelint-staged`, `guard-suppressions` (their pre-push supersets run in the same workflow) and `gitleaks`, `check-parity-ledger` (vacuous under `--all-files`; the real check is `gitleaks-tree` and the merge-base step); both legs skip `guard-naming-leaks` (seam-guard.yml runs it). Proof: `test_superseded_hook_skips.py`. `guard-suppressions` and `guard-naming-leaks` read only the staged files at commit and the whole tree at push (`-tree` aliases).
 >
 > **The hazard is CONCURRENCY, not who is committing.** Read this as a rule about how many
 > writers share the checkout, and do not over-apply it into "a subagent may never commit" —

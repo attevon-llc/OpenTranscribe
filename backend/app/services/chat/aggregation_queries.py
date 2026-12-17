@@ -120,12 +120,14 @@ def _accessible_scoped_files(
     user_id: int,
     organization_id: int | None,
     file_uuids: list[str] | None,
+    exclude_file_uuids: list[str] | None = None,
 ) -> ColumnElement[bool]:
     """Filter predicate every Postgres aggregation shape must build through.
 
     Wraps ``PermissionService.get_accessible_file_ids_subquery`` with
     ``organization_id`` threaded through explicitly, and folds in the caller's
-    resolved-scope ``file_uuids`` (``None`` = every accessible file). Omitting
+    resolved-scope ``file_uuids`` (``None`` = every accessible file) and the caller's hidden
+    files of an unscoped turn (``exclude_file_uuids``, left out). Omitting
     ``organization_id`` from that call defaults it to the ``UNSCOPED``
     sentinel — no tenant gate at all — which is different from, and wider
     than, "personal scope": two shapes here (``_files_in_period`` and
@@ -165,6 +167,8 @@ def _accessible_scoped_files(
     predicate = MediaFile.id.in_(select(accessible.c[0])) & available_pred()
     if file_uuids is not None:
         predicate = predicate & MediaFile.uuid.in_(list(file_uuids))
+    if exclude_file_uuids:
+        predicate = predicate & MediaFile.uuid.not_in(list(exclude_file_uuids))
     return predicate
 
 
@@ -174,6 +178,7 @@ def _files_in_period(
     user_id: int,
     organization_id: int | None,
     file_uuids: list[str] | None,
+    exclude_file_uuids: list[str] | None = None,
 ) -> tuple[list[str], dict[str, int], int] | None:
     """Accessible files whose **recorded date** falls in the period, resolved in Postgres.
 
@@ -215,7 +220,9 @@ def _files_in_period(
     from app.models.media import MediaFile
 
     start, end = bounds
-    scoped_predicate = _accessible_scoped_files(db, user_id, organization_id, file_uuids)
+    scoped_predicate = _accessible_scoped_files(
+        db, user_id, organization_id, file_uuids, exclude_file_uuids
+    )
 
     def _scoped(statement: Select[Any]) -> Select[Any]:
         return statement.where(scoped_predicate)
@@ -382,6 +389,7 @@ def _occurrence_count(
     user_id: int,
     organization_id: int | None,
     file_uuids: list[str] | None,
+    exclude_file_uuids: list[str] | None = None,
 ) -> int | None:
     """Total occurrences of ``subject`` across the user's transcript segments.
 
@@ -405,7 +413,9 @@ def _occurrence_count(
     from app.models.media import MediaFile
     from app.models.media import TranscriptSegment
 
-    scoped_predicate = _accessible_scoped_files(db, user_id, organization_id, file_uuids)
+    scoped_predicate = _accessible_scoped_files(
+        db, user_id, organization_id, file_uuids, exclude_file_uuids
+    )
     # Composed with SQLAlchemy constructs, not string interpolation: the subject
     # is user text on its way into a regular expression, and the earlier draft
     # built the statement by compiling the permission subquery with

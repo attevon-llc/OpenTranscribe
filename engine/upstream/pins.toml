@@ -78,7 +78,7 @@ upstream_pr = ""
 fork_by = "release of v0.8.0"
 
 # cudakit lives at crates/cudakit of its workspace repository; the patch also updates upstream's
-# CHANGELOG.md and docs/guide.md, which `vendor` leaves out (package_dir).
+# CHANGELOG.md and the guide under docs/, which `vendor` leaves out (package_dir).
 # The local branch is the cudakit both OpenTranscribe and OpenProcessor build against (owner
 # decision of 2026-12-09): `shared/v080` in a worktree of the cudakit clone, which is cudakit
 # master (= v0.3.0) with our topic branches ot/v080-int8-operands and ot/v080-stream-priority

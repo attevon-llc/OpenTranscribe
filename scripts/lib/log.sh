@@ -10,7 +10,8 @@
 # without scripts/lib/; see backend/tests/unit/test_release_manifest.py).
 #
 # Output format matches what the dev scripts used before this lib existed:
-# every print_* writes to stdout as "[LEVEL] message".
+# every print_* writes to stdout as "[LEVEL] message", except print_error (and so die), which
+# writes to stderr so an error never lands in a value a caller captures with `$(...)`.
 
 [[ -n "${_OT_LOG_SH_LOADED:-}" ]] && return 0
 _OT_LOG_SH_LOADED=1
@@ -27,7 +28,7 @@ NC='\033[0m'
 
 print_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
 print_success() { echo -e "${GREEN}[SUCCESS]${NC} $1"; }
-print_error() { echo -e "${RED}[ERROR]${NC} $1"; }
+print_error() { echo -e "${RED}[ERROR]${NC} $1" >&2; }
 print_warning() { echo -e "${YELLOW}[WARNING]${NC} $1"; }
 
 print_header() {

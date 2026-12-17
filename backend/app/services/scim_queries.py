@@ -8,6 +8,7 @@ from app.core.auth_types import AUTH_TYPE_SERVICE
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
 from app.models.user import User
+from app.utils.identity_email import identity_email_match
 
 
 def get_group_by_uuid(db: Session, group_uuid: str) -> UserGroup | None:
@@ -57,7 +58,7 @@ def list_users_page(
     """
     query = db.query(User).filter(User.auth_type != AUTH_TYPE_SERVICE)
     if email is not None:
-        query = query.filter(User.email == email)
+        query = query.filter(identity_email_match(User.email, User.id, email)[0])
     if external_id is not None:
         query = query.filter(User.external_id == external_id)
     total = query.order_by(None).count()

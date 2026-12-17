@@ -16,6 +16,15 @@ ENGINE_GPU_COMPOSE_FILE="$INSTALL_DIR/docker-compose.engine-gpu.yml"
 # compose interpolation and ensure_engine_secret agree on one path.
 export OT_ENGINE_SECRET_FILE="${OT_ENGINE_SECRET_FILE:-$INSTALL_DIR/secrets/ot_engine_internal_secret}"
 
+# The Compose floor check (ot_compose_version_ok) is opentranscribe.sh's, written into the package
+# by build-offline-package.sh. Sourced before this file's own functions so theirs win on a clash.
+if [ ! -f "$INSTALL_DIR/scripts/layout-migration.sh" ]; then
+    echo "$INSTALL_DIR/scripts/layout-migration.sh is missing; reinstall the package or rebuild it with build-offline-package.sh" >&2
+    exit 1
+fi
+# shellcheck source=/dev/null  # written into the package by build-offline-package.sh
+. "$INSTALL_DIR/scripts/layout-migration.sh"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -391,12 +400,14 @@ main() {
 
     case "$command" in
         start)
+            ot_compose_version_ok || exit 1
             cmd_start "$@"
             ;;
         stop)
             cmd_stop
             ;;
         restart)
+            ot_compose_version_ok || exit 1
             cmd_restart "$@"
             ;;
         status)

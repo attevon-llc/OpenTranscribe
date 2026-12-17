@@ -17,12 +17,12 @@
 //! revision and the hashes, the files must sit flat in `<root>/<dir>/<revision>/` for speakrs'
 //! `ModelBundle::from_dir`, and the serving binary must carry no cache or token logic.
 
-use std::io::Write;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
+use tokio::io::AsyncWriteExt as _;
 
 use super::manifest::{Manifest, ModelFile, ModelSet, Source};
 use super::provision::file_matches;
@@ -198,7 +198,8 @@ async fn pull_files(
 ) -> Result<Pulled, ModelsError> {
     let set = manifest.set(set_name)?;
     let dir = set.path_under(root);
-    std::fs::create_dir_all(&dir)
+    tokio::fs::create_dir_all(&dir)
+        .await
         .map_err(|e| ModelsError::io(format!("creating {}", dir.display()), e))?;
     let client = reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
@@ -223,7 +224,7 @@ async fn pull_files(
             return Err(ModelsError::Cancelled);
         }
         let dest = dir.join(&file.name);
-        if file_matches(&dest, file.size, &file.sha256) {
+        if already_there(&dest, file).await? {
             if let Some(w) = watch {
                 (w.on_bytes)(file.size);
             }
@@ -236,7 +237,8 @@ async fn pull_files(
             request = request.bearer_auth(token);
         }
         if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)
+            tokio::fs::create_dir_all(parent)
+                .await
                 .map_err(|e| ModelsError::io(format!("creating {}", parent.display()), e))?;
         }
         let partial = dir.join(format!("{}.partial", file.name));
@@ -244,13 +246,13 @@ async fn pull_files(
             Ok(fetched) => fetched,
             Err(e) => {
                 if matches!(e, ModelsError::Cancelled) {
-                    let _ = std::fs::remove_file(&partial);
+                    let _ = tokio::fs::remove_file(&partial).await;
                 }
                 return Err(e);
             }
         };
         if set.is_locked() && (size != file.size || sha != file.sha256) {
-            let _ = std::fs::remove_file(&partial);
+            let _ = tokio::fs::remove_file(&partial).await;
             return Err(ModelsError::Mismatch {
                 file: file.name.clone(),
                 what: format!(
@@ -260,11 +262,23 @@ async fn pull_files(
                 ),
             });
         }
-        std::fs::rename(&partial, &dest)
+        tokio::fs::rename(&partial, &dest)
+            .await
             .map_err(|e| ModelsError::io(format!("moving {} into place", dest.display()), e))?;
         out.downloaded.push(file.name.clone());
     }
     Ok(out)
+}
+
+/// Whether `dest` is already the file the manifest pins. Hashing a multi-GB file is blocking
+/// work, so it runs on the blocking pool
+/// (<https://docs.rs/tokio/1.54.1/tokio/task/fn.spawn_blocking.html>).
+async fn already_there(dest: &Path, file: &ModelFile) -> Result<bool, ModelsError> {
+    let (dest, size, sha) = (dest.to_owned(), file.size, file.sha256.clone());
+    let shown = dest.display().to_string();
+    tokio::task::spawn_blocking(move || file_matches(&dest, size, &sha))
+        .await
+        .map_err(|e| ModelsError::io(format!("checking {shown}"), std::io::Error::other(e)))
 }
 
 /// The error and every cause under it. reqwest's own message is only the kind ("builder error",
@@ -294,7 +308,10 @@ async fn fetch(
     if !response.status().is_success() {
         return Err(fail(format!("the server answered {}", response.status())));
     }
-    let mut file = std::fs::File::create(partial)
+    // tokio::fs runs each operation on the blocking pool, as the mirror's download does
+    // (<https://docs.rs/tokio/1.54.1/tokio/fs/struct.File.html>).
+    let mut file = tokio::fs::File::create(partial)
+        .await
         .map_err(|e| ModelsError::io(format!("creating {}", partial.display()), e))?;
     let mut hasher = Sha256::new();
     let mut size = 0_u64;
@@ -305,12 +322,14 @@ async fn fetch(
         hasher.update(&chunk);
         size += chunk.len() as u64;
         file.write_all(&chunk)
+            .await
             .map_err(|e| ModelsError::io(format!("writing {}", partial.display()), e))?;
         if let Some(w) = watch {
             (w.on_bytes)(chunk.len() as u64);
         }
     }
     file.sync_all()
+        .await
         .map_err(|e| ModelsError::io(format!("flushing {}", partial.display()), e))?;
     Ok((size, hex(&hasher.finalize())))
 }
@@ -355,5 +374,88 @@ mod tests {
         );
         let config = set.files.iter().find(|f| f.name == "config.json").unwrap();
         assert!(url("https://hub.example", set, config).contains("/unitary/toxic-bert/resolve/"));
+    }
+
+    /// The partial file is opened and written off the runtime's threads: a FIFO stands in for
+    /// it, so opening it for writing blocks until a reader comes. On a current-thread runtime a
+    /// blocking open would stop every other task; the timer below must still fire.
+    #[test]
+    fn the_download_is_written_off_the_runtime_threads() {
+        use std::io::{Read as _, Write as _};
+        use std::sync::mpsc;
+
+        const BODY: &[u8] = b"model bytes";
+        let revision = "0123456789abcdef0123456789abcdef01234567";
+        let manifest = Manifest::parse(&format!(
+            "schema = 1\n[sets.m]\nrepository = \"acme/m\"\nrevision = \"{revision}\"\n\
+             dir = \"m\"\nlicense = \"MIT\"\ngated = false\n[[sets.m.files]]\n\
+             name = \"w.bin\"\nsize = {}\nsha256 = \"{}\"\n",
+            BODY.len(),
+            hex(&Sha256::digest(BODY))
+        ))
+        .unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("m").join(revision);
+        std::fs::create_dir_all(&dir).unwrap();
+        let fifo = dir.join("w.bin.partial");
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&fifo)
+                .status()
+                .unwrap()
+                .success()
+        );
+        // A one-shot HTTP server on its own thread, so it answers whatever the runtime does.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut conn, _) = listener.accept().unwrap();
+            let mut head = Vec::new();
+            let mut byte = [0_u8; 1];
+            while !head.ends_with(b"\r\n\r\n") && conn.read(&mut byte).unwrap() == 1 {
+                head.push(byte[0]);
+            }
+            let reply = format!(
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                BODY.len()
+            );
+            conn.write_all(reply.as_bytes()).unwrap();
+            conn.write_all(BODY).unwrap();
+        });
+        // The FIFO's reader: it opens once the runtime proved alive, or after 3 s regardless, so
+        // a blocked runtime ends the test instead of hanging it.
+        let (alive_tx, alive_rx) = mpsc::channel::<()>();
+        let reader = std::thread::spawn(move || {
+            let alive = alive_rx.recv_timeout(Duration::from_secs(3)).is_ok();
+            let mut drained = Vec::new();
+            std::fs::File::open(&fifo)
+                .unwrap()
+                .read_to_end(&mut drained)
+                .unwrap();
+            (alive, drained)
+        });
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let options = PullOptions {
+                endpoint,
+                token: None,
+            };
+            let root = root.path().to_owned();
+            let pull = tokio::spawn(async move { pull(&root, &manifest, "m", &options).await });
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let _ = alive_tx.send(());
+            // The FIFO cannot be flushed to disk, so the pull may end in an error: only the
+            // runtime's liveness is under test here.
+            let _ = tokio::time::timeout(Duration::from_secs(10), pull).await;
+        });
+        let (alive, drained) = reader.join().unwrap();
+        assert!(
+            alive,
+            "the runtime thread was blocked by the download's file I/O"
+        );
+        assert_eq!(drained, BODY);
     }
 }

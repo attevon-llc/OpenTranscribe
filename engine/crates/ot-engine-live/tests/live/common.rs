@@ -15,6 +15,7 @@ use ot_engine_live::service::{LiveService, LiveSettings, SessionAdmission};
 use ot_engine_live::slots::SlotTable;
 pub(crate) use ot_engine_live::testing::{MemJti, TestKey};
 use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 
 pub(crate) const ENGINE: &str = "engine-1";
 pub(crate) const ORIGIN: &str = "https://ot.example";
@@ -60,6 +61,8 @@ pub(crate) struct FakeControl {
     pub(crate) checkpoints: Mutex<Vec<Checkpoint>>,
     /// Checkpoint calls answered `Unavailable` before the first is stored.
     pub(crate) fail_checkpoints: Mutex<u32>,
+    /// How long `SessionEnded` takes before it is recorded (a slow API).
+    pub(crate) end_delay: Mutex<Duration>,
 }
 
 #[async_trait]
@@ -83,6 +86,8 @@ impl LiveControl for FakeControl {
     }
 
     async fn session_ended(&self, token: &str, ended: &SessionEnd) -> Result<(), ControlError> {
+        let delay = *self.end_delay.lock().unwrap();
+        tokio::time::sleep(delay).await;
         self.ended
             .lock()
             .unwrap()
@@ -136,6 +141,7 @@ pub(crate) async fn serve_with(
         ended: Mutex::new(Vec::new()),
         checkpoints: Mutex::new(Vec::new()),
         fail_checkpoints: Mutex::new(0),
+        end_delay: Mutex::new(Duration::ZERO),
     });
     let svc = Arc::new(LiveService {
         settings: settings.clone(),
@@ -148,6 +154,7 @@ pub(crate) async fn serve_with(
         revocations: Revocations::default(),
         metrics: Arc::new(EngineMetrics::default()),
         shutdown: CancellationToken::new(),
+        tasks: TaskTracker::new(),
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

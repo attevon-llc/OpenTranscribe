@@ -1,5 +1,5 @@
 //! The window rule, ported from `fit_to_window` and the #571 regression tests of
-//! `backend/tests/unit/test_diarizer_native_embed_window.py`: never hand the model a short,
+//! `v0.6.1:backend/tests/unit/test_diarizer_native_embed_window.py`: never hand the model a short,
 //! zero-padded clip; repeat it, or tile a long one with evenly spaced full windows.
 
 use ot_engine_diar::embed::{MAX_TILES, WINDOW_SAMPLES, WindowRule, fit_to_window, plan_windows};

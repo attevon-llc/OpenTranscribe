@@ -36,6 +36,7 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.account_linking import emails_agree
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
@@ -47,6 +48,7 @@ from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.models.user import User
 from app.services.account_security_service import notify_email_changed
 from app.services.account_security_service import revoke_all_sessions
+from app.utils.identity_email import normalize_identity_email
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +121,7 @@ def create_user(
         SCIMConflictError: The address already belongs to an account.
     """
     user = User(
-        email=email,
+        email=normalize_identity_email(email),
         full_name=display_name or email.split("@")[0],
         hashed_password=EXTERNAL_AUTH_NO_PASSWORD,
         auth_type=AUTH_TYPE_LOCAL,
@@ -194,11 +196,11 @@ def update_user(
     changed: dict[str, object] = {}
     old_email: str | None = None
 
-    if email and email != str(user.email):
+    if email and not emails_agree(email, str(user.email)):
         _assert_not_super_admin(user, "change the userName of")
         old_email = str(user.email)
         changed["email"] = email
-        user.email = email
+        user.email = normalize_identity_email(email)
 
     if full_replace:
         if display_name != str(user.full_name or ""):

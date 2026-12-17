@@ -136,18 +136,11 @@ class VideoProcessingService(VideoSubtitleBurnMixin, AudioExtractionMixin):
         self.minio_service.ensure_prefix_expiry(
             self.cache_bucket, prefix="bulk/", days=1, rule_id="expire-bulk-exports"
         )
-        # Bootstrap the derived-cache lifecycle rule from the env baseline ONLY if absent.
-        # The authoritative value is the admin/DB setting, re-applied on startup and on
-        # change via apply_derived_retention(); per-instance construction must never
-        # clobber it (this object is created per task/request).
-        if settings.DERIVED_CACHE_RETENTION_DAYS and settings.DERIVED_CACHE_RETENTION_DAYS > 0:
-            self.minio_service.ensure_prefix_expiry(
-                self.cache_bucket,
-                prefix=self.DERIVED_CACHE_PREFIX,
-                days=int(settings.DERIVED_CACHE_RETENTION_DAYS),
-                rule_id="expire-derived-cache",
-                update_if_exists=False,
-            )
+        # The derived-cache lifecycle rule is deliberately NOT bootstrapped here: this object
+        # has no DB session, so it could only use the .env value, and an admin's saved
+        # "keep forever" (rule removed) would be re-created from .env on the next request.
+        # cache_management_service.apply_retention (DB over env) owns it, at every process
+        # start and on every change.
 
     def apply_derived_retention(self, days: int) -> None:
         """Authoritatively (re)apply the lifecycle rule that expires the derived cache.

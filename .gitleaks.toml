@@ -1,0 +1,91 @@
+# gitleaks configuration (pinned gitleaks v8.30.1, .pre-commit-config.yaml).
+#
+# Found by path: gitleaks reads (target path)/.gitleaks.toml when no --config is given, so the
+# commit-stage hook (staged diff) and scripts/guards/check_gitleaks_tree.py (every tracked file,
+# push stage) use this same file. Format: the gitleaks README "Configuration" section at v8.30.1
+# ([extend] useDefault, [[allowlists]] with description / targetRules / paths / regexes /
+# stopwords / condition; regexes and stopwords test the extracted secret by default).
+#
+# Rules for this file:
+# - Every allowlist names the rule it quiets (targetRules) and the exact SHAPE of the benign
+#   value (regexes, stopwords); a path alone is never enough. Where a path is given too,
+#   condition = "AND" makes both required.
+# - No line numbers and no fingerprints: they drift (the old .gitleaksignore had 34 stale ones).
+# - A real credential is never allowlisted: remove it and rotate it.
+# - The proof that an allowlist did not blind a default rule: a planted AWS key in a scratch
+#   copy must still be reported (repo-hardening fx-1l report).
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = """Python keyword argument after a name ending in key/token/secret, e.g.
+`f(mfa_token, purpose=SOME_CONSTANT)` or `f(chain.rogue_key, not_after=chain.leaf_cert)`: the
+"secret" generic-api-key extracts is `name=identifier`, code and not a value."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''\.py$''']
+regexes = ['''^[a-z_][a-z0-9_]*=[A-Za-z_][A-Za-z0-9_.]*$''']
+
+[[allowlists]]
+description = """i18n: the locale key `settings.authentication.tab.pki` holds the tab label
+"PKI/<word for certificate>", which generic-api-key reads as a token."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^frontend/src/lib/i18n/locales/[a-z]{2}\.json$''']
+regexes = ['''^PKI/\p{L}+$''']
+
+[[allowlists]]
+description = """Backend test fixtures whose fake value says so in the value itself
+(`sk-fixture-key-123`, `sk-test...`, `invalid-key-123`). Scoped to backend/tests and to
+generic-api-key; a value without one of these words is still reported there."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^backend/tests/''']
+stopwords = ["fixture", "invalid", "test"]
+
+[[allowlists]]
+description = """Public model ids (`gpt-4o-transcribe`, `whisper-large-v3`) next to an api_key
+argument or in a docstring that names the API reference."""
+targetRules = ["generic-api-key"]
+regexes = ['''^(?:gpt-4o|whisper)-[a-z0-9-]+$''']
+
+[[allowlists]]
+description = """A visibly sequential placeholder (`0123456789abcdef` repeated) used as the
+"strong password" input of the credential preflight tests."""
+targetRules = ["generic-api-key"]
+regexes = ['''^(?:0123456789abcdef)+$''']
+
+[[allowlists]]
+description = """The RFC 6455 section 1.3 sample Sec-WebSocket-Key ("the sample nonce", base64),
+published in the RFC and used by the engine's WebSocket handshake tests."""
+targetRules = ["generic-api-key"]
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
+
+[[allowlists]]
+description = """sha256 pins of published files whose names contain "token" (the spaCy package
+fixture the ot-spacy package-check tests compare against; the Whisper tokenizer and tiktoken
+vocabularies pinned by the live goldens). A file hash, not a credential."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^engine/crates/ot-spacy/tests/fixtures/package_facts\.json$''',
+  '''^scripts/live_goldens/refs\.toml$''',
+]
+regexes = ['''^[0-9a-f]{64}$''']
+
+[[allowlists]]
+description = """Documented curl examples: OpenSearch's published demo login `admin:admin`, and
+shell parameter expansions whose value comes from the environment (`${FLOWER_USER:-admin}:...`,
+the dev defaults documented in .env.example)."""
+targetRules = ["curl-auth-user"]
+regexes = [
+  '''^admin:admin$''',
+  '''^"?\$\{[A-Z_]+(?::-[^}]*)?\}:\$\{[A-Z_]+(?::-[^}]*)?\}"?$''',
+]
+
+[[allowlists]]
+description = """A documented curl example with the placeholder `YOUR_TOKEN` (or any
+`YOUR_<NAME>`) in the Authorization header."""
+targetRules = ["curl-auth-header"]
+regexes = ['''^YOUR_[A-Z0-9_]+$''']

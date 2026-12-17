@@ -4,10 +4,12 @@ description: Optional text-embeddings-inference sidecar for the remote search em
 sidebar_label: "TEI Embedding Server"
 ---
 
-By default search embeddings are computed inside OpenSearch (ML Commons). The `remote` provider
-sends text to a separate embedding server instead. OpenTranscribe ships an optional compose overlay
+By default (`SEARCH_EMBEDDING_PROVIDER=remote`) search embeddings are computed by the engine's own
+`/v1/embeddings`; the legacy `opensearch` provider computes them inside OpenSearch (ML Commons). With
+`SEARCH_EMBEDDING_REMOTE_URLS` set, the `remote` provider sends text to separate embedding servers
+instead. OpenTranscribe ships an optional compose overlay
 for [Hugging Face text-embeddings-inference](https://huggingface.co/docs/text-embeddings-inference)
-(TEI). **Nothing changes unless you start it**: the default provider stays `opensearch`.
+(TEI). **Nothing changes unless you start it**: the default provider stays `remote` and embeds with the engine.
 
 ## Start it
 

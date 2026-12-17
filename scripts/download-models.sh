@@ -84,35 +84,15 @@ MODEL_CACHE_DIR="${1:-./models}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# scripts/lib/env_reader.py is a dev/CI-only helper: it lives in the repo checkout but is
-# NOT in release-manifest.txt, so it never reaches a standalone `setup-opentranscribe.sh`
-# install (issue #590/#581). Calling it there raised ModuleNotFoundError-adjacent failures
-# silently swallowed by this script's lack of `set -e`, which degraded every .env read below
-# to "" -- e.g. resolve_downloader_image() falling back to :latest, the exact regression its
-# own comment says it exists to prevent. scripts/common.sh IS shipped
-# (release-manifest.txt) and its read_env_value() is the grep/cut equivalent already used by
-# opentranscribe.sh's shipped backup/restore arm, so use that here instead. Conditional
-# source + fallback definition, identical pattern to opentranscribe.sh (~line 29): an
-# install predating release-manifest.txt's common.sh entry still works, and common.sh's
-# definition wins when present (bash keeps the last definition).
-if [ -f "$SCRIPT_DIR/common.sh" ]; then
-    # shellcheck source=scripts/common.sh
-    . "$SCRIPT_DIR/common.sh"
+# read_env_value comes from scripts/common.sh, the one reader that follows Compose's .env grammar.
+# env_reader.py is a dev/CI-only helper that never reaches a standalone install (issue #590/#581);
+# common.sh is in release-manifest.txt, so it is always beside this script.
+if [ ! -f "$SCRIPT_DIR/common.sh" ]; then
+    echo "scripts/common.sh is missing next to $(basename "${BASH_SOURCE[0]}"); it is part of every release (release-manifest.txt)." >&2
+    exit 1
 fi
-if ! declare -F read_env_value >/dev/null 2>&1; then
-    read_env_value() {
-        local key="$1" env_file="${2:-.env}"
-        [ -f "$env_file" ] || {
-            echo ""; return 0
-        }
-        grep -E "^${key}=" "$env_file" 2>/dev/null |
-            head -1 |
-            cut -d= -f2- |
-            sed -E 's/[[:space:]]+#.*$//' |
-            tr -d ' "' ||
-            true
-    }
-fi
+# shellcheck source=scripts/common.sh
+. "$SCRIPT_DIR/common.sh"
 
 # The image that does the downloading MUST be the version this deployment runs.
 #
@@ -286,17 +266,25 @@ int8_disclosure() {
     esac
 }
 
+# The value of a download setting: the environment value ($2), else the deployment's .env (the installer
+# writes OT_ENGINE_OPTIONAL_SETS there, so `./opentranscribe.sh download-models` sees it too).
+env_or_dotenv() {
+    local key="$1" value="${2:-}" env_file
+    for env_file in "$REPO_ROOT/.env" ./.env; do
+        [ -n "$value" ] || [ ! -f "$env_file" ] || value=$(read_env_value "$key" "$env_file")
+    done
+    printf '%s' "$value"
+}
+
 # Writes the INT8 copy of each Whisper model OT_ENGINE_INT8_MODELS (the environment, else .env)
 # names (engine ids, or `all`)
 # whose `<model>-native` set is among the provisioned sets, printing its trade first. A model whose
 # set was not provisioned is skipped with a warning; a failed export fails the step.
 # Args: image, the provisioned set names (one word), then the docker run prefix.
 export_int8_whisper() {
-    local image="$1" sets="$2" wanted="${OT_ENGINE_INT8_MODELS:-}" set model env_file
+    local image="$1" sets="$2" wanted set model
+    wanted=$(env_or_dotenv OT_ENGINE_INT8_MODELS "${OT_ENGINE_INT8_MODELS:-}")
     shift 2
-    for env_file in "$REPO_ROOT/.env" ./.env; do
-        [ -n "$wanted" ] || [ ! -f "$env_file" ] || wanted=$(read_env_value OT_ENGINE_INT8_MODELS "$env_file")
-    done
     [ -n "$wanted" ] || return 0
     local -a native=()
     for set in $sets; do
@@ -382,7 +370,7 @@ download_engine_models() {
 }
 
 # speakrs picks kernels from a tune file that only an explicit tune run writes, and the file is keyed
-# to this host's driver (speakrs docs/cuda.md, Tune files), so it is written here, not shipped.
+# to this host's driver (`avencera/speakrs/docs/cuda.md`, Tune files), so it is written here, not shipped.
 # Runs on a CUDA host with no file yet; the engine refuses a busy card itself (exit 5). A failure
 # is a warning: an untuned engine serves with speakrs' recipes and defaults.
 tune_engine_diar() {
@@ -448,6 +436,9 @@ main() {
     print_info "Provisioning: the engine's pinned model sets, and the NLTK corpora"
     print_warning "The engine models are several GB; this may take a while on a slow connection."
     echo ""
+
+    OT_ENGINE_OPTIONAL_SETS=$(env_or_dotenv OT_ENGINE_OPTIONAL_SETS "${OT_ENGINE_OPTIONAL_SETS:-}")
+    export OT_ENGINE_OPTIONAL_SETS
 
     local step_failed=0
     download_engine_models || step_failed=1

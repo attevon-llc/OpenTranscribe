@@ -1991,6 +1991,9 @@ export interface paths {
         /**
          * Trigger Redaction Reindex
          * @description Backfill / re-index redaction spans across completed files (model upgrade / rollout).
+         *
+         *     One run at a time: while a run holds the reindex lease the answer is
+         *     ``already_running`` and nothing is queued, so a double click cannot scan every file twice.
          */
         post: operations["trigger_redaction_reindex_api_admin_redaction_policy_reindex_post"];
         delete?: never;
@@ -16945,6 +16948,40 @@ export interface components {
          * @enum {string}
          */
         CsvKind: "skipped" | "review";
+        /**
+         * CustomVocabularyCreate
+         * @description Body of the create route and of each bulk-import item.
+         */
+        CustomVocabularyCreate: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Domain
+             * @default general
+             */
+            domain: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Term */
+            term: string;
+        };
+        /**
+         * CustomVocabularyUpdate
+         * @description A partial update: a field that is absent is left alone, and only ``category`` may be null.
+         */
+        CustomVocabularyUpdate: {
+            /** Category */
+            category?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Term */
+            term?: string | null;
+        };
         /**
          * DecisionNoteBody
          * @description Deny / revoke. The note goes to the audit event only, never to the grant row.
@@ -36741,9 +36778,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CustomVocabularyCreate"];
             };
         };
         responses: {
@@ -36894,9 +36929,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CustomVocabularyUpdate"];
             };
         };
         responses: {

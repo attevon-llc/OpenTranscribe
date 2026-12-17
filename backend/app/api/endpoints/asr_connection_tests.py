@@ -5,7 +5,6 @@ error text scrubbed of credentials before it is stored or returned.
 """
 
 import logging
-import re
 import time
 import traceback
 from datetime import UTC
@@ -34,6 +33,7 @@ from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.db.base import get_db
 from app.services.asr.base import ASRProvider
+from app.services.asr.base import sanitize_provider_error
 from app.services.request_context import RequestContext
 from app.utils.encryption import SecretDecryptionError
 from app.utils.encryption import decrypt_api_key
@@ -60,35 +60,6 @@ _PROVIDER_TEST_ERRORS = (
     BotoCoreError,
     ClientError,
 )
-
-# ---------------------------------------------------------------------------
-# Sensitive-data sanitization for error messages
-# ---------------------------------------------------------------------------
-
-# Matches Bearer tokens and high-entropy strings with common API-key prefixes,
-# as well as generic base64-ish blobs of 32+ chars that could be a raw key.
-_KEY_PATTERN = re.compile(
-    r"(Bearer\s+)\S+|(sk-|dg_|aai_)\S+",
-    re.IGNORECASE,
-)
-
-
-def _sanitize_message(message: str, *secrets: str | None) -> str:
-    """Remove known secrets and API-key-shaped tokens from an error message.
-
-    Performs two passes:
-    1. Exact replacement of each provided *secret* value.
-    2. Regex-based scrubbing of Bearer tokens and common API-key prefixes.
-    """
-    if not message:
-        return message
-    result = message
-    for secret in secrets:
-        if secret:
-            result = result.replace(secret, "***")
-    return _KEY_PATTERN.sub(
-        lambda m: m.group(1) + "***" if m.group(1) else m.group(2) + "***", result
-    )
 
 
 def _create_asr_provider(
@@ -141,7 +112,7 @@ def test_asr_connection(
         success, message, response_time_ms = provider.validate_connection()
     except _PROVIDER_TEST_ERRORS as exc:
         response_time_ms = (time.time() - start_time) * 1000
-        sanitized = _sanitize_message(str(exc), api_key)
+        sanitized = sanitize_provider_error(str(exc), api_key)
         # Frames only, not exc_info: the exception text can hold the provider key.
         logger.warning(
             "ASR ad-hoc test failed for provider '%s': %s\n%s",
@@ -198,7 +169,7 @@ def test_saved_asr_config(
     except _PROVIDER_TEST_ERRORS as exc:
         success = False
         # Sanitize before storing or returning — provider exceptions may echo back the key
-        message = _sanitize_message(str(exc), api_key)
+        message = sanitize_provider_error(str(exc), api_key)
         response_time_ms = (time.time() - start_time) * 1000
         logger.warning(
             "ASR saved-config test failed for config %s: %s\n%s",
@@ -210,7 +181,7 @@ def test_saved_asr_config(
     # Persist test result only if the current user owns the config
     if config.user_id == current_user.id:
         config.test_status = "success" if success else "failed"
-        config.test_message = _sanitize_message(message, api_key)
+        config.test_message = sanitize_provider_error(message, api_key)
         config.last_tested = datetime.now(UTC)
         db.add(config)
         db.commit()

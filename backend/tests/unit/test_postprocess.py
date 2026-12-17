@@ -1,6 +1,7 @@
 """Tests for transcription postprocess: the background enrichment fan-out (`tasks/transcription/enrich.py`)."""
 
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -8,6 +9,9 @@ import pytest
 
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
+from app.tasks.transcription import postprocess as postprocess_module
+from app.tasks.transcription import run_ownership
+from tests.unit._fake_liveness_redis import install_fake_redis
 from tests.unit._plan_contexts import plan_context
 
 _POSTPROCESS = "app.tasks.transcription.postprocess"
@@ -65,6 +69,18 @@ def fanout(monkeypatch):
 
 class TestEnrichAndDispatch:
     """Tests for enrich_and_dispatch() Celery task."""
+
+    def test_the_fan_out_is_never_retried_automatically(self):
+        """A re-run queues every downstream task again (summary, topics, speaker LLM).
+
+        Every dispatch inside it is already contained and planned FAILED on a broker error
+        (``test_an_indexing_dispatch_failure_is_planned_failed_and_does_not_block``), so an
+        ``autoretry_for`` on the task could never fire, and if it ever did it would only
+        duplicate the work that had already been queued.
+        """
+        from app.tasks.transcription.enrich import enrich_and_dispatch
+
+        assert getattr(enrich_and_dispatch, "autoretry_for", ()) == ()
 
     def test_calls_all_downstream_tasks_with_the_file_params(self, fanout):
         enrich, calls, plans = fanout
@@ -280,3 +296,129 @@ class TestTaskRoutesQueueAssignment:
         from app.core.queues import CeleryQueues
 
         assert celery_app.conf.task_routes["rediarize"] == {"queue": CeleryQueues.ENGINE}
+
+
+# =============================================================================
+# A second delivery of ``transcription.postprocess`` must not run the stage again
+# =============================================================================
+# ``finalize_transcription`` is late-acked with ``reject_on_worker_lost`` and sits in the
+# broker-orphan reaper's requeue set, so two copies of one message can exist: the reaper put it
+# back while the worker that held it was alive after all, or a redelivery came after it
+# finished. Every other stage stands such a copy down through ``run_ownership``. Postprocess
+# did not, so a copy queued the speaker post stage (``rediarize_task``) a second time and ran
+# ``enrich_and_dispatch`` again, which queues every LLM task of the file twice. The Task row and
+# the run lease are faked at their storage (a one-row session, the dict-backed Redis); the
+# ownership check and the stage body are the real code.
+
+TASK_ID = "dup-postprocess-run"
+#: Both copies of a redelivered message carry the same Celery message id.
+STAGE_MESSAGE_ID = "celery-msg-postprocess-1"
+
+
+class _OneTaskRow:
+    """The ownership check's session: every query answers with the run's own Task row."""
+
+    def __init__(self, row: SimpleNamespace) -> None:
+        self.row = row
+
+    def query(self, *_args):
+        return self
+
+    def filter(self, *_args):
+        return self
+
+    def first(self):
+        return self.row
+
+
+def _dup_payload() -> dict:
+    return {
+        "status": "success",
+        "file_uuid": "file-uuid-dup",
+        "file_id": 11,
+        "user_id": 7,
+        "task_id": TASK_ID,
+        "speaker_mapping": {},
+        "native_embeddings": None,
+        "use_native_embeddings": False,
+        "asr_provider": "deepgram",
+        "downstream_tasks": None,
+        # Cloud transcript, this server's speaker detection: the post stage is dispatched.
+        "pipeline_plan": plan_context("cloud_speakers", "local"),
+    }
+
+
+@pytest.fixture
+def stage(monkeypatch):
+    """The real postprocess stage with its side effects recorded."""
+    install_fake_redis(monkeypatch)
+    row = SimpleNamespace(status="in_progress", media_file_id=11, created_at=None)
+
+    @contextmanager
+    def _ownership_scope():
+        yield _OneTaskRow(row)
+
+    @contextmanager
+    def _stage_scope():
+        yield MagicMock()
+
+    def _complete(_db, _task_id, status, **_kwargs):
+        row.status = status
+        return None, 1.0
+
+    monkeypatch.setattr(run_ownership, "session_scope", _ownership_scope)
+    monkeypatch.setattr("app.core.task_liveness._current_stage_id", lambda: STAGE_MESSAGE_ID)
+    monkeypatch.setattr(postprocess_module, "session_scope", _stage_scope)
+    monkeypatch.setattr(postprocess_module, "update_task_status_with_duration", _complete)
+    monkeypatch.setattr(postprocess_module, "update_task_status", MagicMock())
+    monkeypatch.setattr(postprocess_module, "send_progress_notification", MagicMock())
+    monkeypatch.setattr(postprocess_module, "send_completion_notification", MagicMock())
+    monkeypatch.setattr(postprocess_module, "_cleanup_temp", MagicMock())
+    monkeypatch.setattr(postprocess_module, "_persist_timing_row", MagicMock())
+    monkeypatch.setattr(postprocess_module, "_persist_stage_records", MagicMock())
+    monkeypatch.setattr(postprocess_module, "_schedule_timing_tail_flush", MagicMock())
+    enrich = MagicMock()
+    monkeypatch.setattr(postprocess_module, "enrich_and_dispatch", enrich)
+    post_stage_calls: list[str] = []
+
+    def _post_stage(gpu_result, _plan):
+        post_stage_calls.append(gpu_result["task_id"])
+        return True
+
+    monkeypatch.setattr(postprocess_module, "_dispatch_post_stage", _post_stage)
+    return SimpleNamespace(
+        row=row, enrich=enrich, post_stage_calls=post_stage_calls, monkeypatch=monkeypatch
+    )
+
+
+def test_a_redelivery_after_the_stage_finished_does_nothing(stage):
+    first = postprocess_module.finalize_transcription.run(_dup_payload())
+    second = postprocess_module.finalize_transcription.run(_dup_payload())
+
+    assert stage.post_stage_calls == [TASK_ID]
+    assert stage.enrich.delay.call_count == 1
+    assert first["status"] == "success"
+    assert second["status"] == run_ownership.SUPERSEDED
+
+
+def test_a_copy_delivered_while_the_stage_still_runs_does_nothing(stage):
+    """The reaper requeued the message while the worker holding it was alive after all."""
+    copies: list[dict] = []
+
+    def _post_stage_then_copy_arrives(gpu_result, _plan):
+        stage.post_stage_calls.append(gpu_result["task_id"])
+        if len(stage.post_stage_calls) == 1:
+            copies.append(postprocess_module.finalize_transcription.run(_dup_payload()))
+        return True
+
+    stage.monkeypatch.setattr(
+        postprocess_module, "_dispatch_post_stage", _post_stage_then_copy_arrives
+    )
+
+    result = postprocess_module.finalize_transcription.run(_dup_payload())
+
+    assert stage.post_stage_calls == [TASK_ID]
+    assert stage.enrich.delay.call_count == 1
+    assert result["status"] == "success"
+    assert [copy["status"] for copy in copies] == [run_ownership.SUPERSEDED]
+    assert stage.row.status == "completed"

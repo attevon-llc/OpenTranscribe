@@ -39,6 +39,9 @@ class FakeQuery:
     def filter(self, *_args):
         return self
 
+    def order_by(self, *_args):
+        return self
+
     def first(self):
         return self.rows[0] if self.rows else None
 

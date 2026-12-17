@@ -51,6 +51,10 @@ pub enum DecodeError {
     /// The job was cancelled.
     #[error("cancelled")]
     Cancelled,
+    /// The decode stopped without ending its stream (its task panicked, returned early or was
+    /// dropped): what was read is not the whole recording.
+    #[error("the decode stopped before the end of the recording")]
+    Interrupted,
 }
 
 /// The engine's coarse error class for a decode failure.
@@ -113,6 +117,7 @@ impl DecodeError {
             Self::Spool(SpoolError::TooLarge) => Self::Spool(SpoolError::TooLarge),
             Self::Child(reason) => Self::Child(*reason),
             Self::Cancelled => Self::Cancelled,
+            Self::Interrupted => Self::Interrupted,
         }
     }
 
@@ -127,7 +132,7 @@ impl DecodeError {
             | Self::Drm
             | Self::ZeroDuration
             | Self::TooLong => ErrorClass::InvalidMedia,
-            Self::Child(_) | Self::Spool(_) => ErrorClass::AudioDecode,
+            Self::Child(_) | Self::Spool(_) | Self::Interrupted => ErrorClass::AudioDecode,
             Self::Source(_) => ErrorClass::Source,
             Self::Cancelled => ErrorClass::Cancelled,
         }

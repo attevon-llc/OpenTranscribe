@@ -40,7 +40,7 @@ def mfa_required_for_user(auth_settings: Any, user: Any | None = None) -> bool:
     feature itself is off - the flag would otherwise demand a second factor that cannot
     be enrolled.
     """
-    enabled = auth_settings.mfa_enabled or settings.MFA_ENABLED
+    enabled = auth_settings.mfa_enabled
     if not enabled:
         return False
     if auth_settings.get_bool("mfa_required", settings.MFA_REQUIRED):

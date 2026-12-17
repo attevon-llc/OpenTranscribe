@@ -109,6 +109,9 @@ class TestUnexpectedErrorsAreUnavailableNotRefusals:
             def filter(self, *criteria: Any) -> _NoAccountQuery:
                 return self
 
+            def order_by(self, *clauses: Any) -> _NoAccountQuery:
+                return self
+
             def first(self) -> None:
                 return None
 

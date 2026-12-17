@@ -176,7 +176,7 @@ def test_every_leg_declares_a_known_exit_contract(leg: tuple[str, str, str, str,
 def _repo_path_tokens(cmd: str) -> list[str]:
     """Tokens in a leg command that name a path inside the repo.
 
-    Path-like = contains a `/` or ends in .sh/.py. Deliberately not "every token": leg 1.5 is
+    Path-like = contains a `/` or ends in .sh/.py. Deliberately not "every token": a leg such as
     `cd docs-site && npm run build`, whose only non-path tokens are real shell/npm words, and
     resolving an arbitrary shell pipeline is not this test's job.
     """
@@ -583,13 +583,16 @@ def _git(root: Path, *args: str) -> str:
 
 
 def _scratch_repo(tmp_path: Path, *, drop_doc_text: str | None = None) -> Path:
-    """A committed, clean copy of the dispatcher, its one library and its doc page."""
+    """A committed, clean copy of the dispatcher, its one library, its doc page and the workflow it reads."""
     root = tmp_path / "repo"
     (root / "scripts" / "lib").mkdir(parents=True)
     (root / DOC.relative_to(REPO_ROOT)).parent.mkdir(parents=True)
     script = MATRIX.read_text(encoding="utf-8").replace(_PASSING_LEG_CMD, "true")
     (root / "scripts" / "test-matrix.sh").write_text(script, encoding="utf-8")
     shutil.copy(REPO_ROOT / "scripts" / "lib" / "stack-target.sh", root / "scripts" / "lib")
+    workflow = root / ".github" / "workflows" / "pre-commit.yml"
+    workflow.parent.mkdir(parents=True)
+    shutil.copy(REPO_ROOT / ".github" / "workflows" / "pre-commit.yml", workflow)
     doc = DOC.read_text(encoding="utf-8")
     if drop_doc_text is not None:
         assert drop_doc_text in doc, f"fixture is stale: {drop_doc_text!r} not in the doc"
@@ -706,7 +709,7 @@ def test_status_tsv_has_one_line_per_leg_and_a_red_leg_is_not_retried(tmp_path: 
     done = _matrix(root, "1", "--expect-head", head)
     assert done.returncode == 1, done.stderr
     rows = _status_rows(root)
-    stage1 = ["1.1", "1.1b", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"]
+    stage1 = ["1.1", "1.1b", "1.2", "1.6", "1.8", "1.9", "1.10"]
     assert [r[0] for r in rows] == stage1
     assert all(len(r) == 4 and r[2] == head and r[3].isdigit() for r in rows), rows
     assert {r[0]: r[1] for r in rows}["1.8"] == "PASS"
@@ -720,3 +723,33 @@ def test_an_aborted_leg_is_written_to_status_tsv_as_abort(tmp_path: Path):
     assert done.returncode == 4, done.stderr
     [row] = _status_rows(root)
     assert row[:2] == ["3", "ABORT"]
+
+
+@pytest.mark.parametrize("leg", ["1.3", "1.4", "1.5", "1.7"])
+def test_a_removed_stage_1_leg_names_the_hook_that_runs_its_check(leg: str):
+    """`--only 1.4` must say where the check went, not "unknown leg" and not run something else."""
+    done = subprocess.run(
+        ["bash", "scripts/test-matrix.sh", "--dry-run", "--only", leg],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 2, done.stderr
+    assert f"leg {leg} was removed" in done.stderr and "hook" in done.stderr
+
+
+def test_stage_1_runs_each_check_once():
+    """The two hook legs cover what the standalone legs used to repeat: no leg runs the docs build,
+    the frontend check, the backend audit or the version check a second time, and 1.1 skips the
+    commit-stage hooks that 1.1b supersedes."""
+    cmds = {leg[0]: leg[3] for leg in _legs() if leg[1] == "1"}
+    for repeated in (
+        "docs-site",
+        "frontend-check.sh",
+        "audit-tests.py",
+        "check-version-consistency",
+    ):
+        assert not [i for i, c in cmds.items() if repeated in c], repeated
+    assert "SKIP=" in cmds["1.1"] and "OT_SUPERSEDED_COMMIT_HOOKS" in cmds["1.1"]
+    assert "--hook-stage pre-push" in cmds["1.1b"]

@@ -20,6 +20,7 @@ from app.api.rate_limit import get_directory_rate_limit
 from app.api.rate_limit import limiter
 from app.api.rate_limit import user_or_ip_key
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
 from app.auth.roles import ROLE_USER
 from app.auth.roles import VALID_ROLES
@@ -36,7 +37,6 @@ from app.schemas.user import UserCreate
 from app.schemas.user import UserPage
 from app.schemas.user import UserSearchResult
 from app.services.request_context import RequestContext
-from app.services.user_queries import get_user_by_email
 from app.services.user_queries import list_users_by_id
 from app.services.user_queries import search_directory
 from app.services.uuid_helpers import get_user_by_uuid
@@ -76,7 +76,7 @@ def create_user(user_data: UserCreate, db: Session) -> User:
         HTTPException: 400 if the email is taken or the role is invalid.
     """
     # Check if email already exists
-    db_user = get_user_by_email(db, user_data.email)
+    db_user = find_user_by_identity_email(db, user_data.email)
     if db_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered"

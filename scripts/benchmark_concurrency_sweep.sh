@@ -18,7 +18,7 @@
 #   - docs/benchmark-corpus/corpus.json present
 #
 # Defaults: GPU_ID=2 (slot 2 A6000), CONCURRENCY_LEVELS="1 4 8 10 12 14 16 20 24"
-# Stop criteria per docs/gpu-concurrency-soak-test-plan.md:
+# Stop criteria (the GPU concurrency soak plan, no longer kept in the tree):
 #   A6000: stop if VRAM > 48.5 GB (plateau broken) or RTF drops below 40x
 #   3080 Ti (--gpu-id 1): stop if VRAM > 11.5 GB (95% of 12 GB)
 

@@ -23,6 +23,8 @@ from app.api.rate_limit import user_or_ip_key
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.identity_email_queries import find_user_by_identity_email
+from app.auth.identity_email_queries import find_users_by_identity_emails
 from app.auth.lockout import normalize_identifier as lockout_normalize_identifier
 from app.auth.lockout_admin import current_store_kind as lockout_current_store_kind
 from app.auth.lockout_admin import list_locked_accounts as lockout_list_locked_accounts
@@ -48,9 +50,7 @@ from app.services.account_security_service import audit_password_change
 from app.services.account_security_service import audit_role_change
 from app.services.account_security_service import enforce_password_policy
 from app.services.account_security_service import revoke_all_sessions
-from app.services.user_queries import get_user_by_lower_email
 from app.services.user_queries import get_user_by_uuid
-from app.services.user_queries import get_users_by_lower_emails
 
 # No basicConfig here — this module is imported via the API router before
 # configure_logging() runs; a default root handler would double every log line.
@@ -203,10 +203,7 @@ def admin_list_locked_accounts(
     # One batched enrichment query over the page's identifiers, never a
     # per-row lookup (issue #570 §A.4.1).
     identifiers = [a["identifier"] for a in accounts]
-    by_email: dict[str, User] = {}
-    if identifiers:
-        for u in get_users_by_lower_emails(db, identifiers):
-            by_email[str(u.email).lower()] = u
+    by_email = find_users_by_identity_emails(db, identifiers)
 
     enriched = []
     for account in accounts:
@@ -266,7 +263,7 @@ def admin_reset_lockout_counter(
             detail="Could not reset lockout state (concurrent write); retry",
         )
 
-    matched = get_user_by_lower_email(db, normalized)
+    matched = find_user_by_identity_email(db, normalized)
 
     audit_logger.log(
         event_type=AuditEventType.AUTH_LOCKOUT_COUNTER_RESET,

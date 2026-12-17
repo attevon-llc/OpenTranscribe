@@ -27,7 +27,7 @@ CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
 # Grace period (seconds) given to CUDA-holding services on `docker stop`/`down`/`restart`
 # before the daemon SIGKILLs them (issue #782). Ships to end users
-# (release-manifest.txt:102), so this is the ONE source both front ends read; opentr.sh's
+# (the `scripts/common.sh` row of release-manifest.txt), so this is the ONE source both front ends read; opentr.sh's
 # own defaults block ALSO carries a `: "${OT_STOP_GRACE_GPU:=30}"` (required by
 # backend/tests/unit/test_shell_env_var_guards.py's contract, and it is what makes this
 # name visible to opentranscribe.sh in the drift-guard scan even though that script does
@@ -107,37 +107,84 @@ check_docker() {
 }
 
 # read_env_value KEY [ENV_FILE]
-#   Reads one plain-config value out of a dotenv file, honouring the dotenv inline-comment
-#   convention: a `#` PRECEDED BY WHITESPACE starts a comment, a bare `#` inside a value does
-#   not. `ENVIRONMENT=production  # prod box` used to yield `production#prodbox`, silently
-#   breaking every prod-hardening string comparison in opentranscribe.sh (issue #590).
+#   Reads one plain-config value out of a dotenv file the way `docker compose` reads it, so a
+#   gate here never sees a different value than the container gets. Grammar, from
+#   https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
+#   ("Env file syntax"), confirmed against `docker compose config` (Compose v5.8.1) by
+#   backend/tests/unit/test_env_value_reader.py:
+#     - a repeated key: the LAST line wins (the docs are silent; Compose does this);
+#     - `'single quoted'` is literal and its quotes are removed (`\'` is a quote);
+#     - `"double quoted"` has its quotes removed and processes \n \r \t \\ \"; any other
+#       backslash stays;
+#     - an unquoted value keeps backslashes, keeps inner spaces, loses surrounding whitespace;
+#     - an inline comment on an unquoted value starts at a `#` preceded by a SPACE (compose-go: a
+#       tab does not count, and a `#` at the start of the value is data, so `KEY=#abc` reads
+#       `#abc`); on a quoted value it follows the closing quote;
+#     - leading whitespace before the key and an `export ` prefix are accepted.
+#   Not done: `$VAR` / `${VAR}` interpolation (a plain-config read; none of our keys use it) and
+#   multi-line quoted values.
 #
-#   NOT for secrets. REDIS_PASSWORD / JWT_SECRET_KEY / ENCRYPTION_KEY may legitimately
-#   contain `#` (even ` #`), so those reads deliberately do NOT go through this and must
-#   keep their raw `cut -d= -f2-` form.
+#   NOT for secrets. REDIS_PASSWORD / JWT_SECRET_KEY / ENCRYPTION_KEY may legitimately contain
+#   `#` (even ` #`), so those reads deliberately do NOT go through this and keep their raw
+#   `cut -d= -f2-` form.
 #
-#   `|| true` is load-bearing: callers run under `set -e`, and an ABSENT optional key is the
-#   normal case (grep exits 1). Same reasoning as setup-opentranscribe.sh's `_env_val`.
-#   `-f2-` not `-f2`: a value may legitimately contain `=`.
-#
-#   Also honours the two spellings `docker compose` itself accepts in a `.env` file but this
-#   parser used to miss (verified with `docker compose config` against a real compose file):
-#   leading whitespace before the key (`  KEY=value`) and an `export ` prefix (`export
-#   KEY=value`). Missing either meant the CONTAINER got the value while this function read
-#   back empty — e.g. a leading-space `GPU_DEVICE_ID=1` ran on card 1 in the
-#   container while every gate here still saw "" and defaulted to card 0, starting/guarding
-#   for a device nothing was using. Stripped ONCE up front so `^${key}=` keeps anchoring on
-#   the bare key, rather than growing a second regex per caller.
+#   The key is compared as a string, not a regex. `|| true` is load-bearing: callers run under
+#   `set -e`. opentranscribe.sh keeps one identical copy (it can run without this file);
+#   test_env_value_reader.py fails if the two differ.
 read_env_value() {
   local key="$1" env_file="${2:-.env}"
   [ -f "$env_file" ] || { echo ""; return 0; }
-  sed -E 's/^[[:space:]]+//; s/^export[[:space:]]+//' "$env_file" 2>/dev/null \
-    | grep -E "^${key}=" \
-    | head -1 \
-    | cut -d= -f2- \
-    | sed -E 's/[[:space:]]+#.*$//' \
-    | tr -d ' "' \
-    || true
+  awk -v key="$key" '
+    function value_of(v,    q, i, c, n, out) {
+      sub(/^[ \t]+/, "", v)
+      q = substr(v, 1, 1)
+      if (q == "\047") {
+        out = ""
+        for (i = 2; i <= length(v); i++) {
+          c = substr(v, i, 1)
+          if (c == "\\" && substr(v, i + 1, 1) == "\047") { out = out "\047"; i++ }
+          else if (c == "\047") break
+          else out = out c
+        }
+        return out
+      }
+      if (q == "\"") {
+        out = ""
+        for (i = 2; i <= length(v); i++) {
+          c = substr(v, i, 1)
+          if (c == "\\") {
+            n = substr(v, i + 1, 1)
+            if (n == "n") { out = out "\n"; i++ }
+            else if (n == "r") { out = out "\r"; i++ }
+            else if (n == "t") { out = out "\t"; i++ }
+            else if (n == "\\" || n == "\"") { out = out n; i++ }
+            else out = out c
+          }
+          else if (c == "\"") break
+          else out = out c
+        }
+        return out
+      }
+      if (match(v, / #/)) v = substr(v, 1, RSTART - 1)
+      sub(/[ \t]+$/, "", v)
+      return v
+    }
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      sub(/^[ \t]+/, "", line)
+      if (line ~ /^#/) next
+      sub(/^export[ \t]+/, "", line)
+      eq = index(line, "=")
+      if (eq == 0) next
+      name = substr(line, 1, eq - 1)
+      sub(/[ \t]+$/, "", name)
+      if (name != key) next
+      found = 1
+      val = value_of(substr(line, eq + 1))
+    }
+    END { if (found) print val }
+  ' "$env_file" 2>/dev/null || true
 }
 
 # Lock a dotenv file to owner-only. Idempotent, safe to call on every startup.
@@ -216,7 +263,7 @@ ensure_minio_kms_secret() {
   fi
 
   local current
-  current=$(grep -E '^MINIO_KMS_SECRET_KEY=' "$env_file" | tail -1 | cut -d'=' -f2- | tr -d ' "')
+  current=$(grep -E '^MINIO_KMS_SECRET_KEY=' "$env_file" | tail -1 | cut -d'=' -f2- | tr -d ' "' || true)
 
   case "$current" in
     *CHANGE_ME*)
@@ -399,6 +446,44 @@ fix_pipeline_scratch_permissions() {
   echo "   Manual fix:"
   echo "     docker run --rm -v $vol:/scratch busybox chown -R $CONTAINER_UID_GID /scratch"
   return 1
+}
+
+# The two durable-state named volumes the non-root backend writes: app_data (/app/data, the GDPR
+# erasure journal) and audit_fallback_logs (/var/log/opentranscribe). The backend images chown
+# those mount points at build time, but a named volume takes its ownership from the image only
+# when it is CREATED, so a volume made by an image that did not reserve them (the lite image
+# before it did) stays root-owned after an upgrade and the app user gets EACCES. Same project
+# scoping and busybox pattern as fix_pipeline_scratch_permissions; the stat probe makes it a
+# no-op once the volume is owned by UID 1000. Safe to run on every start/upgrade.
+fix_state_volume_permissions() {
+  command -v docker &> /dev/null || return 0
+  declare -F ot_compose_project > /dev/null || return 0
+  local project name vol owner
+  project=$(ot_compose_project)
+  [ -n "$project" ] || return 0
+  for name in app_data audit_fallback_logs; do
+    vol=$(docker volume ls -q \
+      --filter "label=com.docker.compose.project=${project}" \
+      --filter "label=com.docker.compose.volume=${name}" 2>/dev/null | head -1)
+    [ -n "$vol" ] || continue
+    owner=$(docker run --rm -v "$vol:/state" busybox:latest stat -c '%u' /state 2>/dev/null || echo "unknown")
+    [ "$owner" = "1000" ] && continue
+    echo "🔧 Fixing ${name} volume permissions for non-root container (UID 1000)..."
+    if docker run --rm -v "$vol:/state" busybox:latest \
+        sh -c "chown -R $CONTAINER_UID_GID /state" > /dev/null 2>&1; then
+      echo "✅ ${name} permissions fixed"
+    else
+      echo "⚠️  Warning: Could not fix ${name} permissions; the backend may fail to write it."
+      echo "   Manual fix: docker run --rm -v $vol:/state busybox chown -R $CONTAINER_UID_GID /state"
+    fi
+  done
+  return 0
+}
+
+# Every named-volume ownership repair a start, reset or rebuild needs (one call site per path).
+fix_volume_permissions() {
+  fix_pipeline_scratch_permissions
+  fix_state_volume_permissions
 }
 
 # Host CPU architecture, normalized to the names Docker/OCI manifests use
@@ -585,7 +670,7 @@ pg_verify_restore() {
   expected_head="$(awk '/^COPY public\.alembic_version /{getline; print; exit}' "$sql_file")"
 
   local expected_tables
-  expected_tables="$(grep -c '^CREATE TABLE ' "$sql_file")"
+  expected_tables="$(grep -c '^CREATE TABLE ' "$sql_file" || true)"
 
   _pg_verify_against "$exec_prefix" "$user" "$db" "$expected_head" "$expected_tables" "pg_verify_restore"
 }
@@ -1076,7 +1161,7 @@ os_speaker_profile_doc_count() {
     return 0
   }
   local count
-  count="$(echo "$raw" | grep -o '"count":[0-9]*' | head -1 | cut -d: -f2)"
+  count="$(echo "$raw" | grep -o '"count":[0-9]*' | head -1 | cut -d: -f2 || true)"
   echo "${count:-unknown}"
 }
 
@@ -1116,9 +1201,9 @@ report_voiceprint_consistency() {
 #######################
 #
 # Moved here from opentr.sh so both front ends — opentr.sh (a git checkout) and
-# opentranscribe.sh (the shipped production entry point, release-manifest.txt:59) — share
+# opentranscribe.sh (the shipped production entry point, the `opentranscribe.sh` row of release-manifest.txt) — share
 # exactly one implementation of the DROP DATABASE restore path. scripts/common.sh already
-# ships to every production install (release-manifest.txt:52, exec) and already holds the
+# ships to every production install (the `scripts/common.sh` row of release-manifest.txt, exec) and already holds the
 # whole #599/#600/#610 restore-safety core these two functions call into.
 #
 # Every function below takes two new LEADING parameters, on top of the primitives' existing

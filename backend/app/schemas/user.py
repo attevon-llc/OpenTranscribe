@@ -11,6 +11,7 @@ from pydantic import model_validator
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.auth_types import VALID_AUTH_TYPES
 from app.schemas.base import UUIDBaseSchema
+from app.utils.identity_email import normalize_identity_email
 
 
 class UserBrief(BaseModel):
@@ -71,6 +72,12 @@ class UserCreate(UserBase):
     is_active: bool | None = True
     is_superuser: bool | None = False
 
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        """Store the identity form (audit D9): ``EmailStr`` lowers only the domain."""
+        return normalize_identity_email(v)
+
     @model_validator(mode="after")
     def validate_password_policy(self) -> "UserCreate":
         """Validate the password/auth_type combination against policy.
@@ -129,6 +136,12 @@ class UserUpdate(BaseModel):
     #: `api/endpoints/auth/lifecycle_gates.py`; write side is
     #: `account_security_service.audit_expiration_change`.
     account_expires_at: datetime | None = None
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str | None) -> str | None:
+        """Store the identity form (audit D9): ``EmailStr`` lowers only the domain."""
+        return normalize_identity_email(v) if v is not None else None
 
     @field_validator("auth_type")
     @classmethod

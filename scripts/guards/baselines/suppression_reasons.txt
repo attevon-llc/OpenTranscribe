@@ -112,16 +112,6 @@ fmt::scripts/vendor_sim/rows_bank.py	6	suppression-reasons: sites that predate t
 fmt::scripts/vendor_sim/rows_text.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/vendor_sim/timeline.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/wn_oracle/oracle_real_faster_whisper.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/app/initial_data.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/api/test_bedrock_credentials_api.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_bedrock_connection.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_fail_closed_environment.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_oidc_session_id_token.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_openai_compatible_provider.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_openai_provider.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_opensearch_auth.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_provider_sdk_compat.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-gitleaks-allow::backend/tests/unit/test_storage_backend.py	4	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 hadolint-ignore::backend/Dockerfile.test	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/alembic/versions/v377_harden_user_auth_invariants.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/app/api/endpoints/auth/lifecycle_gates.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
@@ -158,7 +148,7 @@ nosec::backend/scripts/e2e_watch_sources.py	1	suppression-reasons: sites that pr
 nosec::backend/tests/api/test_admin_approvals.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/compose_project.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/integration/test_orphaned_delivery_recovery_live.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::backend/tests/unit/test_backend_named_volume_ownership.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
+nosec::backend/tests/unit/test_backend_named_volume_ownership.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/unit/test_billiard_shutdown_is_not_acked.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/unit/test_build_leg_failure_propagates.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::backend/tests/unit/test_check_dependency_parity_container_pick.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
@@ -199,7 +189,6 @@ shellcheck-disable::scripts/lib/image-source.sh	2	suppression-reasons: sites tha
 shellcheck-disable::scripts/lib/log.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/model_parity/run-model-parity.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/opentr-info.sh	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/run-auth-e2e.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/run-backend-tests.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/run-dev-tests.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/speaker_bank/run-bank.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

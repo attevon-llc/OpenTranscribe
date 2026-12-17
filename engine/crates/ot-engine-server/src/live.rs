@@ -250,6 +250,8 @@ fn build(
         revocations: Revocations::default(),
         metrics: Arc::clone(metrics),
         shutdown: CancellationToken::new(),
+        // `Bound::run` drains on this tracker: sessions and their end reports run on it.
+        tasks: TaskTracker::new(),
     });
     svc.publish_slots();
     Ok(LiveMount {

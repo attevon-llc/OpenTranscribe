@@ -1,32 +1,35 @@
-backend/docker/ffmpeg.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/build-all.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/cleanup-test-leftovers.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/download-models.sh	4	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/e2e/styling-ab.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/e2e/update-visual-baselines.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/frontend-check.sh	4	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/gpu-scale-smoke.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/install-offline-package.sh	5	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/lite-smoke.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/nemo-parity-refs.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/offline-common.sh	5	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/opentr-offline.sh	4	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/pki/generate-test-env.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/pki/run-pki-e2e-leg.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/public-smoke.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/release-tests/provision-test-media.sh	3	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/release-tests/selftest-cleanup.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/release-tests/selftest-rollback-fault-injection.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/release.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/release/20-bump.sh	3	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/run-diarization-gpu-tests.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/setup-watch-source-test-data.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/test-all-auth.sh	4	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/test-lan-install.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/test-matrix.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/tests/test-publish-platforms.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/tests/test-scan-not-a-pass.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/tests/test-verify-apply-mutant.sh	2	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/uninstall-offline-package.sh	5	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/verify-install-paths.sh	3	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
-scripts/voiceprint-short-clip-eval.sh	1	logging and exit helpers defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh
+backend/docker/ffmpeg.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/build-all.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/cleanup-test-leftovers.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/download-models.sh	4	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/e2e/styling-ab.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/e2e/update-visual-baselines.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/frontend-check.sh	4	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/gpu-scale-smoke.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/install-offline-package.sh	6	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/lite-smoke.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/nemo-parity-refs.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/offline-common.sh	6	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/opentr-offline.sh	4	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/pki/generate-test-env.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/pki/run-pki-e2e-leg.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/public-smoke.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/release-tests/isolated-prod-env.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/release-tests/provision-test-media.sh	4	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/release-tests/selftest-cleanup.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/release-tests/selftest-rollback-fault-injection.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/release.sh	4	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/release/20-bump.sh	3	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/run-diarization-gpu-tests.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/run-summary-eval.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/security-scan.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/setup-watch-source-test-data.sh	3	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/test-all-auth.sh	5	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/test-lan-install.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/test-matrix.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/tests/test-publish-platforms.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/tests/test-scan-not-a-pass.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/tests/test-verify-apply-mutant.sh	2	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/uninstall-offline-package.sh	6	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/verify-install-paths.sh	4	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh
+scripts/voiceprint-short-clip-eval.sh	1	logging and exit helpers defined per script when the guard landed (err, warn, step, pass and command_exists added to the counted names at FX-1k); SH-1 moves each onto scripts/lib/log.sh

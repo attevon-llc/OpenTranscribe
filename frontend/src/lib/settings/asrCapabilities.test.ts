@@ -104,7 +104,6 @@ function config(
   return {
     id: 1,
     uuid,
-    user_id: 1,
     name: `${providerId} ${model}`,
     provider: providerId as UserASRSettingsResponse['provider'],
     model_name: model,

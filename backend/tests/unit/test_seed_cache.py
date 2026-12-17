@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 from types import ModuleType
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import cast
@@ -403,6 +404,8 @@ class _Result:
 class FakeConnection:
     """What ``ConnectionAdmin`` needs of a SQLAlchemy connection, over a ``FakeCatalog``."""
 
+    invalidated = False
+
     def __init__(self, catalog: FakeCatalog) -> None:
         self.catalog = catalog
 
@@ -449,3 +452,35 @@ def test_a_plan_module_seed_is_the_class_seeded_db_checks(request: pytest.Fixtur
 def test_importing_it_as_fixtures_seed_cache_is_refused() -> None:
     with pytest.raises(ImportError, match="import this module as `tests.fixtures.seed_cache`"):
         importlib.import_module("fixtures.seed_cache")
+
+
+class _Item:
+    """The two attributes ``seed_group`` reads from a collected test."""
+
+    def __init__(self, module: Any, groups: tuple[str, ...] = ()) -> None:
+        self.module = module
+        self._groups = [pytest.mark.xdist_group(g).mark for g in groups]
+
+    def iter_markers(self, name: str) -> Any:
+        return iter(self._groups if name == "xdist_group" else [])
+
+
+def test_a_seeded_module_runs_on_one_worker_and_others_are_left_alone() -> None:
+    # Wave W0 run 3: the tests of one library-world module ran on up to ten workers, each made its
+    # own 392 MB copy at once, and 40 setups hit the 300 s timeout inside CREATE DATABASE.
+    seeded = SimpleNamespace(__name__="tests.unit.test_x_query_plans", PLAN_SEED=sc.Seed(_recipe))
+    plain = ModuleType("tests.unit.test_plain")
+    lookalike = SimpleNamespace(__name__="tests.unit.test_lookalike", PLAN_SEED=object())
+
+    assert sc.seed_group(_Item(seeded)) == "plan_seed:tests.unit.test_x_query_plans"
+    assert sc.seed_group(_Item(plain)) is None
+    assert sc.seed_group(_Item(lookalike)) is None
+    assert sc.seed_group(_Item(seeded, ("auth_config",))) is None, "an explicit group wins"
+
+
+def test_the_collected_plan_modules_carry_their_group(request: pytest.FixtureRequest) -> None:
+    # The hook must run before xdist turns the markers into node-id suffixes (tryfirst), and on
+    # this very collection: a plan module collected alongside this test is grouped.
+    hook = sc.pytest_collection_modifyitems
+    assert getattr(hook, "pytest_impl", {}).get("tryfirst") is True
+    assert sc.seed_group(request.node) is None, "this module declares no seed"

@@ -11,7 +11,10 @@ Ledger: ``backend/tests/parity/ledger/*.tsv``, one row per line,
 (``be-7.tsv``). The ledger is read at the head, so the commit that deletes a test carries its row.
 
 Modes: default is the staged change against HEAD (the commit hook). At a phase exit use
-``--base <the phase's base commit> --head HEAD``. Exits 0 at once when no test file changed.
+``--base <the phase's base commit> --head HEAD``. In CI the index equals HEAD, so the default mode
+has nothing to compare; there use ``--merge-base --base <target branch> --head HEAD``, which
+compares the point where the PR left the target (``git merge-base``) with the head, so tests the
+target gained meanwhile are not read as deletions. Exits 0 at once when no test file changed.
 Exit codes: 0 clean, 1 a test has no row, 2 unusable input (git failed, no ledger folder).
 """
 
@@ -100,6 +103,13 @@ def ledger_ids(root: Path, head: str | None) -> tuple[set[str], list[str]]:
     return ids, bad
 
 
+def merge_base(root: Path, ref: str, head: str | None) -> tuple[str | None, str]:
+    """``git merge-base ref head`` (head None: HEAD) as ``(commit, error text)``."""
+    out = git(root, 'merge-base', ref, head or 'HEAD')
+    commit = out.stdout.strip()
+    return (commit, '') if out.returncode == 0 and commit else (None, out.stderr.strip())
+
+
 def check(root: Path, base: str, head: str | None) -> tuple[int, list[str]]:
     """Return ``(exit code, messages)`` for the change from ``base`` to ``head`` (None: index)."""
     diff = git(
@@ -136,13 +146,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
     parser.add_argument('--base', default='HEAD')
     parser.add_argument('--head', default=None, help='a ref; default is the index (staged change)')
+    parser.add_argument(
+        '--merge-base',
+        action='store_true',
+        help='compare the merge-base of --base and the head with the head (the CI mode)',
+    )
     args = parser.parse_args(argv)
     try:
         root = args.root or bl.find_root(_HERE, ('scripts/guards/_baseline.py',))
     except bl.ScanError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
-    code, messages = check(root, args.base, args.head)
+    base = args.base
+    if args.merge_base:
+        base, why = merge_base(root, args.base, args.head)
+        if base is None:
+            print(f'error: git merge-base failed: {why}', file=sys.stderr)
+            return 2
+    code, messages = check(root, base, args.head)
     if code == 2:
         print('error: ' + '; '.join(messages), file=sys.stderr)
     elif messages:

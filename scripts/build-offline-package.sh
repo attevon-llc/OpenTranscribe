@@ -333,6 +333,8 @@ copy_configuration() {
     # Copy common scripts
     print_info "Copying utility scripts..."
     cp scripts/common.sh "${PACKAGE_DIR}/scripts/"
+    # The installer tells the operator to run this when it cannot chown the models folder.
+    cp scripts/fix-model-permissions.sh "${PACKAGE_DIR}/scripts/"
     write_layout_migration "${PACKAGE_DIR}/scripts/layout-migration.sh"
 
     print_success "Configuration files copied"

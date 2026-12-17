@@ -96,6 +96,9 @@ Policy) that can *force* PII/toxicity/profanity and mandate censored exports for
 
 - Worker `tasks/redaction_task.py` (`redaction.detect`, `redaction.reindex_all`) on the
   `redaction` queue → the `celery-redaction` container (the only `PRELOAD_REDACTION_MODELS=true`).
+  One `reindex_all` run at a time: the admin trigger claims the `redaction_reindex_all` lease
+  (`claim_reindex_run`) and passes its token to the task, which renews it while it dispatches;
+  a second trigger gets `{"status": "already_running"}` and queues nothing.
 - Read surfaces: `formatting_service::_apply_redaction`, `subtitle_service` (SRT/VTT/TXT),
   `utils/transcript_builders` (redact-before-LLM), `search/snippet_redaction` (search snippets
   — see the gotcha below), and `redaction/summary_redaction` (AI summaries, #465).

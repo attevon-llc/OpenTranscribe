@@ -122,7 +122,6 @@ export interface UserASRSettingsResponse {
   /** Integer primary key — included in all backend responses */
   id: number;
   uuid: string;
-  user_id: number;
   name: string;
   provider: ASRProvider;
   model_name: string;

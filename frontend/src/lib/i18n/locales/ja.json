@@ -4322,6 +4322,7 @@
   "settings.redactionPolicy.save": "ポリシーを保存",
   "settings.redactionPolicy.saved": "マスキングポリシーを保存しました",
   "settings.redactionPolicy.reindex": "すべてのファイルを再スキャン",
+  "settings.redactionPolicy.reindexAlreadyRunning": "再スキャンはすでに実行中です",
   "settings.redactionPolicy.reindexHelp": "再スキャンでは、既存のすべての文字起こしに対して検出をやり直します（モデルのアップグレード後など）。バックグラウンドで実行されます。",
   "settings.redactionPolicy.reindexQueued": "再スキャンをキューに追加しました",
   "settings.redactionPolicy.loadError": "マスキングポリシーの読み込みに失敗しました",

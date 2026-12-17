@@ -70,11 +70,15 @@ def _clear_active_asr_setting(db: Session, user_id: int) -> None:
 
 
 def _config_to_dict(config: Any, *, owner: models.User | None = None, is_own: bool = True) -> dict:
-    """Serialize a UserASRSettings record to a safe public dict (no raw API key)."""
+    """Serialize a UserASRSettings record to a safe public dict (no raw API key).
+
+    No ``user_id``: the shared-config list goes to every member of the tenant, and an
+    integer user key never leaves the server. ``owner_name``/``owner_role``/``is_own``
+    say whose config it is.
+    """
     return {
         "id": config.id,
         "uuid": str(config.uuid),
-        "user_id": config.user_id,
         "name": config.name,
         "provider": config.provider,
         "model_name": config.model_name,

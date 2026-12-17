@@ -58,7 +58,7 @@ def directory(monkeypatch):
 
 
 def _use_account(monkeypatch, account: Any, *, local_ok: bool, local_permitted: bool = True):
-    monkeypatch.setattr(authenticators, "get_user_by_email_or_ldap_uid", lambda db, name: account)
+    monkeypatch.setattr(authenticators, "find_user_by_sign_in_name", lambda db, name: account)
     monkeypatch.setattr(authenticators, "_local_auth_permitted", lambda db, user: local_permitted)
     monkeypatch.setattr(
         authenticators,

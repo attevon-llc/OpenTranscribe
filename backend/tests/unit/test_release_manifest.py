@@ -486,3 +486,16 @@ def test_every_file_opentranscribe_sh_sources_is_in_the_manifest():
     assert not missing, (
         f"opentranscribe.sh sources files release-manifest.txt does not ship: {missing}"
     )
+
+
+def test_shell_comments_name_a_manifest_row_by_its_path_never_by_line_number():
+    """`release-manifest.txt:52` went stale when rows were added; the row's path cannot."""
+    cited = [
+        f"{script.relative_to(REPO_ROOT)}:{number}"
+        for script in sorted(
+            [MANAGER, REPO_ROOT / "opentr.sh", *(REPO_ROOT / "scripts").glob("*.sh")]
+        )
+        for number, line in enumerate(script.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"release-manifest\.txt:\d+", line)
+    ]
+    assert not cited, f"line-number citations of release-manifest.txt: {cited}"

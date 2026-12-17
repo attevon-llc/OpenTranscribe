@@ -1,8 +1,8 @@
-"""Schema detection, v498 onward: privacy rights (issue #1132), v500's trigram extension, v501.
+"""Schema detection, v498 onward: privacy rights (issue #1132), v500's trigram extension, v501, v502.
 
 v498 adds the voiceprint consent record and the speaker profile's consent state; v499 the data
 subject request log and the privacy export job table; v500 the ``pg_trgm`` extension; v501 drops
-two redundant ``media_file`` indexes. This era
+two redundant ``media_file`` indexes; v502 lower-cases stored account emails (audit D9). This era
 builds on the top rung of ``data_safety.py`` (``matches_v497``), which outgrew its size cap.
 ``probe()`` issues this era's queries after every older era's; ``ARMS`` is this era's slice of the
 newest-first ladder (``ladder.py``), and its first arm is the top of it.
@@ -29,6 +29,7 @@ class PrivacyRightsFacts:
     has_dsr_and_export: bool
     has_pg_trgm: bool
     has_redundant_media_file_indexes: bool
+    has_email_case_record: bool
 
 
 def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
@@ -48,6 +49,10 @@ def probe(cat: Catalog, tables: list[str]) -> PrivacyRightsFacts:
         # arm keys on their ABSENCE (the v486 shape): either one still there means not yet.
         has_redundant_media_file_indexes=cat.has_index("idx_media_file_uuid", table="media_file")
         or cat.has_index("ix_media_file_is_quarantined", table="media_file"),
+        # v502: a data-only revision that always writes its record row, so the row is the marker
+        # (the v496 shape). Read only where system_settings exists.
+        has_email_case_record="system_settings" in tables
+        and cat.has_setting("auth.email_case_normalisation"),
     )
 
 
@@ -71,7 +76,13 @@ def matches_v501(f: SchemaFacts) -> bool:
     return matches_v500(f) and not f.privacy.has_redundant_media_file_indexes
 
 
+def matches_v502(f: SchemaFacts) -> bool:
+    """v501 plus the record of the account emails v502 lower-cased."""
+    return matches_v501(f) and f.privacy.has_email_case_record
+
+
 ARMS: tuple[Arm, ...] = (
+    (matches_v502, "v502_lowercase_user_emails"),
     (matches_v501, "v501_drop_redundant_media_file_indexes"),
     (matches_v500, "v500_add_pg_trgm_extension"),
     (matches_v499, "v499_add_data_subject_request_and_export"),

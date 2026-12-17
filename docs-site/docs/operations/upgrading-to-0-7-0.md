@@ -12,7 +12,7 @@ backend starts), with these things to know before you start:
 1. **The voiceprint upgrade is one-way.** There is no downgrade to 0.6.x except a restore of the
    backups you take now. See [Voiceprint upgrade](#voiceprint-upgrade).
 2. **Upgrade with the 0.7.0 manager, not your 0.6.x script.** The 0.6.x compose files do not work
-   with the 0.7.0 images. See [below](#upgrade-with-the-070-manager).
+   with the 0.7.0 images. See [below](#upgrade-from-06x-with-the-070-manager).
 3. **The engine needs its models provisioned.** A new `ot-engine` service replaces the Python
    Whisper, PyAnnote and PyAV paths. It is not ready, and every file stays in processing, until
    its models are downloaded and verified (several GB, ungated, no Hugging Face token). See
@@ -57,7 +57,7 @@ Take both backups before you upgrade:
 See [Backup & Restore](./backup-restore.md). Keep both until you are satisfied with the
 upgraded install.
 
-### Upgrade from 0.6.x with the 0.7.0 manager {#upgrade-with-the-070-manager}
+### Upgrade from 0.6.x with the 0.7.0 manager
 
 **Check this if...** you upgrade a 0.6.x install with `./opentranscribe.sh`.
 
@@ -219,7 +219,7 @@ The bundled search engine is now `opensearchproject/opensearch:3.10.1` (it was `
 an in-place minor upgrade inside the 3.x line: the existing `opensearch_data` volume is opened
 by the new version, and the transcript, speaker and voiceprint indices keep working without a
 reindex. The image tag is in the compose files, so `./opentranscribe.sh update-full` (see
-[above](#upgrade-with-the-070-manager)) is what moves it; nothing else is needed.
+[above](#upgrade-from-06x-with-the-070-manager)) is what moves it; nothing else is needed.
 
 - **Back up first.** OpenSearch nodes cannot be downgraded: once 3.10.1 has opened the volume,
   going back to 3.4.0 means a fresh install restored from a snapshot or from the backup below.

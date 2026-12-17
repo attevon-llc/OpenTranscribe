@@ -26,7 +26,7 @@ def _payload(name: str, **over: object) -> dict[str, object]:
         "name": name,
         "provider": "openai",
         "model_name": "gpt-4o-mini",
-        "api_key": "sk-fixture-key-123",  # gitleaks:allow - fake fixture key
+        "api_key": "sk-fixture-key-123",
         "base_url": "https://api.openai.com/v1",
         "max_tokens": 8192,
         "temperature": "0.3",

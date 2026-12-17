@@ -41,9 +41,17 @@ STRONG_PASSWORD = "Correct-Horse-9Battery!"  # test fixture, not a credential
 
 
 def _matches(row, criterion) -> bool:
-    """Evaluate one SQLAlchemy binary criterion against an in-memory object."""
-    key = criterion.left.key
-    actual = getattr(row, key)
+    """Evaluate one SQLAlchemy binary criterion against an in-memory object.
+
+    The left side is a column, or ``lower(column)`` (the identity-email lookup).
+    """
+    left = criterion.left
+    if getattr(left, "name", None) == "lower" and hasattr(left, "clauses"):
+        (column,) = left.clauses.clauses
+        actual = getattr(row, column.key)
+        actual = actual.lower() if actual is not None else None
+    else:
+        actual = getattr(row, left.key)
     expected = getattr(criterion.right, "value", None)
     op = criterion.operator
     if op is sa_ops.is_:

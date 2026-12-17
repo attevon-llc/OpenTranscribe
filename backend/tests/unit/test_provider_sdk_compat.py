@@ -52,7 +52,7 @@ class TestDeepgramSdkContract:
         """provider calls client.listen.v1.media.transcribe_file(...)."""
         from deepgram import DeepgramClient
 
-        client = DeepgramClient(api_key="test-key-not-real")  # gitleaks:allow
+        client = DeepgramClient(api_key="test-key-not-real")
         assert callable(client.listen.v1.media.transcribe_file)
 
 

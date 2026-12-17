@@ -263,6 +263,9 @@ class _FakeQuery:
     def filter(self, *_a, **_k):
         return self
 
+    def order_by(self, *_a):
+        return self
+
     def first(self):
         return self._result
 
@@ -296,6 +299,7 @@ class _FakeUser:
         self.hashed_password = "sentinel-not-a-credential"
         self.password_changed_at = None
         self.must_change_password = True
+        self.full_name = "Reset User"
 
 
 class _ResetSession(_EmptySession):

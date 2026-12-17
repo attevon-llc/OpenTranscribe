@@ -220,6 +220,24 @@ def test_every_script_the_offline_scripts_run_is_copied_into_the_package():
     )
 
 
+def test_every_script_the_offline_installer_tells_the_user_to_run_is_in_the_package():
+    """Hints and echo lines included: `Or use: $INSTALL_DIR/scripts/x.sh` names a file the package must carry."""
+    written = _builder_destinations()
+    named = {
+        rel
+        for line in _lines("scripts/install-offline-package.sh")
+        for rel in re.findall(r"\$\{?INSTALL_DIR\}?/(scripts/[\w./-]+\.(?:sh|py))", line)
+    }
+    assert named, (
+        "the offline installer names no script under $INSTALL_DIR/scripts: the pattern is wrong"
+    )
+    # The installer copies the package's scripts/ folder as is, so package paths equal install paths.
+    missing = sorted(rel for rel in named if rel not in written)
+    assert not missing, (
+        f"named to the user by install-offline-package.sh, not in the package: {missing}"
+    )
+
+
 def shipped_shell_files() -> list[str]:
     shipped = set(follow(MANAGER) | {"setup-opentranscribe.sh"} | set(OFFLINE_SCRIPTS))
     return sorted(p for p in shipped if p.endswith(".sh"))

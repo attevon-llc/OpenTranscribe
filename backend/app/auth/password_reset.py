@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.mfa_policy import user_is_mfa_protected
 from app.auth.password_history import add_password_to_history
 from app.auth.password_history import check_password_against_history
@@ -86,7 +87,7 @@ def request_password_reset(db: Session, email: str, ip_address: str) -> None:
         email: Email address to send the reset link to.
         ip_address: Client IP address for audit logging.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = find_user_by_identity_email(db, email)
     dispatch_auth_mail(RESET_MAIL_TASK, int(user.id) if user is not None else None, ip_address)
 
 
@@ -276,6 +277,7 @@ def confirm_password_reset(
     result = validate_password(
         new_password,
         email=str(user.email),
+        full_name=user.full_name,
         mfa_protected=user_is_mfa_protected(db, user),
     )
     if not result.is_valid:

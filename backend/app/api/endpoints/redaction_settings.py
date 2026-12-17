@@ -19,6 +19,7 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from kombu.exceptions import KombuError
 from sqlalchemy.orm import Session
 
 from app import models
@@ -290,8 +291,21 @@ def trigger_redaction_reindex(
     only_stale: bool = True,
     current_user: models.User = Depends(get_current_active_superuser),
 ) -> dict:
-    """Backfill / re-index redaction spans across completed files (model upgrade / rollout)."""
-    from app.tasks.redaction_task import redaction_reindex_all_task
+    """Backfill / re-index redaction spans across completed files (model upgrade / rollout).
 
-    redaction_reindex_all_task.delay(only_stale=only_stale)
+    One run at a time: while a run holds the reindex lease the answer is
+    ``already_running`` and nothing is queued, so a double click cannot scan every file twice.
+    """
+    from app.tasks.redaction_task import claim_reindex_run
+    from app.tasks.redaction_task import redaction_reindex_all_task
+    from app.tasks.redaction_task import release_reindex_claim
+
+    lease_id = claim_reindex_run()
+    if lease_id is None:
+        return {"status": "already_running", "only_stale": only_stale}
+    try:
+        redaction_reindex_all_task.delay(only_stale=only_stale, lease_id=lease_id)
+    except (KombuError, OSError):
+        release_reindex_claim(lease_id)
+        raise
     return {"status": "dispatched", "only_stale": only_stale}

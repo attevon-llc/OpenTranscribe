@@ -3,9 +3,15 @@
 # Multi-stage build for cloud-only ASR deployments: no CUDA. Since v0.8.0
 # the backend carries no Python ML runtime at all (transcription, speaker detection, voiceprints,
 # redaction and search embeddings run in the engine), so this image differs from Dockerfile.prod
-# only by deployment mode and the requirements-lite.txt pin set. Size: measured per release in
+# only by deployment mode (and the video group, which GPU device access needs); the pin set is
+# the same (tests/unit/tooling/test_lite_requirements_parity.py). Size: measured per release in
 # docs/benchmark-results/v080/images.md, never a budget written here.
 # =============================================================================
+
+# Deno JS runtime, required by yt-dlp for YouTube proof-of-origin tokens. Same pinned image as
+# Dockerfile.prod (issue #792); the copy keeps the runtime stage free of network calls. Lite
+# means no GPU, not fewer features, so URL import works here as it does on the CUDA image.
+FROM denoland/deno:bin-2.9.8 AS deno-bin
 
 # -----------------------------------------------------------------------------
 # FFmpeg from the signed upstream source release — see Dockerfile.prod's ffmpeg-build stage.
@@ -30,9 +36,8 @@ WORKDIR /build
 
 # Install build dependencies (only in this stage)
 # libpq-dev: requirements-lite.txt pins psycopg2 (source build), not psycopg2-binary
-# (issue #951) -- compiles against this, links the runtime image's libpq5 (added
-# explicitly below; unlike Dockerfile.prod, this image installs no
-# postgresql-client to pull it in transitively).
+# (issue #951) -- compiles against this, links the runtime image's libpq5 (pulled in
+# transitively by postgresql-client below, as in Dockerfile.prod).
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gcc \
@@ -115,13 +120,20 @@ COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
 # `fonts` stage too, or PDF jobs end with `fonts_unavailable` (loud, never a fontless PDF).
 COPY --from=fonts /fonts/ /usr/share/fonts/opentranscribe/
 
+# Copy Deno binary (see the deno-bin stage); chmod as in Dockerfile.prod.
+COPY --from=deno-bin /deno /usr/local/bin/deno
+RUN chmod +x /usr/local/bin/deno
 
 # W13: this security-refresh layer sits BELOW the multi-GB `COPY --from=builder`, so bumping
 # APT_SECURITY_REFRESH (a base-only refresh) re-runs apt and the layers after it, and no longer
 # re-copies the Python site-packages. apt never touches /home/appuser/.local, the fonts dir or
 # /usr/local/bin/deno. appuser is created above, before apt, exactly as before.
 
-# Install only runtime dependencies (no build tools, no CUDA libraries)
+# Install only runtime dependencies (no build tools, no CUDA libraries).
+# postgresql-client (pg_dump for `backup_service.run_pg_dump`; it pulls libpq5, which the
+# source-built psycopg2 links) and gnupg (`gpg --symmetric` for encrypted backups, issue #604)
+# are the same runtime tools Dockerfile.prod installs. They are unrelated packages: neither
+# pulls in the other.
 #
 # ⚠️ `apt-get upgrade -y` was MISSING here entirely — Dockerfile.prod has carried it
 # since it was written, this file never did. So the lite image had no mechanism to
@@ -143,7 +155,8 @@ RUN echo "apt security refresh: ${APT_SECURITY_REFRESH}" \
     && apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     libsndfile1 \
     libgomp1 \
-    libpq5 \
+    postgresql-client \
+    gnupg \
     && ot-ffmpeg install-runtime-packages backend \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
@@ -210,6 +223,17 @@ RUN mkdir -p /scratch/opentranscribe && \
     chown appuser:appuser /scratch/opentranscribe
 RUN mkdir -p /scratch/opentranscribe/engine && \
     chown appuser:appuser /scratch/opentranscribe/engine
+
+# Reserve the two durable-state mount points (compose volumes app_data and audit_fallback_logs):
+# the GDPR erasure journal and the audit fallback log. A new named volume takes its ownership
+# from the image's directory at the mount point (Docker docs, "Volumes"), so without this lite
+# installs got root-owned volumes and the non-root appuser failed with EACCES. See
+# Dockerfile.prod; tests/unit/test_backend_named_volume_ownership.py derives the list. This reaches
+# NEW volumes only: ones an older image already created are repaired by
+# fix_state_volume_permissions (scripts/common.sh) on `./opentr.sh` start and by
+# preflight_fix_state_volume_permissions in `./opentranscribe.sh update`.
+RUN mkdir -p /app/data /var/log/opentranscribe && \
+    chown appuser:appuser /app/data /var/log/opentranscribe
 
 # Remove pip from the runtime image. Nothing runs pip after the build, and pip vendors
 # its own urllib3/requests that lag the app's pinned versions, so every vulnerability

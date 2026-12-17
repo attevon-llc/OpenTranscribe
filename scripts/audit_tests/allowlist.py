@@ -47,7 +47,12 @@ class AllowlistReasonError(ValueError):
 
 
 def is_real_reason(reason: str) -> bool:
-    return bool(reason) and reason.casefold() not in _NOT_A_REAL_REASON
+    """A written reason: at least two words and not one of the known placeholders.
+
+    One word cannot say why (``x`` sat in 14 baseline rows until the review caught it), so a
+    single token is rejected whatever it is.
+    """
+    return len(reason.split()) >= 2 and reason.casefold() not in _NOT_A_REAL_REASON
 
 
 def parse_allowlist_text(text: str, *, source: object = '<text>') -> dict[str, list[str]]:

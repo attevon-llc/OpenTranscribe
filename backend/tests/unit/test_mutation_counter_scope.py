@@ -131,9 +131,15 @@ def test_a_module_measured_after_another_in_the_same_cache_is_admissible(tmp_pat
     out = tmp_path / "out"
     out.mkdir()
     _run_log(out / "external_token.log")
+    # The fixture run has 1 survivor of 2; the ratchet row is the fixture's own, not the repo's
+    # (whose external_token floor falls as tests kill survivors).
+    baselines = tmp_path / "repo" / "scripts" / "mutation-baselines.tsv"
+    baselines.parent.mkdir(parents=True)
+    baselines.write_text("external_token\t1\t93\t2026-12-10\tfixture row\n")
     script = f"""
         export OT_MUTATION_OUT_DIR={out}
         source {_SCRIPT}
+        REPO_ROOT={tmp_path / "repo"}
         report_survivor_locations() {{ :; }}
         MUTANTS_ROOT={tmp_path / "root"}
         VENV_BIN={Path(sys.executable).parent}

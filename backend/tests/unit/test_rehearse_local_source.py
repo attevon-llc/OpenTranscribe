@@ -21,6 +21,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from tests.unit._shell_extract import INSTALLER
 from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import extract_function
@@ -33,6 +35,7 @@ GITHUB = "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe"
 # What signing_build_sums and the installer copy need from the real tree.
 TOOLING = (
     "setup-opentranscribe.sh",
+    "opentranscribe.sh",
     "scripts/release/signing-lib.sh",
     "scripts/lib/release-verify.sh",
     "scripts/lib/image-signing.sh",
@@ -70,6 +73,7 @@ def _env() -> dict[str, str]:
         "OPENTRANSCRIBE_RELEASE_ASSET_BASE",
         "CURL_CA_BUNDLE",
         "OT_REHEARSE_INSTALLER",
+        "OT_REHEARSE_MANAGER",
         "OT_REHEARSE_INSTALL_VERSION",
         "OPENTRANSCRIBE_ALLOW_UNSIGNED",
         "RELEASE_ALLOW_UNSIGNED",
@@ -149,12 +153,18 @@ def test_the_published_keyring_refuses_the_rehearsal_signature(tmp_path: Path) -
     assert "INVALID" in proc.stderr, "the throwaway key is trusted only by the rehearsal copy"
 
 
-def test_the_installer_copy_differs_from_head_only_in_its_keyring(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("variable", "original"),
+    [("OT_REHEARSE_INSTALLER", INSTALLER), ("OT_REHEARSE_MANAGER", MANAGER)],
+)
+def test_the_rehearsal_copies_differ_from_head_only_in_their_keyring(
+    tmp_path: Path, variable: str, original: Path
+) -> None:
     repo = _repo(tmp_path)
-    proc = _bash(repo, 'rls_start v1.2.3 || exit 9\necho "COPY=$OT_REHEARSE_INSTALLER"\nrls_stop\n')
+    proc = _bash(repo, f'rls_start v1.2.3 || exit 9\necho "COPY=${variable}"\nrls_stop\n')
     assert proc.returncode == 0, proc.stderr
     copy = Path(proc.stdout.split("COPY=", 1)[1].split()[0]).read_text(encoding="utf-8")
-    head = INSTALLER.read_text(encoding="utf-8")
+    head = original.read_text(encoding="utf-8")
 
     def outside_keyring(text: str) -> tuple[list[str], list[str]]:
         lines = text.splitlines()
@@ -167,6 +177,29 @@ def test_the_installer_copy_differs_from_head_only_in_its_keyring(tmp_path: Path
     assert copy_rest == head_rest
     assert copy_ring != head_ring
     assert sum("BEGIN PUBLIC KEY" in ln for ln in copy_ring) == 1, "exactly the throwaway key"
+
+
+def test_the_manager_copy_verifies_the_served_release_by_its_pin_and_keyring(
+    tmp_path: Path,
+) -> None:
+    """Scenario B-doc runs this copy: HEAD's pin accepts HEAD's verifier, its keyring the rehearsal key."""
+    repo = _repo(tmp_path)
+    sections = (
+        "/^ot_release_keyring()/,/^}/p; /^OT_RELEASE_VERIFY_SHA256=/p; "
+        "/^ot_verifier_digest()/,/^}/p; /^update_load_verifier()/,/^}/p"
+    )
+    proc = _bash(
+        repo,
+        "rls_start v1.2.3 || exit 9\n"
+        "RED=''; YELLOW=''; GREEN=''; BLUE=''; NC=''\n"
+        f'eval "$(sed -n \'{sections}\' "$OT_REHEARSE_MANAGER")"\n'
+        f'cd "{repo}"\n'
+        'update_load_verifier v1.2.3 "$OPENTRANSCRIBE_RAW_BASE/v1.2.3"; echo "load=$?"\n'
+        'release_signing_begin v1.2.3; echo "begin=$? mode=$RELEASE_SIGNING_MODE"\n'
+        "rls_stop\n",
+    )
+    assert "load=0" in proc.stdout, proc.stdout + proc.stderr
+    assert "begin=0 mode=verified" in proc.stdout, proc.stdout + proc.stderr
 
 
 def test_a_served_file_that_differs_from_head_fails_verification(tmp_path: Path) -> None:

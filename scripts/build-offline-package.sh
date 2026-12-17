@@ -333,8 +333,19 @@ copy_configuration() {
     # Copy common scripts
     print_info "Copying utility scripts..."
     cp scripts/common.sh "${PACKAGE_DIR}/scripts/"
+    write_layout_migration "${PACKAGE_DIR}/scripts/layout-migration.sh"
 
     print_success "Configuration files copied"
+}
+
+# The package ships no opentranscribe.sh, so its installer sources the manager's layout-migration block
+# from this file: written here from the one copy in opentranscribe.sh, never kept as a second copy.
+write_layout_migration() {
+    sed -n '/^# --- BEGIN layout-migration ---$/,/^# --- END layout-migration ---$/p' opentranscribe.sh >"$1"
+    if ! grep -q '^migrate_install_layout()' "$1"; then
+        print_error "opentranscribe.sh has no layout-migration block to package"
+        exit 1
+    fi
 }
 
 #######################

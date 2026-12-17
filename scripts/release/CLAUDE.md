@@ -82,9 +82,11 @@ fail closed; the override is the per-run flag `--allow-unsigned`, for a ref with
 Tool choice, rotation and the rollout order: `docs/design/update_signing_plan.md`; owner steps:
 `docs-site/docs/developer-guide/releasing.md` ("Signing key"). Traps:
 
-- The installer carries a VERBATIM copy of the library between its `release-verify` markers. Edit the library,
-  run `signing-keys.sh sync`; `signing-keys.sh check` (the `verify` stage's `signing-keyring-ready`) and
-  `test_release_signing_verify.py` fail on a difference.
+- The installer carries a VERBATIM copy of the library between its `release-verify` markers; `opentranscribe.sh`
+  carries the keyring and a pin of the library (`OT_RELEASE_VERIFY_SHA256`, so a 0.6.x install with only the new
+  manager can load the release's verifier). Edit the library, run `signing-keys.sh sync`; `signing-keys.sh check`
+  (the `verify` stage's `signing-keyring-ready`), `test_release_signing_verify.py` and
+  `test_manager_verifier_bootstrap.py` fail on a difference.
 - `security/keys/*.pub` (primary `cosign.pub`) is the ONE keyring for the update signature AND the image
   signatures, and `signing-keys.sh` the one tool for it: edit with `add-public|remove`, regenerate with `sync`;
   the unit test and `check` fail on drift. There is no second key format and no second signature asset: one

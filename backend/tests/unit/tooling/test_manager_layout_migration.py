@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -31,6 +32,7 @@ pytestmark = requires_install_scripts
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OFFLINE_INSTALLER = REPO_ROOT / "scripts" / "install-offline-package.sh"
+OFFLINE_BUILDER = REPO_ROOT / "scripts" / "build-offline-package.sh"
 MANIFEST = REPO_ROOT / "release-manifest.txt"
 
 # Every root overlay release-manifest.txt listed at v0.5.0, v0.5.1, v0.6.0 and v0.6.1, plus the
@@ -265,9 +267,47 @@ def test_the_fixed_overlay_list_names_every_overlay_an_older_release_shipped():
     assert listed >= OLD_RELEASE_OVERLAYS, sorted(OLD_RELEASE_OVERLAYS - listed)
 
 
-def test_the_offline_installer_carries_the_same_block():
-    """The offline package ships no opentranscribe.sh, so the installer holds a copy of the block."""
-    assert _block(OFFLINE_INSTALLER) == _block(MANAGER)
+def _packaged_block(tmp_path: Path) -> Path:
+    """What build-offline-package.sh's own write_layout_migration puts into a package."""
+    out = tmp_path / "package" / "scripts" / "layout-migration.sh"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    snippet = (
+        'print_error() { echo "ERROR: $*" >&2; }\n'
+        + extract_function(OFFLINE_BUILDER, "write_layout_migration")
+        + f'write_layout_migration "{out}"\n'
+    )
+    proc = subprocess.run(
+        ["bash", "-c", snippet], capture_output=True, text=True, cwd=REPO_ROOT, check=False
+    )
+    assert proc.returncode == 0, proc.stderr
+    return out
+
+
+def test_the_offline_package_gets_the_managers_block_and_no_copy_is_kept(tmp_path: Path):
+    """The package ships no opentranscribe.sh: the builder writes the block in, the installer sources it."""
+    assert _packaged_block(tmp_path).read_text(encoding="utf-8") == _block(MANAGER) + "\n"
+    assert not BLOCK.search(OFFLINE_INSTALLER.read_text(encoding="utf-8")), (
+        "install-offline-package.sh holds its own copy of the block again"
+    )
+    installer = OFFLINE_INSTALLER.read_text(encoding="utf-8")
+    assert '. "$SCRIPT_DIR/scripts/layout-migration.sh"' in installer
+
+
+def test_the_offline_installer_refuses_a_package_without_the_block(tmp_path: Path):
+    package = tmp_path / "package"
+    package.mkdir()
+    shutil.copy(OFFLINE_INSTALLER, package / "install.sh")
+    proc = subprocess.run(
+        ["bash", str(package / "install.sh")],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={"PATH": "/usr/bin:/bin"},
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "scripts/layout-migration.sh is missing from this package" in proc.stderr
 
 
 # --- wiring: who calls it, and when -------------------------------------------------------------
@@ -312,7 +352,7 @@ set -euo pipefail
 RED=''; YELLOW=''; GREEN=''; BLUE=''; NC=''
 INSTALL_DIR="{install}"
 SCRIPT_DIR="{package}"
-{_block(OFFLINE_INSTALLER)}
+. "{_packaged_block(tmp_path)}"
 {extract_functions(OFFLINE_INSTALLER, ["offline_stop_stack", "migrate_existing_install"])}
 migrate_existing_install
 echo "RC:$?"

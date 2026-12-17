@@ -1,6 +1,7 @@
 # 10 Rust workspace
 
-- Status: planned
+- Status: in progress. Phase 1 done: RS-1 (`inventory/engine.md`) and the unused-`pub` guard
+  of XL-G5 (plan 12), verified by XL-3. RS-2 is held
 - Requirements: R1, R2, R4, R13, R14, R15, R16 ([list](00-requirements.md))
 - Depends on: 12
 - Work items: RS-1, RS-2, RS-3, RS-4, RS-5
@@ -40,9 +41,9 @@ short guide for it.
 | Name families | 15 `ot-engine-*`; 11 model and numeric crates; 7 kernel-artefact holders (`ot-*-ptx-sm*`) |
 | Other workspaces | `engine/kernels` (three crates, own toolchain), `engine/fuzz`, `tools/engine-spikes` (8 crates) and `tools/engine-spikes/whisper-native`: 20.8K lines, 11 pre-commit hooks |
 | Layering | `ot-engine-server/tests/layering.rs` reads `cargo metadata` and holds the allowed edges in `allowed_internal()`; a crate missing from it already fails. The crate map the workspace manifest refers to is in a design note that is not in the repo |
-| Lints | `unwrap_used`, `expect_used`, `panic`, `allow_attributes` denied workspace-wide; all 34 members inherit the workspace lints; the kernel and fuzz workspaces have no lints table; 0 `#[allow]`; 343 `#[expect]` attributes, each with a reason (295 in `crates` and `xtask`, 139 of those outside tests; 48 in the kernel and fuzz workspaces); 85 `#[ignore]` tests; in `crates` and `xtask`, 92 `unsafe` blocks in 38 files with 94 `SAFETY:` comments; 23 crate roots forbid unsafe code |
+| Lints | `unwrap_used`, `expect_used`, `panic`, `allow_attributes` denied workspace-wide; all 34 members inherit the workspace lints; the kernel and fuzz workspaces have no lints table; 0 `#[allow]`; 342 `#[expect]` attributes, each with a reason (294 in `crates` and `xtask`, 138 of those outside tests; 48 in the kernel and fuzz workspaces); 68 `#[ignore]` tests (engine-gpu 21, engine-models 23, engine-oracle 21, engine-manual 3; 55 run in no gate); in `crates` and `xtask`, 92 `unsafe` blocks in 38 files with 94 `SAFETY:` comments; 23 crate roots forbid unsafe code |
 | Lint baseline | 8 lines, all `missing_debug_implementations` (61 findings) |
-| Duplicates | jscpd, 100 tokens: 105 clones (0.64%); 36 outside tests; 24 across crates, most between `ot-whisper`, `ot-encoder`, `ot-nn` and `ot-engine-asr` |
+| Duplicates | jscpd, 100 tokens: 105 clones (0.64%); 24 across crates (11 source, 13 with a test side), most between `ot-whisper`, `ot-encoder`, `ot-nn` and `ot-engine-asr`; 18 in-crate source clones |
 | Largest source files | 12 of 860 lines or more; the largest is a test of 1,214 lines. None is over the size cap |
 | Committed binaries | 24 MB model weights and 6 MB compiled kernels, mostly test fixtures |
 | Tracing | The workspace pins `tracing` and `tracing-subscriber`; there is no OpenTelemetry crate |
@@ -118,8 +119,16 @@ config, a workflow and the Dependabot file, which have one owner at a time.
   `.github/dependabot.yml` and of `scripts/dependency-audit.py`; the `tools/engine-spikes` lines
   of `.gitignore`, `scripts/orphan_check.py` and `scripts/orphan-check.sh`;
   `scripts/paper_bench/programme_legs.py`, `run.py` and `cli.py` (the spike binary directory);
-  `backend/tests/unit/test_paper_bench_flag_contract.py` and `test_engine_gates_wired.py` (the
-  spike paths); the spike rows of `docs-site/docs/developer-guide/code-quality.md`; the spike
+  `backend/tests/unit/test_paper_bench_flag_contract.py`, `test_paper_bench_programme.py` (the
+  leg order names the binary) and `test_engine_gates_wired.py` (the spike paths);
+  `tools/engine-spikes/whisper-native/py/make_fixtures.py`, moved to `scripts/engine_fixtures/`
+  before `tools/` goes (it writes the fixtures of `ot-engine-asr/tests/whisper_words.rs`); the
+  spike commands of `engine/upstream/UPSTREAM_PRS.md`, re-pointed at the engine workspace; the
+  `tools/engine-spikes/**` per-file ignores of the root `pyproject.toml` and the matching
+  entry of `scripts/guards/check_ruff_ratchet.py`; the `tools/engine-spikes/**` line of
+  `scripts/guards/tiers.toml`; the spike lines of `scripts/guards/baselines/ruff_families.txt`
+  and `test_skips.txt`; the three `Gap` rows that name RS-2 in
+  `backend/tests/unit/tooling/test_tool_scope_complete.py`; the spike rows of `docs-site/docs/developer-guide/code-quality.md`; the spike
   build lines of `docs/whitepaper/RUNBOOK.md`; `engine/crates/ot-engine-bench/**` (the moved
   harness); the root allowlist entry for `tools/`. Comments in `engine/` that cite a spike path
   as history are reworded to name the commit, not the path.
@@ -129,8 +138,11 @@ config, a workflow and the Dependabot file, which have one owner at a time.
      dependencies to `[workspace.dependencies]` with exact pins.
   2. Re-point the scripts and tests that ran or read the spike: the default binary directory
      becomes the engine's build output, and the flag keeps its name.
-  3. Delete `tools/`, the gate script, the hooks, the CI step and the Dependabot and audit
-     entries in one commit.
+  3. Delete `tools/`, the gate script, the hooks (the 11 `engine-spikes-*` and
+     `whisper-native-*` stanzas), the CI step, the Dependabot and audit entries, the
+     `tiers.toml` line, the ruff ignores and their ratchet entry, the two baseline lines and the
+     `Gap` rows in one commit, with `scripts/paper_bench/programme_legs.py` (the spike binary
+     path of leg U) re-pointed in step 2.
   4. `rg -n 'engine-spikes|tools/engine' --hidden -g '!.git'` returns only history notes under
      `docs/` and `CHANGELOG.md`.
 - **Checks:** `scripts/engine-cargo-hook.sh fmt`, `clippy` and `shear`;
@@ -200,6 +212,9 @@ Phase 3a, after RS-3. One commit per step; each step ends with `--tighten` on it
 Phase 3b.
 
 - **Owns:** `engine/xtask/**`; the engine scripts under `scripts/engine/`;
+  `scripts/run-diarization-gpu-tests.sh`, `scripts/voiceprint-short-clip-eval.sh` and
+  `scripts/speaker_bank/run-bank.sh` (the lines that call a removed script); the command line of
+  `engine/README.md` that names it; `backend/tests/unit/test_engine_patched_cargo_paths.py`;
   `.github/workflows/engine.yml` and `backend/tests/unit/tooling/test_engine_gates_wired.py`
   (the lines that name a script it removes). It hands the coordinator the changed `entry:`
   lines of the hook config.
@@ -210,11 +225,25 @@ Phase 3b.
   2. Add `cargo xtask fixtures check`: the total size of committed binaries under `engine/`
      may not exceed the number recorded in `engine/xtask/fixtures-budget.txt` (today's total).
      The number only goes down. Watch it fail on a planted file in a test directory.
+  3. The 55 ignored engine tests that run in no gate (`inventory/engine.md` list 9): extend
+     `scripts/run-diarization-gpu-tests.sh` into one runner for the `engine-gpu` and
+     `engine-models` tiers of `scripts/guards/tiers.toml` (`cargo test -- --ignored` per tier),
+     and hand the coordinator the test-matrix leg that calls it. The `engine-oracle` tests run
+     with their Python oracle; the three `engine-manual` tests follow the actions of list 9
+     (the fixture writer becomes an `xtask` subcommand or a script under
+     `scripts/engine_fixtures/`).
+  4. `scripts/lib/engine-patched-cargo.sh` becomes `cargo xtask patched <cargo args>`; re-point
+     every caller: `scripts/run-diarization-gpu-tests.sh`, `scripts/voiceprint-short-clip-eval.sh`,
+     `scripts/speaker_bank/run-bank.sh`, `engine/README.md` and
+     `backend/tests/unit/test_engine_patched_cargo_paths.py`.
 - **Checks:** `cargo test -p xtask --locked`; `shellcheck` on what remains;
   `test_engine_gates_wired.py`.
 - **Guard:** the fixture-size check, as an arm of `scripts/engine-cargo-hook.sh kernels` or its
   own arm, wired in CI and the hook; `test_engine_gates_wired.py`.
-- **Done:** every remaining engine script needs Docker or the stack.
+- **Done:** every remaining engine script needs Docker, the stack, a GPU or a Python oracle
+  (the `scripts/engine_fixtures/*.py` generators and the two fixture scripts beside their
+  fixtures need neither Docker nor the stack, and stay scripts); every ignored engine test runs
+  in a named tier.
 
 ## Depends on
 

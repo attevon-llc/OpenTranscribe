@@ -32,8 +32,7 @@ def get_system_uptime() -> str:
 
         if days > 0:
             return f"{int(days)}d {int(hours)}h {int(minutes)}m {int(seconds)}s"
-        else:
-            return f"{int(hours)}h {int(minutes)}m {int(seconds)}s"
+        return f"{int(hours)}h {int(minutes)}m {int(seconds)}s"
     except Exception as e:
         logger.exception(f"Error getting system uptime: {e}")
         return "Unknown"

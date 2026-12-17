@@ -78,10 +78,9 @@ PG_STORES: tuple[PgStore, ...] = (
     PgStore(
         "pg.media_file.legal_hold",
         "media_file",
-        {
-            k: "id = ANY(CAST(:held AS integer[]))"
-            for k in ("user", "org_member", "organization", "file")
-        },
+        dict.fromkeys(
+            ("user", "org_member", "organization", "file"), "id = ANY(CAST(:held AS integer[]))"
+        ),
         disposition="retained",
         reason="legal_hold",
     ),
@@ -100,7 +99,7 @@ PG_STORES: tuple[PgStore, ...] = (
     PgStore(
         "pg.live_session_checkpoint",
         "live_session_checkpoint",
-        {k: _LIVE_CHECKPOINTS_OF_FILES for k in ("user", "org_member", "organization", "file")},
+        dict.fromkeys(("user", "org_member", "organization", "file"), _LIVE_CHECKPOINTS_OF_FILES),
     ),
     _file_children("pg.topic_suggestion", "topic_suggestion"),
     # Written by the subject on somebody else's file as well as on their own.
@@ -135,19 +134,19 @@ PG_STORES: tuple[PgStore, ...] = (
     PgStore(
         "pg.speaker_match",
         "speaker_match",
-        {
-            k: "speaker1_id = ANY(CAST(:sids AS integer[])) "
-            "OR speaker2_id = ANY(CAST(:sids AS integer[]))"
-            for k in ("user", "org_member", "organization", "file")
-        },
+        dict.fromkeys(
+            ("user", "org_member", "organization", "file"),
+            "speaker1_id = ANY(CAST(:sids AS integer[])) "
+            "OR speaker2_id = ANY(CAST(:sids AS integer[]))",
+        ),
     ),
     PgStore(
         "pg.speaker_cluster_member",
         "speaker_cluster_member",
-        {
-            k: "speaker_id = ANY(CAST(:sids AS integer[]))"
-            for k in ("user", "org_member", "organization", "file")
-        },
+        dict.fromkeys(
+            ("user", "org_member", "organization", "file"),
+            "speaker_id = ANY(CAST(:sids AS integer[]))",
+        ),
     ),
     # The subject's OPEN voiceprint-upgrade reviews: an open review can re-embed a voice, so
     # the erasure closes them (``gone``). One that survives (a failed close, or a review the
@@ -175,10 +174,9 @@ PG_STORES: tuple[PgStore, ...] = (
     PgStore(
         "pg.chat_message_source",
         "chat_message_source",
-        {
-            k: f"media_file_id = ANY({_ANY_F})"
-            for k in ("user", "org_member", "organization", "file")
-        },
+        dict.fromkeys(
+            ("user", "org_member", "organization", "file"), f"media_file_id = ANY({_ANY_F})"
+        ),
         disposition="de_attributed",
         reason="chat_provenance",
     ),

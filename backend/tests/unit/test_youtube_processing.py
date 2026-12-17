@@ -183,8 +183,7 @@ class _FakeMediaDownloadService:
         self.calls.append(kwargs)
         if self._exc is not None:
             raise self._exc
-        media_file = kwargs["media_file"]
-        return media_file
+        return kwargs["media_file"]
 
 
 @pytest.fixture

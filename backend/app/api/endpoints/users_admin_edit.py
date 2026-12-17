@@ -324,11 +324,11 @@ def delete_user(
     removal = removed_member_service.remove_account(db, user, current_user)
     if removal.scheduled:
         # Not deleted yet: the ledger's gdpr.erasure.scheduled event is the record.
-        return None
+        return
 
     # ADMIN_USER_DELETE existed as an event type with no emitter anywhere.
     audit_user_deleted(
         deleted_snapshot, current_user, client_ip, user_agent, removal.residual_errors
     )
 
-    return None
+    return

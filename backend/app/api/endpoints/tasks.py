@@ -114,7 +114,7 @@ def _extract_file_format(content_type: str, filename: str) -> str | None:
     """Extract file format from content type or filename."""
     if content_type and "/" in content_type:
         return content_type.split("/")[1]
-    elif filename and "." in filename:
+    if filename and "." in filename:
         return filename.split(".")[-1]
     return None
 

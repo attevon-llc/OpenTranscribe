@@ -108,7 +108,7 @@ class TestGetStoreReprobe:
 
         def _count_and_return_none():
             probe_calls.append(1)
-            return None
+            return
 
         with patch.object(lockout_store, "_get_redis_client", side_effect=_count_and_return_none):
             store = lockout_store._get_store()  # raises TypeError under the mutant if this crashes

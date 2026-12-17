@@ -431,7 +431,7 @@ def _enforce_concurrent_session_limit(
                     "Please logout from another device."
                 ),
             )
-        elif concurrent_session_policy == "terminate_oldest" and active_session_rows:
+        if concurrent_session_policy == "terminate_oldest" and active_session_rows:
             # Delegate the actual eviction to the shared ceiling enforcer
             # (issue #632) rather than revoking a single Python-computed
             # `min()` row: "evict exactly one, mint exactly one" is a

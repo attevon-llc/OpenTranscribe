@@ -123,7 +123,7 @@ def slow_resolver():
             time.sleep(RESOLVER_BLOCK_S)  # stands in for a blocking DB/HTTP read
         finally:
             calls.leave()
-        return None
+        return
 
     tenant_limits.set_upload_limits_resolver(_blocking_resolver)
     yield calls

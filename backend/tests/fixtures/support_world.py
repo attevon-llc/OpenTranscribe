@@ -141,12 +141,11 @@ class SupportWorld:
 
     def row(self, grant_uuid: str) -> SupportAccessGrant:
         self.db.expire_all()
-        found = (
+        return (
             self.db.query(SupportAccessGrant)
             .filter(SupportAccessGrant.uuid == uuid.UUID(grant_uuid))
             .one()
         )
-        return found
 
     def set_times(self, grant_uuid: str, **delta_hours: float) -> None:
         """Rewrite timestamps as offsets from now, in hours (``starts_at=-2, expires_at=-1``)."""

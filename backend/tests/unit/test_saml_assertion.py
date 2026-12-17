@@ -31,12 +31,12 @@ class _FakeAuth:
 
 
 def _cfg(**overrides) -> SAMLConfig:
-    base = dict(
-        email_attribute="email",
-        name_attribute="name",
-        groups_attribute="groups",
-        admin_group="",
-    )
+    base = {
+        "email_attribute": "email",
+        "name_attribute": "name",
+        "groups_attribute": "groups",
+        "admin_group": "",
+    }
     base.update(overrides)
     return SAMLConfig(**base)
 

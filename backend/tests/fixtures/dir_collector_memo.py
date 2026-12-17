@@ -78,7 +78,7 @@ def pytest_collection(session: pytest.Session) -> None:
     """Reset the memo at the start of every collection."""
     del session  # unused; the memo is process-local and collection-scoped
     _dir_collectors.clear()
-    return None
+    return
 
 
 @pytest.hookimpl(wrapper=True)

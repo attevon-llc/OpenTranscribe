@@ -193,7 +193,7 @@ class _RecordingVerifier:
 
     def verify(self, token, request):
         self.seen.append(token)
-        return None
+        return
 
 
 def test_no_external_verifier_ever_sees_a_service_token(client, db_session, account):

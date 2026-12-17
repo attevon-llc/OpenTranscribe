@@ -231,6 +231,7 @@ def call_idempotent_write(write: Callable[..., Any], /, **kwargs: Any) -> Any:
                 retries + 1,
             )
             time.sleep(min(2.0 * (attempt + 1), 10.0))
+    return None
 
 
 def _is_alias(name: str) -> bool:

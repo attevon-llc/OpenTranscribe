@@ -202,7 +202,7 @@ def update_transcript_segment(
     from .crud import update_single_transcript_segment
 
     # Update the transcript segment (tenant-gated via ctx.org_id)
-    result = update_single_transcript_segment(
+    return update_single_transcript_segment(
         db,
         file_uuid,
         segment_uuid,
@@ -215,8 +215,6 @@ def update_transcript_segment(
     )
 
     # Transcript has been updated - subtitles will be regenerated on-demand
-
-    return result
 
 
 @router.post("/{file_uuid}/reprocess", response_model=MediaFileSchema)
@@ -304,7 +302,7 @@ def clear_video_cache(
 
         logger.info(f"Cleared video cache for file {file_id} after speaker updates")
 
-        return None
+        return
 
     except (HTTPException, DomainError):
         raise
@@ -381,7 +379,7 @@ def refresh_analytics(
 
         logger.info(f"Refreshed analytics for file {file_id}")
 
-        return None
+        return
 
     except (HTTPException, DomainError):
         raise

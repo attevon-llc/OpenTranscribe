@@ -112,14 +112,13 @@ def query_gpu_stats(device_id: int, *, timeout: float | None = 5) -> dict | None
                 "memory_source": "unavailable",
                 "memory_note": "Unified memory system: nvidia-smi reports no memory figures",
             }
-        else:
-            memory_used = memory_used_mib * 1024 * 1024
-            memory_total = memory_total_mib * 1024 * 1024
-            memory_free = (
-                memory_free_mib * 1024 * 1024
-                if memory_free_mib is not None
-                else memory_total - memory_used
-            )
+        memory_used = memory_used_mib * 1024 * 1024
+        memory_total = memory_total_mib * 1024 * 1024
+        memory_free = (
+            memory_free_mib * 1024 * 1024
+            if memory_free_mib is not None
+            else memory_total - memory_used
+        )
 
         memory_percent = (memory_used / memory_total * 100) if memory_total > 0 else 0
 

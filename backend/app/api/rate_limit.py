@@ -514,10 +514,10 @@ def _extract_retry_seconds(limit_detail: str) -> int:
     # Default retry time based on limit window
     if "minute" in limit_detail.lower():
         return 60
-    elif "hour" in limit_detail.lower():
+    if "hour" in limit_detail.lower():
         return 3600
-    elif "second" in limit_detail.lower():
+    if "second" in limit_detail.lower():
         return 1
-    elif "day" in limit_detail.lower():
+    if "day" in limit_detail.lower():
         return 86400
     return 60  # Default to 1 minute

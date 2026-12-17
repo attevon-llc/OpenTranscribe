@@ -161,8 +161,7 @@ def _clean_name(raw: str) -> str:
     # Remove trailing punctuation
     name = name.rstrip(".,;:!?-")
     # Collapse whitespace
-    name = re.sub(r"\s+", " ", name).strip()
-    return name
+    return re.sub(r"\s+", " ", name).strip()
 
 
 def _is_valid_name(name: str) -> bool:
@@ -519,8 +518,7 @@ def cross_reference_attributes(
     # Filter to only meaningful alignments, sort matches first, cap at 10
     results = [r for r in results if r.get("alignment") != "unknown"]
     results.sort(key=lambda r: 0 if r.get("alignment") == "match" else 1)
-    results = results[:10]
-    return results
+    return results[:10]
 
 
 def _map_gender_guess(raw: str) -> str:
@@ -529,10 +527,9 @@ def _map_gender_guess(raw: str) -> str:
     lowered = (raw or "").lower()
     if lowered == "male":
         return "male"
-    elif lowered == "female":
+    if lowered == "female":
         return "female"
-    else:
-        return "unknown"
+    return "unknown"
 
 
 def build_cross_reference_context(cross_refs: list[dict]) -> str:

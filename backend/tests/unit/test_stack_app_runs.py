@@ -184,14 +184,14 @@ def test_a_stack_missing_a_port_or_container_is_refused() -> None:
 
 
 def _args(**kw: str | None) -> argparse.Namespace:
-    base = dict(
-        fresh=None,
-        project=None,
-        api_url=None,
-        ui_url=None,
-        engine_container=None,
-        postgres_container=None,
-    )
+    base = {
+        "fresh": None,
+        "project": None,
+        "api_url": None,
+        "ui_url": None,
+        "engine_container": None,
+        "postgres_container": None,
+    }
     return argparse.Namespace(**{**base, **kw})
 
 

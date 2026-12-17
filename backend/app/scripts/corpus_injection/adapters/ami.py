@@ -319,7 +319,7 @@ class AMIDistractorAdapter(CorpusAdapter):
             turn.turn_index = index
 
         aligned = sum(1 for t in merged if t.start is not None and t.end is not None)
-        doc = MeetingDoc(
+        return MeetingDoc(
             corpus=self.key,
             meeting_id=meeting_id,
             title=f"AMI (distractor) — {meeting_id}",
@@ -337,4 +337,3 @@ class AMIDistractorAdapter(CorpusAdapter):
                 "channels": len(self._channels(meeting_id)),
             },
         )
-        return doc

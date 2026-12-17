@@ -38,7 +38,7 @@ _PINNED_NAMES = ("NO_AUDIO", "CORRUPT", "UNSUPPORTED", "DRM", "GENERIC")
 
 def _rust_texts() -> dict[str, str]:
     source = _RUST_ERRORS.read_text()
-    return {name: value for name, value in _RUST_CONST.findall(source)}
+    return dict(_RUST_CONST.findall(source))
 
 
 def _string_constants(path: Path) -> set[str]:

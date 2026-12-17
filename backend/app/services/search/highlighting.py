@@ -49,8 +49,7 @@ def _sanitize_html(text: str) -> str:
     # Restore allowed <mark> tags
     text = text.replace("\x00MARK_SEM_OPEN\x00", '<mark class="semantic">')
     text = text.replace("\x00MARK_OPEN\x00", "<mark>")
-    text = text.replace("\x00MARK_CLOSE\x00", "</mark>")
-    return text
+    return text.replace("\x00MARK_CLOSE\x00", "</mark>")
 
 
 logger = logging.getLogger(__name__)

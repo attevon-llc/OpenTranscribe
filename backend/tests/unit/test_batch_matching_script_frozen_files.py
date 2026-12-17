@@ -41,7 +41,7 @@ def run(db_session, monkeypatch):
 
     def fake_embedding(key):
         looked_up.append(str(key))
-        return None
+        return
 
     monkeypatch.setattr(script, "get_db", lambda: iter([Session()]))
     monkeypatch.setattr(script, "SpeakerMatchingService", lambda db: None)

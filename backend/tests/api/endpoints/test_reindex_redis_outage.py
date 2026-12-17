@@ -94,7 +94,7 @@ class _LockReadFailsRedis:
     def get(self, key: str) -> None:
         if key.startswith("reindex_lock:"):
             raise RedisConnectionError(_REDIS_DOWN_TEXT)
-        return None
+        return
 
 
 def test_stop_is_503_when_the_lock_reader_itself_hits_a_redis_error(client, admin_token_headers):

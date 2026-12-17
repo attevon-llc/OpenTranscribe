@@ -480,11 +480,10 @@ def handle_no_speaker_match(
             "profile_match": None,
             "status": "new",
         }
-    else:
-        logger.warning(f"Invalid embedding for speaker {speaker.id}, skipping storage")
-        return {
-            "speaker_id": speaker.id,
-            "speaker_label": speaker.name,
-            "profile_match": None,
-            "status": "failed",
-        }
+    logger.warning(f"Invalid embedding for speaker {speaker.id}, skipping storage")
+    return {
+        "speaker_id": speaker.id,
+        "speaker_label": speaker.name,
+        "profile_match": None,
+        "status": "failed",
+    }

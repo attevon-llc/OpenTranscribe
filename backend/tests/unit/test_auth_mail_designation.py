@@ -53,7 +53,7 @@ class FakeConfig:
         The update route serialises the whole row on the way out; spelling out
         twenty unset provider columns would say nothing the test is about.
         """
-        return None
+        return
 
 
 class FakeQuery:
@@ -110,7 +110,7 @@ def store(monkeypatch):
 
     def fake_set(_db, key, value, description=None):
         values[key] = value
-        return None
+        return
 
     monkeypatch.setattr(mod, "get_setting", fake_get)
     monkeypatch.setattr(mod, "set_setting", fake_set)

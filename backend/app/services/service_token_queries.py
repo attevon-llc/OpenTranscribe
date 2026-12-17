@@ -194,7 +194,7 @@ def uuids_for_token_ids(db: Session, token_ids: list[int]) -> dict[int, UUID]:
     rows = db.execute(
         select(ServiceToken.id, ServiceToken.uuid).where(ServiceToken.id.in_(token_ids))
     ).all()
-    return {token_id: token_uuid for token_id, token_uuid in rows}
+    return {row[0]: row[1] for row in rows}
 
 
 def get_token_for_owner(

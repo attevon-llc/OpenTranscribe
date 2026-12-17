@@ -56,13 +56,12 @@ def _fake_azure_sdk(seen: dict) -> types.ModuleType:
         def __init__(self, filename):
             raise _StopError
 
-    sdk = make_stub_module(
+    return make_stub_module(
         "azure.cognitiveservices.speech",
         SpeechConfig=_SpeechConfig,
         OutputFormat=_OutputFormat,
         audio=types.SimpleNamespace(AudioConfig=_AudioConfig),
     )
-    return sdk
 
 
 def _run_task(provider, source_language, saved_language="en") -> None:

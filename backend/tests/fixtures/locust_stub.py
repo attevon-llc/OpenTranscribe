@@ -377,7 +377,7 @@ def run_personas(
     statuses: dict[str, int] | None = None,
 ) -> Run:
     """Start every persona, run each of its tasks ``rounds`` times, then stop it."""
-    caps = {cap: True for cap in ORG_CAPABILITIES} if capabilities is None else capabilities
+    caps = dict.fromkeys(ORG_CAPABILITIES, True) if capabilities is None else capabilities
     run = Run(RecordingClient(caps, statuses))
     StubGevent.spawned.clear()
     StubWebsocket.sockets.clear()

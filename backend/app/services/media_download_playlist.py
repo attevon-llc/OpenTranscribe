@@ -50,7 +50,7 @@ def _check_existing_youtube_video(
 
     from app.utils.db_helpers import org_stamp_is
 
-    result = (
+    return (
         db.query(MediaFile)
         .filter(
             MediaFile.user_id == user_id,
@@ -60,7 +60,6 @@ def _check_existing_youtube_video(
         .params(youtube_id=video_id)
         .first()
     )
-    return result
 
 
 def _is_unstarted_playlist_placeholder(existing: MediaFile, playlist_info: dict[str, Any]) -> bool:

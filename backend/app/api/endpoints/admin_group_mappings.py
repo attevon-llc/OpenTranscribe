@@ -251,7 +251,7 @@ def delete_group_mapping(
     db.delete(mapping)
     db.commit()
     _audit(request, current_user, "delete", detail)
-    return None
+    return
 
 
 def _ldap_claims_for(db: Session, username: str) -> tuple[list[str], bool]:

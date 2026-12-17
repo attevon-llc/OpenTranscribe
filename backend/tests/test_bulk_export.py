@@ -57,7 +57,7 @@ def _no_enqueue(monkeypatch):
 
     def fake_delay(**kwargs):
         captured.update(kwargs)
-        return None
+        return
 
     from app.tasks import media_download
 

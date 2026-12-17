@@ -181,7 +181,7 @@ class TestSpeakerMatchingOrgGate:
 
         def fake_find_matching_speaker(embedding, user_id, **kwargs):
             calls["find"].append(kwargs.get("organization_id"))
-            return None
+            return
 
         def fake_add_speaker_embedding(**kwargs):
             calls["add"].append(kwargs.get("organization_id"))

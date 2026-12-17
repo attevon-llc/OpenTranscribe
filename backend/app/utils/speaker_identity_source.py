@@ -404,7 +404,7 @@ def cleared_suggestion_values(where: Any = None) -> dict[str, Any]:
         "suggestion_detail": Speaker.suggestion_detail,
     }
     if where is None:
-        return {name: None for name in columns}
+        return dict.fromkeys(columns)
     return {name: case((where, None), else_=column) for name, column in columns.items()}
 
 

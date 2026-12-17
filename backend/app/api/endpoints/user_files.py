@@ -390,7 +390,7 @@ def retry_file_processing(
                 detail="Please wait at least 5 minutes between retry attempts",
                 headers={"Retry-After": str(seconds_remaining)},
             )
-        elif most_recent_task is not None:
+        if most_recent_task is not None:
             # Defensive fallback for the type-narrowing branch above — should
             # be unreachable given the query's own `created_at > ...` filter.
             raise HTTPException(
@@ -447,11 +447,10 @@ def retry_file_processing(
                 "file_id": str(media_file.uuid),  # Use UUID for frontend
                 "new_status": "pending",
             }
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to schedule file retry",
-            )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to schedule file retry",
+        )
 
     except (HTTPException, DomainError):
         raise

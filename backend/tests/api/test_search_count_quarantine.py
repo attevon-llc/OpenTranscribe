@@ -75,15 +75,15 @@ def fake_count_engine(monkeypatch) -> _FakeCountEngine:
 
 def _make_file(db_session, owner: User, **overrides) -> MediaFile:
     file_uuid = uuid_pkg.uuid4()
-    defaults = dict(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename="count-quarantine.wav",
-        storage_path=f"x/{file_uuid.hex}.wav",
-        file_size=1,
-        content_type="audio/wav",
-        status="completed",
-    )
+    defaults = {
+        "uuid": file_uuid,
+        "user_id": owner.id,
+        "filename": "count-quarantine.wav",
+        "storage_path": f"x/{file_uuid.hex}.wav",
+        "file_size": 1,
+        "content_type": "audio/wav",
+        "status": "completed",
+    }
     defaults.update(overrides)
     media_file = MediaFile(**defaults)
     db_session.add(media_file)

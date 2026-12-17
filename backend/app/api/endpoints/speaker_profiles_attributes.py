@@ -145,7 +145,7 @@ def delete_profile_avatar(
             previous = swap_avatar_path(db, int(profile.id), None)
             delete_avatar_object(previous)
 
-        return None
+        return
 
     except (HTTPException, DomainError):
         raise

@@ -39,7 +39,7 @@ def knn(monkeypatch) -> dict[str, Any]:
     def find_matching_speaker(*args, **kwargs):
         calls["speaker"] += 1
         calls["orgs"].append(kwargs.get("organization_id"))
-        return None
+        return
 
     def calculate_profile_similarity(*args, **kwargs):
         calls["profile"] += 1

@@ -111,7 +111,7 @@ def publish_profile_deletes(profile_uuids: Iterable[str]) -> bool:
     Returns:
         True when every event was published (also when there was nothing to publish).
     """
-    return all([_publish("delete", str(u), None, None) for u in profile_uuids])
+    return all(_publish("delete", str(u), None, None) for u in profile_uuids)
 
 
 def publish_profile_deletes_by_doc_id(doc_ids: Iterable[str]) -> bool:

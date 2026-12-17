@@ -117,7 +117,7 @@ def tracking_env(db_session, monkeypatch):
         lambda *a, **kw: False,
     )
     monkeypatch.setattr(sat, "classify_speakers", fake_verdicts)
-    return None
+    return
 
 
 def task_row_for(db_session, media_file_id: int) -> Task | None:

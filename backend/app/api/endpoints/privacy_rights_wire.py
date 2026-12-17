@@ -54,12 +54,7 @@ def dsr_outs(
     """A page of requests with what they link to (at most six queries, whatever the page size)."""
     moment = now or datetime.now(UTC)
     links = dsr_link_queries.links_for(db, rows)
-    exports = {
-        eid: out
-        for eid, out in zip(
-            links.exports, export_outs(db, list(links.exports.values())), strict=True
-        )
-    }
+    exports = dict(zip(links.exports, export_outs(db, list(links.exports.values())), strict=True))
     return [
         DsrOut.model_validate(
             {

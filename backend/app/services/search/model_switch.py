@@ -170,7 +170,7 @@ def dispatch_reindex_for_every_owner(
         # The caller is dispatched first and unconditionally: the settings UI keys
         # its progress stream on the requesting user, so an admin who owns no files
         # still needs a run to watch. That costs one no-op coordinator.
-        payloads = {uid: None for uid in owner_ids}
+        payloads = dict.fromkeys(owner_ids)
         payloads[triggered_by] = None
     else:
         payloads = {uid: list(uuids) for uid, uuids in file_uuids_by_owner.items() if uuids}

@@ -50,19 +50,19 @@ SNAPSHOT = {
 
 
 def _inputs(**over):
-    base: dict[str, Any] = dict(
-        job_id="3f2b8a14-6c1e-4d7a-9b0e-1a2b3c4d5e6f",
-        file_ref="c9b1d3e2-1111-2222-3333-444455556666",
-        owner_uuid=OWNER,
-        bucket="media",
-        key="user_7/file_9.mp3",
-        snapshot=SNAPSHOT,
-        family="whisper",
-        model="whisper-large-v3-turbo",
-        audio_stream_index=1,
-        declared_duration_s=3600.0,
-        return_waveform=True,
-    )
+    base: dict[str, Any] = {
+        "job_id": "3f2b8a14-6c1e-4d7a-9b0e-1a2b3c4d5e6f",
+        "file_ref": "c9b1d3e2-1111-2222-3333-444455556666",
+        "owner_uuid": OWNER,
+        "bucket": "media",
+        "key": "user_7/file_9.mp3",
+        "snapshot": SNAPSHOT,
+        "family": "whisper",
+        "model": "whisper-large-v3-turbo",
+        "audio_stream_index": 1,
+        "declared_duration_s": 3600.0,
+        "return_waveform": True,
+    }
     base.update(over)
     return rb.EngineJobInputs(**base)
 

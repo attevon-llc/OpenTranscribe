@@ -91,7 +91,7 @@ def list_shared_collections(
         return []
 
     collection_ids = [cid for cid, _ in shared_ids]
-    perm_map = {cid: perm for cid, perm in shared_ids}
+    perm_map = dict(shared_ids)
 
     collections = collections_with_owners(db, collection_ids)
 
@@ -232,7 +232,7 @@ def _ownership_page(
         shared_entries = _explicitly_shared_entries(db, user_id, ctx)
 
         collection_ids = [cid for cid, _ in shared_entries]
-        perm_dict = {cid: perm for cid, perm in shared_entries}
+        perm_dict = dict(shared_entries)
         counts_dict = {}
         shared_by_dict = {}
 
@@ -250,7 +250,7 @@ def _ownership_page(
     else:
         # All collections: owned + shared
         accessible = PermissionService.get_accessible_collection_ids(db, user_id)
-        perm_dict = {cid: perm for cid, perm in accessible}
+        perm_dict = dict(accessible)
         all_ids = list(perm_dict.keys())
         shared_by_dict = {}
 

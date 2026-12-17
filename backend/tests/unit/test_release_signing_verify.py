@@ -436,7 +436,7 @@ def test_update_full_refuses_a_manifest_path_missing_from_the_signed_list(world)
     for path, content in entries.items():
         srv.put_file(path, content)
     srv.put_file("extra.sh", "echo hi\n")
-    signed = {k: v for k, v in entries.items()}
+    signed = dict(entries.items())
     signed["release-manifest.txt"] = entries["release-manifest.txt"]
     del signed["docker-compose.yml"]  # signed list lacks a required path
     srv.publish(TAG, signed, key1)

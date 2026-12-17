@@ -117,7 +117,7 @@ class TestFingerprint:
         ``_fingerprint`` does with it."""
         module = _benchmark_rag()
         first = [{"key": "qmsum", "version": "abc"}]
-        second = [dict(key="qmsum", version="abc")]
+        second = [{"key": "qmsum", "version": "abc"}]
         assert first is not second
         assert module.corpus.fingerprint(first) == module.corpus.fingerprint(second)
 

@@ -52,7 +52,7 @@ def index(monkeypatch, speaker_os_seams) -> dict[str, Any]:
     def speaker_knn(embedding, user_id, **kw):
         if state["down"] and list(embedding) == OTHER:
             raise OpenSearchUnavailableError("speaker kNN failed: connection refused")
-        return None
+        return
 
     monkeypatch.setattr(
         "app.services.profile_embedding_service.ProfileEmbeddingService"

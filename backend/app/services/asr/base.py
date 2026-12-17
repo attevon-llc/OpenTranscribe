@@ -128,8 +128,7 @@ def sanitize_provider_error(message: str, api_key: str | None = None) -> str:
     # Pass 2 — Bearer tokens in Authorization headers
     scrubbed = re.sub(r"(Bearer\s+)\S+", r"\1***", scrubbed)
     # Pass 3 — Known key prefixes
-    scrubbed = re.sub(r"(sk-|dg_|aai_|sk_live_|sk_test_)\S+", r"\1***", scrubbed)
-    return scrubbed
+    return re.sub(r"(sk-|dg_|aai_|sk_live_|sk_test_)\S+", r"\1***", scrubbed)
 
 
 class ASRProvider(ABC):

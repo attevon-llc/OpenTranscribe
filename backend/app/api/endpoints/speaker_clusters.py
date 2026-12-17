@@ -375,10 +375,9 @@ def analyze_outliers(
     require_voiceprints(db, user_id=current_user.id, organization_id=ctx.org_id)
     service = SpeakerClusteringService(db)
     try:
-        result = service.analyze_gender_outliers(
+        return service.analyze_gender_outliers(
             cluster_uuid, current_user.id, organization_id=ctx.org_id
         )
-        return result
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
 
@@ -395,14 +394,13 @@ def unassign_speakers(
     _require_uuid(cluster_uuid, not_found_detail="Cluster not found")
     service = SpeakerClusteringService(db)
     try:
-        result = service.unassign_speakers(
+        return service.unassign_speakers(
             cluster_uuid,
             [str(u) for u in request.speaker_uuids],
             current_user.id,
             request.blacklist,
             organization_id=ctx.org_id,
         )
-        return result
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
 

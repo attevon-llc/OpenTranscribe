@@ -94,4 +94,4 @@ def test_valid_filters_pass_through_unchanged():
 
 
 def _defaults(**overrides: Any) -> dict[str, Any]:
-    return {name: None for name in _FILTERS} | overrides
+    return dict.fromkeys(_FILTERS) | overrides

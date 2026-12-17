@@ -292,13 +292,12 @@ def retry_file_processing(
                 "task_id": task_id,
                 "retry_attempt": db_file.retry_count,
             }
-        else:
-            logger.info("Skipping Celery task in test environment")
-            return {
-                "message": "File retry prepared (test mode)",
-                "file_id": str(db_file.uuid),  # Use UUID for frontend
-                "retry_attempt": db_file.retry_count,
-            }
+        logger.info("Skipping Celery task in test environment")
+        return {
+            "message": "File retry prepared (test mode)",
+            "file_id": str(db_file.uuid),  # Use UUID for frontend
+            "retry_attempt": db_file.retry_count,
+        }
 
     except (HTTPException, DomainError):
         raise

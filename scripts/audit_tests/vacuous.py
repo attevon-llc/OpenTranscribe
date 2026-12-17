@@ -222,8 +222,7 @@ def masks_failure(fn: ast.AST) -> str | None:
                 continue
             func = inner.func
             if isinstance(func, ast.Attribute) and func.attr == 'skip':
-                caught = ast.unparse(node.type) if node.type else 'bare except'
-                return caught
+                return ast.unparse(node.type) if node.type else 'bare except'
     return None
 
 
@@ -239,8 +238,7 @@ def swallows_error(fn: ast.AST) -> str | None:
             continue
         if not _handler_only_swallows(node.body):
             continue
-        caught = ast.unparse(node.type) if node.type else 'bare except'
-        return caught
+        return ast.unparse(node.type) if node.type else 'bare except'
     return None
 
 

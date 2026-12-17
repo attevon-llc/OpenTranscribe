@@ -227,7 +227,7 @@ def test_pipeline_timing_query_uses_only_constant_columns_and_parsed_uuids():
 
     def fake_run(cmd, **kwargs):
         seen["sql"] = cmd[-1]
-        row = {c: None for c in stages.RECORDED_COLUMNS} | {"dispatch_timestamp_ms": 5}
+        row = dict.fromkeys(stages.RECORDED_COLUMNS) | {"dispatch_timestamp_ms": 5}
         return SimpleNamespace(stdout=f"22222222-2222-2222-2222-222222222222\t{json.dumps(row)}\n")
 
     got = results.fetch_pipeline_timing("pg", ["22222222-2222-2222-2222-222222222222"], fake_run)

@@ -50,8 +50,7 @@ def store(monkeypatch):
         return {u: vectors[u] for u in ids if u in vectors}
 
     monkeypatch.setattr(ps, "get_profile_embeddings_batch", fake)
-    vectors_calls = type("Store", (), {"vectors": vectors, "calls": calls})
-    return vectors_calls
+    return type("Store", (), {"vectors": vectors, "calls": calls})
 
 
 def _rows(chunks):

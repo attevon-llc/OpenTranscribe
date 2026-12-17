@@ -127,7 +127,7 @@ def no_metadata_load(monkeypatch):
         )
 
     monkeypatch.setattr(notif, "get_file_metadata", _boom)
-    return None
+    return
 
 
 class TestSendNotificationViaRedisSuppression:

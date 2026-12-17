@@ -206,8 +206,7 @@ class AnalyticsService:
         """
         if segment.speaker and segment.speaker.name:
             return str(segment.speaker.name)
-        else:
-            return "Unknown"
+        return "Unknown"
 
     @staticmethod
     def save_analytics(db: Session, media_file_id: int, analytics: OverallAnalytics) -> bool:

@@ -153,7 +153,7 @@ def visible_media_counts(
         CollectionMember.collection_id.in_(collection_ids),
         file_is_available(CollectionMember.media_file_id, include_quarantined=include_quarantined),
     )
-    return {cid: cnt for cid, cnt in query.group_by(CollectionMember.collection_id).all()}
+    return dict(query.group_by(CollectionMember.collection_id).all())
 
 
 def ids_in_tenant_of_user(

@@ -99,7 +99,7 @@ def test_a_failed_ledger_write_leaves_no_event_behind(
     def failing_record_request(db, **_kwargs):
         staged_before_write.append(db.execute(count_sql, {"org": org_id}).scalar_one())
         db.rollback()
-        return None
+        return
 
     monkeypatch.setattr(ledger, "record_request", failing_record_request)
 

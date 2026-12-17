@@ -102,16 +102,13 @@ async def get_ollama_models(
                     "total": len(models),
                     "message": f"Found {len(models)} models on Ollama server",
                 }
-            else:
-                error_text = await http_response.text()
-                return {
-                    "success": False,
-                    "models": [],
-                    "total": 0,
-                    "message": (
-                        f"Failed to fetch models: HTTP {http_response.status} - {error_text}"
-                    ),
-                }
+            error_text = await http_response.text()
+            return {
+                "success": False,
+                "models": [],
+                "total": 0,
+                "message": (f"Failed to fetch models: HTTP {http_response.status} - {error_text}"),
+            }
     except aiohttp.ClientError as e:
         return {
             "success": False,

@@ -33,13 +33,13 @@ from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 
 def _speaker(**kwargs):
-    defaults = dict(
-        name="SPEAKER_01",
-        display_name=None,
-        suggested_name=None,
-        confidence=None,
-        suggestion_source=None,
-    )
+    defaults = {
+        "name": "SPEAKER_01",
+        "display_name": None,
+        "suggested_name": None,
+        "confidence": None,
+        "suggestion_source": None,
+    }
     defaults.update(kwargs)
     return SimpleNamespace(**defaults)
 

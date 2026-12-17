@@ -567,7 +567,6 @@ class TestGetOptionalCurrentUserPassesTheRealRequestToTheVerifier:
         class _Verifier:
             def verify(self, token, request):
                 received.append(request)
-                return None
 
         register_verifier(PROVIDER, _Verifier())
         request = _real_request(headers=[(b"authorization", b"Bearer some-token")])
@@ -621,7 +620,6 @@ class TestAuthenticateExternalTokenPassesTheRealRequest:
         class _Verifier:
             def verify(self, token, request):
                 received.append(request)
-                return None
 
         register_verifier(PROVIDER, _Verifier())
         request = _real_request()

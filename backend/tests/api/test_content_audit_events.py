@@ -116,7 +116,7 @@ def _of(events: list[dict], *types: AuditEventType) -> list[dict]:
 
 def _one(events: list[dict], event: AuditEventType) -> dict:
     found = _of(events, event)
-    assert len(found) == 1, f"expected exactly one {event.value}, got {[e for e in events]}"
+    assert len(found) == 1, f"expected exactly one {event.value}, got {list(events)}"
     return found[0]
 
 

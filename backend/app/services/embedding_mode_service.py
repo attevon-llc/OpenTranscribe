@@ -115,14 +115,13 @@ class EmbeddingModeService:
         if dimension == PYANNOTE_EMBEDDING_DIMENSION_V3:
             logger.info(f"Detected v3 embedding mode from {source} (dimension={dimension})")
             return MODE_V3
-        elif dimension == PYANNOTE_EMBEDDING_DIMENSION_V4:
+        if dimension == PYANNOTE_EMBEDDING_DIMENSION_V4:
             logger.info(f"Detected v4 embedding mode from {source} (dimension={dimension})")
             return MODE_V4
-        else:
-            logger.warning(
-                f"Unknown embedding dimension {dimension} in {source}, defaulting to v4 mode"
-            )
-            return None
+        logger.warning(
+            f"Unknown embedding dimension {dimension} in {source}, defaulting to v4 mode"
+        )
+        return None
 
     @classmethod
     def _get_dimension_from_mapping(cls, client: "OpenSearch", index_name: str) -> int | None:
@@ -281,8 +280,7 @@ class EmbeddingModeService:
 
         if mode == MODE_V3:
             return PYANNOTE_EMBEDDING_DIMENSION_V3
-        else:
-            return PYANNOTE_EMBEDDING_DIMENSION_V4
+        return PYANNOTE_EMBEDDING_DIMENSION_V4
 
     @classmethod
     def get_embedding_model_name(cls, mode: EmbeddingMode | None = None) -> str:
@@ -300,8 +298,7 @@ class EmbeddingModeService:
 
         if mode == MODE_V3:
             return "pyannote/embedding"
-        else:
-            return "pyannote/wespeaker-voxceleb-resnet34-LM"
+        return "pyannote/wespeaker-voxceleb-resnet34-LM"
 
     @classmethod
     def get_current_mode(cls) -> EmbeddingMode:

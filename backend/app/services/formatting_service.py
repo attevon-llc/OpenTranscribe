@@ -443,7 +443,7 @@ class FormattingService:
         if upload_time < min_date:
             logger.warning(f"Upload time {upload_time} is more than 100 years ago, using fallback")
             return "Long ago"
-        elif upload_time > max_date:
+        if upload_time > max_date:
             logger.warning(f"Upload time {upload_time} is in the future, using fallback")
             return "Recently"
 
@@ -453,12 +453,11 @@ class FormattingService:
         if hours < 1:
             minutes = int(diff.total_seconds() / 60)
             return f"{minutes} minute{'s' if minutes != 1 else ''} ago"
-        elif hours < 24:
+        if hours < 24:
             hours_int = int(hours)
             return f"{hours_int} hour{'s' if hours_int != 1 else ''} ago"
-        else:
-            days = int(hours / 24)
-            return f"{days} day{'s' if days != 1 else ''} ago"
+        days = int(hours / 24)
+        return f"{days} day{'s' if days != 1 else ''} ago"
 
     @staticmethod
     def format_detailed_duration(seconds: float | None) -> str | None:
@@ -505,15 +504,14 @@ class FormattingService:
         # Use 1024 as base for binary prefixes
         if file_size < 1024:
             return f"{file_size} B"
-        elif file_size < 1024 * 1024:
+        if file_size < 1024 * 1024:
             kb = file_size / 1024
             return f"{kb:.1f} KB" if kb < 10 else f"{int(kb)} KB"
-        elif file_size < 1024 * 1024 * 1024:
+        if file_size < 1024 * 1024 * 1024:
             mb = file_size / (1024 * 1024)
             return f"{mb:.1f} MB" if mb < 10 else f"{int(mb)} MB"
-        else:
-            gb = file_size / (1024 * 1024 * 1024)
-            return f"{gb:.2f} GB" if gb < 10 else f"{gb:.1f} GB"
+        gb = file_size / (1024 * 1024 * 1024)
+        return f"{gb:.2f} GB" if gb < 10 else f"{gb:.1f} GB"
 
     @staticmethod
     def get_status_badge_class(status: str) -> str:

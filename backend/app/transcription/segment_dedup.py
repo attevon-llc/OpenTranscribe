@@ -239,8 +239,7 @@ def _remove_exact_duplicates(
             if dur_i >= dur_j:
                 keep[i] = False
                 break  # i is gone; no need to compare it further
-            else:
-                keep[j] = False
+            keep[j] = False
 
 
 def _remove_similar_overlapping_segments(

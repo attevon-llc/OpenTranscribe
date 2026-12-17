@@ -150,7 +150,7 @@ def test_catalog_is_every_provider_but_the_legacy_alias() -> None:
 
     catalog = _get_provider_defaults()
     assert {d.provider for d in catalog} == set(LLMProvider) - {LLMProvider.CLAUDE}
-    assert len(catalog) == len(set(d.provider for d in catalog))
+    assert len(catalog) == len({d.provider for d in catalog})
 
 
 def test_catalog_behaviour_fields_come_from_the_spec() -> None:

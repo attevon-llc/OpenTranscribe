@@ -764,7 +764,7 @@ def test_index_health_keys_an_aliased_index_by_its_alias(client, admin_token_hea
     standin = SimpleNamespace(
         cat=_StandInCat(
             aliases={alias: concrete},
-            docs={concrete: 7, **{name: 0 for name in EXPECTED_INDICES[1:]}},
+            docs={concrete: 7, **dict.fromkeys(EXPECTED_INDICES[1:], 0)},
         )
     )
 

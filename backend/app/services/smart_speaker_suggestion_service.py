@@ -77,21 +77,20 @@ def _determine_confidence_level(confidence: float, embedding_count: int = 1) -> 
             f"Excellent voice match (verified across {embedding_count} recordings)",
             True,
         )
-    elif confidence >= 0.85:
+    if confidence >= 0.85:
         return (
             f"Very strong voice match (verified across {embedding_count} recordings)",
             True,
         )
-    elif confidence >= 0.75:
+    if confidence >= 0.75:
         return (
             f"Strong voice match (verified across {embedding_count} recordings)",
             True,
         )
-    else:
-        return (
-            f"Moderate voice match (verified across {embedding_count} recordings)",
-            False,
-        )
+    return (
+        f"Moderate voice match (verified across {embedding_count} recordings)",
+        False,
+    )
 
 
 def _check_opensearch_profiles_exist(

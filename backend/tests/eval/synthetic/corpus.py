@@ -164,7 +164,7 @@ def _flush_shard(out_dir: Path, index: int, rows: list[str]) -> Path:
 
 def _query_row(query: PlannedQuery) -> dict:
     row = asdict(query)
-    row["gold_turns"] = {k: v for k, v in sorted(query.gold_turns.items())}
+    row["gold_turns"] = dict(sorted(query.gold_turns.items()))
     return row
 
 

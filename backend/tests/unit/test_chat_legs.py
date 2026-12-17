@@ -177,7 +177,7 @@ def test_get_executor_is_thread_safe_under_concurrent_first_use():
         t.start()
     for t in threads:
         t.join()
-    assert len(set(id(e) for e in seen)) == 1
+    assert len({id(e) for e in seen}) == 1
 
 
 def test_a_leg_runs_on_the_shared_executor_not_synchronously():

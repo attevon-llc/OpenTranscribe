@@ -145,18 +145,16 @@ def _blacklist_mfa_token(jti: str, expires_seconds: int) -> bool:
             redis_client.set(key, "1", ex=expires_seconds)
             logger.debug(f"MFA token JTI blacklisted: {jti[:8]}...")
             return True
-        else:
-            # No Redis available - check fail-secure mode
-            if settings.MFA_REQUIRE_REDIS:
-                logger.error("Redis not available for MFA token blacklisting (fail-secure mode)")
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="Auth service unavailable",
-                )
-            else:
-                # Fail-open mode: log warning but allow operation
-                logger.warning("Redis not available for MFA token blacklisting")
-                return False
+        # No Redis available - check fail-secure mode
+        if settings.MFA_REQUIRE_REDIS:
+            logger.error("Redis not available for MFA token blacklisting (fail-secure mode)")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Auth service unavailable",
+            )
+        # Fail-open mode: log warning but allow operation
+        logger.warning("Redis not available for MFA token blacklisting")
+        return False
     except (HTTPException, DomainError):
         raise
     except Exception as e:
@@ -247,16 +245,14 @@ def _is_mfa_token_blacklisted(jti: str) -> bool:
         if redis_client:
             key = f"{MFA_TOKEN_BLACKLIST_PREFIX}{jti}"
             return bool(redis_client.exists(key) > 0)
-        else:
-            # No Redis available - check fail-secure mode
-            if settings.MFA_REQUIRE_REDIS:
-                # Fail-secure: assume token is blacklisted (deny access)
-                logger.error("Redis not available for MFA token blacklist check (fail-secure mode)")
-                return True
-            else:
-                # Fail-open mode: allow operation but log warning
-                logger.warning("Redis not available for MFA token blacklist check")
-                return False
+        # No Redis available - check fail-secure mode
+        if settings.MFA_REQUIRE_REDIS:
+            # Fail-secure: assume token is blacklisted (deny access)
+            logger.error("Redis not available for MFA token blacklist check (fail-secure mode)")
+            return True
+        # Fail-open mode: allow operation but log warning
+        logger.warning("Redis not available for MFA token blacklist check")
+        return False
     except Exception as e:
         logger.exception(f"Failed to check MFA token blacklist: {e}")
         # Fail-secure when Redis required (deny access), fail-open otherwise

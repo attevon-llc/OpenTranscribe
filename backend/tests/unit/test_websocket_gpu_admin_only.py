@@ -9,8 +9,7 @@ from app.api import websockets as ws
 
 
 def _sock():
-    s = AsyncMock()
-    return s
+    return AsyncMock()
 
 
 @pytest.fixture

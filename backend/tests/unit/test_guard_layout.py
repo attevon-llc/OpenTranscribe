@@ -15,7 +15,7 @@ guard = load_guard("check_layout")
 
 
 def _git_tree(tmp_path: Path, files: list[str]) -> Path:
-    root = make_tree(tmp_path / "repo", {rel: "x\n" for rel in files})
+    root = make_tree(tmp_path / "repo", dict.fromkeys(files, "x\n"))
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
     return root

@@ -80,8 +80,7 @@ def test_collection_holds_page_loads_collections_in_one_statement(db_session, no
 
     def run():
         rows, _ = list_platform_holds(db_session, limit=500)
-        mine = [h for h in rows if h.collection and h.collection.user_id == normal_user.id]
-        return mine
+        return [h for h in rows if h.collection and h.collection.user_id == normal_user.id]
 
     sizes, small, large = _flat(db_session, build, run)
     assert sizes == (2, 12)  # control: every row came back

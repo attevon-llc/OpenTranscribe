@@ -179,7 +179,7 @@ def test_every_google_auth_http_call_has_a_short_timeout(monkeypatch: pytest.Mon
         self: Request, url: str, method: str = "GET", body=None, headers=None, timeout=120, **kw
     ):
         seen.append(timeout)
-        return None
+        return
 
     monkeypatch.setattr(Request, "__call__", record)
     bounded = llm_vertex_auth._BoundedRequest()

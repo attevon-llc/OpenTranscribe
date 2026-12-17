@@ -147,11 +147,10 @@ def process_single_speaker(
             media_file_id,
             organization_id=organization_id,
         )
-    else:
-        return self._handle_no_speaker_match(
-            speaker,
-            aggregated_embedding,
-            user_id,
-            media_file_id,
-            organization_id=organization_id,
-        )
+    return self._handle_no_speaker_match(
+        speaker,
+        aggregated_embedding,
+        user_id,
+        media_file_id,
+        organization_id=organization_id,
+    )

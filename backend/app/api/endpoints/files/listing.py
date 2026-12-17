@@ -63,13 +63,12 @@ def _list_load_options() -> list:
     # - selectinload for speakers (one-to-many — avoids Cartesian product)
     #   with load_only for the two fields the speaker summary needs
     # - defer heavy JSON columns not required by the list Pydantic schema
-    list_options = [
+    return [
         joinedload(MediaFile.user),
         selectinload(MediaFile.speakers).load_only(*LIST_SPEAKER_COLUMNS),
         defer(MediaFile.metadata_raw),
         defer(MediaFile.waveform_data),
     ]
-    return list_options
 
 
 def _format_list_page(db: Session, result: list[MediaFile], ctx: RequestContext) -> list:

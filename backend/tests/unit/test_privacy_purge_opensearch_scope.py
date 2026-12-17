@@ -74,8 +74,7 @@ def _world(gov, index, speaker_os_seams) -> SimpleNamespace:
     db = gov.db
 
     def speaker(owner, org):
-        row = make_speaker(db, owner, gov.file(owner, org=org))
-        return row
+        return make_speaker(db, owner, gov.file(owner, org=org))
 
     a1 = speaker(gov.alice, gov.org)  # org A, document UNSTAMPED (predates the backfill)
     a2 = speaker(gov.bob, gov.org)  # org A, document stamped correctly

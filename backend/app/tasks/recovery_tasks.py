@@ -292,7 +292,7 @@ def _read_duration_candidates(user_id: int | None) -> list[_DurationCandidate]:
         if user_id is not None:
             query = query.filter(MediaFile.user_id == user_id)
 
-        candidates = [
+        return [
             _DurationCandidate(
                 id=row.id,
                 uuid=str(row.uuid),
@@ -304,7 +304,6 @@ def _read_duration_candidates(user_id: int | None) -> list[_DurationCandidate]:
             for row in query.all()
             if row.duration is not None  # the abs() filter above already excludes NULL
         ]
-    return candidates
 
 
 def _resolve_durations(

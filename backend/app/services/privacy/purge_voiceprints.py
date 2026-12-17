@@ -548,9 +548,8 @@ def purge_voiceprints_postgres(
     from app.models.speaker import SpeakerProfile
     from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
-    counts: dict[str, int] = {
-        key: 0
-        for key in (
+    counts: dict[str, int] = dict.fromkeys(
+        (
             "speaker_identities_reverted",
             "speaker_links_removed",
             "suggestions_cleared",
@@ -570,8 +569,9 @@ def purge_voiceprints_postgres(
             "profiles_retained",
             "identity_history_events_deleted",
             "upgrade_reviews_voided",
-        )
-    }
+        ),
+        0,
+    )
     from app.services.privacy.purge_file_guard import profile_keeps_protected_voice
     from app.services.privacy.purge_file_guard import scope_protection
 

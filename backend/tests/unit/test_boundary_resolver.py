@@ -11,14 +11,14 @@ from app.transcription.boundary_resolver import smooth_word_speakers
 
 
 def _cfg(**kw: Any) -> BoundarySmoothingConfig:
-    base: dict[str, Any] = dict(
-        enabled=True,
-        max_island_words=3,
-        max_island_duration=10.0,
-        min_flank_words=3,
-        min_silent_gap=0.4,
-        margin_threshold=0.0,
-    )
+    base: dict[str, Any] = {
+        "enabled": True,
+        "max_island_words": 3,
+        "max_island_duration": 10.0,
+        "min_flank_words": 3,
+        "min_silent_gap": 0.4,
+        "margin_threshold": 0.0,
+    }
     base.update(kw)
     return BoundarySmoothingConfig(**base)
 

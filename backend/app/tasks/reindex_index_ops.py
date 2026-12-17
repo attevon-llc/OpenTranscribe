@@ -47,9 +47,8 @@ def _ensure_neural_pipeline_ready() -> bool:
         if ensure_neural_ingest_pipeline():
             logger.info("Neural ingest pipeline ready for reindexing")
             return True
-        else:
-            logger.warning("Neural ingest pipeline not available")
-            return False
+        logger.warning("Neural ingest pipeline not available")
+        return False
     except _OPENSEARCH_ERRORS as e:
         logger.warning(f"Could not setup neural pipeline: {e}", exc_info=True)
         return False

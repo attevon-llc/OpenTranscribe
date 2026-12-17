@@ -299,7 +299,7 @@ def _run_topics(mf: MediaFile, svc: LLMService):
 
         def extract_topics(self, **_: Any):
             svc.chat_completion([{"role": "user", "content": "topics please"}])
-            return None  # task reports "failed" - the run must still be recorded
+            return  # task reports "failed" - the run must still be recorded
 
     ctx = {"file_id": mf.id, "user_id": mf.user_id, "upload_batch_id": None}
     with (

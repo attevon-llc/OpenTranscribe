@@ -458,12 +458,10 @@ def apply_all_filters(query: Query, filters: dict) -> Query:
         query, filters.get("speaker"), name_hidden=filters.get("speaker_name_hidden")
     )
     query = apply_owner_filter(query, filters.get("owner_user_ids"))
-    query = apply_transcript_search_filter(
+    return apply_transcript_search_filter(
         query,
         filters.get("transcript_search"),
         user_id=filters.get("user_id"),
         organization_id=filters["organization_id"],
         include_quarantined=bool(filters.get("include_quarantined", False)),
     )
-
-    return query

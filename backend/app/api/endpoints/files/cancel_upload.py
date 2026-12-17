@@ -74,7 +74,7 @@ def cancel_upload(
             bypass=ctx.bypass,
             request=request,
         )
-        return None
+        return
 
     file_id = db_file.id
 
@@ -136,4 +136,4 @@ def cancel_upload(
             detail="Failed to cancel upload",
         ) from e
 
-    return None
+    return

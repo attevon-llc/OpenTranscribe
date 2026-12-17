@@ -50,7 +50,7 @@ def _raises_a_real_error():
 @_guard_app.task(name="guard.errback")
 def _errback(*args, **kwargs):
     """Stands in for ``pipeline_error.on_pipeline_error``, the link_error that marks a file ERROR."""
-    return None
+    return
 
 
 def _errback_calls_for(task) -> int:

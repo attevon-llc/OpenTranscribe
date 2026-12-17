@@ -251,7 +251,7 @@ class TestGetAccessibleProfileIdsWithSource:
         result = PermissionService.get_accessible_profile_ids_with_source(
             db_session, int(user_a.id), organization_id=None
         )
-        profile_map = {pid: is_own for pid, is_own in result}
+        profile_map = dict(result)
         assert profile_map[int(sharing_setup["profile_a"].id)] is True
 
     def test_shared_profiles_flagged_correctly(self, db_session, user_b, sharing_setup):
@@ -259,7 +259,7 @@ class TestGetAccessibleProfileIdsWithSource:
         result = PermissionService.get_accessible_profile_ids_with_source(
             db_session, int(user_b.id), organization_id=None
         )
-        profile_map = {pid: is_own for pid, is_own in result}
+        profile_map = dict(result)
         assert profile_map[int(sharing_setup["profile_a"].id)] is False
 
     def test_mixed_own_and_shared(self, db_session, user_b, sharing_setup, user_b_own_profile):
@@ -267,7 +267,7 @@ class TestGetAccessibleProfileIdsWithSource:
         result = PermissionService.get_accessible_profile_ids_with_source(
             db_session, int(user_b.id), organization_id=None
         )
-        profile_map = {pid: is_own for pid, is_own in result}
+        profile_map = dict(result)
         assert profile_map[int(user_b_own_profile.id)] is True
         assert profile_map[int(sharing_setup["profile_a"].id)] is False
 

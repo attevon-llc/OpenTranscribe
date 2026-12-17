@@ -36,12 +36,12 @@ DB = cast(Session, None)
 
 
 def _row(status: str = "received", **over: Any) -> DataSubjectRequest:
-    base: dict[str, Any] = dict(
-        id=1, uuid=uuid.uuid4(), kind="export", status=status, channel="self_service",
-        subject_user_id=7, subject_user_uuid=uuid.uuid4(), received_at=NOW,
-        due_at=NOW + timedelta(days=30), extended_due_at=None, extension_reason=None,
-        organization_id=None,
-    )  # fmt: skip
+    base: dict[str, Any] = {
+        "id": 1, "uuid": uuid.uuid4(), "kind": "export", "status": status, "channel": "self_service",
+        "subject_user_id": 7, "subject_user_uuid": uuid.uuid4(), "received_at": NOW,
+        "due_at": NOW + timedelta(days=30), "extended_due_at": None, "extension_reason": None,
+        "organization_id": None,
+    }  # fmt: skip
     return DataSubjectRequest(**{**base, **over})
 
 

@@ -43,10 +43,10 @@ def _aggregate(head_p: float) -> dict[str, Any]:
     results = [_result("M", head_p, f"m{i}") for i in range(5)] + [
         _result("F", 1 - head_p, f"f{i}") for i in range(5)
     ]
-    audio = dict(
-        ((("R", r.ref_speaker)), audio_model.AudioSpeaker(r.sex, 0.9, r.sex, [(4.0, True)]))
+    audio = {
+        (("R", r.ref_speaker)): audio_model.AudioSpeaker(r.sex, 0.9, r.sex, [(4.0, True)])
         for r in results
-    )
+    }
     agg: dict[str, Any] = {}
     for name in ("ami_test", "icsi"):
         agg |= evaluate.head_only_metrics(name, results)

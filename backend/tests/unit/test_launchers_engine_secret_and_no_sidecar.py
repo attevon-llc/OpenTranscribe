@@ -46,6 +46,9 @@ ENSURE_CALL = re.compile(r"\bensure_engine_secret\b|\bot_engine_internal_secret\
 # Also a checked `if ! docker compose ... up` (the shape every health-gated bring-up uses).
 UP_LINE = re.compile(r"^\s*(?:(?:el)?if\s+!\s+)?(?:docker compose|dc)\b[^#\n]*\bup\b")
 FUNC_START = re.compile(r"^(?:function\s+)?([A-Za-z_]\w*)\s*(?:\(\s*\))?\s*\{\s*$")
+LAYOUT_MIGRATION = re.compile(
+    r"^# --- BEGIN layout-migration ---$.*?^# --- END layout-migration ---$", re.M | re.S
+)
 
 
 def _read(rel: str) -> str:
@@ -105,10 +108,35 @@ def test_windows_launcher_creates_the_secret_before_compose_up() -> None:
     assert "RandomNumberGenerator" in text[:up_at]
 
 
+def _sidecar_names(text: str) -> list[str]:
+    """Sidecar overlay names the text uses, outside the layout-migration block.
+
+    That block (opentranscribe.sh and its verbatim copy in install-offline-package.sh) names every
+    overlay an older release shipped in order to move it OUT of an install; it is the one place a
+    deleted overlay may still be named.
+    """
+    text = LAYOUT_MIGRATION.sub("", text)
+    return [name for name in SIDECAR_FILES if name in text]
+
+
+def test_the_sidecar_scan_fires_outside_the_layout_migration_block() -> None:
+    """Must-fire control: only the block is exempt, so a name anywhere else still fails."""
+    block = (
+        "# --- BEGIN layout-migration ---\n"
+        "OT_LAYOUT_LEGACY_OVERLAYS=(docker-compose.diar-native.yml)\n"
+        "# --- END layout-migration ---\n"
+    )
+    assert _sidecar_names(block) == []
+    assert _sidecar_names(block + "docker compose -f docker-compose.diar-native.yml up\n") == [
+        "docker-compose.diar-native.yml"
+    ]
+    unterminated = block.replace("# --- END layout-migration ---\n", "")
+    assert _sidecar_names(unterminated) == ["docker-compose.diar-native.yml"]
+
+
 @pytest.mark.parametrize("rel", SIDECAR_FREE)
 def test_no_launcher_names_a_deleted_sidecar_compose_file(rel: str) -> None:
-    text = _read(rel)
-    assert [name for name in SIDECAR_FILES if name in text] == []
+    assert _sidecar_names(_read(rel)) == []
 
 
 def test_manifest_ships_the_engine_gpu_overlay() -> None:

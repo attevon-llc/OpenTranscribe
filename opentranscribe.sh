@@ -58,8 +58,8 @@ fi
 : "${OT_STOP_GRACE_GPU:=30}"
 
 # Seconds `start`, `restart` and `update` wait for the stack to become healthy: the backend's 600s
-# healthcheck start_period plus margin. One budget for both waits (perform_phased_restart's /health
-# poll and `up --wait`), so they cannot drift apart.
+# healthcheck start_period plus margin. One budget for both waits (perform_phased_restart's
+# /health/ready poll and `up --wait`), so they cannot drift apart.
 STACK_HEALTH_TIMEOUT=900
 
 # Fallback definition: common.sh is sourced conditionally above (an install predating
@@ -525,6 +525,139 @@ warn_engine_models_missing() {
         echo -e "${YELLOW}⚠️  Engine models are not provisioned (${cache_dir:-./models}/engine/engine-provision.json missing).${NC}"
         echo -e "${YELLOW}   The engine stays not-ready until you run: ./opentranscribe.sh download-models${NC}"
     fi
+}
+
+# ===== install layout =====
+
+# --- BEGIN layout-migration ---
+# Moves an install to this release's layout once, with a backup first (docs/design/repo-hardening,
+# README "What the 0.7.0 manager does"). The offline package ships no opentranscribe.sh, so
+# scripts/install-offline-package.sh holds this block verbatim;
+# backend/tests/unit/tooling/test_manager_layout_migration.py fails when the copies differ.
+
+# Every root overlay a 0.5.x or 0.6.x release shipped: release-manifest.txt at v0.5.0, v0.5.1,
+# v0.6.0 and v0.6.1, and the offline installer of those tags. Fixed here rather than read from the
+# installed manifest, which a 0.6.x update-full may already have replaced with the new one.
+OT_LAYOUT_LEGACY_OVERLAYS=(
+    docker-compose.backup.yml docker-compose.blackwell.yml docker-compose.db-roles.yml
+    docker-compose.diar-native-gpu.yml docker-compose.diar-native.yml docker-compose.gpu-scale.yml
+    docker-compose.gpu-split.yml docker-compose.gpu.yml docker-compose.lite.yml
+    docker-compose.nginx.yml docker-compose.offline.yml docker-compose.prod.yml
+    docker-compose.scratch-tmpfs.yml
+)
+
+# The base file uses `env_file` with `required`, which Compose reads from 2.24.0 on (contract C17).
+OT_COMPOSE_MIN_VERSION="2.24.0"
+
+# Return 1, with the remedy, when Docker Compose is missing or older than the floor. Runs before
+# anything is stopped, moved or downloaded.
+ot_compose_version_ok() {
+    local have
+    have=$(docker compose version --short 2>/dev/null || true)
+    have="${have#v}"
+    have="${have%%[-+]*}"
+    case "$have" in [0-9]*.[0-9]*) ;; *) have="" ;; esac
+    if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$OT_COMPOSE_MIN_VERSION" "$have" | sort -V | sed -n 1p)" = "$OT_COMPOSE_MIN_VERSION" ]; then
+        return 0
+    fi
+    echo -e "${RED}❌ Docker Compose ${have:-(not found)} is older than ${OT_COMPOSE_MIN_VERSION}, which this release needs.${NC}" >&2
+    echo -e "${YELLOW}   Nothing was changed. Update Docker Compose, then run this command again.${NC}" >&2
+    return 1
+}
+
+# Print the paths manifest $1 lists, one per line; with $2 = skip-preserve, without its `preserve`
+# entries (user-owned files). A missing manifest lists nothing.
+ot_manifest_paths() {
+    local line path flags
+    [ -f "$1" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in '' | '#'*) continue ;; esac
+        path=$(printf '%s' "$line" | cut -f1 | tr -d '[:space:]')
+        flags=$(printf '%s' "$line" | cut -s -f2)
+        [ -n "$path" ] || continue
+        if [ "${2:-}" = skip-preserve ]; then
+            case ",$flags," in *,preserve,*) continue ;; esac
+        fi
+        printf '%s\n' "$path"
+    done <"$1"
+}
+
+# Whether $1 may be archived: a regular file inside the install, and none of the paths every
+# release keeps (C1, C4) or the user owns (.env, certificates, secrets, models, backups; C9, C10).
+ot_layout_path_movable() {
+    case "$1" in
+        '' | /* | .. | ../* | */.. | */../*) return 1 ;;
+        .env | .env.* | docker-compose.yml | opentranscribe.sh | release-manifest.txt | setup-opentranscribe.sh) return 1 ;;
+        backups/* | secrets/* | models/* | nginx/ssl/* | logs/*) return 1 ;;
+    esac
+    [ -f "$1" ]
+}
+
+# Print the paths to archive: a fixed legacy overlay, or a non-`preserve` entry of the previous
+# manifest $2, that the list $1 of what this release ships does not name. Without $1 nothing is
+# stale: an install that cannot say what it ships keeps every file.
+ot_layout_stale_paths() {
+    local current="$1" previous="${2:-}" listed path
+    [ -f "$current" ] || return 0
+    listed=$(ot_manifest_paths "$current")
+    {
+        printf '%s\n' "${OT_LAYOUT_LEGACY_OVERLAYS[@]}"
+        if [ -n "$previous" ]; then ot_manifest_paths "$previous" skip-preserve; fi
+    } | sort -u | while IFS= read -r path; do
+        if grep -Fqx -- "$path" <<<"$listed"; then continue; fi
+        if ot_layout_path_movable "$path"; then printf '%s\n' "$path"; fi
+    done
+}
+
+# Archive what this release no longer ships: copy it and .env to backups/layout-<UTC time>/, stop
+# the stack with the function named by $3, then move it there. $1 lists what this release ships
+# (manifest format); $2 is the manifest the update replaced, or empty, and is consumed. `.env` is
+# copied, never edited. A second run finds nothing stale and changes nothing.
+migrate_install_layout() {
+    local current="$1" previous="${2:-}" stop_stack="$3" stale backup path
+    ot_compose_version_ok || return 1
+    stale=$(ot_layout_stale_paths "$current" "$previous")
+    if [ -z "$stale" ]; then
+        if [ -n "$previous" ]; then rm -f "$previous"; fi
+        return 0
+    fi
+    backup="backups/layout-$(date -u +%Y%m%dT%H%M%SZ)"
+    echo -e "${YELLOW}📦 Moving files this release no longer ships to ${backup}/:${NC}"
+    (umask 077 && mkdir -p "$backup") || return 1
+    if [ -f .env ]; then cp -p .env "$backup/.env" || return 1; fi
+    while IFS= read -r path; do
+        echo "  • $path"
+        mkdir -p "$backup/$(dirname "$path")" || return 1
+        cp -p "$path" "$backup/$path" || return 1
+    done <<<"$stale"
+    if ! "$stop_stack"; then
+        echo -e "${RED}❌ Could not stop the stack; nothing was moved (copies are in ${backup}/).${NC}"
+        return 1
+    fi
+    while IFS= read -r path; do
+        mv -f "$path" "$backup/$path" || return 1
+    done <<<"$stale"
+    if [ -n "$previous" ] && [ -f "$previous" ]; then mv -f "$previous" "$backup/release-manifest.txt"; fi
+    echo -e "${GREEN}✓ Install layout updated; volumes and .env untouched${NC}"
+}
+# --- END layout-migration ---
+
+# The manifest an update-full replaced, left for the downloaded manager (`update-full --continue`)
+# to archive what the new release dropped. A fixed name: it is read by the NEXT release's manager.
+LAYOUT_PREVIOUS_MANIFEST="release-manifest.txt.previous"
+
+# migrate_install_layout's stop step: `down --remove-orphans` through this release's chain (same
+# project name, from the base file), so containers of services the release dropped go too. Never
+# `-v`: named volumes are the user's data (https://docs.docker.com/reference/cli/docker/compose/down/).
+layout_stop_stack() {
+    local compose_files
+    local -a compose_chain
+    apply_deployment_pins
+    compose_files=$(get_compose_files)
+    read -r -a compose_chain <<<"$compose_files"
+    ensure_engine_secret
+    ot_drain_gpu_workers "$compose_files"
+    docker compose "${compose_chain[@]}" down --remove-orphans
 }
 
 # ===== deployment pins =====
@@ -1075,7 +1208,7 @@ perform_phased_restart() {
     local compose_files="$1"
     local -a compose_chain
     read -r -a compose_chain <<< "$compose_files"
-    local backend_port waited max_wait state failure
+    local backend_port waited max_wait state failure body checks
 
     ensure_engine_secret
     backend_port=$(read_env_value BACKEND_PORT)
@@ -1090,15 +1223,16 @@ perform_phased_restart() {
         return 1
     fi
 
-    # Phase 2: poll /health directly. 15 minutes covers any realistic cold-boot
-    # migration path.
+    # Phase 2: poll /health/ready, not /health: liveness answers before the schema is at head,
+    # readiness only once PostgreSQL, Redis and the schema are (backend/app/api/health.py).
+    # 15 minutes covers any realistic cold-boot migration path.
     echo -e "${BLUE}⏳ Waiting for backend to become healthy (up to 15 minutes)...${NC}"
     waited=0
     max_wait=$STACK_HEALTH_TIMEOUT
     failure="failed to become healthy within ${max_wait}s"
     while [ $waited -lt $max_wait ]; do
         if curl -sf --connect-timeout 2 --max-time 4 \
-            "http://localhost:${backend_port}/health" >/dev/null 2>&1; then
+            "http://localhost:${backend_port}/health/ready" >/dev/null 2>&1; then
             echo -e "${GREEN}✓ Backend healthy after ${waited}s${NC}"
             failure=""
             break
@@ -1121,6 +1255,17 @@ perform_phased_restart() {
 
     if [ -n "$failure" ]; then
         echo -e "${RED}❌ Backend ${failure}${NC}"
+        # Name the failing dependency from one unfiltered read of the readiness body
+        # ({"status":"not_ready","checks":{"postgres":"ok","schema":"..."}}); no jq on an install.
+        body=$(curl -s --connect-timeout 2 --max-time 4 "http://localhost:${backend_port}/health/ready" 2>/dev/null || true)
+        checks=$(printf '%s' "$body" | sed -n 's/.*"checks"[[:space:]]*:[[:space:]]*{\([^}]*\)}.*/\1/p' | tr ',' '\n' |
+            sed -E 's/^[[:space:]]*"([^"]+)"[[:space:]]*:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1: \2/' | grep -v ': ok$' || true)
+        if [ -n "$checks" ]; then
+            echo -e "${YELLOW}Not ready (/health/ready):${NC}"
+            printf '  • %s\n' "$checks"
+        elif [ -z "$body" ]; then
+            echo -e "${YELLOW}The backend never answered /health/ready.${NC}"
+        fi
         echo -e "${YELLOW}Last 40 lines of backend logs:${NC}"
         docker compose "${compose_chain[@]}" logs --tail 40 backend 2>&1 || true
         return 1
@@ -1270,6 +1415,8 @@ function show_help {
 
 cmd_start() {
     check_environment
+    # First, before any fix below touches the install: the Compose floor, then the layout move.
+    migrate_install_layout release-manifest.txt "" layout_stop_stack || exit 1
     declare -F ot_require_service_credentials >/dev/null && { ot_require_service_credentials .env || exit 1; }
     # `|| true`: same set -e / exit-7-remedy hazard: a failing
     # fix call — a failed fix here must not abort this command before the actual
@@ -1320,6 +1467,7 @@ cmd_stop() {
 
 cmd_restart() {
     check_environment
+    migrate_install_layout release-manifest.txt "" layout_stop_stack || exit 1
     # `|| true`: same set -e / exit-7-remedy hazard: a failing
     # fix call — a failed fix here must not abort this command before the actual
     # `docker compose` step runs and reports its own, more specific error.
@@ -1543,12 +1691,21 @@ update_check_rollback_compat() {
 }
 
 # The teardown/pull/restart sequence shared by `update` and `update-full`.
+# $1 the compose chain. Any further arguments are a command to run after every refusal and the
+# pull but before the teardown (update-full's layout move, which stops the stack itself), so a
+# refused upgrade leaves the running stack exactly as it was. The chain is resolved again after it:
+# the move can take a file the old chain named.
 run_upgrade_sequence() {
     local compose_files="$1"
+    shift || true
 
     preflight_upgrade_env || exit 1
     refuse_data_service_downgrade "$compose_files" || exit 1
     compose_pull_for_upgrade "$compose_files" || exit 1
+    if [ "$#" -gt 0 ]; then
+        "$@" || exit 1
+        compose_files=$(get_compose_files)
+    fi
     compose_down_for_upgrade "$compose_files" || exit 1
     [ -z "${UPDATE_TARGET_VERSION:-}" ] || update_pin_image_tag
 
@@ -1824,41 +1981,13 @@ update_refuse_signed_downgrade() {
     fi
 }
 
-cmd_update_full() {
-    # The dispatcher passes the subcommand itself as $1.
-    shift || true
-    # The override is a per-run flag only: a value left in the environment must not turn verification off.
-    # Exported because scripts/lib/release-verify.sh, sourced above, is what reads it.
-    export RELEASE_ALLOW_UNSIGNED=0
-    unset OPENTRANSCRIBE_ALLOW_UNSIGNED
-    local arg allow_downgrade=false
-    for arg in "$@"; do
-        case "$arg" in
-            --allow-unsigned) export RELEASE_ALLOW_UNSIGNED=1 ;;
-            --allow-downgrade) allow_downgrade=true ;;
-            *)
-                echo -e "${RED}❌ Unknown option for update-full: ${arg}${NC}"
-                echo "Usage: ./opentranscribe.sh update-full [--allow-unsigned] [--allow-downgrade]"
-                exit 2
-                ;;
-        esac
-    done
-    check_environment
-    echo -e "${YELLOW}📥 Full update: Updating configuration files and Docker images...${NC}"
-    echo ""
-
-    local branch encoded_branch github_raw
-    branch=$(resolve_config_ref) || exit 1
-
-    # URL-encode the branch name (replace / with %2F for feature branches)
-    encoded_branch="${branch//\//%2F}"
-    # OPENTRANSCRIBE_RAW_BASE: unset for real installs; the release rehearsal points it at a
-    # loopback server holding the commit under test (scripts/release/rehearse-local-source.sh).
-    github_raw="${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}/${encoded_branch}"
-
-    # Fail closed: nothing below is downloaded until the signed file list for this ref verifies.
-    update_require_signature "$branch" || exit 1
-    update_refuse_signed_downgrade "$branch" "$allow_downgrade" || exit 1
+# Download and verify the release's files for ref $1 from $2 (raw base URL), then hand over: exec the
+# manager just downloaded with `update-full --continue`, so a release can change the layout (or
+# anything else the rest of the update does) with no manual step. Never returns.
+update_full_download_and_hand_over() {
+    local branch="$1" github_raw="$2"
+    # The Compose floor (C17) before the first file of this install changes.
+    ot_compose_version_ok || exit 1
 
     # Backup current opentranscribe.sh
     cp opentranscribe.sh opentranscribe.sh.bak 2>/dev/null || true
@@ -1870,8 +1999,62 @@ cmd_update_full() {
     cp docker-compose.yml docker-compose.yml.bak 2>/dev/null || true
 
     update_fetch_manifest "$branch" "$github_raw"
+    # Kept for the downloaded manager, which archives what the new list drops. A copy left by an
+    # unfinished earlier run is the older list, so it wins.
+    if [ ! -f "$LAYOUT_PREVIOUS_MANIFEST" ] && [ -f release-manifest.txt ]; then
+        cp release-manifest.txt "$LAYOUT_PREVIOUS_MANIFEST"
+    fi
     update_download_manifest_artifacts "$branch" "$github_raw"
     [ "${RELEASE_SIGNING_MODE:-}" = verified ] && printf '%s\n' "$branch" > .opentranscribe-release
+
+    echo -e "${BLUE}↪ Continuing with the downloaded opentranscribe.sh...${NC}"
+    exec "${BASH:-bash}" ./opentranscribe.sh update-full --continue
+}
+
+cmd_update_full() {
+    # The dispatcher passes the subcommand itself as $1.
+    shift || true
+    # The override is a per-run flag only: a value left in the environment must not turn verification off.
+    # Exported because scripts/lib/release-verify.sh, sourced above, is what reads it.
+    export RELEASE_ALLOW_UNSIGNED=0
+    unset OPENTRANSCRIBE_ALLOW_UNSIGNED
+    local arg allow_downgrade=false resume=false
+    for arg in "$@"; do
+        case "$arg" in
+            --allow-unsigned) export RELEASE_ALLOW_UNSIGNED=1 ;;
+            --allow-downgrade) allow_downgrade=true ;;
+            # Set by the handover below: the files are downloaded and verified, the rest runs here.
+            --continue) resume=true ;;
+            *)
+                echo -e "${RED}❌ Unknown option for update-full: ${arg}${NC}"
+                echo "Usage: ./opentranscribe.sh update-full [--allow-unsigned] [--allow-downgrade] [--continue]"
+                exit 2
+                ;;
+        esac
+    done
+    check_environment
+
+    if [ "$resume" = false ]; then
+        echo -e "${YELLOW}📥 Full update: Updating configuration files and Docker images...${NC}"
+        echo ""
+
+        local branch encoded_branch github_raw
+        branch=$(resolve_config_ref) || exit 1
+
+        # URL-encode the branch name (replace / with %2F for feature branches)
+        encoded_branch="${branch//\//%2F}"
+        # OPENTRANSCRIBE_RAW_BASE: unset for real installs; the release rehearsal points it at a
+        # loopback server holding the commit under test (scripts/release/rehearse-local-source.sh).
+        github_raw="${OPENTRANSCRIBE_RAW_BASE:-https://raw.githubusercontent.com/attevon-llc/OpenTranscribe}/${encoded_branch}"
+
+        # Fail closed: nothing below is downloaded until the signed file list for this ref verifies.
+        update_require_signature "$branch" || exit 1
+        update_refuse_signed_downgrade "$branch" "$allow_downgrade" || exit 1
+        update_full_download_and_hand_over "$branch" "$github_raw"
+    fi
+
+    # The downloaded manager from here on. The Compose floor first, as in the download step above.
+    ot_compose_version_ok || exit 1
     update_report_env_drift
 
     echo ""
@@ -1885,8 +2068,10 @@ cmd_update_full() {
     compose_files=$(get_compose_files)
     # Same gate as `update` and the same phased startup: a bare `up -d` lets compose's dependency
     # resolver give up on the backend's health wait and SIGTERM it mid-Alembic, and update-full is
-    # the MORE likely of the two to run a long migration chain (#410).
-    run_upgrade_sequence "$compose_files"
+    # the MORE likely of the two to run a long migration chain (#410). The layout move runs inside
+    # it, after the #410 refusals, so a refused upgrade leaves the running stack untouched.
+    run_upgrade_sequence "$compose_files" \
+        migrate_install_layout release-manifest.txt "$LAYOUT_PREVIOUS_MANIFEST" layout_stop_stack
 
     update_print_model_cache_note
 

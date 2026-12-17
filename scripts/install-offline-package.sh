@@ -186,6 +186,149 @@ validate_system() {
 }
 
 #######################
+# INSTALL LAYOUT
+#######################
+
+# --- BEGIN layout-migration ---
+# Moves an install to this release's layout once, with a backup first (docs/design/repo-hardening,
+# README "What the 0.7.0 manager does"). The offline package ships no opentranscribe.sh, so
+# scripts/install-offline-package.sh holds this block verbatim;
+# backend/tests/unit/tooling/test_manager_layout_migration.py fails when the copies differ.
+
+# Every root overlay a 0.5.x or 0.6.x release shipped: release-manifest.txt at v0.5.0, v0.5.1,
+# v0.6.0 and v0.6.1, and the offline installer of those tags. Fixed here rather than read from the
+# installed manifest, which a 0.6.x update-full may already have replaced with the new one.
+OT_LAYOUT_LEGACY_OVERLAYS=(
+    docker-compose.backup.yml docker-compose.blackwell.yml docker-compose.db-roles.yml
+    docker-compose.diar-native-gpu.yml docker-compose.diar-native.yml docker-compose.gpu-scale.yml
+    docker-compose.gpu-split.yml docker-compose.gpu.yml docker-compose.lite.yml
+    docker-compose.nginx.yml docker-compose.offline.yml docker-compose.prod.yml
+    docker-compose.scratch-tmpfs.yml
+)
+
+# The base file uses `env_file` with `required`, which Compose reads from 2.24.0 on (contract C17).
+OT_COMPOSE_MIN_VERSION="2.24.0"
+
+# Return 1, with the remedy, when Docker Compose is missing or older than the floor. Runs before
+# anything is stopped, moved or downloaded.
+ot_compose_version_ok() {
+    local have
+    have=$(docker compose version --short 2>/dev/null || true)
+    have="${have#v}"
+    have="${have%%[-+]*}"
+    case "$have" in [0-9]*.[0-9]*) ;; *) have="" ;; esac
+    if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$OT_COMPOSE_MIN_VERSION" "$have" | sort -V | sed -n 1p)" = "$OT_COMPOSE_MIN_VERSION" ]; then
+        return 0
+    fi
+    echo -e "${RED}❌ Docker Compose ${have:-(not found)} is older than ${OT_COMPOSE_MIN_VERSION}, which this release needs.${NC}" >&2
+    echo -e "${YELLOW}   Nothing was changed. Update Docker Compose, then run this command again.${NC}" >&2
+    return 1
+}
+
+# Print the paths manifest $1 lists, one per line; with $2 = skip-preserve, without its `preserve`
+# entries (user-owned files). A missing manifest lists nothing.
+ot_manifest_paths() {
+    local line path flags
+    [ -f "$1" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in '' | '#'*) continue ;; esac
+        path=$(printf '%s' "$line" | cut -f1 | tr -d '[:space:]')
+        flags=$(printf '%s' "$line" | cut -s -f2)
+        [ -n "$path" ] || continue
+        if [ "${2:-}" = skip-preserve ]; then
+            case ",$flags," in *,preserve,*) continue ;; esac
+        fi
+        printf '%s\n' "$path"
+    done <"$1"
+}
+
+# Whether $1 may be archived: a regular file inside the install, and none of the paths every
+# release keeps (C1, C4) or the user owns (.env, certificates, secrets, models, backups; C9, C10).
+ot_layout_path_movable() {
+    case "$1" in
+        '' | /* | .. | ../* | */.. | */../*) return 1 ;;
+        .env | .env.* | docker-compose.yml | opentranscribe.sh | release-manifest.txt | setup-opentranscribe.sh) return 1 ;;
+        backups/* | secrets/* | models/* | nginx/ssl/* | logs/*) return 1 ;;
+    esac
+    [ -f "$1" ]
+}
+
+# Print the paths to archive: a fixed legacy overlay, or a non-`preserve` entry of the previous
+# manifest $2, that the list $1 of what this release ships does not name. Without $1 nothing is
+# stale: an install that cannot say what it ships keeps every file.
+ot_layout_stale_paths() {
+    local current="$1" previous="${2:-}" listed path
+    [ -f "$current" ] || return 0
+    listed=$(ot_manifest_paths "$current")
+    {
+        printf '%s\n' "${OT_LAYOUT_LEGACY_OVERLAYS[@]}"
+        if [ -n "$previous" ]; then ot_manifest_paths "$previous" skip-preserve; fi
+    } | sort -u | while IFS= read -r path; do
+        if grep -Fqx -- "$path" <<<"$listed"; then continue; fi
+        if ot_layout_path_movable "$path"; then printf '%s\n' "$path"; fi
+    done
+}
+
+# Archive what this release no longer ships: copy it and .env to backups/layout-<UTC time>/, stop
+# the stack with the function named by $3, then move it there. $1 lists what this release ships
+# (manifest format); $2 is the manifest the update replaced, or empty, and is consumed. `.env` is
+# copied, never edited. A second run finds nothing stale and changes nothing.
+migrate_install_layout() {
+    local current="$1" previous="${2:-}" stop_stack="$3" stale backup path
+    ot_compose_version_ok || return 1
+    stale=$(ot_layout_stale_paths "$current" "$previous")
+    if [ -z "$stale" ]; then
+        if [ -n "$previous" ]; then rm -f "$previous"; fi
+        return 0
+    fi
+    backup="backups/layout-$(date -u +%Y%m%dT%H%M%SZ)"
+    echo -e "${YELLOW}📦 Moving files this release no longer ships to ${backup}/:${NC}"
+    (umask 077 && mkdir -p "$backup") || return 1
+    if [ -f .env ]; then cp -p .env "$backup/.env" || return 1; fi
+    while IFS= read -r path; do
+        echo "  • $path"
+        mkdir -p "$backup/$(dirname "$path")" || return 1
+        cp -p "$path" "$backup/$path" || return 1
+    done <<<"$stale"
+    if ! "$stop_stack"; then
+        echo -e "${RED}❌ Could not stop the stack; nothing was moved (copies are in ${backup}/).${NC}"
+        return 1
+    fi
+    while IFS= read -r path; do
+        mv -f "$path" "$backup/$path" || return 1
+    done <<<"$stale"
+    if [ -n "$previous" ] && [ -f "$previous" ]; then mv -f "$previous" "$backup/release-manifest.txt"; fi
+    echo -e "${GREEN}✓ Install layout updated; volumes and .env untouched${NC}"
+}
+# --- END layout-migration ---
+
+# migrate_install_layout's stop step for an offline install: the chain opentr.sh starts it with.
+# `down --remove-orphans`, never `-v`: named volumes are the user's data.
+offline_stop_stack() {
+    local -a chain=(-f docker-compose.yml)
+    if [ -f docker-compose.offline.yml ]; then chain+=(-f docker-compose.offline.yml); fi
+    docker compose "${chain[@]}" down --remove-orphans
+}
+
+# Before anything is installed: the Compose floor, and on a re-install over an older offline
+# install, the root overlays this package no longer installs go to backups/layout-<UTC time>/.
+# Same step as opentranscribe.sh's update-full, start and restart.
+migrate_existing_install() {
+    local shipped file rc=0
+    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ]; then
+        ot_compose_version_ok
+        return
+    fi
+    shipped=$(mktemp)
+    for file in "$SCRIPT_DIR"/config/docker-compose*.yml; do
+        if [ -f "$file" ]; then basename "$file" >>"$shipped"; fi
+    done
+    (cd "$INSTALL_DIR" && migrate_install_layout "$shipped" "" offline_stop_stack) || rc=$?
+    rm -f "$shipped"
+    return "$rc"
+}
+
+#######################
 # PACKAGE VERIFICATION
 #######################
 
@@ -701,6 +844,7 @@ main() {
     # Run installation steps
     validate_system
     verify_package
+    migrate_existing_install
     load_docker_images
     install_files
     install_models

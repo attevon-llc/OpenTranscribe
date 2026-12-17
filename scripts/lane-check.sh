@@ -47,6 +47,7 @@ HOOK_GUARDS=(
     "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"
     "audit-tests=audit-tests"
+    "shell-helpers=guard-shell-helpers"
     "docs-vs-code=docs-vs-code"
     "parity-ledger=check-parity-ledger"
     "tier-matrix=check-tier-matrix"

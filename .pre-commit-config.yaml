@@ -778,6 +778,15 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+      # scripts/lib/log.sh is the one home of the logging and exit helpers (die, log, print_error,
+      # ...); a shell file outside scripts/lib/ that defines its own is counted against
+      # baselines/shell_helpers.txt. Stdlib, well under a second.
+      - id: guard-shell-helpers
+        name: shell logging and exit helpers live in scripts/lib (baselined)
+        entry: python3 scripts/guards/check_shell_helpers.py
+        language: system
+        pass_filenames: false
+        files: \.sh$|^scripts/guards/(check_shell_helpers\.py|_baseline\.py|(baselines|allowlists)/shell_helpers\.txt)$
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

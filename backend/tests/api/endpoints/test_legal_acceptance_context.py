@@ -188,7 +188,7 @@ def test_org_admin_lists_only_their_orgs_acceptances(
 
     r = client.get("/api/legal/acknowledgments?organization=current", headers=user_token_headers)
     assert r.status_code == 200, r.text
-    rows = r.json()
+    rows = r.json()["items"]
     assert len(rows) == 1 and rows[0]["scope"] == "organization"
     assert rows[0]["organization_uuid"] == str(org.uuid)
 
@@ -197,5 +197,5 @@ def test_org_admin_lists_only_their_orgs_acceptances(
     r = client.get("/api/legal/acknowledgments?organization=current", headers=user_token_headers)
     assert r.status_code == 403
     assert client.get("/api/legal/acknowledgments", headers=user_token_headers).status_code == 403
-    all_rows = client.get("/api/legal/acknowledgments", headers=admin_token_headers).json()
+    all_rows = client.get("/api/legal/acknowledgments", headers=admin_token_headers).json()["items"]
     assert any(row["user_email"] == admin_user.email for row in all_rows)

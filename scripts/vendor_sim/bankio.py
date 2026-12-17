@@ -17,7 +17,7 @@ import numpy as np
 from speaker_bank import store
 from speaker_bank.catalog import Recording
 from speaker_bank.errors import BankError
-from speaker_bank.paths import UNIT_TOLERANCE, MissingKeyData
+from speaker_bank.paths import UNIT_TOLERANCE, MissingKeyDataError
 from speaker_bank.store import Layout, parse_jsonl, read_tensors
 
 
@@ -42,7 +42,9 @@ def load_vendor_key(
     for rec in recordings:
         base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
         if not base.is_file():
-            raise MissingKeyData(f'{key_id}/{rec.key}: no file (leg SX-L4 has not run: {base})')
+            raise MissingKeyDataError(
+                f'{key_id}/{rec.key}: no file (leg SX-L4 has not run: {base})'
+            )
         tensors, _ = read_tensors(base)
         vectors = np.asarray(tensors['vectors'], dtype=np.float64)
         if vectors.size and not np.all(
@@ -83,7 +85,7 @@ def load_turn_spans(
     for rec in recordings:
         base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
         if not base.is_file():
-            raise MissingKeyData(f'{key_id}/{rec.key}: no file ({base})')
+            raise MissingKeyDataError(f'{key_id}/{rec.key}: no file ({base})')
         tensors, _ = read_tensors(base)
         vectors = np.asarray(tensors['vectors'], dtype=np.float64)
         rows = parse_jsonl(

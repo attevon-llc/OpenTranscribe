@@ -62,7 +62,7 @@ EXIT_ERROR = 1
 EXIT_NO_LABEL = 3
 
 
-class LicenseLabelMissing(ValueError):
+class LicenseLabelMissingError(ValueError):
     """The scanned image declared no `org.opencontainers.image.licenses` label.
 
     Deliberately its own type, and deliberately NOT the type raised when the identity
@@ -179,7 +179,7 @@ def promote_file(path: str) -> str:
     amended = json.loads(json.dumps(original))
     license_id = promote_license(amended)
     if license_id is None:
-        raise LicenseLabelMissing(f'no {OCI_LICENSE_LABEL} label recorded in {path}')
+        raise LicenseLabelMissingError(f'no {OCI_LICENSE_LABEL} label recorded in {path}')
     _assert_identity_preserved(original, amended)
 
     directory = os.path.dirname(os.path.abspath(path))
@@ -205,7 +205,7 @@ def main(argv: list[str]) -> int:
         return EXIT_ERROR
     try:
         license_id = promote_file(argv[2])
-    except LicenseLabelMissing as exc:
+    except LicenseLabelMissingError as exc:
         print(str(exc), file=sys.stderr)
         return EXIT_NO_LABEL
     except (ValueError, OSError, json.JSONDecodeError) as exc:

@@ -312,7 +312,7 @@ def segments(rng: random.Random) -> list[dict[str, Any]]:
     return cases
 
 
-class NextWindow(Exception):
+class NextWindowError(Exception):
     """Raised when generate_segments starts its second window."""
 
 
@@ -341,7 +341,7 @@ def scripted_words(rng: random.Random, start: float, end: float) -> list[dict[st
 def window_tokens(rng: random.Random, size: int) -> list[int]:
     """A timestamp-mode hypothesis whose timestamps fit a window of ``size`` frames."""
     limit = max(1, size // 2)
-    cuts = sorted(rng.sample(range(0, limit + 1), k=min(limit + 1, rng.randint(2, 7))))
+    cuts = sorted(rng.sample(range(limit + 1), k=min(limit + 1, rng.randint(2, 7))))
     tokens = []
     for index, position in enumerate(cuts):
         tokens.append(TIMESTAMP_BEGIN + position)
@@ -395,7 +395,7 @@ def hallucination_case(rng: random.Random) -> dict[str, Any]:
     def split_once(**kwargs: Any) -> Any:
         seen.append(kwargs['seek'])
         if len(seen) > 1:
-            raise NextWindow
+            raise NextWindowError
         return real_split(**kwargs)
 
     result = SimpleNamespace(sequences_ids=[tokens], no_speech_prob=0.0)
@@ -425,7 +425,7 @@ def hallucination_case(rng: random.Random) -> dict[str, Any]:
             np.zeros((1, content_frames + 1), np.float32), tokenizer, options, False
         ):
             yielded.append([segment.start, segment.end])
-    except NextWindow:
+    except NextWindowError:
         pass
     return {
         'window_seek': window_seek,

@@ -43,7 +43,7 @@ from speaker_bank import recluster, store
 from speaker_bank.catalog import Recording
 from speaker_bank.cli import add_bank_options
 from speaker_bank.errors import BankError
-from speaker_bank.paths import MissingKeyData, Speaker, VoicePath, check_same_space, load_path
+from speaker_bank.paths import MissingKeyDataError, Speaker, VoicePath, check_same_space, load_path
 
 # core/constants.py SPEAKER_CONFIDENCE_HIGH / _MEDIUM, restated (the app cannot be imported on the
 # host); ``test_speaker_bank_space.py`` parses the constants and asserts they are equal.
@@ -400,7 +400,7 @@ def main(argv: list[str] | None = None, catalog: dict[str, Recording] | None = N
         recs = catalog_mod.resolve_set(args.set, catalog_mod.load_sets(args.sets), cat)
         _verify(args, layout, args.specs(args), recs)
         return int(args.func(args, layout, recs))
-    except MissingKeyData as exc:
+    except MissingKeyDataError as exc:
         print(f'space: pending leg: {exc}', file=sys.stderr)
         return PENDING_EXIT
     except BankError as exc:

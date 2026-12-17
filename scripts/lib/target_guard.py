@@ -38,25 +38,25 @@ Resolver = Callable[[str, int], list[str]]
 LocalAddresses = Callable[[], set[str]]
 
 
-class Refused(Exception):
+class RefusedError(Exception):
     """The target is the live stack."""
 
 
-class Unusable(Exception):
+class UnusableError(Exception):
     """The target cannot be parsed or resolved; it must not be treated as safe."""
 
 
 def _split_authority(url: str) -> tuple[str, int]:
     parts = urlsplit(url.strip())
     if parts.scheme.lower() not in ('http', 'https'):
-        raise Unusable(f'not an http(s) URL: {url!r}')
+        raise UnusableError(f'not an http(s) URL: {url!r}')
     try:
         port = parts.port
         host = parts.hostname
     except ValueError as exc:
-        raise Unusable(f'bad port in {url!r}: {exc}') from exc
+        raise UnusableError(f'bad port in {url!r}: {exc}') from exc
     if not host:
-        raise Unusable(f'no host in {url!r}')
+        raise UnusableError(f'no host in {url!r}')
     return host.rstrip('.').lower(), port or (443 if parts.scheme.lower() == 'https' else 80)
 
 
@@ -79,7 +79,7 @@ def default_resolve(host: str, port: int) -> list[str]:
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError) as exc:
-        raise Unusable(f'cannot resolve {host!r}: {exc}') from exc
+        raise UnusableError(f'cannot resolve {host!r}: {exc}') from exc
     return [str(info[4][0]) for info in infos]
 
 
@@ -119,7 +119,7 @@ def assert_not_live(
     resolve: Resolver | None = None,
     local_addresses: LocalAddresses | None = None,
 ) -> None:
-    """Raise Refused if *url* is the live stack, Unusable if it cannot be judged."""
+    """Raise RefusedError if *url* is the live stack, UnusableError if it cannot be judged."""
     host, port = _split_authority(url)
     numeric = _numeric_ipv4(host)
     literal = _ip_literal(host)
@@ -133,19 +133,19 @@ def assert_not_live(
         try:
             raw = (resolve or default_resolve)(host, port)
         except OSError as exc:
-            raise Unusable(f'cannot resolve {host!r}: {exc}') from exc
+            raise UnusableError(f'cannot resolve {host!r}: {exc}') from exc
     if not raw:
-        raise Unusable(f'{host!r} resolved to no addresses')
+        raise UnusableError(f'{host!r} resolved to no addresses')
     try:
         addrs = [_normalise(a) for a in raw]
     except ValueError as exc:
-        raise Unusable(f'{host!r} resolved to an unparseable address: {exc}') from exc
+        raise UnusableError(f'{host!r} resolved to an unparseable address: {exc}') from exc
     if allow_live or port not in LIVE_PORTS:
         return
     own = {_normalise(a) for a in (local_addresses or default_local_addresses)()}
     for ip in addrs:
         if ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip in own:
-            raise Refused(
+            raise RefusedError(
                 f'{url} points at this machine ({ip}) on port {port}, which the live stack publishes'
             )
 
@@ -157,7 +157,7 @@ def main(argv: list[str]) -> int:
         return EXIT_UNUSABLE
     try:
         assert_not_live(args[0], allow_live='--allow-live-dev' in argv)
-    except Refused as exc:
+    except RefusedError as exc:
         print(f'refusing {exc}.', file=sys.stderr)
         print(
             'start a --fresh stack with --port-offset 100 or more and scan that, '
@@ -165,7 +165,7 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return EXIT_REFUSED
-    except Unusable as exc:
+    except UnusableError as exc:
         print(f'cannot judge target: {exc}', file=sys.stderr)
         return EXIT_UNUSABLE
     return EXIT_ALLOWED

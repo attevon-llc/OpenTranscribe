@@ -25,7 +25,7 @@ from parity.schema import Turn
 from speaker_bank import keys
 from speaker_bank import store
 from speaker_bank.catalog import Recording
-from speaker_bank.paths import MissingKeyData
+from speaker_bank.paths import MissingKeyDataError
 from vendor_sim import assign
 from vendor_sim import fallback
 from vendor_sim import matching
@@ -465,7 +465,7 @@ def test_the_check_reads_a_vendor_key_and_finds_the_shared_device(tmp_path: Path
 
 def test_a_vendor_key_without_files_is_a_pending_leg(tmp_path: Path) -> None:
     layout = store.Layout(tmp_path / "bank")
-    with pytest.raises(MissingKeyData, match="SX-L4"):
+    with pytest.raises(MissingKeyDataError, match="SX-L4"):
         rows_bank.row_e4(layout, {"0" * 16: "clean"}, [_recording("R1")], 0.05)
 
 

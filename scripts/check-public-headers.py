@@ -101,7 +101,7 @@ EXIT_FINDINGS = 1
 EXIT_UNUSABLE = 2
 
 
-class TargetUnusable(Exception):
+class TargetUnusableError(Exception):
     """The target could not be reached or answered something unusable."""
 
 
@@ -142,7 +142,7 @@ TlsProbe = Callable[[str, int], TlsInfo]
 
 
 def http_fetch(url: str, insecure: bool = False) -> Response:
-    """GET *url* without following redirects. Raises TargetUnusable on any transport error."""
+    """GET *url* without following redirects. Raises TargetUnusableError on any transport error."""
     try:
         parts = urlsplit(url)
         host = parts.hostname or ''
@@ -166,7 +166,7 @@ def http_fetch(url: str, insecure: bool = False) -> Response:
         finally:
             conn.close()
     except (OSError, http.client.HTTPException, ssl.SSLError, ValueError) as exc:
-        raise TargetUnusable(f'{url}: {type(exc).__name__}: {exc}') from exc
+        raise TargetUnusableError(f'{url}: {type(exc).__name__}: {exc}') from exc
 
 
 def _connect(host: str, port: int) -> socket.socket:
@@ -202,7 +202,7 @@ def tls_probe(host: str, port: int) -> TlsInfo:
     except ssl.SSLCertVerificationError as exc:
         error = str(exc)
     except (OSError, ssl.SSLError, ValueError) as exc:
-        raise TargetUnusable(f'{host}:{port}: TLS handshake failed: {exc}') from exc
+        raise TargetUnusableError(f'{host}:{port}: TLS handshake failed: {exc}') from exc
     # The chain failed. Learn the protocol version anyway; expiry is unknowable with the
     # stdlib once verification is off, so it is left unset.
     ctx2 = ssl.create_default_context()
@@ -212,7 +212,7 @@ def tls_probe(host: str, port: int) -> TlsInfo:
         with ctx2.wrap_socket(_connect(host, port), server_hostname=host) as tls:
             return TlsInfo(tls.version() or '', None, False, error, legacy)
     except (OSError, ssl.SSLError, ValueError) as exc:
-        raise TargetUnusable(f'{host}:{port}: TLS handshake failed: {exc}') from exc
+        raise TargetUnusableError(f'{host}:{port}: TLS handshake failed: {exc}') from exc
 
 
 def _not_after(cert: Mapping[str, object]) -> float | None:
@@ -403,19 +403,19 @@ def default_http_url(base: str) -> str | None:
 
 
 def _validate(base: str) -> tuple[str, int, bool]:
-    """(host, port, https) of *base*, or TargetUnusable for anything that is not a usable URL."""
+    """(host, port, https) of *base*, or TargetUnusableError for anything that is not a usable URL."""
     try:
         parts = urlsplit(base)
         port = parts.port
         host = parts.hostname
     except ValueError as exc:
-        raise TargetUnusable(f'bad URL {base!r}: {exc}') from exc
+        raise TargetUnusableError(f'bad URL {base!r}: {exc}') from exc
     if parts.scheme not in ('http', 'https') or not host:
-        raise TargetUnusable(f'not an http(s) URL: {base!r}')
+        raise TargetUnusableError(f'not an http(s) URL: {base!r}')
     try:
         host.encode('idna')
     except UnicodeError as exc:
-        raise TargetUnusable(f'bad host in {base!r}: {exc}') from exc
+        raise TargetUnusableError(f'bad host in {base!r}: {exc}') from exc
     https = parts.scheme == 'https'
     return host, port or (443 if https else 80), https
 
@@ -430,7 +430,7 @@ def run_checks(
     now: float | None = None,
     notes: list[str] | None = None,
 ) -> list[str]:
-    """Run every check against *base*; return the findings. Raises TargetUnusable.
+    """Run every check against *base*; return the findings. Raises TargetUnusableError.
 
     *notes* collects what could not be verified; those lines are never findings and
     never a pass.
@@ -468,7 +468,7 @@ def run_checks(
 
 
 def _on_deadline(_signum: int, _frame: FrameType | None) -> None:
-    raise TargetUnusable('overall deadline exceeded')
+    raise TargetUnusableError('overall deadline exceeded')
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -506,7 +506,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             skip_redirect_check=args.skip_redirect_check,
             notes=notes,
         )
-    except (TargetUnusable, ValueError) as exc:
+    except (TargetUnusableError, ValueError) as exc:
         print(f'UNUSABLE: {exc}', file=sys.stderr)
         return EXIT_UNUSABLE
     finally:

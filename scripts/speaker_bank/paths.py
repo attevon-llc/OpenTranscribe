@@ -33,7 +33,7 @@ SIDECAR_REVISION = 'sidecar-export'  # the v0.7.0 sidecar's ONNX export of the c
 CHUNK_POOLINGS = ('stored', 'pa', *pooling.VARIANTS)
 
 
-class MissingKeyData(BankError):
+class MissingKeyDataError(BankError):
     """A key has no file for a recording: a leg that has not run yet, not a defect."""
 
 
@@ -135,7 +135,7 @@ def _load_chunk(layout: Layout, key_id: str, pool: str, recs: list[Recording]) -
         where = f'{key_id}/{rec.key}'
         base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
         if not base.is_file():
-            raise MissingKeyData(f'{where}: no file (a leg that has not run: {base})')
+            raise MissingKeyDataError(f'{where}: no file (a leg that has not run: {base})')
         tensors, _ = read_tensors(base)
         rows = parse_jsonl(
             layout.recording_file(key_id, rec.dataset, rec.recording_id, 'rows.jsonl').read_bytes()
@@ -163,7 +163,7 @@ def _load_speaker(layout: Layout, key_id: str, recs: list[Recording]) -> list[Sp
         where = f'{key_id}/{rec.key}'
         base = layout.recording_file(key_id, rec.dataset, rec.recording_id, 'safetensors')
         if not base.is_file():
-            raise MissingKeyData(f'{where}: no file (a leg that has not run: {base})')
+            raise MissingKeyDataError(f'{where}: no file (a leg that has not run: {base})')
         tensors, _ = read_tensors(base)
         vectors = _unit(tensors['vectors'], where)
         _check_unit_norm(vectors, where)
@@ -186,7 +186,7 @@ def load_path(layout: Layout, spec: str, recordings: list[Recording]) -> VoicePa
     key_id, pool = parse_spec(spec)
     key_path = layout.key_json(key_id)
     if not key_path.is_file():
-        raise MissingKeyData(f'key {key_id} is not in the bank (a leg that has not run)')
+        raise MissingKeyDataError(f'key {key_id} is not in the bank (a leg that has not run)')
     doc = json.loads(key_path.read_text(encoding='utf-8'))
     ident = doc['identity']
     kind = ident['kind']

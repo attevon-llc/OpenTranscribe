@@ -244,7 +244,7 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 # members are only read.
 tar = { version = "=0.4.46", default-features = false }
 # Python `re` patterns with look-around: https://docs.rs/fancy-regex/0.21.0/fancy_regex/
-# (RegexBuilder, backtrack_limit, find_from_pos) and its docs/syntax.md.
+# (RegexBuilder, backtrack_limit, find_from_pos) and fancy-regex/fancy-regex/docs/syntax.md.
 fancy-regex = "=0.21.0"
 # NLTK-R: Snowball stemming, the port of the Snowball algorithms NLTK's `SnowballStemmer` runs.
 # Docs: https://docs.rs/rust-stemmers/1.2.0/rust_stemmers/ (`Algorithm`, `Stemmer::create`,

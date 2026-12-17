@@ -1,5 +1,5 @@
 //! The recognizers v0.7.0's analyzer runs for the entities the app keeps (`_ENTITY_MAP` in
-//! `backend/app/services/redaction/detectors/pii_presidio.py`), in registry order.
+//! `v0.6.1:backend/app/services/redaction/detectors/pii_presidio.py`), in registry order.
 //!
 //! Their patterns, scores, context words and flags are data, `data/presidio.json`, recorded
 //! from the app's own `_build_analyzer(use_gliner=False)` by `scripts/pii_oracle/gen_data.py`

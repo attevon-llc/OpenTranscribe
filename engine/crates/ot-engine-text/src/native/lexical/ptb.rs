@@ -5,8 +5,8 @@
 //! Python's `re` and this crate differ in three places, handled here so the output is the same:
 //! `$` (Python's also matches before a final newline), `\s` (Python's includes the four
 //! separator controls U+001C to U+001F) and the possessive quantifier of the first punctuation
-//! rule (an atomic group). Docs: <https://docs.rs/fancy-regex/0.21.0/fancy_regex/> and its
-//! `docs/syntax.md`.
+//! rule (an atomic group). Docs: <https://docs.rs/fancy-regex/0.21.0/fancy_regex/> and
+//! `fancy-regex/fancy-regex/docs/syntax.md`.
 
 use fancy_regex::Regex;
 

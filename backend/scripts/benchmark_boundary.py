@@ -63,7 +63,7 @@ def log(msg: str) -> None:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Container guard (same rule as scripts/diarization-der.py:28-32)
+# Container guard (same rule as v0.6.1:scripts/diarization-der.py lines 28-32)
 # ──────────────────────────────────────────────────────────────────────────────
 
 

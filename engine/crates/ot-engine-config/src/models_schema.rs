@@ -250,7 +250,7 @@ pub struct SlicesConfig {
     pub max_in_flight: u32,
 }
 
-/// A per-model dynamic batcher, with Triton's semantics (`docs/user_guide/batcher.md`).
+/// A per-model dynamic batcher, with Triton's semantics (`triton-inference-server/server/docs/user_guide/batcher.md`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BatchingConfig {

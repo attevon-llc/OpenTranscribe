@@ -217,7 +217,7 @@ resolve_chain() {
 #                                               `services` stub is enough for compose to
 #                                               resolve the chain (its content is covered
 #                                               by test_opentr_fresh_*).
-#   scripts/pki/test-certs/pki-test.compose.yml written by scripts/pki/generate-test-env.sh,
+#   pki-test.compose.yml (scripts/pki/test-certs/)     written by scripts/pki/generate-test-env.sh,
 #                                               together with the pki-test.env it references.
 PKI_FRAGMENTS=(scripts/pki/test-certs/pki-test.compose.yml scripts/pki/test-certs/pki-test.env)
 PKI_CREATED=()

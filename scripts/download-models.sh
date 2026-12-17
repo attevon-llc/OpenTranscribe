@@ -370,7 +370,7 @@ download_engine_models() {
 }
 
 # speakrs picks kernels from a tune file that only an explicit tune run writes, and the file is keyed
-# to this host's driver (speakrs docs/cuda.md, Tune files), so it is written here, not shipped.
+# to this host's driver (`avencera/speakrs/docs/cuda.md`, Tune files), so it is written here, not shipped.
 # Runs on a CUDA host with no file yet; the engine refuses a busy card itself (exit 5). A failure
 # is a warning: an untuned engine serves with speakrs' recipes and defaults.
 tune_engine_diar() {

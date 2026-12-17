@@ -837,7 +837,7 @@ repos:
   # docs-site blog slugs must all agree.
   #
   # Exists because the previous process documented "append a row every release"
-  # for scripts/release-tests/expected-schemas.tsv and enforced it nowhere — so
+  # for the release-tests expected-schemas table and enforced it nowhere — so
   # v0.4.1's row was never added and nobody noticed for four months. A rule with
   # no enforcement is a rule that rots.
   #

@@ -9,7 +9,7 @@
 //! class has to shrink. The governor never frees anything itself: eviction is
 //! [`crate::ModelRegistry`]'s, because only the registry knows which models have work in flight.
 //!
-//! Resources and leases follow Triton's rate limiter model (`docs/user_guide/rate_limiter.md`):
+//! Resources and leases follow Triton's rate limiter model (`triton-inference-server/server/docs/user_guide/rate_limiter.md`):
 //! a request names what it needs, is granted a lease or refused, and gives the lease back when
 //! done.
 //!

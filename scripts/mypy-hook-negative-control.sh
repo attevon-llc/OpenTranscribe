@@ -14,7 +14,7 @@
 #
 # Builds a throwaway repository from `git archive REF` (default HEAD) under an `ot-redcheck.`
 # temp dir, copies scripts/mypy_negative_control_fixture.py.txt into it as
-# backend/app/zz_mypy_negative_control.py, and runs the REAL hook on that one file. Every
+# zz_mypy_negative_control.py under backend/app/, and runs the REAL hook on that one file. Every
 # `# EXPECT: <code>` line in the fixture must come back as `<file>:<line>: error: ... [<code>]`.
 # It runs in a throwaway repo, so it can never stash or touch the checkout it was started from.
 #

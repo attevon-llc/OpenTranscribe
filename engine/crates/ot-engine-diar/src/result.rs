@@ -111,7 +111,7 @@ pub fn map_result(
 
 /// Regions where at least two turns are active at once and that last at least `min_duration`.
 ///
-/// A port of `_overlap_regions` in `backend/app/transcription/diarizer_native.py`: a sweep
+/// A port of `_overlap_regions` in `v0.6.1:backend/app/transcription/diarizer_native.py`: a sweep
 /// over turn starts and ends, where at equal times an end sorts before a start, so turns that
 /// touch end to end are not an overlap.
 #[must_use]

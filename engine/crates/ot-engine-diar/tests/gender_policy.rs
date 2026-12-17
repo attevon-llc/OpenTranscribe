@@ -1,5 +1,5 @@
 //! The gender window policy against the fixture the Python task is pinned to
-//! (`backend/tests/unit/test_gender_policy_golden.py`): the windows chosen, the clips the model
+//! (`7ab05ad58:backend/tests/unit/test_gender_policy_golden.py`): the windows chosen, the clips the model
 //! is shown, and the verdict, on fixed inputs.
 
 #![expect(

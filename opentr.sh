@@ -941,7 +941,7 @@ FRESH_BAKED_SERVICES=(
 # `volumes:` (via the `!override` YAML tag, Compose >=2.24) with the list
 # `docker compose config` already resolved for THIS deployment, minus the
 # ./backend:/app bind and its /app/venv exclusion — and drops `--reload` from
-# any command that has it (only `backend`'s), swapping in scripts/api-start.sh (multi-worker).
+# any command that has it (only `backend`'s), swapping in backend/scripts/api-start.sh (multi-worker).
 #
 # `!override` is required, not a nicety: compose MERGES a plain `volumes:`
 # key across files rather than replacing it, so an overlay listing fewer

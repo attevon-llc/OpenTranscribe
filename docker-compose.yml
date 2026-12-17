@@ -469,7 +469,7 @@ services:
       # uvicorn's --limit-concurrency, also read by the app to size its threadpool
       # (app/core/threadpool.py). Overrides the image's ENV default when set in .env.
       - UVICORN_LIMIT_CONCURRENCY=${UVICORN_LIMIT_CONCURRENCY:-512}
-      # API processes in this container (scripts/api-start.sh; uvicorn reads it itself).
+      # API processes in this container (backend/scripts/api-start.sh; uvicorn reads it itself).
       # Default 2 suits an 8 GB host; each process loads its own models (~1-1.8 GB). The pool
       # below and UVICORN_LIMIT_CONCURRENCY above are PER PROCESS, so the connection budget is
       # (DB_POOL_SIZE + DB_MAX_OVERFLOW + 1 readiness connection) x UVICORN_WORKERS; raise

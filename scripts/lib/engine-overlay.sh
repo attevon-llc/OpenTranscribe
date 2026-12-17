@@ -318,7 +318,7 @@ engine_run() {
 # `./opentr.sh engine-tune`: `ot-engine models tune --set diar` in a one-shot container (it needs an
 # idle card, so never `exec` into the serving engine). Re-run after a driver or engine upgrade:
 # speakrs rejects a tune file whose key (driver release, speakrs version, ...) no longer matches
-# (speakrs docs/cuda.md, Tune files).
+# (`avencera/speakrs/docs/cuda.md`, Tune files).
 engine_tune() {
   local pass=() tune=(models tune --set diar)
   while [ $# -gt 0 ]; do

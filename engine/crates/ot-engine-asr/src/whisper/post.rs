@@ -1,6 +1,6 @@
 //! The segment and word clean-up v0.7.0 applies to faster-whisper's output before anything
 //! else reads it: `_collect_segments`, `_validate_word_timestamps` and
-//! `_interpolate_low_confidence_words` in `backend/app/transcription/transcriber.py`, with
+//! `_interpolate_low_confidence_words` in `v0.6.1:backend/app/transcription/transcriber.py`, with
 //! `MAX_WORD_DURATION` from `backend/app/core/pipeline_constants.py`.
 //!
 //! Per segment, on the file's timeline:

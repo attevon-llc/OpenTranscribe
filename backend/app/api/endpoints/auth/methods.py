@@ -46,11 +46,11 @@ def get_auth_methods(request: Request, response: Response, db: Session = Depends
 
     ldap_enabled = auth_settings.get_bool("ldap_enabled", settings.LDAP_ENABLED)
     oidc_enabled = auth_settings.get_bool("oidc_enabled", settings.OIDC_ENABLED)
-    pki_enabled = auth_settings.pki_enabled or settings.PKI_ENABLED
+    pki_enabled = auth_settings.pki_enabled
     proxy_enabled = auth_settings.proxy_enabled
     local_enabled = auth_settings.local_enabled
     allow_registration = auth_settings.allow_registration
-    mfa_enabled = auth_settings.mfa_enabled or settings.MFA_ENABLED
+    mfa_enabled = auth_settings.mfa_enabled
     mfa_required = auth_settings.get_bool("mfa_required", settings.MFA_REQUIRED)
     login_banner_enabled = auth_settings.get_bool(
         "login_banner_enabled", settings.LOGIN_BANNER_ENABLED

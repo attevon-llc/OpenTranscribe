@@ -107,7 +107,7 @@ def _user_can_setup_mfa(user: User) -> bool:
 def _is_mfa_enabled(db: Session) -> bool:
     """Check if MFA is enabled via database auth_config (primary) or .env fallback."""
     auth_settings = get_auth_settings(db)
-    return auth_settings.mfa_enabled or settings.MFA_ENABLED
+    return auth_settings.mfa_enabled
 
 
 def _is_mfa_required(db: Session, user: User | None = None) -> bool:

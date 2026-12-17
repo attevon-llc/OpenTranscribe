@@ -172,3 +172,72 @@ def test_the_opensearch_leg_probes_at_least_once():
         "the backend leg is no longer capped at a share of the budget, so it can starve the "
         "legs after it"
     )
+
+
+def _celery_program() -> str:
+    """The Python program the celery leg pipes into the worker container."""
+    body = _quiesce_body()
+    start = body.index("docker exec -i")
+    start = body.index("<<'PYEOF'\n", start) + len("<<'PYEOF'\n")
+    return body[start : body.index("\nPYEOF", start)] + "\n"
+
+
+def _run_celery_program(tmp_path: Path, reply: str) -> subprocess.CompletedProcess[str]:
+    """Run the leg's program against a stub ``app.core.celery`` whose inspect calls return ``reply``."""
+    pkg = tmp_path / "app" / "core"
+    pkg.mkdir(parents=True)
+    (tmp_path / "app" / "__init__.py").write_text("")
+    (pkg / "__init__.py").write_text("")
+    (pkg / "celery.py").write_text(
+        textwrap.dedent(
+            f"""
+            class _Inspector:
+                def active(self):
+                    return {reply}
+
+                def reserved(self):
+                    return {reply}
+
+
+            class _Control:
+                def inspect(self, timeout):
+                    return _Inspector()
+
+
+            class _App:
+                control = _Control()
+
+
+            celery_app = _App()
+            """
+        )
+    )
+    return subprocess.run(
+        ["python3", "-", "3"],
+        input=_celery_program(),
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_no_worker_reply_is_unknown_not_idle(tmp_path: Path):
+    """``inspect()`` returns None when no worker answers (broker down): that is not "nothing running"."""
+    proc = _run_celery_program(tmp_path, "None")
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "STILL BUSY" in proc.stdout
+    assert "no reply" in proc.stdout
+
+
+def test_workers_that_reply_with_no_tasks_read_as_idle(tmp_path: Path):
+    """The control for the case above: a real, empty answer still settles."""
+    proc = _run_celery_program(tmp_path, '{"celery@w": []}')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "idle" in proc.stdout
+
+
+def test_the_celery_exec_is_bounded_by_timeout():
+    """A wedged ``docker exec`` must end the leg, not hold the gate."""
+    assert 'timeout "$((remaining + ' in _quiesce_body()

@@ -112,9 +112,11 @@ def test_a_head_schema_and_an_empty_one_are_asked_the_documented_number_of_probe
     # record row only where system_settings exists: one more for a head schema, none for an
     # empty one. v497 asks for its settings row the same way. v498 and v499 (privacy_rights.py)
     # each add one constraint marker probe, asked of every schema; v500 one function probe (the
-    # pg_trgm extension), also asked of every schema.
-    assert len(head.calls) == 141
-    assert len(empty.calls) == 123
+    # pg_trgm extension), also asked of every schema. v501 keys on the absence of two
+    # ``media_file`` indexes (idx_media_file_uuid, ix_media_file_is_quarantined): two more
+    # index probes, asked of every schema.
+    assert len(head.calls) == 143
+    assert len(empty.calls) == 125
 
 
 def test_the_retired_provider_spelling_survives_in_two_detection_modules_only():

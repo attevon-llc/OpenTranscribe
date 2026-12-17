@@ -166,9 +166,12 @@ def test_an_unnameable_model_falls_back_to_unknown_not_to_its_opaque_id():
     """
     service = SimpleNamespace(get_model_status=lambda _mid: {})
     with patch("app.services.search.ml_model_service.get_ml_model_service", return_value=service):
-        assert resolve_model_label("some-opaque-id") is None
+        label = resolve_model_label("some-opaque-id")
+    assert label is None
 
-    set_active_embedding_model(resolve_model_label("some-opaque-id"))
+    # Stamped from the label resolved under the patch: resolving again outside it would ask
+    # whatever ML service an earlier test left cached, and name a model that was never asked.
+    set_active_embedding_model(label)
     assert active_embedding_model() == EMBEDDING_MODEL_UNKNOWN
 
 

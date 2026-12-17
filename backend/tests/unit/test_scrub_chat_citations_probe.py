@@ -19,6 +19,7 @@ from tests.query_budget import count_statements
 pytestmark = pytest.mark.unit
 
 _UPDATE = r"^\s*UPDATE chat_message"
+_PROBE = r"^\s*SELECT EXISTS \(SELECT \*\s+FROM chat_message"
 
 
 def _message(db, owner, citations):
@@ -37,7 +38,7 @@ def test_no_update_when_no_citation_names_the_file(db_session, normal_user):
         rewritten = scrub_chat_citations(db_session, [str(uuid_pkg.uuid4())])
     assert rewritten == 0
     assert log.matching(_UPDATE) == [], log.describe()
-    assert log.matching(r"^\s*SELECT chat_message.id"), "control: the probe did run"
+    assert log.matching(_PROBE), "control: the probe did run"
 
 
 def test_hit_rewrites_only_the_matching_citation(db_session, normal_user):

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from app.core.config import settings
 from app.db.base import engine
 
@@ -20,13 +22,32 @@ def _sample(body: str, name: str) -> float:
     return float(match.group(1))
 
 
+@pytest.fixture
+def scrape_on_the_app_pool(client):
+    """Let ``/metrics`` take its session from the app's own pool, as it does in production.
+
+    The scrape shares its request's session across the projections; the ``client`` fixture
+    hands every route the test's savepoint session, which lives on the test engine. A scrape
+    on that session never touches the app pool, so nothing refreshes the gauges and they keep
+    whatever the last checkout left. The scrape's own connection is checked out when the page
+    is rendered, so every sample includes it and the differences below are still the
+    connections this test holds.
+    """
+    from app.db.base import get_db
+    from app.main import app
+
+    app.dependency_overrides.pop(get_db, None)
+    return client
+
+
 def test_metrics_report_the_pool_capacity(client):
     body = client.get("/metrics").text
 
     assert _sample(body, "db_pool_capacity") == settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW
 
 
-def test_checked_out_connections_follow_the_pool(client):
+def test_checked_out_connections_follow_the_pool(scrape_on_the_app_pool):
+    client = scrape_on_the_app_pool
     before = _sample(client.get("/metrics").text, "db_pool_checked_out")
 
     with engine.connect(), engine.connect():
@@ -37,7 +58,8 @@ def test_checked_out_connections_follow_the_pool(client):
     assert after == before
 
 
-def test_the_gauge_follows_the_pool_that_replaces_a_disposed_one(client):
+def test_the_gauge_follows_the_pool_that_replaces_a_disposed_one(scrape_on_the_app_pool):
+    client = scrape_on_the_app_pool
     engine.dispose()  # what startup migrations do; the engine gets a fresh pool
 
     before = _sample(client.get("/metrics").text, "db_pool_checked_out")

@@ -1,37 +1,43 @@
 #!/usr/bin/env python3
-"""Ratchet guard: lint suppressions must name a rule, and ``noqa`` must say why.
+"""Ratchet guard: every suppression names a rule and says why, in every language.
 
-A bare suppression silences every present and future finding on its line. Counted per
-``kind::path`` (value: number of offending suppressions) and recorded in
-``scripts/guards/baselines/suppressions.txt``; the baseline can only shrink.
+A bare suppression silences every present and future finding on its line. Three ratchets, all
+shrinking, share one scan:
 
-Offending forms, by kind:
+* ``baselines/suppressions.txt`` (kept at zero): a suppression with no rule at all. ``noqa``
+  with no code or no written reason, ``type: ignore`` without ``[code]``, ``nosec`` without a bandit
+  id, ``eslint-disable`` without a rule, any ``@ts-ignore`` or ``@ts-nocheck``, ``svelte-ignore``
+  without a rule. Key ``kind::path``.
+* ``baselines/suppression_reasons.txt``: a suppression that has its rule but no written reason on
+  the same line or in a comment on the line above: ``nosec``, ``fmt: skip|off``,
+  ``pragma: no cover``, ``eslint-disable``, ``@ts-expect-error``, ``shellcheck disable``,
+  ``hadolint ignore``, ``stylelint-disable``, ``markdownlint-disable``, ``gitleaks:allow``,
+  ``trivy:ignore`` and ``dockerfile-exempt: <reason>``. A shell, hadolint, stylelint, markdownlint
+  or trivy directive with no rule id counts here too. Key ``kind::path``.
+* ``baselines/suppression_counts.txt``: every suppression of every kind (also the reasoned ones)
+  per ``kind::tree``, plus Rust ``#[expect(`` outside test code. A new suppression fails unless
+  ``allowlists/suppressions.txt`` holds ``kind::tree<TAB>extra<TAB>phase-review <reason>``.
 
-* ``noqa``: ``# noqa`` (or ``# ruff: noqa``) with no rule code, or with codes but no trailing
-  written reason (``# noqa: BLE001 - reason``).
-* ``type-ignore``: ``# type: ignore`` without ``[error-code]``.
-* ``nosec``: ``# nosec`` without a bandit test id (``# nosec B603``).
-* ``eslint-disable``: any form (file, line, next-line) without a rule name.
-* ``ts-ignore``: every ``@ts-ignore`` (use ``@ts-expect-error`` with a reason instead).
-* ``svelte-ignore``: ``svelte-ignore`` without a rule.
+A reason is a separator (``--``, `` - ``, ``#``, ``;``) followed by a word, or two plain words after
+the rule id. The tail of the directive line and a pure comment on the line above both count.
 
-Scope: tracked files (``git ls-files``) under ``backend/``, ``scripts/`` (``.py``, read with
-``tokenize`` so string literals are never matched) and ``frontend/src/`` (``.ts .js .svelte``,
-matched on comment syntax). Known limit: a string literal in a ts/svelte file that merely looks
-like a comment (``'// @ts-ignore'``) is matched too; only Python is tokenised. A file that
-cannot be read or tokenised fails the run (exit 2).
+Scope: tracked files (``git ls-files``). Python is read with ``tokenize`` so string literals are
+never matched; every other language is matched on comment syntax, so a string literal that merely
+looks like a comment (``'// @ts-ignore'``) is matched too. A file that cannot be read or tokenised
+fails the run (exit 2).
 
-A second ratchet counts every *reasoned* ``# type: ignore[code]`` per ``path::code`` (one count
-per code in the comment; baseline ``baselines/type_ignore.txt``, shrinking to 0). An ignore hides
-every error of its code on its line, not just the one a reader assumes, so the target is zero.
-``allowlists/type_ignore.txt`` holds only a genuine stub gap (``stub-gap <upstream issue url>``);
-``check_hidden_mypy.py`` measures what the remaining ignores actually hide.
+A fourth ratchet counts every *reasoned* ``# type: ignore[code]`` per ``path::code`` (baseline
+``baselines/type_ignore.txt``, shrinking to 0). ``allowlists/type_ignore.txt`` holds only a genuine
+stub gap (``stub-gap <upstream issue url>``); ``check_hidden_mypy.py`` measures what the remaining
+ignores actually hide.
 
 Usage::
 
-    check_suppressions.py [--root DIR] [--baseline FILE] [--type-ignore-baseline FILE]
+    check_suppressions.py [--root DIR] [--baseline FILE] [--reasons-baseline FILE]
+                          [--counts-baseline FILE] [--allowlist FILE] [--type-ignore-baseline FILE]
     check_suppressions.py --tighten
-    check_suppressions.py --write-baseline --reason TEXT [--force] [--only type-ignore]
+    check_suppressions.py --empty        # the true counts and every unreasoned site
+    check_suppressions.py --write-baseline --reason TEXT [--force] [--only type-ignore|reasons|counts]
 """
 
 from __future__ import annotations
@@ -42,18 +48,26 @@ import re
 import subprocess
 import sys
 import tokenize
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _baseline as bl
 
 _HERE = Path(__file__).resolve().parent
-_PY_PREFIXES = ('backend/', 'scripts/')
-_WEB_PREFIX = 'frontend/src/'
-_WEB_SUFFIXES = ('.ts', '.js', '.svelte')
+_ALLOW_CLASSES = ('phase-review',)
 
 
-# --- Python comments -------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Site:
+    """One suppression: ``hard`` = no rule at all, ``reasoned`` = a written reason is present."""
+
+    kind: str
+    hard: bool = False
+    reasoned: bool = True
+
+
+# --- reasons ---------------------------------------------------------------------------------
 
 _NOQA = re.compile(r'(?:^|#)\s*(?:ruff:\s*)?noqa\b(?P<tail>[^\n]*)', re.IGNORECASE)
 _NOQA_CODES = re.compile(
@@ -61,13 +75,24 @@ _NOQA_CODES = re.compile(
 )
 # Other directives that may follow a noqa on the same line; they are not a written reason.
 _OTHER_DIRECTIVES = re.compile(
-    r'type:\s*ignore(?:\[[^\]]*\])?|nosec\b[^#]*|pragma:[^#]*|pylint:[^#]*|fmt:\s*\w+',
+    r'type:\s*ignore(?:\[[^\]]*\])?|nosec\b[^#]*|pragma:[^#]*|pylint:[^#]*|fmt:\s*\w+'
+    r'|noqa\b(?:\s*:\s*[A-Z]+[0-9]+(?:[\s,]+[A-Z]+[0-9]+)*)?',
     re.IGNORECASE,
 )
 _TYPE_IGNORE = re.compile(r'(?:^|#)\s*type:\s*ignore\b(?P<tail>[^\n]*)')
 _TYPE_IGNORE_CODE = re.compile(r'\[\s*[\w-]+(?:\s*,\s*[\w-]+)*\s*\]')
 _NOSEC = re.compile(r'(?:^|#)\s*nosec\b(?P<tail>[^\n]*)', re.IGNORECASE)
 _NOSEC_ID = re.compile(r'\s*:?\s*B\d{3}\b')
+_SEPARATOR = re.compile(r'(?:\s--\s|\s-\s|\s\u2014\s|#|;)\s*(?P<text>.*)')
+_PLAIN_WORD = re.compile(r"^[A-Za-z][a-z']{2,}$")
+_DIRECTIVE_WORDS = frozenset(
+    ('disable', 'skip', 'off', 'allow', 'ignore', 'cover', 'exempt', 'expect', 'error', 'line')
+)
+_ANY_DIRECTIVE = re.compile(
+    r'noqa|nosec|fmt:|pragma:|shellcheck|hadolint|eslint-|ts-ignore|ts-nocheck|ts-expect-error'
+    r'|svelte-ignore|stylelint-|gitleaks:|markdownlint-|trivy:|dockerfile-exempt|type:\s*ignore',
+    re.IGNORECASE,
+)
 
 
 def _has_reason(text: str) -> bool:
@@ -75,21 +100,151 @@ def _has_reason(text: str) -> bool:
     return re.search(r'[A-Za-z]{3,}', text) is not None
 
 
-def classify_python_comment(comment: str) -> list[str]:
-    """Kinds of offending suppression in one ``#`` comment token."""
-    kinds: list[str] = []
+def _reason_in(tail: str) -> bool:
+    """A written reason in the text after a directive: after a separator, or two plain words."""
+    tail = re.sub(r'\s*(?:-->|\*/).*$', '', _OTHER_DIRECTIVES.sub(' ', tail))
+    sep = _SEPARATOR.search(tail)
+    if sep and re.search(r'[A-Za-z]{3,}', sep.group('text')):
+        return True
+    words = [w for w in tail.split() if _PLAIN_WORD.match(w) and w.lower() not in _DIRECTIVE_WORDS]
+    return len(words) >= 2
+
+
+def _comment_above(prev: str) -> bool:
+    """True when ``prev`` is a pure comment line that carries words and no directive."""
+    text = prev.strip()
+    if not text.startswith(('#', '//', '/*', '*', '<!--')) or _ANY_DIRECTIVE.search(text):
+        return False
+    return len(re.findall(r'[A-Za-z]{3,}', text)) >= 2
+
+
+def _reasoned(tail: str, prev: str) -> bool:
+    return _reason_in(tail) or _comment_above(prev)
+
+
+# --- line kinds (every language except Python's own three) --------------------------------------
+
+_OPEN = r'(?:#|//|/\*|<!--)\s*'
+_ID = r'@?[A-Za-z]\w*(?:[-/.@]\w+)*'
+
+
+@dataclass(frozen=True)
+class _Line:
+    kind: str
+    pattern: re.Pattern[str]
+    rule: re.Pattern[str] | None  # what must open the tail; None = no rule needed
+
+
+def _line(kind: str, body: str, rule: str | None) -> _Line:
+    return _Line(
+        kind,
+        re.compile(_OPEN + body + r'(?P<tail>[^\n]*)'),
+        re.compile(rule) if rule else None,
+    )
+
+
+_PY_LINES = (
+    _line('fmt', r'fmt:\s*(?:skip|off)\b', None),
+    _line('pragma-no-cover', r'pragma:\s*no\s+cover\b', None),
+    _line('gitleaks-allow', r'gitleaks:allow\b', None),
+)
+_SHELL = _line('shellcheck-disable', r'shellcheck\s+disable\b', r'\s*=\s*SC\d+')
+_HADOLINT = _line('hadolint-ignore', r'hadolint\s+ignore\b', r'\s*=\s*(?:DL|SC)\d+')
+_TRIVY = _line('trivy-ignore', r'trivy:ignore\b', r':\S+')
+_EXEMPT = _line('dockerfile-exempt', r'dockerfile-exempt\b', r'\s*:')
+_STYLELINT = _line('stylelint-disable', r'stylelint-disable(?:-next-line|-line)?\b', rf'\s+{_ID}')
+_MARKDOWNLINT = _line(
+    'markdownlint-disable', r'markdownlint-disable(?:-next-line|-line|-file)?\b', rf'\s+{_ID}'
+)
+_GITLEAKS = _PY_LINES[2]
+_ESLINT = _line('eslint-disable', r'eslint-disable(?:-next-line|-line)?\b', rf'\s+{_ID}')
+_TS_EXPECT = _line('ts-expect-error', r'@ts-expect-error\b', None)
+_TS_IGNORE = re.compile(r'(?://|/\*)\s*@ts-ignore\b')
+_TS_NOCHECK = re.compile(r'(?://|/\*)\s*@ts-nocheck\b')
+_SVELTE_IGNORE = re.compile(rf'{_OPEN}svelte-ignore\b(?P<tail>[^\n]*)')
+_RULE_NAME = re.compile(r'\s+[@\w][\w/@.-]*')
+_RUST_EXPECT = re.compile(r'^\s*#!?\[expect\(')
+
+_WEB_ROOTS = ('frontend/src/', 'docs-site/')
+_WEB_SUFFIXES = ('.ts', '.tsx', '.js', '.mjs', '.cjs', '.svelte')
+_STYLE_SUFFIXES = ('.css', '.scss', '.svelte', '.html')
+_TEXT_SUFFIXES = (
+    '.sh', '.bash', '.yml', '.yaml', '.toml', '.cfg', '.ini', '.conf', '.tpl', '.txt', '.rs',
+    '.sql', '.md', '.mdx', *_WEB_SUFFIXES, *_STYLE_SUFFIXES,
+)  # fmt: skip
+
+
+def _is_dockerfile(rel: str) -> bool:
+    name = rel.rsplit('/', 1)[-1]
+    return name.startswith('Dockerfile') or name.endswith('.Dockerfile')
+
+
+def _line_kinds(rel: str) -> list[_Line]:
+    kinds: list[_Line] = []
+    if rel.endswith(('.sh', '.bash')):
+        kinds.append(_SHELL)
+    if _is_dockerfile(rel):
+        kinds += [_HADOLINT, _EXEMPT, _TRIVY]
+    elif rel.endswith(('.yml', '.yaml', '.tpl')):
+        kinds.append(_TRIVY)
+    if rel.endswith(_STYLE_SUFFIXES):
+        kinds.append(_STYLELINT)
+    if rel.endswith(('.md', '.mdx')):
+        kinds.append(_MARKDOWNLINT)
+    elif rel.endswith(_TEXT_SUFFIXES) or _is_dockerfile(rel):
+        kinds.append(_GITLEAKS)
+    if rel.endswith(_WEB_SUFFIXES) and rel.startswith(_WEB_ROOTS):
+        kinds += [_ESLINT, _TS_EXPECT]
+    return kinds
+
+
+def _line_site(spec: _Line, tail: str, prev: str) -> Site:
+    ruled = spec.rule is None or spec.rule.match(tail) is not None
+    return Site(spec.kind, reasoned=ruled and _reasoned(tail, prev))
+
+
+# --- Python comments -------------------------------------------------------------------------
+
+
+def _python_comment_sites(comment: str, prev: str) -> list[Site]:
+    sites: list[Site] = []
     noqa = _NOQA.search(comment)
     if noqa:
         codes = _NOQA_CODES.match(noqa.group('tail'))
-        if codes is None or not _has_reason(codes.group('rest')):
-            kinds.append('noqa')
+        bad = codes is None or not _has_reason(codes.group('rest'))
+        sites.append(Site('noqa', hard=bad))
     ignore = _TYPE_IGNORE.search(comment)
-    if ignore and not _TYPE_IGNORE_CODE.match(ignore.group('tail').lstrip()):
-        kinds.append('type-ignore')
+    if ignore:
+        sites.append(
+            Site('type-ignore', hard=not _TYPE_IGNORE_CODE.match(ignore.group('tail').lstrip()))
+        )
     nosec = _NOSEC.search(comment)
-    if nosec and not _NOSEC_ID.match(nosec.group('tail')):
-        kinds.append('nosec')
-    return kinds
+    if nosec:
+        tail = nosec.group('tail')
+        ided = _NOSEC_ID.match(tail)
+        rest = tail[ided.end() :] if ided else tail
+        sites.append(Site('nosec', hard=not ided, reasoned=_reasoned(rest, prev)))
+    for spec in _PY_LINES:
+        match = spec.pattern.search(comment)
+        if match:
+            sites.append(_line_site(spec, match.group('tail'), prev))
+    return sites
+
+
+def python_sites(source: str, rel: str) -> list[Site]:
+    """Every suppression in Python ``source``; strings are never matched."""
+    lines = source.splitlines()
+    sites: list[Site] = []
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+            if tok.type == tokenize.COMMENT:
+                row = tok.start[0]
+                prev = lines[row - 2] if row >= 2 and tok.line.strip().startswith('#') else ''
+                sites += _python_comment_sites(tok.string, prev)
+    except (tokenize.TokenError, SyntaxError) as exc:
+        msg = f'cannot tokenise {rel}: {exc}'
+        raise bl.ScanError(msg) from exc
+    return sites
 
 
 def type_ignore_codes(source: str, rel: str) -> dict[str, int]:
@@ -111,45 +266,57 @@ def type_ignore_codes(source: str, rel: str) -> dict[str, int]:
     return counts
 
 
-def count_python(source: str, rel: str) -> dict[str, int]:
-    """Offending suppressions per kind in Python ``source``; strings are never matched."""
-    counts: dict[str, int] = {}
-    try:
-        for tok in tokenize.generate_tokens(io.StringIO(source).readline):
-            if tok.type == tokenize.COMMENT:
-                for kind in classify_python_comment(tok.string):
-                    counts[kind] = counts.get(kind, 0) + 1
-    except (tokenize.TokenError, SyntaxError) as exc:
-        msg = f'cannot tokenise {rel}: {exc}'
-        raise bl.ScanError(msg) from exc
-    return counts
+# --- every other language ----------------------------------------------------------------------
+
+_TEST_PARTS = ('tests', 'benches')
 
 
-# --- TypeScript / JavaScript / Svelte comments -------------------------------------------------
-
-_OPEN = r'(?://|/\*|<!--)'
-_ESLINT = re.compile(rf'{_OPEN}\s*eslint-disable(?P<form>-next-line|-line)?\b(?P<tail>[^\n]*)')
-_TS_IGNORE = re.compile(r'(?://|/\*)\s*@ts-ignore\b')
-_SVELTE_IGNORE = re.compile(rf'{_OPEN}\s*svelte-ignore\b(?P<tail>[^\n]*)')
-_RULE_NAME = re.compile(r'\s+[@\w][\w/@.-]*')
+def _rust_is_test_path(rel: str) -> bool:
+    name = rel.rsplit('/', 1)[-1]
+    return any(f'/{p}/' in f'/{rel}' for p in _TEST_PARTS) or name in ('tests.rs', 'test.rs')
 
 
-def count_web(source: str) -> dict[str, int]:
-    """Offending suppressions per kind in TS/JS/Svelte ``source``, matched on comment syntax."""
-    counts: dict[str, int] = {}
+def _rust_sites(source: str, rel: str) -> list[Site]:
+    """``#[expect(`` outside test code: from the first ``#[cfg(test)]`` on counts as test code."""
+    if _rust_is_test_path(rel):
+        return []
+    sites: list[Site] = []
+    for line in source.splitlines():
+        if line.strip().startswith('#[cfg(test)]'):
+            break
+        if _RUST_EXPECT.match(line):
+            sites.append(Site('rust-expect'))
+    return sites
 
-    def bump(kind: str) -> None:
-        counts[kind] = counts.get(kind, 0) + 1
 
-    for match in _ESLINT.finditer(source):
-        if _RULE_NAME.match(match.group('tail')) is None:
-            bump('eslint-disable')
-    for _ in _TS_IGNORE.finditer(source):
-        bump('ts-ignore')
-    for match in _SVELTE_IGNORE.finditer(source):
-        if _RULE_NAME.match(match.group('tail')) is None:
-            bump('svelte-ignore')
-    return counts
+def line_sites(source: str, rel: str) -> list[Site]:
+    """Every suppression in a non-Python file, matched on comment syntax."""
+    if rel.endswith('.rs'):
+        return _rust_sites(source, rel)
+    sites: list[Site] = []
+    web = rel.endswith(_WEB_SUFFIXES) and rel.startswith(_WEB_ROOTS)
+    kinds = _line_kinds(rel)
+    lines = source.splitlines()
+    for i, line in enumerate(lines):
+        prev = lines[i - 1] if i else ''
+        for spec in kinds:
+            match = spec.pattern.search(line)
+            if match is None:
+                continue
+            tail = match.group('tail')
+            site = _line_site(spec, tail, prev)
+            if spec is _ESLINT:
+                site = Site(spec.kind, hard=_RULE_NAME.match(tail) is None, reasoned=site.reasoned)
+            sites.append(site)
+        if web:
+            sites += [Site('ts-ignore', hard=True) for _ in _TS_IGNORE.finditer(line)]
+            sites += [Site('ts-nocheck', hard=True) for _ in _TS_NOCHECK.finditer(line)]
+            ignore = _SVELTE_IGNORE.search(line) if rel.endswith('.svelte') else None
+            if ignore:
+                sites.append(
+                    Site('svelte-ignore', hard=_RULE_NAME.match(ignore.group('tail')) is None)
+                )
+    return sites
 
 
 # --- tree walk ---------------------------------------------------------------------------------
@@ -169,19 +336,56 @@ def list_files(root: Path) -> list[str]:
     return [p for p in proc.stdout.decode('utf-8').split('\0') if p]
 
 
+_TREES = (
+    ('backend/app/', 'backend/app'),
+    ('backend/tests/', 'backend/tests'),
+    ('backend/', 'backend/other'),
+    ('scripts/', 'scripts'),
+    ('frontend/', 'frontend'),
+    ('docs-site/', 'docs-site'),
+    ('engine/crates/', 'engine/crates'),
+    ('engine/xtask/', 'engine/crates'),
+    ('engine/', 'engine/other'),
+    ('docs/', 'docs'),
+    ('tools/', 'tools'),
+)
+
+
+def tree_of(rel: str) -> str:
+    """The tree a path belongs to, for the per-tree counts."""
+    return next((tree for prefix, tree in _TREES if rel.startswith(prefix)), 'repo')
+
+
 def _in_scope(rel: str) -> str | None:
-    if rel.endswith('.py') and rel.startswith(_PY_PREFIXES):
+    if rel.endswith('.py'):
         return 'py'
-    if rel.startswith(_WEB_PREFIX) and rel.endswith(_WEB_SUFFIXES):
-        return 'web'
+    if rel.endswith(_WEB_SUFFIXES) and not rel.startswith(_WEB_ROOTS):
+        return None  # fixtures elsewhere (a .ts transport stream) are not source
+    if rel.endswith(_TEXT_SUFFIXES) or _is_dockerfile(rel):
+        return 'line'
     return None
 
 
-def scan(root: Path, files: list[str] | None = None) -> dict[str, int]:
-    """Map ``kind::path`` -> offending count for every in-scope tracked file."""
+@dataclass(frozen=True)
+class Scan:
+    """What one pass finds: ``hard`` and ``reasons`` per ``kind::path``, ``counts`` per ``kind::tree``."""
+
+    hard: dict[str, int]
+    reasons: dict[str, int]
+    counts: dict[str, int]
+
+
+def scan_all(root: Path, files: list[str] | None = None) -> Scan:
+    """Scan every in-scope tracked file once."""
     if files is None:
         files = list_files(root)
-    findings: dict[str, int] = {}
+    hard: dict[str, int] = {}
+    reasons: dict[str, int] = {}
+    counts: dict[str, int] = {}
+
+    def bump(table: dict[str, int], key: str) -> None:
+        table[key] = table.get(key, 0) + 1
+
     for rel in sorted(files):
         scope = _in_scope(rel)
         if scope is None:
@@ -191,17 +395,25 @@ def scan(root: Path, files: list[str] | None = None) -> dict[str, int]:
         except (OSError, UnicodeDecodeError) as exc:
             msg = f'cannot read {rel}: {exc}'
             raise bl.ScanError(msg) from exc
-        counts = count_python(source, rel) if scope == 'py' else count_web(source)
-        for kind, n in counts.items():
-            findings[f'{kind}::{rel}'] = n
-    return findings
+        for site in python_sites(source, rel) if scope == 'py' else line_sites(source, rel):
+            bump(counts, f'{site.kind}::{tree_of(rel)}')
+            if site.hard:
+                bump(hard, f'{site.kind}::{rel}')
+            elif not site.reasoned:
+                bump(reasons, f'{site.kind}::{rel}')
+    return Scan(hard, reasons, counts)
+
+
+def scan(root: Path, files: list[str] | None = None) -> dict[str, int]:
+    """Map ``kind::path`` -> rule-less count for every in-scope tracked file."""
+    return scan_all(root, files).hard
 
 
 def scan_type_ignores(root: Path, files: list[str] | None = None) -> dict[str, int]:
     """Map ``path::code`` -> number of reasoned ``type: ignore[code]`` comments."""
     findings: dict[str, int] = {}
     for rel in sorted(files if files is not None else list_files(root)):
-        if _in_scope(rel) != 'py':
+        if not rel.endswith('.py'):
             continue
         try:
             source = (root / rel).read_text(encoding='utf-8')
@@ -213,70 +425,121 @@ def scan_type_ignores(root: Path, files: list[str] | None = None) -> dict[str, i
     return findings
 
 
+def count_errors(
+    counts: dict[str, int], baseline: dict[str, bl.Entry], allowed: dict[str, bl.Entry]
+) -> list[str]:
+    """Compare the per-tree counts; an allowlist entry raises a key's cap by its value."""
+    adjusted: dict[str, int] = {}
+    errors: list[str] = []
+    for key, value in counts.items():
+        extra = allowed[key].value if key in allowed else 0
+        if value < extra:
+            errors.append(f'{key}: {value} is below the allowlist {extra}; edit the allowlist')
+        if value > extra:
+            adjusted[key] = value - extra
+    errors += [
+        f'{key}: stale allowlist entry, no suppression left (delete the line by hand)'
+        for key in sorted(allowed)
+        if key not in counts
+    ]
+    return errors + bl.compare(
+        adjusted, baseline, unit='suppressions (new ones need a phase-review allowlist entry)'
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument(
         '--root', type=Path, default=None, help='repository root (default: found from this file)'
     )
-    parser.add_argument('--baseline', type=Path, default=None, help='baseline file')
+    parser.add_argument('--baseline', type=Path, default=None, help='rule-less baseline file')
+    parser.add_argument('--reasons-baseline', type=Path, default=None)
+    parser.add_argument('--counts-baseline', type=Path, default=None)
+    parser.add_argument('--allowlist', type=Path, default=None)
     parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
     parser.add_argument('--type-ignore-baseline', type=Path, default=None)
     parser.add_argument('--type-ignore-allowlist', type=Path, default=None)
     parser.add_argument(
         '--only',
-        choices=('type-ignore',),
-        help='with --write-baseline: write just the type-ignore baseline',
+        choices=('type-ignore', 'reasons', 'counts'),
+        help='with --write-baseline: write just this baseline',
     )
     bl.add_baseline_args(parser)
     args = bl.parse_guard_args(parser, argv)
     try:
         root = args.root or bl.find_root(_HERE, ('backend/app',))
         guards = root / 'scripts' / 'guards'
-        baseline_path = args.baseline or guards / 'baselines' / 'suppressions.txt'
-        ti_path = args.type_ignore_baseline or guards / 'baselines' / 'type_ignore.txt'
+        paths = {
+            'hard': args.baseline or guards / 'baselines' / 'suppressions.txt',
+            'reasons': args.reasons_baseline or guards / 'baselines' / 'suppression_reasons.txt',
+            'counts': args.counts_baseline or guards / 'baselines' / 'suppression_counts.txt',
+            'type-ignore': args.type_ignore_baseline or guards / 'baselines' / 'type_ignore.txt',
+        }
         ti_allow = bl.load_allowlist(
             args.type_ignore_allowlist or guards / 'allowlists' / 'type_ignore.txt'
         )
-        findings = scan(root)
-        ignores = scan_type_ignores(root)
+        allowed = bl.load_allowlist(
+            args.allowlist or guards / 'allowlists' / 'suppressions.txt', _ALLOW_CLASSES
+        )
+        found = scan_all(root)
+        current = {
+            'hard': found.hard,
+            'reasons': found.reasons,
+            'counts': found.counts,
+            'type-ignore': scan_type_ignores(root),
+        }
         if args.write_baseline:
-            if args.only is None:
-                code: int = bl.run_write_baseline(args, baseline_path, findings)
-                if code:
-                    return code
-            written: int = bl.run_write_baseline(args, ti_path, ignores)
-            return written
-        baseline = bl.load_baseline(args, baseline_path)
-        ti_baseline = bl.load_baseline(args, ti_path)
+            for name, path in paths.items():
+                if args.only in (None, name):
+                    code: int = bl.run_write_baseline(args, path, current[name])
+                    if code:
+                        return code
+            return 0
+        baselines = {name: bl.load_baseline(args, path) for name, path in paths.items()}
     except (bl.ScanError, ValueError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
     if args.tighten:
-        for path, current, base in (
-            (baseline_path, findings, baseline),
-            (ti_path, ignores, ti_baseline),
-        ):
-            changed = bl.tighten(path, current, base) if path.exists() else 0
+        for name, path in paths.items():
+            changed = bl.tighten(path, current[name], baselines[name]) if path.exists() else 0
             print(f'tightened {changed} baseline lines in {path}')
-        baseline = bl.load_baseline(args, baseline_path)
-        ti_baseline = bl.load_baseline(args, ti_path)
-    errors = bl.compare(findings, baseline, unit='suppressions without a rule code or reason')
+        baselines = {name: bl.load_baseline(args, path) for name, path in paths.items()}
+    errors = [
+        f'[rule] {e}'
+        for e in bl.compare(current['hard'], baselines['hard'], unit='suppressions with no rule')
+    ]
+    errors += [
+        f'[reason] {e}'
+        for e in bl.compare(
+            current['reasons'], baselines['reasons'], unit='suppressions with no written reason'
+        )
+    ]
+    errors += [
+        f'[count] {e}' for e in count_errors(current['counts'], baselines['counts'], allowed)
+    ]
     errors += [
         f'[type-ignore] {e}'
-        for e in bl.compare(ignores, ti_baseline, unit='type: ignore', allowlist=ti_allow)
+        for e in bl.compare(
+            current['type-ignore'],
+            baselines['type-ignore'],
+            unit='type: ignore',
+            allowlist=ti_allow,
+        )
     ]
     if errors:
         print(
-            'suppressions must carry a rule code (noqa also a reason); type: ignore may not grow '
-            '(fix the typing instead, a stub gap goes in allowlists/type_ignore.txt):',
+            'every suppression needs a rule and a written reason, and the counts only fall '
+            '(fix the code instead; a stub gap goes in allowlists/type_ignore.txt):',
             file=sys.stderr,
         )
         for line in errors:
             print(f'  {line}', file=sys.stderr)
         return 1
     print(
-        f'suppressions: {sum(findings.values())} offending in {len(findings)} entries, within the baseline; '
-        f'type: ignore {sum(ignores.values())} in {len(ignores)} entries, within the baseline'
+        f'suppressions: {sum(current["hard"].values())} without a rule, '
+        f'{sum(current["reasons"].values())} without a reason in {len(current["reasons"])} entries, '
+        f'{sum(current["counts"].values())} in all; '
+        f'type: ignore {sum(current["type-ignore"].values())}; all within the baselines'
     )
     return 0
 

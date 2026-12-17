@@ -1,12 +1,13 @@
 # 08 Frontend structure and accessibility
 
-- Status: planned
+- Status: in progress. Phase 1 done: FE-1 (`inventory/frontend.md`,
+  `inventory/move-map.frontend.tsv`), verified by XL-3
 - Requirements: R1, R2, R12, R13, R14, R15, R16, R17 ([list](00-requirements.md))
 - Depends on: 04, the owner's UX audit
 - Work items: FE-1, FE-2, FE-3, FE-4, FE-5, FE-6, FE-7, FE-8, FE-9
 
 Issue #1404. Applies the maintainers' Svelte standards. Owns `frontend/`. Layout:
-[L2](00-layout-standards.md).
+[L2](00-layout-standards.md). Contract: [C20](README.md#upgrade-and-compatibility).
 
 Sources: the Svelte 5 docs on runes, snippets and component composition (<https://svelte.dev/docs/svelte>);
 SvelteKit, "Project structure" (<https://svelte.dev/docs/kit/project-structure>); WCAG 2.2
@@ -93,7 +94,7 @@ Re-measured 2026-12-17 at 874949b7d.
 | Copy in 12 locales | `i18n-parity` |
 | Layout | `guard-frontend-layout` (LAY-1) |
 | One home per helper | `guard-duplicates`; the scan tests of FE-9 |
-| Thin frontend | FE-1 lists business logic in components; each item becomes an API field (plan 06 work item) |
+| Thin frontend | FE-1 lists business logic in components (`inventory/frontend.md` list 3); BE-10 step 7 (plan 06) adds each API field and deletes the frontend copy; FE-9 deletes the two client tag sorts the server already does and pins the takedown limits with a contract test |
 
 **The commit hook is not proof for a move.** It runs `vitest related`, which follows static
 imports only (Vitest: "but not the dynamic ones"), and 510 files here import dynamically. For a
@@ -150,7 +151,9 @@ that edits a moved file should merge the phase branch before it continues.
   files that name a source path (`vite.config.ts`, `knip.json`, `eslint.config.js`,
   `frontend/scripts/`), the path-keyed baselines (`nuia`, `eslint`, `style_literals`,
   `duplicates`, the unused-CSS allowlist), backend tests and docs that name a frontend path.
-  `src/routes/` does not move. For the format commit (step 4): every `.svelte` file under
+  `src/routes/` does not move. `lib/edition.ts` does not move either: the managed-edition
+  overlay imports `$lib/edition` (contract C20); its ledger row is `keep`. For the format
+  commit (step 4): every `.svelte` file under
   `frontend/src` (format only), `frontend/.prettierrc`, `frontend/package.json` and
   `frontend/package-lock.json` (one dev dependency), the `prettier` hook stanza in
   `.pre-commit-config.yaml`, `backend/tests/unit/test_prettier_hook_version_parity.py`, and
@@ -231,7 +234,8 @@ Phase 3b, first of the frontend chain.
 
 - **Owns:** `frontend/src/styles/**`; the 60 files named in `style_literals.txt` except the 5
   held ones; the base components (buttons, inputs, modals, tables, pagers);
-  `scripts/guards/allowlists/unused_css.txt`.
+  `scripts/guards/allowlists/unused_css.txt`; `frontend/stylelint.config.mjs` (SUP-1b: its two
+  ignores stay, each with its reason beside it).
 - **Steps:**
   1. Read `frontend/src/styles/CLAUDE.md` ("Design tokens and the style-literal guard").
   2. Replace each literal with the token FE-1 found to be equal in both themes; `--tighten`
@@ -271,7 +275,8 @@ Phase 3c.
 
 - **Owns:** `scripts/guards/baselines/{nuia,eslint}.txt` and the files they list (193 test
   files; 72 files, 4 of them under `frontend/scripts/`); `frontend/tsconfig.json` and
-  `frontend/tsconfig.ratchets.json`; the knip production baseline.
+  `frontend/tsconfig.ratchets.json`; the knip production baseline and
+  `frontend/knip.production.json`; `frontend/eslint.config.js`.
 - **Steps:**
   1. Doc comments: `npm run lint:fix` in `frontend/` repairs most of the 261
      `eslint-plugin-jsdoc` findings; fix the rest by hand. These are comment-only changes, so
@@ -284,10 +289,18 @@ Phase 3c.
   4. When `nuia.txt` is empty, move `noUncheckedIndexedAccess` into `frontend/tsconfig.json`,
      as the guard's own header plans, so `npm run check` enforces it.
   5. Apply SUP-1b's verdict to each `eslint-disable`, `svelte-ignore` and `@ts-expect-error`.
-  6. Burn the knip production-mode baseline that XL-G adds (exports only tests use): if
-     production code should call the export, that is a finding for the phase review; else
-     delete the export and its tests, with a parity-ledger row per deleted test. An export
-     used only inside its own file becomes file-local; it is not deleted.
+     `eslint.config.js` turns `no-explicit-any` off for test files: fix the `any` in the test
+     files (8 in `segmentSync.test.ts` and `idleQueue.test.ts`), then turn the rule on for
+     tests and delete the override.
+  6. Burn the knip production-mode baseline that XL-G adds (exports only tests use). First,
+     the 39 files it reports are test hosts and fixtures, not dead code: exclude them by name
+     in `knip.production.json` (`*Host.svelte`, `*TestStub.svelte`, `*Fixture.svelte`,
+     `*Probe.svelte`, `*.testHelpers.ts`, `*Fixtures.ts`, `fake*.ts`) and never delete them,
+     with a planted check that a production component named `*Host.svelte` is still reported.
+     Then for each export: if production code should call it, that is a finding for the phase
+     review; else delete the export and its tests, with a parity-ledger row per deleted test.
+     An export used only inside its own file becomes file-local; it is not deleted (120 of the
+     141 used only by their own test).
 - **Checks:** `npm run check`; `npm run lint`; `vitest list` equal but for ledger rows; the
   tests of each touched file.
 - **Guard:** the three baselines and the frontend suppression counts.
@@ -310,6 +323,10 @@ Phase 3b, after FE-6.
      `src/test-mocks/` or beside the tests of one component, or fold repeated cases into
      `it.each`. Every test title stays, or gets a parity-ledger row.
   3. `guard-duplicates --tighten` after each group.
+  4. Business logic of `inventory/frontend.md` list 3 that is FE-9's: delete the client sorts
+     of tags by use in `TagsEditor.svelte` and `TagBulkSummary.svelte` (the server already
+     sorts them, `tag_catalog.py`), and add the contract test that pins the takedown limits of
+     `lib/takedownBasis.ts` to the OpenAPI schema. The other rows are BE-10's (plan 06).
 - **Checks:** `npm run check`; the tests of each touched file; `vitest list` equal but for
   ledger rows; the screens to look at, listed in the report.
 - **Guard:** the duplicates baseline; the scan tests.

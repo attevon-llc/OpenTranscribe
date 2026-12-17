@@ -1,6 +1,7 @@
 # 03 Dependencies and supply chain
 
-- Status: planned
+- Status: in progress. Phase 1 done: DEP-1 (`inventory/dependencies.md`), verified by XL-3.
+  DEP-5 (phase 0): `inventory/advisory-gates.md`
 - Requirements: R1, R2, R7, R13, R14, R15, R18 ([list](00-requirements.md))
 - Depends on: 04, 11
 - Work items: DEP-1, DEP-2, DEP-3, DEP-4, DEP-5, DEP-6
@@ -60,12 +61,21 @@ credit the projects the app is built on from that same data.
      checking. Cite the pages.
   2. Remove the packages on DEP-1's list.
   3. Collapse to the target set from DEP-1. Runtime files the images install keep their names
-     unless every consumer changes in the same commit.
+     unless every consumer changes in the same commit. `requirements-ci.txt` is a 120-line hand
+     copy of `requirements.txt` that already lacks 9 of its pins (`argon2-cffi-bindings`,
+     `click`, `humanize`, `markdown-it-py`, `packaging`, `pyyaml`, `tqdm`,
+     `typing-inspection`, `xmlsec`): delete it; the workflows install
+     `-r requirements.txt -r requirements-test.txt` (`pre-commit.yml`, `release-validate.yml`),
+     and the four CI-only tools (`coverage`, `pytest-cov`, `pytest-split`, `import-linter`)
+     move to `requirements-test.txt`. `matplotlib` stays: two tests import it.
+  4. Red first: the consumer test of the guard below fails on today's tree for a CI file that
+     is not a subset of `requirements.txt` plus `requirements-test.txt`.
 - **Checks:** `guard-deptry`; the requirements-resolve check. The advisory audit
   (`python3 scripts/dependency-audit.py --only pip`), which proves a consolidation did not undo
   a security pin, needs the network: the work item lists it as pending and the coordinator
   runs it before the merge. The image build is pending the full test run.
-- **Guard:** a test that every requirements file has a consumer.
+- **Guard:** a test that every requirements file has a consumer, and that no CI install list
+  repeats a pin of `requirements.txt` by hand.
 - **Done:** fewer files, no unused package, image sizes recorded before and after.
 
 ### DEP-3 One licence gate per ecosystem, SBOM per image (R1, R7)
@@ -158,8 +168,9 @@ the open advisories and added the gate. Read from the tree:
 Phase 4, after CTR-3 has pinned and rebuilt the images.
 
 - **Owns:** `scripts/security-scan.sh`, `scripts/lib/scan-*.sh`,
-  `.github/actions/trivy-report-gate/action.yml`, `security/vex/`, the `scan` criteria in
-  `scripts/release/release-criteria.yaml`, `scripts/release/50-scan.sh`, their unit tests.
+  `.github/actions/trivy-report-gate/action.yml`, `.github/workflows/security-scan.yml`,
+  `security/vex/`, the `scan` criteria in `scripts/release/release-criteria.yaml`,
+  `scripts/release/50-scan.sh`, their unit tests.
 - **Steps:**
   1. Read the Trivy pages on severity filtering and VEX for the pinned version.
   2. Measure: the high and critical findings in each image's last report. CTR-1 already listed
@@ -175,10 +186,15 @@ Phase 4, after CTR-3 has pinned and rebuilt the images.
      justification; a statement with no justification is rejected.
   5. Keep the three outcomes apart, as today: clean, findings, could not scan.
   6. Pin the scanners themselves: Dockle by version and digest (it runs as
-     `goodwithtech/dockle:latest` today, `scripts/lib/scan-dockle.sh`), Grype and hadolint by
-     a released version with a checksum (`scripts/security-scan.sh` installs Grype from the
-     `main` branch with `curl` piped to a shell and looks up hadolint's latest release). A scan
-     whose tool changed under it is not evidence.
+     `goodwithtech/dockle:latest` today, `scripts/lib/scan-dockle.sh`); Trivy, Grype and Syft
+     by a released version with a checksum or a cosign signature, or run each tool's image by
+     digest (`scripts/security-scan.sh` `install_trivy`, `install_grype`, `install_syft` pipe an
+     installer from the `main` branch into a shell); hadolint by a released version (it looks
+     up the latest release today). A scan whose tool changed under it is not evidence.
+  7. The CI scan (`.github/workflows/security-scan.yml`) builds and scans only backend and
+     frontend. Drive its matrix from `list-platforms`, so lite, docs and the six engine legs
+     are scanned too. Its `pip-audit ... || echo` step only warns: delete it (the blocking
+     gate is `dependency-audit.yml`) or make it the same call.
 - **Checks:** a planted high finding fails the gate; a VEX statement with no justification
   fails; the scan unit tests (`test_grype_vex.py` and its siblings).
 - **Guard:** the gate, in the release `scan` stage and CI; `scan-not-a-pass`.

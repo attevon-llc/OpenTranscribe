@@ -1,6 +1,7 @@
 # 15 Clean-up to zero, whole-repo gates and the release round
 
-- Status: planned
+- Status: in progress. Phase 1 done: SUP-1a (`inventory/suppressions-backend.tsv`) and SUP-1b
+  (`inventory/suppressions-tooling.tsv`), verified by XL-3
 - Requirements: R2, R13, R15, R16, R17, R18 ([list](00-requirements.md))
 - Depends on: 02, 12
 - Work items: RED-1, XL-B, PY-1a, PY-1b, XL-S, XL-N, XL-H, LAY-1, XL-W, REL-1, SUP-1a, SUP-1b,
@@ -93,16 +94,17 @@ that empties a baseline adds its name in the same commit.
 | `backend/pyproject.toml` `ignore_imports` | 145 (105 marked for removal) | BE-2 | The 105 go; each of the 40 others states why the edge is by design |
 | `scripts/guards/vulture_whitelist.py` | 105 | SUP-1b, then BE-7 | The name is reached by a decorator, a string or a framework; checked with `git grep -w`, since the list matches by name |
 | `backend/tests/audit-allowlist.txt` | 60 | TST-1, then TST-3 and TST-5 | The test is fixed, or the entry says why the pattern is correct there |
-| `.gitleaksignore` | 37 | SUP-1b | A fixture or a documented example; never a live value |
+| `.gitleaks.toml` allowlists (it replaced `.gitleaksignore` on phase 0) | 9 | SUP-1b, then SCR-1 | Each allowlist has a description, a target rule and the exact value shape; never a live value |
 | `scripts/guards/allowlists/doc_references.txt` | 31 | DOC-1a, DOC-1b | A deliberate mention of a removed thing, under a version-notes heading |
 | `backend/tests/unit/overload_swallow_allowlist.txt` | 23 | BE-7 | The fallback is the feature |
 | `backend/tests/e2e/a11y-allowlist.txt` | 11 entries (3 rules, 5 screens) in 98 lines | FE-7 | Waits on a named UX decision |
 | `scripts/guards/allowlists/unused_css.txt` | 10 | FE-6 | The class is set from script |
 | `scripts/licenses-allowlist.txt` | 9 | DEP-3 | Licence reviewed, with the reviewer's reason |
-| `scripts/guards/allowlists/file_size.txt` | 3 | XL-1 | A single-file installer, with a reason the phase-3a review accepted |
+| `scripts/guards/allowlists/file_size.txt` | 3 | XL-1, then SH-1 (numbers lowered to today's sizes; `scripts/common.sh` leaves after its split) | A single-file installer, with a reason the phase-3a review accepted |
+| `scripts/guards/allowlists/suppressions.txt` | 0 | SH-1, SH-2 (a row per kept SC2329 directive, 22) | A ShellCheck false positive (a trap handler in a script that calls `exit`, a function called by name, a test stub), with its reason |
 | `scripts/session-lifetime-allowlist.txt` | 1 | JOB-2 | Stated in the entry |
 | `security/dependency-audit-allowlist.yaml` | 0 | DEP-5 | Advisory id, reason, expiry (the file enforces it) |
-| Tool-level ignores: `.hadolint.yaml` (4 rules), bandit `skips` (5), ruff `ignore` and per-file ignores, mypy `ignore_errors` overrides (2), `deny.toml` ignores, `.dockleignore`, `.github/zizmor.yml` | | CTR-3; PY-1a; BE-8a; DEP-5; TST-6 | Each line carries its reason beside it, or the rule is turned on |
+| Tool-level ignores: `.hadolint.yaml` (4 rules), bandit `skips` (5), ruff `ignore` and per-file ignores, mypy `ignore_errors` overrides (2), `deny.toml` ignores, `.dockleignore` (read by nothing: CTR-3 deletes it), the Dockle flags of `scripts/lib/scan-dockle.sh` (SH-1), `frontend/eslint.config.js` (FE-8), `frontend/stylelint.config.mjs` (FE-6), `.github/zizmor.yml` | | CTR-3; PY-1a; BE-8a; DEP-5; TST-6; SH-1; FE-8; FE-6 | Each line carries its reason beside it, or the rule is turned on |
 
 ### Suppressions in source (R15)
 
@@ -118,11 +120,11 @@ that empties a baseline adds its name in the same commit.
 | `svelte-ignore` | 4 | `frontend/src` | Needs a rule | FE-8 |
 | `stylelint-disable` | 2 | frontend | Not checked | FE-6 |
 | Rust `#[allow]` | 0 in `engine/` | | Denied by `clippy::allow_attributes` | None needed |
-| Rust `#[expect(..., reason)]` | 343 in 239 files | `engine/crates` and `engine/xtask` 295 (139 outside tests), `engine/kernels` and `engine/fuzz` 48 | A reason is required by `clippy::allow_attributes_without_reason` | RS-4: each outside tests is fixed or its reason is confirmed |
-| Rust `#[ignore]` tests | 85 in 39 files | `engine/` | Not counted | TST-7 (tier and count), RS-4 |
+| Rust `#[expect(..., reason)]` | 342 | `engine/crates` and `engine/xtask` 294 (138 outside tests), `engine/kernels` and `engine/fuzz` 48 | A reason is required by `clippy::allow_attributes_without_reason` | RS-4: each outside tests is fixed or its reason is confirmed |
+| Rust `#[ignore]` tests | 68 | `engine/` | Not counted; 55 run in no gate | The coordinator's `tiers.toml` lines (engine-gpu 21, engine-models 23, engine-oracle 21, engine-manual 3); RS-5 wires the runner |
 | `shellcheck disable` | 114 in 42 files | shell | Not checked | XL-S, then SH-1 and SH-2 |
 | `hadolint ignore` | 1 | Dockerfiles | Not checked | CTR-3 |
-| `gitleaks:allow` | 39 in 22 files | all | Not checked | SUP-1b |
+| `gitleaks:allow` | 39 in 22 files | all | Not checked | SUP-1b; the 18 inert ones (no finding left under `.gitleaks.toml`) are deleted by their tree's owner, TST-4 in `backend/tests` |
 | Conditional test skips | 346 sites | `pytest.skip(` 187, `skipif` 92, `importorskip` 67 | `audit-tests` (`conditional-skip`, `skipped-test`) | TST-7: the count only falls and every site states a reason |
 | `TODO`, `FIXME`, `HACK`, `XXX` | 26 | `backend/tests` 13, `docs/` 6, `scripts` 3, `backend/app` 2, shell 1, `docs-site/docs` 1; none in `frontend/src` or `engine/` | Rust: `clippy::todo` denied | RED-1 lists them; each is done or deleted by its tree owner |
 
@@ -736,16 +738,26 @@ allowlist are TST-1's.
 ### SCR-1 Python tooling under `scripts/` (R15, R16)
 
 - **Owns:** `scripts/**/*.py` except `scripts/guards/` (its phase-0 authors) and the files of
-  TST-5; the `complexity`, `scripts_mypy` and `scripts/` part of the `docstrings` baselines;
-  the scope of `guard-scripts-mypy` (the `PACKAGES` tuple in
-  `scripts/guards/check_scripts_mypy.py`; the hook's `files` pattern is handed to the
+  TST-5; in `scripts/guards/`, the guards SUP-1b gives it a `nosec` or `fmt` row
+  (`check_buf_lint.py`, `check_file_size.py`, `check_hidden_mypy.py`,
+  `check_markdown_lint.py`, `check_process_ids.py`, `check_ruff_ratchet.py`,
+  `check_rust_lint_ratchet.py`, `check_suppressions.py`, `check_vulture.py`) and
+  `check_gitleaks_tree.py`; `.gitleaks.toml`; the `complexity`, `scripts_mypy` and `scripts/`
+  part of the `docstrings` baselines; the scope of `guard-scripts-mypy` (the `PACKAGES` tuple
+  in `scripts/guards/check_scripts_mypy.py`; the hook's `files` pattern is handed to the
   coordinator).
 - **Steps:** one commit per group, `--tighten` after each: split the 16 functions over the
   complexity cap (`complexity.txt` names each); fix the 39 mypy errors (`scripts_mypy.txt`:
   37 are in `scripts/audit_tests/vacuous.py`); widen the mypy scope from five packages to all
   of `scripts/`, fixing what it finds; write the missing docstrings (360 entries); fix the
   `sql_lint.txt` entries that are left after ROOT-3's deletions; apply SUP-1b's rows for these
-  files. Each script keeps its `--help` output.
+  files, the guards above included (a `nosec` fixed or given its reason, the `fmt: skip` of
+  the hand-packed table in `check_suppressions.py` kept with its reason). Each script keeps
+  its `--help` output. Two producers under `scripts/speaker_bank/producers/`
+  (`v070_pyannote.py`, `v070_native.py`) import modules this tree no longer has **by design**:
+  they run inside the v0.7.0 image (`scripts/speaker_bank/CLAUDE.md`). Mark them so the import
+  and type checks skip them with that reason (a per-file entry in the checks' configuration,
+  not a blanket ignore), and check that each guard reports nothing else for them.
 - **Red, then green:** each guard run with `--empty` for `scripts/` shows the findings before
   and none after; a bug found while splitting gets its own failing test first.
 - **Checks:** each script's tests and self-tests (`$PY -m pytest
@@ -846,7 +858,7 @@ the verdict file.
 
 | Step | Content | Command |
 |---|---|---|
-| G0 | Hooks on all files, both stages; the release checks; every image built once and scanned; the database tier | First the backend suite on a throwaway database, `scripts/run-backend-tests.sh --throwaway-db` (leg `1.2` only re-reports that run and refuses one from another commit). Then `scripts/test-matrix.sh 1 --expect-head <sha>` (legs `1.1` to `1.11`: both hook stages, the dependency audit, the migration tests of MIG-1, the chart's static step); `scripts/release.sh preflight <v>`, then its `verify`, `build` and `scan` stages (`scripts/release.sh explain <stage>` prints each contract) |
+| G0 | Hooks on all files, both stages; the release checks; every image built once and scanned, the six engine legs included (no engine image has ever been scanned into the tree); the database tier | First the backend suite on a throwaway database, `scripts/run-backend-tests.sh --throwaway-db` (leg `1.2` only re-reports that run and refuses one from another commit). Then `scripts/test-matrix.sh 1 --expect-head <sha>` (legs `1.1` to `1.11`: both hook stages, the dependency audit, the migration tests of MIG-1, the chart's static step); `scripts/release.sh preflight <v>`, then its `verify`, `build` and `scan` stages (`scripts/release.sh explain <stage>` prints each contract) |
 | R | The full round: fresh install, the upgrade from the last release (B-doc and B-legacy, from v0.6.1 and v0.6.0), lite, offline, a measured row per footprint (Scenario A three times: `tiny` with `--cpu`, `small`, `standard`), Scenario H of the rehearsal (the chart's CPU and GPU installs; the static step is leg `1.11` of G0), the GPU tiers, the full browser suite | `scripts/test-matrix.sh all --expect-head <sha>` and its `pre-release` stage |
 | C1 | One fix round: reds go back as code work to one work item each; only the legs the fixes touched are rerun, on the new pinned commit | `scripts/test-matrix.sh --only <leg>` |
 | C6 | The final build on the last commit; a fresh install and an upgrade from it; hand-off | The `build`, `scan` and `rehearse` stages of `scripts/release.sh` |
@@ -871,7 +883,7 @@ write at the same time; it must print nothing before a phase starts.
 | `backend/requirements-dev.txt` | XL-B (the ruff pin), then XL-H (three new pins) | ROOT-2 (one `libcst` line) | | DEP-2 | | | |
 | `backend/tests/e2e/pytest.ini` | TST-9 (one marker line) | | | | | | |
 | `scripts/guards/tiers.toml` | TST-7 creates it; then the coordinator adds the lines of MIG-1 and TST-9 | | | | | | |
-| `scripts/guards/check_*.py` | XL-B (the `--empty` flag); after it merges, each guard author its own file | | | | | | |
+| `scripts/guards/check_*.py` | XL-B (the `--empty` flag); after it merges, each guard author its own file | The move item whose turn it is (path rewrites) | BE-3 (`check_vulture.py`, the stale-whitelist check), then SCR-1 (the guards of its card); JOB-3 (`check_usage.py`, the task-no-test detector) | | BE-8a, second session (`check_suppressions.py`, the guard follow-up) | | |
 | `opentranscribe.sh`, `setup-opentranscribe.sh` | UPG-2 (`opentranscribe.sh`) | ROOT-2 | | ENV-3 | | CTR-3 (image names in `docker run` lines of `opentranscribe.sh`), then FP-4 | |
 | `opentr.sh` | | ROOT-2 | CLI-1 | | | CTR-3 (one image name), then FP-4 | |
 | Compose files | | ROOT-2 | CMP-1 | ENV-3 (defaults) | | CTR-3 (`image:` lines only), then FP-2 (the new home overlay and its table row, no existing file) | |

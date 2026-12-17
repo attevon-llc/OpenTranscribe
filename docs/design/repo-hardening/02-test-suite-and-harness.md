@@ -194,7 +194,12 @@ selects. `audit-tests` already covers "every test asserts"; this adds the three 
 
 ### TST-8 Group the unit tests by domain (R17)
 
-Phase 2, last in the serial order, after BE-6, so the folders mirror the final packages.
+Phase 2, in two sessions. **Session 1 (the ledger), first in phase 2, before ROOT-2:** step 2
+only, one commit that adds `inventory/move-map.tests.tsv` and moves nothing; ROOT-2's
+`--coverage backend/tests` reads it. The domains come from the rows of
+`move-map.backend.tsv` and `move-map.tasks.tsv`, which exist before BE-6 applies them.
+**Session 2 (the moves), last in the serial order, after FE-2,** so the folders mirror the final
+packages: steps 1 and 3 to 5.
 
 - **Owns:** `backend/tests/unit/**` and the loose files at the top of `backend/tests/` (paths,
   the new `__init__.py` of each domain folder, and inside a moved file only the lines that find
@@ -212,7 +217,7 @@ Phase 2, last in the serial order, after BE-6, so the folders mirror the final p
      `__init__.py`, as in `auth_dependencies/`), module names stay unique, and the import mode
      does not change. Say so in the commit.
   2. Write the ledger rows by rule into `move-map.tests.tsv`: a test file goes to the domain
-     BE-6 gave the application module it tests, read from the applied rows of
+     BE-6 gives the application module it tests, read from the rows of
      `move-map.backend.tsv` and `move-map.tasks.tsv` (where it imports several, the one it
      imports most; the domain list of [L1](00-layout-standards.md)); tests of repo tooling (those that import nothing from `app`)
      go to `unit/tooling/`. A helper module used by one domain moves with it; one used by
@@ -225,8 +230,8 @@ Phase 2, last in the serial order, after BE-6, so the folders mirror the final p
      (`--self-paths`) for a fix by hand.
   4. Write the parity-ledger rows from the move rows, by script: a moved test keeps its name,
      so its id changes by path only.
-  5. `backend/.test_durations` keys tests by path (CI shards by it): rewrite its keys with the
-     same rows, in the last commit.
+  5. `backend/.test_durations` keys tests by path (CI shards by it): it has a `keep` row in the
+     ledger; rewrite its keys with the same rows, in the last commit.
 - **Red, then green:** before the path-depth fix, one moved tooling test fails (it looks for
   the repo one level too high); after it, it passes. `guard-tests-layout --empty` lists 2,290
   paths before and none after.

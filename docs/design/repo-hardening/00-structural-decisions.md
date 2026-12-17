@@ -171,8 +171,13 @@ or parity tooling.
   longer lists (UPG-2), and a script a docs page tells a user to run by path is contract C19.
 - A script that finds the repo root or a library from its own location is fixed in the commit
   that moves it ([L3](00-layout-standards.md#l3-scripts) rule 6).
-- `backend/scripts/` keeps only what the image runs (entry points, health checks, bucket and index
-  creation). Its benchmark files move to `scripts/bench/` or are deleted.
+- `backend/scripts/` keeps only what the image runs (entry points, health checks). Its benchmark
+  files move to `scripts/bench/` or are deleted, with one exception: the six boundary-benchmark
+  files (`benchmark_boundary.py`, `boundary_replay.py`, `der_metric.py`, `make_seam_labels.py`,
+  `nlp_to_rttm.py`, `score_earnings21_cpwer.py`) stay in `backend/scripts/`. They import
+  `app.*`, run in the backend container (`./backend:/app`), and `backend/tests` imports them as
+  `scripts.<name>`; a root `scripts/` path satisfies neither in the container nor in CI. Their
+  ledger rows are `keep`.
 - `backend/app/scripts/` stays: modules run as `python -m app.scripts.<name>` inside the image.
 
 **Guard.** `guard-scripts-layout`: no loose file at the top of `scripts/` except the two docs. It
@@ -363,12 +368,18 @@ lines. 5 of 11 external base images are pinned by digest. 3 files set no `USER`.
    | `docs-site/Dockerfile` | `docs-site/Dockerfile.prod` |
    | `docker/keycloak/Dockerfile` | `deploy/compose/dev/keycloak/Dockerfile` |
 
-   `frontend/ffmpeg-wasm-build/Dockerfile` stays: it is the only file of a self-contained build.
-   A test image's Dockerfile sits beside its test: `deploy/compose/dev/<name>/` and
+   `frontend/ffmpeg-wasm-build/Dockerfile` is deleted (CTR-3). `frontend/Dockerfile.prod` keeps
+   the four WebAssembly stages, gains a `FROM scratch AS ffmpeg-wasm-export` target that
+   `frontend/ffmpeg-wasm-build/build.sh` builds with `-o`, and runs the LGPL licence check itself
+   (`configure-summary.txt`: no `--enable-gpl`, no `--enable-nonfree`), so the core that ships
+   is the one checked. A test image's Dockerfile sits beside its test: `deploy/compose/dev/<name>/` and
    `deploy/helm/tests/<name>/`.
 3. **Image names, tags and build contexts do not change (C12).**
-4. **One backend Dockerfile with targets** (`cuda`, `lite`), if CTR-1 confirms the 89 shared
-   lines are whole stages. Otherwise the two files stay.
+4. **One backend Dockerfile with targets** (`cuda`, `lite`). CTR-1 confirmed it: 3 of 4 stages
+   are equal once the requirements file is a build `ARG`. Layout: shared `ffmpeg-build`,
+   `fonts`, `builder` (`ARG REQUIREMENTS`) and `runtime-base`; then `cuda` (deno, the `video`
+   group) and `lite` (`DEPLOYMENT_MODE=lite`).
+   `backend/Dockerfile.lite` is deleted when the targets land (CTR-3).
 5. **Every external base image is pinned by digest**, written `image:tag@sha256:...` so the tag
    stays readable, and so is every third-party image a compose file names, and every image a
    script or a hook runs by name. Every image that

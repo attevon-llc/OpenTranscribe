@@ -1,6 +1,7 @@
 # 06 Backend code structure
 
-- Status: planned
+- Status: in progress. Phase 1 done: BE-1 (`inventory/backend.md`, `inventory/domains.tsv`,
+  `inventory/route-table.json`, `inventory/move-map.backend.tsv`), verified by XL-3
 - Requirements: R1, R2, R12, R13, R14, R15, R16, R17 ([list](00-requirements.md))
 - Depends on: 02
 - Work items: BE-1, BE-2, BE-3, BE-4, BE-5, BE-6, BE-7, BE-8a, BE-8b, BE-8c, BE-8d, BE-9a, BE-9b,
@@ -197,8 +198,9 @@ Phase 3a, after BE-7 **and** after JOB-2 has merged. BE-4 follows it; JOB-3 wait
 First in phase 3a, alone: its import rewrite touches 252 files (493 references).
 
 - **Owns:** `backend/app/core/constants.py`, the new `backend/app/core/constants/` package, the
-  import lines of its importers anywhere in the tree, and new
-  `scripts/dev/split-module-imports.py` with its test.
+  import lines of its importers anywhere in the tree, new
+  `scripts/dev/split-module-imports.py` with its test, and `scripts/guards/check_vulture.py`
+  with its test (step 5).
 - **Steps:**
   1. Write the map `name -> new module` for all top-level names (about 365), by domain, using
      the domain words of `inventory/domains.tsv`.
@@ -211,6 +213,10 @@ First in phase 3a, alone: its import rewrite touches 252 files (493 references).
      `scripts/dev/split-module-imports.py` (old module, a `name -> new module` map, `--check`),
      with a header, `--help` and a unit test: BE-4 and BE-5 use it for their splits.
   4. Delete `core/constants.py`.
+  5. The vulture gate (SUP-1b row `vulture-gate`): `check_vulture.py` never checks that a
+     whitelisted name is still needed (28 of 89 were not). Add a second run without the
+     whitelist and fail on a whitelisted name vulture does not report. Red first: a planted
+     stale whitelist name passes today and fails after. BE-7 then deletes the stale names.
 - **Checks:** `rg "app\.core\.constants import|app\.core\.constants\.[A-Z]"` finds nothing;
   `mypy`; unit suite collection (`pytest --collect-only -q`, test ids equal before and after);
   `guard-vulture` (a constant nothing imports is deleted, not moved).
@@ -242,6 +248,8 @@ under `scripts/`) have merged. BE-5's modules have 3 to 15 importers; four are t
      `split-module-imports.py`; `--check` finds no import of the old module.
   4. `models/media.py`: table and column definitions do not change. Every new model module is
      imported by `app/models/__init__.py`, or its table is missing from the metadata.
+  5. BE-4: delete the dead configuration of `backend/pyproject.toml` SUP-1a lists (the coverage
+     `omit` pattern `app/alembic/*`: that folder does not exist, so it omits nothing).
 - **Checks:** the route-table snapshot test (order included: the first matching route wins, and
   a route's position can come from import order); sorted test ids equal; the OpenAPI check
   command above; `rg "patch\(['\"]<old.module>"` finds nothing after each move. For
@@ -292,6 +300,11 @@ is moved after it is split; a file on BE-1's split list is moved whole now and s
        to the list taken before the first move;
      - each path-keyed baseline has the same number of entries and the same total as before,
        and `--tighten` changes nothing: a pure move adds and removes no finding.
+  4. **Paths read from the old release.** `scripts/release-tests/test-upgrade.sh` probes
+     `backend/app/api/endpoints/version.py` in the FROM tree (the release being upgraded from).
+     After the move that path exists only in the old tree, so the probe must accept the old
+     path and the new one; otherwise the B-5 check skips silently. Change it in the commit
+     that moves `version.py`, with a self-test case for each layout.
 - **Checks:** `import-linter`; `mypy`; the OpenAPI check command; the unit tests of the tool.
   The full suites are pending the full test run.
 - **Guard:** `guard-backend-layout`, its baseline `layout_backend.txt` empty and on the `ZERO`
@@ -315,8 +328,9 @@ Phase 3a, after BE-3 and before BE-2: dead code is deleted before it is restruct
 - **Owns:** the files on BE-1's dead and fail-open lists; the search and chat retrieval modules
   BE-1 names for the filter object; `scripts/guards/vulture_whitelist.py`;
   `backend/tests/unit/overload_swallow_allowlist.txt`; `api/router.py`; for endpoint deletions
-  also `backend/openapi.json` and `frontend/src/lib/api/generated/`. Not `backend/app/tasks`
-  and not the five Celery wiring modules.
+  also `backend/openapi.json` and `frontend/src/lib/api/generated/`; its lines of
+  `scripts/guards/baselines/suppression_counts.txt` (the eight code-fix sites of SUP-1a). Not
+  `backend/app/tasks` and not the five Celery wiring modules.
 - **Steps:**
   1. Delete dead code with the guards for decorators, string dispatch and `__all__`, to a
      fixed point (a deletion can expose more). Each deleted test id gets a parity-ledger row.
@@ -330,6 +344,17 @@ Phase 3a, after BE-3 and before BE-2: dead code is deleted before it is restruct
      contract in the same commit (`scripts/generate-openapi.py --write`, then
      `npm run generate:api-types` in `frontend/`) and add the route to the list of removed
      endpoints for the release notes. Update the route-table snapshot in that commit only.
+     A route that BE-1's table marks `delete` but that a docs-site page documents or a test
+     exercises is not deleted blind: it is kept (documented operator routes, `inventory/backend.md`
+     A2) or its caller is re-pointed first. Known cases: `GET /api/files/{uuid}/thumbnail` (the
+     URL the server hands out in `SKIP_S3` mode, which CI uses), `POST
+     /api/files/{uuid}/analytics/refresh` (tested; the route tables of the permission tests
+     change with it), `POST .../cleanup-orphaned` (runbooks call it), `POST
+     /api/search/repair-indices` and `GET /api/embeddings/migration/status` (documented: keep),
+     `POST /api/speakers/cleanup-orphaned-embeddings` (named in two access tables). Each kept
+     route leaves the usage baseline with a test.
+  7. Apply SUP-1a's code-fix rows for `backend/app` (eight sites) and `--tighten`
+     `suppression_counts.txt`.
 - **Checks:** unit tests for each fixed handler (the outage case); `guard-duplicates --tighten`;
   `guard-vulture`; `npm run check` after a contract change.
 - **Guard:** the broad-except, duplicates and endpoint-usage baselines.
@@ -345,12 +370,16 @@ with separate trees:
 |---|---|---|
 | BE-8a | In `backend/app`: `core`, `db`, `models`, `schemas`, `utils`, `middleware`, `auth`, `scripts`, `startup`, `legal`, `transcription`, `engine_client`, `main.py`, `initial_data.py` (299); `backend/scripts` (23); `backend/alembic` (136) | 458 |
 | BE-8b | `api` | 218 |
-| BE-8c, BE-8d | The two sets of domains of `services` from BE-1 | 456 |
+| BE-8c | `services/<domain>` for the domains that sort before `o`: `access` to `notifications`, 25 domains, 382 files (set A) | 456 with BE-8d |
+| BE-8d | `services/<domain>` from `opensearch_service` to `watch_sources`, 19 domains, 422 files (set B) | |
 
 The weight is docstrings (1,722 are missing outright), not typing (about 110 definitions).
 
-- **Owns:** the Python files of its tree. BE-8a also owns the `[tool.mypy]` tables of the root
-  `pyproject.toml`. The other three do not edit `pyproject.toml`.
+- **Owns:** the Python files of its tree. BE-8a also owns the root `pyproject.toml` in its
+  second session (the `[tool.mypy]` tables and the bandit table), and
+  `scripts/guards/check_suppressions.py` with its test (step 7). The other three do not edit
+  `pyproject.toml`. The sets of BE-8c and BE-8d are cut by domain name after BE-6's moves, not
+  by file, so no file has two owners.
 - **Steps:**
   1. Typing. Read the mypy page on existing codebases. Run
      `backend/venv/bin/mypy --disallow-untyped-defs --disallow-incomplete-defs <tree paths>`
@@ -378,7 +407,15 @@ The weight is docstrings (1,722 are missing outright), not typing (about 110 def
      for all of `backend/app`, with an override that keeps tests exempt; replace the blanket
      `ignore_errors` for Alembic revisions with the list of shipped ones; replace the global
      `ignore_missing_imports = true` with per-module entries for the libraries that ship no
-     types (mypy: "We recommend avoiding `--ignore-missing-imports` if possible").
+     types (mypy: "We recommend avoiding `--ignore-missing-imports` if possible"). Delete the
+     dead `[tool.bandit.assert_used]` table (B101 is in `skips`, so it is never read).
+  7. BE-8a, second session, after TST-4 has merged too: the suppression guard follow-up
+     (SUP-1a rows `guard-gap`). Teach `check_suppressions.py` two things, each with a planted
+     case seen failing first: count `# mypy: disable-error-code=...` file pragmas as a kind of
+     their own; and report as dead a `# nosec` bandit would never have run (its id is in
+     `[tool.bandit]` `skips`, or its path is excluded by `exclude_dirs`). By then TST-4 has
+     removed the file pragmas of `backend/tests` and each tree's lane the dead `nosec` sites
+     SUP-1a lists, so both start at zero; a site left over is fixed in this session.
 - **Checks:** `mypy`; the unit tests of the tree; `guard-hidden-mypy`.
 - **Guard:** the docstring and suppression-count baselines; the global mypy options.
 - **Done:** no entry of the tree is left in `docstrings.txt` or the suppression counts; the two
@@ -390,7 +427,7 @@ Phase 3b. Three work items with separate trees. Tasks are JOB-4 (plan 07).
 
 | Work item | Tree | `sql_layer` entries, sites | `query_bounds` | `plan_coverage` |
 |---|---|---|---|---|
-| BE-9a, BE-9b | The two sets of domains of `services` from BE-1 | 266 entries, 964 sites, 182 files | 51 | 34 |
+| BE-9a, BE-9b | The two sets of domains of `services` from BE-1 (`inventory/backend.md` 7.2: governance and operations for BE-9a, content and processing for BE-9b) | 266 entries, 964 sites, 182 files | 51 | 34 |
 | BE-9c | The rest of `backend/app` but tasks: `app/scripts` 40 entries (104 sites), `utils` 18 (47), `auth` 17 (54), `legal` 5, `api` 5, `core` 4, five single entries | 94 entries, 245 sites | 4 | 6 (`db`) |
 
 `services/system_settings_service.py` (3 entries, 12 sites) is ENV-1's and is left to it; ENV-1
@@ -450,7 +487,8 @@ outside.
   functions behind them; one Alembic revision; `backend/openapi.json` and
   `frontend/src/lib/api/generated/`; the frontend callers of those fields (the custom
   vocabulary settings page, `frontend/src/lib/api/asrSettings.ts`, the auth-config page, the
-  chat citation component) and their tests; new
+  chat citation component) and their tests; for step 7, the endpoints and schemas of the six
+  API fields, their services, and the frontend code that holds the copy of each rule; new
   `backend/tests/unit/tooling/test_no_integer_ids_on_wire.py`; one line in `CHANGELOG.md`
   under v0.7.0. Paths are those of 874949b7d: resolve each through the move ledger first.
 - **Steps:**
@@ -472,16 +510,40 @@ outside.
      table that carries a reason per entry and starts empty.
   6. Record the changed routes and fields for the release notes (one `CHANGELOG.md` line under
      "Changed").
+  7. **API fields that carry a backend rule** (`inventory/frontend.md` list 3; plan 08 sends
+     them here). Add each field, with a route test, and delete the frontend copy of the rule in
+     the same commit:
+     - `tier_presets` (the effective password rules per tier) on the admin auth-config read,
+       `schemas/auth_config.py`, from `auth/password_policy.py`; the frontend copy is
+       `lib/passwordPolicyTiers.ts`;
+     - `q` on `GET /admin/users` (cursor-paged, indexed); the frontend copy is the capped
+       client-side search of `UserManagementTable.svelte` (`fetchAdminUsers` stops at
+       `ADMIN_USERS_MAX_PAGES`);
+     - `allowed_actions: list[str]` per item of `UserPage`, from the gates in
+       `admin_accounts.py`, `users_admin_edit.py` and `auth.utils.local_password_allowed`; the
+       frontend copy is `lib/users/rowPermissions.ts`;
+     - `sort=usage` on `GET /collections` (indexed); the frontend copies are the two `.sort` by
+       `media_count` in `CollectionsFilter.svelte` and `CollectionsEditor.svelte`;
+     - `removable_docs` and `held_docs` on the orphan-sweep preview response
+       (`admin_maintenance.py`); the frontend copy is the `.reduce` in
+       `OrphanedDataPanel.svelte`;
+     - `talk_time.by_speaker` as an ordered list with every key present, from the analytics
+       service; the frontend copy is `normalizedAnalytics` and the talk-time sort in
+       `SpeakerStats.svelte`.
+     A new query parameter is cursor-paged and indexed, with a plan test (pending the full
+     test run).
 - **Red, then green:** the new test fails on today's `backend/openapi.json` (it names the 7
   sites) and passes after; a route test per changed endpoint: the integer id answers 404 or
-  422, the UUID answers as before.
+  422, the UUID answers as before; for step 7, each field's route test fails before the field
+  exists.
 - **Checks:** the unit tests of the touched endpoints and schemas; the OpenAPI check command;
   `npm run check` and the vitest files of the touched frontend modules; `guard-migration-safety`;
   `scripts/safe-precommit.sh run --files <touched>`. The revision on a real database and the
   browser run of the vocabulary page are pending the full test run.
 - **Guard:** `test_no_integer_ids_on_wire.py`; `openapi-snapshot`; `api-types-current`.
-- **Done:** no integer id is a path parameter or a response field; the revision upgrades and
-  downgrades; an independent review has read the revision and the route changes.
+- **Done:** no integer id is a path parameter or a response field; the six rule fields of step
+  7 exist and the frontend holds no copy of their rules; the revision upgrades and downgrades;
+  an independent review has read the revision and the route changes.
 
 ### MIG-1 Migration gate (R13, R18)
 

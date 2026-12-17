@@ -1,6 +1,8 @@
 # 04 Repo root, scripts and configuration
 
-- Status: planned
+- Status: in progress. Phase 1 done: ROOT-1 (`inventory/move-map.tsv`,
+  `inventory/root-and-scripts.md`) and ENV-0 (`inventory/env-classification.tsv`), verified by
+  XL-3
 - Requirements: R1, R4, R5, R10, R13, R14, R15, R17, R18 ([list](00-requirements.md))
 - Depends on: 02, 12
 - Work items: UPG-1, UPG-2, ROOT-1, ROOT-2, ROOT-3, CLI-1, ENV-0, ENV-1, ENV-2a, ENV-2b, ENV-3
@@ -199,13 +201,29 @@ item's worktree.
   and `scripts/uninstall-offline-package.sh`, the overlay copies and removals), so the offline
   install layout mirrors the repo like the online one; one `libcst` line in
   `backend/requirements-dev.txt`; new `scripts/dev/apply-move-map.py` and
-  `backend/tests/unit/test_apply_move_map.py`; new
+  `backend/tests/unit/test_apply_move_map.py`; the header line and the missing rows of each
+  `inventory/move-map*.tsv` (step 0); new
   `backend/tests/unit/test_compose_config_golden.py`, `test_overlay_table.py`; every file the
   move tool rewrites a compose path in, among them `.pre-commit-config.yaml` (the
   `docker-compose[^/]*\.yml$` part of one `files:` pattern), `.github/dependabot.yml` (the
   `docker-compose` entry), `.github/workflows/pre-commit.yml` and `release-validate.yml`, and
   the docs-site pages of C6. Runs after UPG-2 has merged (both touch `opentranscribe.sh`).
 - **Steps:**
+  0. **Make the ledger one ledger.** The four phase-1 ledger files disagree on their header:
+     `move-map.backend.tsv` has no `action` column, `move-map.backend.tsv` and
+     `move-map.frontend.tsv` write column names with underscores, `move-map.tasks.tsv` puts the
+     reasons in `status`. Rewrite each header and its rows to ROOT-1's columns, in this order:
+     `old_path new_path action work_item contract_row self_paths status`, the reasons in a
+     column of their own after `status`. Mark `self_paths` on the five `move-map.frontend.tsv`
+     rows that find files from their own location and are not marked. Add `keep` rows for the
+     tracked paths no ledger names: `scripts/guards/baselines/ZERO`,
+     `scripts/guards/baselines/rust_unused_pub.txt`, `scripts/guards/check_baseline_zero.py`,
+     `scripts/guards/check_unused_pub.py`, `scripts/guards/vendor/scip/scip.proto`,
+     `backend/app/auth/identity_email_queries.py`, `backend/app/utils/identity_email.py`,
+     `backend/.test_durations` (TST-8 rewrites its keys), the `tools/` directory row (RS-2), and
+     every file added on `hardening/phase-0` since `b4727ed88`
+     (`git diff --name-status --diff-filter=A b4727ed88 hardening/phase-0`), each with the
+     domain or folder its tree's rule gives it. One commit, before the tool reads the files.
   1. Write the golden test first: the resolved configuration (`docker compose <chain> config`,
      normalised) for the chain matrix of D2, captured on the untouched tree. It needs Docker
      and no running stack, so it is the one container command this work item runs.
@@ -218,11 +236,17 @@ item's worktree.
      `inventory/move-map*.tsv` as one ledger and has four modes:
      - apply (`--rows <work item>`): `git mv` plus a tree-wide rewrite of references: file
        paths **and** Python module paths (imports, `mock.patch("...")` targets, `import-linter`
-       contract entries, Celery `include` lists, `python -m` commands), and the path keys of
-       baseline and allowlist files;
+       contract entries, Celery `include` lists, `python -m` commands), the path keys of
+       baseline and allowlist files, relative TypeScript imports (`../axios` and the like: 27
+       importers of `lib/axios.ts` use the relative form), path strings written relative to
+       `frontend/src/` (32 files), and Python path joins that name a moved file in parts
+       (`Path(...) / "scripts" / "<file>"`, `os.path.join(..., "scripts", "<file>")`: 262 sites
+       in 195 files, which a prefix rewrite of the whole path never matches);
      - `--check`: reports leftover references to an old path, and reads the syntax tree for the
        parent import form (`from app.services import <moved>`), which a text search misses;
-     - `--coverage <tree>`: every tracked path of the tree has exactly one row (L5);
+     - `--coverage <tree>`: every tracked path of the tree has exactly one row (L5). It runs
+       for `scripts`, `backend/app`, `frontend/src` and `backend/tests`; the last reads
+       `move-map.tests.tsv`, which TST-8 writes before this work item starts;
      - `--self-paths`: for each moved file whose depth changes, lists every line that finds
        files from the file's own location. Two Python forms are rewritten by the tool, because
        they are unambiguous: `Path(__file__)...parents[N]` (N moves by the depth change) and a
@@ -230,9 +254,11 @@ item's worktree.
        `"$SCRIPT_DIR/.."`, a `source` of a sibling) are listed for the work item to fix by hand.
      The test has one case per form. Python: an absolute import, the parent form, a relative
      import whose depth changes, `import a.b as c`, `patch` and `setattr` strings, a `caplog`
-     logger name, an `include=` list, a baseline path key. Frontend: an alias import, a
-     `vi.mock` string, a dynamic `import()`, a `readFileSync` path, and an `import.meta.glob`
-     pattern (the tool reports a pattern that now matches fewer files).
+     logger name, an `include=` list, a baseline path key, a path joined from parts
+     (`"scripts" / "<file>"`). Frontend: an alias import, a relative import (`../axios`), a
+     `vi.mock` string, a dynamic `import()`, a `readFileSync` path, a path string relative to
+     `src/` (`--check` reports one left over), and an `import.meta.glob` pattern (the tool
+     reports a pattern that now matches fewer files).
   3. Apply the compose rows to the layout of D2. Create `deploy/compose/overlays.tsv`; both CLIs
      build their chains from it; rows marked shipped are the manifest's compose rows. Every
      compose file keeps the `docker-compose.` prefix in its name, in `services/` and `dev/`
@@ -242,6 +268,9 @@ item's worktree.
   4. `docker-compose.override.yml` becomes `deploy/compose/dev/docker-compose.dev.yml`. Additive
      dev sets are included from it, with profiles. Nothing is included from the base file.
   5. Merge the three embeddings GPU files into the embeddings set.
+  5a. Decide whether `scripts/opentr-offline.sh` merges into `opentranscribe.sh` (the offline
+     install would then run the same manager) or stays its own file; write the decision and its
+     reason in the commit that moves the offline overlay paths.
   6. `.github/dependabot.yml`: the `docker-compose` entry reads one directory. Give it the
      directories that now hold compose files (`/`, `/deploy/compose`, `/deploy/compose/services`,
      `/deploy/compose/dev`) with the `directories` key
@@ -259,7 +288,8 @@ item's worktree.
 - **Checks:** `$PY -m pytest backend/tests/unit/test_compose_config_golden.py
   backend/tests/unit/test_overlay_table.py backend/tests/unit/test_apply_move_map.py
   backend/tests/unit/test_dependabot_yml_validity.py -n 0`; `$PY scripts/dev/apply-move-map.py
-  --check`; `scripts/validate-deployments.sh --json`; the CLI and manifest unit tests
+  --check`; `--coverage` for `scripts`, `backend/app`, `frontend/src` and `backend/tests`;
+  `scripts/validate-deployments.sh --json`; the CLI and manifest unit tests
   (`$PY -m pytest backend/tests/unit -k "opentr or manifest or manager" -n 4`);
   `scripts/lane-check.sh`; `scripts/safe-precommit.sh run --files <touched>`. Scenario A, B and
   the offline scenario are pending the full test run.
@@ -278,12 +308,21 @@ item's worktree.
   `scripts/guards/check_scripts_mypy.py`; the `directory:` entries of `.github/dependabot.yml`
   for the moved Dockerfiles (`/engine/docker`, `/docker/keycloak`), the moved pip folders
   (`/scripts/live_goldens`, `/scripts/model_parity`, `/scripts/perf/load`) and the root npm entry
-  if the root `package.json` goes; `layout_root.txt` and `layout_scripts.txt`; new
+  if the root `package.json` goes; if it goes, also `NPM_DIRS` in `scripts/dependency-audit.py`,
+  `backend/tests/unit/test_dependency_audit.py` and `test_dependency_diff.py`;
+  `layout_root.txt` and `layout_scripts.txt`; new
   `backend/tests/unit/test_dockerfile_rules.py`, with the path rule of D8 only (CTR-3 adds every
   other rule in phase 4).
 - **Steps:**
   1. Delete what the ledger marks dead, one commit per area, with the evidence in the message.
      Run `guard-markdown --tighten` after deleting `.claude/v0.5.0-release-plan.md` (2 entries).
+     The root `package.json` goes only with all of its consumers in the same commit:
+     `NPM_DIRS` in `scripts/dependency-audit.py`, the two tests that name it
+     (`test_dependency_audit.py`, `test_dependency_diff.py`) and the root npm entry of
+     `.github/dependabot.yml`. `README-OFFLINE.md` stays in phase 2: `build-offline-package.sh`
+     still copies it and `install-offline-package.sh` names it (AUD-2 replaces both in phase 5).
+     A row XL-3 struck from `DELETE` is kept (`backend/scripts/db_inspect.py`,
+     `backend/scripts/test_cloud_asr.py`: docs run them).
   2. Apply the root rows (monitoring, demo, Windows installer, security reports, assets and the
      rest), updating bind paths in the same commit.
   3. Apply the `scripts/` rows in groups, one commit per group (dev, test, build, engine, ops,
@@ -292,6 +331,8 @@ item's worktree.
      --self-paths`: it rewrites the two Python forms and lists the shell lines. Fix each listed
      line by hand (one more `/..` for a repo-root line; the new relative path for a sibling
      `source`). Nothing else in a moved file changes.
+  4a. `backend/scripts/`: the six boundary-benchmark files stay (D4 exception: they import
+     `app.*`, and `backend/tests` imports them as `scripts.<name>`); their rows are `keep`.
   5. Update by hand what a prefix rewrite cannot reach (ROOT-1 step 4 lists each): the hook
      patterns with alternations, `PACKAGES`, the Dependabot directories.
   6. Write the Dockerfile path rule first (`test_dockerfile_rules.py`) and watch it fail on the
@@ -398,8 +439,11 @@ report, and the coordinator opens them at the phase exit.
 ### ENV-3 The short `.env.example` and the reference page (R5, R10)
 
 - **Owns:** `.env.example`; `docs-site/docs/configuration/environment-variables.md` and its
-  generator; compose default expressions; the installer's `.env` writer; the env report of
-  `update-full`; `scripts/lib/stale-env-values.sh`. Runs after UPG-2, ROOT-2 and ENV-1.
+  generator (and, for step 8 only, new `docs-site/docs/operations/task-recovery.md`); compose
+  default expressions; the installer's `.env` writer; the env report of `update-full`;
+  `scripts/lib/stale-env-values.sh`; the default line of `scripts/lib/engine-overlay.sh`;
+  `backend/tests/unit/test_opentr_engine_overlay.py` and `test_compose_engine_scale.py`; the
+  lines that name `ENABLE_VRAM_PROFILING`. Runs after UPG-2, ROOT-2 and ENV-1.
 - **Steps:**
   1. Generate the reference page from the settings classes' JSON schema (`model_json_schema`)
      and the compose files: name, default, tier, reader. No hand-kept list.
@@ -413,6 +457,20 @@ report, and the coordinator opens them at the phase exit.
   5. Only if ENV-0 finds a name whose installer default changed between releases: the
      installer records the values it wrote, so a later run can tell its own default from a
      user's choice. Otherwise `scripts/lib/stale-env-values.sh` stays as it is.
+  6. Names that are still read stay: `FLOWER_URL_PREFIX` (compose, `opentr.sh`,
+     `scripts/gpu-scale-smoke.sh`) and `DETECTED_DEVICE` (`setup-opentranscribe.sh`) keep their
+     reference rows. `ENABLE_VRAM_PROFILING` is read by nothing: delete it from `.env.example`
+     and the reference page, and the lines that name it in the benchmark scripts.
+  7. The engine GPU default of the shipped compose files is `0`, the first card, as on any
+     single-GPU host (`docker-compose.engine-gpu.yml`, `docker-compose.gpu.yml`:
+     `${ENGINE_GPU_DEVICE_ID:-0}`). The rule "never GPU 0" is this development host's policy and
+     lives in the dev launcher only (`scripts/lib/engine-overlay.sh` exports its own default).
+     Move the assertion of `test_engine_gpu_overlay_never_names_gpu_zero` from the compose file
+     to the launcher, and update `test_compose_engine_scale.py`. Red first: the moved test fails
+     on a launcher that defaults to `0`.
+  8. If the reference page is regenerated before AUD-10 runs (phase 5), apply the `Task
+     Recovery` split row of `inventory/docs-structure.tsv` first: the section moves verbatim to
+     `operations/task-recovery.md`, and its inbound anchors are re-pointed.
 - **Checks:** the golden config test (an empty `.env` resolves as before); installer unit tests.
 - **Guard:** env-count ratchet; reference-coverage test; default-equality test; hook
   `env-reference-current`.

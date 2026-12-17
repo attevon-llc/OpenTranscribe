@@ -36,6 +36,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.speaker_gender import GenderVerdict
+from tests.unit._request_session import bridge_own_session
 
 
 def _mk_user(db, *, admin: bool = False) -> User:
@@ -82,9 +83,8 @@ def _yield_session(db):
 
 @pytest.fixture
 def bridge_session(monkeypatch, db_session):
-    """Bridge takedown_service's own session_scope to the test's savepoint session."""
-    monkeypatch.setattr("app.db.session_utils.session_scope", lambda: _yield_session(db_session))
-    return db_session
+    """Bridge the suppression check's own session to the test's savepoint session."""
+    return bridge_own_session(monkeypatch, db_session)
 
 
 def _capturing_send_ws_event(sink: list[tuple]) -> Callable[..., bool]:

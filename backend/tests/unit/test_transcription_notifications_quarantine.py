@@ -31,6 +31,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.tasks.transcription import notifications as notif
+from tests.unit._request_session import bridge_own_session
 
 
 def _mk_user(db, *, admin: bool = False) -> User:
@@ -79,16 +80,14 @@ def bridge_session(monkeypatch, db_session):
     """Bridge every session this module (and the suppression check it calls
     into) opens to the test's savepoint session.
 
-    ``is_notification_suppressed`` opens its OWN session via a fresh
-    ``from app.db.session_utils import session_scope`` each call, so patching
-    that module attribute is enough for it. ``notifications.py`` itself binds
-    ``session_scope`` at import time (``from app.db.session_utils import
-    session_scope``), so its own reads (``get_file_metadata``, the
-    ``file_updated`` block's ``MediaFile`` fetch) need the module-local name
-    patched too — otherwise those open a genuinely separate connection that
-    cannot see this test's uncommitted (savepoint-only) rows.
+    ``is_notification_suppressed`` and ``get_file_metadata`` read through
+    ``session_or_own(None)``, which ``bridge_own_session`` points at the test's session.
+    ``send_completion_notification``'s ``file_updated`` block still opens its read through
+    ``notifications.session_scope`` (bound at import time), so that name is bridged too;
+    otherwise it opens a genuinely separate connection that cannot see this test's
+    uncommitted (savepoint-only) rows.
     """
-    monkeypatch.setattr("app.db.session_utils.session_scope", lambda: _yield_session(db_session))
+    bridge_own_session(monkeypatch, db_session)
     monkeypatch.setattr(notif, "session_scope", lambda: _yield_session(db_session))
     return db_session
 

@@ -19,7 +19,6 @@ new check is never consulted for them — verified directly in the plan and pinn
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from contextlib import contextmanager
 
 import pytest
 from sqlalchemy.exc import OperationalError
@@ -32,6 +31,7 @@ from app.services.notification_service import send_task_notification
 from app.services.takedown_service import TakedownActor
 from app.services.takedown_service import quarantine_file
 from app.services.takedown_service import release_file
+from tests.unit._request_session import bridge_own_session
 
 
 def _mk_user(db, *, admin: bool = False) -> User:
@@ -70,17 +70,10 @@ def _mk_file(db, *, owner: User, quarantined: bool = False) -> MediaFile:
     return f
 
 
-@contextmanager
-def _yield_session(db):
-    """Stand-in for ``session_scope()`` that hands out the test's savepoint session."""
-    yield db
-
-
 @pytest.fixture
 def bridge_session(monkeypatch, db_session):
     """``is_notification_suppressed`` opens its OWN session — bridge it to the savepoint."""
-    monkeypatch.setattr("app.db.session_utils.session_scope", lambda: _yield_session(db_session))
-    return db_session
+    return bridge_own_session(monkeypatch, db_session)
 
 
 @pytest.fixture
@@ -189,6 +182,6 @@ class TestIsNotificationSuppressedFailsClosed:
         def boom():
             raise OperationalError("SELECT", {}, Exception("db unreachable"))
 
-        monkeypatch.setattr("app.db.session_utils.session_scope", boom)
+        monkeypatch.setattr("app.db.session_utils.SessionLocal", boom)
 
         assert is_notification_suppressed(file_id=1, recipient_user_id=1) is True

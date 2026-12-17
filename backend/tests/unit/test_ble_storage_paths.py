@@ -130,7 +130,7 @@ def test_notification_suppression_fails_closed_with_traceback_on_a_db_outage(mon
     def _down():
         raise OperationalError("SELECT", {}, Exception("db down"))
 
-    monkeypatch.setattr(session_utils, "session_scope", _down)
+    monkeypatch.setattr(session_utils, "SessionLocal", _down)
     with caplog.at_level(logging.WARNING, logger=file_availability.logger.name):
         assert file_availability.is_notification_suppressed(1, 2) is True
     assert _traceback_records(caplog, file_availability.logger.name)

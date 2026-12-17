@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -49,15 +48,13 @@ def test_search_pipeline_lookup_outage_does_not_attempt_creation():
 # --- settings reads ----------------------------------------------------------------
 
 
-@contextmanager
-def _broken_session():
+def _unreachable_database():
     raise OperationalError("SELECT", {}, Exception("connection refused"))
-    yield
 
 
 def test_unreadable_setting_raises_instead_of_reading_as_unset():
     with (
-        patch("app.db.session_utils.session_scope", _broken_session),
+        patch("app.db.session_utils.SessionLocal", _unreachable_database),
         pytest.raises(OperationalError),
     ):
         settings_service._get_setting("search.opensearch_model_id")
@@ -65,7 +62,7 @@ def test_unreadable_setting_raises_instead_of_reading_as_unset():
 
 def test_unreadable_embedding_settings_raise_instead_of_returning_the_default_model():
     with (
-        patch("app.db.session_utils.session_scope", _broken_session),
+        patch("app.db.session_utils.SessionLocal", _unreachable_database),
         pytest.raises(OperationalError),
     ):
         settings_service.get_search_embedding_settings()

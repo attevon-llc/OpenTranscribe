@@ -4,14 +4,13 @@ Covers the wrapper's own contract (selector arity, suppression routing, the
 fail-closed batch drop) plus the two new predicates it is built on:
 ``is_notification_suppressed_for_uuid`` and ``filter_suppressed_file_uuids``.
 Follows the session-bridging fixture pattern from ``test_notification_quarantine.py``
-so ``is_notification_suppressed*``'s own ``session_scope()`` sees the test's
+so ``is_notification_suppressed*``'s own session (``session_or_own(None)``) sees the test's
 uncommitted rows.
 """
 
 from __future__ import annotations
 
 import uuid as uuid_pkg
-from contextlib import contextmanager
 
 import pytest
 from sqlalchemy.exc import OperationalError
@@ -22,6 +21,7 @@ from app.models.user import User
 from app.services.file_availability import filter_suppressed_file_uuids
 from app.services.file_availability import is_notification_suppressed_for_uuid
 from app.utils.websocket_notify import send_ws_event_for_file
+from tests.unit._request_session import bridge_own_session
 
 
 def _mk_user(db, *, admin: bool = False) -> User:
@@ -60,17 +60,10 @@ def _mk_file(db, *, owner: User, quarantined: bool = False) -> MediaFile:
     return f
 
 
-@contextmanager
-def _yield_session(db):
-    """Stand-in for ``session_scope()`` that hands out the test's savepoint session."""
-    yield db
-
-
 @pytest.fixture
 def bridge_session(monkeypatch, db_session):
     """``is_notification_suppressed*`` open their OWN session — bridge it to the savepoint."""
-    monkeypatch.setattr("app.db.session_utils.session_scope", lambda: _yield_session(db_session))
-    return db_session
+    return bridge_own_session(monkeypatch, db_session)
 
 
 @pytest.fixture
@@ -207,7 +200,7 @@ class TestFileUuidSelector:
         def boom():
             raise OperationalError("connect", {}, Exception("db unreachable"))
 
-        monkeypatch.setattr("app.db.session_utils.session_scope", boom)
+        monkeypatch.setattr("app.db.session_utils.SessionLocal", boom)
 
         result = send_ws_event_for_file(1, "file_updated", {}, file_uuid=str(uuid_pkg.uuid4()))
 
@@ -318,7 +311,7 @@ class TestFilterSuppressedFileUuids:
         def boom():
             raise OperationalError("connect", {}, Exception("db unreachable"))
 
-        monkeypatch.setattr("app.db.session_utils.session_scope", boom)
+        monkeypatch.setattr("app.db.session_utils.SessionLocal", boom)
 
         assert filter_suppressed_file_uuids([str(uuid_pkg.uuid4())], 1) == []
 
@@ -328,7 +321,7 @@ class TestIsNotificationSuppressedForUuid:
         def boom():
             raise OperationalError("connect", {}, Exception("db unreachable"))
 
-        monkeypatch.setattr("app.db.session_utils.session_scope", boom)
+        monkeypatch.setattr("app.db.session_utils.SessionLocal", boom)
 
         assert is_notification_suppressed_for_uuid(str(uuid_pkg.uuid4()), 1) is True
 

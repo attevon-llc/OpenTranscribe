@@ -156,6 +156,60 @@ def test_no_segments_skip_path_creates_skipped_task_row(
     assert task.completed_at is not None
 
 
+def _scanned(db_session, media_file, *, status: str, version: str) -> None:
+    media_file.redaction_status = status
+    media_file.redaction_model_version = version
+    db_session.commit()
+
+
+@pytest.mark.parametrize(
+    ("only_stale", "status", "version_is_current", "scans"),
+    [
+        (True, "done", True, False),  # the duplicate reindex dispatch: already scanned
+        (True, "done", False, True),  # scanned by an older detector: stale
+        (True, "pending", True, True),  # an edit re-marked it: must be scanned again
+        (False, "done", True, True),  # a forced rescan, or any non-backfill caller
+    ],
+)
+def test_a_reindex_dispatch_skips_a_file_already_scanned_at_the_current_version(
+    db_session,
+    normal_user,
+    redaction_env,
+    monkeypatch,
+    only_stale,
+    status,
+    version_is_current,
+    scans,
+):
+    from app.core.redaction_defaults import REDACTION_MODEL_VERSION
+
+    media_file = _make_completed_file_with_segments(db_session, normal_user)
+    _scanned(
+        db_session,
+        media_file,
+        status=status,
+        version=REDACTION_MODEL_VERSION if version_is_current else "v0-old",
+    )
+    scanned: list[int] = []
+
+    def fake_detect(db, file_id):
+        scanned.append(file_id)
+        return {"status": "success", "segments": 2, "pii_entities_found": 0}
+
+    monkeypatch.setattr(
+        "app.services.redaction.service.RedactionService.detect_and_store", fake_detect
+    )
+
+    result = redaction_detect_task.apply(
+        args=[media_file.id], kwargs={"user_id": normal_user.id, "only_stale": only_stale}
+    ).get()
+
+    assert bool(scanned) is scans, result
+    if not scans:
+        assert result == {"status": "skipped", "reason": "already_current"}
+        assert _task_row_for(db_session, media_file.id) is None
+
+
 def test_file_not_found_creates_no_task_row(db_session, normal_user, redaction_env):
     """A nonexistent file_id must not produce a Task row: media_file_id is a
     foreign key, and there is nothing for it to reference."""

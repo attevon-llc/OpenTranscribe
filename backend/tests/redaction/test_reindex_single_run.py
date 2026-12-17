@@ -77,7 +77,7 @@ def reindex(monkeypatch):
     monkeypatch.setattr(
         redaction_task.redaction_detect_task,
         "delay",
-        lambda file_id, user_id: scans.append(file_id),
+        lambda file_id, user_id, only_stale: scans.append(file_id),
     )
     query = MagicMock()
     query.filter.return_value = query
@@ -124,14 +124,30 @@ def test_two_triggers_scan_each_file_once_and_the_run_frees_the_next(reindex):
     assert reindex.trigger()["status"] == "dispatched"
 
 
+@pytest.mark.parametrize("only_stale", [True, False])
+def test_the_backfill_tells_each_scan_whether_a_current_file_may_be_skipped(reindex, only_stale):
+    """Only a stale-only backfill lets ``redaction.detect`` skip a file that is already current;
+    a forced reindex (``only_stale=False``) must still scan every file."""
+    asked: list[bool] = []
+    reindex.monkeypatch.setattr(
+        redaction_task.redaction_detect_task,
+        "delay",
+        lambda file_id, user_id, only_stale: asked.append(only_stale),
+    )
+
+    redaction_task.redaction_reindex_all_task.run(only_stale=only_stale)
+
+    assert asked == [only_stale, only_stale]
+
+
 def test_an_overlapping_task_run_without_the_claim_scans_nothing(reindex):
     """A run sent some other way (a redelivery) while the claimed run is still dispatching."""
     overlapping: list[dict] = []
     started: list[int] = []
     real_scan = redaction_task.redaction_detect_task.delay
 
-    def _scan_then_overlap(file_id: int, user_id: int) -> None:
-        real_scan(file_id=file_id, user_id=user_id)
+    def _scan_then_overlap(file_id: int, user_id: int, only_stale: bool) -> None:
+        real_scan(file_id=file_id, user_id=user_id, only_stale=only_stale)
         if not started:  # the overlapping run starts once, while the first is mid-dispatch
             started.append(file_id)
             overlapping.append(redaction_task.redaction_reindex_all_task.run(only_stale=True))

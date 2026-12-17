@@ -452,6 +452,33 @@ def test_update_full_rejects_everything_when_the_signature_is_missing(world):
     assert not any(install.iterdir())
 
 
+def _publish_raw_sums(srv: Server, key: Path, text: str) -> None:
+    """A validly SIGNED list whose body is exactly ``text`` (no header, or a header and no file)."""
+    sums = srv.root / "assets" / "release-artifacts.sums"
+    sums.write_text(text)
+    sign(key, sums, srv.root / "assets" / "release-artifacts.sums.sig")
+
+
+SIGNED_LISTS_THAT_VERIFY_NOTHING = {
+    "empty": "",
+    "header-only": f"# opentranscribe-release-sums v1 {TAG}\n",
+}
+
+
+@pytest.mark.parametrize("kind", sorted(SIGNED_LISTS_THAT_VERIFY_NOTHING))
+def test_update_full_refuses_a_signed_list_that_lists_no_file(world, kind):
+    """Zero bytes, or a header and no file: the signature is valid and proves nothing about any file."""
+    tmp, srv, key1, pub1, _entries = world
+    _publish_raw_sums(srv, key1, SIGNED_LISTS_THAT_VERIFY_NOTHING[kind])
+    install = tmp / "install"
+    install.mkdir()
+    (install / "docker-compose.yml").write_text("OLD\n")
+    proc, _ = run_update(tmp, srv, [pub1])
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+    assert (install / "docker-compose.yml").read_text() == "OLD\n"
+    assert sorted(p.name for p in install.iterdir()) == ["docker-compose.yml"]
+
+
 INSTALLER_FUNCS = [
     "resolve_default_branch",
     "fetch_release_manifest",
@@ -490,6 +517,19 @@ def test_installer_without_a_signature_fails_closed_before_downloading(world):
     proc, install = run_installer(tmp, srv, [pub1])
     assert proc.returncode != 0 and "No signed release metadata" in proc.stderr
     assert not any(install.iterdir())
+
+
+@pytest.mark.parametrize("kind", sorted(SIGNED_LISTS_THAT_VERIFY_NOTHING))
+def test_installer_refuses_a_signed_list_that_lists_no_file(world, kind):
+    tmp, srv, key1, pub1, _entries = world
+    _publish_raw_sums(srv, key1, SIGNED_LISTS_THAT_VERIFY_NOTHING[kind])
+    install = tmp / "install"
+    install.mkdir()
+    (install / "docker-compose.yml").write_text("OLD\n")
+    proc, _ = run_installer(tmp, srv, [pub1])
+    assert proc.returncode != 0, proc.stdout + proc.stderr
+    assert (install / "docker-compose.yml").read_text() == "OLD\n"
+    assert sorted(p.name for p in install.iterdir()) == ["docker-compose.yml"]
 
 
 def test_one_bad_file_leaves_every_live_file_untouched(world):

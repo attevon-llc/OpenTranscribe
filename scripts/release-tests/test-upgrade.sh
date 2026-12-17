@@ -194,11 +194,12 @@ while (( $# > 0 )); do
         --force)   DO_FORCE=1 ;;
         --yes)     export OT_RELEASE_TEST_YES=1 ;;
         --no-rollback)   ROLLBACK_REHEARSAL=0 ;;
+        --no-variants)   UPGRADE_VARIANTS=0 ;;
         --only-rollback) ONLY_ROLLBACK=1 ;;
         --list-sources)  LIST_SOURCES=1 ;;
         --help|-h)
             cat <<EOF
-Usage: $0 [--cleanup] [--force] [--yes] [--no-rollback|--only-rollback] [--list-sources]
+Usage: $0 [--cleanup] [--force] [--yes] [--no-rollback|--only-rollback] [--no-variants] [--list-sources]
 
 Prerequisite: stop the live deployment first with \`./opentr.sh stop\`.
 This scenario runs under the one-liner's stock container names and ports so it
@@ -231,6 +232,7 @@ Env:
   ROLLBACK_INJECT_FAULT  truncate|no-damage|stale-oracle — self-check, breaks the
                          tail on purpose so its failure detection is exercised
   --no-rollback          same as ROLLBACK_REHEARSAL=0
+  --no-variants          skip phase 17b, B-doc and B-legacy (UPGRADE_VARIANTS=0); one SKIP row
   --only-rollback        resume at phase 12, reusing an already-completed
                          TEST_ROOT's phase-00..11 markers (run the full
                          scenario first; this does not fabricate that state).
@@ -287,6 +289,8 @@ source "$LIB_DIR/update-commands.sh"
 source "$LIB_DIR/compose-chain.sh"
 # shellcheck source=lib/feature-checks.sh
 source "$LIB_DIR/feature-checks.sh"
+# shellcheck source=lib/upgrade-variants.sh
+source "$LIB_DIR/upgrade-variants.sh"
 
 if (( DO_CLEANUP == 1 )); then
     gr_log "cleanup requested"
@@ -1444,11 +1448,6 @@ phase_08_start_new() {
     # "the upgrade exited 0" is no longer the whole verdict — a `get_compose_files()`
     # regression that dropped the GPU overlay would otherwise show up only as unexplained slowness weeks later.
     cc_assert_chain "after upgrade to ${LOCAL_IMAGE_TAG}" "$stage_after" "$REPO_ROOT"
-
-    # Honest scoping, recorded rather than left implicit: the one documented upgrade
-    # command this scenario does NOT execute.
-    as_record SKIP "'${FROM_VERSION} ./opentranscribe.sh update-full' (self-refreshing cross-release upgrade)" \
-        "update-full fetches every release-manifest.txt artifact from raw.githubusercontent.com/<branch>; the release under test is the local HEAD, which is not fetchable at that URL. Phase 07 replays the manifest from disk to reproduce its RESULT, but the download half is unexercised. Closing this needs a URL-base seam in the shipped script or a local HTTP mirror — a product decision, see REHEARSAL_ALIGNMENT_PLAN.md finding C."
 }
 
 phase_09_snapshot_post() {
@@ -2805,6 +2804,7 @@ if [[ "$ROLLBACK_REHEARSAL" == "1" ]]; then
 else
     gr_warn "rollback rehearsal tail SKIPPED (ROLLBACK_REHEARSAL=0 / --no-rollback)"
 fi
+phase 17b uv_phase_variants
 phase 18 phase_18_summary
 
 echo

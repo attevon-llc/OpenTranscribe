@@ -319,6 +319,9 @@ fi
 record live-stack-stopped pass
 
 fresh_rc=0; upgrade_rc=0; lite_rc=0
+# The sources Scenario B upgrades from, and the file its phase 17b writes one verdict line per variant
+# and source to (scripts/release-tests/lib/upgrade-variants.sh). Both stay empty when nothing ran.
+upgrade_sources=(); UPGRADE_VARIANT_VERDICT_FILE=""
 # Scenario C's teardown status. Separate from lite_rc on purpose — whether the lite
 # deployment works is a fact about the RELEASE; whether this host then released its ports
 # is a fact about the HOST. It still reaches the exit-code aggregation below, because
@@ -509,6 +512,9 @@ else
 
     if [[ $upgrade_rc -eq 0 ]]; then
         echo -e "${BLUE}Scenario B — upgrade from the previous published release${NC}" >&2
+        mapfile -t upgrade_sources < <(./scripts/release-tests/test-upgrade.sh --yes --list-sources 2>/dev/null | sed '/^$/d' || true)
+        UPGRADE_VARIANT_VERDICT_FILE="$(mktemp -t ot-upgrade-variants.XXXXXX)"
+        export UPGRADE_VARIANT_VERDICT_FILE
         REQUIRE_PREVIOUS=1 rehearse_timed "Scenario B" ./scripts/release-tests/test-upgrade.sh --yes || upgrade_rc=$?
     fi
 
@@ -639,6 +645,34 @@ record fresh-install "$(scenario_outcome "$fresh_rc" "$PATCH_SKIP_REASON")" \
 record upgrade-from-previous "$(scenario_outcome "$upgrade_rc" "$PATCH_SKIP_REASON")" \
     "${PATCH_SKIP_REASON:-test-upgrade.sh rc=$upgrade_rc}" \
     "read the REPORT.md under its TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"
+# Scenario B's variants: pass only when EVERY source release reported the variant and none failed. A
+# source with no line (phase 17b never ran, or --no-variants) is not-measured, never a pass.
+variant_outcome() {
+    local src variant line failed=() missing=()
+    [[ -z "$PATCH_SKIP_REASON" ]] || { printf 'not-measured\t%s\n' "$PATCH_SKIP_REASON"; return; }
+    ((${#upgrade_sources[@]})) || { printf 'not-measured\tScenario B listed no upgrade source\n'; return; }
+    for src in "${upgrade_sources[@]}"; do
+        for variant in "$@"; do
+            line=""
+            [[ -s "$UPGRADE_VARIANT_VERDICT_FILE" ]] &&
+                line="$(awk -F'\t' -v v="$variant" -v s="$src" '$1 == v && $2 == s { l = $0 } END { print l }' "$UPGRADE_VARIANT_VERDICT_FILE")"
+            if [[ -z "$line" ]]; then missing+=("${variant} from ${src}")
+            elif [[ "$(cut -f3 <<<"$line")" != pass ]]; then failed+=("${variant} from ${src}: $(cut -f4 <<<"$line")")
+            fi
+        done
+    done
+    if ((${#failed[@]})); then printf 'fail\t%s\n' "${failed[*]}"
+    elif ((${#missing[@]})); then printf 'not-measured\tno verdict for %s\n' "${missing[*]}"
+    else printf 'pass\t%s from %s\n' "$*" "${upgrade_sources[*]}"
+    fi
+}
+b_doc_line="$(variant_outcome doc-unset doc-pinned)"
+b_legacy_line="$(variant_outcome legacy)"
+record upgrade-b-doc "${b_doc_line%%$'\t'*}" "${b_doc_line#*$'\t'}" \
+    "read the B-doc rows of Scenario B's REPORT.md" "${PATCH_SKIP_REASON:+waived}"
+record upgrade-b-legacy "${b_legacy_line%%$'\t'*}" "${b_legacy_line#*$'\t'}" \
+    "read the B-legacy rows of Scenario B's REPORT.md" "${PATCH_SKIP_REASON:+waived}"
+[[ -z "$UPGRADE_VARIANT_VERDICT_FILE" ]] || rm -f "$UPGRADE_VARIANT_VERDICT_FILE"
 record lite-mode "$(scenario_outcome "$lite_rc" "$PATCH_SKIP_REASON")" \
     "${PATCH_SKIP_REASON:-test-lite-mode.sh rc=$lite_rc}" \
     "read the REPORT.md under its TEST_ROOT" "${PATCH_SKIP_REASON:+waived}"

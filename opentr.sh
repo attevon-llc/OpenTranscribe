@@ -1408,9 +1408,9 @@ fresh_compose_chain() {
   local chain="-f docker-compose.yml -f docker-compose.override.yml" aux
   # A prod deployment records docker-compose.prod.yml (+ local.yml) in .aux: they replace the dev
   # override and must stay ahead of the GPU/nginx/PKI overlays, as in start_app (#1264 item 5).
-  if fresh_read_aux "$name" | grep -qx 'docker-compose.prod.yml'; then
+  if [ "$(fresh_read_aux "$name" | grep -cx 'docker-compose.prod.yml')" -gt 0 ]; then
     chain="-f docker-compose.yml -f docker-compose.prod.yml"
-    fresh_read_aux "$name" | grep -qx 'docker-compose.local.yml' && chain="$chain -f docker-compose.local.yml"
+    [ "$(fresh_read_aux "$name" | grep -cx 'docker-compose.local.yml')" -gt 0 ] && chain="$chain -f docker-compose.local.yml"
   fi
   [ -f "docker-compose.gpu.yml" ] && chain="$chain -f docker-compose.gpu.yml"
   while IFS= read -r aux; do

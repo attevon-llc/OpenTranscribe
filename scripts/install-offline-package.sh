@@ -367,7 +367,7 @@ install_files() {
 
     # Copy scripts
     if [ -d "$SCRIPT_DIR/scripts" ]; then
-        cp -r "$SCRIPT_DIR/scripts"/* "$INSTALL_DIR/scripts/" || true
+        cp -R "$SCRIPT_DIR/scripts"/* "$INSTALL_DIR/scripts/" || true
     fi
 
     # Copy management wrapper
@@ -442,18 +442,18 @@ install_models() {
     # Copy models
     if [ -d "$model_dir/huggingface" ]; then
         print_info "Copying HuggingFace models..."
-        cp -r "$model_dir/huggingface" "$INSTALL_DIR/models/"
+        cp -R "$model_dir/huggingface" "$INSTALL_DIR/models/"
     fi
 
     if [ -d "$model_dir/nltk_data" ]; then
         print_info "Copying NLTK data..."
-        cp -r "$model_dir/nltk_data" "$INSTALL_DIR/models/"
+        cp -R "$model_dir/nltk_data" "$INSTALL_DIR/models/"
     fi
 
     # The engine's verified model sets. An air-gapped engine without them never becomes ready.
     if [ -s "$model_dir/engine/engine-provision.json" ]; then
         print_info "Copying verified engine models..."
-        cp -r "$model_dir/engine"/. "$INSTALL_DIR/models/engine/"
+        cp -R "$model_dir/engine"/. "$INSTALL_DIR/models/engine/"
     else
         print_warning "This package carries no verified engine models (models/engine/engine-provision.json)."
         print_warning "The engine will NOT become ready and no media can be processed until they are added."
@@ -463,7 +463,7 @@ install_models() {
 
     if [ -d "$model_dir/password-blocklist" ]; then
         print_info "Copying breached-password list..."
-        cp -r "$model_dir/password-blocklist" "$INSTALL_DIR/models/"
+        cp -R "$model_dir/password-blocklist" "$INSTALL_DIR/models/"
     fi
 
     # Copy model manifest if exists

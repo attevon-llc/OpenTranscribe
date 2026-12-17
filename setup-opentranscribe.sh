@@ -564,13 +564,13 @@ check_dependencies() {
     # Check if Docker daemon is running
     local docker_check_output
     if ! docker_check_output=$(docker info 2>&1); then
-        if echo "$docker_check_output" | grep -qi "permission denied"; then
+        if grep -qi "permission denied" <<<"$docker_check_output"; then
             echo -e "${RED}❌ Permission denied accessing Docker.${NC}"
             echo ""
             echo "Your user ($USER) is not in the 'docker' group."
             echo "Run:  sudo usermod -aG docker \$USER  then log out and back in."
             echo "Or re-run this script with sudo."
-        elif echo "$docker_check_output" | grep -qi "cannot connect\|is the docker daemon running\|no such file"; then
+        elif grep -qi "cannot connect\|is the docker daemon running\|no such file" <<<"$docker_check_output"; then
             echo -e "${RED}❌ Docker daemon is not running.${NC}"
             echo "Run:  sudo systemctl start docker"
             echo "To start on boot:  sudo systemctl enable docker"
@@ -682,12 +682,12 @@ resolve_install_ref() {
     for _attempt in 1 2 3; do
         resolved=$(curl -fsSL --connect-timeout 10 --max-time 20 \
             "https://api.github.com/repos/attevon-llc/OpenTranscribe/releases/latest" 2>/dev/null \
-            | grep -m1 '"tag_name"' | sed -E 's/.*"(v?[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' || true)
+            | grep '"tag_name"' | sed -E '1!d; s/.*"(v?[0-9]+\.[0-9]+\.[0-9]+)".*/\1/' || true)
         [ -n "$resolved" ] && break
         [ "$_attempt" -lt 3 ] && sleep $((_attempt * 3))
     done
 
-    if [ -z "$resolved" ] || ! echo "$resolved" | grep -qE '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
+    if [ -z "$resolved" ] || ! grep -qE '^v?[0-9]+\.[0-9]+\.[0-9]+$' <<<"$resolved"; then
         # Unauthenticated GitHub API is rate-limited to 60/hour per IP, so a
         # failure here is expected on a shared address. NEVER silently fall back
         # to master: that would reintroduce the unpinned install this replaced.
@@ -713,8 +713,8 @@ resolve_install_ref() {
 resolve_default_branch() {
     curl -fsSL --connect-timeout 10 --max-time 20 \
         "https://api.github.com/repos/attevon-llc/OpenTranscribe" 2>/dev/null |
-        grep -m1 '"default_branch"' |
-        sed -E 's/.*"default_branch"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' || true
+        grep '"default_branch"' |
+        sed -E '1!d; s/.*"default_branch"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' || true
 }
 
 # Download every artifact listed in release-manifest.txt, at the resolved install ref.
@@ -2221,7 +2221,7 @@ validate_setup() {
     # Check for specific errors vs warnings
     if [ $exit_code -eq 0 ]; then
         echo "✓ Docker Compose configuration valid (with .env file)"
-    elif echo "$compose_error" | grep -q "build context.*does not exist"; then
+    elif grep -q "build context.*does not exist" <<<"$compose_error"; then
         # Build contexts don't exist - this is expected for one-line installation
         echo "✓ Docker Compose configuration valid (using pre-built images)"
         echo "  Note: Build contexts not present (expected for Docker Hub deployment)"

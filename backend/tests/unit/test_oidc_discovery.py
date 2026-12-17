@@ -84,6 +84,10 @@ class FakeAsyncClient:
     async def __aexit__(self, *exc_info):
         return False
 
+    async def request(self, method, url, **kwargs):
+        assert method == "GET", "discovery and JWKS fetches are GETs"
+        return await self.get(url, **kwargs)
+
     async def get(self, url, **kwargs):
         type(self).calls.append(url)
         payload = type(self).routes.get(url)
@@ -102,10 +106,10 @@ def fake_http(monkeypatch):
     state_resets.clear_discovery_caches()
     monkeypatch.setattr(oidc_discovery.httpx, "AsyncClient", FakeAsyncClient)
 
-    # resolve_pinned_target resolves DNS; example.com hosts must not be looked up. The stub
+    # resolve_pinned_target_async resolves DNS; example.com hosts must not be looked up. The stub
     # returns an UNPINNED target (url unchanged), which is what a literal-address input
     # yields, so these tests keep asserting on the original URL.
-    def _no_dns(url, **_kwargs):
+    async def _no_dns(url, **_kwargs):
         parsed = urlparse(url)
         return (
             PinnedTarget(
@@ -120,7 +124,7 @@ def fake_http(monkeypatch):
             "",
         )
 
-    monkeypatch.setattr(oidc_discovery, "resolve_pinned_target", _no_dns)
+    monkeypatch.setattr(oidc_discovery, "resolve_pinned_target_async", _no_dns)
     yield FakeAsyncClient
     state_resets.clear_discovery_caches()
 
@@ -162,10 +166,10 @@ class TestFetchDiscoveryDocument:
         assert asyncio.run(oidc_discovery.fetch_discovery_document(AUTHENTIK_DISCOVERY)) is None
 
     def test_ssrf_rejection_returns_none(self, fake_http, monkeypatch):
-        def _refuse(*args, **kwargs):
+        async def _refuse(*args, **kwargs):
             return None, "Cloud metadata endpoint blocked"
 
-        monkeypatch.setattr(oidc_discovery, "resolve_pinned_target", _refuse)
+        monkeypatch.setattr(oidc_discovery, "resolve_pinned_target_async", _refuse)
         fake_http.routes[AUTHENTIK_DISCOVERY] = AUTHENTIK_DOCUMENT
         assert asyncio.run(oidc_discovery.fetch_discovery_document(AUTHENTIK_DISCOVERY)) is None
         assert fake_http.calls == []

@@ -302,6 +302,7 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Request bodies are limited (`MAX_REQUEST_BODY_BYTES`, 1 MiB); password-reset and verification take the same path whether or not the account exists; user text is escaped in HTML email; SMTP never sends credentials unencrypted.
 - A stored secret that cannot be decrypted raises an error (`409 stored_value_unreadable`) instead of reading as "not set".
 - MediaCMS tokens are percent-encoded in the media-info URL.
+- OIDC token exchange, userinfo and federated logout calls are pinned and checked like discovery and JWKS fetches already were: a provider endpoint, or a realm URL built from the configured server address, that points at a cloud instance-metadata address is refused.
 - LLM model discovery and the chat turn's local-or-remote check resolve a user-chosen host name off the API's event loop, with a 5-second bound, so a slow DNS answer no longer stalls other requests.
 - An emailed password reset now refuses a new password that contains part of the account's name, as every other way of setting a password already did.
 - S3 and SMB watch sources refuse cloud instance-metadata addresses even when `WATCH_ALLOW_PRIVATE_ENDPOINTS` is on (the default); before, the flag skipped the check entirely. The server name is now resolved in both modes, so a host DNS cannot resolve (such as a NetBIOS-only SMB name) is refused: use its DNS name or IP address. [Watch sources](https://docs.opentranscribe.app/docs/user-guide/watch-sources).

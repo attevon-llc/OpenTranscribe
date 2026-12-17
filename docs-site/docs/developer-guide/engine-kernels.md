@@ -3,12 +3,10 @@ title: Engine kernels
 description: How the v0.7.0 engine's own CUDA kernels are written, built into committed PTX and cubins, checked in CI, and rebuilt byte for byte.
 ---
 
-# Engine kernels
-
 The v0.7.0 engine (`engine/`) writes its own CUDA kernels only where no library does the job.
 They are Rust, written with NVIDIA's [cuda-oxide](https://github.com/NVIDIA/cuda-rust/tree/32b93c104dc6e6445a9884f8e16f4862f2da951f/cuda-oxide) (v0.5.0, in the `cuda-rust` repository), and
 built **offline** by [cudakit-build](https://docs.rs/cudakit-build/0.3.0) into PTX plus
-exact-architecture cubins. The artifacts are **committed** in generated `ot-ptx-<tier>` crates,
+exact-architecture cubins. The artifacts are **committed** in generated per-tier crates (`ot-ptx-sm75`, `-sm80`, `-sm120`),
 so building or running the engine needs no CUDA toolkit, no kernel toolchain and no GPU. This
 is the scheme speakrs and scriptrs use (cudakit's guide, "Kernel toolchain").
 
@@ -114,7 +112,7 @@ scripts/kernel-builder.sh check --rebuild
 ```
 
 Commit everything step 3 changed: `engine/kernels/manifest.toml`,
-`engine/kernels/manifests/`, `engine/crates/ot-ptx-*/` and
+`engine/kernels/manifests/`, `engine/crates/ot-ptx-sm75/`, `-sm80/` and `-sm120/` and
 `engine/crates/ot-engine-gpu/src/embedded.rs`.
 
 `build-cubins` rebuilds only the cubins from the committed PTX (no cuda-oxide), for a ptxas pin

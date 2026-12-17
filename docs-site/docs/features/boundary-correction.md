@@ -12,7 +12,7 @@ The diarizer decides "who spoke when" on a coarse time grid (roughly 200–250 m
 
 **Before** (raw diarization):
 
-```
+```text
 SPEAKER_00: So I started reading about transformers and
 SPEAKER_01: I thought                            ← wrong: a 2-word island
 SPEAKER_00: that was the most interesting part.
@@ -20,7 +20,7 @@ SPEAKER_00: that was the most interesting part.
 
 **After** (boundary smoothing):
 
-```
+```text
 SPEAKER_00: So I started reading about transformers and I thought that was the most interesting part.
 ```
 
@@ -32,14 +32,14 @@ When one person says a brief "yeah", "right", or "mm-hmm" while the other is mid
 
 **Before:**
 
-```
+```text
 SPEAKER_00: ...and that's when the loss finally started going down, yeah, which surprised me.
                                                               ↑ "yeah" was actually SPEAKER_01
 ```
 
 **After** (acoustic re-check):
 
-```
+```text
 SPEAKER_00: ...and that's when the loss finally started going down,
 SPEAKER_01: yeah,
 SPEAKER_00: which surprised me.
@@ -55,8 +55,8 @@ Boundary smoothing fixes wrong-speaker islands. It is:
 
   | Diarizer | WSER off | WSER on | Reduction | Bleed islands |
   |---|---|---|---|---|
-  | `diar-native` (speakrs) — **the default** | 0.01152 | 0.00266 | **−76.9%** | 13 → 3 |
-  | PyAnnote (the documented failover) | 0.00932 | 0.00621 | −33.3% | 7 → 1 |
+  | `diar-native` (speakrs, now inside the engine) — **the current diarizer** | 0.01152 | 0.00266 | **−76.9%** | 13 → 3 |
+  | PyAnnote (the v0.6.x in-process diarizer, removed in v0.7.0) | 0.00932 | 0.00621 | −33.3% | 7 → 1 |
 
   The default diarizer's raw boundaries are noisier (more short bleed islands) than PyAnnote's, and the smoother removes them very effectively, so the smoothed result is **better** than PyAnnote's even though the unsmoothed one is worse. There is no regression on the AMI meeting benchmark (diarization error rate unchanged).
 - **Fast and pure-CPU** — it only inspects the per-word speaker labels and timings. It never touches the audio or loads a model, so it adds negligible time.

@@ -3,8 +3,6 @@ title: Releasing
 description: How an OpenTranscribe release is cut, gated, and published — the staged orchestrator, the criteria file, and the four rehearsal scenarios.
 ---
 
-# Releasing
-
 A release is a set of **independently runnable, skippable, resumable stages**
 driven by `scripts/release.sh`. Nothing here is a checklist you follow by hand;
 the mechanics are code, and the gates fail loudly.
@@ -321,7 +319,7 @@ guidance this rehearsal is meant to keep accurate.
 
 After its feature checks, Scenario C starts the public-demo overlay (`docker-compose.demo.yml`,
 layered last) on the lite stack's own images: `up -d --no-build --pull never`, so nothing is
-rebuilt or pulled. It asserts the frontend and backend are healthy, `/api/health` is 200 through
+rebuilt or pulled. It asserts the frontend and backend are healthy, the backend health endpoint answers 200 through
 the frontend, and a write is refused with `demo_read_only`. This is its own blocking criterion,
 `lite-demo-overlay`, so a red demo names itself instead of failing `lite-mode`. It proves what no
 other step does, that the overlay starts and serves on shipped bytes: the static
@@ -746,7 +744,7 @@ checks the keyring and builds the hashes without a key.
 both keys are trusted.
 
 1. Generate the new pair and add it: `signing-keys.sh add-public <new.pub>` (it becomes
-   `security/keys/release-<id>.pub` next to `cosign.pub`), commit the three generated files.
+   a `release-<id>.pub` file in `security/keys/` next to `cosign.pub`), commit the three generated files.
 2. Release N ships the keyring with **both** keys and is still signed with the **old** key, so installs
    that hold only the old key accept it, and from then on trust both.
 3. Release N+1 and later are signed with the new key (`COSIGN_KEY` points at the new file). Images of

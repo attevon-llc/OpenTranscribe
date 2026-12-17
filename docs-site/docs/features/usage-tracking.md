@@ -2,8 +2,6 @@
 title: Usage Tracking
 ---
 
-# Usage tracking
-
 See how many tokens your AI features are consuming, broken down by model, with an
 estimated cost.
 
@@ -44,7 +42,7 @@ on.
 
 ## Reading your usage
 
-```
+```text
 GET /api/usage/me?days=30          # totals + per-model breakdown
 GET /api/usage/me/daily?days=30    # daily series, for charting
 ```

@@ -27,57 +27,19 @@ Instead:
 - To free a GPU, stop the worker container — never signal the process inside it.
 - If a task looks stuck, read `./opentr.sh logs celery-worker` first. A long transcription is
   usually still running.
-- **Ask before anything destructive.** GPU 1 (RTX 3080 Ti) is this project's primary card.
+- **Ask before anything destructive.** GPU 1 (RTX 3080 Ti) is this project's primary card, and
+  **one card is the default**: the fresh-install scenario and the chart's GPU test both use one.
   ⛔ GPU 0 genuinely runs unrelated work (`tritonserver`, plus a standalone `b3c` /
-  `diar-server:issue1` container) and **must never be touched**. **GPU 2 (RTX A6000) IS usable
-  by this project** — it generally hosts this machine's vLLM, but that is not always running.
-  **Check `nvidia-smi`; if GPU 2 is idle, USE IT and run the multi-GPU tests** rather than
-  skipping them (owner's instruction, 2026-09-05).
-  ⚠️ Treating this host as single-GPU is a documented cost, not a safe default: it left #711's
-  cross-card verification unrun for weeks and made #713 record a *hardware* blocker for
-  something that only needed an idle card. `--gpu-scale`, `-m gpu`,
-  `run-diarization-gpu-tests.sh` (the engine's cargo GPU tests) and the `--with-llm-test` legs all belong on GPU 1 + GPU 2.
-
-## ⚠️ CRITICAL: Local Code vs Docker Hub Images
-
-**Production/nginx/PKI overlays serve pre-built images from Docker Hub. Your local code changes are NOT included until you rebuild.** Symptom: 404s on new endpoints, missing UI features.
-
-Why: `docker-compose.prod.yml` references `davidamacey/opentranscribe-*:latest`. `docker-compose.local.yml` sets `pull_policy: never` but does not bind-mount source. The dev `docker-compose.override.yml` (Vite hot-reload) is **not** auto-loaded when you pass explicit `-f` flags.
-
-**Use the script — don't hand-assemble `docker` / `docker compose` invocations.** Every stack
-operation has a repeatable `./opentr.sh` entry point, and the script derives the overlay chain
-for you (a hand-written `-f` list silently drifts as overlays are added):
-
-```bash
-./opentr.sh start prod --build              # build prod images from Dockerfile.prod, then start prod
-./opentr.sh start prod --build --with-pki   # same, with the PKI/nginx overlay
-./opentr.sh rebuild-backend [--nas]         # dev: rebuild backend services in place (--no-deps), after requirements/Dockerfile changes
-./opentr.sh rebuild-frontend                # dev: rebuild frontend in place (--no-deps)
-./opentr.sh build                           # dev: rebuild all images without starting
-```
-
-`--build` runs `build_prod_images()`, which builds **backend, frontend, and docs** from their
-`Dockerfile.prod` files — the docs image is easy to forget by hand.
-
-<!-- Escape hatch below: only for recreating frontend/backend WITHOUT restarting postgres/
-     minio/opensearch. If you find yourself needing this often, add a flag to opentr.sh
-     instead of pasting raw compose commands into new docs. -->
-Surgical recreate (leaves data services running) — the one case the script doesn't cover.
-`--no-deps` skips the one-shot `migrate` service and the prod API does not migrate itself
-(`RUN_MIGRATIONS_ON_STARTUP=false`), so run the migrate step first or `/health/ready` stays 503
-on a new revision:
-```bash
-F="-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.nginx.yml \
-   -f docker-compose.local.yml -f docker-compose.pki.yml"
-docker compose $F run --rm --no-deps migrate
-docker compose $F up -d --no-deps --force-recreate frontend backend
-```
-
-Caching: COPY layers are content-hashed. If a change isn't picked up, touch a file (`echo "<!-- $(date +%s) -->" >> path/to/file`) rather than `--no-cache` (which re-runs `npm ci`). Never run `./opentranscribe.sh update` against local builds — it pulls from Docker Hub.
+  `diar-server:issue1` container) and **must never be touched**. GPU 2 (RTX A6000) generally
+  hosts this machine's vLLM and may carry another project's jobs. **Use a second card only when it
+  is reserved for the run** (booked in the host-coordination protocol, picked by index or UUID,
+  `nvidia-smi` showing it idle). Multi-GPU work (`--gpu-scale`, `-m gpu`,
+  `run-diarization-gpu-tests.sh`, the `--with-llm-test` legs) needs that reservation; without one,
+  run the single-card legs and report the multi-card ones as pending, not as passed.
 
 ## Project Overview
 
-Containerized transcription app: **WhisperX** (transcription, 100+ languages) + **PyAnnote** (diarization, with our optimized fork) + optional LLM features. The v0.8.0 Rust engine (`ot-engine`, a service in `docker-compose.yml`) is in every stack and is the only processing path: no `--with-engine` flag, no sidecar, no fallback (a missing or unready engine fails jobs visibly). Its secret file is created by every launcher; page: `docs-site/docs/operations/engine-preview.md`. Service inventory lives in `docker-compose.yml`; stacks in the package manifests.
+Containerized transcription app. The Rust engine (`ot-engine`, a service in `docker-compose.yml`) does the model work: Whisper and Parakeet transcription (about 99 languages), speaker detection with a Rust reimplementation of the pyannote community-1 pipeline (speakrs), voiceprints, alignment and redaction detectors; the Python backend is the control plane, with optional LLM features. The engine is in every stack and is the only processing path: no `--with-engine` flag, no sidecar, no fallback (a missing or unready engine fails jobs visibly). Its secret file is created by every launcher; page: `docs-site/docs/operations/engine-preview.md`. Service inventory lives in `docker-compose.yml`; stacks in the package manifests.
 
 ## Development Commands
 
@@ -104,7 +66,7 @@ Run `./opentr.sh` with no arguments for full usage. The ones you'll reach for:
 `./opentr.sh start dev --with-ldap-test | --with-keycloak-test | --with-authentik-test | --with-mock-llm | --with-mock-asr`, and `start prod --build --with-pki` for PKI/mTLS. Never start `mock-llm-server.py` as a bare host process. Flags, credentials and ports, the Keycloak pre-built-image story (do not raise its `start_period` without re-measuring) and the mock scenario models: `scripts/notes/test-overlays.md`.
 ### Multi-GPU: one engine per card (optional)
 
-Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**. It runs one engine per card in `ENGINE_GPU_DEVICE_IDS` (default `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID` = GPU 1 + GPU 2 here, never GPU 0): `ot-engine` on the first, `ot-engine-b`/`-c`/`-d` from `docker-compose.engine-scale.yml` on the rest (`scripts/lib/engine-scale.sh`). Every engine advertises itself in the Redis fleet registry; the backend and workers route batch jobs (`backend/app/engine_client/dispatch.py`) and live sessions (`services/live/engine_pick.py`) across them, and the admin GPU panel reports each engine's card. `docker-compose.gpu-scale.yml` is now only the queue worker that feeds them (`GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); no Python service holds a GPU. Each extra engine reads its own operator file (`engine/config/slots/`, own speakrs tune file). Detail: `backend/app/tasks/CLAUDE.md`.
+Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**. It runs one engine per card in `ENGINE_GPU_DEVICE_IDS` (default `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID` = GPU 1 + GPU 2 on this host once GPU 2 is reserved, never GPU 0; one card until then): `ot-engine` on the first, `ot-engine-b`/`-c`/`-d` from `docker-compose.engine-scale.yml` on the rest (`scripts/lib/engine-scale.sh`). Every engine advertises itself in the Redis fleet registry; the backend and workers route batch jobs (`backend/app/engine_client/dispatch.py`) and live sessions (`services/live/engine_pick.py`) across them, and the admin GPU panel reports each engine's card. `docker-compose.gpu-scale.yml` is now only the queue worker that feeds them (`GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); no Python service holds a GPU. Each extra engine reads its own operator file (`engine/config/slots/`, own speakrs tune file). Detail: `backend/app/tasks/CLAUDE.md`.
 
 ### Docker build & push (production images)
 

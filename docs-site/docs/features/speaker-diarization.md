@@ -123,7 +123,7 @@ Each speaker gets a unique voice embedding:
 - Speaker appears in multiple recordings
 
 **Example**:
-```
+```text
 Video 1: John Doe speaks
 Video 2: Unknown speaker detected
 System: 92% match → Links the speaker to "John Doe"
@@ -164,7 +164,7 @@ With LLM configured, get smart suggestions:
 - Provides confidence scores
 
 **Example**:
-```
+```text
 Context: "As the CEO mentioned earlier..."
 AI Suggestion: "John Smith (CEO)" - 85% confidence
 ```

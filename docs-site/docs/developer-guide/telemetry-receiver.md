@@ -3,8 +3,6 @@ title: Running a usage-report receiver
 description: Set up the PostHog project that receives the anonymous usage report, for maintainers and anyone running their own receiver
 ---
 
-# Running a usage-report receiver
-
 The anonymous usage report is described for operators in [Telemetry](../operations/telemetry.md).
 No receiver ships in the image: the report can only be turned on once a project key is configured.
 

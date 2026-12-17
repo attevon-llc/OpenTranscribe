@@ -2,8 +2,6 @@
 title: Watch Sources (Auto-Import)
 ---
 
-# Watch Sources (Auto-Import)
-
 Watch Sources automatically import and transcribe new media as it appears in a location you point
 OpenTranscribe at. New files are copied into its storage and run through the full pipeline without
 anyone uploading them by hand. Originals on remote sources are never moved or deleted; a local

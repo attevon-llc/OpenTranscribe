@@ -71,7 +71,7 @@ this dataclass but are consumed by Stage 2 via `EngineConfig` — see below.)
 chokepoint that every transcription path routes through (legacy pipeline, combined engine,
 split engine, multi-GPU). It runs:
 
-```
+```text
 smooth_word_speakers (if enabled) → resegment_by_speaker → merge_consecutive_segments
 ```
 
@@ -226,7 +226,7 @@ Reference resolution (`--reference auto`): a positional `*.words.json` is used e
 This module **never calls the GPU** — the expensive transcription/diarization output is
 frozen in committed fixtures, so the test replays only the CPU path:
 
-```
+```text
 json.loads(fixture)
   → replay_assigned                  (CPU only — GPU output frozen)
   → finalize_segments OFF / ON       (boundary smoothing under test)

@@ -3,8 +3,6 @@ title: Privacy controls (voiceprints and inferred gender)
 description: The restrict-only policy that decides whether speaker voiceprints may be created and matched and whether gender may be inferred, who can switch each layer off, what off does, and how to delete the stored data
 ---
 
-# Privacy controls (voiceprints and inferred gender)
-
 OpenTranscribe can recognize the same person across recordings by their voice, and it can infer a
 speaker's gender from their voice. Both work on biometric-style data, so each has a switch. This
 page explains the layers of that policy, what turning a switch off does, and the separate,

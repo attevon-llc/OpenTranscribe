@@ -3,8 +3,6 @@ title: Privacy controls internals
 description: Reference for the voiceprint and inferred-gender policy, its enforcement points, the purge pipeline, the API routes, audit events and the data inventory
 ---
 
-# Privacy controls internals
-
 Reference for developers and operators. For what the two switches do and how to use them, see
 [Privacy controls](../features/privacy-controls.md).
 

@@ -136,7 +136,7 @@ independently-decided masking pass.
 
 ## The chunk-plane cap was raised, and the "REMOTE provider" framing that gated it was wrong (issue #913)
 
-#832's follow-up issue framed raising `SNIPPET_CHARS` as blocked on a redaction-policy question:
+Issue #832's follow-up issue framed raising `SNIPPET_CHARS` as blocked on a redaction-policy question:
 "does a wider excerpt shown to a REMOTE provider's reader change the egress calculus?" That
 framing is **false on two counts**, and #913 corrected it rather than answering it:
 

@@ -3,8 +3,6 @@ title: Testing PKI sign-in
 description: Test certificates, browser import and API-level checks for mutual-TLS PKI authentication in a development stack
 ---
 
-# Testing PKI sign-in
-
 ## API-level (no browser)
 
 ```bash

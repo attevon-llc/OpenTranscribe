@@ -119,7 +119,7 @@ issue is refused before anything is published: the file goes to ERROR with the i
 sentence. Otherwise the plan travels in the chain context (`plan.to_context()`) and every
 stage reads it from there:
 
-```
+```text
 preprocess (cpu)
   → transcribe (engine | cloud-asr)
   → postprocess (cpu)
@@ -204,8 +204,8 @@ flowchart LR
     Alias -.->|points to| V4
     Alias -.->|previously| V3
 
-    V4["speakers_v4\n256-dim WeSpeaker\n(active)"]
-    V3["speakers_v3\n512-dim pyannote\n(legacy)"]
+    V4["speakers_v5\n256-dim, engine voiceprints\n(active)"]
+    V3["speakers_v4\n256-dim WeSpeaker\n(0.6.x, deleted after upgrade)"]
 
     Swap["Atomic Alias Swap\nswap_speaker_alias()"] -->|update| Alias
 
@@ -216,8 +216,9 @@ flowchart LR
 
 OpenSearch speaker indices use an alias-based architecture for zero-downtime version upgrades:
 
-- **`speakers_v3`**: Concrete index, 512-dim embeddings (PyAnnote v3 / pyannote/embedding)
-- **`speakers_v4`**: Concrete index, 256-dim embeddings (WeSpeaker/PyAnnote v4)
+- **`speakers_v3`**: Concrete index, 512-dim embeddings (pyannote/embedding, 0.5.x and earlier)
+- **`speakers_v4`**: Concrete index, 256-dim embeddings (WeSpeaker, 0.6.x)
+- **`speakers_v5`**: Concrete index of 0.7.0 and later; voiceprints computed by the engine (see [Speaker index aliases](./speaker-index-aliases.md))
 - **`speakers`**: OpenSearch alias pointing to the active versioned index
 
 Migration between versions uses atomic alias swaps — no data copying required. The alias is created automatically on startup via `migrate_to_alias_based_indices()`.

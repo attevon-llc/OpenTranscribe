@@ -42,7 +42,7 @@ app actually *sent*), `mock-empty`, `mock-error`, `mock-slow`, `mock-reasoning`
 (streams a "thinking" phase before the answer — exercises the collapsible reasoning display.
 ⚠️ It separates reasoning **only when the request activated thinking** via
 `chat_template_kwargs={"enable_thinking": true}`; unasked, it reproduces the real server's
-#439 behaviour and leaks the thoughts into the answer, so the app's handling of that is
+issue #439 behaviour and leaks the thoughts into the answer, so the app's handling of that is
 testable). Three JSON-shaped scenarios — `mock-summary-json`, `mock-topics-json`,
 `mock-speakers-json` — return constant, schema-valid replies for the summary, topic and
 speaker-ID tasks (wiring only; they measure no quality). Never start it as a

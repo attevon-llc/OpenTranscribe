@@ -14,7 +14,7 @@ description: Build and push OpenTranscribe production images (backend, lite back
 
 Current output (re-derive it, do not trust this paste):
 
-```
+```text
 backend     cuda        linux/amd64
 docs        multiarch   linux/amd64,linux/arm64
 frontend    multiarch   linux/amd64,linux/arm64

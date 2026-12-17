@@ -3,8 +3,6 @@ title: Transcript document export internals
 description: How Word and PDF transcript export is built, the audit events it writes, the fonts and licences it ships and its measured render times
 ---
 
-# Transcript document export internals
-
 Reference for developers and operators. For what Word and PDF export gives users, see
 [Document export](../features/document-export.md).
 

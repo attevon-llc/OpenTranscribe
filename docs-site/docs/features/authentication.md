@@ -2,8 +2,6 @@
 title: Authentication & Security
 ---
 
-# Authentication & Security
-
 The deployment decides where identity lives, and the product enforces that decision everywhere.
 Six identity sources can run at the same time, all configured from one admin surface
 (Settings, Authentication), stored encrypted in the database and changeable without a restart.

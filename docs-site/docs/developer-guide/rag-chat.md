@@ -13,7 +13,7 @@ For the user-facing explanation, see [AI Chat (RAG)](../features/rag-chat.md).
 
 One chat turn runs through `backend/app/services/chat/`:
 
-```
+```text
 scope → route → plan → retrieve (parallel legs, map-reduce for corpus questions)
       → rerank → diversity-sample → mask → prompt → stream → persist
 ```
@@ -201,7 +201,7 @@ information" pass for a grounded negative. Two codes, mutually exclusive:
 | `context_dropped` | Excerpts were retrieved; the prompt budget fit none of them (#384) | `context_dropped: true` |
 | `no_context` | Nothing reached the prompt at all (#438) | `no_context: true` |
 
-```
+```text
 event: warning
 data: {"code": "no_context", "retrieved": 0, "files_searched": "all"}
 ```

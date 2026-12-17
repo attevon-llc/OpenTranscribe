@@ -63,7 +63,7 @@ Open **Settings** and look under **Transcription & Speakers**:
   |---|---|
   | **Automatic (recommended)** | With the built-in model, speakers are detected on this server. With a cloud provider, that provider detects speakers, or this server does when the model returns text only. |
   | **Always on this server's GPU** | Speakers are detected on this server whichever model transcribes. |
-  | **pyannote.ai cloud service** | Audio is sent to pyannote.ai to detect speakers. It needs your own pyannote.ai API key, and pyannote.ai bills that key. This is not the PyAnnote engine an administrator can pick for this server. |
+  | **pyannote.ai cloud service** | Audio is sent to pyannote.ai to detect speakers. It needs your own pyannote.ai API key, and pyannote.ai bills that key. |
   | **Another provider's speaker detection** | A saved provider that returns speakers labels who spoke. It transcribes every recording in full and receives the audio; only its speaker labels are used. |
   | **Off (one speaker for the whole recording)** | No speaker detection. Speaker profiles and cross-file speaker matching do not run. |
 
@@ -274,7 +274,7 @@ A configurable plain-text export. When you choose TXT, a dialog lets you toggle 
 
 Your preferences are remembered for future exports. Consecutive segments from the same speaker are automatically merged for readability. Overlapping speech is formatted as a special block:
 
-```
+```text
 [02:15 - 02:20] OVERLAPPING SPEECH:
   Alice (02:15 - 02:18): That's a great idea but--
   Bob (02:16 - 02:20): I completely disagree!

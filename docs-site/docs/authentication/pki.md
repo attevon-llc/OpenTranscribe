@@ -13,7 +13,7 @@ bootstrap seed and fallback.
 
 ## How it works
 
-```
+```text
  Client (with cert)  ──▶  Reverse proxy (mTLS termination)  ──▶  OpenTranscribe backend
         │                          │                                      │
    presents cert            validates against CA,                  re-validates,

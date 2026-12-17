@@ -3,8 +3,6 @@ title: Third-party licenses
 description: Every runtime dependency whose license is not permissive, what it is for, where it is used, and why it is compatible with OpenTranscribe's AGPL-3.0
 ---
 
-# Third-party licenses
-
 OpenTranscribe's own code is licensed under the **GNU Affero General Public License v3.0**
 (AGPL-3.0; see `LICENSE`). Almost every dependency is permissive (MIT, BSD, Apache-2.0, ISC).
 This page covers the ones that are not: copyleft, vendor, or otherwise unusual terms. The
@@ -44,12 +42,8 @@ the new package here.
 | `ldap3` | Pure-Python LDAP client | LDAP and Active Directory sign-in | `backend/app/auth/ldap_*.py`, `direct_auth.py` | LGPL-3.0 | Unmodified and replaceable as above |
 | `psycopg2` | PostgreSQL driver (built from source, not the `-binary` wheel) | Database access for migrations and role setup | `backend/app/db/` | LGPL-2.1-or-later | Unmodified shared library, replaceable; source build keeps it linked against the system libpq |
 | `certifi` | Mozilla CA bundle | TLS trust store for outbound HTTPS and the object store client | `backend/app/services/minio_service.py`, requests/httpx | MPL-2.0 | Unmodified; the bundle's source is Mozilla's published root list |
-| `tqdm` | Progress bars | Transitive dependency of the ASR and model-download stack (whisperx, huggingface-hub) | Model download and ASR workers | MPL-2.0 AND MIT | Unmodified |
-| `nvidia-*` (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`, ...) | NVIDIA CUDA runtime libraries | GPU inference via PyTorch | GPU backend image only | NVIDIA proprietary EULA | Not copyleft and not linked into our source; redistributed unmodified as NVIDIA permits. Not in the CPU-only (lite) image |
-| `cuda-toolkit` | NVIDIA meta-package | Pulls in the CUDA libraries above | GPU backend image only | none declared (ships no code) | Nothing to comply with itself |
+| `tqdm` | Progress bars | Transitive dependency of the model-download stack (huggingface-hub) | Model download | MPL-2.0 AND MIT | Unmodified |
 | `azure-cognitiveservices-speech` | Microsoft Speech SDK | Optional cloud ASR provider | `backend/app/services/asr/azure_provider.py` | Microsoft proprietary | Used only if an admin configures Azure; unmodified; not AGPL-linked source |
-| `pyannote*` (`pyannote-audio`, `-core`, `-database`, `-metrics`, `-pipeline`, `pyannoteai-sdk`) | Speaker diarization | Diarization (our GPU-optimized fork of pyannote-audio plus its companions) | Backend diarization | MIT (wheel metadata declares none; the shipped LICENSE files are MIT) | Permissive; flagged only because the metadata field is empty |
-| `torchcodec` | Audio/video decoding for PyTorch | Media decoding in the ML stack | Backend, via torch | BSD-3-Clause (the metadata embeds the text rather than an identifier) | Permissive; flagged only because the metadata field is free text |
 
 ## Frontend packages
 

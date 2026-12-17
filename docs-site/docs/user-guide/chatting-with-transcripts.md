@@ -203,7 +203,7 @@ everyone on the server.
 
 Instructions add up rather than replace each other, broadest first:
 
-```
+```text
 built-in rules  →  your default  →  the project  →  this chat
 ```
 

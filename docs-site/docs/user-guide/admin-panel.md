@@ -3,8 +3,6 @@ title: Admin Panel
 description: Roles, system statistics, user management and where each administrator setting lives
 ---
 
-# Admin Panel
-
 The Admin Panel is the set of administrator sections in the **Settings** modal. This page covers roles, System Statistics, user management and the engine, redaction, AI-limit and privacy settings. The rest is split by topic:
 
 - [Authentication, audit and quarantine settings](./admin-authentication-settings.md): sign-in sources, SCIM, MFA, the audit log, quarantine.

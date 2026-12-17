@@ -3,8 +3,6 @@ title: Erase my account
 description: How to ask for your account and everything you own in it to be permanently deleted, what the waiting period is, and how to cancel
 ---
 
-# Erase my account
-
 If your administrator has turned it on, you can ask for your own account to be permanently deleted
 from **Settings > Profile & Security > Erase my account**. If you do not see the card, self-service erasure is
 off on this deployment; ask whoever runs it.

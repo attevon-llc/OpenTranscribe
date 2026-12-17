@@ -51,7 +51,16 @@ def test_pre_release_repeats_nothing_release_sh_runs():
 
 
 def test_pre_release_runs_the_overlay_auth_and_hardware_legs():
-    assert _pre_release_ids() == ["1.1b", "2a-overlays", "2a-auth", "2b", "2c", "2d", "3-pki"]
+    assert _pre_release_ids() == [
+        "1.1b",
+        "1.10",
+        "2a-overlays",
+        "2a-auth",
+        "2b",
+        "2c",
+        "2d",
+        "3-pki",
+    ]
 
 
 def test_pre_legs_are_not_run_again_by_stage_2_or_all():

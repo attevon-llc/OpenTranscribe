@@ -1,0 +1,21 @@
+# Settings for the generic guards under scripts/guards/. Read by check_docs_vs_code.py.
+
+[docs_vs_code]
+# A backticked ALL_CAPS name that starts with one of these is a setting the project owns; it must
+# be read by some tracked non-Markdown file (a settings class, a compose file, a script, engine
+# code). Prefixes of names the project does not own (AWS_, VITE_, ...) are left out on purpose.
+env_prefixes = [
+  "OT_", "ENGINE_", "SEARCH_", "OPENSEARCH_", "POSTGRES_", "MINIO_", "REDIS_", "FLOWER_",
+  "LDAP_", "OIDC_", "SAML_", "PKI_", "REDACTION_", "ENCRYPTION_", "JWT_", "WHISPER_",
+  "PYANNOTE_", "SPEAKER_", "LLM_", "GPU_", "NGINX_", "RATE_LIMIT_", "WORKER_", "SMTP_",
+]
+# A backticked route is checked only when it starts with one of these.
+route_prefixes = ["/api/"]
+# Routes the app serves that the OpenAPI snapshot cannot hold: the WebSocket endpoint
+# (backend/app/api/websockets.py) and FastAPI's own schema and documentation pages
+# (backend/app/main.py, docs_url / redoc_url / openapi_url).
+route_extra = ["/api/ws", "/api/docs", "/api/redoc", "/api/openapi.json"]
+# The route source: the OpenAPI snapshot the openapi-snapshot hook keeps current.
+openapi = "backend/openapi.json"
+# Files read as "code" for the setting check may not include these (they advertise names, they do not read them).
+env_template_globs = [".env.example", ".env.*.example", "*.env.example"]

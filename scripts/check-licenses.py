@@ -30,9 +30,16 @@ zero packages, malformed allowlist).
 
 Usage::
 
-    scripts/check-licenses.py --npm-only                       # offline, no pip: the hook path
+    scripts/check-licenses.py --npm-only                       # offline, no pip: the npm hook
+    scripts/check-licenses.py --pins-only                      # offline: the Python hook
     scripts/check-licenses.py --pip-report-dir out/head        # full gate
+    scripts/check-licenses.py --pip-report-dir out/head --update-inventory
     scripts/check-licenses.py --verify-report-version          # committed report vs VERSION
+
+``--pins-only`` (``scripts/lib/license_pins.py``) judges the committed inventory
+``security-reports/license-compliance/pinned-requirements-licenses.csv``: every ``==`` pin of the
+shipped requirements files has a row, and every Python row is classified again by this policy.
+``--update-inventory`` is the only writer of that file: a full run (both ecosystems) that passes.
 
 Evidence (``license-gate.md``, ``.json``, ``.csv``) is written to ``--out-dir`` when scanning.
 """
@@ -45,11 +52,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
 import license_gate as gate
+import license_pins as pins
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ALLOWLIST = REPO_ROOT / 'scripts' / 'licenses-allowlist.txt'
 DEFAULT_LICENSE_DOC = REPO_ROOT / 'docs-site' / 'docs' / 'legal' / 'third-party-licenses.md'
-REPORT_SUMMARY = REPO_ROOT / 'security-reports' / 'license-compliance' / 'SBOM-SUMMARY.md'
+REPORT_DIR = REPO_ROOT / 'security-reports' / 'license-compliance'
+REPORT_SUMMARY = REPORT_DIR / 'SBOM-SUMMARY.md'
+PINNED_INVENTORY = REPORT_DIR / 'pinned-requirements-licenses.csv'
 SHIPPED_REPORTS = ('requirements.txt', 'requirements-lite.txt')
 FRONTEND_LOCK = 'frontend/package-lock.json'
 EXTRA_LOCKS = ('docs-site/package-lock.json', 'package-lock.json')
@@ -93,6 +103,14 @@ def _collect(args: argparse.Namespace) -> tuple[list[gate.Package], list[str]]:
     return packages, scanned
 
 
+def _check_pins(args: argparse.Namespace) -> list[str]:
+    """The offline Python leg: the committed inventory against the pins and the policy."""
+    files = list(args.requirements) or [args.root / 'backend' / n for n in SHIPPED_REPORTS]
+    result = pins.check(args.inventory, files, gate.load_allowlist(args.allowlist))
+    sys.stderr.write(f'licence gate: {len(result.rows)} Python row(s) of {args.inventory.name}\n')
+    return result.errors + gate.check_license_doc(result.rows, args.license_doc)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
@@ -115,6 +133,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--pip-report', type=Path, action='append', default=[], help='one pip --report JSON file'
     )
+    parser.add_argument(
+        '--pins-only',
+        action='store_true',
+        help='offline Python leg: judge the committed inventory against the pins (no scan)',
+    )
+    parser.add_argument(
+        '--update-inventory',
+        action='store_true',
+        help='write the committed inventory from a passing full scan (npm and Python)',
+    )
+    parser.add_argument(
+        '--inventory', type=Path, default=PINNED_INVENTORY, help='committed licence inventory CSV'
+    )
+    parser.add_argument(
+        '--requirements',
+        type=Path,
+        action='append',
+        default=[],
+        help='requirements file for --pins-only (replaces the shipped pair)',
+    )
     parser.add_argument('--allowlist', type=Path, default=DEFAULT_ALLOWLIST)
     parser.add_argument(
         '--license-doc',
@@ -135,7 +173,9 @@ def main(argv: list[str] | None = None) -> int:
         '--version-file', type=Path, default=None, help='VERSION file (default: <root>/VERSION)'
     )
     args = parser.parse_args(argv)
-    scanning = (
+    if args.pins_only and (args.npm_only or args.update_inventory):
+        parser.error('--pins-only reads the inventory; it cannot be combined with a scan')
+    scanning = not args.pins_only and (
         not args.verify_report_version
         or args.npm_only
         or bool(args.lockfile or args.pip_report or args.pip_report_dir or args.all_npm)
@@ -146,8 +186,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.verify_report_version:
             version_file = args.version_file or args.root / 'VERSION'
             failures += gate.verify_report_version(args.report, version_file)
+        if args.pins_only:
+            failures += _check_pins(args)
         if scanning:
             packages, scanned = _collect(args)
+            if args.update_inventory and 'pip' not in scanned:
+                raise gate.InputError('--update-inventory needs the Python leg (pip reports)')
             allowlist = gate.load_allowlist(args.allowlist)
             result = gate.evaluate(packages, allowlist, scanned)
             failures += result.errors
@@ -169,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             (args.out_dir / 'license-gate.csv').write_text(
                 gate.render_csv(result), encoding='utf-8'
             )
+            if args.update_inventory and not failures:
+                args.inventory.write_text(gate.render_csv(result), encoding='utf-8')
             counts = ', '.join(
                 f'{cat}={sum(1 for r in result.rows if r.category == cat)}' for cat in gate.SEVERITY
             )

@@ -349,8 +349,8 @@ may run a single hook over the whole tree (`scripts/safe-precommit.sh run <hook-
      These hooks have no baseline, so a finding is fixed here. Stop rule: if one hook reports
      more than 30 sites that need hand work, stop and report the count; do not add a
      suppression. A new gitleaks hit is triaged: a real secret is reported to the coordinator
-     at once and not committed to a list; a fixture gets a `.gitleaksignore` line with its
-     reason.
+     at once and not committed to a list; a fixture gets a scoped `[[allowlists]]` entry
+     (rule, value shape, description) in `.gitleaks.toml`, never a line number.
   3. Bump ruff in its own commit: the hook `rev`, `ruff==` in `backend/requirements-dev.txt`,
      the `additional_dependencies` of `guard-ruff-ratchet`, and `PINNED_RUFF`. If it reformats
      more than 300 files, stop and report.

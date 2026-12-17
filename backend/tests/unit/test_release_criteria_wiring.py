@@ -18,6 +18,7 @@ a stage that fails here is definitely broken.
 """
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -206,3 +207,55 @@ def test_every_declared_criterion_has_a_description_and_severity(stage):
             f"{stage}:{criterion['id']} severity is "
             f"{criterion.get('severity')!r}; must be 'blocking' or 'warn'"
         )
+
+
+def _verdict(tmp_path: Path, gh_body: str | None, expected: str) -> list[str]:
+    """Run gh_account_verdict against a stub `gh` first on PATH (None: no gh at all)."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir(parents=True)
+    if gh_body is not None:
+        gh = bindir / "gh"
+        gh.write_text(f"#!/bin/bash\n{gh_body}\n")
+        gh.chmod(0o755)
+    # Only /usr/bin:/bin besides the stub dir, so a real gh on the host cannot answer.
+    done = subprocess.run(
+        [
+            "/bin/bash",
+            "-c",
+            f'source "{RELEASE_DIR}/gh-account-lib.sh"; gh_account_verdict "$1"',
+            "_",
+            expected,
+        ],
+        env={"PATH": f"{bindir}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    return done.stdout.rstrip("\n").split("\t")
+
+
+_GH_STATUS = (
+    "echo 'github.com'; echo '  ✓ Logged in to github.com account {who} (/x/hosts.yml)';"
+    " echo '  - Active account: true'"
+)
+
+
+def test_gh_active_account_criterion_is_declared_for_preflight_and_checked_in_it():
+    ids = [c["id"] for c in _doc()["stages"]["preflight"]["criteria"]]
+    assert "gh-active-account" in ids
+    code = (RELEASE_DIR / "10-preflight.sh").read_text()
+    assert "gh-account-lib.sh" in code and "gh_account_verdict" in code
+
+
+def test_gh_account_verdict_passes_only_for_the_expected_active_account(tmp_path: Path):
+    ok = _verdict(tmp_path / "a", _GH_STATUS.format(who="releaser"), "releaser")
+    assert ok[0] == "pass", ok
+    wrong = _verdict(tmp_path / "b", _GH_STATUS.format(who="someone-else"), "releaser")
+    assert wrong[0] == "fail" and "someone-else" in wrong[1] and "releaser" in wrong[1], wrong
+
+
+def test_gh_account_verdict_fails_when_logged_out_or_unmeasured_when_unset(tmp_path: Path):
+    assert _verdict(tmp_path / "out", "exit 1", "releaser")[0] == "fail"
+    assert _verdict(tmp_path / "nogh", None, "releaser")[0] == "fail"
+    assert _verdict(tmp_path / "unset", _GH_STATUS.format(who="releaser"), "")[0] == "not-measured"

@@ -748,6 +748,14 @@ repos:
         language: system
         pass_filenames: false
         files: \.(py|rs|ts|tsx|js|jsx|mjs)$|^scripts/guards/baselines/test_skips\.txt$
+      # Every test file and pytest marker belongs to a tier of scripts/guards/tiers.toml (what runs
+      # it, what it needs). No baseline: fix the file. Reads git ls-files, about 0.2 s.
+      - id: check-tier-matrix
+        name: every test file and marker belongs to a tier (scripts/guards/tiers.toml)
+        entry: python3 scripts/guards/check_tier_matrix.py
+        language: system
+        pass_filenames: false
+        always_run: true
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

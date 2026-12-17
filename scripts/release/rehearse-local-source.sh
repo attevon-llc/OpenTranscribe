@@ -27,6 +27,9 @@
 #     override) and its release_signing_check_staged on every served file, so a scenario starts only
 #     when the installer's real verification passes for exactly HEAD's bytes. The published key's half
 #     of the check is `finish`'s signed-install-verified criterion.
+#   * The same for the manager (OT_REHEARSE_MANAGER): HEAD's opentranscribe.sh with only its keyring
+#     replaced, for the upgrade that starts from the manager alone (Scenario B-doc). Its verifier pin
+#     is HEAD's, so it accepts the served HEAD scripts/lib/release-verify.sh and nothing else.
 #
 # The tree must have no uncommitted tracked changes, because the ledger records the rehearsal against
 # HEAD. Everything lives under .release/<version>/rehearse-src/ (git-ignored); the key is removed as
@@ -35,7 +38,8 @@
 #
 # rls_start <version>   archive, sign, serve, export, verify; 0 ok, 1 with a reason
 #                       exports OPENTRANSCRIBE_RAW_BASE, OPENTRANSCRIBE_RELEASE_ASSET_BASE,
-#                       CURL_CA_BUNDLE, OT_REHEARSE_INSTALLER, OT_REHEARSE_INSTALL_VERSION
+#                       CURL_CA_BUNDLE, OT_REHEARSE_INSTALLER, OT_REHEARSE_MANAGER,
+#                       OT_REHEARSE_INSTALL_VERSION
 # rls_verify <version>  every served manifest file equals HEAD's bytes, and the installer copy's
 #                       signature check accepts every one of them
 # rls_stop              stop the server this file started (idempotent)
@@ -71,15 +75,16 @@ rls_without_keyring() {
         !skip { print }' "$1"
 }
 
-# Write HEAD's installer to $2 with its keyring body replaced by public key file $1.
-rls_installer_copy() {
-    local pub="$1" out="$2"
-    git -C "$REPO_ROOT" show HEAD:setup-opentranscribe.sh >"$out.head" || {
-        echo "HEAD has no setup-opentranscribe.sh" >&2
+# Write HEAD's file $1 (the installer or the manager) to $3 with its keyring body replaced by public
+# key file $2.
+rls_keyring_copy() {
+    local path="$1" pub="$2" out="$3"
+    git -C "$REPO_ROOT" show "HEAD:${path}" >"$out.head" || {
+        echo "HEAD has no ${path}" >&2
         return 1
     }
     grep -qF "$RLS_KEYRING_OPEN" "$out.head" || {
-        echo "HEAD's installer has no embedded keyring to replace" >&2
+        echo "HEAD's ${path} has no embedded keyring to replace" >&2
         return 1
     }
     awk -v open="$RLS_KEYRING_OPEN" -v close_="$RLS_KEYRING_CLOSE" -v f="$pub" '
@@ -88,7 +93,7 @@ rls_installer_copy() {
         $0 == close_ { skip = 0 }
         !skip { print }' "$out.head" >"$out"
     if ! cmp -s <(rls_without_keyring "$out.head") <(rls_without_keyring "$out"); then
-        echo "the rehearsal installer differs from HEAD's outside the keyring" >&2
+        echo "the rehearsal copy of ${path} differs from HEAD's outside the keyring" >&2
         return 1
     fi
     rm -f "$out.head"
@@ -204,7 +209,8 @@ rls_start() {
         return 1
     }
     rls_sign_release "$RLS_ROOT" "$ref" "$assets" || return 1
-    rls_installer_copy "$RLS_ROOT/sign.pub" "$RLS_ROOT/setup-opentranscribe.sh" || return 1
+    rls_keyring_copy setup-opentranscribe.sh "$RLS_ROOT/sign.pub" "$RLS_ROOT/setup-opentranscribe.sh" || return 1
+    rls_keyring_copy opentranscribe.sh "$RLS_ROOT/sign.pub" "$RLS_ROOT/opentranscribe.sh" || return 1
     rls_tls_cert "$RLS_ROOT" || return 1
     port="$(rls_free_port)" || return 1
     python3 - "$port" "$www" "$RLS_ROOT/tls.crt" "$RLS_ROOT/tls.key" >"$RLS_ROOT.log" 2>&1 <<'PY' &
@@ -230,6 +236,7 @@ PY
     export OPENTRANSCRIBE_RELEASE_ASSET_BASE="${base}/releases/${ref}"
     export CURL_CA_BUNDLE="$RLS_ROOT/ca-bundle.pem"
     export OT_REHEARSE_INSTALLER="$RLS_ROOT/setup-opentranscribe.sh"
+    export OT_REHEARSE_MANAGER="$RLS_ROOT/opentranscribe.sh"
     export OT_REHEARSE_INSTALL_VERSION="$ref"
     rls_verify "$ref" || {
         rls_stop

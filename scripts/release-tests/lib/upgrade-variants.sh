@@ -14,9 +14,11 @@
 #     and must pass every B-doc assertion.
 #
 # The 0.7.0 manager and installer read OPENTRANSCRIBE_RAW_BASE, so only the old script needs the
-# curl wrapper. The harness-only OPENTRANSCRIBE_ALLOW_UNSIGNED names exactly the served ref (the
-# local list is signed by a throwaway key); the signed path is covered by
-# test_release_signing_verify.py and by the installer leg of the local source. Images are the locally
+# curl wrapper. The served list is signed by the rehearsal's throwaway key, and update-full takes no
+# override for a signed release, so the manager the variants run is rls_start's OT_REHEARSE_MANAGER:
+# the served (HEAD) opentranscribe.sh with only its keyring replaced, which rls_start proves. The
+# 0.6.x install has no scripts/lib/release-verify.sh, so that run also proves the manager loads the
+# release's verifier by its pin (test_manager_verifier_bootstrap.py is the unit half). Images are the locally
 # built ones, so a generated overlay (OPENTRANSCRIBE_EXTRA_COMPOSE_FILES, the manager's test seam)
 # pins pull_policy never and keeps the release-test label the destructive-step guardrails look for.
 #
@@ -131,9 +133,26 @@ uv_fetch_new_manager() {
         cd "$dir" || exit 1
         OT_RAW_MIRROR_REF="$ref" rm_run_with_shim "$shim" curl -fsSL \
             "https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/${ref}/opentranscribe.sh" \
-            -o opentranscribe.sh
+            -o opentranscribe.sh || exit 1
         chmod +x opentranscribe.sh
-    )
+    ) || return 1
+    uv_trust_rehearsal_key "$dir"
+}
+
+# uv_trust_rehearsal_key DIR: DIR's manager (HEAD's, as served) becomes rls_start's copy that differs
+# only in trusting the rehearsal key (see the header).
+uv_trust_rehearsal_key() {
+    local dir="$1"
+    [[ -f "${OT_REHEARSE_MANAGER:-}" ]] || {
+        echo "OT_REHEARSE_MANAGER is not set: the local source (rls_start) did not run" >&2
+        return 1
+    }
+    if ! git -C "$REPO_ROOT" show HEAD:opentranscribe.sh | cmp -s - "$dir/opentranscribe.sh"; then
+        echo "${dir}/opentranscribe.sh is not the served HEAD manager" >&2
+        return 1
+    fi
+    cp "$OT_REHEARSE_MANAGER" "$dir/opentranscribe.sh"
+    chmod +x "$dir/opentranscribe.sh"
 }
 
 # uv_new_update_full LABEL DIR: the 0.7.0 manager's update-full, then restart, as the note says.
@@ -143,7 +162,7 @@ uv_new_update_full() {
     uv_write_overlay "$overlay"
     cp_stage_docs_context "$REPO_ROOT/docs-site" "$dir/docs-site"
     pushd "$dir" >/dev/null || gr_die "cannot enter ${dir}"
-    OPENTRANSCRIBE_ALLOW_UNSIGNED="$ref" OPENTRANSCRIBE_BRANCH="$ref" OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
+    OPENTRANSCRIBE_BRANCH="$ref" OT_IMAGE_TAG="$LOCAL_IMAGE_TAG" \
         OPENTRANSCRIBE_EXTRA_COMPOSE_FILES="-f $overlay" ./opentranscribe.sh update-full </dev/null || rc=$?
     as_assert_eq "${label}: the 0.7.0 update-full exits 0" "0" "$rc"
     rc=0
@@ -225,6 +244,7 @@ uv_run_legacy_failure() {
     as_assert_eq "${label}: rows survive the failed update-full" "$media" "$(uv_media_rows)"
     if grep -q migrate_install_layout "$dir/opentranscribe.sh"; then
         as_record PASS "${label}: the failed run left the 0.7.0 manager on disk"
+        uv_trust_rehearsal_key "$dir" || as_record FAIL "${label}: the manager left on disk is the served one"
     else
         as_record FAIL "${label}: the failed run left the 0.7.0 manager on disk" \
             "opentranscribe.sh is still the ${FROM_VERSION} script, so the release note's 'run update-full once more' has nothing to run"

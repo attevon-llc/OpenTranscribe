@@ -1,0 +1,2 @@
+# WAVEFIX-0: wave W0 run 3 reds. Renames and rewrites whose premise a phase-0 change made false.
+backend/tests/unit/test_ldap_provisioning_warnings.py::TestSyncDispatchWarnings.test_a_login_that_changes_the_email_warns	backend/tests/unit/test_ldap_provisioning_warnings.py::TestSyncDispatchWarnings.test_a_login_that_re_cases_the_email_is_not_an_email_change (D9, 40ce70b44: a re-cased address is the same identity, so the dispatch has no email change left to warn about; the warning itself stays pinned by test_an_email_change_is_a_security_warning_naming_both_addresses)

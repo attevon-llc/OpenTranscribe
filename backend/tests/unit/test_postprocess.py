@@ -70,6 +70,18 @@ def fanout(monkeypatch):
 class TestEnrichAndDispatch:
     """Tests for enrich_and_dispatch() Celery task."""
 
+    def test_the_fan_out_is_never_retried_automatically(self):
+        """A re-run queues every downstream task again (summary, topics, speaker LLM).
+
+        Every dispatch inside it is already contained and planned FAILED on a broker error
+        (``test_an_indexing_dispatch_failure_is_planned_failed_and_does_not_block``), so an
+        ``autoretry_for`` on the task could never fire, and if it ever did it would only
+        duplicate the work that had already been queued.
+        """
+        from app.tasks.transcription.enrich import enrich_and_dispatch
+
+        assert getattr(enrich_and_dispatch, "autoretry_for", ()) == ()
+
     def test_calls_all_downstream_tasks_with_the_file_params(self, fanout):
         enrich, calls, plans = fanout
 

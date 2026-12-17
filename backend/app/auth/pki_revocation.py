@@ -153,9 +153,8 @@ def _verify_crl_signature(
         if crl.is_signature_valid(issuer_key):
             logger.debug("CRL signature verified successfully")
             return True
-        else:
-            logger.warning("CRL signature is invalid")
-            return False
+        logger.warning("CRL signature is invalid")
+        return False
     except InvalidSignature:
         logger.warning("CRL signature verification failed: invalid signature")
         return False
@@ -391,7 +390,7 @@ def _check_revocation(cert: x509.Certificate) -> tuple[bool, str]:
         ocsp_result = _check_ocsp(cert, issuer_cert)
         if ocsp_result is True:
             return (True, "Certificate revoked (OCSP)")
-        elif ocsp_result is False:
+        if ocsp_result is False:
             return (False, "Certificate valid (OCSP)")
         # OCSP check failed, try CRL
         logger.debug("OCSP check inconclusive, falling back to CRL")
@@ -402,7 +401,7 @@ def _check_revocation(cert: x509.Certificate) -> tuple[bool, str]:
     crl_result = _check_crl(cert, issuer_cert)
     if crl_result is True:
         return (True, "Certificate revoked (CRL)")
-    elif crl_result is False:
+    if crl_result is False:
         return (False, "Certificate valid (CRL)")
 
     # Both checks failed
@@ -412,9 +411,8 @@ def _check_revocation(cert: x509.Certificate) -> tuple[bool, str]:
             "allowing authentication (soft-fail enabled)"
         )
         return (False, "Revocation check failed (soft-fail)")
-    else:
-        logger.error(
-            f"Revocation check failed for serial {serial_str}, "
-            "denying authentication (soft-fail disabled)"
-        )
-        return (True, "Revocation check failed (hard-fail)")
+    logger.error(
+        f"Revocation check failed for serial {serial_str}, "
+        "denying authentication (soft-fail disabled)"
+    )
+    return (True, "Revocation check failed (hard-fail)")

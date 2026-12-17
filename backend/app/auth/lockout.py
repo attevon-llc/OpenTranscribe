@@ -400,8 +400,7 @@ def check_and_record_attempt(
     # Use Redis WATCH/MULTI for atomic operations if available
     if hasattr(store, "pipeline"):
         return _check_and_record_attempt_redis(store, key, identifier, success, now)
-    else:
-        return _check_and_record_attempt_memory(store, key, identifier, success, now)
+    return _check_and_record_attempt_memory(store, key, identifier, success, now)
 
 
 def _handle_expired_lockout(record: LockoutRecord, now: datetime) -> None:
@@ -627,37 +626,36 @@ def _check_and_record_attempt_memory(
 
             store._data[key] = json.dumps(record.to_dict())
             return False, None
-        else:
-            # Failed login - increment attempts
-            record.failed_attempts += 1
-            record.last_failed_attempt = now.isoformat()
-            record.admin_unlocked_at = None
+        # Failed login - increment attempts
+        record.failed_attempts += 1
+        record.last_failed_attempt = now.isoformat()
+        record.admin_unlocked_at = None
 
-            if record.first_failed_attempt is None:
-                record.first_failed_attempt = now.isoformat()
+        if record.first_failed_attempt is None:
+            record.first_failed_attempt = now.isoformat()
 
-            threshold = get_process_auth_settings().account_lockout_threshold
-            logger.info(
-                f"Failed login attempt for {mask_identifier(identifier)}: "
-                f"attempt {record.failed_attempts}/{threshold}"
+        threshold = get_process_auth_settings().account_lockout_threshold
+        logger.info(
+            f"Failed login attempt for {mask_identifier(identifier)}: "
+            f"attempt {record.failed_attempts}/{threshold}"
+        )
+
+        # Check if threshold reached
+        is_locked = False
+        unlock_time = None
+        if record.failed_attempts >= threshold:
+            duration_minutes = _get_lockout_duration_minutes(record.lockout_count)
+            unlock_time = now + timedelta(minutes=duration_minutes)
+            record.set_locked_until(unlock_time)
+            record.lockout_count += 1
+            is_locked = True
+
+            logger.warning(
+                f"Account locked: {mask_identifier(identifier)}, "
+                f"lockout #{record.lockout_count}, "
+                f"duration: {duration_minutes} minutes, "
+                f"until: {unlock_time.isoformat()}"
             )
 
-            # Check if threshold reached
-            is_locked = False
-            unlock_time = None
-            if record.failed_attempts >= threshold:
-                duration_minutes = _get_lockout_duration_minutes(record.lockout_count)
-                unlock_time = now + timedelta(minutes=duration_minutes)
-                record.set_locked_until(unlock_time)
-                record.lockout_count += 1
-                is_locked = True
-
-                logger.warning(
-                    f"Account locked: {mask_identifier(identifier)}, "
-                    f"lockout #{record.lockout_count}, "
-                    f"duration: {duration_minutes} minutes, "
-                    f"until: {unlock_time.isoformat()}"
-                )
-
-            store._data[key] = json.dumps(record.to_dict())
-            return is_locked, unlock_time
+        store._data[key] = json.dumps(record.to_dict())
+        return is_locked, unlock_time

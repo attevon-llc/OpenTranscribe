@@ -30,7 +30,7 @@ class CopyRecorder:
         self.copies.append(key)
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session, monkeypatch):
     @contextmanager
     def scope():

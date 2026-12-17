@@ -153,4 +153,4 @@ def _open_privacy_surface(page: Page, base_url: str, surface: str):
 #: the purge dialog sits INSIDE the Settings modal's DOM, which CSS alone cannot tell apart
 #: from the dialog itself (`:has()` does not nest).
 SCAN_ROOT_ATTR = "data-e2e-scan-root"
-SURFACE_SCAN_SCOPE = {name: f"[{SCAN_ROOT_ATTR}]" for name in PRIVACY_SURFACES}
+SURFACE_SCAN_SCOPE = dict.fromkeys(PRIVACY_SURFACES, f"[{SCAN_ROOT_ATTR}]")

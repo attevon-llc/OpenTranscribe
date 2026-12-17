@@ -90,70 +90,68 @@ class LLMHealthMixin(LLMCompletionProbeMixin):
                     return ConnectionCheck(
                         True, f"Connection successful - Model responded: '{response.content[:50]}'"
                     )
-                else:
-                    return ConnectionCheck(
-                        False,
-                        "Connection established but model returned empty response",
-                        LLMTestReason.EMPTY_RESPONSE,
-                    )
-
-            else:
-                # The models URL on the same server chat_completion() posts to.
-                models_url = self._models_probe_url()
-                if not models_url:
-                    return ConnectionCheck(
-                        False,
-                        f"No endpoint configured for {self.config.provider}",
-                        LLMTestReason.ENDPOINT_NOT_FOUND,
-                    )
-
-                logger.debug("Testing connection to %s: %s", self.config.provider, models_url)
-
-                # `models_url` is DERIVED from base_url, so the guard above validated a
-                # different string than the one fetched. Validate and PIN the actual target:
-                # `is_safe_url` resolves, judges, and discards, leaving requests to resolve
-                # again at connect time — a rebinding window. `resolve_pinned_target` returns
-                # the checked IP to dial plus the hostname to verify TLS against.
-                from app.core.config import settings as _settings
-                from app.utils.url_validation import pinned_requests_session
-                from app.utils.url_validation import resolve_pinned_target
-
-                target, reason = resolve_pinned_target(
-                    models_url, allow_private=_settings.LLM_ALLOW_PRIVATE_ENDPOINTS
-                )
-                if target is None:
-                    logger.warning("Connection test blocked for %s: %s", models_url, reason)
-                    return ConnectionCheck(
-                        False,
-                        "Connection failed: the endpoint must be a publicly reachable "
-                        "http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a "
-                        "self-hosted endpoint on a private network.",
-                        LLMTestReason.ENDPOINT_BLOCKED,
-                    )
-
-                # A one-off pinned session for this request: its SNI hostname is bound to
-                # this target, so it must not be reused or redirected. It is deliberately
-                # not the instance session `_endpoint_session` builds — that one is pinned
-                # to the *chat* endpoint, and this is the derived models URL.
-                # Losing the retry adapter is correct here — a connection *test* that
-                # silently retries a 500 three times is reporting the wrong thing anyway.
-                with pinned_requests_session(target) as pinned:
-                    http_response = pinned.get(
-                        target.url,
-                        headers={**headers, **target.headers},
-                        timeout=10,
-                        allow_redirects=False,
-                    )
-
-                if http_response.status_code == 200:
-                    # The list only shows the server is up and the credential accepted: ask
-                    # the chosen model for one token, so a wrong or failing model is named.
-                    return self._probe_completion()
                 return ConnectionCheck(
                     False,
-                    f"Connection test failed with status {http_response.status_code} at {models_url}",
-                    reason_for_status(http_response.status_code, listing=True),
+                    "Connection established but model returned empty response",
+                    LLMTestReason.EMPTY_RESPONSE,
                 )
+
+            # The models URL on the same server chat_completion() posts to.
+            models_url = self._models_probe_url()
+            if not models_url:
+                return ConnectionCheck(
+                    False,
+                    f"No endpoint configured for {self.config.provider}",
+                    LLMTestReason.ENDPOINT_NOT_FOUND,
+                )
+
+            logger.debug("Testing connection to %s: %s", self.config.provider, models_url)
+
+            # `models_url` is DERIVED from base_url, so the guard above validated a
+            # different string than the one fetched. Validate and PIN the actual target:
+            # `is_safe_url` resolves, judges, and discards, leaving requests to resolve
+            # again at connect time — a rebinding window. `resolve_pinned_target` returns
+            # the checked IP to dial plus the hostname to verify TLS against.
+            from app.core.config import settings as _settings
+            from app.utils.url_validation import pinned_requests_session
+            from app.utils.url_validation import resolve_pinned_target
+
+            target, reason = resolve_pinned_target(
+                models_url, allow_private=_settings.LLM_ALLOW_PRIVATE_ENDPOINTS
+            )
+            if target is None:
+                logger.warning("Connection test blocked for %s: %s", models_url, reason)
+                return ConnectionCheck(
+                    False,
+                    "Connection failed: the endpoint must be a publicly reachable "
+                    "http(s) address. Set LLM_ALLOW_PRIVATE_ENDPOINTS=true to allow a "
+                    "self-hosted endpoint on a private network.",
+                    LLMTestReason.ENDPOINT_BLOCKED,
+                )
+
+            # A one-off pinned session for this request: its SNI hostname is bound to
+            # this target, so it must not be reused or redirected. It is deliberately
+            # not the instance session `_endpoint_session` builds — that one is pinned
+            # to the *chat* endpoint, and this is the derived models URL.
+            # Losing the retry adapter is correct here — a connection *test* that
+            # silently retries a 500 three times is reporting the wrong thing anyway.
+            with pinned_requests_session(target) as pinned:
+                http_response = pinned.get(
+                    target.url,
+                    headers={**headers, **target.headers},
+                    timeout=10,
+                    allow_redirects=False,
+                )
+
+            if http_response.status_code == 200:
+                # The list only shows the server is up and the credential accepted: ask
+                # the chosen model for one token, so a wrong or failing model is named.
+                return self._probe_completion()
+            return ConnectionCheck(
+                False,
+                f"Connection test failed with status {http_response.status_code} at {models_url}",
+                reason_for_status(http_response.status_code, listing=True),
+            )
 
         except AdcCredentialsError as e:
             # A fixed sentence about THIS server's Google credentials, safe to show.
@@ -244,11 +242,10 @@ class LLMHealthMixin(LLMCompletionProbeMixin):
                         if self.config.model in model_ids:
                             logger.info(f"Model {self.config.model} found in available models")
                             return True
-                        else:
-                            logger.warning(
-                                f"Model {self.config.model} not found in available models: {model_ids}"
-                            )
-                            return False  # Model not available
+                        logger.warning(
+                            f"Model {self.config.model} not found in available models: {model_ids}"
+                        )
+                        return False  # Model not available
                     return True
                 except (ValueError, TypeError, AttributeError) as e:
                     logger.debug(

@@ -25,7 +25,7 @@ from app.models.organization import OrganizationMembership
 from app.models.user import User
 
 
-@pytest.fixture()
+@pytest.fixture
 def subject(db_session) -> tuple[User, Organization]:
     from app.core.security import get_password_hash
 

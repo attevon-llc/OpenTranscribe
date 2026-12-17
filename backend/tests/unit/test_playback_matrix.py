@@ -68,7 +68,7 @@ class TestRows:
     def test_audio_files_are_never_routed_to_video_transcode(self) -> None:
         audio_only = {row.name: row.route for row in matrix.ROWS if not row.has_picture}
         assert audio_only
-        assert {route for route in audio_only.values()} == {"direct", "hls_audio"}
+        assert set(audio_only.values()) == {"direct", "hls_audio"}
 
     def test_video_files_never_use_the_audio_only_route_by_default(self) -> None:
         # playback.video_transcode=auto: a video always keeps its picture (plan section 1.1).

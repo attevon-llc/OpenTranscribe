@@ -102,16 +102,15 @@ def _create_backup_code_context() -> CryptContext:
             pbkdf2_sha256__rounds=settings.PBKDF2_ITERATIONS_V3,
             bcrypt__rounds=BACKUP_CODE_BCRYPT_ROUNDS,
         )
-    else:
-        # Non-FIPS: bcrypt by default (cost factor 12 balances security and
-        # performance). pbkdf2_sha256 stays verifiable so backup codes hashed
-        # while the old FIPS_VERSION-only branch was active keep working.
-        return CryptContext(
-            schemes=["bcrypt", "pbkdf2_sha256"],
-            default="bcrypt",
-            bcrypt__rounds=BACKUP_CODE_BCRYPT_ROUNDS,
-            pbkdf2_sha256__rounds=settings.PBKDF2_ITERATIONS_V3,
-        )
+    # Non-FIPS: bcrypt by default (cost factor 12 balances security and
+    # performance). pbkdf2_sha256 stays verifiable so backup codes hashed
+    # while the old FIPS_VERSION-only branch was active keep working.
+    return CryptContext(
+        schemes=["bcrypt", "pbkdf2_sha256"],
+        default="bcrypt",
+        bcrypt__rounds=BACKUP_CODE_BCRYPT_ROUNDS,
+        pbkdf2_sha256__rounds=settings.PBKDF2_ITERATIONS_V3,
+    )
 
 
 # Initialize backup code context based on FIPS configuration
@@ -421,7 +420,7 @@ class MFAService:
             logger.debug("TOTP verification successful")
             return True
         except (ValueError, TypeError) as e:
-            logger.error(f"TOTP verification error: {str(e)}", exc_info=True)
+            logger.error(f"TOTP verification error: {e!s}", exc_info=True)
             return False
 
     @staticmethod

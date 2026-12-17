@@ -115,7 +115,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
             return True
 
         except Exception as e:  # boundary: per-item isolation in the recovery sweep
-            logger.exception(f"Error recovering stuck task {task.id}: {str(e)}")
+            logger.exception(f"Error recovering stuck task {task.id}: {e!s}")
             return False
 
     @staticmethod
@@ -165,7 +165,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
             return self._update_file_based_on_tasks(db, media_file, tasks)
 
         except Exception as e:  # boundary: per-item isolation in the recovery sweep
-            logger.exception(f"Error fixing inconsistent media file {media_file.id}: {str(e)}")
+            logger.exception(f"Error fixing inconsistent media file {media_file.id}: {e!s}")
             return False
 
     def recover_orphaned_tasks(self, db: Session, orphaned_tasks: list[Task]) -> int:

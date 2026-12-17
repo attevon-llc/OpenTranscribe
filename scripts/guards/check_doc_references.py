@@ -64,13 +64,9 @@ def doc_files() -> list[str]:
             continue
         if (
             name == 'CLAUDE.md'
-            or f.startswith('docs-site/docs/')
-            and f.endswith(('.md', '.mdx'))
-            or f.startswith('docs/')
-            and f.count('/') == 1
-            and f.endswith('.md')
-            or name.startswith(('README', 'CONTRIBUTING'))
-            and f.endswith('.md')
+            or (f.startswith('docs-site/docs/') and f.endswith(('.md', '.mdx')))
+            or (f.startswith('docs/') and f.count('/') == 1 and f.endswith('.md'))
+            or (name.startswith(('README', 'CONTRIBUTING')) and f.endswith('.md'))
         ):
             files.append(f)
     return files

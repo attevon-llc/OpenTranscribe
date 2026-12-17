@@ -112,7 +112,7 @@ class TaskFilteringService:
 
         if age_filter in age_thresholds:
             return diff_hours <= age_thresholds[age_filter]
-        elif age_filter == "older":
+        if age_filter == "older":
             return diff_hours > 24 * 30
 
         return True
@@ -232,12 +232,11 @@ class TaskFilteringService:
 
         if diff_hours <= 24:
             return "today"
-        elif diff_hours <= 24 * 7:
+        if diff_hours <= 24 * 7:
             return "week"
-        elif diff_hours <= 24 * 30:
+        if diff_hours <= 24 * 30:
             return "month"
-        else:
-            return "older"
+        return "older"
 
     @staticmethod
     def _format_task_duration(task: dict[str, Any]) -> str | None:
@@ -274,13 +273,12 @@ class TaskFilteringService:
         # Format duration
         if duration_seconds < 60:
             return f"{int(duration_seconds)}s"
-        elif duration_seconds < 3600:
+        if duration_seconds < 3600:
             minutes = int(duration_seconds / 60)
             return f"{minutes}m"
-        else:
-            hours = int(duration_seconds / 3600)
-            minutes = int((duration_seconds % 3600) / 60)
-            return f"{hours}h {minutes}m" if minutes > 0 else f"{hours}h"
+        hours = int(duration_seconds / 3600)
+        minutes = int((duration_seconds % 3600) / 60)
+        return f"{hours}h {minutes}m" if minutes > 0 else f"{hours}h"
 
     @staticmethod
     def _format_status_display(task: dict[str, Any]) -> str:

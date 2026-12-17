@@ -109,20 +109,20 @@ class TaskDetectionPostTranscriptionMixin:
         auto_llm_by_user = resolve_auto_llm_flags_for_users(db, sorted(unique_user_ids))
 
         # Batch-fetch existence: files with topics
-        files_with_topics = set(
+        files_with_topics = {
             row[0]
             for row in db.query(TopicSuggestion.media_file_id)
             .filter(TopicSuggestion.media_file_id.in_(file_ids))
             .all()
-        )
+        }
 
         # Batch-fetch existence: files with analytics
-        files_with_analytics = set(
+        files_with_analytics = {
             row[0]
             for row in db.query(Analytics.media_file_id)
             .filter(Analytics.media_file_id.in_(file_ids))
             .all()
-        )
+        }
 
         # Batch-fetch existence: files with LLM speaker identifications.
         # ``suggestion_source`` is a LEGACY / best-effort existence proxy for "has LLM
@@ -141,7 +141,7 @@ class TaskDetectionPostTranscriptionMixin:
         # than before (a file can only newly count as "has speaker ID", never newly count
         # as missing), so it cannot cause a mass re-dispatch, and it keeps working for
         # historical files that predate the Task-table leg ever being written.
-        files_with_speaker_id_legacy = set(
+        files_with_speaker_id_legacy = {
             row[0]
             for row in db.query(Speaker.media_file_id)
             .filter(
@@ -149,8 +149,8 @@ class TaskDetectionPostTranscriptionMixin:
                 Speaker.suggestion_source == "llm_analysis",
             )
             .all()
-        )
-        files_with_speaker_id_task = set(
+        }
+        files_with_speaker_id_task = {
             row[0]
             for row in db.query(Task.media_file_id)
             .filter(
@@ -159,11 +159,11 @@ class TaskDetectionPostTranscriptionMixin:
                 Task.status == "completed",
             )
             .all()
-        )
+        }
         files_with_speaker_id = files_with_speaker_id_legacy | files_with_speaker_id_task
 
         # Batch-fetch files with successful search indexing (completed status)
-        files_with_search_indexing = set(
+        files_with_search_indexing = {
             row[0]
             for row in db.query(Task.media_file_id)
             .filter(
@@ -172,7 +172,7 @@ class TaskDetectionPostTranscriptionMixin:
                 Task.status == "completed",
             )
             .all()
-        )
+        }
 
         # Batch-fetch recently-attempted task types for these files
         # Tasks created in the last 30 min that are pending/in_progress or recently completed

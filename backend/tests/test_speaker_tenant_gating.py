@@ -118,7 +118,7 @@ def _mk_cluster(db, *, user: User, speakers: list[Speaker], org_id: int | None =
     return cluster
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session):
     """One org member owning an org file and a personal file (plus profiles)."""
     db = db_session
@@ -181,7 +181,7 @@ class TestSpeakerMatchingOrgGate:
 
         def fake_find_matching_speaker(embedding, user_id, **kwargs):
             calls["find"].append(kwargs.get("organization_id"))
-            return None
+            return
 
         def fake_add_speaker_embedding(**kwargs):
             calls["add"].append(kwargs.get("organization_id"))
@@ -727,7 +727,7 @@ class TestSpeakerBackfill:
 # --------------------------------------------------------------------------- #
 # #262 — cluster backfill: rows + docs stamped from MEMBER speakers' file orgs #
 # --------------------------------------------------------------------------- #
-@pytest.fixture()
+@pytest.fixture
 def cluster_world(world):
     """Three legacy clusters for one member: all-org, mixed, all-personal."""
     db = world.db

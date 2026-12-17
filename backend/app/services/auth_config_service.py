@@ -196,7 +196,7 @@ class AuthConfigService:
                 fallback,
             )
             return fallback
-        elif data_type == "int":
+        if data_type == "int":
             try:
                 return int(value)
             except (ValueError, TypeError):

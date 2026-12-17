@@ -441,7 +441,7 @@ def extract_speaker_embeddings_task(
             countdown = _INDEX_RETRY_COUNTDOWN_S * 2**self.request.retries
             logger.warning(f"Voiceprint index unavailable for {file_uuid}; retry in {countdown}s")
             raise self.retry(exc=e, countdown=countdown) from e
-        logger.error(f"Error in speaker embedding task for {file_uuid}: {str(e)}", exc_info=True)
+        logger.error(f"Error in speaker embedding task for {file_uuid}: {e!s}", exc_info=True)
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, e)
     except EngineError as e:
         # The engine's own text can quote the object key: only its status is kept.
@@ -454,7 +454,7 @@ def extract_speaker_embeddings_task(
         failure = RuntimeError(f"voiceprint engine call failed ({e.status or 'unknown'})")
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, failure)
     except Exception as e:
-        logger.error(f"Error in speaker embedding task for {file_uuid}: {str(e)}", exc_info=True)
+        logger.error(f"Error in speaker embedding task for {file_uuid}: {e!s}", exc_info=True)
         return _fail_embedding_task(file_uuid, task_id, pipeline_task_id, close_id, e)
 
 

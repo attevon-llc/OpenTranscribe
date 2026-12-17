@@ -179,7 +179,7 @@ def _handle_llm_error(
     error_type = type(e).__name__
     error_msg = str(e)
     logger.error(f"LLM summarization failed with {error_type}: {error_msg}")
-    logger.error(f"Full error details: {repr(e)}")
+    logger.error(f"Full error details: {e!r}")
     logger.error(f"Transcript length: {len(full_transcript)} chars")
     logger.error(f"Provider: {llm_provider or 'unknown'}, Model: {llm_model or 'unknown'}")
     logger.error(f"User ID: {user_id}")
@@ -454,7 +454,7 @@ def _handle_task_error(
             if media_file is not None:
                 logger.error(
                     f"Media file details: ID={int(media_file.id)}, "
-                    f"filename={str(media_file.filename)}, user_id={int(media_file.user_id)}"
+                    f"filename={media_file.filename!s}, user_id={int(media_file.user_id)}"
                 )
                 if str(media_file.summary_status) != "failed":
                     notify = (

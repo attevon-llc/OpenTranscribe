@@ -40,11 +40,11 @@ class _Resolver:
 
 
 def _file(**over) -> MediaFile:
-    base = dict(
-        id=5, uuid="0192f3a1-0000-7000-8000-0000000000cc", user_id=1, filename="a.mp3",
-        status=FileStatus.COMPLETED, redaction_status="done", summary_data=None, duration=3.0,
-        language="en", organization_id=None,
-    )  # fmt: skip
+    base = {
+        "id": 5, "uuid": "0192f3a1-0000-7000-8000-0000000000cc", "user_id": 1, "filename": "a.mp3",
+        "status": FileStatus.COMPLETED, "redaction_status": "done", "summary_data": None, "duration": 3.0,
+        "language": "en", "organization_id": None,
+    }  # fmt: skip
     return MediaFile(**{**base, **over})
 
 

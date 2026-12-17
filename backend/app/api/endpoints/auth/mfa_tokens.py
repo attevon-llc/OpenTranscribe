@@ -145,18 +145,16 @@ def _blacklist_mfa_token(jti: str, expires_seconds: int) -> bool:
             redis_client.set(key, "1", ex=expires_seconds)
             logger.debug(f"MFA token JTI blacklisted: {jti[:8]}...")
             return True
-        else:
-            # No Redis available - check fail-secure mode
-            if settings.MFA_REQUIRE_REDIS:
-                logger.error("Redis not available for MFA token blacklisting (fail-secure mode)")
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="Auth service unavailable",
-                )
-            else:
-                # Fail-open mode: log warning but allow operation
-                logger.warning("Redis not available for MFA token blacklisting")
-                return False
+        # No Redis available - check fail-secure mode
+        if settings.MFA_REQUIRE_REDIS:
+            logger.error("Redis not available for MFA token blacklisting (fail-secure mode)")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Auth service unavailable",
+            )
+        # Fail-open mode: log warning but allow operation
+        logger.warning("Redis not available for MFA token blacklisting")
+        return False
     except (HTTPException, DomainError):
         raise
     except Exception as e:
@@ -247,16 +245,14 @@ def _is_mfa_token_blacklisted(jti: str) -> bool:
         if redis_client:
             key = f"{MFA_TOKEN_BLACKLIST_PREFIX}{jti}"
             return bool(redis_client.exists(key) > 0)
-        else:
-            # No Redis available - check fail-secure mode
-            if settings.MFA_REQUIRE_REDIS:
-                # Fail-secure: assume token is blacklisted (deny access)
-                logger.error("Redis not available for MFA token blacklist check (fail-secure mode)")
-                return True
-            else:
-                # Fail-open mode: allow operation but log warning
-                logger.warning("Redis not available for MFA token blacklist check")
-                return False
+        # No Redis available - check fail-secure mode
+        if settings.MFA_REQUIRE_REDIS:
+            # Fail-secure: assume token is blacklisted (deny access)
+            logger.error("Redis not available for MFA token blacklist check (fail-secure mode)")
+            return True
+        # Fail-open mode: allow operation but log warning
+        logger.warning("Redis not available for MFA token blacklist check")
+        return False
     except Exception as e:
         logger.exception(f"Failed to check MFA token blacklist: {e}")
         # Fail-secure when Redis required (deny access), fail-open otherwise
@@ -369,7 +365,7 @@ def _verify_mfa_token(
         return cast(str, user_uuid_str), cast(str, user_role), cast(str, jti)
 
     except JoseError as e:
-        logger.warning(f"MFA token verification failed: {str(e)}")
+        logger.warning(f"MFA token verification failed: {e!s}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired MFA token",
@@ -409,7 +405,7 @@ def _get_user_for_mfa(db: Session, mfa_token: str) -> tuple[User, UserMFA, str, 
     # to finish the login: /mfa/verify persists a RefreshToken row, so skipping this check
     # handed a disabled account a durable session. login.py and sessions.py both gate here.
     if not user.is_active:
-        logger.warning(f"MFA verification refused for inactive user: {str(user.email)}")
+        logger.warning(f"MFA verification refused for inactive user: {user.email!s}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Inactive user account",

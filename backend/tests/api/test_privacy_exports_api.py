@@ -41,7 +41,7 @@ def _capabilities():
     reset_capability_resolver()
 
 
-@pytest.fixture()
+@pytest.fixture
 def queued(monkeypatch) -> list[str]:
     """Export uuids handed to the worker."""
     jobs: list[str] = []
@@ -53,7 +53,7 @@ def queued(monkeypatch) -> list[str]:
     return jobs
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))

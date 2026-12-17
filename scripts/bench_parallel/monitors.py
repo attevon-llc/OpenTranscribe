@@ -178,9 +178,9 @@ def _parse_mem_usage(text: str) -> float:
         val = float(num)
     except ValueError:
         return 0.0
-    if unit.startswith('gi') or unit.startswith('gb'):
+    if unit.startswith(('gi', 'gb')):
         return val * 1024
-    if unit.startswith('ki') or unit.startswith('kb'):
+    if unit.startswith(('ki', 'kb')):
         return val / 1024
     if unit.startswith('b'):
         return val / (1024 * 1024)

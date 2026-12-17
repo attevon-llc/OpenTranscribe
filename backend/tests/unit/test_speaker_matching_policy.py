@@ -46,7 +46,7 @@ def knn(monkeypatch) -> dict[str, int]:
 
     def find_matching_speaker(*args, **kwargs):
         calls["speaker"] += 1
-        return None
+        return
 
     def calculate_profile_similarity(*args, **kwargs):
         calls["profile"] += 1

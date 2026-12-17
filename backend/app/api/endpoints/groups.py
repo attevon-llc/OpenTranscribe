@@ -358,7 +358,7 @@ def delete_group(
     db.delete(group)
     db.commit()
 
-    return None
+    return
 
 
 @router.post(
@@ -604,4 +604,4 @@ def remove_member(
         },
     )
 
-    return None
+    return

@@ -87,13 +87,12 @@ def mask_identifier(identifier: str) -> str:
         if len(local_part) >= 1:
             return f"{local_part[0]}***@{domain}"
         return f"***@{domain}"
-    else:
-        # Username format: show first 2 chars + ***
-        if len(identifier) >= 2:
-            return f"{identifier[:2]}***"
-        elif len(identifier) == 1:
-            return f"{identifier[0]}***"
-        return "***"
+    # Username format: show first 2 chars + ***
+    if len(identifier) >= 2:
+        return f"{identifier[:2]}***"
+    if len(identifier) == 1:
+        return f"{identifier[0]}***"
+    return "***"
 
 
 def mask_email_for_display(email: str) -> str:

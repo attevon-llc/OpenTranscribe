@@ -119,7 +119,7 @@ def cmd_hash_vectors(args: argparse.Namespace) -> int:
     pool = "abcXYZ019 .,'’-_é漢字😀́\n\tß"
     strings: list[str] = ['', 'a', 'apple', 'NOUN', 'nsubj', 'case', 'PERSON', 'ORTH']
     strings += list(NAMES[1:40])
-    for length in range(0, 40):
+    for length in range(40):
         strings.append(''.join(rng.choice(pool) for _ in range(length)))
     while len(strings) < 1000:
         strings.append(''.join(rng.choice(pool) for _ in range(rng.randint(1, 64))))

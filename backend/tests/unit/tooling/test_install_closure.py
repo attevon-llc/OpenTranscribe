@@ -221,7 +221,7 @@ def test_every_script_the_offline_scripts_run_is_copied_into_the_package():
 
 
 def shipped_shell_files() -> list[str]:
-    shipped = {p for p in follow(MANAGER) | {"setup-opentranscribe.sh"} | set(OFFLINE_SCRIPTS)}
+    shipped = set(follow(MANAGER) | {"setup-opentranscribe.sh"} | set(OFFLINE_SCRIPTS))
     return sorted(p for p in shipped if p.endswith(".sh"))
 
 

@@ -233,7 +233,7 @@ def enclosing_scopes(tree: ast.AST) -> dict[ast.AST, str]:
 def nearest_scope(node: ast.AST, owner: dict[ast.AST, str], parents: dict[ast.AST, ast.AST]) -> str:
     current: ast.AST | None = node
     while current is not None:
-        if current in owner and owner[current]:
+        if owner.get(current):
             return owner[current]
         current = parents.get(current)
     return '<module>'

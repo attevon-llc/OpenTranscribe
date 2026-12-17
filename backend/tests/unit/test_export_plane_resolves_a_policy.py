@@ -322,7 +322,7 @@ def test_the_chat_export_resolves_a_policy():
 
     The sweep above would go green again if this route were deleted; this one would not.
     """
-    plane = dict((key, endpoint) for key, _path, endpoint in _plane())
+    plane = {key: endpoint for key, _path, endpoint in _plane()}
     key = "GET /api/chat/conversations/{conversation_uuid}/export"
     assert key in plane
     assert _reaches_resolver(plane[key]), "chat export stopped resolving a redaction policy"
@@ -335,7 +335,7 @@ def test_the_summary_export_resolves_a_policy():
     same ``_redacted_summary`` helper ``GET .../summary`` does, so there is one masking
     implementation for both, not two that could drift.
     """
-    plane = dict((key, endpoint) for key, _path, endpoint in _plane())
+    plane = {key: endpoint for key, _path, endpoint in _plane()}
     key = "GET /api/files/{file_uuid}/summary/export"
     assert key in plane
     assert _reaches_resolver(plane[key]), "summary export stopped resolving a redaction policy"
@@ -510,7 +510,7 @@ def test_the_bulk_export_prepare_route_resolves_nothing_in_request():
     bulk-export prepare route's own REQUEST handler resolves no policy at all -- the worker
     resolves it later, from a ``user_id`` -- and the route is still exempted for that reason.
     """
-    plane = dict((key, endpoint) for key, _path, endpoint in _plane())
+    plane = {key: endpoint for key, _path, endpoint in _plane()}
     key = "POST /api/files/bulk-export/prepare"
     assert key in plane
     assert not _reaches_resolver(plane[key]), (

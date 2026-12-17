@@ -21,7 +21,7 @@ def _engine_env() -> dict[str, str]:
     it, e.g. ``OT_ENGINE__GPU__CLASSES``) has no value in the file and is left out."""
     service = yaml.safe_load(COMPOSE.read_text())["services"]["ot-engine"]
     pairs = (item.split("=", 1) for item in service["environment"] if "=" in item)
-    return {key: value for key, value in pairs}
+    return dict(pairs)
 
 
 def test_the_engine_reaches_redis_with_the_stack_password() -> None:

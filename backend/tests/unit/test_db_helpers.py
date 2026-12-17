@@ -27,15 +27,15 @@ def _make_org(db_session) -> Organization:
 
 def _make_file(db_session, owner, *, status=FileStatus.COMPLETED, **kwargs) -> MediaFile:
     file_uuid = uuid.uuid4()
-    defaults = dict(
-        uuid=file_uuid,
-        user_id=owner.id,
-        filename=f"dbhelpers-{file_uuid.hex[:8]}.wav",
-        storage_path=f"dbhelpers-test/{file_uuid.hex}.wav",
-        content_type="audio/wav",
-        file_size=1024,
-        status=status,
-    )
+    defaults = {
+        "uuid": file_uuid,
+        "user_id": owner.id,
+        "filename": f"dbhelpers-{file_uuid.hex[:8]}.wav",
+        "storage_path": f"dbhelpers-test/{file_uuid.hex}.wav",
+        "content_type": "audio/wav",
+        "file_size": 1024,
+        "status": status,
+    }
     defaults.update(kwargs)
     media_file = MediaFile(**defaults)
     db_session.add(media_file)

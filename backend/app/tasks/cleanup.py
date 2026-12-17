@@ -192,7 +192,7 @@ def emergency_file_recovery(self: Any, file_uuids: list) -> dict[str, Any]:
                         logger.warning(f"Failed to recover file {file_id}")
                 except Exception as e:
                     results["failed"] += 1
-                    error_msg = f"Error recovering file {file_uuid}: {str(e)}"
+                    error_msg = f"Error recovering file {file_uuid}: {e!s}"
                     results["errors"].append(error_msg)
                     logger.exception(error_msg)
 

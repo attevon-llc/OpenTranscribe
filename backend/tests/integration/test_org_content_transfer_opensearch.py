@@ -44,7 +44,7 @@ MAPPING = {
 }
 
 
-@pytest.fixture()
+@pytest.fixture
 def indices(monkeypatch):
     from app.core.config import settings
     from app.services.opensearch_service import get_opensearch_client

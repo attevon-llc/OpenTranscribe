@@ -180,14 +180,13 @@ def key_document(
     unknown = set(provenance) - set(PROVENANCE_FIELDS)
     if unknown:
         raise BankError(f'unknown provenance fields {sorted(unknown)}')
-    doc = {
+    return {
         'schema': KEY_SCHEMA,
         'key_id': key_id(identity_of({'identity': identity})),
         'identity': identity,
         'stages_available': sorted(stages_available),
         'provenance': provenance,
     }
-    return doc
 
 
 def validate_key_document(doc: Any) -> dict[str, Any]:

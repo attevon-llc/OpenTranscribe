@@ -130,15 +130,14 @@ def get_user_stats(db: Session, *, include_breakdown: bool = False) -> dict[str,
             "superusers": row.superuser,
             "new": row.new,
         }
-    else:
-        new_row = db.query(
-            func.count().label("total"),
-            func.count().filter(User.created_at >= seven_days_ago).label("new"),
-        ).first()
-        if not new_row:
-            return {"total": 0, "new": 0}
+    new_row = db.query(
+        func.count().label("total"),
+        func.count().filter(User.created_at >= seven_days_ago).label("new"),
+    ).first()
+    if not new_row:
+        return {"total": 0, "new": 0}
 
-        return {"total": new_row.total, "new": new_row.new}
+    return {"total": new_row.total, "new": new_row.new}
 
 
 def get_file_stats(db: Session, *, include_status_breakdown: bool = False) -> dict[str, Any]:

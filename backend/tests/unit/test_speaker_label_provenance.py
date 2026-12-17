@@ -35,14 +35,14 @@ _PLACEHOLDER = "SPEAKER_00"
 
 
 def _row(**kwargs):
-    base = dict(
-        name=_PLACEHOLDER,
-        display_name=None,
-        suggested_name=None,
-        confidence=None,
-        suggestion_source=None,
-        verified=False,
-    )
+    base = {
+        "name": _PLACEHOLDER,
+        "display_name": None,
+        "suggested_name": None,
+        "confidence": None,
+        "suggestion_source": None,
+        "verified": False,
+    }
     base.update(kwargs)
     return SimpleNamespace(**base)
 

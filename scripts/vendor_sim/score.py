@@ -38,7 +38,7 @@ from speaker_bank import catalog as catalog_mod
 from speaker_bank import store
 from speaker_bank.cli import add_bank_options
 from speaker_bank.errors import BankError
-from speaker_bank.paths import MissingKeyData
+from speaker_bank.paths import MissingKeyDataError
 
 from vendor_sim import bankio, rows_bank, rows_text
 from vendor_sim.model import load_timeline
@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except MissingKeyData as exc:
+    except MissingKeyDataError as exc:
         print(f'score: pending leg SX-L4: {exc}', file=sys.stderr)
         return PENDING_EXIT
     except BankError as exc:

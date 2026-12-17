@@ -220,21 +220,21 @@ CONTENT_GUARD_TEXT = {
 #: the context does not make an inline role test "caller-scoped".
 #: ``"METHOD path" -> (category, why that category is acceptable)``.
 INLINE_ROLE_ROUTES: dict[str, tuple[str, str]] = {
-    **{
-        route: (
-            "platform-ops",
-            "the voiceprint upgrade run page reads the caller's role only to say whether the "
-            "controls apply (can_operate); the dependency already admits admins (read) or a "
-            "super_admin (write), and the body is run counters with no tenant content",
-        )
-        for route in (
+    **dict.fromkeys(
+        (
             "GET /api/admin/voiceprint-upgrade",
             "POST /api/admin/voiceprint-upgrade/pause",
             "POST /api/admin/voiceprint-upgrade/resume",
             "POST /api/admin/voiceprint-upgrade/stop",
             "PUT /api/admin/voiceprint-upgrade/throttle",
-        )
-    },
+        ),
+        (
+            "platform-ops",
+            "the voiceprint upgrade run page reads the caller's role only to say whether the "
+            "controls apply (can_operate); the dependency already admits admins (read) or a "
+            "super_admin (write), and the body is run counters with no tenant content",
+        ),
+    ),
     "POST /api/files/waveforms/generate": (
         "state-repair",
         "queues waveform generation for files that lack it and returns counts and a task id; "

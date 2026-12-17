@@ -48,7 +48,7 @@ def _env(tmp_path, monkeypatch):
     reset_capability_resolver()
 
 
-@pytest.fixture()
+@pytest.fixture
 def queued(monkeypatch) -> list[str]:
     jobs: list[str] = []
     monkeypatch.setattr(
@@ -59,7 +59,7 @@ def queued(monkeypatch) -> list[str]:
     return jobs
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))

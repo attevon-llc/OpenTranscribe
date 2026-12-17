@@ -37,7 +37,7 @@ def _delete(backend_url: str, token: str, endpoint: str) -> requests.Response:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def token(api_helper) -> str:
     result = api_helper.login(TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD)
     assert "access_token" in result, f"login failed: {result}"

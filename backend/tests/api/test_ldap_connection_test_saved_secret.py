@@ -36,7 +36,7 @@ def binds(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
     def fake_connect_and_bind(cfg: Any, server: Any, user: str, password: str) -> None:
         seen.append((user, password))
-        return None
+        return
 
     monkeypatch.setattr(ldap_directory, "_get_ldap_server", lambda cfg: object())
     monkeypatch.setattr(ldap_directory, "transport_problem", lambda cfg, server: None)

@@ -92,7 +92,7 @@ def _listed_names(client) -> set[str]:
     return {row["name"] for row in response.json()}
 
 
-@pytest.fixture()
+@pytest.fixture
 def org_world(db_session):
     """One organization with two members, plus a second org the first member also joins."""
     db = db_session

@@ -70,7 +70,7 @@ class FakeTaggingStore:
         bucket_policy: str | None = None,
         deny_on: dict[str, tuple[str, ...]] | None = None,
     ):
-        self.objects: dict[str, bytes] = {key: b"media" for key in objects}
+        self.objects: dict[str, bytes] = dict.fromkeys(objects, b"media")
         self.tags: dict[str, dict[str, str]] = {}
         self.deny = set(deny)
         self.deny_on = {key: set(actions) for key, actions in (deny_on or {}).items()}

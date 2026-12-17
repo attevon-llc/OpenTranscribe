@@ -187,15 +187,15 @@ def test_denied_scopes_and_declined_files_are_skipped_up_front(db_session, run, 
 
     counts = repo.insert_items_page(db_session, run.id, ids, denied_scopes=[(uid, org)])
     assert (counts.pending, counts.skipped_privacy) == (1, 2)
-    rows = dict(
-        (sid, (status, reason))
+    rows = {
+        sid: (status, reason)
         for sid, status, reason in db_session.execute(
             text(
                 "SELECT speaker_id, status, reason FROM voiceprint_upgrade_item WHERE run_id = :r"
             ),
             {"r": run.id},
         )
-    )
+    }
     assert rows == {
         allowed: ("pending", None),
         declined: ("skipped_privacy", "consent_declined"),
@@ -336,7 +336,7 @@ def test_csv_rows_carry_ids_and_numbers_only(db_session, run, normal_user):
     assert (row.status, row.reason) == ("skipped_media_missing", "media_missing")
     uuid.UUID(row.speaker_uuid)
     uuid.UUID(row.media_file_uuid)
-    assert {f for f in row.__dataclass_fields__} == {
+    assert set(row.__dataclass_fields__) == {
         "speaker_uuid",
         "media_file_uuid",
         "status",

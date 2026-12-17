@@ -167,7 +167,7 @@ def test_plan_below_threshold_is_a_single_put(minio_backend, monkeypatch):
 def test_plan_above_s3_ceiling_is_never_a_single_put(s3_backend, monkeypatch):
     monkeypatch.setattr(mp, "create_upload", lambda name, ct: "upl-1")
     monkeypatch.setattr(
-        mp, "presign_parts", lambda name, upl, parts: ({n: "u" for n in parts}, 900)
+        mp, "presign_parts", lambda name, upl, parts: (dict.fromkeys(parts, "u"), 900)
     )
     plan = mp.build_upload_plan("media/big.mp4", "video/mp4", 6 * GIB)
     assert plan is not None

@@ -192,7 +192,7 @@ def get_admin_stats(
         total_segments = file_stats["segments"]
 
         # Construct the response
-        stats = {
+        return {
             "users": user_stats,
             "files": {
                 "total": total_files,
@@ -227,7 +227,6 @@ def get_admin_stats(
             "tasks": {**task_stats, "recent": recent},
         }
 
-        return stats
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
         # anything it catches into a 500, which would report a deliberate 401/403/404/422

@@ -128,13 +128,12 @@ def _load_token_user(
         if testing_environment:
             logger.info(f"Creating mock user for testing with uuid {token_data.sub}")
             # For tests, create a basic user object with the UUID from the token
-            user = User(
+            return User(
                 uuid=UUID(token_data.sub),
                 email="test@example.com",
                 is_active=True,
                 is_superuser=False,
             )
-            return user
         # Re-raise the exception in production
         raise
 

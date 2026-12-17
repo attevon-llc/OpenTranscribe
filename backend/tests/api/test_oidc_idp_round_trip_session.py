@@ -75,7 +75,7 @@ def test_callback_holds_no_transaction_during_the_code_exchange(
 
     async def _exchange(code, code_verifier, cfg):
         seen.append(observed_session[0].in_transaction())
-        return None
+        return
 
     monkeypatch.setattr(oidc_module, "exchange_code_for_tokens", _exchange)
     monkeypatch.setattr(

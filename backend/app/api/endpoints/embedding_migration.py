@@ -251,11 +251,10 @@ def stop_migration(
             if revoke_failed:
                 stopped["warnings"] = [BATCH_REVOCATION_FAILED]
             return stopped
-        else:
-            return {
-                "status": "error",
-                "message": "Failed to stop migration",
-            }
+        return {
+            "status": "error",
+            "message": "Failed to stop migration",
+        }
 
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
@@ -352,11 +351,10 @@ def clear_progress(
                 "status": "cleared",
                 "message": "Migration progress tracking cleared.",
             }
-        else:
-            return {
-                "status": "error",
-                "message": "Failed to clear progress. Redis may be unavailable.",
-            }
+        return {
+            "status": "error",
+            "message": "Failed to clear progress. Redis may be unavailable.",
+        }
 
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns

@@ -195,7 +195,7 @@ def _service(
             max_tokens=8192,
         )
     )
-    reply = json.dumps({key: "x" for key in _skeleton(seed)})
+    reply = json.dumps(dict.fromkeys(_skeleton(seed), "x"))
     sent: list[list[dict]] = []
 
     def chat_completion(messages: list[dict], **_kwargs: object) -> LLMResponse:

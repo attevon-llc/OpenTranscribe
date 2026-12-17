@@ -55,14 +55,13 @@ def _check_file_access(
     Uses PermissionService to check ownership, direct shares, and group shares.
     ``organization_id`` tenant-gates the lookup (default-deny across scopes).
     """
-    media_file = get_file_by_uuid_with_permission(
+    return get_file_by_uuid_with_permission(
         db,
         file_uuid,
         current_user.id,
         bypass=bypass,
         organization_id=organization_id,
     )
-    return media_file
 
 
 @router.get("/files/{file_uuid}/comments", response_model=list[CommentSchema])
@@ -375,19 +374,19 @@ def delete_comment(
     ):
         db.delete(comment)
         db.commit()
-        return None
+        return
 
     # Allow deletion by comment author
     if comment.user_id == current_user.id:
         db.delete(comment)
         db.commit()
-        return None
+        return
 
     # Allow deletion by file owner (project only user_id, not full ORM object)
     if file_owner_id(db, comment.media_file_id) == current_user.id:
         db.delete(comment)
         db.commit()
-        return None
+        return
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,

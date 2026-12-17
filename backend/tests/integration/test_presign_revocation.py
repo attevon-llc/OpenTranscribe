@@ -76,7 +76,7 @@ def _delete_test_object(key: str) -> None:
         pass
 
 
-@pytest.fixture()
+@pytest.fixture
 def _presign_identity_reset(monkeypatch):
     """Force a real (re-)provisioning attempt against the live MinIO admin API.
 
@@ -92,7 +92,7 @@ def _presign_identity_reset(monkeypatch):
     monkeypatch.setattr(pid, "_fallback_error_logged", False)
 
 
-@pytest.fixture()
+@pytest.fixture
 def _public_url_matches_internal(monkeypatch):
     """Trap #1 (see module docstring): ``get_file_url`` rewrites the internal MinIO
     host onto ``STORAGE_PUBLIC_URL`` or the ``/s3`` proxy path — neither is directly
@@ -106,14 +106,14 @@ def _public_url_matches_internal(monkeypatch):
     monkeypatch.setattr(settings, "STORAGE_PUBLIC_URL", internal)
 
 
-@pytest.fixture()
+@pytest.fixture
 def object_key():
     key = f"{TEST_PREFIX}/{uuid.uuid4().hex}.txt"
     yield key
     _delete_test_object(key)
 
 
-@pytest.fixture()
+@pytest.fixture
 def bystander_key():
     key = f"{TEST_PREFIX}/{uuid.uuid4().hex}-bystander.txt"
     yield key

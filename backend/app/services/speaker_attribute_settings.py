@@ -93,7 +93,7 @@ def resolve_speaker_attribute_flags(
         )
         .all()
     )
-    user = {key: value for key, value in user_rows}
+    user = {row[0]: row[1] for row in user_rows}
 
     resolved: dict[str, bool] = {}
     for name, (user_key, default) in names.items():

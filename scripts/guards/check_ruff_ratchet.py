@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Guard: per-function complexity and per-file broad-except counts may not grow.
+"""Guard: per-function complexity, per-file broad-except counts and rule-family counts may not grow.
 
-Two ratchets over ``backend/app backend/scripts scripts backend/alembic`` (tests excluded), both read
+Three ratchets over ``backend/app backend/scripts scripts backend/alembic`` (tests excluded), both read
 from ruff run with ``--isolated --ignore-noqa`` so neither a config ignore nor a
 ``noqa`` comment can hide a finding:
 
@@ -13,6 +13,14 @@ from ruff run with ``--isolated --ignore-noqa`` so neither a config ignore nor a
   ``<module>``; ``#n`` counts the handlers inside it in source order), value 1, in
   ``baselines/broad_except.txt``. Keyed per handler, so fixing one handler and adding another in
   the same file can no longer cancel out.
+
+* Rule families that are not selected in ``pyproject.toml`` because findings are left
+  (``RATCHETED_FAMILIES``): key ``path::CODE``, value = findings of that rule in that file, in
+  ``baselines/ruff_families.txt``. Unlike the two above this scan reads the repo's ruff
+  configuration (so a per-file ignore with a written reason shapes the count) but still ignores
+  ``noqa``; it also covers ``tools/engine-spikes`` and ``.claude/skills`` (the ruff hook's scope)
+  and skips ``backend/alembic/versions`` (released history, never rewritten). A family leaves the
+  list when its baseline reaches zero, and is then selected in ``pyproject.toml``.
 
 Baselines can only shrink (see ``_baseline.py``); ``--tighten`` lowers them and
 ``--write-baseline --reason TEXT`` creates them. Any ruff failure, a version other than
@@ -35,8 +43,26 @@ import _baseline
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINES = REPO_ROOT / 'scripts' / 'guards' / 'baselines'
 TARGETS = ('backend/app', 'backend/scripts', 'scripts', 'backend/alembic')
+# Where the family ratchet also looks: the rest of the ruff hook's scope. Missing ones are skipped
+# (a scratch tree in a test has none); TARGETS above still fail closed on a wrong root.
+FAMILY_EXTRA_TARGETS = ('tools/engine-spikes', '.claude/skills')
+FAMILY_EXCLUDES = ('backend/alembic/versions',)
+# family -> path prefixes it is counted under (None = every scanned path). `S` is selected in
+# backend/pyproject.toml already, so only the trees without it are counted here.
+RATCHETED_FAMILIES: dict[str, tuple[str, ...] | None] = {
+    'DTZ': None,  # flake8-datetimez
+    'ERA': None,  # eradicate: commented-out code
+    'PERF': None,  # perflint
+    'PTH': None,  # flake8-use-pathlib
+    'S': ('scripts/', 'tools/', '.claude/'),  # flake8-bandit
+}
+# Ignored for the whole family scan, as in backend/pyproject.toml and the bandit skips.
+FAMILY_IGNORES = (
+    'S101',
+)  # assert: narrows types and is the point of tests; bandit B101 is skipped too
 PINNED_RUFF = '0.17.6'
 MAX_COMPLEXITY = 15
+_CODE = re.compile(r'[A-Z]+')
 _SCORE = re.compile(r'`(?P<name>[^`]+)` is too complex \((?P<score>\d+) >')
 
 
@@ -193,18 +219,63 @@ def broad_except_keys(root: Path) -> dict[str, int]:
     return found
 
 
+def family_counts(root: Path) -> dict[str, int]:
+    """``path::CODE`` -> findings, for every ratcheted family inside its scope."""
+    targets = [*TARGETS, *(t for t in FAMILY_EXTRA_TARGETS if (root / t).is_dir())]
+    proc = _ruff(
+        root,
+        'check',
+        '--ignore-noqa',
+        '--no-cache',
+        '--output-format',
+        'json',
+        '--extend-select',
+        ','.join(RATCHETED_FAMILIES),
+        '--ignore',
+        ','.join(FAMILY_IGNORES),
+        *(arg for ex in FAMILY_EXCLUDES for arg in ('--extend-exclude', ex)),
+        *targets,
+    )
+    if proc.returncode not in (0, 1):
+        msg = f'ruff failed (exit {proc.returncode}): {proc.stderr.strip()}'
+        raise _baseline.ScanError(msg)
+    try:
+        diagnostics: list[dict[str, object]] = json.loads(proc.stdout or '[]')
+    except json.JSONDecodeError as exc:
+        msg = f'ruff produced unreadable output: {exc}'
+        raise _baseline.ScanError(msg) from exc
+    found: dict[str, int] = {}
+    for d in diagnostics:
+        code = d.get('code')
+        if code is None:
+            msg = f'ruff could not parse: {d.get("filename")}'
+            raise _baseline.ScanError(msg)
+        match = _CODE.match(str(code))
+        family = match.group() if match else ''
+        if family not in RATCHETED_FAMILIES:
+            continue
+        rel = _rel(root, d['filename'])
+        scope = RATCHETED_FAMILIES[family]
+        if scope is not None and not rel.startswith(scope):
+            continue
+        key = f'{rel}::{code}'
+        found[key] = found.get(key, 0) + 1
+    return found
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--complexity-baseline', type=Path, default=BASELINES / 'complexity.txt')
     parser.add_argument(
         '--broad-except-baseline', type=Path, default=BASELINES / 'broad_except.txt'
     )
+    parser.add_argument('--families-baseline', type=Path, default=BASELINES / 'ruff_families.txt')
     parser.add_argument('--tighten', action='store_true', help='Lower baseline values, drop stale.')
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     _baseline.add_baseline_args(parser)
     parser.add_argument(
         '--only',
-        choices=('complexity', 'broad_except'),
+        choices=('complexity', 'broad_except', 'families'),
         help='with --write-baseline: write just this baseline (each needs its own reason)',
     )
     args = _baseline.parse_guard_args(parser, argv)
@@ -213,22 +284,28 @@ def main(argv: list[str] | None = None) -> int:
         check_ruff_version(args.root)
         complexity = complexity_violations(args.root)
         broad = broad_except_keys(args.root)
+        families = family_counts(args.root)
     except (_baseline.ScanError, SyntaxError, OSError) as exc:
         sys.stderr.write(f'ERROR: {exc}\n')
         return 2
 
     if args.write_baseline:
-        if args.only != 'broad_except':
-            code: int = _baseline.run_write_baseline(args, args.complexity_baseline, complexity)
-            if code or args.only:
-                return code
-        written: int = _baseline.run_write_baseline(args, args.broad_except_baseline, broad)
-        return written
+        targets = {
+            'complexity': (args.complexity_baseline, complexity),
+            'broad_except': (args.broad_except_baseline, broad),
+            'families': (args.families_baseline, families),
+        }
+        code = 0
+        for name, (path, findings) in targets.items():
+            if args.only in (None, name):
+                code = code or _baseline.run_write_baseline(args, path, findings)
+        return code
 
     errors: list[str] = []
     for label, current, path, unit in (
         ('complexity above 15', complexity, args.complexity_baseline, 'CC'),
         ('broad except', broad, args.broad_except_baseline, 'handler(s)'),
+        ('rule family', families, args.families_baseline, 'finding(s)'),
     ):
         try:
             baseline = _baseline.load_baseline(args, path)
@@ -244,8 +321,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if errors:
         sys.stderr.write(
-            'ERROR: complexity / broad-except ratchet failed. Decompose the function or '
-            'catch the specific exception; the baselines only shrink.\n'
+            'ERROR: complexity / broad-except / rule-family ratchet failed. Decompose the '
+            'function, catch the specific exception or fix the finding; the baselines only '
+            'shrink.\n'
         )
         for e in errors:
             sys.stderr.write(f'  {e}\n')

@@ -42,7 +42,7 @@ def _insert(conn, ledger_id: int, **overrides):
         "phase": "immediate",
         "outcome": "verified",
         "digest": GOOD_DIGEST,
-        **{c: "{}" for c in RECEIPT_MAP_COLUMNS},
+        **dict.fromkeys(RECEIPT_MAP_COLUMNS, "{}"),
     }
     params.update(overrides)
     maps = ", ".join(f"CAST(:{c} AS jsonb)" for c in RECEIPT_MAP_COLUMNS)

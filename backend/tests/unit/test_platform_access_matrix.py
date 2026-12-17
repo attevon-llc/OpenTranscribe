@@ -476,7 +476,7 @@ def test_a_content_route_that_also_tests_the_role_inline_is_not_just_caller_scop
         flagged = rows[f"{key} (inline)"]
         assert flagged.gate == "platform-op:inline:UNCLASSIFIED", key
     listed = _synthetic_rows(
-        _SYNTHETIC_GUARDS, {key: ("display-hint", "why") for key in _INLINE_SHAPES}
+        _SYNTHETIC_GUARDS, dict.fromkeys(_INLINE_SHAPES, ("display-hint", "why"))
     )
     assert all(
         listed[f"{key} (inline)"].gate == "platform-op:inline:display-hint"

@@ -102,22 +102,19 @@ async def get_ollama_models(
                     "total": len(models),
                     "message": f"Found {len(models)} models on Ollama server",
                 }
-            else:
-                error_text = await http_response.text()
-                return {
-                    "success": False,
-                    "models": [],
-                    "total": 0,
-                    "message": (
-                        f"Failed to fetch models: HTTP {http_response.status} - {error_text}"
-                    ),
-                }
+            error_text = await http_response.text()
+            return {
+                "success": False,
+                "models": [],
+                "total": 0,
+                "message": (f"Failed to fetch models: HTTP {http_response.status} - {error_text}"),
+            }
     except aiohttp.ClientError as e:
         return {
             "success": False,
             "models": [],
             "total": 0,
-            "message": f"Connection error: {str(e)}",
+            "message": f"Connection error: {e!s}",
         }
     except Exception:
         # Broad catch around whatever aiohttp/JSON parsing can raise beyond the
@@ -297,7 +294,7 @@ async def get_openai_compatible_models(
         )
     except aiohttp.ClientError as e:
         logger.warning(f"Model discovery: Client error for {base_url}: {e}")
-        return _model_discovery_response(False, message=f"Connection error: {str(e)}")
+        return _model_discovery_response(False, message=f"Connection error: {e!s}")
     except TimeoutError:
         logger.warning(f"Model discovery: Timeout connecting to {base_url}")
         return _model_discovery_response(
@@ -469,7 +466,7 @@ async def get_anthropic_models(
             False, message="Connection failed: Could not reach Anthropic API"
         )
     except aiohttp.ClientError as e:
-        return _model_discovery_response(False, message=f"Connection error: {str(e)}")
+        return _model_discovery_response(False, message=f"Connection error: {e!s}")
     except TimeoutError:
         return _model_discovery_response(
             False, message="Connection timeout: Anthropic API did not respond within 10 seconds"

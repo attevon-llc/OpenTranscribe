@@ -34,7 +34,7 @@ REASON = "Litigation matter 2026-14 (privileged)"
 MATTER = "CASE-2026-0042"
 
 
-@pytest.fixture()
+@pytest.fixture
 def holds_on():
     set_capability_resolver(
         lambda _r: {**COMMUNITY_CAPABILITIES, "organizations": True, "org.legal_hold": True}
@@ -43,7 +43,7 @@ def holds_on():
     reset_capability_resolver()
 
 
-@pytest.fixture()
+@pytest.fixture
 def holds_off():
     set_capability_resolver(
         lambda _r: {**COMMUNITY_CAPABILITIES, "organizations": True, "org.legal_hold": False}
@@ -52,7 +52,7 @@ def holds_off():
     reset_capability_resolver()
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     """Logged events (refusals) and staged ones (place/release: the outbox, issue #1329)."""
     written: list[dict] = []
@@ -67,7 +67,7 @@ def events(monkeypatch) -> list[dict]:
     return written
 
 
-@pytest.fixture()
+@pytest.fixture
 def freed(monkeypatch) -> list:
     """Files the erasure sweep was told are no longer held."""
     notified: list = []

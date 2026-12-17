@@ -562,7 +562,7 @@ def _try_authenticate_token(token: str, db: Session, websocket: WebSocket) -> Us
         return user
     except (AuthenticationError, SQLAlchemyError) as e:
         reraise_db_overload(e)
-        logger.error(f"WebSocket token authentication error: {str(e)}", exc_info=True)
+        logger.error(f"WebSocket token authentication error: {e!s}", exc_info=True)
         return None
 
 

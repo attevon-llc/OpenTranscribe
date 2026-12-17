@@ -287,22 +287,20 @@ def _wait_for_completed(headers, file_uuid, max_wait=180):
 
 def _reprocess(headers, file_uuid, stages):
     """Send a selective reprocess request."""
-    resp = requests.post(
+    return requests.post(
         f"{BASE_URL}/files/{file_uuid}/reprocess",
         headers=headers,
         json={"stages": stages},
     )
-    return resp
 
 
 def _bulk_reprocess(headers, file_uuids, stages):
     """Send a bulk selective reprocess request."""
-    resp = requests.post(
+    return requests.post(
         f"{BASE_URL}/files/management/bulk-action",
         headers=headers,
         json={"file_uuids": file_uuids, "action": "reprocess", "stages": stages},
     )
-    return resp
 
 
 # ── Individual stage tests ──────────────────────────────────────────

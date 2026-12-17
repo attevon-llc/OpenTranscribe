@@ -95,16 +95,15 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
                 output_language_name,
                 organization_context,
             )
-        else:
-            # Multi-chunk processing
-            logger.info(f"Processing transcript in {len(transcript_chunks)} sections")
-            return self._process_multiple_chunks(
-                transcript_chunks,
-                speaker_data,
-                prompt_template,
-                output_language_name,
-                organization_context,
-            )
+        # Multi-chunk processing
+        logger.info(f"Processing transcript in {len(transcript_chunks)} sections")
+        return self._process_multiple_chunks(
+            transcript_chunks,
+            speaker_data,
+            prompt_template,
+            output_language_name,
+            organization_context,
+        )
 
     def _build_org_context_block(self, organization_context: str) -> str:
         """Build the organization context block for system prompts."""

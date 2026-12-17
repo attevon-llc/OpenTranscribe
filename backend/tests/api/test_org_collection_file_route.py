@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app.services.permission_service import PermissionService
 
 
-@pytest.fixture()
+@pytest.fixture
 def org_files(gov):
     """alice's file inside an org collection, and another of her files outside any."""
     in_collection = gov.file(gov.alice)
@@ -98,7 +98,7 @@ def test_the_subquery_every_listing_uses_carries_the_route(gov, org_files):
     assert org_files.loose.id not in ids
 
 
-@pytest.fixture()
+@pytest.fixture
 def bridged_session(monkeypatch, gov):
     """``session_scope`` opens its own connection, which cannot see the savepointed rows."""
     import contextlib

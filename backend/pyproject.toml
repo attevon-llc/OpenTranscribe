@@ -31,14 +31,19 @@ extend-exclude = ["app/engine_client/_gen"]
 force-exclude = true
 
 [tool.ruff.lint]
-# Enable pycodestyle (`E`) and Pyflakes (`F`) codes by default.
-# C90 is deliberately absent: scripts/guards/check_ruff_ratchet.py owns complexity (cap 15, baselined).
-select = ["E", "F", "W", "I", "N", "UP", "B", "A", "S", "SIM", "PIE", "RUF100"]
+# The families every tree shares live in the root pyproject.toml (`extend`); this table names only
+# what the backend adds or changes. C90 is deliberately absent: scripts/guards/check_ruff_ratchet.py
+# owns complexity (cap 15, baselined).
+extend-select = ["S"]  # flake8-bandit; scripts/ gets the same checks through the ratchet
 ignore = [
     "E501",  # Line too long (handled by formatter)
     "E203",  # Whitespace before ':' (conflicts with the formatter)
     "S101",  # Use of assert (common in tests)
     "B008",  # Do not perform function call in argument defaults (FastAPI dependencies)
+    # ARG is not adopted for the backend: 8389 findings on 2026-12-17 (3491 ARG001, 2792 ARG005,
+    # 2075 ARG002), 441 of them outside tests, mostly FastAPI/Celery signatures a framework calls
+    # by name. scripts/ has the family selected at zero.
+    "ARG",
 ]
 
 # Allow unused variables when underscore-prefixed.

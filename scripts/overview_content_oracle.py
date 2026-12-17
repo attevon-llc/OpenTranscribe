@@ -302,7 +302,7 @@ def score_question_set(
         }
 
     n_files = len({fu for q in questions for fu in q['file_uuids'] if fu in files})
-    summary = {
+    return {
         'by_composition': {
             code: _summarize(per_composition[code], n_files) for code in CANDIDATE_CODES
         },
@@ -314,7 +314,6 @@ def score_question_set(
         'skipped_no_reference': skipped_no_reference,
         'skipped_no_file_row': skipped_no_file_row,
     }
-    return summary
 
 
 def apply_rules(summary: dict[str, Any]) -> dict[str, Any]:

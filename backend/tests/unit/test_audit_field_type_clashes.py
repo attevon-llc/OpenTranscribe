@@ -143,7 +143,7 @@ def clashes(kinds: dict[str, dict[str, set[str]]]) -> list[str]:
         present = set(by_kind)
         bad = ("object" in present and len(present) > 1) or {"text", "number"} <= present
         if bad and f"details.{key}" not in ALLOWED:
-            found.append(f"details.{key}: {dict((k, sorted(v)) for k, v in by_kind.items())}")
+            found.append(f"details.{key}: { {k: sorted(v) for k, v in by_kind.items()} }")
     return found
 
 

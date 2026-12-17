@@ -42,7 +42,7 @@ def _suggestion(gov, media_file, *, tags=(), collections=()) -> TopicSuggestion:
     return row
 
 
-@pytest.fixture()
+@pytest.fixture
 def failing_name(monkeypatch):
     """Make the tag/collection resolver hit a real database error for one name."""
     names: set[str] = set()

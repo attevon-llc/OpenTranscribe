@@ -244,9 +244,8 @@ IMPORTANT GUIDELINES:
             llm_service = LLMService.create_from_settings(user_id=user_id, task=LLMTask.TOPICS)
             if llm_service:
                 return TopicExtractionService(db)
-            else:
-                logger.info(f"LLM not configured for user {user_id}, skipping topic extraction")
-                return None
+            logger.info(f"LLM not configured for user {user_id}, skipping topic extraction")
+            return None
         except SQLAlchemyError:
             raise
         except (LLMConfigurationError, ValueError, KeyError) as e:

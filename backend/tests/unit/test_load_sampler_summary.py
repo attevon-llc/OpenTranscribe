@@ -86,7 +86,7 @@ def test_only_the_requested_gpus_are_recorded(sampler):
 def test_pg_states_and_long_idle_transactions_are_counted(sampler):
     text = "active,3,0,0.5\nidle,20,0,0\nidle in transaction,2,1,12.5\n"
 
-    rows = dict(((s, n), v) for s, n, v in sampler.parse_pg(text))
+    rows = {(s, n): v for s, n, v in sampler.parse_pg(text)}
 
     assert rows[("pg", "state:active")] == 3
     assert rows[("pg", "state:idle in transaction")] == 2

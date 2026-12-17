@@ -91,7 +91,7 @@ def _listed(client, ownership: str = "mine") -> dict[str, dict]:
     return {row["name"]: row for row in rows}
 
 
-@pytest.fixture()
+@pytest.fixture
 def org_world(db_session):
     """Org A (alice admin, bob member), org B (alice member), and carol outside both."""
     db = db_session

@@ -168,11 +168,10 @@ def stop_attribute_migration(
             if revoke_failed:
                 stopped["warnings"] = [BATCH_REVOCATION_FAILED]
             return stopped
-        else:
-            return {
-                "status": "error",
-                "message": "Failed to stop migration",
-            }
+        return {
+            "status": "error",
+            "message": "Failed to stop migration",
+        }
 
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
@@ -204,8 +203,7 @@ def clear_attribute_progress(
 
         if success:
             return {"status": "cleared", "message": "Progress tracking cleared."}
-        else:
-            return {"status": "error", "message": "Failed to clear progress."}
+        return {"status": "error", "message": "Failed to clear progress."}
 
     except (HTTPException, DomainError):
         # Re-raise deliberate HTTP responses unchanged. The broad handler below turns

@@ -82,7 +82,7 @@ def _mk_file(db, *, owner: User) -> MediaFile:
     return f
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session):
     db = db_session
     owner = _mk_user(db, admin=False)
@@ -550,7 +550,7 @@ class TestOwnerNotification:
     so the persistent notification is the owner's only takedown/counter-notice
     surface (issue #262 item f)."""
 
-    @pytest.fixture()
+    @pytest.fixture
     def sent(self, monkeypatch):
         """Capture ``send_task_notification`` calls (patched at its home module,
         which the service imports lazily at call time)."""

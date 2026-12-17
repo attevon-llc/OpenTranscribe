@@ -225,18 +225,17 @@ def _create_password_context() -> CryptContext:
             bcrypt_sha256__default_rounds=BCRYPT_DEFAULT_ROUNDS,
             bcrypt__default_rounds=BCRYPT_DEFAULT_ROUNDS,
         )
-    else:
-        # Standard mode: bcrypt_sha256 for new hashes, support legacy bcrypt and PBKDF2
-        # Auto-upgrade from plain bcrypt on successful verify
-        rounds = _bcrypt_rounds()
-        return CryptContext(
-            schemes=["bcrypt_sha256", "bcrypt", "pbkdf2_sha256"],
-            default="bcrypt_sha256",
-            deprecated=["bcrypt"],
-            bcrypt_sha256__default_rounds=rounds,
-            bcrypt__default_rounds=rounds,
-            pbkdf2_sha256__rounds=iterations,
-        )
+    # Standard mode: bcrypt_sha256 for new hashes, support legacy bcrypt and PBKDF2
+    # Auto-upgrade from plain bcrypt on successful verify
+    rounds = _bcrypt_rounds()
+    return CryptContext(
+        schemes=["bcrypt_sha256", "bcrypt", "pbkdf2_sha256"],
+        default="bcrypt_sha256",
+        deprecated=["bcrypt"],
+        bcrypt_sha256__default_rounds=rounds,
+        bcrypt__default_rounds=rounds,
+        pbkdf2_sha256__rounds=iterations,
+    )
 
 
 # Global password context - recreated when needed

@@ -124,10 +124,9 @@ class SpeakerMatchingService:
         """
         if confidence >= ConfidenceLevel.HIGH:
             return "high"
-        elif confidence >= ConfidenceLevel.MEDIUM:
+        if confidence >= ConfidenceLevel.MEDIUM:
             return "medium"
-        else:
-            return "low"
+        return "low"
 
     match_speaker_to_known_speakers = match_queries.match_speaker_to_known_speakers
     match_speaker_to_profiles = match_queries.match_speaker_to_profiles

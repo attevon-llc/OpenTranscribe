@@ -81,7 +81,7 @@ def _other_tests_indexes_are_not_unclassified(monkeypatch):
     monkeypatch.setattr(stores_external, "ignored_indices", _ignored)
 
 
-@pytest.fixture()
+@pytest.fixture
 def journal(tmp_path, monkeypatch):
     from app.core.config import settings
 
@@ -89,7 +89,7 @@ def journal(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(journal):
     built: list[World] = []
 

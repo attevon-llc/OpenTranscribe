@@ -71,13 +71,12 @@ async def test_auth_connection(
             _test_ldap_connection, config, db
         )
         return ldap_result
-    elif category == "oidc":
+    if category == "oidc":
         return await _test_oidc_connection(config)
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Connection test not supported for category: {category}",
-        )
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=f"Connection test not supported for category: {category}",
+    )
 
 
 _LDAP_TEST_FAILED = "LDAP connection failed. Please verify server address, port, and credentials."
@@ -404,15 +403,14 @@ async def _test_oidc_connection(config: dict[str, Any]) -> AuthMethodTestRespons
                     message="OIDC connection successful",
                     details=details,
                 )
-            else:
-                logger.warning(
-                    f"OIDC connection test failed with status {response.status_code}: "
-                    f"{response.text[:200]}"
-                )
-                return AuthMethodTestResponse(
-                    success=False,
-                    message=f"The identity provider returned HTTP status {response.status_code}. Check server logs for details.",
-                )
+            logger.warning(
+                f"OIDC connection test failed with status {response.status_code}: "
+                f"{response.text[:200]}"
+            )
+            return AuthMethodTestResponse(
+                success=False,
+                message=f"The identity provider returned HTTP status {response.status_code}. Check server logs for details.",
+            )
 
     except httpx.ConnectError as e:
         logger.warning(f"OIDC connection test failed: {e}")

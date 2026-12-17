@@ -201,7 +201,7 @@ def test_valid_values_map_to_their_keys_and_zero_is_off_where_allowed():
 # --- writing -------------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def writes(monkeypatch) -> dict[str, list[Any]]:
     from app.services import system_settings_service
     from app.services.privacy import label_reindex

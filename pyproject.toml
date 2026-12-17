@@ -19,6 +19,9 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
+# The shared base for `scripts/`, `tools/` and (through `extend`) `backend/`. A family is selected
+# only when its findings are zero. Families with findings left are counted, not selected: see
+# scripts/guards/check_ruff_ratchet.py (PERF, DTZ, ERA, PTH, and S for scripts/).
 select = [
     "E",   # pycodestyle errors
     "W",   # pycodestyle warnings
@@ -29,13 +32,38 @@ select = [
     "UP",  # pyupgrade
     "ARG", # flake8-unused-arguments
     "SIM", # flake8-simplify
+    "N",   # pep8-naming
+    "A",   # flake8-builtins
+    "PIE", # flake8-pie
+    "RET", # flake8-return
+    "T10", # flake8-debugger: a leftover breakpoint()
     "RUF100", # unused noqa: a stale suppression hides nothing and misleads
+    # Single rules from families that are not adopted whole (PT 2783 findings, RUF 843 on
+    # 2026-12-17): these have an automatic fix and are at zero.
+    "PT001",  # `@pytest.fixture()` without needless parentheses
+    "RUF010", # f-string `{x!s}` instead of `{str(x)}`
+    "RUF019", # no `key in d and d[key]`
+    "RUF021", # parenthesize mixed `and`/`or`
+    "RUF023", # sorted `__slots__`
 ]
 ignore = [
     "E501",  # Line too long - handled by ruff format
     "B008",  # Do not perform function calls in argument defaults
     "W191",  # Indentation contains tabs
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Repo tooling that runs a fixed program by name (`git`, `docker`, `cargo`, `ruff`) with an argv
+# list it builds itself, never through a shell and never from request input. S603 (subprocess
+# call) and S607 (partial executable path) would flag every one of those calls; the findings that
+# remain for `S` in these trees are counted by scripts/guards/check_ruff_ratchet.py.
+"scripts/**" = ["S603", "S607"]
+"tools/engine-spikes/**" = ["S603", "S607"]
+# `import torch.nn.functional as F` is PyTorch's documented alias; renaming it per file would make
+# the numerical oracles read differently from every PyTorch reference they are compared with.
+"scripts/align_oracle/ctc_refs.py" = ["N812"]
+"scripts/encoder_oracle/kernel_refs.py" = ["N812"]
+"scripts/wn_oracle/oracle_synth_transformers.py" = ["N812"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

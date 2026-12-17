@@ -198,6 +198,6 @@ def resolved_port_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
     in-container 5432). Empty when docker is unreachable or no single stack resolves: the caller
     then leaves the variable unset instead of guessing the stock port.
     """
-    scrubbed = {k: v for k, v in dict(os.environ if env is None else env).items()}
+    scrubbed = dict(dict(os.environ if env is None else env).items())
     scrubbed.pop("POSTGRES_PORT", None)
     return {name: str(port) for name, port in observed_ports(scrubbed).items()}

@@ -205,23 +205,21 @@ def _migrate_to_alias_based_indices() -> dict[str, Any]:
                 f"aliased to existing '{target_index}' ({target_count} docs)"
             )
             return {"status": "migrated", "alias_target": target_index, "mode": mode_label}
-        else:
-            # Concrete has more data — reindex concrete into versioned, then alias
-            logger.info(
-                f"Concrete '{alias_name}' has more data ({doc_count}) than "
-                f"'{target_index}' ({target_count}), merging"
-            )
-            _client.opensearch_client.indices.delete(index=target_index)
-            _reindex_and_alias(alias_name, target_index, alias_name)
-            return {"status": "migrated_merged", "alias_target": target_index, "mode": mode_label}
-    else:
-        # Simple case: rename concrete → versioned, create alias
-        _reindex_and_alias(alias_name, target_index, alias_name)
+        # Concrete has more data — reindex concrete into versioned, then alias
         logger.info(
-            f"Alias migration: '{alias_name}' ({doc_count} docs, {mode_label}) "
-            f"→ '{target_index}', alias created"
+            f"Concrete '{alias_name}' has more data ({doc_count}) than "
+            f"'{target_index}' ({target_count}), merging"
         )
-        return {"status": "migrated", "alias_target": target_index, "mode": mode_label}
+        _client.opensearch_client.indices.delete(index=target_index)
+        _reindex_and_alias(alias_name, target_index, alias_name)
+        return {"status": "migrated_merged", "alias_target": target_index, "mode": mode_label}
+    # Simple case: rename concrete → versioned, create alias
+    _reindex_and_alias(alias_name, target_index, alias_name)
+    logger.info(
+        f"Alias migration: '{alias_name}' ({doc_count} docs, {mode_label}) "
+        f"→ '{target_index}', alias created"
+    )
+    return {"status": "migrated", "alias_target": target_index, "mode": mode_label}
 
 
 def _reindex_and_alias(source_index: str, target_index: str, alias_name: str) -> None:

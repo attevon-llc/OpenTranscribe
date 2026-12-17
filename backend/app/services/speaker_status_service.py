@@ -130,13 +130,12 @@ class SpeakerStatusService:
         """
         if speaker.verified and speaker.profile:
             return SpeakerStatusService.STATUS_VERIFIED
-        elif (
+        if (
             speaker.confidence
             and speaker.confidence >= SpeakerStatusService.MEDIUM_CONFIDENCE_THRESHOLD
         ):
             return SpeakerStatusService.STATUS_SUGGESTED
-        else:
-            return SpeakerStatusService.STATUS_UNVERIFIED
+        return SpeakerStatusService.STATUS_UNVERIFIED
 
     @staticmethod
     def _get_status_text(speaker: Speaker, status: str) -> str:
@@ -152,16 +151,14 @@ class SpeakerStatusService:
         """
         if status == SpeakerStatusService.STATUS_VERIFIED and speaker.profile:
             return f"Verified as {speaker.profile.name}"
-        elif status == SpeakerStatusService.STATUS_SUGGESTED:
+        if status == SpeakerStatusService.STATUS_SUGGESTED:
             if (
                 speaker.confidence
                 and speaker.confidence >= SpeakerStatusService.HIGH_CONFIDENCE_THRESHOLD
             ):
                 return "High confidence match - click to verify"
-            else:
-                return "Medium confidence match - review needed"
-        else:
-            return "Needs identification"
+            return "Medium confidence match - review needed"
+        return "Needs identification"
 
     @staticmethod
     def _resolve_display_name(speaker: Speaker, *, voiceprint_names: bool | None = None) -> str:

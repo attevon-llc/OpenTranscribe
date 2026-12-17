@@ -240,7 +240,7 @@ FILE_SHOWN = {
 FILE_HIDDEN = {"speakers": [{"uuid": "s1", "display_name": None, "identity": None}]}
 
 
-_ZERO_RESIDUAL = {k: 0 for k in fc.PURGE_RESIDUAL_KEYS}
+_ZERO_RESIDUAL = dict.fromkeys(fc.PURGE_RESIDUAL_KEYS, 0)
 _PRE_COUNTS = "media_file=2\ntranscript_segment=5\nspeaker=3\ntask=4\n"
 _V448_OK = (
     "rehearsal-v448-A|failed|superseded by rehearsal-v448-B\nrehearsal-v448-B|in_progress|\n"

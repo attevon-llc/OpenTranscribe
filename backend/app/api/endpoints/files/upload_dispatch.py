@@ -68,9 +68,8 @@ def start_transcription_task(
         # the second full download of the original file).
         logger.info(f"Dispatched pipeline chain for file {file_id} (task_id={dispatched_task_id})")
         return dispatched_task_id
-    else:
-        logger.info("Skipping Celery task in test environment")
-        return None
+    logger.info("Skipping Celery task in test environment")
+    return None
 
 
 def dispatch_thumbnail_for_video(db_file: MediaFile, user_id: int) -> None:

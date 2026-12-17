@@ -63,7 +63,7 @@ EXIT_MISUSE = 2
 EXIT_CANNOT_CHECK = 3
 
 
-class CannotCheck(Exception):
+class CannotCheckError(Exception):
     """The document does not carry the fact being asked for.
 
     Distinct from "the fact is wrong": raised for a malformed/unreadable document, or for
@@ -80,7 +80,7 @@ def _manifests(doc: dict) -> list[dict]:
 
 
 def _require_platform_bearing(doc: dict) -> None:
-    """Raise CannotCheck unless `doc` is a shape that DECLARES platforms.
+    """Raise CannotCheckError unless `doc` is a shape that DECLARES platforms.
 
     An index does (`manifests[].platform`). A bare image manifest does not — its
     architecture lives in the config blob, which `--raw` does not fetch — so reporting
@@ -90,7 +90,7 @@ def _require_platform_bearing(doc: dict) -> None:
         return
     if isinstance(doc.get('platform'), dict):
         return
-    raise CannotCheck(
+    raise CannotCheckError(
         'document declares no platform information: it is a single image manifest '
         '(keys: '
         + ', '.join(sorted(doc)[:6])
@@ -127,11 +127,11 @@ def resolve_digest(doc: dict, platform: str) -> str:
 
     This is the step that turns "what the index declares" into "the manifest that
     actually has layers", so a size/layer comparison is fed the right document. Raises
-    CannotCheck for a non-index doc; returns '' when the index simply has no such
+    CannotCheckError for a non-index doc; returns '' when the index simply has no such
     platform (a mismatch, which check_index reports properly).
     """
     if 'manifests' not in doc:
-        raise CannotCheck(
+        raise CannotCheckError(
             'cannot resolve a per-platform digest: this document is not a manifest '
             'index (no "manifests" key), so it lists no per-platform manifests'
         )
@@ -142,7 +142,7 @@ def resolve_digest(doc: dict, platform: str) -> str:
         if f'{p.get("os", "")}/{p.get("architecture", "")}' == platform:
             digest = entry.get('digest', '')
             if not digest:
-                raise CannotCheck(f'index entry for {platform} carries no digest')
+                raise CannotCheckError(f'index entry for {platform} carries no digest')
             return str(digest)
     return ''
 
@@ -152,14 +152,14 @@ def config_digest(doc: dict) -> str:
 
     For a classic-store daemon this equals `docker image inspect .Id`, which is what
     makes it the content identity that survives a `docker push` (the manifest digest is
-    regenerated at push time there, the config blob is not). Raises CannotCheck for an
+    regenerated at push time there, the config blob is not). Raises CannotCheckError for an
     index, which has no config of its own.
     """
     if 'manifests' in doc:
-        raise CannotCheck('this document is an index; it names no config blob of its own')
+        raise CannotCheckError('this document is an index; it names no config blob of its own')
     digest = (doc.get('config') or {}).get('digest', '')
     if not digest:
-        raise CannotCheck('manifest names no config digest')
+        raise CannotCheckError('manifest names no config digest')
     return str(digest)
 
 
@@ -182,7 +182,7 @@ def check_image_config(doc: dict, expect_platform: str) -> tuple[bool, str]:
     os_ = doc.get('os', '')
     arch = doc.get('architecture', '')
     if not os_ or not arch:
-        raise CannotCheck(
+        raise CannotCheckError(
             'image config declares no os/architecture (keys: '
             + ', '.join(sorted(doc)[:6])
             + ") — expected the output of `imagetools inspect --format '{{json .Image}}'`"
@@ -229,13 +229,13 @@ def check_index(doc: dict, expect_platforms: set[str]) -> tuple[bool, str]:
 def _entry_size_and_layers(doc: dict) -> tuple[int, int]:
     """Total size (bytes) and layer count for a SINGLE-PLATFORM image manifest.
 
-    Raises CannotCheck for any other shape. In particular an INDEX has no `layers` at
+    Raises CannotCheckError for any other shape. In particular an INDEX has no `layers` at
     all, so treating a missing key as "0 bytes, 0 layers" would manufacture a verdict —
     `0 == 0` even makes the layer-count half of the comparison PASS on no data. Resolve
     the per-platform digest first (`resolve-digest`) and inspect that.
     """
     if 'layers' not in doc and 'fsLayers' not in doc:
-        raise CannotCheck(
+        raise CannotCheckError(
             'document carries no layer list, so it has no image size to compare '
             '(keys: '
             + ', '.join(sorted(doc)[:6])
@@ -244,7 +244,7 @@ def _entry_size_and_layers(doc: dict) -> tuple[int, int]:
         )
     layers = doc.get('layers') or doc.get('fsLayers') or []
     if not layers:
-        raise CannotCheck('document has an EMPTY layer list — nothing to compare')
+        raise CannotCheckError('document has an EMPTY layer list — nothing to compare')
     return sum(int(entry.get('size', 0)) for entry in layers), len(layers)
 
 
@@ -257,7 +257,7 @@ def equivalence_ratio(a: dict, b: dict) -> tuple[bool, float, str]:
     layers_equal = a_layers == b_layers
 
     if a_size == 0 or b_size == 0:
-        raise CannotCheck(
+        raise CannotCheckError(
             f'a side reports zero total size (a={a_size} b={b_size}) — the manifest '
             'lists layers but none of them declare a size, so no ratio exists'
         )
@@ -281,7 +281,7 @@ def check_equivalence(a: dict, b: dict, bound: float) -> tuple[bool, str]:
 
 def _load(path: str) -> dict:
     """Read a manifest document, mapping every unreadable/unparseable state to
-    CannotCheck so it exits 3 (could not check) rather than 1 (checked, wrong).
+    CannotCheckError so it exits 3 (could not check) rather than 1 (checked, wrong).
 
     An uncaught JSONDecodeError would exit 1 and be indistinguishable, in the caller's
     log, from a genuine platform mismatch.
@@ -293,15 +293,15 @@ def _load(path: str) -> dict:
             with open(path) as handle:
                 raw = handle.read()
     except OSError as exc:
-        raise CannotCheck(f'cannot read {path}: {exc}') from exc
+        raise CannotCheckError(f'cannot read {path}: {exc}') from exc
     if not raw.strip():
-        raise CannotCheck(f'{path} is empty — nothing was inspected')
+        raise CannotCheckError(f'{path} is empty — nothing was inspected')
     try:
         doc = json.loads(raw)
     except ValueError as exc:
-        raise CannotCheck(f'{path} is not valid JSON: {exc}') from exc
+        raise CannotCheckError(f'{path} is not valid JSON: {exc}') from exc
     if not isinstance(doc, dict):
-        raise CannotCheck(f'{path} is not a manifest object (got {type(doc).__name__})')
+        raise CannotCheckError(f'{path} is not a manifest object (got {type(doc).__name__})')
     return doc
 
 
@@ -362,7 +362,7 @@ def main(argv: list[str]) -> int:
     except IndexError:
         print(f'missing argument(s) for {argv[1]}', file=sys.stderr)
         return EXIT_MISUSE
-    except CannotCheck as exc:
+    except CannotCheckError as exc:
         # NOT exit 1: the caller must be able to tell "this artifact is wrong" from
         # "nothing was actually checked". See the module docstring.
         print(f'CANNOT CHECK: {exc}')

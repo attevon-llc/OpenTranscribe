@@ -112,7 +112,13 @@ def test_cgroup_counters_read_from_the_docker_scope(tmp_path: Path, monkeypatch)
 
 
 def _obs(**over):
-    base = dict(load1=3.0, gpu_temp_c=40.0, gpu_processes=0, throttle_flags=(), gpu_index=1)
+    base = {
+        "load1": 3.0,
+        "gpu_temp_c": 40.0,
+        "gpu_processes": 0,
+        "throttle_flags": (),
+        "gpu_index": 1,
+    }
     return hostcheck.Observation(**{**base, **over})
 
 

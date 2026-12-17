@@ -115,7 +115,7 @@ class TestAuthenticateLdapUser:
 
         def _refuse(username: str, password: str, db: Any = None) -> None:
             seen.append((username, password, db))
-            return None
+            return
 
         def _never(*args: Any) -> Any:
             raise AssertionError("a refused login was synced")

@@ -93,7 +93,7 @@ class FakeOpenSearch:
         return {"deleted": deleted, "failures": []}
 
 
-@pytest.fixture()
+@pytest.fixture
 def opensearch(monkeypatch):
     def install(docs, **kwargs):
         fake = FakeOpenSearch(docs, **kwargs)

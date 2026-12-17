@@ -86,10 +86,9 @@ def _sanitize_message(message: str, *secrets: str | None) -> str:
     for secret in secrets:
         if secret:
             result = result.replace(secret, "***")
-    result = _KEY_PATTERN.sub(
+    return _KEY_PATTERN.sub(
         lambda m: m.group(1) + "***" if m.group(1) else m.group(2) + "***", result
     )
-    return result
 
 
 def _create_asr_provider(

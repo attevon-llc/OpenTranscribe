@@ -29,7 +29,7 @@ def recompute(monkeypatch) -> list[list[int]]:
 
     def batch(db, profile_ids):
         batches.append(list(profile_ids))
-        return {pid: True for pid in profile_ids}
+        return dict.fromkeys(profile_ids, True)
 
     monkeypatch.setattr(
         ProfileEmbeddingService, "batch_update_profile_embeddings", staticmethod(batch)

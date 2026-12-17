@@ -36,23 +36,23 @@ DB = cast(Session, None)
 
 
 def _row(status: str = "received", **over: Any) -> DataSubjectRequest:
-    base: dict[str, Any] = dict(
-        id=1, uuid=uuid.uuid4(), kind="export", status=status, channel="self_service",
-        subject_user_id=7, subject_user_uuid=uuid.uuid4(), received_at=NOW,
-        due_at=NOW + timedelta(days=30), extended_due_at=None, extension_reason=None,
-        organization_id=None,
-    )  # fmt: skip
+    base: dict[str, Any] = {
+        "id": 1, "uuid": uuid.uuid4(), "kind": "export", "status": status, "channel": "self_service",
+        "subject_user_id": 7, "subject_user_uuid": uuid.uuid4(), "received_at": NOW,
+        "due_at": NOW + timedelta(days=30), "extended_due_at": None, "extension_reason": None,
+        "organization_id": None,
+    }  # fmt: skip
     return DataSubjectRequest(**{**base, **over})
 
 
-@pytest.fixture()
+@pytest.fixture
 def settings_values(monkeypatch) -> dict[str, int]:
     values = {PRIVACY_DSR_RESPONSE_DAYS_KEY: 30, PRIVACY_DSR_LOG_RETENTION_DAYS_KEY: 0}
     monkeypatch.setattr(dsr_service, "int_setting", lambda db, key: values[key])
     return values
 
 
-@pytest.fixture()
+@pytest.fixture
 def store(monkeypatch, settings_values) -> dict[int, DataSubjectRequest]:
     """Rows by id behind a ``transition`` with the real one's contract."""
     rows: dict[int, DataSubjectRequest] = {}

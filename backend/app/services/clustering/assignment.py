@@ -57,12 +57,11 @@ def find_or_create_cluster(
 
         # Skip if already in a cluster
         if speaker.cluster_id:
-            cluster = (
+            return (
                 self.db.query(SpeakerCluster)
                 .filter(SpeakerCluster.id == speaker.cluster_id)
                 .first()
             )
-            return cluster
 
         # Privacy policy (#1280): clustering stores a centroid per speaker, so a file
         # whose owner or organization has voiceprints off gets none (asked fresh).
@@ -144,10 +143,9 @@ def find_or_create_cluster(
                 return cluster
 
         # No match — create a new singleton cluster in the file's scope
-        cluster = self._create_singleton_cluster(
+        return self._create_singleton_cluster(
             speaker, user_id, embedding, organization_id=organization_id
         )
-        return cluster
 
     except Exception as e:
         logger.error("Error in find_or_create_cluster for speaker %s: %s", speaker_id, e)

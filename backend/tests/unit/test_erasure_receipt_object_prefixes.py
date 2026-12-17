@@ -78,7 +78,7 @@ class FakeBucket:
         )
 
 
-@pytest.fixture()
+@pytest.fixture
 def recorded(monkeypatch):
     bucket = FakeBucket()
     calls: dict = {"removed": [], "removed_keys": set(), "counted": [], "bucket": bucket}

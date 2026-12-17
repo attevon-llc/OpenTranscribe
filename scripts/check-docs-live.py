@@ -54,7 +54,7 @@ KEY_PAGE_IDS = (
 PASS, FAIL, PENDING = 'PASS', 'FAIL', 'PENDING'
 
 
-class Unreachable(Exception):
+class UnreachableError(Exception):
     """The host could not be contacted (DNS/connect/timeout), as opposed to an HTTP error."""
 
 
@@ -66,7 +66,7 @@ class Result:
 
 
 def fetch(url: str, timeout: float = 20.0) -> tuple[int, str, dict[str, str]]:
-    """GET ``url`` following redirects. Returns (status, body, headers); raises Unreachable."""
+    """GET ``url`` following redirects. Returns (status, body, headers); raises UnreachableError."""
     req = urllib.request.Request(url, headers={'User-Agent': 'opentranscribe-docs-live-check'})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -75,7 +75,7 @@ def fetch(url: str, timeout: float = 20.0) -> tuple[int, str, dict[str, str]]:
     except urllib.error.HTTPError as exc:
         return exc.code, '', {k.lower(): v for k, v in exc.headers.items()}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise Unreachable(f'{url}: {exc}') from exc
+        raise UnreachableError(f'{url}: {exc}') from exc
 
 
 # ---- derivation from the repo checkout -------------------------------------------------
@@ -405,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             results = run_once(a, repo)
             unreachable = None
-        except Unreachable as exc:
+        except UnreachableError as exc:
             results, unreachable = [], str(exc)
         failed = unreachable or any(r.status == FAIL for r in results)
         if not failed or time.monotonic() + delay > deadline:

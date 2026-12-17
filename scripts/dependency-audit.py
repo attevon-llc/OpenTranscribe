@@ -78,7 +78,7 @@ SEVERITY_RANK = {'info': 0, 'low': 1, 'moderate': 2, 'medium': 2, 'high': 3, 'cr
 CALL_TIMEOUT_S = 600
 
 
-class AuditUnavailable(Exception):
+class AuditUnavailableError(Exception):
     """An audit could not run or its report could not be read (exit 3, never a pass)."""
 
 
@@ -108,7 +108,7 @@ class AllowEntry:
 def parse_npm_audit(report: dict, target: str, threshold: str) -> list[Finding]:
     """Advisories at or above ``threshold`` that name their own package (not cascade entries)."""
     if 'vulnerabilities' not in report:
-        raise AuditUnavailable(
+        raise AuditUnavailableError(
             f"npm audit for {target} returned no 'vulnerabilities' key: {report.get('error', report)}"
         )
     floor = SEVERITY_RANK[threshold]
@@ -137,7 +137,7 @@ def parse_npm_audit(report: dict, target: str, threshold: str) -> list[Finding]:
 def parse_pip_audit(report: dict, target: str) -> list[Finding]:
     """Every vulnerability pip-audit lists; it carries no severity, so all of them block."""
     if 'dependencies' not in report:
-        raise AuditUnavailable(f"pip-audit for {target} returned no 'dependencies' key")
+        raise AuditUnavailableError(f"pip-audit for {target} returned no 'dependencies' key")
     findings = []
     for dep in report['dependencies']:
         for vuln in dep.get('vulns', []):
@@ -215,11 +215,11 @@ def _run(cmd: list[str], cwd: Path, ok_codes: tuple[int, ...]) -> subprocess.Com
             cmd, cwd=cwd, capture_output=True, text=True, timeout=CALL_TIMEOUT_S, check=False
         )
     except FileNotFoundError as exc:
-        raise AuditUnavailable(f'{cmd[0]} is not installed ({exc})') from exc
+        raise AuditUnavailableError(f'{cmd[0]} is not installed ({exc})') from exc
     except subprocess.TimeoutExpired as exc:
-        raise AuditUnavailable(f'{" ".join(cmd)} timed out after {CALL_TIMEOUT_S}s') from exc
+        raise AuditUnavailableError(f'{" ".join(cmd)} timed out after {CALL_TIMEOUT_S}s') from exc
     if proc.returncode not in ok_codes:
-        raise AuditUnavailable(
+        raise AuditUnavailableError(
             f'{" ".join(cmd)} exited {proc.returncode}: {proc.stderr.strip()[-400:]}'
         )
     return proc
@@ -231,13 +231,13 @@ def audit_npm(threshold: str) -> list[Finding]:
     for rel in NPM_DIRS:
         cwd = REPO_ROOT / rel
         if not (cwd / 'package-lock.json').is_file():
-            raise AuditUnavailable(f'{rel}/package-lock.json is missing')
+            raise AuditUnavailableError(f'{rel}/package-lock.json is missing')
         # npm audit exits 1 when it finds anything; the JSON on stdout is the verdict.
         proc = _run(['npm', 'audit', '--json', '--package-lock-only'], cwd, (0, 1))
         try:
             report = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:
-            raise AuditUnavailable(
+            raise AuditUnavailableError(
                 f'npm audit for {rel} printed no JSON: {proc.stdout[:200]!r}'
             ) from exc
         findings += parse_npm_audit(report, rel, threshold)
@@ -250,7 +250,7 @@ def _pip_audit_cmd() -> list[str]:
             return [candidate]
     if shutil.which('uvx'):
         return ['uvx', PIP_AUDIT_PIN]
-    raise AuditUnavailable('pip-audit is not installed (pip install pip-audit, or install uv)')
+    raise AuditUnavailableError('pip-audit is not installed (pip install pip-audit, or install uv)')
 
 
 def audit_pip() -> list[Finding]:
@@ -277,7 +277,7 @@ def audit_pip() -> list[Finding]:
         try:
             report = json.loads(proc.stdout)
         except json.JSONDecodeError as exc:
-            raise AuditUnavailable(
+            raise AuditUnavailableError(
                 f'pip-audit for {rel} printed no JSON: {proc.stdout[:200]!r}'
             ) from exc
         findings += parse_pip_audit(report, rel)
@@ -288,7 +288,7 @@ def _nearest_deny_toml(directory: Path) -> Path:
     for parent in (directory, *directory.parents):
         if (parent / 'deny.toml').is_file():
             return parent / 'deny.toml'
-    raise AuditUnavailable(f'no deny.toml at or above {directory}')
+    raise AuditUnavailableError(f'no deny.toml at or above {directory}')
 
 
 def audit_cargo() -> list[Finding]:
@@ -361,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in selected:
         try:
             part = AUDITS[name](args.threshold)
-        except AuditUnavailable as exc:
+        except AuditUnavailableError as exc:
             unavailable.append(f'{name}: {exc}')
             continue
         print(f'  {name}: {len(part)} finding(s) at or above the threshold', file=sys.stderr)

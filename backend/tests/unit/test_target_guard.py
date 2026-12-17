@@ -52,7 +52,7 @@ def _resolve(host: str, port: int) -> list[str]:
 
 
 def _check(url: str, allow: bool = False) -> bool:
-    """True when the guard let the URL through; Refused/Unusable propagate."""
+    """True when the guard let the URL through; RefusedError/UnusableError propagate."""
     tg.assert_not_live(url, allow_live=allow, resolve=_resolve, local_addresses=lambda: LOCAL)
     return True
 
@@ -101,7 +101,7 @@ ALLOWED = [
 
 @pytest.mark.parametrize("url", REFUSED)
 def test_live_stack_spellings_are_refused(url: str) -> None:
-    with pytest.raises(tg.Refused):
+    with pytest.raises(tg.RefusedError):
         _check(url)
 
 
@@ -127,7 +127,7 @@ def test_fresh_and_public_targets_are_allowed(url: str) -> None:
     ],
 )
 def test_unparseable_or_unresolvable_targets_are_unusable_not_allowed(url: str) -> None:
-    with pytest.raises(tg.Unusable):
+    with pytest.raises(tg.UnusableError):
         _check(url)
 
 

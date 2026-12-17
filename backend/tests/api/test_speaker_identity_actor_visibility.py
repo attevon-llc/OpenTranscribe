@@ -94,7 +94,7 @@ _SURFACE_IDS = ["file-detail", "segments", "speaker-list"]
 # --------------------------------------------------------------------------- #
 
 
-@pytest.fixture()
+@pytest.fixture
 def org_file(client, gov):
     """Alice's file in an organization collection every member of the organization can read."""
     media_file = gov.file(gov.alice)
@@ -147,7 +147,7 @@ def _share_personal_file_with(w, target):
     w.db.commit()
 
 
-@pytest.fixture()
+@pytest.fixture
 def shared_world(support_world):
     """The owner's personal file, a person-made speaker on it, shared with the platform admin."""
     w = support_world

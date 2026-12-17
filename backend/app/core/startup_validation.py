@@ -210,17 +210,16 @@ def _validate_production_secrets() -> None:
                 "Any client can inject fake certificate headers. Refusing to start."
             )
             raise ValueError("PKI_TRUSTED_PROXIES must be set when PKI_ENABLED=true in production")
-        else:
-            logger.warning(
-                "SECURITY WARNING: PKI_ENABLED=true but PKI_TRUSTED_PROXIES is empty! "
-                "This allows any client to inject PKI certificate headers. "
-                "Configure PKI_TRUSTED_PROXIES with the address of the proxy that "
-                "terminates mTLS — the narrowest range that covers it, e.g. its own "
-                "'/32', or the container network it runs on. Do NOT paste a whole "
-                "private range: '10.0.0.0/8' and '192.168.0.0/16' are what ordinary "
-                "LAN routers hand out, so trusting one lets any device on that LAN "
-                "assert a certificate DN and sign in as it (issue #620)."
-            )
+        logger.warning(
+            "SECURITY WARNING: PKI_ENABLED=true but PKI_TRUSTED_PROXIES is empty! "
+            "This allows any client to inject PKI certificate headers. "
+            "Configure PKI_TRUSTED_PROXIES with the address of the proxy that "
+            "terminates mTLS — the narrowest range that covers it, e.g. its own "
+            "'/32', or the container network it runs on. Do NOT paste a whole "
+            "private range: '10.0.0.0/8' and '192.168.0.0/16' are what ordinary "
+            "LAN routers hand out, so trusting one lets any device on that LAN "
+            "assert a certificate DN and sign in as it (issue #620)."
+        )
 
     # Same rule for trusted-header authentication, and for the same reason: a header
     # nobody vouched for is an attacker-supplied string, and PROXY_ROLE_HEADER can

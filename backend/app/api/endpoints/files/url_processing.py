@@ -357,5 +357,4 @@ def get_youtube_download_quota(
     """
     from app.services.youtube_rate_limiter import youtube_rate_limiter
 
-    quota = youtube_rate_limiter.get_remaining_quota(current_user.id, db)
-    return quota
+    return youtube_rate_limiter.get_remaining_quota(current_user.id, db)

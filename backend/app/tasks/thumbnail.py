@@ -62,7 +62,7 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
 
         except STORAGE_UNAVAILABLE_ERRORS as e:
             logger.error(f"Failed to get presigned URL for file {file_id}: {e}", exc_info=True)
-            result["error"] = f"Presigned URL generation failed: {str(e)}"
+            result["error"] = f"Presigned URL generation failed: {e!s}"
             return result
 
         # Generate thumbnail using ffmpeg with range request support
@@ -144,10 +144,10 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
 
         except Exception as e:
             logger.error(f"Thumbnail generation failed for file {file_id}: {e}", exc_info=True)
-            result["error"] = f"Thumbnail generation failed: {str(e)}"
+            result["error"] = f"Thumbnail generation failed: {e!s}"
 
     except Exception as e:
         logger.error(f"Unexpected error in thumbnail task for file {file_id}: {e}", exc_info=True)
-        result["error"] = f"Task failed: {str(e)}"
+        result["error"] = f"Task failed: {e!s}"
 
     return result

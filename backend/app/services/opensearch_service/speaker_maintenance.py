@@ -155,9 +155,9 @@ def cleanup_orphaned_speaker_embeddings(user_id: int) -> int:
 
         with session_scope() as db:
             # Get all existing MediaFile IDs for this user
-            existing_media_file_ids = set(
+            existing_media_file_ids = {
                 row[0] for row in db.query(MediaFile.id).filter(MediaFile.user_id == user_id).all()
-            )
+            }
             logger.info(
                 f"Found {len(existing_media_file_ids)} existing MediaFiles for user {user_id}: {existing_media_file_ids}"
             )

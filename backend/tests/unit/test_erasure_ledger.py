@@ -43,7 +43,7 @@ from tests.audit_maintenance import audit_maintenance
 ENUM_COLUMNS = {"subject_type", "status", "actor_kind", "deferred_reason", "request_digest"}
 
 
-@pytest.fixture()
+@pytest.fixture
 def journal_dir(tmp_path, monkeypatch):
     """Point the erasure journal at a throwaway directory, and prove it moved."""
     from app.core.config import settings

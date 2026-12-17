@@ -69,7 +69,7 @@ def test_provision_on_a_fresh_stack_migrates_the_template_and_flushes_only_modul
     assert "FLUSHALL" not in flat
     assert "POSTGRES_DB=ot_mut_template python -m app.startup.migrate" in flat
     assert "CREATE DATABASE ot_mut_spans TEMPLATE ot_mut_template" in flat
-    drops = [part for part in flat.split("DROP DATABASE IF EXISTS ")[1:]]
+    drops = list(flat.split("DROP DATABASE IF EXISTS ")[1:])
     assert drops and all(d.startswith("ot_mut_") for d in drops)
 
 

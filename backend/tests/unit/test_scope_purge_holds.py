@@ -227,7 +227,7 @@ def task_seams(db_session, monkeypatch):
         records.update(counts=counts, **kw)
 
     def no_residual(*a, **k):
-        return purge.Residual(counts={key: 0 for key in purge.VOICEPRINT_RESIDUAL_KEYS})
+        return purge.Residual(counts=dict.fromkeys(purge.VOICEPRINT_RESIDUAL_KEYS, 0))
 
     replaced: dict[Any, dict[str, Any]] = {
         importlib.import_module("app.tasks.privacy_purge_task"): {

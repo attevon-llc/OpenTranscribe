@@ -26,13 +26,13 @@ def journal_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
 
 
-@pytest.fixture()
+@pytest.fixture
 def request_entry(db_session, normal_user):
     set_setting(db_session, GDPR_SELF_ERASURE_ENABLED_KEY, True)
     return service.request_self_erasure(db_session, normal_user, now=NOW)
 
 
-@pytest.fixture()
+@pytest.fixture
 def erase_calls(monkeypatch):
     calls: list[int] = []
 

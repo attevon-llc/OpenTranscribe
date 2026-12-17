@@ -38,7 +38,7 @@ def _no_storage(monkeypatch):
     monkeypatch.setattr("app.services.minio_service.set_object_legal_hold", lambda *a, **k: True)
 
 
-@pytest.fixture()
+@pytest.fixture
 def operator(gov):
     user = gov.user("operator")
     user.role = "admin"
@@ -46,7 +46,7 @@ def operator(gov):
     return user
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     """Logged events (refusals, metadata reads) and staged ones (place/release: the outbox)."""
     written: list[dict] = []
@@ -61,7 +61,7 @@ def events(monkeypatch) -> list[dict]:
     return written
 
 
-@pytest.fixture()
+@pytest.fixture
 def freed(monkeypatch) -> list:
     notified: list = []
     monkeypatch.setattr(

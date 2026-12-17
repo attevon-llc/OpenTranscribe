@@ -168,7 +168,7 @@ def _all_offenders() -> list[_Site]:
         if not path.exists():
             continue
         sites, stripped = _scan_file(relative_path)
-        stripped_only = [s for s in stripped]
+        stripped_only = list(stripped)
         # Re-derive each site's index in `stripped` by matching text+order (a given
         # stripped line can repeat, e.g. two `restart_compose ps` lines -- track a
         # cursor rather than `list.index`, which would always find the first).

@@ -14,7 +14,7 @@ from app.services.gdpr_voiceprint_erasure import _erase_speaker_voiceprints
 from tests.fixtures.fake_speaker_index import FakeOpenSearch
 
 
-@pytest.fixture()
+@pytest.fixture
 def index(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     for doc_id, user, org in (

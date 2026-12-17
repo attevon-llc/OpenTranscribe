@@ -34,12 +34,11 @@ def _fake_client(*, snapshots=None, repo_exists=False, ping=True):
         }
     else:
         snap_api.get_repository.side_effect = NotFoundError(404, "repository_missing_exception", {})
-    client = SimpleNamespace(
+    return SimpleNamespace(
         snapshot=snap_api,
         ping=mock.MagicMock(return_value=ping),
         count=mock.MagicMock(return_value={"count": 0}),
     )
-    return client
 
 
 # =============================================================================

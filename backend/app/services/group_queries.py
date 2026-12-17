@@ -55,7 +55,7 @@ def member_counts_by_group(db: Session, group_ids: list[int]) -> dict[int, int]:
         .group_by(UserGroupMember.group_id)
         .all()
     )
-    return {gid: cnt for gid, cnt in rows}
+    return {row[0]: row[1] for row in rows}
 
 
 def roles_by_group(db: Session, group_ids: list[int], user_id: int) -> dict[int, str]:
@@ -68,7 +68,7 @@ def roles_by_group(db: Session, group_ids: list[int], user_id: int) -> dict[int,
         )
         .all()
     )
-    return {gid: role for gid, role in rows}
+    return {row[0]: row[1] for row in rows}
 
 
 def group_name_taken(

@@ -36,7 +36,7 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(audit_outbox, "deliver_staged", lambda db: None)
 
 
-@pytest.fixture()
+@pytest.fixture
 def org(db_session) -> Organization:
     row = Organization(external_org_id="org_sched_svc", name="Sched Svc Org", is_active=True)
     db_session.add(row)
@@ -99,7 +99,7 @@ def test_a_failed_ledger_write_leaves_no_event_behind(
     def failing_record_request(db, **_kwargs):
         staged_before_write.append(db.execute(count_sql, {"org": org_id}).scalar_one())
         db.rollback()
-        return None
+        return
 
     monkeypatch.setattr(ledger, "record_request", failing_record_request)
 

@@ -54,7 +54,7 @@ class _LiveClusterGuard:
         raise AssertionError(f"a purge test reached the live OpenSearch client ({name})")
 
 
-@pytest.fixture()
+@pytest.fixture
 def opensearch(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", fake)
@@ -64,14 +64,14 @@ def opensearch(monkeypatch) -> FakeOpenSearch:
     return fake
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     written: list[dict] = []
     monkeypatch.setattr(audit_logger, "log", lambda **kw: written.append(kw))
     return written
 
 
-@pytest.fixture()
+@pytest.fixture
 def reindexed(monkeypatch) -> list[tuple[int, str, int]]:
     queued: list[tuple[int, str, int]] = []
 
@@ -83,7 +83,7 @@ def reindexed(monkeypatch) -> list[tuple[int, str, int]]:
     return queued
 
 
-@pytest.fixture()
+@pytest.fixture
 def broker(monkeypatch) -> list[dict[str, Any]]:
     """Every ``apply_async`` of the purge task, recorded instead of published."""
     sent: list[dict[str, Any]] = []
@@ -95,7 +95,7 @@ def broker(monkeypatch) -> list[dict[str, Any]]:
     return sent
 
 
-@pytest.fixture()
+@pytest.fixture
 def in_process_task(monkeypatch, db_session):
     """Make the task body use the test's session, and return a runner for a recorded dispatch."""
 
@@ -125,7 +125,7 @@ def _capabilities():
     clear_write_backstop_cache()
 
 
-@pytest.fixture()
+@pytest.fixture
 def reverify_lease(local_model_redis, monkeypatch):
     """The re-verify's lease on a throwaway Redis (``fixtures/throwaway_redis``), never the stack's.
 

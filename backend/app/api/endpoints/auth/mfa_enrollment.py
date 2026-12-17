@@ -184,7 +184,7 @@ def _complete_mfa_verification(
         user_agent=user_agent,
     )
 
-    logger.info(f"MFA verification successful for user: {str(user.email)}")
+    logger.info(f"MFA verification successful for user: {user.email!s}")
     return issue_session_response(
         db, user, user_uuid_str, user_role, client_ip, user_agent, request
     )
@@ -218,7 +218,7 @@ def _enrollment_context_from_half_token(db: Session, token: str) -> EnrollmentCo
             detail="User not found",
         )
     if not user.is_active:
-        logger.warning(f"MFA enrollment refused for inactive user: {str(user.email)}")
+        logger.warning(f"MFA enrollment refused for inactive user: {user.email!s}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Inactive user account",

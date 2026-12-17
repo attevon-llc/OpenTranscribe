@@ -132,7 +132,7 @@ def test_a_plan_never_adds_a_counted_leg_the_router_did_not_also_want():
 
     def _fake_answer_aggregation(*_args, **_kwargs):
         calls["aggregation"] += 1
-        return None
+        return
 
     with (
         patch(

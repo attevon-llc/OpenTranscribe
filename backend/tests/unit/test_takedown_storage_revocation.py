@@ -65,7 +65,7 @@ def _mk_file(db, *, owner: User, with_thumbnail: bool = True) -> MediaFile:
     return f
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session):
     db = db_session
     admin = _mk_admin(db)
@@ -73,7 +73,7 @@ def world(db_session):
     return db, admin, file
 
 
-@pytest.fixture()
+@pytest.fixture
 def audits(monkeypatch):
     fake = MagicMock()
     events: list[dict] = []

@@ -193,11 +193,11 @@ Only provide predictions with confidence >= 0.5. Explain your reasoning clearly 
             known_speakers_context = self._build_known_speakers_context(known_speakers)
 
             speaker_labels = list(
-                set(
+                {
                     seg.get("speaker_label", "Unknown")
                     for seg in speaker_segments
                     if seg.get("speaker_label")
-                )
+                }
             )
 
             # Build metadata section for additional context

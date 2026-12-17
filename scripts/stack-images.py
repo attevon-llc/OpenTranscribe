@@ -48,7 +48,7 @@ EXIT_MISUSE = 2
 EXIT_NOT_MEASURED = 3
 
 
-class NotMeasured(Exception):
+class NotMeasuredError(Exception):
     """The stack or docker could not be read, so nothing was compared."""
 
 
@@ -56,9 +56,9 @@ def _run(argv: list[str]) -> str:
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, timeout=120, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise NotMeasured(f'{argv[0]} did not run: {exc}') from exc
+        raise NotMeasuredError(f'{argv[0]} did not run: {exc}') from exc
     if proc.returncode != 0:
-        raise NotMeasured(
+        raise NotMeasuredError(
             f'{" ".join(argv[:3])} exited {proc.returncode}: {proc.stderr.strip()[:300]}'
         )
     return proc.stdout
@@ -73,7 +73,7 @@ def resolve_project(fresh: str | None, project: str | None) -> str:
     )
     name = out.strip().splitlines()[-1] if out.strip() else ''
     if not name:
-        raise NotMeasured(f'stack_target.py resolved no project for --fresh {fresh}')
+        raise NotMeasuredError(f'stack_target.py resolved no project for --fresh {fresh}')
     return name
 
 
@@ -91,15 +91,17 @@ def snapshot(project: str) -> dict[str, tuple[str, str]]:
     )
     rows = [line.split('\t') for line in listing.splitlines() if line.strip()]
     if not rows:
-        raise NotMeasured(f'no running container carries com.docker.compose.project={project}')
+        raise NotMeasuredError(f'no running container carries com.docker.compose.project={project}')
     services: dict[str, tuple[str, str]] = {}
     for cid, service, ref in rows:
         image_id = _run(['docker', 'inspect', '--format', '{{.Image}}', cid]).strip()
         if not image_id:
-            raise NotMeasured(f'docker inspect gave no image for {cid} ({service})')
+            raise NotMeasuredError(f'docker inspect gave no image for {cid} ({service})')
         seen = services.get(service)
         if seen and seen[0] != image_id:
-            raise NotMeasured(f'service {service} runs two images at once ({seen[0]}, {image_id})')
+            raise NotMeasuredError(
+                f'service {service} runs two images at once ({seen[0]}, {image_id})'
+            )
         services[service] = (image_id, ref)
     return services
 
@@ -112,10 +114,10 @@ def read_record(path: Path) -> dict[str, str]:
             continue
         fields = line.split('\t')
         if len(fields) < 2 or not fields[1]:
-            raise NotMeasured(f'{path}: malformed row {line!r}')
+            raise NotMeasuredError(f'{path}: malformed row {line!r}')
         record[fields[0]] = fields[1]
     if not record:
-        raise NotMeasured(f'{path} names no service')
+        raise NotMeasuredError(f'{path} names no service')
     return record
 
 
@@ -206,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f'recorded {len(running)} service image(s) of {project} -> {args.out}')
             return 0
         record = read_record(args.infile)
-    except NotMeasured as exc:
+    except NotMeasuredError as exc:
         print(f'NOT MEASURED: {exc}', file=sys.stderr)
         return EXIT_NOT_MEASURED
     required = [s for s in args.require.split(',') if s]

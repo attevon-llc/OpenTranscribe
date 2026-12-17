@@ -208,7 +208,7 @@ def test_unknown_expiry_is_a_finding_not_a_pass() -> None:
 
 
 def test_non_http_base_is_unusable() -> None:
-    with pytest.raises(chk.TargetUnusable):
+    with pytest.raises(chk.TargetUnusableError):
         chk.run_checks("ftp://x", lambda u: _resp(), lambda h, p: _good_tls())
 
 

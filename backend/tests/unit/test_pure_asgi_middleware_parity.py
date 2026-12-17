@@ -109,6 +109,7 @@ def test_streaming_response_is_not_buffered(wrapper):
                 delivered = True
                 return {"type": "http.request", "body": b"", "more_body": False}
             await asyncio.Event().wait()  # a live client: no disconnect until cancelled
+            return None
 
         async def send(message):
             sent.append(message)

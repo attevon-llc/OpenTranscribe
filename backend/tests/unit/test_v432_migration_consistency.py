@@ -176,7 +176,7 @@ def test_every_grant_foreign_key_is_set_null(db_session):
         )
         .all()
     )
-    by_column = {name: rule for name, rule in rows}
+    by_column = dict(rows)
     assert set(by_column) == {
         "organization_id",
         "subject_user_id",

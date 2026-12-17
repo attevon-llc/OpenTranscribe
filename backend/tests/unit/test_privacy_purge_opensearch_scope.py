@@ -62,7 +62,7 @@ def _capabilities():
     clear_write_backstop_cache()
 
 
-@pytest.fixture()
+@pytest.fixture
 def index(monkeypatch) -> FakeOpenSearch:
     fake = FakeOpenSearch()
     monkeypatch.setattr("app.services.opensearch_service.opensearch_client", fake)
@@ -74,8 +74,7 @@ def _world(gov, index, speaker_os_seams) -> SimpleNamespace:
     db = gov.db
 
     def speaker(owner, org):
-        row = make_speaker(db, owner, gov.file(owner, org=org))
-        return row
+        return make_speaker(db, owner, gov.file(owner, org=org))
 
     a1 = speaker(gov.alice, gov.org)  # org A, document UNSTAMPED (predates the backfill)
     a2 = speaker(gov.bob, gov.org)  # org A, document stamped correctly
@@ -526,7 +525,7 @@ def _filters_of(search_body: dict) -> str:
     return search_body if isinstance(search_body, str) else json.dumps(search_body)
 
 
-@pytest.fixture()
+@pytest.fixture
 def recording_cluster(monkeypatch):
     """A recording search client plus a patched organization-file listing."""
     from unittest.mock import MagicMock

@@ -23,7 +23,7 @@ from tests.fixtures.tag_world import make_user
 pytestmark = pytest.mark.unit
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session):
     user = make_user(db_session, "consentplan")
     profile = SpeakerProfile(user_id=user.id, name=f"plan-{uuid.uuid4().hex[:6]}")

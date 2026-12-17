@@ -21,7 +21,7 @@ from app.scripts.scale_dataset.tables import COPY_COLUMNS
 from tests.fixtures.scale_seed_bundle import make_bundle
 
 POP = Population.load()
-BASES = {t: 1000 for t in COPY_COLUMNS}
+BASES = dict.fromkeys(COPY_COLUMNS, 1000)
 
 
 def _ctx(tmp_path: Path, dataset: str = "unit-a", users: int = 6, orgs: int = 0) -> Context:
@@ -274,7 +274,7 @@ def test_no_foreign_probe_is_reachable_by_the_bot_asking(tmp_path: Path) -> None
     users = {row[2]: row[0] for row in _rows(batches, "user")}  # email -> row id
     access = {d["file_uuid"]: set(d["accessible_user_ids"]) for b in batches for _, d in b.docs}
     rows = roster.rows(
-        {n: user_email(ctx.dataset, n) for n in range(1, 7)}, {n: "personal" for n in range(1, 7)}
+        {n: user_email(ctx.dataset, n) for n in range(1, 7)}, dict.fromkeys(range(1, 7), "personal")
     )
     probes = 0
     for row in rows:

@@ -107,17 +107,16 @@ _T_VOICEPRINT_UPGRADE = (
 )
 
 TASK_EXEMPT: dict[str, str] = {
-    **{
-        k: _T_VOICEPRINT_UPGRADE
-        for k in (
+    **dict.fromkeys(
+        (
             "tasks/voiceprint_upgrade/step.py::voiceprint_upgrade_step",
             "tasks/voiceprint_upgrade/step.py::voiceprint_upgrade_reembed_speaker",
             "tasks/voiceprint_upgrade/step.py::voiceprint_upgrade_watchdog",
-        )
-    },
-    **{
-        k: _T_DERIVED
-        for k in (
+        ),
+        _T_VOICEPRINT_UPGRADE,
+    ),
+    **dict.fromkeys(
+        (
             "tasks/analytics.py::analyze_transcript_task",
             "tasks/embedding_migration_v4_finalize.py::finalize_v4_migration_task",
             "tasks/imohash_recompute.py::recompute_all",
@@ -167,17 +166,17 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/thumbnail_migration.py::backfill_missing_thumbnails",
             "tasks/waveform.py::generate_waveform_task",
             "tasks/waveform_generation.py::generate_waveform_data_task",
-        )
-    },
+        ),
+        _T_DERIVED,
+    ),
     "tasks/speaker_merge_task.py::process_speaker_merge_background": _T_FINISH,
     # Queued by the segment text edit (PUT .../transcript/segments/{uuid}) after its freeze guard.
     "tasks/segment_realign_task.py::realign_edited_segment": _T_FINISH,
     "tasks/speaker_embedding_reassignment_task.py::update_speaker_embedding_on_reassignment": (
         _T_FINISH
     ),
-    **{
-        k: _T_INITIAL
-        for k in (
+    **dict.fromkeys(
+        (
             "tasks/speaker_embedding_task.py::extract_speaker_embeddings_task",
             "tasks/transcription/cancellation.py::reconcile_cancellation",
             "tasks/transcription/core.py::transcribe_gpu_task",
@@ -188,13 +187,13 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/transcription/postprocess.py::finalize_transcription",
             "tasks/transcription/postprocess.py::flush_pipeline_timing_tail",
             "tasks/transcription/preprocess.py::preprocess_for_transcription",
-        )
-    },
+        ),
+        _T_INITIAL,
+    ),
     "tasks/live_assembly.py::assemble_live_archive": _T_LIVE_RECORDING,
     "tasks/live_sweeper.py::redispatch_live_assembly": _T_LIVE_RECORDING,
-    **{
-        k: _T_DESTROY
-        for k in (
+    **dict.fromkeys(
+        (
             "tasks/cleanup.py::cleanup_expired_files",
             "tasks/erasure_reconciliation.py::erasure_reconciliation_sweep",
             "tasks/erasure_reconciliation.py::erasure_execute_due",
@@ -208,11 +207,11 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/storage_orphan_sweep_task.py::storage_orphan_sweep_task",
             "tasks/live_sweeper.py::sweep_live_sessions",
             "tasks/live_sweeper.py::sweep_orphan_live_archives",
-        )
-    },
-    **{
-        k: _T_EXPORT
-        for k in (
+        ),
+        _T_DESTROY,
+    ),
+    **dict.fromkeys(
+        (
             "tasks/media_download.py::prepare_media_download_task",
             "tasks/media_download.py::prepare_bulk_subtitles_task",
             "tasks/privacy_export_task.py::privacy_export_build_task",
@@ -220,11 +219,11 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/transcript_document.py::prepare_transcript_document_task",
             "tasks/baseline_export.py::export_baseline_task",
             "tasks/baseline_export.py::compare_baseline_task",
-        )
-    },
-    **{
-        k: _T_SYSTEM
-        for k in (
+        ),
+        _T_EXPORT,
+    ),
+    **dict.fromkeys(
+        (
             "tasks/account_lifecycle.py::run_account_inactivity_sweep",
             "tasks/audit_outbox_relay.py::audit_outbox_relay",
             "tasks/audit_retention.py::audit_retention_sweep",
@@ -253,28 +252,29 @@ TASK_EXEMPT: dict[str, str] = {
             "tasks/auth_mail_tasks.py::send_email_verification_mail",
             "tasks/auth_mail_tasks.py::send_invitation_mail",
             "tasks/auth_mail_tasks.py::send_security_notice_mail",
-        )
-    },
-    **{
-        k: _T_INGEST
-        for k in (
+        ),
+        _T_SYSTEM,
+    ),
+    **dict.fromkeys(
+        (
             "tasks/media_playlist_processing.py::process_youtube_playlist_task",
             "tasks/youtube_processing.py::process_youtube_url_task",
             "tasks/watch_source_tasks.py::scan_all",
             "tasks/watch_source_tasks.py::scan_single",
             "tasks/watch_source_tasks.py::stitch_and_import",
             "tasks/transcript_import_task.py::ingest_transcript_task",
-        )
-    },
-    **{
-        k: _T_STATUS
-        for k in (
+        ),
+        _T_INGEST,
+    ),
+    **dict.fromkeys(
+        (
             "tasks/cleanup.py::emergency_file_recovery",
             "tasks/recovery.py::startup_recovery_task",
             "tasks/recovery.py::recover_user_files_task",
             "tasks/recovery.py::reclaim_lost_tasks_task",
             "tasks/recovery.py::reclaim_orphaned_deliveries_task",
             "tasks/recovery.py::periodic_health_check_task",
-        )
-    },
+        ),
+        _T_STATUS,
+    ),
 }

@@ -42,7 +42,7 @@ _TABLES = (
 )
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session) -> dict[str, Any]:
     user = make_user(db_session, "expplan")
     media = make_file(db_session, user)

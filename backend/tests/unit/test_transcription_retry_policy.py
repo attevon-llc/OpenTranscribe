@@ -427,8 +427,7 @@ def _dispatch_and_capture(db_session, user, monkeypatch, **kwargs):
     captured = []
     with patch.object(_chain, "apply_async", autospec=True) as apply_async:
         dispatch_module.dispatch_transcription_pipeline(file_uuid=str(media_file.uuid), **kwargs)
-        captured = list(apply_async.call_args[0][0].tasks)
-    return captured
+        return list(apply_async.call_args[0][0].tasks)
 
 
 def test_a_retry_is_dispatched_ahead_of_new_submissions(

@@ -25,7 +25,7 @@ def _protect(db, file_id: int, how: str) -> None:
     db.flush()
 
 
-@pytest.fixture()
+@pytest.fixture
 def run(db_session, monkeypatch):
     script = importlib.import_module("app.scripts.batch_speaker_matching")
     looked_up: list[str] = []
@@ -41,7 +41,7 @@ def run(db_session, monkeypatch):
 
     def fake_embedding(key):
         looked_up.append(str(key))
-        return None
+        return
 
     monkeypatch.setattr(script, "get_db", lambda: iter([Session()]))
     monkeypatch.setattr(script, "SpeakerMatchingService", lambda db: None)

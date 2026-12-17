@@ -151,7 +151,7 @@ def _extract_file_metadata(db: Any, media_file: Any) -> dict[str, Any] | None:
 
     # Get unique speaker names
     speaker_names: list[str] = list(
-        set(str(s["speaker"]) for s in segment_dicts if s["speaker"] not in UNKNOWN_SPEAKER_LABELS)
+        {str(s["speaker"]) for s in segment_dicts if s["speaker"] not in UNKNOWN_SPEAKER_LABELS}
     )
 
     # Get tags via FileTag -> Tag relationship

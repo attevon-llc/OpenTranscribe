@@ -166,7 +166,7 @@ class World:
         return {"A": self.org_a.id, "B": self.org_b.id, None: None}[name]
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session) -> World:
     db = db_session
     org_a, org_b = make_org(db, "A"), make_org(db, "B")
@@ -612,7 +612,7 @@ def test_profile_embedding_averages_only_speakers_of_the_profiles_tenant(world, 
 # --------------------------------------------------------------------------- #
 
 
-@pytest.fixture()
+@pytest.fixture
 def cluster_world(world) -> tuple[World, SpeakerCluster]:
     # A pair, not a lone speaker: the cluster list shows groups (#1192), and a one-speaker
     # cluster would be absent for the active tenant too, passing the "hidden elsewhere" half

@@ -142,7 +142,7 @@ class TestGate:
     def test_a_consistent_ndcg_drop_fails(self) -> None:
         gate = _rag_bench().gate
         before = {f"q{i}": 0.6 for i in range(40)}
-        after = {qid: 0.5 for qid in before}
+        after = dict.fromkeys(before, 0.5)
         problems = gate.quality_violations(_metrics(before), _metrics(after))
         assert len(problems) == 1
         assert "excludes 0" in problems[0]
@@ -156,7 +156,7 @@ class TestGate:
     def test_an_improvement_passes(self) -> None:
         gate = _rag_bench().gate
         before = {f"q{i}": 0.4 for i in range(20)}
-        after = {qid: 0.5 for qid in before}
+        after = dict.fromkeys(before, 0.5)
         assert gate.quality_violations(_metrics(before), _metrics(after)) == []
 
     def test_different_query_sets_cannot_be_compared(self) -> None:

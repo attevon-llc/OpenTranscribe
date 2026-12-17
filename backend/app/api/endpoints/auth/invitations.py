@@ -157,7 +157,7 @@ def revoke_invitation_endpoint(
         user_agent=user_agent,
         details={"action": "invitation_revoked", "invited_email": str(invitation.email)},
     )
-    return None
+    return
 
 
 def _invalid_detail() -> dict[str, str]:

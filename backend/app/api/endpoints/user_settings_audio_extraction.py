@@ -59,7 +59,7 @@ def get_audio_extraction_settings(
     }
 
     # Map database keys to frontend keys and provide defaults for missing values
-    settings = {
+    return {
         "auto_extract_enabled": settings_map.get("audio_extraction_auto_extract", "true").lower()
         == "true",
         "extraction_threshold_mb": int(
@@ -72,8 +72,6 @@ def get_audio_extraction_settings(
         == "true",
         "show_modal": settings_map.get("audio_extraction_show_modal", "true").lower() == "true",
     }
-
-    return settings
 
 
 @router.put(

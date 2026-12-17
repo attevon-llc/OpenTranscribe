@@ -95,7 +95,7 @@ def test_npm_cascade_entries_are_not_findings() -> None:
 
 
 def test_npm_report_without_vulnerabilities_key_is_unavailable_not_clean() -> None:
-    with pytest.raises(audit.AuditUnavailable):
+    with pytest.raises(audit.AuditUnavailableError):
         audit.parse_npm_audit({"error": {"code": "ENOLOCK"}}, "frontend", "high")
 
 
@@ -106,7 +106,7 @@ def test_pip_every_vulnerability_blocks_and_prefers_the_ghsa_id() -> None:
 
 
 def test_pip_report_without_dependencies_key_is_unavailable() -> None:
-    with pytest.raises(audit.AuditUnavailable):
+    with pytest.raises(audit.AuditUnavailableError):
         audit.parse_pip_audit({}, "backend/requirements.txt")
 
 

@@ -76,7 +76,7 @@ def _acting_as(user: User, org_id: int | None):
         app.dependency_overrides.pop(get_current_context, None)
 
 
-@pytest.fixture()
+@pytest.fixture
 def world(db_session):
     """Org A (a1 sharer, a2), org B (b1), personal accounts p1 (sharer) and p2."""
     db = db_session

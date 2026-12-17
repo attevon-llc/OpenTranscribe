@@ -59,15 +59,13 @@ def get_recording_settings(
         "recording_max_duration",
         str(DEFAULT_RECORDING_SETTINGS["max_recording_duration"]),
     )
-    settings = {
+    return {
         "max_recording_duration": int(max_duration_value),
         "recording_quality": settings_map.get(
             "recording_quality", DEFAULT_RECORDING_SETTINGS["recording_quality"]
         ),
         "auto_stop_enabled": settings_map.get("recording_auto_stop", "true").lower() == "true",
     }
-
-    return settings
 
 
 @router.put("/recording", response_model=dict[str, Any])

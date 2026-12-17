@@ -157,13 +157,13 @@ def test_a_real_name_is_not_in_the_unknown_set():
 
 
 def _speaker(**kwargs):
-    defaults = dict(
-        name="SPEAKER_00",
-        display_name=None,
-        suggested_name=None,
-        confidence=None,
-        suggestion_source=None,
-    )
+    defaults = {
+        "name": "SPEAKER_00",
+        "display_name": None,
+        "suggested_name": None,
+        "confidence": None,
+        "suggestion_source": None,
+    }
     defaults.update(kwargs)
     return SimpleNamespace(**defaults)
 

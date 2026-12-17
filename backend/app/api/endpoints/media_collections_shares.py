@@ -470,4 +470,4 @@ def delete_collection_share(
     for uid in target_user_ids:
         send_ws_event(uid, NOTIFICATION_TYPE_COLLECTION_SHARE_REVOKED, revoke_data)
 
-    return None
+    return

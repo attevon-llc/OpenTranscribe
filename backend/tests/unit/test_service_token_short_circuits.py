@@ -44,7 +44,7 @@ def seams(monkeypatch):
 
     def external(request, token, db):
         calls["external"].append(token)
-        return None
+        return
 
     def resolver(request, db, raw, scopes):
         calls["resolver"].append((raw, scopes))

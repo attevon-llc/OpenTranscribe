@@ -69,7 +69,7 @@ class _BrokenRedis:
         raise RedisConnectionError("redis is down")
 
 
-@pytest.fixture()
+@pytest.fixture
 def events(monkeypatch) -> list[dict]:
     """Every audit event written during the test, as the keyword arguments of ``log``.
 
@@ -88,20 +88,20 @@ def events(monkeypatch) -> list[dict]:
     return written
 
 
-@pytest.fixture()
+@pytest.fixture
 def auditing_on(db_session, monkeypatch):
     monkeypatch.setattr(content_audit, "capability_enabled", lambda key, request=None: True)
     set_setting(db_session, AUDIT_CONTENT_ACCESS_SETTING_KEY, True)
 
 
-@pytest.fixture()
+@pytest.fixture
 def redis(monkeypatch) -> _Redis:
     fake = _Redis()
     monkeypatch.setattr("app.core.redis.get_probe_redis", lambda: fake)
     return fake
 
 
-@pytest.fixture()
+@pytest.fixture
 def presign(monkeypatch):
     # Presigning issues a bucket-region lookup over the network; the URL is never asserted.
     monkeypatch.setattr(
@@ -116,7 +116,7 @@ def _of(events: list[dict], *types: AuditEventType) -> list[dict]:
 
 def _one(events: list[dict], event: AuditEventType) -> dict:
     found = _of(events, event)
-    assert len(found) == 1, f"expected exactly one {event.value}, got {[e for e in events]}"
+    assert len(found) == 1, f"expected exactly one {event.value}, got {list(events)}"
     return found[0]
 
 

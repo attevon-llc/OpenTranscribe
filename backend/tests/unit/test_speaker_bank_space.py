@@ -327,7 +327,7 @@ def _chunk_fixture(rng):
     gamma[3:, 1] = 1.0
     pi = np.array([0.5, 0.5])
     centroids = pooling.vbx_weighted(emb, chunk_idx, speaker_idx, gamma, pi).astype(np.float32)
-    tensors = {
+    return {
         "centroids": centroids,
         "embeddings": emb,
         "hard_clusters": clusters,
@@ -336,7 +336,6 @@ def _chunk_fixture(rng):
         "vbx_gamma": gamma,
         "vbx_pi": pi,
     }
-    return tensors
 
 
 def test_p_a_recomputed_from_the_tensors_equals_the_stored_centroid_and_p_b_differs(bank):

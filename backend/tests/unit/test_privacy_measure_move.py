@@ -34,7 +34,7 @@ def _definitions() -> dict[str, list[str]]:
 
 def test_each_measurement_type_is_defined_exactly_once():
     found = _definitions()
-    assert {k: v for k, v in found.items()} == {k: ["services/privacy/measure.py"] for k in NAMES}
+    assert dict(found.items()) == {k: ["services/privacy/measure.py"] for k in NAMES}
 
 
 def test_the_purge_modules_use_the_shared_types():

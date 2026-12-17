@@ -85,13 +85,13 @@ def list_file_history(
 
 def file_status_counts(db: Session, source_id: int) -> dict[str, int]:
     """Tracking rows of the source grouped by stored status."""
-    return {
-        status: count
-        for status, count in db.query(WatchSourceFile.status, func.count(WatchSourceFile.id))
+    rows = (
+        db.query(WatchSourceFile.status, func.count(WatchSourceFile.id))
         .filter(WatchSourceFile.watch_source_id == source_id)
         .group_by(WatchSourceFile.status)
         .all()
-    }
+    )
+    return {row[0]: row[1] for row in rows}
 
 
 def find_tracked_file(db: Session, source_id: int, file_uuid: str) -> WatchSourceFile | None:

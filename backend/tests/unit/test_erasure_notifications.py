@@ -48,7 +48,7 @@ def _record(into: list[Any], item: Any) -> bool:
     return True
 
 
-@pytest.fixture()
+@pytest.fixture
 def sent(monkeypatch, tmp_path) -> dict[str, list[Any]]:
     """Capture every websocket frame and queued mail; the erasure itself is stubbed."""
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
@@ -75,7 +75,7 @@ def sent(monkeypatch, tmp_path) -> dict[str, list[Any]]:
     return {"frames": frames, "mails": mails}
 
 
-@pytest.fixture()
+@pytest.fixture
 def org(db_session, admin_user, normal_user) -> Organization:
     row = Organization(external_org_id="org_erasure_notice", name="Notice Org", is_active=True)
     db_session.add(row)

@@ -277,6 +277,27 @@ fn workspace_graph() -> Result<BTreeMap<String, Deps>, cargo_metadata::Error> {
     Ok(graph)
 }
 
+/// The manifest of every workspace member, by crate name.
+fn member_manifests() -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>> {
+    let metadata = MetadataCommand::new().no_deps().exec()?;
+    let mut manifests = BTreeMap::new();
+    for package in metadata.workspace_packages() {
+        let text = std::fs::read_to_string(&package.manifest_path)?;
+        manifests.insert(package.name.to_string(), text);
+    }
+    Ok(manifests)
+}
+
+/// Whether a member manifest takes the workspace lint table (`[lints] workspace = true`).
+fn inherits_workspace_lints(manifest: &str) -> Result<bool, toml::de::Error> {
+    let manifest: toml::Table = manifest.parse()?;
+    Ok(manifest
+        .get("lints")
+        .and_then(|lints| lints.get("workspace"))
+        .and_then(toml::Value::as_bool)
+        == Some(true))
+}
+
 fn graph_of(edges: &[(&str, &[&str], &[&str])]) -> BTreeMap<String, Deps> {
     edges
         .iter()
@@ -520,4 +541,31 @@ fn a_readme_row_that_differs_from_the_layering_is_reported() {
     assert_eq!(found.len(), 2, "{found:#?}");
     assert!(found[0].contains("ot-ghost, which is not a workspace member"));
     assert!(found[1].starts_with("ot-pii: the README says"));
+}
+
+#[test]
+fn every_member_inherits_the_workspace_lints() -> Result<(), Box<dyn std::error::Error>> {
+    let mut without = Vec::new();
+    for (name, manifest) in member_manifests()? {
+        if !inherits_workspace_lints(&manifest)? {
+            without.push(name);
+        }
+    }
+    assert!(
+        without.is_empty(),
+        "no `[lints] workspace = true` in the manifest of: {without:#?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_manifest_without_the_workspace_lints_is_reported() -> Result<(), toml::de::Error> {
+    let real = include_str!("../Cargo.toml");
+    assert!(inherits_workspace_lints(real)?);
+    let without_the_line = real.replace("[lints]\nworkspace = true", "[lints]");
+    assert_ne!(real, without_the_line);
+    assert!(!inherits_workspace_lints(&without_the_line)?);
+    let opted_out = real.replace("[lints]\nworkspace = true", "[lints]\nworkspace = false");
+    assert!(!inherits_workspace_lints(&opted_out)?);
+    Ok(())
 }

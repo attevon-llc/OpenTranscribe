@@ -474,12 +474,15 @@ repos:
         language: system
         pass_filenames: false
         files: ^(backend/app/.*\.py|scripts/guards/.*)$
+      # Every kind check_suppressions.py reads, in every file type it reads (its _in_scope): Python,
+      # shell, YAML and Helm templates, TOML/INI/config text, Rust, SQL, Markdown, the web sources,
+      # stylesheets, and Dockerfiles (`# dockerfile-exempt: <reason>`, `hadolint ignore`).
       - id: guard-suppressions
-        name: noqa, type-ignore, nosec, eslint-disable carry a code and a reason (baselined)
+        name: every suppression comment carries a rule and a reason (counts and reasons baselined)
         entry: python3 scripts/guards/check_suppressions.py
         language: system
         pass_filenames: false
-        files: ^((backend|scripts)/.*\.py|frontend/src/.*\.(ts|js|svelte)|scripts/guards/.*)$
+        files: \.(py|pyi|sh|bash|ya?ml|tpl|toml|cfg|ini|conf|txt|rs|sql|mdx?|ts|tsx|js|mjs|cjs|svelte|css|scss|html)$|(^|/)Dockerfile[^/]*$|\.Dockerfile$|^scripts/guards/
       - id: guard-style-literals
         name: stylesheet colours, spacing, radii, shadows use design tokens (baselined)
         entry: python3 scripts/guards/check_style_literals.py

@@ -297,7 +297,7 @@ repos:
 
   # Python security linting
   - repo: https://github.com/PyCQA/bandit
-    rev: 1.7.7
+    rev: 1.9.4
     hooks:
       # TWO TIERS (issue #688). The recursive scan below ignored the staged file list
       # entirely and re-walked all of backend/ on every Python commit — 71.1 s of a 328 s

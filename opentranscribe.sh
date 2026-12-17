@@ -113,8 +113,7 @@ if ! declare -F read_env_value >/dev/null 2>&1; then
             }
             return out
           }
-          if (v ~ /^#/) return ""
-          if (match(v, /[ \t]#/)) v = substr(v, 1, RSTART - 1)
+          if (match(v, / #/)) v = substr(v, 1, RSTART - 1)
           sub(/[ \t]+$/, "", v)
           return v
         }
@@ -660,6 +659,9 @@ ot_layout_stale_paths() {
 # copied, never edited. A second run finds nothing stale and changes nothing.
 migrate_install_layout() {
     local current="$1" previous="${2:-}" stop_stack="$3" stale backup path
+    # A git checkout (a dev repo or its worktree) tracks the overlays this would archive and owns
+    # its own stack: never stop it or move tracked files out of it.
+    if [ -e .git ]; then return 0; fi
     ot_compose_version_ok || return 1
     stale=$(ot_layout_stale_paths "$current" "$previous")
     if [ -z "$stale" ]; then
@@ -668,6 +670,9 @@ migrate_install_layout() {
     fi
     backup="backups/layout-$(date -u +%Y%m%dT%H%M%SZ)"
     echo -e "${YELLOW}📦 Moving files this release no longer ships to ${backup}/:${NC}"
+    # backups/ keeps the normal umask (docker-compose.backup.yml bind-mounts it for another uid);
+    # only this run's folder, which holds a copy of .env, is private.
+    mkdir -p backups || return 1
     (umask 077 && mkdir -p "$backup") || return 1
     if [ -f .env ]; then cp -p .env "$backup/.env" || return 1; fi
     while IFS= read -r path; do
@@ -928,7 +933,7 @@ preflight_check_secrets() {
     # contain a `#` (even ` #`), and read_env_value's inline-comment stripping
     # would silently truncate it.
     local redis_pw
-    redis_pw=$(grep -E '^REDIS_PASSWORD=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    redis_pw=$(grep -E '^REDIS_PASSWORD=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     PREFLIGHT_REDIS_MISSING=false
     if [ -z "$redis_pw" ]; then
         PREFLIGHT_PROBLEMS+=("REDIS_PASSWORD is empty or missing")
@@ -936,13 +941,13 @@ preflight_check_secrets() {
     fi
 
     local jwt
-    jwt=$(grep -E '^JWT_SECRET_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    jwt=$(grep -E '^JWT_SECRET_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$jwt" in
         ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("JWT_SECRET_KEY is unset or still a placeholder") ;;
     esac
 
     local enc
-    enc=$(grep -E '^ENCRYPTION_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1)
+    enc=$(grep -E '^ENCRYPTION_KEY=' .env 2>/dev/null | cut -d= -f2- | tr -d ' "' | head -1 || true)
     case "$enc" in
         ""|*change_me*|*CHANGE_ME*) PREFLIGHT_PROBLEMS+=("ENCRYPTION_KEY is unset or still a placeholder") ;;
     esac
@@ -1634,7 +1639,7 @@ update_resolve_rollback_target() {
     # key is written commented-out (`^# *OT_PREVIOUS_IMAGE_TAG=`) by design (it's a
     # rollback marker, not an active setting) -- not worth a second helper parameter
     # for this one caller.
-    UPDATE_TARGET_VERSION=$(grep -E '^# *OT_PREVIOUS_IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -d ' "' | head -1)
+    UPDATE_TARGET_VERSION=$(grep -E '^# *OT_PREVIOUS_IMAGE_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -d ' "' | head -1 || true)
     if [ -z "$UPDATE_TARGET_VERSION" ]; then
         echo -e "${RED}❌ No previous version recorded — nothing to roll back to.${NC}"
         echo -e "${YELLOW}   A rollback target is only recorded by a prior 'update --version'.${NC}"

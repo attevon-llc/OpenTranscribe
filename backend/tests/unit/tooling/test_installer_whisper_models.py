@@ -88,11 +88,27 @@ ENV_WRITER = (
 KEY = "OT_ENGINE_OPTIONAL_SETS"
 
 
+def _installer_shell_options() -> list[str]:
+    """The installer's own ``set`` lines, so the step runs under the options it ships with.
+
+    A step that is fine without ``pipefail`` and ``errexit`` can still kill the installer: a missing
+    key made a grep-in-a-pipeline fail the assignment and the script exited silently (phase-0
+    review B1).
+    """
+    lines = [
+        ln for ln in INSTALLER.read_text().splitlines() if re.match(r"set -[a-z]+( pipefail)?$", ln)
+    ]
+    assert "set -uo pipefail" in lines
+    assert "set -e" in lines
+    return lines
+
+
 def _provision(tmp_path, model: str, dotenv: str = "", env: str = "") -> tuple[str, str]:
     """Run the installer's step in a scratch directory: (the exported value, the generated .env)."""
     (tmp_path / ".env").write_text(dotenv)
     script = "\n".join(
         [
+            *_installer_shell_options(),
             *(extract_function(INSTALLER, name) for name in ENV_WRITER),
             f"WHISPER_MODEL={model}",
             *([f"{KEY}={env}"] if env else []),
@@ -109,6 +125,13 @@ def test_a_chosen_light_model_is_named_for_the_download_script(tmp_path):
     assert exported == "[whisper-small-native]"
     assert f"{KEY}=whisper-small-native\n" in dotenv
     assert "WHISPER_MODEL=small\n" in dotenv
+
+
+def test_a_light_model_is_provisioned_when_the_env_file_has_no_set_list(tmp_path):
+    """`.env.example` ships the key commented out, so the usual install has no such line."""
+    exported, dotenv = _provision(tmp_path, "base", f"WHISPER_MODEL=base\n# {KEY}=\n")
+    assert exported == "[whisper-base-native]"
+    assert f"{KEY}=whisper-base-native\n" in dotenv
 
 
 def test_a_chosen_model_is_added_to_the_operators_list(tmp_path):

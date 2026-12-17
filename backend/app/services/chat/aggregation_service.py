@@ -77,6 +77,7 @@ def answer_aggregation(
     user_id: int,
     organization_id: int | None = None,
     file_uuids: list[str] | None = None,
+    exclude_file_uuids: list[str] | None = None,
 ) -> AggregationResult | None:
     """Answer one aggregation question exactly, or decline.
 
@@ -95,6 +96,8 @@ def answer_aggregation(
         organization_id: Active tenant, or None for personal scope.
         file_uuids: Resolved scope. ``None`` = every accessible file; an empty
             list = match nothing.
+        exclude_file_uuids: The caller's hidden files of an unscoped turn, left out of every
+            count and file list. Not a scope: ``None`` and ``[]`` both exclude nothing.
 
     Returns:
         An :class:`AggregationResult`, or ``None`` when no shape applies, the
@@ -121,7 +124,9 @@ def answer_aggregation(
     if bounds is not None:
         # Its own transaction, closed here — the searches below must not inherit it.
         with _short_session(session_factory) as db:
-            in_period = _files_in_period(db, bounds, user_id, organization_id, file_uuids)
+            in_period = _files_in_period(
+                db, bounds, user_id, organization_id, file_uuids, exclude_file_uuids
+            )
         if in_period is None:
             # Declined — too many matches, or no session. Answering without the
             # filter the user asked for would be a different question's answer.
@@ -143,7 +148,12 @@ def answer_aggregation(
         # Said out loud: the user asked for a period and did not get one.
         coverage["date_filter_skipped"] = route.temporal.relative or "unresolvable"
 
-    filters = base_filters(user_id=user_id, organization_id=organization_id, file_uuids=file_uuids)
+    filters = base_filters(
+        user_id=user_id,
+        organization_id=organization_id,
+        file_uuids=file_uuids,
+        exclude_file_uuids=exclude_file_uuids,
+    )
 
     try:
         if shape == SHAPE_SPEAKER_STATS:
@@ -176,7 +186,9 @@ def answer_aggregation(
             )
         if shape == SHAPE_COUNT_EVENTS:
             with _short_session(session_factory) as db:
-                total = _occurrence_count(db, subject, user_id, organization_id, file_uuids)
+                total = _occurrence_count(
+                    db, subject, user_id, organization_id, file_uuids, exclude_file_uuids
+                )
             if total is None:
                 return None
             coverage["counted_over"] = "transcript_segment (chunk overlap would double-count)"

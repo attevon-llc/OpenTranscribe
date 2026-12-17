@@ -186,6 +186,7 @@ def _run_serial_pipeline(
             user_id=user_id,
             organization_id=organization_id,
             file_uuids=file_uuids,
+            exclude_file_uuids=exclude_file_uuids,
         )
         meta.setdefault("timings_ms", {})["aggregate"] = int(
             (time.monotonic() - counted_started) * 1000

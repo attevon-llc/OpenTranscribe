@@ -354,6 +354,7 @@ def test_a_scoped_summarize_turn_produces_exactly_this(monkeypatch):
         "search_mode": "hybrid",
         "wants_digest": True,
         "speaker_focus_names": None,
+        "exclude_file_uuids": None,  # a scoped turn hides nothing
     }
     assert calls.quarantine == [[U1, UQ, U2], [U1]]
     # Remote provider: no `unmask_for_local` anywhere, the remote-LLM PII floor (`remote_llm`)

@@ -317,12 +317,17 @@ def base_filters(
     user_id: int,
     organization_id: int | None,
     file_uuids: list[str] | None,
+    exclude_file_uuids: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """The same access gate every other read applies, and nothing else.
 
     ``file_uuids is None`` means every accessible file; an empty **list** means
     match nothing. Inverting those leaks the whole library, so the empty list is
     passed through as a ``terms`` on no values rather than skipped.
+
+    ``exclude_file_uuids`` is the caller's hidden files of an unscoped turn: a ``must_not`` on
+    them, so a count or a file list never draws on a file the caller hid. It is a list to leave
+    out, not a scope, so ``None`` and ``[]`` both mean nothing to exclude.
     """
     from app.services.search.access_filter import access_filter_clause
     from app.services.search.tenant_scope import org_filter_clauses
@@ -332,6 +337,8 @@ def base_filters(
     filters.append(chunk_plane_clause())
     if file_uuids is not None:
         filters.append({"terms": {"file_uuid": list(file_uuids)}})
+    if exclude_file_uuids:
+        filters.append({"bool": {"must_not": [{"terms": {"file_uuid": list(exclude_file_uuids)}}]}})
     return filters
 
 

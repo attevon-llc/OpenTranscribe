@@ -27,7 +27,7 @@ CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
 # Grace period (seconds) given to CUDA-holding services on `docker stop`/`down`/`restart`
 # before the daemon SIGKILLs them (issue #782). Ships to end users
-# (release-manifest.txt:102), so this is the ONE source both front ends read; opentr.sh's
+# (the `scripts/common.sh` row of release-manifest.txt), so this is the ONE source both front ends read; opentr.sh's
 # own defaults block ALSO carries a `: "${OT_STOP_GRACE_GPU:=30}"` (required by
 # backend/tests/unit/test_shell_env_var_guards.py's contract, and it is what makes this
 # name visible to opentranscribe.sh in the drift-guard scan even though that script does
@@ -1163,9 +1163,9 @@ report_voiceprint_consistency() {
 #######################
 #
 # Moved here from opentr.sh so both front ends — opentr.sh (a git checkout) and
-# opentranscribe.sh (the shipped production entry point, release-manifest.txt:59) — share
+# opentranscribe.sh (the shipped production entry point, the `opentranscribe.sh` row of release-manifest.txt) — share
 # exactly one implementation of the DROP DATABASE restore path. scripts/common.sh already
-# ships to every production install (release-manifest.txt:52, exec) and already holds the
+# ships to every production install (the `scripts/common.sh` row of release-manifest.txt, exec) and already holds the
 # whole #599/#600/#610 restore-safety core these two functions call into.
 #
 # Every function below takes two new LEADING parameters, on top of the primitives' existing

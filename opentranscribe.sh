@@ -14,7 +14,7 @@ NC='\033[0m' # No Color
 # Kept in sync with CONTAINER_UID_GID in scripts/common.sh; this script ships standalone.
 CONTAINER_UID_GID="${CONTAINER_UID_GID:-1000:999}"
 
-# scripts/common.sh ships with every install (release-manifest.txt:52) and holds the ONE
+# scripts/common.sh ships with every install (the `scripts/common.sh` row of release-manifest.txt) and holds the ONE
 # implementation of the database backup/restore path (#599/#600/#610). Sourced here rather
 # than reimplemented so a production install cannot drift from the dev one — issue #613.
 #
@@ -59,7 +59,7 @@ fi
 STACK_HEALTH_TIMEOUT=900
 
 # Fallback definition: common.sh is sourced conditionally above (an install predating
-# release-manifest.txt:52 may not have it), and every command that tears the stack down
+# `scripts/common.sh` row of release-manifest.txt may not have it), and every command that tears the stack down
 # must keep working without it. Identical body to common.sh's ot_drain_gpu_workers();
 # common.sh's wins when present. Same standalone-shipping rationale as
 # CONTAINER_UID_GID/read_env_value above.

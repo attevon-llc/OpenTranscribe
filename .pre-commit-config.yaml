@@ -1076,11 +1076,24 @@ repos:
 
   # Commit message linting (optional)
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v3.0.0
+    rev: v4.5.0
     hooks:
+      # --strict keeps what v3 enforced and v4 relaxed: a merge commit needs a conventional
+      # message too (v4 skips "Merge branch ..." unless --strict). It also refuses fixup!
+      # commits, which are squashed before a merge anyway.
       - id: conventional-pre-commit
         stages: [commit-msg]
-        args: [--force-scope]
+        args: [--force-scope, --strict]
+  # v4 also accepts a comma list in the scope (`fix(a,b): ...`), which v3 refused and this repo
+  # forbids (one scope per commit, CLAUDE.md "Work order and tools"). pygrep fails on a match.
+  - repo: local
+    hooks:
+      - id: commit-msg-one-scope
+        name: commit message names one scope (no comma list)
+        language: pygrep
+        entry: '\A[a-z]+\([^)\n]*,'
+        args: [--multiline]
+        stages: [commit-msg]
 
 # Configuration for specific hooks
 #

@@ -51,6 +51,7 @@ ALLOW = {
     'postgresql',
     'ruby',
     'artistic-2.0',
+    'unicode-3.0',
     'cnri-python',
     'python-software-foundation-license',
     'python software foundation license',

@@ -8,11 +8,11 @@ gitleaks-allow::frontend	2	suppression-counts: count at the rule landing, only f
 hadolint-ignore::backend/other	1	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::backend/app	72	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::backend/other	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-noqa::backend/tests	56	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+noqa::backend/tests	55	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 noqa::scripts	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/app	53	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::backend/other	2	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
-nosec::backend/tests	38	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
+nosec::backend/tests	37	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 nosec::scripts	21	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 pragma-no-cover::backend/app	3	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry
 pragma-no-cover::backend/tests	4	suppression-counts: count at the rule landing, only falls; a new one needs a phase-review allowlist entry

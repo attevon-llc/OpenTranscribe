@@ -27,7 +27,6 @@ import AsrTabsHost from './AsrTabsTestHost.svelte';
 const config = (uuid: string) => ({
   id: 1,
   uuid,
-  user_id: 1,
   name: `cfg-${uuid}`,
   provider: 'deepgram',
   model_name: 'nova-3',

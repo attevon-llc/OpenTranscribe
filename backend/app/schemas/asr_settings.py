@@ -274,7 +274,6 @@ class UserASRSettingsUpdate(BaseModel):
 class UserASRSettingsResponse(UserASRSettingsBase):
     id: int
     uuid: UUID
-    user_id: int
     has_api_key: bool
     last_tested: datetime | None = None
     test_status: str | None = None

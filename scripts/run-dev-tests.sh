@@ -27,6 +27,8 @@
 #                                                        #   on a single-project-GPU host)
 #   scripts/run-dev-tests.sh --full --fresh NAME        # test the otfresh-NAME stack (or --project P);
 #                                                        #   default: COMPOSE_PROJECT_NAME / the live one
+#   scripts/run-dev-tests.sh --full --artifacts DIR     # keep the report, junit XML, coverage and logs
+#                                                        #   in DIR instead of /tmp (OT_ARTIFACTS_DIR)
 #   scripts/run-dev-tests.sh --full --no-overlays       # assume the stack is already configured
 #   scripts/run-dev-tests.sh --full --list-overlays     # print the resolved overlay set, start nothing
 #   scripts/run-dev-tests.sh --e2e-release --print-overlay-flags  # ONLY the --with-<x> words this run
@@ -97,8 +99,10 @@ PHASE_NOT_MEASURED_EXIT=4
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
-REPORT_DIR="$(mktemp -d /tmp/ot-run-dev-tests.XXXXXX)"
-mkdir -p "$REPORT_DIR"
+# shellcheck source=scripts/lib/artifacts-dir.sh
+source "$REPO_ROOT/scripts/lib/artifacts-dir.sh"
+# REPORT_DIR and the phases' artifact dirs are decided after the arguments (--artifacts).
+REPORT_DIR=""
 
 VENV_PY="$REPO_ROOT/backend/venv/bin/python"
 AUTH_CONFIG_CLI="$REPO_ROOT/scripts/dev-test-auth-config.py"
@@ -159,6 +163,25 @@ Usage:
   scripts/run-dev-tests.sh --frontend-only  just the frontend check
 
 Mode flags are composable (pass more than one to union their phases).
+
+Stack and evidence:
+  --fresh NAME       test the isolated otfresh-NAME stack (opentr.sh start dev --fresh NAME): the
+                      overlays start in that project, the auth config is reconciled there, and every
+                      wrapped runner acts on it. A bare `--fresh` stack has NO overlays, so
+                      run-e2e.sh and run-integration-tests.sh called directly on it skip every
+                      overlay-gated test and report NOT MEASURED: gate it through this script.
+  --project P        test the compose project P. Without --fresh/--project the stack is
+                      COMPOSE_PROJECT_NAME, else the owner of an exported POSTGRES_PORT, else the
+                      one live project.
+  --artifacts DIR    keep the report, every phase's junit XML, coverage.xml, e2e traces and logs under
+                      DIR (report/ backend/ e2e/ pipeline-smoke/) instead of /tmp, which is cleaned
+                      mid-session. Also OT_ARTIFACTS_DIR; use one DIR per wave. An explicit
+                      GATE_ARTIFACT_DIR or E2E_ARTIFACT_DIR still wins.
+  The e2e phase runs with E2E_PIPELINE_VIEW=1 (the stack is checked to serve this checkout, which
+  is what that opt-in asserts) unless you set it yourself.
+
+  A wave on a throwaway stack, every gated test reachable:
+    scripts/run-dev-tests.sh --full --fresh NAME --all-overlays --search-quality --artifacts DIR
 
   scripts/run-dev-tests.sh --overlay-only   ONLY the tests marked `overlay_gated` (backend
                       integration + e2e), with their overlays up. Standalone: it replaces the
@@ -255,6 +278,9 @@ while [[ $# -gt 0 ]]; do
         --with-mutation-tests)  WITH_MUTATION_TESTS=true ;;
         --with-pipeline-smoke)  WITH_PIPELINE_SMOKE=true ;;
         --with-summary-eval)    WITH_SUMMARY_EVAL=true ;;
+        --artifacts)
+            [[ $# -ge 2 && -n "$2" ]] || { echo -e "${RED}error:${NC} --artifacts needs a directory" >&2; exit "$EXIT_MISUSE"; }
+            artifacts_set_root "$2"; shift ;;
         --fresh|--project)
             [[ $# -ge 2 ]] || { echo -e "${RED}error:${NC} $1 needs a value" >&2; exit "$EXIT_MISUSE"; }
             TARGET_ARGS=("$1" "$2"); shift ;;
@@ -288,6 +314,23 @@ if ! $RUN_BACKEND && ! $RUN_E2E && ! $RUN_FRONTEND && ! $WITH_GPU_DIARIZATION &&
         exit "$EXIT_MISUSE"
     fi
 fi
+
+# Everything this run keeps goes under REPORT_DIR (or the --artifacts root): the phase logs, and
+# the junit XML / coverage / traces of the backend and e2e runners, which used to land in the
+# shared /tmp/ot-integration-gate and /tmp/ot-e2e-gate and be overwritten by the next run.
+if [[ -n "${OT_ARTIFACTS_DIR:-}" ]]; then
+    REPORT_DIR="$(artifacts_dir report)"
+    mkdir -p "$REPORT_DIR"
+else
+    REPORT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ot-run-dev-tests.XXXXXX")"
+fi
+export GATE_ARTIFACT_DIR="${GATE_ARTIFACT_DIR:-$(artifacts_dir backend "$REPORT_DIR/backend-xml")}"
+# The e2e phases' own artifact dir; the phase that runs a different selection overrides it below.
+E2E_DEFAULT_ARTIFACT_DIR="$(artifacts_dir e2e "$REPORT_DIR/e2e-xml")"
+# The phase logs below are already in the report dir: the wrapped runners must not tee a second copy.
+export OT_ARTIFACTS_LOGGED=1
+# run-e2e.sh names this when a phase is NOT MEASURED, so it points here only when called directly.
+export OT_DEV_TESTS_RUN=1
 
 # Resolve the stack ONCE, before anything reads a project name or a port (see the lib).
 # shellcheck source=scripts/lib/dev-test-stack.sh
@@ -339,6 +382,8 @@ if $LIST_OVERLAYS || $DRY_RUN; then
         detect_overlay_state
     fi
     print_overlay_plan
+    echo ""
+    echo "  evidence directory: $REPORT_DIR (backend: $GATE_ARTIFACT_DIR, e2e: $E2E_DEFAULT_ARTIFACT_DIR)"
     if $WITH_GPU_SCALE; then
         echo ""
         echo "  --with-gpu-scale: project GPU count = $(project_gpu_count)" \
@@ -596,7 +641,10 @@ if [[ "$RUN_E2E" == "true" ]] && ! $ENGINE_SMOKE_FAILED; then
     # see the header), and reports a phase that skipped past its ceiling by exiting 4, which
     # run_phase above already renders as NOT MEASURED. So the e2e phase reaches the same
     # verdict the backend phase does, without a second copy of the rule living here.
-    export E2E_ARTIFACT_DIR="$REPORT_DIR/e2e-xml"
+    export E2E_ARTIFACT_DIR="$E2E_DEFAULT_ARTIFACT_DIR"
+    # test_settings_pipeline.py opts in on this: the stack is the one st_require checked above
+    # (code=bind), so it serves this checkout's admin pipeline view.
+    export E2E_PIPELINE_VIEW="${E2E_PIPELINE_VIEW:-1}"
     if $OVERLAY_ONLY; then
         run_phase "e2e (run-e2e.sh -m overlay_gated)" \
             env E2E_CUSTOM_SKIP_CEILING=0 "$REPO_ROOT/scripts/e2e/run-e2e.sh" -m overlay_gated
@@ -643,7 +691,8 @@ if $WITH_PIPELINE_SMOKE; then
     # Its own artifact dir: this also goes through run-e2e.sh's three phases, so under
     # `--full --with-pipeline-smoke` it would otherwise overwrite the full suite's junit
     # reports with a one-file run's.
-    export E2E_ARTIFACT_DIR="$REPORT_DIR/pipeline-smoke-xml"
+    E2E_ARTIFACT_DIR="$(artifacts_dir pipeline-smoke "$REPORT_DIR/pipeline-smoke-xml")"
+    export E2E_ARTIFACT_DIR
     run_phase "pipeline smoke (upload->ASR/diarize->search->real-LLM chat)" \
         "$REPO_ROOT/scripts/e2e/run-e2e.sh" backend/tests/e2e/test_full_pipeline_smoke.py -v
 fi
@@ -700,7 +749,7 @@ elif [[ "$overall_rc" -eq "$EXIT_NOT_MEASURED" ]]; then
     echo -e "${YELLOW}declined to count. Every phase that CAN report NOT MEASURED — the backend${NC}"
     echo -e "${YELLOW}gate's skip-watched phases and all three e2e phases — runs with -rs, so${NC}"
     echo -e "${YELLOW}grep that phase's log for SKIPPED. Both scripts also write junit XML${NC}"
-    echo -e "${YELLOW}(backend: \$GATE_ARTIFACT_DIR, e2e: $REPORT_DIR/e2e-xml).${NC}"
+    echo -e "${YELLOW}(backend: $GATE_ARTIFACT_DIR, e2e: $E2E_DEFAULT_ARTIFACT_DIR).${NC}"
 else
     echo -e "${RED}ONE OR MORE PHASES FAILED${NC} — see logs above for the failing phase(s)"
 fi

@@ -10,6 +10,12 @@
 #   ./scripts/e2e/run-e2e.sh --headed            # visible browser (DISPLAY=:11)
 #   ./scripts/e2e/run-e2e.sh tests/e2e/test_search.py -v   # pytest passthrough
 #   ./scripts/e2e/run-e2e.sh --fresh myname      # target the isolated `otfresh-myname` deployment
+#   ./scripts/e2e/run-e2e.sh --artifacts DIR     # keep junit XML, traces and run.log under DIR/e2e
+#                                                # (OT_ARTIFACTS_DIR; scripts/lib/artifacts-dir.sh)
+#
+# A bare `--fresh` stack has no overlays (mock LLM, identity providers, watch), so the overlay-gated
+# tests skip and the phases report NOT MEASURED. To measure a throwaway stack, run it through
+# scripts/run-dev-tests.sh (`--e2e-only --fresh NAME --all-overlays`), which starts the overlays.
 #
 # The target is resolved by scripts/lib/stack_target.py from the compose project's OBSERVED
 # ports (issue #965), then checked (healthy, code=bind, the fonts asset) before any phase; a
@@ -34,6 +40,8 @@ VENV_PY="$PROJECT_ROOT/backend/venv/bin/python"
 # for an isolated `--fresh --port-offset` deployment (issue #965). Parsed out of the
 # argument list FIRST, before the generic ARGS handling below, since `--fresh <name>`
 # is not a pytest path/marker and must never reach pytest as one.
+# shellcheck source=scripts/lib/artifacts-dir.sh
+source "$PROJECT_ROOT/scripts/lib/artifacts-dir.sh"
 FRESH_NAME=""
 _RUN_E2E_FILTERED_ARGS=()
 while [[ $# -gt 0 ]]; do
@@ -46,6 +54,14 @@ while [[ $# -gt 0 ]]; do
             FRESH_NAME="$2"
             shift 2
             ;;
+        --artifacts)
+            if [[ $# -lt 2 || -z "${2:-}" ]]; then
+                echo -e "${RED}--artifacts requires a directory${NC}" >&2
+                exit 1
+            fi
+            artifacts_set_root "$2"
+            shift 2
+            ;;
         *)
             _RUN_E2E_FILTERED_ARGS+=("$1")
             shift
@@ -53,6 +69,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 set -- "${_RUN_E2E_FILTERED_ARGS[@]}"
+artifacts_tee_log e2e
 
 # Pure bash URL host/port extraction (no python dependency for this early check).
 # Assumes the simple `scheme://host[:port]` shape every URL this script deals with has.
@@ -163,7 +180,7 @@ EXIT_NOT_MEASURED=4
 # scripts/analyze-test-timing.py has something to read. Same convention (and same
 # override shape) as run-integration-tests.sh's GATE_ARTIFACT_DIR, so run-dev-tests.sh can
 # point it at its own per-run report dir.
-E2E_ARTIFACT_DIR="${E2E_ARTIFACT_DIR:-${REPORT_DIR:-/tmp/ot-e2e-gate}}"
+E2E_ARTIFACT_DIR="${E2E_ARTIFACT_DIR:-$(artifacts_dir e2e "${REPORT_DIR:-/tmp/ot-e2e-gate}")}"
 mkdir -p "$E2E_ARTIFACT_DIR"
 # Each phase gets its OWN Playwright --output (playwright-<phase>/ under the dir above).
 # pytest-playwright deletes its output directory when a session starts, so with the shared
@@ -225,10 +242,11 @@ SKIP_REASONS=(-rs)
 #:   `update-visual-baselines.sh --check` measures them there (CHANGED/identical table, exit 5 on
 #:   a change). The other surfaces run on this stack and must not skip.
 #:
-#: TODO: the residue that is NOT deployment shape (PKI / watch / opt-in gates) is the
-#: dev-data-dependent tail — the 3 visual pairs, the search pager, the search corpus. Those
-#: are what the data-ownership work should take to 0; lower these in the same commit that
-#: lands it, or this file records a target nobody moved.
+#: Owner of the residue that is NOT deployment shape (PKI / watch / opt-in gates): the hardening
+#: inventory rows KR-S047 and KR-S050 (docs/design/repo-hardening/inventory/known-red.tsv). It is
+#: the dev-data-dependent tail — the 3 visual pairs, the search pager, the search corpus. Lower
+#: these ceilings in the same commit that removes a skip, or this file records a target nobody
+#: moved.
 E2E_SKIP_CEILING="${E2E_SKIP_CEILING:-23}"              # 23 measured with overlays up; 41 with none
 E2E_CHAT_SKIP_CEILING="${E2E_CHAT_SKIP_CEILING:-2}"     # 2 with the mock LLM up; 24 = the whole family gated off
 E2E_VISUAL_SKIP_CEILING="${E2E_VISUAL_SKIP_CEILING:-0}" # corpus surfaces are deselected, so nothing here may skip
@@ -453,6 +471,11 @@ enforce_skip_ceiling() {
         echo -e "  suite needs is unreachable, or a gate has started skipping silently." >&2
         echo -e "  Every phase runs with -rs: grep this run's output for 'SKIPPED' to see why," >&2
         echo -e "  or read $xml." >&2
+        if [[ -z "${OT_DEV_TESTS_RUN:-}" ]]; then
+            echo -e "  Overlay skips (mock LLM, identity providers, watch) mean this stack was started" >&2
+            echo -e "  without them: scripts/run-dev-tests.sh --e2e-only --all-overlays [--fresh NAME]" >&2
+            echo -e "  starts them on the stack it tests." >&2
+        fi
         NOT_MEASURED_PHASES+=("$phase ($skipped skipped > $ceiling)")
     else
         echo -e "${GREEN}${phase}: ${skipped} skipped (ceiling ${ceiling})${NC}"

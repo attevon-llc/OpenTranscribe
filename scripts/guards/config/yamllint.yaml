@@ -1,3 +1,4 @@
+---
 # yamllint rules for the tracked YAML (https://yamllint.readthedocs.io/en/stable/rules.html).
 # Run only through scripts/guards/check_yaml_lint.py, which ratchets the findings.
 # Starts from the `default` preset; only what Prettier owns is switched off.

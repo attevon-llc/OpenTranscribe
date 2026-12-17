@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from login_wait import wait_until_logged_in
 from timeouts import LOGIN_FORM_READY_MS
 
 # Fixed viewport so captures are deterministic across machines.
@@ -29,7 +30,7 @@ def login(page: Any, base_url: str, email: str, password: str) -> None:
     page.fill("#email", email)
     page.fill("#password", password)
     page.click("button[type=submit]")
-    page.wait_for_selector(".user-button", timeout=30000)
+    wait_until_logged_in(page, timeout=30000)
 
 
 def make_context(browser: Any, theme: str, locale: str | None = None) -> Any:

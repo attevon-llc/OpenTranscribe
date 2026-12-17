@@ -22,6 +22,7 @@ import uuid
 import pytest
 import requests
 from conftest import E2E_STORAGE_STATE_PREFIX
+from login_wait import wait_until_logged_in
 from page_state import console_errors
 from playwright.sync_api import Page
 from playwright.sync_api import expect
@@ -162,7 +163,7 @@ def _form_login_with_retry(page, base_url: str, attempts: int = 4) -> None:
             page.fill("#email", TEST_ADMIN_EMAIL)
             page.fill("#password", TEST_ADMIN_PASSWORD)
             page.click("button[type=submit]")
-            page.wait_for_selector(".user-button", timeout=20000)
+            wait_until_logged_in(page, timeout=20000)
             return
         except Exception as exc:
             last_error = exc

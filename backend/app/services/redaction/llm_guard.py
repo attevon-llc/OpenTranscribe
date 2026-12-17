@@ -35,6 +35,7 @@ detection pass mid-request, so it masks inline instead
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 from types import SimpleNamespace
@@ -384,6 +385,32 @@ def is_local_provider_at(config: object, address: str) -> bool:
     try:
         return _is_local_address(ipaddress.ip_address(address))
     except ValueError:
+        return False
+
+
+async def is_local_provider_async(config: object, *, timeout_seconds: float | None = None) -> bool:
+    """:func:`is_local_provider` for a caller on the event loop.
+
+    The classification may resolve a user-chosen ``base_url`` hostname, which blocks for
+    as long as the system resolver takes. This runs the one implementation in a worker
+    thread (``asyncio.to_thread``) under ``asyncio.timeout`` (Python docs, "Coroutines
+    and Tasks"), so the loop keeps serving other requests. A classification that
+    outlives the bound reads **remote**, the same fail-closed answer as any other
+    ambiguity; the worker thread still finishes on the resolver's own timeout.
+
+    Args:
+        config: As for :func:`is_local_provider`.
+        timeout_seconds: Bound on the classification; defaults to
+            ``url_validation.DNS_RESOLVE_TIMEOUT_SECONDS``.
+    """
+    from app.utils.url_validation import DNS_RESOLVE_TIMEOUT_SECONDS
+
+    bound = DNS_RESOLVE_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
+    try:
+        async with asyncio.timeout(bound):
+            return await asyncio.to_thread(is_local_provider, config)
+    except TimeoutError:
+        logger.warning("LLM locality check timed out after %.1fs; treating as remote", bound)
         return False
 
 

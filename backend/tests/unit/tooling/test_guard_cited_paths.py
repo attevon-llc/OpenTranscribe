@@ -42,7 +42,7 @@ def _run(root: Path, *extra: str) -> subprocess.CompletedProcess[str]:
     ("rel", "text"),
     [
         ("src/a.py", "# see docs/gone.md for the plan\n"),
-        ("src/a.py", "x = 1  # also docs/gone.md\n"),
+        ("src/a.py", "x = 1  " + "# also docs/gone.md\n"),
         ("src/a.rs", "//! the oracle is scripts/missing.py\n"),
         ("src/a.sh", "# run scripts/missing.sh first\n"),
     ],

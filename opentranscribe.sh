@@ -671,6 +671,9 @@ migrate_install_layout() {
     fi
     backup="backups/layout-$(date -u +%Y%m%dT%H%M%SZ)"
     echo -e "${YELLOW}📦 Moving files this release no longer ships to ${backup}/:${NC}"
+    # backups/ keeps the normal umask (docker-compose.backup.yml bind-mounts it for another uid);
+    # only this run's folder, which holds a copy of .env, is private.
+    mkdir -p backups || return 1
     (umask 077 && mkdir -p "$backup") || return 1
     if [ -f .env ]; then cp -p .env "$backup/.env" || return 1; fi
     while IFS= read -r path; do

@@ -177,6 +177,18 @@ def test_a_git_checkout_is_never_migrated(tmp_path: Path, marker: str):
     assert [c for c in _calls(tmp_path) if " down" in c] == []
 
 
+def test_only_the_run_folder_is_private_not_backups_itself(tmp_path: Path):
+    """docker-compose.backup.yml bind-mounts ./backups for another uid, so it keeps the normal umask."""
+    install = _old_install(tmp_path)
+
+    out = _run_migration(tmp_path, install)
+
+    assert "RC:0" in out, out
+    [backup] = _backups(install)
+    assert stat.S_IMODE(backup.stat().st_mode) == 0o700
+    assert stat.S_IMODE((install / "backups").stat().st_mode) & 0o055 == 0o055
+
+
 def test_a_second_run_changes_nothing(tmp_path: Path):
     install = _old_install(tmp_path)
     assert "RC:0" in _run_migration(tmp_path, install)

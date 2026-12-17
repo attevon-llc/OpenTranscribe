@@ -210,13 +210,22 @@ def _make_file_with_two_speakers(db, user, created_media_file_ids: list[int]):
     return media_file, speaker_a, speaker_b, seg1, seg2
 
 
+def _task_kwargs(dispatch_kwargs: dict[str, Any]) -> dict[str, Any]:
+    """What the queued task receives: the dispatch call minus the request's own session.
+
+    ``db`` is how a request lends its session to the dispatcher (a connection, not a
+    queue message); the task opens a session of its own.
+    """
+    return {k: v for k, v in dispatch_kwargs.items() if k != "db"}
+
+
 def _run_real_reindex(dispatch_mock) -> None:
     """Run the SAME task the mocked dispatch would have queued, synchronously."""
     from app.tasks.search_indexing_task import index_transcript_search_task
 
     assert dispatch_mock.called, "the mutation path never called dispatch_transcript_reindex"
     _, kwargs = dispatch_mock.call_args
-    result = index_transcript_search_task.apply(kwargs=kwargs)
+    result = index_transcript_search_task.apply(kwargs=_task_kwargs(kwargs))
     assert not result.failed(), f"reindex task raised: {result.result!r}"
 
 
@@ -369,7 +378,7 @@ def _run_real_reindex_for_call(call) -> None:
     from app.tasks.search_indexing_task import index_transcript_search_task
 
     _, kwargs = call
-    result = index_transcript_search_task.apply(kwargs=kwargs)
+    result = index_transcript_search_task.apply(kwargs=_task_kwargs(kwargs))
     assert not result.failed(), f"reindex task raised: {result.result!r}"
 
 

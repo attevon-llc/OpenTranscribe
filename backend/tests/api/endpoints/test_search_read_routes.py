@@ -241,7 +241,9 @@ def test_suggestions_engine_is_asked_for_the_callers_own_scope(
     """
     calls: list[dict] = []
 
-    def _record(_self, *, prefix, user_id, limit, organization_id, is_admin, exclude_file_uuids):
+    def _record(
+        _self, *, prefix, user_id, limit, organization_id, is_admin, exclude_file_uuids, db
+    ):
         calls.append(
             {
                 "prefix": prefix,

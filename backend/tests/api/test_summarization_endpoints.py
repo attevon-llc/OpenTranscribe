@@ -153,7 +153,7 @@ def test_summarize_declares_the_summary_queued_before_it_dispatches(
     mf = _make_file(db_session, normal_user, with_transcript=True)
     order: list[str] = []
 
-    def queued(_file_id: int) -> None:
+    def queued(_file_id: int, _db: object) -> None:
         order.append("queued")
 
     def dispatch(**_kwargs: object) -> MagicMock:

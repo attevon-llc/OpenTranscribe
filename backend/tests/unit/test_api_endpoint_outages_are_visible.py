@@ -93,7 +93,7 @@ def test_ground_truth_status_outage_raises_instead_of_not_stalled(monkeypatch):
     from app.api.endpoints import embedding_migration
     from app.tasks import embedding_migration_v4_scope as scope
 
-    def _down(_ids):
+    def _down(_ids, _db):
         raise OSConnectionError("N/A", "down", Exception("down"))
 
     monkeypatch.setattr(scope, "_count_embeddable_speakers_per_file", _down)

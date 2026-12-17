@@ -1,7 +1,19 @@
 """Stand-ins for the tests that prove a helper uses the session its caller handed it.
 
-``forbid_private_sessions`` makes every way of opening a second session an error; ``db_returning``
-is a session whose queries return the given rows.
+Production code reads through ``session_or_own(db)`` (``app.db.session_utils``): a request hands
+over its ``get_db`` session as ``db=``, a worker or script passes ``None`` and the helper opens a
+short session of its own with ``SessionLocal()`` and closes it. A test picks ONE of these, by what
+it wants to prove:
+
+* the helper uses the session it was given: pass ``db=`` (a ``db_returning(rows)`` mock, or the
+  real ``db_session``) and call ``forbid_private_sessions`` so a second session is an error;
+* the helper opens a session of its own and the test's rows are in the savepoint-bound
+  ``db_session``: call ``bridge_own_session(monkeypatch, db_session)``. Do NOT patch
+  ``session_scope`` for this: production no longer opens its read sessions through it.
+
+``forbid_private_sessions`` makes every way of opening a second session an error;
+``db_returning`` is a session whose queries return the given rows; ``bridge_own_session`` makes
+the own-session path of ``session_or_own`` hand out the test's session.
 """
 
 from __future__ import annotations
@@ -34,3 +46,15 @@ def db_returning(rows: list[Any]) -> MagicMock:
     query.all.return_value = rows
     query.first.return_value = rows[0] if rows else None
     return db
+
+
+def bridge_own_session(monkeypatch: pytest.MonkeyPatch, session: Session) -> Session:
+    """Make ``session_or_own(None)`` yield ``session`` (the test's savepoint-bound ``db_session``).
+
+    The rows a test creates live in an uncommitted savepoint, which a session opened by the
+    helper itself cannot see. ``close`` is silenced because ``session_or_own`` closes what it
+    opened, and that would end the test's own transaction; ``monkeypatch`` restores both.
+    """
+    monkeypatch.setattr(session_utils, "SessionLocal", lambda: session)
+    monkeypatch.setattr(session, "close", lambda: None)
+    return session

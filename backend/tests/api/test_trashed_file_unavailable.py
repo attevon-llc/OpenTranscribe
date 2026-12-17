@@ -12,7 +12,6 @@ Every assertion has its control: the same call on the same file before it is tra
 from __future__ import annotations
 
 import uuid
-from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -30,6 +29,7 @@ from app.models.speaker import SpeakerProfile
 from app.services import file_availability
 from app.services.platform_access import TenancyMode
 from app.services.platform_bypass import PlatformBypass
+from tests.unit._request_session import bridge_own_session
 
 _TITLE = "Brindlequay retrospective"
 
@@ -273,16 +273,10 @@ def test_the_row_form_refuses_a_trashed_file_to_a_reached_platform_role(
     assert file_availability.is_unavailable_for(admin, media_file) is True
 
 
-@contextmanager
-def _yield_session(db):
-    yield db
-
-
 @pytest.fixture
 def bridge_session(monkeypatch, db_session):
     """The notification predicates open their OWN session: bridge it to the savepoint."""
-    monkeypatch.setattr("app.db.session_utils.session_scope", lambda: _yield_session(db_session))
-    return db_session
+    return bridge_own_session(monkeypatch, db_session)
 
 
 def test_a_trashed_files_notifications_reach_no_one(bridge_session, normal_user, admin_user):

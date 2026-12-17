@@ -21,6 +21,7 @@ import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import TYPE_CHECKING
 from typing import Any
 
 import redis
@@ -32,6 +33,7 @@ from app.core.constants import NOTIFICATION_TYPE_REDACTION_STATUS
 from app.core.enums import PostProcessingTask
 from app.core.queues import RedactionPriority
 from app.core.redaction_defaults import REDACTION_MODEL_VERSION
+from app.core.redaction_defaults import REDACTION_STATUS_DONE
 from app.core.redis import get_request_redis
 from app.services.engine_roles.backoff import DEFAULT_POLICY
 from app.services.engine_roles.waiting import WaitingState
@@ -44,6 +46,9 @@ from app.utils.redis_lease import LeaseHeartbeat
 from app.utils.redis_lease import adopt_lease_lock
 from app.utils.redis_lease import make_lease_lock
 from app.utils.task_utils import task_error_text
+
+if TYPE_CHECKING:
+    from app.models.media import MediaFile
 
 logger = logging.getLogger(__name__)
 
@@ -147,8 +152,18 @@ def redaction_detect_task(
     file_id: int,
     user_id: int | None = None,
     pipeline_task_id: str | None = None,
+    only_stale: bool = False,
 ) -> dict[str, Any]:
     """Detect + cache redaction spans for every segment of a file.
+
+    ``only_stale`` is the reindex backfill's request (``redaction.reindex_all``): a file whose
+    scan is ``done`` at the current ``REDACTION_MODEL_VERSION`` is skipped. The backfill
+    selects stale files when it dispatches, but the version only changes when each detect
+    finishes, so a second trigger a minute later queues the same files again; this check is
+    what makes that duplicate a no-op instead of a second, LLM-billed scan. Every other
+    caller (the pipeline, an edit's re-scan, an explicit re-scan, a forced reindex) leaves it
+    unset and always scans: they mark the file ``pending`` or replace its segments first, and
+    the version alone says nothing about those.
 
     Task tracking (issue #622): the row is created only after the file is
     confirmed to exist — ``Task.media_file_id`` is a foreign key, so a row
@@ -194,6 +209,8 @@ def redaction_detect_task(
             # masking is mandated could never be read again.
             if media.redaction_model_version is not None and is_frozen(db, file_id):
                 return {"status": "skipped", "reason": "legal_hold"}
+            if only_stale and _scan_is_current(media):
+                return {"status": "skipped", "reason": "already_current"}
             owner_id = int(media.user_id)
             effective_user_id = user_id or owner_id
 
@@ -252,6 +269,14 @@ def redaction_detect_task(
         error_text = task_error_text(exc)
         _mark_redaction_task(task_id, "failed", error_message=error_text)
         return {"status": "failed", "file_id": file_id, "error": error_text}
+
+
+def _scan_is_current(media: MediaFile) -> bool:
+    """True when the file's scan finished (``done``) at the current detector version."""
+    return (
+        media.redaction_status == REDACTION_STATUS_DONE
+        and media.redaction_model_version == REDACTION_MODEL_VERSION
+    )
 
 
 def claim_reindex_run() -> str | None:
@@ -350,7 +375,7 @@ def _dispatch_reindex(only_stale: bool, limit: int | None) -> dict:
         rows = q.all()
 
     for file_id, owner_id in rows:
-        redaction_detect_task.delay(file_id=file_id, user_id=owner_id)
+        redaction_detect_task.delay(file_id=file_id, user_id=owner_id, only_stale=only_stale)
         dispatched += 1
 
     logger.info("Redaction reindex dispatched %d files (only_stale=%s)", dispatched, only_stale)

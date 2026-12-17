@@ -18,6 +18,7 @@ from botocore.exceptions import ClientError
 
 from app.services.watch_sources.base import BaseWatchSourceClient
 from app.services.watch_sources.base import RemoteFileInfo
+from app.services.watch_sources.base import resolve_watch_target
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -59,7 +60,7 @@ class S3WatchClient(BaseWatchSourceClient):
             import boto3
             from botocore.config import Config
 
-            self._cached_client = boto3.client(
+            client = boto3.client(
                 "s3",
                 endpoint_url=self._endpoint_url,
                 aws_access_key_id=self._access_key_id,
@@ -72,7 +73,33 @@ class S3WatchClient(BaseWatchSourceClient):
                     retries={"max_attempts": 3, "mode": "standard"},
                 ),
             )
+            if self._endpoint_url:
+                client.meta.events.register("before-send.s3", self._pin_request)
+            self._cached_client = client
         return self._cached_client
+
+    @staticmethod
+    def _pin_request(request: Any, **_kwargs: Any) -> None:
+        """Send each request to the address the SSRF guard validated, not a fresh lookup.
+
+        ``create_client`` validated the endpoint host, but botocore resolves it again when it
+        connects, so a hostname that answers a public address to the check and
+        ``169.254.169.254`` to the connection would reach the metadata service (DNS
+        rebinding). botocore has no resolver hook, so the ``before-send`` event (botocore
+        docs, "Events": it fires after signing) re-validates the host and, for a plain-HTTP
+        endpoint, rewrites the URL to the validated IP and keeps the signed ``Host`` header,
+        which is what ``resolve_pinned_target`` does for the OIDC and LLM paths.
+
+        An HTTPS endpoint is re-validated but not rewritten: botocore verifies the certificate
+        against the URL host, so an IP URL would fail TLS. That leaves a lookup between the
+        check and the connect, but cloud metadata services speak plain HTTP, so a TLS
+        handshake against one cannot succeed and nothing can be read from it.
+        """
+        target = resolve_watch_target(request.url, source_type="s3")
+        if target is None or not target.pinned or target.scheme != "http":
+            return
+        request.url = target.url
+        request.headers["Host"] = target.host_header
 
     def test_connection(self) -> tuple[bool, str]:
         try:

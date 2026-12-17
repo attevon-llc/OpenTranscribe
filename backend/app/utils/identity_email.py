@@ -37,6 +37,19 @@ def normalize_identity_email(value: str) -> str:
     return value.strip().lower()
 
 
+def identity_email_order(
+    email_column: SQLColumnExpression[str], id_column: SQLColumnExpression[int]
+) -> tuple[ColumnElement, ...]:
+    """The one order that picks a row when legacy accounts differ only in case.
+
+    The account stored in the normalised (lower-case) spelling first, then the oldest (lowest
+    id). It depends on the stored rows alone, never on how the address was typed, so a single
+    lookup, the batch lookup and the direct-SQL login all choose the same account for an
+    address. (Before audit D9, login always reached the lower-case row.)
+    """
+    return ((email_column == func.lower(email_column)).desc(), id_column.asc())
+
+
 def identity_email_match(
     email_column: SQLColumnExpression[str], id_column: SQLColumnExpression[int], email: str
 ) -> tuple[ColumnElement[bool], tuple[ColumnElement, ...]]:
@@ -44,8 +57,7 @@ def identity_email_match(
 
     Matches ``lower(email)`` against the normalised address. Accounts that predate this rule
     and differ only in case (left as they were by revision ``v502``) all match; the ordering
-    makes the answer deterministic: the account stored with exactly the spelling given (after
-    stripping) first, then the oldest (lowest id).
+    (:func:`identity_email_order`) makes the answer deterministic.
 
     Args:
         email_column: The ``email`` column of the account table.
@@ -56,5 +68,4 @@ def identity_email_match(
         ``(where, order_by)``: apply both, then take the first row.
     """
     where = func.lower(email_column) == normalize_identity_email(email)
-    order_by = ((email_column == email.strip()).desc(), id_column.asc())
-    return where, order_by
+    return where, identity_email_order(email_column, id_column)

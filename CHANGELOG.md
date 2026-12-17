@@ -430,6 +430,8 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - The per-user LLM spend report showed 0 tokens on a default install; it now reads recorded usage and returns public user ids.
 - Search filters `lang:en-US`, `lang:english` and `?language=EN` now match transcripts indexed as `en`; a language value that names no language is refused with 400 instead of matching nothing.
 - Chat leaves hidden files out of the retrieval query itself, so an unscoped turn gets the full number of excerpts it asked for, and hiding a file is never answered from a cached result that still holds it.
+- Counted chat answers (how many meetings mention a word, who spoke) no longer count files you hid when the question covers all transcripts.
+- Watch sources connect to the address their S3 endpoint or SMB server was checked at, so a hostname that changes its DNS answer after the check can no longer redirect a scan to a cloud metadata address.
 - Speaker identification checks the speaker-suggestions AI connection, the one the task uses, before it starts, so a 503 is no longer answered for the wrong connection.
 
 #### Interface
@@ -470,11 +472,16 @@ Sizes from `docker image ls` on the build host (amd64, local uncompressed size).
 - Turning MFA or PKI off in the admin settings now takes effect even when `MFA_ENABLED` or `PKI_ENABLED` is `true` in `.env`; the database setting wins, then `.env`.
 - Only one `recover_user_files` run queues a file at a time, and a file still waiting for a worker is not queued again; a duplicate delivery of the post-processing step no longer queues a file's AI tasks twice.
 - Starting a redaction re-scan while one is already queuing answers "A re-scan is already running" (in all 12 languages) instead of queuing every file twice, which could bill an LLM detector twice.
+- A second redaction reindex a minute after the first no longer scans and bills the same files twice: a file already scanned at the current detector version is skipped, while a forced reindex, an edit's re-scan and an explicit re-scan still scan.
+- Where two older accounts differ only in the case of their email, sign-in, password reset and the batch lookups now all pick the same one: the account stored in lower case, else the oldest, whatever case was typed.
+- Downgrading from 0.7.0 now removes the case-insensitive email index the upgrade added, so the database matches the earlier release, and two accounts whose emails differ only by surrounding spaces are reported with the case twins instead of going unnoticed.
 - Engine: a decode that dies part way now fails the job instead of passing truncated audio as the whole recording; a live session's end report is sent before a graceful shutdown completes; pulling a model no longer stalls the engine's other work.
 - Backups and `yt-dlp` work on the lite image: it now ships `pg_dump`, `gpg` and `deno`, and its `/app/data` and `/var/log/opentranscribe` volumes are writable by the non-root user (the erasure journal and audit fallback log failed with a permission error before).
+- Upgrading a lite install no longer leaves the `/app/data` and audit-log volumes root-owned: `./opentr.sh` start and `./opentranscribe.sh update` now repair the ownership of volumes created by an earlier lite image, so the backend can write them.
 - The lite image installs every Python requirement the full image does, so `LOG_FORMAT=json`, Microsoft sign-in, SMB and folder watch sources, metrics and the speaker cross-check no longer fail there with a missing module.
 - The offline package now ships `scripts/fix-model-permissions.sh`, which its installer names when it cannot set the models folder's owner.
 - Errors printed by the shared shell logging helper go to stderr, so a captured command output no longer swallows them.
+- File recovery is locked per user: one person's recovery no longer turns another person's request, or the administrator's all-users sweep, into a silent no-op; a run behind another for the same user waits for it, and the sweep reports any user it could not take.
 
 ## [0.6.1] - 2026-11-03
 

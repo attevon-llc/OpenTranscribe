@@ -136,3 +136,10 @@ Samba test share. Seed data: `bash scripts/setup-watch-source-test-data.sh ./wat
   `download_file(max_bytes=)` stay on the Python side.
 - `organization_id` is copied from the `watch_source` row (captured at creation), never inferred
   from the owner's memberships — keep it that way (issue #262c).
+- **Remote targets are address-pinned** (DNS rebinding): `base.resolve_watch_target` validates the
+  S3 endpoint / SMB server and returns the checked IP. SMB dials that IPv4 address
+  (`SMBWatchClient._host`) while stored paths keep the configured name (they are the dedup key).
+  S3 re-validates every request in a botocore `before-send` hook and, for plain HTTP, sends it to the
+  checked IP with the signed `Host` header kept; HTTPS is re-validated only (botocore verifies the
+  certificate against the URL host, and metadata services speak no TLS). Tests:
+  `tests/unit/test_watch_source_address_pinning.py`.

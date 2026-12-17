@@ -93,7 +93,8 @@ def _run_plan_fanout(
         remote_llm: The turn's LLM is remote, so the recurrence leg's items get the
             remote-LLM PII floor before they reach the prompt (decision D1).
         exclude_file_uuids: The caller's hidden files of an unscoped turn, left out of every
-            chunk and digest query.
+            chunk and digest query and of the counted leg's counts. The recurrence leg takes
+            none: it declines an unbounded scope, and an exclusion exists only for one.
 
     Returns:
         ``(result, counted, recurrence_result)``.
@@ -192,6 +193,7 @@ def _run_plan_fanout(
                     user_id=user_id,
                     organization_id=organization_id,
                     file_uuids=file_uuids,
+                    exclude_file_uuids=exclude_file_uuids,
                 ),
             )
         )

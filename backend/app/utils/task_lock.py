@@ -15,7 +15,7 @@ key:
 Fail closed (a concurrent duplicate destroys, duplicates or corrupts state):
     ``system_startup_recovery``, ``system.reclaim_lost_tasks``,
     ``system.reclaim_orphaned_deliveries``, ``system.health_check``,
-    ``system.recover_user_files``: reset file state and re-dispatch work, so a duplicate runs
+    ``system.recover_user_files:user:*``: reset file state and re-dispatch work, so a duplicate runs
     a job twice.
     ``search_index_maintenance``, ``opensearch_index_selfheal``, ``search_index_sweep``, ``search_reembed_degraded``,
     ``opensearch_index_structure_lock:*``: reindex / delete / recreate the shared index; two

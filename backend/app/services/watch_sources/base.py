@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.models.watch_source import WatchSource
+    from app.utils.url_validation import PinnedTarget
 
 logger = logging.getLogger(__name__)
 
@@ -75,13 +76,12 @@ class BaseWatchSourceClient(ABC):
         self.close()
 
 
-def _assert_safe_watch_target(host_or_url: str | None, *, source_type: str) -> None:
-    """Refuse a watch source pointing at internal infrastructure (issue #284 A0.10).
+def resolve_watch_target(host_or_url: str | None, *, source_type: str) -> PinnedTarget | None:
+    """Validate a watch source's server-side target and return the address that was checked.
 
     Any user can create a watch source, and its ``s3_endpoint_url`` / SMB ``server`` is
     fetched server-side — the same SSRF class as the LLM/ASR test-connection endpoints,
-    and semi-blind because the connection error surfaces in the scan status. Validated
-    here, at the single construction point, so every caller is covered.
+    and semi-blind because the connection error surfaces in the scan status.
 
     ``WATCH_ALLOW_PRIVATE_ENDPOINTS`` re-enables private targets, which is the norm for a
     self-hosted NAS on the LAN; it must stay off on a multi-tenant deployment. The flag only
@@ -89,18 +89,27 @@ def _assert_safe_watch_target(host_or_url: str | None, *, source_type: str) -> N
     same carve-out ``url_validation`` applies under ``allow_private=True``. The target is
     resolved in both modes too, so a host that does not resolve is refused.
 
+    The result carries the validated IP so the caller can connect to THAT address: validating
+    a hostname and then letting boto3 or smbprotocol resolve it again is a DNS-rebinding
+    window (the same reason ``resolve_pinned_target`` exists for the OIDC and LLM paths).
+
+    Returns:
+        The pinned target, or ``None`` when there is no target to check (a local source).
+
     Raises:
         ValueError: if the target must not be contacted.
     """
     if not host_or_url:
-        return
+        return None
 
     from app.core.config import settings
-    from app.utils.url_validation import is_safe_url
+    from app.utils.url_validation import resolve_pinned_target
 
     allow_private = settings.WATCH_ALLOW_PRIVATE_ENDPOINTS
-    safe, reason = is_safe_url(_watch_target_url(host_or_url), allow_private=allow_private)
-    if not safe:
+    target, reason = resolve_pinned_target(
+        _watch_target_url(host_or_url), allow_private=allow_private
+    )
+    if target is None:
         logger.warning("Blocked %s watch source target %r: %s", source_type, host_or_url, reason)
         if allow_private:
             raise ValueError("The configured server address could not be used.")
@@ -109,6 +118,19 @@ def _assert_safe_watch_target(host_or_url: str | None, *, source_type: str) -> N
             "reachable address, or set WATCH_ALLOW_PRIVATE_ENDPOINTS=true for a "
             "private/LAN source."
         )
+    return target
+
+
+def _assert_safe_watch_target(host_or_url: str | None, *, source_type: str) -> None:
+    """Refuse a watch source pointing at internal infrastructure (issue #284 A0.10).
+
+    Validated at the single construction point (``create_client``), so every caller is
+    covered. See :func:`resolve_watch_target` for the rules.
+
+    Raises:
+        ValueError: if the target must not be contacted.
+    """
+    resolve_watch_target(host_or_url, source_type=source_type)
 
 
 def _watch_target_url(host_or_url: str) -> str:
@@ -124,6 +146,18 @@ def _watch_target_url(host_or_url: str) -> str:
     except ValueError:
         is_v6 = False
     return f"http://[{host_or_url}]" if is_v6 else f"http://{host_or_url}"
+
+
+def _smb_connect_host(target: PinnedTarget | None) -> str | None:
+    """The validated IPv4 address to dial for an SMB server named by hostname, else ``None``.
+
+    smbprotocol resolves the server name itself when it connects, so the name is replaced by
+    the address ``resolve_watch_target`` checked. An IP literal needs nothing, and an IPv6
+    address cannot be spelled in a UNC path, so those keep the name (validated above).
+    """
+    if target is None or not target.pinned or ":" in target.address:
+        return None
+    return target.address
 
 
 def create_client(source: WatchSource) -> BaseWatchSourceClient:
@@ -168,9 +202,10 @@ def create_client(source: WatchSource) -> BaseWatchSourceClient:
             if source.encrypted_smb_password
             else None
         )
-        _assert_safe_watch_target(source.smb_server, source_type="smb")
+        smb_target = resolve_watch_target(source.smb_server, source_type="smb")
         return SMBWatchClient(
             server=source.smb_server,
+            connect_host=_smb_connect_host(smb_target),
             share=source.smb_share,
             path=source.smb_path or "/",
             username=source.smb_username,

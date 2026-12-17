@@ -984,6 +984,34 @@ preflight_fix_scratch_permissions() {
     fi
 }
 
+preflight_fix_state_volume_permissions() {
+    # The durable-state volumes app_data and audit_fallback_logs: a named volume takes its owner
+    # from the image only when it is created, so one made by an image that did not reserve the
+    # mount point (the lite image before it did) stays root-owned across an upgrade and the
+    # non-root backend gets EACCES. Standalone twin of scripts/common.sh's
+    # fix_state_volume_permissions, with the same compose-label scoping; best-effort, never
+    # added to `problems`.
+    if command -v fix_state_volume_permissions > /dev/null 2>&1; then
+        fix_state_volume_permissions
+    elif command -v docker > /dev/null 2>&1; then
+        local state_project state_name state_vol state_owner
+        state_project=$(printf '%s' "${COMPOSE_PROJECT_NAME:-${PWD##*/}}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
+        [ -n "$state_project" ] || return 0
+        for state_name in app_data audit_fallback_logs; do
+            state_vol=$(docker volume ls -q \
+                --filter "label=com.docker.compose.project=${state_project}" \
+                --filter "label=com.docker.compose.volume=${state_name}" 2>/dev/null | head -1)
+            [ -n "$state_vol" ] || continue
+            state_owner=$(docker run --rm -v "$state_vol:/state" alpine:3 stat -c '%u' /state 2>/dev/null || echo unknown)
+            [ "$state_owner" = "1000" ] && continue
+            docker run --rm -v "$state_vol:/state" alpine:3 sh -c "chown -R $CONTAINER_UID_GID /state" \
+                > /dev/null 2>&1 \
+                && echo -e "${BLUE}🔧 ${state_name} permissions fixed${NC}" \
+                || echo -e "${YELLOW}⚠️  Could not fix ${state_name} permissions; the backend may fail to write it${NC}"
+        done
+    fi
+}
+
 preflight_print_notices() {
     # issue #709: stale .env VALUES (key present, value rotted) — warn only, never blocking
     # and never rewritten. Printed here, before teardown, alongside the other preflight
@@ -1030,6 +1058,7 @@ preflight_upgrade_env() {
     declare -F ot_require_service_credentials >/dev/null && { ot_require_service_credentials .env || return 1; }
 
     preflight_fix_scratch_permissions
+    preflight_fix_state_volume_permissions
 
     preflight_print_notices
 

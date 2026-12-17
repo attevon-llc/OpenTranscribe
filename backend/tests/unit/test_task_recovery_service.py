@@ -38,6 +38,7 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -464,30 +465,91 @@ def test_a_long_pending_file_is_requeued_only_when_no_task_is_active(
     assert stats["tasks_retried"] == len(expected)
 
 
-def test_an_overlapping_recover_user_files_run_queues_nothing(monkeypatch):
+def _wire_recovery(monkeypatch, locks, problem_files_by_user, recovered):
+    """Point the task at in-memory locks, no database, and a per-user file finder."""
     from app.tasks import recovery
-    from app.utils import task_lock
 
-    queued: list[str] = []
-    overlapping: list[dict] = []
+    def _find(_db, user_id, organization_id):
+        if user_id:
+            return list(problem_files_by_user.get(user_id, []))
+        return [f for files in problem_files_by_user.values() for f in files]
 
     def _recover(_db, files):
-        queued.extend(files)
-        if len(queued) == 1:  # the second run starts while the first is still working
-            overlapping.append(recovery.recover_user_files_task.run(7))
-        return {"files_recovered": 0, "tasks_retried": len(files), "files_completed": 0}
+        recovered.extend(files)
+        return {"files_recovered": len(files), "tasks_retried": 0, "files_completed": 0}
 
-    monkeypatch.setattr(task_lock, "task_lock_manager", _InMemoryLocks())
+    monkeypatch.setattr(recovery, "task_lock_manager", locks)
     monkeypatch.setattr(recovery, "session_scope", lambda: nullcontext(MagicMock()))
-    monkeypatch.setattr(
-        recovery.task_detection_service,
-        "find_user_problem_files",
-        lambda _db, _user_id, organization_id: ["file-of-user-7"],
-    )
+    monkeypatch.setattr(recovery.task_detection_service, "find_user_problem_files", _find)
     monkeypatch.setattr(recovery.task_recovery_service, "recover_user_files", _recover)
+    return recovery
+
+
+def test_an_overlapping_recover_user_files_run_queues_nothing(monkeypatch):
+    locks = _InMemoryLocks()
+    recovered: list[Any] = []
+    overlapping: list[dict] = []
+    files = {7: [SimpleNamespace(id=1, user_id=7)]}
+    recovery = _wire_recovery(monkeypatch, locks, files, recovered)
+    real_recover = recovery.task_recovery_service.recover_user_files
+
+    started: list[bool] = []
+
+    def _recover_then_overlap(db, found):
+        if not started:  # the second run starts while the first is still working
+            started.append(True)
+            overlapping.append(recovery.recover_user_files_task.run(7))
+        return real_recover(db, found)
+
+    monkeypatch.setattr(recovery.task_recovery_service, "recover_user_files", _recover_then_overlap)
 
     summary = recovery.recover_user_files_task.run(7)
 
-    assert queued == ["file-of-user-7"]
-    assert summary["tasks_retried"] == 1
+    assert len(recovered) == 1
+    assert summary["files_recovered"] == 1
     assert overlapping[0]["skipped"] is True
+    assert "user 7" in overlapping[0]["reason"]
+
+
+def test_another_users_recovery_is_not_blocked_by_a_running_one(monkeypatch):
+    """User A's request must not make user B's (or the sweep's) run a silent no-op."""
+    locks = _InMemoryLocks()
+    recovered: list[Any] = []
+    files = {7: [SimpleNamespace(id=1, user_id=7)], 8: [SimpleNamespace(id=2, user_id=8)]}
+    recovery = _wire_recovery(monkeypatch, locks, files, recovered)
+    other: list[dict] = []
+    real_recover = recovery.task_recovery_service.recover_user_files
+
+    started: list[bool] = []
+
+    def _recover_then_other_user(db, found):
+        if not started:
+            started.append(True)
+            other.append(recovery.recover_user_files_task.run(8))
+        return real_recover(db, found)
+
+    monkeypatch.setattr(
+        recovery.task_recovery_service, "recover_user_files", _recover_then_other_user
+    )
+
+    recovery.recover_user_files_task.run(7)
+
+    assert "skipped" not in other[0]
+    assert sorted(f.id for f in recovered) == [1, 2]
+
+
+def test_the_sweep_recovers_every_free_user_and_reports_the_one_it_could_not_take(monkeypatch):
+    locks = _InMemoryLocks()
+    recovered: list[Any] = []
+    files = {
+        7: [SimpleNamespace(id=1, user_id=7)],
+        8: [SimpleNamespace(id=2, user_id=8)],
+    }
+    recovery = _wire_recovery(monkeypatch, locks, files, recovered)
+    locks.held.add("system.recover_user_files:user:7")  # user 7's own run is in flight
+
+    summary = recovery.recover_user_files_task.run()
+
+    assert [f.id for f in recovered] == [2]
+    assert summary["users_skipped"] == [7]
+    assert "skipped" not in summary

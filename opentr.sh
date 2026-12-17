@@ -2504,7 +2504,7 @@ start_app() {
   # Fix pipeline_scratch volume permissions (created by compose above) —
   # the volume is root-owned by default, which breaks the shared-memory
   # handoff between CPU preprocess and GPU/embedding workers.
-  fix_pipeline_scratch_permissions
+  fix_volume_permissions
 
   # Baked stack: prove the containers run the code this invocation built
   # (issue #528) — compose has served a stale image here despite --force-recreate.
@@ -2795,7 +2795,7 @@ reset_and_init() {
   fi
 
   # Fix pipeline_scratch volume permissions (recreated after reset).
-  fix_pipeline_scratch_permissions
+  fix_volume_permissions
 
   # `up --wait` already waited for every healthcheck, the backend's included; verify_stack_health
   # closes its known race (issue #962), the same check `start` makes. No poll.
@@ -3434,7 +3434,7 @@ case "$1" in
     fi
 
     # Fix pipeline_scratch volume permissions in case it was recreated.
-    fix_pipeline_scratch_permissions
+    fix_volume_permissions
 
     echo "✅ Backend services rebuilt successfully."
     ;;

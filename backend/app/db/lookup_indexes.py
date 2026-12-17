@@ -50,13 +50,17 @@ USER_LOOKUP_INDEXES = (USER_SUPER_ADMIN,)
 
 _CASE_COLLISIONS_SQL = text(
     "SELECT count(*) AS groups, coalesce(sum(n), 0) AS accounts FROM ("
-    '  SELECT count(*) AS n FROM "user" GROUP BY lower(email) HAVING count(*) > 1'
+    '  SELECT count(*) AS n FROM "user" GROUP BY lower(btrim(email)) HAVING count(*) > 1'
     ") AS g"
 )
 
 
 def email_case_collisions(conn: Connection) -> tuple[int, int]:
-    """``(addresses, accounts)``: addresses held by more than one account, ignoring case."""
+    """``(addresses, accounts)``: addresses held by more than one account, ignoring case.
+
+    Grouped by ``lower(btrim(email))``, the form the application stores and revision v502 groups
+    by, so a pair that differs only in case or surrounding space is one address here too.
+    """
     groups, accounts = conn.execute(_CASE_COLLISIONS_SQL).one()
     return int(groups), int(accounts)
 
@@ -79,7 +83,7 @@ def ensure_email_index(conn: Connection) -> dict[str, str]:
             "Not building %s: %d email address(es) are held by %d accounts that differ only "
             "in case (left by revision v502; see system_settings %r). Sign-in resolves each "
             "address to the account "
-            "stored with the exact spelling typed, else the oldest. An administrator resolves "
+            "stored with the lower-case spelling, else the oldest. An administrator resolves "
             "them by renaming or deleting one account of each pair; the index is built on the "
             "next start.",
             USER_LOWER_EMAIL_UNIQUE.name,

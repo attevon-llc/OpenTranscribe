@@ -448,6 +448,44 @@ fix_pipeline_scratch_permissions() {
   return 1
 }
 
+# The two durable-state named volumes the non-root backend writes: app_data (/app/data, the GDPR
+# erasure journal) and audit_fallback_logs (/var/log/opentranscribe). The backend images chown
+# those mount points at build time, but a named volume takes its ownership from the image only
+# when it is CREATED, so a volume made by an image that did not reserve them (the lite image
+# before it did) stays root-owned after an upgrade and the app user gets EACCES. Same project
+# scoping and busybox pattern as fix_pipeline_scratch_permissions; the stat probe makes it a
+# no-op once the volume is owned by UID 1000. Safe to run on every start/upgrade.
+fix_state_volume_permissions() {
+  command -v docker &> /dev/null || return 0
+  declare -F ot_compose_project > /dev/null || return 0
+  local project name vol owner
+  project=$(ot_compose_project)
+  [ -n "$project" ] || return 0
+  for name in app_data audit_fallback_logs; do
+    vol=$(docker volume ls -q \
+      --filter "label=com.docker.compose.project=${project}" \
+      --filter "label=com.docker.compose.volume=${name}" 2>/dev/null | head -1)
+    [ -n "$vol" ] || continue
+    owner=$(docker run --rm -v "$vol:/state" busybox:latest stat -c '%u' /state 2>/dev/null || echo "unknown")
+    [ "$owner" = "1000" ] && continue
+    echo "🔧 Fixing ${name} volume permissions for non-root container (UID 1000)..."
+    if docker run --rm -v "$vol:/state" busybox:latest \
+        sh -c "chown -R $CONTAINER_UID_GID /state" > /dev/null 2>&1; then
+      echo "✅ ${name} permissions fixed"
+    else
+      echo "⚠️  Warning: Could not fix ${name} permissions; the backend may fail to write it."
+      echo "   Manual fix: docker run --rm -v $vol:/state busybox chown -R $CONTAINER_UID_GID /state"
+    fi
+  done
+  return 0
+}
+
+# Every named-volume ownership repair a start, reset or rebuild needs (one call site per path).
+fix_volume_permissions() {
+  fix_pipeline_scratch_permissions
+  fix_state_volume_permissions
+}
+
 # Host CPU architecture, normalized to the names Docker/OCI manifests use
 # (amd64 / arm64), so a caller never has to know that `uname -m` says x86_64 on
 # one and aarch64 on the other. Anything else is echoed through unchanged.

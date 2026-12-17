@@ -43,8 +43,8 @@
 #   mutmut reuses it as a cache across runs. It is ~330k lines of DELIBERATELY
 #   CORRUPTED source, so nothing may scan it. bandit is the one that bit us — it walks
 #   the filesystem, not the git index, so gitignoring was not enough and pre-commit
-#   failed on a finding inside a mutant. It is excluded in backend/pyproject.toml
-#   ([tool.bandit] exclude_dirs). Add any new repo-wide scanner to that list too, and
+#   failed on a finding inside a mutant. The bandit hook excludes it with
+#   `-x backend/mutants` (.pre-commit-config.yaml). Exclude it from any new repo-wide scanner too, and
 #   use --clean when you are done with a run.
 #
 # Usage:
@@ -81,6 +81,8 @@ BACKEND="$REPO_ROOT/backend"
 # OT_MUTATION_VENV: a --parallel worktree shares the main checkout's venv (one install, not N).
 VENV_BIN="${OT_MUTATION_VENV:-$BACKEND/venv}/bin"
 #: The directory mutmut runs in, holding its mutants/ cache (a test points it elsewhere).
+#: Read by the sourced lib/mutation-evidence.sh; the shellcheck hook runs without -x, so it cannot see that use.
+# shellcheck disable=SC2034
 MUTANTS_ROOT="$BACKEND"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'

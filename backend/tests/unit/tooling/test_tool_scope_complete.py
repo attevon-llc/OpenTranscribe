@@ -27,7 +27,7 @@ import yaml
 
 pytestmark = pytest.mark.unit
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 HOOK_CONFIG = REPO_ROOT / ".pre-commit-config.yaml"
 
 #: tool -> the hook ids whose union is that tool's scope.

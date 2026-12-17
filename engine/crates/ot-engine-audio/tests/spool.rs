@@ -220,7 +220,11 @@ async fn a_blocking_reader_waits_for_the_writer_for_a_bounded_time() {
     let reader = std::sync::Arc::new(writer.reader());
     let wait = |seen: u64, ms: u64| {
         let reader = std::sync::Arc::clone(&reader);
-        tokio::task::spawn_blocking(move || reader.wait_for_more(seen, Duration::from_millis(ms)))
+        tokio::task::spawn_blocking(move || {
+            reader
+                .wait_for_more(seen, Duration::from_millis(ms))
+                .unwrap()
+        })
     };
 
     assert_eq!(wait(0, 30).await.unwrap(), Wait::TimedOut);
@@ -243,8 +247,30 @@ async fn a_blocking_reader_waits_for_the_writer_for_a_bounded_time() {
     let reader = std::sync::Arc::new(writer.reader());
     let waiting = {
         let reader = std::sync::Arc::clone(&reader);
-        tokio::task::spawn_blocking(move || reader.wait_for_more(0, Duration::from_secs(5)))
+        tokio::task::spawn_blocking(move || {
+            reader.wait_for_more(0, Duration::from_secs(5)).unwrap()
+        })
     };
     drop(writer);
     assert_eq!(waiting.await.unwrap(), Wait::Ended);
+}
+
+/// A wait from a thread with no tokio runtime cannot be driven. It must not read a spool whose
+/// writer is still going as ended.
+#[test]
+fn a_wait_off_the_runtime_does_not_report_the_recording_ended() {
+    use ot_engine_audio::spool::{PcmError, PcmRead};
+
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let (_tmp, spool_dir) = dir(1 << 24);
+    let writer = runtime.block_on(async { spool_dir.writer(PcmFormat::S16).unwrap() });
+    let reader = writer.reader();
+    let got = std::thread::spawn(move || reader.wait_for_more(0, Duration::from_millis(30)))
+        .join()
+        .unwrap();
+    assert!(
+        matches!(got, Err(PcmError::NoRuntime)),
+        "a writer still going read as {got:?}"
+    );
+    drop(writer);
 }

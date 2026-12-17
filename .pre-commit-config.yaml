@@ -706,6 +706,16 @@ repos:
         additional_dependencies: ['yamllint==1.38.0']
         pass_filenames: false
         files: \.ya?ml$|^scripts/guards/(check_yaml_lint\.py|_baseline\.py|config/yamllint\.yaml|baselines/yaml_lint\.txt)$
+      # SQLFluff (https://docs.sqlfluff.com/en/stable/, postgres dialect, the placeholder templater:
+      # scripts/guards/config/sqlfluff.cfg) over every tracked .sql file, counted per path::rule
+      # against baselines/sql_lint.txt; refuses any sqlfluff but the requirements-dev.txt pin.
+      - id: guard-sql-lint
+        name: SQL lint ratchet (sqlfluff, baselined)
+        entry: python scripts/guards/check_sql_lint.py
+        language: python
+        additional_dependencies: ['sqlfluff==4.6.1']
+        pass_filenames: false
+        files: \.sql$|^scripts/guards/(check_sql_lint\.py|_baseline\.py|config/sqlfluff\.cfg|baselines/sql_lint\.txt)$
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

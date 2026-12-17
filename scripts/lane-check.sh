@@ -47,6 +47,7 @@ HOOK_GUARDS=(
     "docstrings=guard-docstrings"
     "check-i18n=i18n-parity"
     "audit-tests=audit-tests"
+    "sql-lint=guard-sql-lint"
     "yaml-lint=guard-yaml-lint"
     "naming-leaks=guard-naming-leaks"
     "layout-root=guard-root-entries"

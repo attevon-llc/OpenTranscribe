@@ -134,6 +134,7 @@ def test_engine_proto_drift_hook_uses_the_exact_dev_pin() -> None:
     ("hook_id", "package"),
     [
         ("guard-yaml-lint", "yamllint"),
+        ("guard-sql-lint", "sqlfluff"),
     ],
 )
 def test_lint_ratchet_hooks_use_the_exact_dev_pin(hook_id: str, package: str) -> None:

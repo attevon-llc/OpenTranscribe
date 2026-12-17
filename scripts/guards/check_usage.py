@@ -291,9 +291,9 @@ class _Constants:
         return self._cache[dotted]
 
     def for_module(self, tree: ast.Module) -> dict[str, str]:
-        """Own constants and ``from app.x import NAME`` constants (one import hop)."""
+        """Own constants and ``from app.x import NAME`` constants (one import hop, any scope)."""
         consts = _module_constants(tree)
-        for node in tree.body:
+        for node in ast.walk(tree):  # a function-local import names a constant too
             if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith('app.'):
                 theirs = self._of_module(node.module)
                 for item in node.names:
@@ -385,16 +385,23 @@ class _Callers(ast.NodeVisitor):
         for child in (*node.args.defaults, *node.body):
             self.visit(child)
 
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        # ``task.delay(...)`` and ``enqueue=task.delay`` (the callable handed on) both dispatch
+        if node.attr in _CALL_ATTRS:
+            self._record_function(node.value)
+        self.generic_visit(node)
+
+    def _record_function(self, base: ast.expr) -> None:
+        name = base.attr if isinstance(base, ast.Attribute) else getattr(base, 'id', None)
+        if name:
+            self.functions.add(self.alias.get(name, name))
+
     def visit_Call(self, node: ast.Call) -> None:
-        func = node.func
-        if isinstance(func, ast.Attribute) and func.attr in _CALL_ATTRS:
-            base = func.value
-            name = base.attr if isinstance(base, ast.Attribute) else getattr(base, 'id', None)
-            if name:
-                self.functions.add(self.alias.get(name, name))
         for arg in (*node.args, *(kw.value for kw in node.keywords)):
             if s := self._string(arg):
                 self.names.add(s)
+            elif isinstance(arg, ast.Name):  # the task object handed to a queueing helper
+                self.functions.add(self.alias.get(arg.id, arg.id))
         self.generic_visit(node)
 
     def visit_Dict(self, node: ast.Dict) -> None:

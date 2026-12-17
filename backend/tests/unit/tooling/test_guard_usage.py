@@ -139,6 +139,50 @@ def test_callers_are_recognised(tmp_path: Path) -> None:
         assert f"task-no-caller::{task}" not in found, task
 
 
+SHAPE_TASKS = """
+from app.celery import celery_app
+
+@celery_app.task(name="s.by_local_import")
+def by_local_import_task(): ...
+
+@celery_app.task(name="s.as_object")
+def as_object_task(): ...
+
+@celery_app.task(name="s.delay_callable")
+def delay_callable_task(): ...
+
+@celery_app.task(name="s.truly_unused")
+def truly_unused_task(): ...
+"""
+SHAPE_CALLERS = """
+from app.tasks.shapes import as_object_task, delay_callable_task
+
+def notify(user):
+    from app.core.shape_names import LOCAL_IMPORT_TASK
+
+    dispatch_mail(LOCAL_IMPORT_TASK, user)
+
+def start(queue):
+    queue(as_object_task, 1)
+    submit(enqueue=delay_callable_task.delay)
+"""
+
+
+@pytest.mark.parametrize("task", ["s.by_local_import", "s.as_object", "s.delay_callable"])
+def test_dispatch_shapes_are_callers(tmp_path: Path, task: str) -> None:
+    root = _tree(
+        tmp_path,
+        **{
+            "backend/app/tasks/shapes.py": SHAPE_TASKS,
+            "backend/app/core/shape_names.py": 'LOCAL_IMPORT_TASK = "s.by_local_import"\n',
+            "backend/app/shape_callers.py": SHAPE_CALLERS,
+        },
+    )
+    found = _findings(root)
+    assert f"task-no-caller::{task}" not in found
+    assert "task-no-caller::s.truly_unused" in found
+
+
 def test_a_test_request_covers_only_its_method_and_path(tmp_path: Path) -> None:
     found = _findings(_tree(tmp_path))
     assert "endpoint-no-test::GET /api/files/{file_uuid}" not in found

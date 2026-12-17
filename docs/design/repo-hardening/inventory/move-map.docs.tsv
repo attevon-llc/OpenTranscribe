@@ -1,0 +1,557 @@
+old path	new path	action	work item	contract row	self-paths	status	verified
+docs/ARCHITECTURE.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/architecture.md
+docs/ASR_CLOUD_TESTING.md	DELETE	DELETE	DOC-2	-	-	applied	carried: provider setup and checks are in docs-carryover.md (Models and integrations); providers are on features/transcription.md
+docs/AUTH_DEPLOYMENT_GUIDE.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (backend/app/core/config.py, backend/tests/e2e/test_ldap_oidc.py). Site: authentication/overview.md and the page of each method
+docs/BACKEND_DOCUMENTATION.md	DELETE	DELETE	DOC-2	-	-	applied	history: an index of files, most of them deleted; backend/CLAUDE.md is the map
+docs/BENCHMARK_GUIDE.md	DELETE	DELETE	DOC-2	-	-	applied	history: v0.4.0 Python pipeline benchmark procedure; developer-guide/performance-testing.md is the live page
+docs/BENCHMARK_RESULTS.md	docs/results/BENCHMARK_RESULTS.md	move	DOC-2	-	-	proposed	history of the Python pipeline, kept as measured evidence: cited by scripts/benchmark_concurrency_sweep.sh, scripts/collate_benchmark.py
+docs/BUILD_PIPELINE.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (scripts/README.md, security-reports/README.md). Site: developer-guide/releasing.md
+docs/CACHE_INVALIDATION.md	DELETE	DELETE	DOC-2	-	-	applied	carried: whole guide is in docs-carryover.md (Developers)
+docs/CODE_OF_CONDUCT.md	keep	keep	-	-	-	keep	confirmed (tracked; one of the two loose files the layout test allows)
+docs/CONTRIBUTING.md	keep	keep	-	-	-	keep	confirmed (tracked; one of the two loose files the layout test allows)
+docs/CPU_MODE_TESTING.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/full-test-matrix.md and installation/deployment-variants.md (manual test plan, now automated)
+docs/CROSS_PLATFORM_README.md	DELETE	DELETE	DOC-2	-	-	applied	history: v0.4.0 platform notes; installation/hardware-requirements.md and installation/deployment-variants.md
+docs/CUSTOM_DOMAIN_SETUP.md	DELETE	DELETE	DOC-2	-	-	applied	carried: the DNS record summary is in docs-carryover.md (Developers); the rest is a finished one-time setup
+docs/DEV_BACKEND_REDEPLOY.md	DELETE	DELETE	DOC-2	-	-	applied	covered: operations/deployment-configuration.md and configuration/multi-gpu-scaling.md (the audit found its service list wrong, inventory/cross-language.md)
+docs/DOCKER_DEPLOYMENT.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/releasing.md and installation/_generated/images.md
+docs/ENV_VARIABLES_FIPS_140_3.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (backend/app/core/startup_validation.py). Site: operations/fips-mode.md and configuration/environment-variables.md
+docs/FIPS_140_3_COMPLIANCE.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (backend/app/core/startup_validation.py, docs-site/docs/features/authentication.md, docs-site/src/data/roadmap.json). Site: operations/fips-mode.md
+docs/FIPS_COMPLIANCE.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (scripts/guards/allowlists/doc_references.txt). Site: operations/fips-mode.md; goes with FIPS_140_3_COMPLIANCE.md, which sends readers to its validated-module section (carry that section first if the site page lacks it)
+docs/GPU_OPTIMIZATION_PATCHES.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/GPU_OPTIMIZATION_RESULTS.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/GPU_PIPELINE_OPTIMIZATION_PLAN.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/GPU_PROFILING.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/INSTALLATION.md	DELETE	DELETE	DOC-2	-	-	applied	covered: installation/docker-compose.md, installation/gpu-setup.md, installation/troubleshooting.md
+docs/KEYCLOAK_SETUP.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (backend/app/auth/CLAUDE.md, backend/tests/AUTH_TEST_SETUP.md, docs-site/blog/2026-04-14-v0.4.1-release.md, scripts/test-all-auth.sh). Site: authentication/oidc.md (the file is an 8-line pointer)
+docs/LDAP_AUTH.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (README.md, backend/app/auth/CLAUDE.md, backend/tests/unit/test_ldap_doc_facts.py, scripts/notes/test-overlays.md). Site: authentication/ldap.md; backend/tests/unit/test_ldap_doc_facts.py reads this file and must read the site page instead
+docs/LOCAL_LLM_FIREWALL.md	DELETE	DELETE	DOC-2	-	-	applied	covered: operations/security-hardening.md (ufw, host.docker.internal, bridge address) and features/llm-integration.md
+docs/MIGRATION_STRATEGY.md	DELETE	DELETE	DOC-2	-	-	applied	covered: operations/upgrading.md and operations/runbooks.md; the v0.4.0 upgrade steps are history
+docs/NGINX_SETUP.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (backend/tests/unit/test_lan_nginx_install.py, docs-site/blog/2025-12-15-v0.3.0-release.md, nginx/ssl/.gitkeep). Site: configuration/nginx-setup.md (the file is a 14-line pointer); backend/tests/unit/test_lan_nginx_install.py reads it
+docs/OIDC_SETUP.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (README.md, backend/app/auth/CLAUDE.md, backend/app/core/startup_validation.py, backend/tests/e2e/test_ldap_oidc.py, docker-compose.authentik.yml, scripts/notes/test-overlays.md). Site: authentication/oidc.md
+docs/ONNX_PRECONVERSION.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/OPENSEARCH_ML_COMMONS_GUIDE.md	DELETE	DELETE	DOC-2	-	-	applied	covered: configuration/neural-search-setup.md and developer-guide/neural-search-internals.md; the app no longer registers a model itself
+docs/PIPELINE_TIMING.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (backend/app/api/endpoints/admin_timing.py, backend/app/api/endpoints/files/complete_upload.py, backend/app/models/pipeline_timing.py, backend/app/services/minio_service.py, scripts/notes/soak-watch-source.md, scripts/stack_app/soak_db.py, scripts/stack_app/soak_report.py). Site: operations/monitoring.md names the table only: carry the marker reference to developer-guide/performance-testing.md first
+docs/PKI_SETUP.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (README.md, backend/app/auth/CLAUDE.md, scripts/notes/test-overlays.md, scripts/release-tests/isolated-prod-env.sh, scripts/test-all-auth.sh). Site: authentication/pki.md and developer-guide/pki-testing.md
+docs/PROMPT_ENGINEERING_GUIDE.md	DELETE	DELETE	DOC-2	-	-	applied	covered: operations/prompt-engineering.md; the docstring of backend/app/services/topic_extraction_service.py now cites that page
+docs/PROMPT_ENGINEERING_README.md	DELETE	DELETE	DOC-2	-	-	applied	history: index of a January 2025 prompt change
+docs/PROMPT_IMPROVEMENTS_IMPLEMENTATION.md	DELETE	DELETE	DOC-2	-	-	applied	history: summary of a January 2025 prompt change
+docs/PYANNOTE_OPTIMIZATION_SUMMARY.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/README_OPTIMIZATION.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x); verdict delete in inventory/readmes.tsv
+docs/RELEASE_PROCESS.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (.claude/skills/release/SKILL.md, docs-site/docs/developer-guide/releasing.md). Site: developer-guide/releasing.md (the file is a 49-line pointer)
+docs/REMOTE_BUILDER_QUICKSTART.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/releasing.md (remote builder, setup-remote-builder.sh)
+docs/SEARCH_ARCHITECTURE.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/neural-search-internals.md and user-guide/search-and-filters.md
+docs/SECURITY.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (.github/ISSUE_TEMPLATE/config.yml, docs-site/docs/operations/security-hardening.md, scripts/guards/check_layout.py, security-reports/README.md). Site: the root SECURITY.md and operations/security-hardening.md; scripts/guards/check_layout.py names this file
+docs/SECURITY_SCANNING.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/releasing.md (scan stage), developer-guide/code-quality.md, operations/verify-images.md
+docs/SQUARESPACE_DNS_QUICKSTART.md	DELETE	DELETE	DOC-2	-	-	applied	history: finished one-time DNS setup; the record summary is carried from CUSTOM_DOMAIN_SETUP.md
+docs/SUPER_ADMIN_GUIDE.md	DELETE	DELETE	DOC-2	-	-	applied	covered: user-guide/admin-authentication-settings.md, user-guide/admin-panel.md, authentication/overview.md
+docs/TESTING_CHECKLIST.md	DELETE	DELETE	DOC-2	-	-	applied	covered: developer-guide/testing.md and developer-guide/pki-testing.md (manual checklist, now automated)
+docs/TRANSCRIPTION_OPTIMIZATION.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/TRITON_INFERENCE_RESEARCH.md	DELETE	DELETE	DOC-2	-	-	applied	history: March 2026 study of serving the Python models; the engine replaced that design
+docs/UPLOAD_SPEED_BENCHMARK_RESULTS.md	DELETE	DELETE	DOC-2	-	-	applied	history: April 2026 Python pipeline measurement
+docs/VERIFICATION_CHECKLIST.md	DELETE	DELETE	DOC-2	-	-	applied	history: v0.4.0 installer checklist
+docs/VLLM_OPTIMIZATION.md	DELETE	DELETE	DOC-2	-	-	applied	covered: operations/performance-tuning.md; the rest is one host's v0.4.0 settings
+docs/WHISPER_TIMESTAMP_DRIFT_RESEARCH.md	DELETE	DELETE	DOC-2	-	-	applied	history: Python pipeline (self-labelled v0.6.x)
+docs/YOUTUBE_ANTI_BOT_QUICKSTART.md	DELETE	DELETE	DOC-2	-	-	applied	carried: the settings and recovery steps are in docs-carryover.md (Using the app), taken from YOUTUBE_COOKIE_AUTH.md
+docs/YOUTUBE_COOKIE_AUTH.md	DELETE	DELETE	DOC-2	-	-	applied	carried: setup, ban recovery, settings and troubleshooting are in docs-carryover.md (Using the app)
+docs/abuse-and-takedown.md	docs/security/abuse-and-takedown.md	move	DOC-2	-	y	proposed	live policy cited by 17 files outside docs/ (code, tests, site pages, .env.example); the tool rewrites them
+docs/agent-workflow/pre-commit-and-concurrent-writers.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/agent-workflow/where-files-live.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/benchmark-corpus/corpus.json	docs/results/benchmark-corpus/corpus.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/embed_drift_windows.json	docs/results/benchmark-corpus/embed_drift_windows.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/load_mix_g5.json	docs/results/benchmark-corpus/load_mix_g5.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/model_parity_sets.json	docs/results/benchmark-corpus/model_parity_sets.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/paper_timing_t3.json	docs/results/benchmark-corpus/paper_timing_t3.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/paper_timing_t8.json	docs/results/benchmark-corpus/paper_timing_t8.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/paper_tonight_ami8.json	docs/results/benchmark-corpus/paper_tonight_ami8.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/paper_tonight_icsi4.json	docs/results/benchmark-corpus/paper_tonight_icsi4.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_ami_test16.json	docs/results/benchmark-corpus/parity_ami_test16.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_baseline3.json	docs/results/benchmark-corpus/parity_baseline3.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_full.json	docs/results/benchmark-corpus/parity_full.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_icsi_s8.json	docs/results/benchmark-corpus/parity_icsi_s8.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_karpathy.json	docs/results/benchmark-corpus/parity_karpathy.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_karpathy_10m.json	docs/results/benchmark-corpus/parity_karpathy_10m.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_ladder.json	docs/results/benchmark-corpus/parity_ladder.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_refs.sha256	docs/results/benchmark-corpus/parity_refs.sha256	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_refs_karpathy.sha256	docs/results/benchmark-corpus/parity_refs_karpathy.sha256	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/parity_thresholds.json	docs/results/benchmark-corpus/parity_thresholds.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/speaker_bank.sha256	docs/results/benchmark-corpus/speaker_bank.sha256	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/speaker_bank_keys.json	docs/results/benchmark-corpus/speaker_bank_keys.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/speaker_bank_sets.json	docs/results/benchmark-corpus/speaker_bank_sets.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-corpus/wn_oracle_windows.json	docs/results/benchmark-corpus/wn_oracle_windows.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/branch_upload_after_2026-04-26.csv	DELETE	DELETE	DOC-2	-	-	applied	its only reader was the deleted UPLOAD_SPEED_BENCHMARK_RESULTS.md
+docs/benchmark-results/master_upload_baseline_2026-04-26.csv	DELETE	DELETE	DOC-2	-	-	applied	its only reader was the deleted UPLOAD_SPEED_BENCHMARK_RESULTS.md
+docs/benchmark-results/v080/bank/README.md	docs/results/benchmarks/v080/bank/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/cluster_oracle_b3_7af9b7dc8fba0d96_t0.3.json	docs/results/benchmarks/v080/bank/cluster_oracle_b3_7af9b7dc8fba0d96_t0.3.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/cluster_oracle_b3_7af9b7dc8fba0d96_t0.75.json	docs/results/benchmarks/v080/bank/cluster_oracle_b3_7af9b7dc8fba0d96_t0.75.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/cluster_oracle_b3_802ad10cf472a6b7_t0.3.json	docs/results/benchmarks/v080/bank/cluster_oracle_b3_802ad10cf472a6b7_t0.3.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/cluster_oracle_b3_802ad10cf472a6b7_t0.75.json	docs/results/benchmarks/v080/bank/cluster_oracle_b3_802ad10cf472a6b7_t0.75.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/cluster_oracle_b3_d9afb5fdf1d8df9b_t0.5.json	docs/results/benchmarks/v080/bank/cluster_oracle_b3_d9afb5fdf1d8df9b_t0.5.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/cluster_oracle_b3_d9afb5fdf1d8df9b_t0.75.json	docs/results/benchmarks/v080/bank/cluster_oracle_b3_d9afb5fdf1d8df9b_t0.75.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/cluster_oracle_b3_d9afb5fdf1d8df9b_t0.9.json	docs/results/benchmarks/v080/bank/cluster_oracle_b3_d9afb5fdf1d8df9b_t0.9.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_cluster_b3_reference_speaker.json	docs/results/benchmarks/v080/bank/scores_cluster_b3_reference_speaker.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_cluster_b3_reference_turn.json	docs/results/benchmarks/v080/bank/scores_cluster_b3_reference_turn.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_cluster_b3_v070_native.json	docs/results/benchmarks/v080/bank/scores_cluster_b3_v070_native.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_cluster_b3_v070_pyannote.json	docs/results/benchmarks/v080/bank/scores_cluster_b3_v070_pyannote.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_cluster_meetings_reference_complete.json	docs/results/benchmarks/v080/bank/scores_cluster_meetings_reference_complete.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_cluster_meetings_reference_nearest_centroid.json	docs/results/benchmarks/v080/bank/scores_cluster_meetings_reference_nearest_centroid.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_diar_b3_v070_native.json	docs/results/benchmarks/v080/bank/scores_diar_b3_v070_native.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/bank/scores_diar_b3_v070_pyannote.json	docs/results/benchmarks/v080/bank/scores_diar_b3_v070_pyannote.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/f2/README.md	docs/results/benchmarks/v080/f2/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/README.md	docs/results/benchmarks/v080/gpum/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/closing-1180.md	docs/results/benchmarks/v080/gpum/closing-1180.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/closing-511.md	docs/results/benchmarks/v080/gpum/closing-511.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/closing-713.md	docs/results/benchmarks/v080/gpum/closing-713.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/configs.json	docs/results/benchmarks/v080/gpum/configs.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/matrix/chk-a10g-24g.txt	docs/results/benchmarks/v080/gpum/matrix/chk-a10g-24g.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/matrix/chk-a6000-48g.txt	docs/results/benchmarks/v080/gpum/matrix/chk-a6000-48g.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/matrix/chk-cpu.txt	docs/results/benchmarks/v080/gpum/matrix/chk-cpu.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/matrix/chk-l4-24g.txt	docs/results/benchmarks/v080/gpum/matrix/chk-l4-24g.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/matrix/chk-rtx3080ti-12g.txt	docs/results/benchmarks/v080/gpum/matrix/chk-rtx3080ti-12g.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/matrix/chk-t4-16g.txt	docs/results/benchmarks/v080/gpum/matrix/chk-t4-16g.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/12g-a/host.txt	docs/results/benchmarks/v080/gpum/runs/12g-a/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/12g-a/probe.json	docs/results/benchmarks/v080/gpum/runs/12g-a/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/12g-a/summary.json	docs/results/benchmarks/v080/gpum/runs/12g-a/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/12g-b/host.txt	docs/results/benchmarks/v080/gpum/runs/12g-b/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/12g-b/probe.json	docs/results/benchmarks/v080/gpum/runs/12g-b/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/12g-b/summary.json	docs/results/benchmarks/v080/gpum/runs/12g-b/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/4g-a/host.txt	docs/results/benchmarks/v080/gpum/runs/4g-a/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/4g-a/probe.json	docs/results/benchmarks/v080/gpum/runs/4g-a/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/4g-a/summary.json	docs/results/benchmarks/v080/gpum/runs/4g-a/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/5g-l2-a/host.txt	docs/results/benchmarks/v080/gpum/runs/5g-l2-a/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/5g-l2-a/probe.json	docs/results/benchmarks/v080/gpum/runs/5g-l2-a/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/5g-l2-a/summary.json	docs/results/benchmarks/v080/gpum/runs/5g-l2-a/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-a/host.txt	docs/results/benchmarks/v080/gpum/runs/6g-a/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-a/probe.json	docs/results/benchmarks/v080/gpum/runs/6g-a/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-a/summary.json	docs/results/benchmarks/v080/gpum/runs/6g-a/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-l2-a/host.txt	docs/results/benchmarks/v080/gpum/runs/6g-l2-a/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-l2-a/probe.json	docs/results/benchmarks/v080/gpum/runs/6g-l2-a/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-l2-a/summary.json	docs/results/benchmarks/v080/gpum/runs/6g-l2-a/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-l4-a/host.txt	docs/results/benchmarks/v080/gpum/runs/6g-l4-a/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-l4-a/probe.json	docs/results/benchmarks/v080/gpum/runs/6g-l4-a/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/6g-l4-a/summary.json	docs/results/benchmarks/v080/gpum/runs/6g-l4-a/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/8g-a/host.txt	docs/results/benchmarks/v080/gpum/runs/8g-a/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/8g-a/probe.json	docs/results/benchmarks/v080/gpum/runs/8g-a/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/8g-a/summary.json	docs/results/benchmarks/v080/gpum/runs/8g-a/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b6500/host.txt	docs/results/benchmarks/v080/gpum/runs/b6500/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b6500/probe.json	docs/results/benchmarks/v080/gpum/runs/b6500/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b6500/summary.json	docs/results/benchmarks/v080/gpum/runs/b6500/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7000/host.txt	docs/results/benchmarks/v080/gpum/runs/b7000/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7000/probe.json	docs/results/benchmarks/v080/gpum/runs/b7000/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7000/summary.json	docs/results/benchmarks/v080/gpum/runs/b7000/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7200/host.txt	docs/results/benchmarks/v080/gpum/runs/b7200/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7200/probe.json	docs/results/benchmarks/v080/gpum/runs/b7200/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7200/summary.json	docs/results/benchmarks/v080/gpum/runs/b7200/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7300/host.txt	docs/results/benchmarks/v080/gpum/runs/b7300/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7300/probe.json	docs/results/benchmarks/v080/gpum/runs/b7300/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7300/summary.json	docs/results/benchmarks/v080/gpum/runs/b7300/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7400/host.txt	docs/results/benchmarks/v080/gpum/runs/b7400/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7400/probe.json	docs/results/benchmarks/v080/gpum/runs/b7400/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/b7400/summary.json	docs/results/benchmarks/v080/gpum/runs/b7400/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6200-full/host.txt	docs/results/benchmarks/v080/gpum/runs/l2-b6200-full/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6200-full/probe.json	docs/results/benchmarks/v080/gpum/runs/l2-b6200-full/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6200-full/summary.json	docs/results/benchmarks/v080/gpum/runs/l2-b6200-full/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6200/host.txt	docs/results/benchmarks/v080/gpum/runs/l2-b6200/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6200/probe.json	docs/results/benchmarks/v080/gpum/runs/l2-b6200/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6200/summary.json	docs/results/benchmarks/v080/gpum/runs/l2-b6200/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6600/host.txt	docs/results/benchmarks/v080/gpum/runs/l2-b6600/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6600/probe.json	docs/results/benchmarks/v080/gpum/runs/l2-b6600/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l2-b6600/summary.json	docs/results/benchmarks/v080/gpum/runs/l2-b6600/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b6600-full/host.txt	docs/results/benchmarks/v080/gpum/runs/l4-b6600-full/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b6600-full/probe.json	docs/results/benchmarks/v080/gpum/runs/l4-b6600-full/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b6600-full/summary.json	docs/results/benchmarks/v080/gpum/runs/l4-b6600-full/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b6600/host.txt	docs/results/benchmarks/v080/gpum/runs/l4-b6600/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b6600/probe.json	docs/results/benchmarks/v080/gpum/runs/l4-b6600/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b6600/summary.json	docs/results/benchmarks/v080/gpum/runs/l4-b6600/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b7000/host.txt	docs/results/benchmarks/v080/gpum/runs/l4-b7000/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b7000/probe.json	docs/results/benchmarks/v080/gpum/runs/l4-b7000/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/l4-b7000/summary.json	docs/results/benchmarks/v080/gpum/runs/l4-b7000/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-4gcard/host.txt	docs/results/benchmarks/v080/gpum/runs/spk-4gcard/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-4gcard/probe.json	docs/results/benchmarks/v080/gpum/runs/spk-4gcard/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-4gcard/summary.json	docs/results/benchmarks/v080/gpum/runs/spk-4gcard/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext-4g/host.txt	docs/results/benchmarks/v080/gpum/runs/spk-ext-4g/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext-4g/probe.json	docs/results/benchmarks/v080/gpum/runs/spk-ext-4g/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext-4g/summary.json	docs/results/benchmarks/v080/gpum/runs/spk-ext-4g/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext-b/host.txt	docs/results/benchmarks/v080/gpum/runs/spk-ext-b/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext-b/probe.json	docs/results/benchmarks/v080/gpum/runs/spk-ext-b/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext-b/summary.json	docs/results/benchmarks/v080/gpum/runs/spk-ext-b/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext/host.txt	docs/results/benchmarks/v080/gpum/runs/spk-ext/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext/probe.json	docs/results/benchmarks/v080/gpum/runs/spk-ext/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-ext/summary.json	docs/results/benchmarks/v080/gpum/runs/spk-ext/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-pcm0-nogender/host.txt	docs/results/benchmarks/v080/gpum/runs/spk-pcm0-nogender/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-pcm0-nogender/probe.json	docs/results/benchmarks/v080/gpum/runs/spk-pcm0-nogender/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-pcm0-nogender/summary.json	docs/results/benchmarks/v080/gpum/runs/spk-pcm0-nogender/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-pcm0/host.txt	docs/results/benchmarks/v080/gpum/runs/spk-pcm0/host.txt	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-pcm0/probe.json	docs/results/benchmarks/v080/gpum/runs/spk-pcm0/probe.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/gpum/runs/spk-pcm0/summary.json	docs/results/benchmarks/v080/gpum/runs/spk-pcm0/summary.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/live-archive-flac-ratio.md	docs/results/benchmarks/v080/live-archive-flac-ratio.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/oxide-v0.5.0-kernels.md	docs/results/benchmarks/v080/oxide-v0.5.0-kernels.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/preliminary-speed.md	docs/results/benchmarks/v080/preliminary-speed.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/rf-al/README.md	docs/results/benchmarks/v080/rf-al/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/rf-al/baseline3-alignment.json	docs/results/benchmarks/v080/rf-al/baseline3-alignment.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/same-card-baseline.md	docs/results/benchmarks/v080/same-card-baseline.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx1/2026-12-06.json	docs/results/benchmarks/v080/sx1/2026-12-06.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx1/2026-12-06.md	docs/results/benchmarks/v080/sx1/2026-12-06.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx2/2026-12-06.A0p.compare.json	docs/results/benchmarks/v080/sx2/2026-12-06.A0p.compare.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx2/2026-12-06.A1-fw.compare.json	docs/results/benchmarks/v080/sx2/2026-12-06.A1-fw.compare.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx2/2026-12-06.A3-pad100-sil160-fw.compare.json	docs/results/benchmarks/v080/sx2/2026-12-06.A3-pad100-sil160-fw.compare.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx2/README.md	docs/results/benchmarks/v080/sx2/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx3/README.md	docs/results/benchmarks/v080/sx3/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx3/pa_native_vs_pyannote.score.json	docs/results/benchmarks/v080/sx3/pa_native_vs_pyannote.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx3/s2_check_stored_vs_pa.score.json	docs/results/benchmarks/v080/sx3/s2_check_stored_vs_pa.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx3/s2_pa_vs_pb.score.json	docs/results/benchmarks/v080/sx3/s2_pa_vs_pb.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx3/s2_pa_vs_pb_clean.score.json	docs/results/benchmarks/v080/sx3/s2_pa_vs_pb_clean.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx3/s2_pa_vs_pb_floor.score.json	docs/results/benchmarks/v080/sx3/s2_pa_vs_pb_floor.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx3/s5_separation.score.json	docs/results/benchmarks/v080/sx3/s5_separation.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/README.md	docs/results/benchmarks/v080/sx4/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/e4proxy_ami.score.json	docs/results/benchmarks/v080/sx4/e4proxy_ami.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/e4proxy_xs8.score.json	docs/results/benchmarks/v080/sx4/e4proxy_xs8.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/e5_ami_b3.score.json	docs/results/benchmarks/v080/sx4/e5_ami_b3.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/e6_cue_ami_b3.score.json	docs/results/benchmarks/v080/sx4/e6_cue_ami_b3.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/e6_word_ami_b3.score.json	docs/results/benchmarks/v080/sx4/e6_word_ami_b3.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/e9_ami.score.json	docs/results/benchmarks/v080/sx4/e9_ami.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/sx4/e9_xs8.score.json	docs/results/benchmarks/v080/sx4/e9_xs8.score.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/wave1/topk-rtx3080ti-gpu1.json	docs/results/benchmarks/v080/wave1/topk-rtx3080ti-gpu1.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/wave1/topk-rtxa6000-gpu2.json	docs/results/benchmarks/v080/wave1/topk-rtxa6000-gpu2.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/wave2/l2-a-parakeet.md	docs/results/benchmarks/v080/wave2/l2-a-parakeet.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/wave9-preliminary.md	docs/results/benchmarks/v080/wave9-preliminary.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/wn/README.md	docs/results/benchmarks/v080/wn/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/benchmark-results/v080/wn/solo-vs-concurrent-identity.json	docs/results/benchmarks/v080/wn/solo-vs-concurrent-identity.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/combined-engine-design.md	DELETE	DELETE	DOC-2	-	-	applied	history: the Python engine (self-labelled v0.6.x)
+docs/database-schema.md	DELETE	DELETE	DOC-2	-	-	held	held, not deleted in session 1: files outside DOC-2's paths cite it and must be re-pointed first (database/README.md). Site: no site page: the diagram is stamped v0.4.0; database/README.md links it
+docs/deployment/AWS_PRODUCTION.md	docs/security/AWS_PRODUCTION.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/design/1122_platform_admin_tenancy_bypass_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/1122_support_access_frontend_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/1132_privacy_controls_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 2 file(s)
+docs/design/1280_voice_match_provenance_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/1336_identity_history_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/532_gpu_run_runbook.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 3 file(s)
+docs/design/532_hybrid_summary_synthesis_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 6 file(s)
+docs/design/861_settings_sidebar_regroup_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/963_summary_opensearch_reindex_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/append_only_audit_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/audit_indexing_outbox_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 5 file(s)
+docs/design/concurrency_foundations_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 4 file(s)
+docs/design/consolidated_processing_notification_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 4 file(s)
+docs/design/container_image_signing_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 4 file(s)
+docs/design/erasure_receipt_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/file_size_policy.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/followup_hardening_notes.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/legal_records_and_voiceprint_retention_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/legal_wizard_polish_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/llm_added_regenerate_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 4 file(s)
+docs/design/migrate_job_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 10 file(s)
+docs/design/multi-user-scale-test_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 4 file(s)
+docs/design/opensearch_3_10_upgrade_test.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/per_upload_voiceprint_consent_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/recovery-cancel-metrics-fixes_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/recovery-r5-findings_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/release_pipeline_automation_audit.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/s3_object_store_adoption_survey.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 2 file(s)
+docs/design/s3_object_store_alternatives_v060.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 2 file(s)
+docs/design/search-index-retry_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/search_polish_round2_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 3 file(s)
+docs/design/search_results_ux_audit.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 9 file(s)
+docs/design/self_service_erasure_and_reconcile_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/storage_hardening_followups_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/telemetry_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/update_signing_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 10 file(s)
+docs/design/ux_designer_review_notes.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/ux_designer_review_status.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/v0.5.1_dependency_maintenance_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v0.6.0_completion_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_capabilities_and_about_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_docx_pdf_export_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_downstream_changes.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/v060_model_download_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_org_content_governance_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/v060_owner_decisions.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/v060_perf_and_precommit_health_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_pipeline_composition_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 4 file(s)
+docs/design/v060_privacy_controls_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/v060_release_runbook.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_test_hygiene_audit.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 2 file(s)
+docs/design/v060_transcription_speaker_settings_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_v052_completion_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v060_work_plan.md	DELETE	DELETE	DOC-2	-	-	applied	shipped in v0.6.0 or earlier; nothing outside docs/ cites it
+docs/design/v070_downstream_changes.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 2 file(s)
+docs/design/v070_release_notes_draft.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/v070_release_runbook.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/v080_alignment_flag_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 5 file(s)
+docs/design/v080_downstream_changes.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 2 file(s)
+docs/design/v080_followups_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/v080_gpu_serving_review_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); plan for work not yet released, or cited by a kept plan
+docs/design/v080_gpu_silero_vad_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 6 file(s)
+docs/design/v080_live_latency_review_plan.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 1 file(s)
+docs/design/v080_upstream_proposals.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders); cited outside docs/ by 4 file(s)
+docs/diarization-boundary-results/cloud-comparison.md	docs/results/diarization-boundary/cloud-comparison.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/diarization-boundary-results/dataset-sweep.md	docs/results/diarization-boundary/dataset-sweep.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/diarization-openblas-der/README.md	docs/results/diarization-openblas-der/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/diarization-vram-profile/README.md	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/accuracy.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/accuracy.md	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/cpu-feasibility-plan.md	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-128__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-128__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-128__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-128__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-16__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-16__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-192__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-192__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-192__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-192__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-1__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-1__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-256__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-256__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-256__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-256__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-32__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-32__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-4__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-4__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-64__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-64__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-64__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-64__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-8__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-4.0__bs-8__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-128__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-128__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-128__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-128__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-16__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-16__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-192__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-192__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-192__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-192__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-1__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-1__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-256__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-256__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-256__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-256__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-32__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-32__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-4__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-4__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-64__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-64__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-64__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-64__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-8__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-8.0__bs-8__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-128__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-128__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-128__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-128__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-16__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-16__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-192__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-192__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-192__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-192__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-1__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-1__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-256__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-256__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-256__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-256__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-32__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-32__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-4__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-4__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-64__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-64__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-64__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-64__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-8__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/0.5h_1899s__cap-unl__bs-8__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-128__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-128__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-128__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-128__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-16__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-16__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-192__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-192__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-192__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-192__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-1__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-1__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-256__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-256__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-256__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-256__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-32__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-32__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-4__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-4__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-64__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-64__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-64__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-64__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-8__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-4.0__bs-8__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-128__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-128__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-128__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-128__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-16__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-16__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-192__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-192__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-192__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-192__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-1__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-1__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-256__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-256__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-256__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-256__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-32__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-32__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-4__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-4__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-64__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-64__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-64__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-64__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-8__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-8.0__bs-8__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-128__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-128__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-128__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-128__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-16__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-16__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-192__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-192__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-192__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-192__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-1__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-1__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-256__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-256__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-256__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-256__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-32__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-32__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-4__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-4__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-64__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-64__mp-off__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-64__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-64__mp-on__r1.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-8__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/2.2h_7998s__cap-unl__bs-8__mp-on__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/cpu/0.5h_1899s__dur-30s__onnx-seg-fp32__threads-8.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/cpu/0.5h_1899s__dur-30s__onnx-seg-int8__threads-8.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/cpu/0.5h_1899s__dur-30s__torch-only__threads-8.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/mps/test_0.5h__mps__bs-16__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/mps/test_0.5h__mps__bs-1__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/mps/test_0.5h__mps__bs-32__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/mps/test_0.5h__mps__bs-4__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/mps/test_0.5h__mps__bs-64__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/mps/test_0.5h__mps__bs-8__mp-off__r0.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-128__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-128__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-16__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-16__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-1__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-1__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-32__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-32__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-4__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-4__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-64__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-64__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-8__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/0.5h_1899s__cap-unl__bs-8__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-128__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-128__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-16__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-16__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-1__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-1__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-32__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-32__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-4__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-4__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-64__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-64__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-8__mp-off__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/rttm/2.2h_7998s__cap-unl__bs-8__mp-on__r0.rttm	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-4GB__whisper-base__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-4GB__whisper-medium__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-4GB__whisper-small__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-6GB__whisper-base__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-6GB__whisper-medium__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-6GB__whisper-small__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-8GB__whisper-base__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-8GB__whisper-medium__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-8GB__whisper-small__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-unl__whisper-base__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-unl__whisper-medium__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/raw/whole-stack/0.5h_1899s__cap-unl__whisper-small__bs-16.json	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/diarization-vram-profile/whole-stack.md	DELETE	DELETE	DOC-2	-	-	proposed	archived, not deleted from history: docs/results/README.md records the archive name, SHA-256 and file count
+docs/engine-benchmark-results/README.md	docs/results/engine-benchmarks/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/engine-benchmark-results/corpus_full.json	docs/results/engine-benchmarks/corpus_full.json	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/engine-benchmark-results/master_results.csv	docs/results/engine-benchmarks/master_results.csv	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/engine-benchmark-results/results.tsv	docs/results/engine-benchmarks/results.tsv	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/engine-benchmark-results/summary.md	docs/results/engine-benchmarks/summary.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/i18n/translation-review-2026-12.md	docs/results/i18n/translation-review-2026-12.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/market-research/LITERATURE_REVIEW.md	docs/research/market-research/LITERATURE_REVIEW.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/market-research/SPEAKER_CLUSTERING_RESEARCH.md	docs/research/market-research/SPEAKER_CLUSTERING_RESEARCH.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/market-research/cloud-asr-market-research.md	docs/research/market-research/cloud-asr-market-research.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/market-research/competitor-landscape.md	docs/research/market-research/competitor-landscape.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/market-research/market-and-roadmap.md	docs/research/market-research/market-and-roadmap.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/market-research/strategic-positioning.md	docs/research/market-research/strategic-positioning.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/rag-research/rag-deep-research-19aug26.md	docs/research/rag/rag-deep-research-19aug26.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/rag-results/README.md	docs/results/rag/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/rag-results/rag-evaluation-record.md	docs/results/rag/rag-evaluation-record.md	move	DOC-2	-	y	proposed	old path tracked; new path free
+docs/releases/drafts/2026-07-04-v0.5.0-blog-draft.md	DELETE	DELETE	DOC-2	-	-	applied	shipped blog draft (docs-site/blog has the post); nothing cites it
+docs/releases/v0.4.0-draft.md	DELETE	DELETE	DOC-2	-	-	applied	shipped release draft; the file itself says to delete it after release
+docs/releases/v0.5.0.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/research/openwhispr-comparison.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/security/platform-access-matrix.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/security/platform-access-matrix.tsv	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/security/tenant-boundaries.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/specs/summary-search-and-display.md	DELETE	DELETE	DOC-2	-	-	applied	shipped spec (#963, v0.6.0); backend/app/services/search/CLAUDE.md describes the read path; nothing cites it
+docs/testing/media_url_test_videos.md	DELETE	DELETE	DOC-2	-	-	applied	history: December 2025 list of test URLs; nothing cites it
+docs/upstream-patches/01-inference-pinned-memory.patch	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/02-speaker-diarization-gpu-optimization.patch	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/03-speaker-verification-pinned-memory.patch	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/PROGRESS_REPORT.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/PR_DRAFT.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/README.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/final-gate-results.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-1-5-mps-fallback-hunt.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-3-5-and-4-measurement.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-3-measurement.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-5-1-cuda-graphs.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-5-2-gpu-aggregate-and-reconstruct.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-5-2-implementation-results.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-5-3-mps-optimization.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-5-4-concurrent-requests-ceiling.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-6-1-torch-compile-enablement.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-6-2-lessons-learned.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-6-2-onnx-export-feasibility.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-6-3-shape-profile-attempt.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-6-3-spike-results.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-6-3-tensorrt-plan-build-on-startup.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/phase-6-3-torch-compile-attempt.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/vectorization-audit.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/upstream-patches/vram-budget-table.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/whisper-vram-profile/README.md	docs/results/whisper-vram-profile/README.md	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/whisper-vram-profile/a6000_large-v3-turbo_2026-04-26.csv	docs/results/whisper-vram-profile/a6000_large-v3-turbo_2026-04-26.csv	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/whisper-vram-profile/a6000_medium_2026-04-26.csv	docs/results/whisper-vram-profile/a6000_medium_2026-04-26.csv	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/whisper-vram-profile/a6000_small_2026-04-26.csv	docs/results/whisper-vram-profile/a6000_small_2026-04-26.csv	move	DOC-2	-	-	proposed	old path tracked; new path free
+docs/whitepaper/.gitignore	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/whitepaper/README.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/whitepaper/RUNBOOK.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/whitepaper/datasets.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/whitepaper/opentranscribe_engine.tex	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/whitepaper/preregistration.md	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)
+docs/whitepaper/references.bib	keep	keep	-	-	-	keep	confirmed (tracked; already in one of the eight folders)

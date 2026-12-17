@@ -206,6 +206,7 @@ def test_the_redaction_reindex_sweep_leaves_held_files_out(scoped, normal_user, 
         "delay",
         lambda file_id, user_id: dispatched.append(file_id),
     )
+    monkeypatch.setattr(redaction_task, "_reindex_lease", lambda _id: contextlib.nullcontext(True))
 
     redaction_task.redaction_reindex_all_task.run(only_stale=False)
 

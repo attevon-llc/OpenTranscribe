@@ -154,7 +154,7 @@ The admin enforcement floor for content redaction, on the **Redaction Policy** t
 - **Forced categories**: **Force PII redaction for all users**, **Force toxic-speech redaction for all users** (with a **Toxicity threshold**) and **Force profanity redaction for all users** (users cannot turn a forced category off, only add more)
 - **Mandate censored exports**: no user can export the unredacted transcript
 - **Mandate masking before every LLM provider (including self-hosted)**: by default only remote providers receive masked text and a local model receives the transcript unmasked; this switch masks it for local models too
-- **Re-scan all files**: recompute detection across existing transcripts, for example after a detection-model upgrade
+- **Re-scan all files**: recompute detection across existing transcripts, for example after a detection-model upgrade. One re-scan starts at a time: pressing it again while one is still queuing files says a re-scan is already running and queues nothing
 
 ## AI usage and token limits
 

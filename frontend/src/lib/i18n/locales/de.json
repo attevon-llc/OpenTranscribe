@@ -4387,6 +4387,7 @@
   "settings.redactionPolicy.save": "Richtlinie speichern",
   "settings.redactionPolicy.saved": "Schwärzungsrichtlinie gespeichert",
   "settings.redactionPolicy.reindex": "Alle Dateien erneut prüfen",
+  "settings.redactionPolicy.reindexAlreadyRunning": "Eine erneute Prüfung läuft bereits",
   "settings.redactionPolicy.reindexHelp": "Die erneute Prüfung berechnet die Erkennung für bestehende Transkripte neu (z. B. nach einem Modell-Upgrade). Läuft im Hintergrund.",
   "settings.redactionPolicy.reindexQueued": "Erneute Prüfung eingeplant",
   "settings.redactionPolicy.loadError": "Schwärzungsrichtlinie konnte nicht geladen werden",

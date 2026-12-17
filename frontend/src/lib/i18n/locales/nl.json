@@ -4387,6 +4387,7 @@
   "settings.redactionPolicy.save": "Beleid opslaan",
   "settings.redactionPolicy.saved": "Redactiebeleid opgeslagen",
   "settings.redactionPolicy.reindex": "Alle bestanden opnieuw scannen",
+  "settings.redactionPolicy.reindexAlreadyRunning": "Opnieuw scannen is al bezig",
   "settings.redactionPolicy.reindexHelp": "Opnieuw scannen herberekent detectie voor bestaande transcripten (bijvoorbeeld na een modelupgrade). Draait op de achtergrond.",
   "settings.redactionPolicy.reindexQueued": "Opnieuw scannen ingepland",
   "settings.redactionPolicy.loadError": "Laden van redactiebeleid mislukt",

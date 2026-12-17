@@ -4615,6 +4615,7 @@
   "settings.redactionPolicy.save": "حفظ السياسة",
   "settings.redactionPolicy.saved": "تم حفظ سياسة الحجب",
   "settings.redactionPolicy.reindex": "إعادة فحص جميع الملفات",
+  "settings.redactionPolicy.reindexAlreadyRunning": "إعادة الفحص قيد التشغيل بالفعل",
   "settings.redactionPolicy.reindexHelp": "تعيد عملية إعادة الفحص حساب الكشف عبر النصوص المفرغة الحالية (مثلًا بعد ترقية النموذج). تعمل في الخلفية.",
   "settings.redactionPolicy.reindexQueued": "تم إدراج إعادة الفحص في قائمة الانتظار",
   "settings.redactionPolicy.loadError": "تعذّر تحميل سياسة الحجب",

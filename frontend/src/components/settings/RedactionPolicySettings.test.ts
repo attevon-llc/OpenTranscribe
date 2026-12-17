@@ -1,6 +1,7 @@
 /**
  * The remote-LLM PII floor switch (v0.10.0 decision D1). The admin sees the stored value
  * (on by default), and turning it off sends that value with the rest of the policy.
+ * Also the re-scan button: the server refuses a second run while one holds its lease.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
@@ -13,7 +14,7 @@ const api = vi.hoisted(() => ({
   triggerRedactionReindex: vi.fn(),
 }));
 vi.mock('$lib/api/redactionSettings', () => api);
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import RedactionPolicySettings from './RedactionPolicySettings.svelte';
@@ -62,5 +63,32 @@ describe('RedactionPolicySettings: remote-LLM PII floor', () => {
     expect(api.updateRedactionPolicy).toHaveBeenCalledWith(
       expect.objectContaining({ mask_pii_for_remote_llm: false })
     );
+  });
+});
+
+describe('RedactionPolicySettings: re-scan all files', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.getRedactionPolicy.mockResolvedValue(policy());
+  });
+
+  const rescan = async () => {
+    render(RedactionPolicySettings);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Re-scan all files' }));
+    await waitFor(() => expect(api.triggerRedactionReindex).toHaveBeenCalledTimes(1));
+  };
+
+  it('says the re-scan is queued when the server started one', async () => {
+    api.triggerRedactionReindex.mockResolvedValue({ status: 'dispatched' });
+    await rescan();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Re-scan queued'));
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it('says a re-scan is already running when the server refused a second one', async () => {
+    api.triggerRedactionReindex.mockResolvedValue({ status: 'already_running' });
+    await rescan();
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith('A re-scan is already running'));
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

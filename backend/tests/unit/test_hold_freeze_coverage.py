@@ -184,6 +184,7 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     # W45 the admin redaction reindex sweep.
     _r("redaction_settings.py::trigger_redaction_reindex"): (
         "tasks/redaction_task.py::redaction_reindex_all_task",
+        "tasks/redaction_task.py::_dispatch_reindex",
     ),
     # W46-W49, W51: guarded before the freeze, now through the shared helper.
     _r("speakers.py::delete_speaker"): (_r("speakers.py::delete_speaker"),),

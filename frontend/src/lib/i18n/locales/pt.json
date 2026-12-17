@@ -4444,6 +4444,7 @@
   "settings.redactionPolicy.save": "Salvar política",
   "settings.redactionPolicy.saved": "Política de ocultação salva",
   "settings.redactionPolicy.reindex": "Reanalisar todos os arquivos",
+  "settings.redactionPolicy.reindexAlreadyRunning": "Já há uma reanálise em andamento",
   "settings.redactionPolicy.reindexHelp": "A nova varredura recalcula a detecção nas transcrições existentes (por exemplo, após a atualização de um modelo). Executa em segundo plano.",
   "settings.redactionPolicy.reindexQueued": "Reanálise na fila",
   "settings.redactionPolicy.loadError": "Falha ao carregar a política de ocultação",

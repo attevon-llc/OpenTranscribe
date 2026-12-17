@@ -4494,6 +4494,7 @@
   "settings.redactionPolicy.save": "Сохранить политику",
   "settings.redactionPolicy.saved": "Политика маскирования сохранена",
   "settings.redactionPolicy.reindex": "Повторно просканировать все файлы",
+  "settings.redactionPolicy.reindexAlreadyRunning": "Повторное сканирование уже выполняется",
   "settings.redactionPolicy.reindexHelp": "Повторное сканирование заново определяет данные для маскирования во всех существующих расшифровках (например, после обновления модели). Выполняется в фоновом режиме.",
   "settings.redactionPolicy.reindexQueued": "Повторное сканирование поставлено в очередь",
   "settings.redactionPolicy.loadError": "Не удалось загрузить политику маскирования",

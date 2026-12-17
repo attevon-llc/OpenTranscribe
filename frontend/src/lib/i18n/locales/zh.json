@@ -4330,6 +4330,7 @@
   "settings.redactionPolicy.save": "保存策略",
   "settings.redactionPolicy.saved": "脱敏策略已保存",
   "settings.redactionPolicy.reindex": "重新扫描所有文件",
+  "settings.redactionPolicy.reindexAlreadyRunning": "重新扫描已在进行中",
   "settings.redactionPolicy.reindexHelp": "重新扫描会对现有转录文本重新计算检测结果（例如模型升级后）。在后台运行。",
   "settings.redactionPolicy.reindexQueued": "已加入重新扫描队列",
   "settings.redactionPolicy.loadError": "加载脱敏策略失败",

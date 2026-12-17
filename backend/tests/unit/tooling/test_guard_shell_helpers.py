@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_shell_helpers.py"
 REASON = "defined per script when the guard landed; SH-1 moves each onto scripts/lib/log.sh"
 INSTALLER = "single-file-installer: downloaded and run alone, so it cannot source scripts/lib"

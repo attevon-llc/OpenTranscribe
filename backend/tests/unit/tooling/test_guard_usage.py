@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = Path(__file__).resolve().parents[4]
 _SCRIPT = _REPO / "scripts" / "guards" / "check_usage.py"
 REASON = "no caller or test reaches it when the guard landed; BE-7 and JOB-3 burn it down"
 

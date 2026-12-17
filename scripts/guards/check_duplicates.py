@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Ratchet for duplicated code (jscpd), keyed by file.
 
-Runs the pinned ``jscpd`` from ``frontend/node_modules`` over ``backend/app``, ``backend/tests``,
-``scripts`` and ``frontend/src`` (Python, TypeScript, JavaScript and Svelte) with the json reporter,
-and counts, per file, how many clone fragments sit in it (a clone between two files counts once in
-each). ``baselines/duplicates.txt`` holds the counts; they may only shrink and a file with no entry
-may not gain a clone. Output that is not the expected shape fails closed (exit 2).
+Runs the pinned ``jscpd`` from ``frontend/node_modules`` once per entry of ``SCANS`` with the json
+reporter, and counts, per file, how many clone fragments sit in it (a clone between two files
+counts once in each). The scans cover every language jscpd reads that the repo ships: Python,
+TypeScript, JavaScript and Svelte; Rust (``engine/crates``, ``engine/xtask``); shell; YAML
+(compose and workflows); SQL; Dockerfiles; Markdown (``docs-site/docs``). jscpd's supported-formats
+list (https://github.com/kucherenko/jscpd/blob/master/supported_formats.md) holds all of these, so
+no format is recorded as not covered. Each run names one format set, so a clone never crosses
+languages. ``baselines/duplicates.txt`` holds the counts; they may only shrink and a file with no
+entry may not gain a clone. Output that is not the expected shape, or a scan that finds no file to
+read, fails closed (exit 2).
 
 ``--min-tokens 100`` is double jscpd's default of 50. At 50 the run reports ~3,500 clones that are
 mostly import blocks, keyword-argument lists and signature boilerplate; at 100 it reports ~560
@@ -25,10 +30,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -36,9 +43,54 @@ import _baseline as bl
 
 _HERE = Path(__file__).resolve().parent
 _DEFAULT_BASELINE = _HERE / 'baselines' / 'duplicates.txt'
-SCAN_PATHS = ('backend/app', 'backend/tests', 'scripts', 'frontend/src')
-FORMATS = 'python,typescript,javascript,svelte'
 MIN_TOKENS = 100
+
+
+@dataclass(frozen=True)
+class Scan:
+    """One jscpd run: a format set over directories, files and/or tracked files by name."""
+
+    name: str
+    formats: str
+    paths: tuple[str, ...] = ()
+    #: regex over ``git ls-files`` output, for file types that sit in many trees
+    tracked: str = ''
+    #: jscpd ``--formats-names`` value, for files whose names carry no known extension
+    names: str = ''
+
+
+SCANS = (
+    Scan(
+        'source',
+        'python,typescript,javascript,svelte',
+        ('backend/app', 'backend/tests', 'scripts', 'frontend/src'),
+    ),
+    Scan('rust', 'rust', ('engine/crates', 'engine/xtask')),
+    Scan(
+        'shell',
+        'bash',
+        (
+            'scripts',
+            'backend/scripts',
+            'backend/docker',
+            'frontend/docker-entrypoint.d',
+            'frontend/ffmpeg-wasm-build',
+            'opentr.sh',
+            'opentranscribe.sh',
+            'setup-opentranscribe.sh',
+        ),
+    ),
+    Scan('yaml', 'yaml', tracked=r'\.ya?ml$'),
+    Scan('sql', 'sql', tracked=r'\.sql$'),
+    Scan(
+        'docker',
+        'docker',
+        tracked=r'(^|/)Dockerfile(?!.*ignore)[^/]*$',
+        names='docker:Dockerfile.prod,Dockerfile.lite,Dockerfile.test,Dockerfile.dev,'
+        'Dockerfile.kernel-builder',
+    ),
+    Scan('markdown', 'markdown', ('docs-site/docs',)),
+)
 IGNORE = ','.join(
     (
         '**/node_modules/**',
@@ -65,6 +117,10 @@ def _rel(name: str, root: Path) -> str:
         return path.as_posix()
 
 
+def _area(path: str) -> str:
+    return path.split('/', 1)[0] if path.startswith(('frontend/', 'engine/')) else 'backend'
+
+
 def parse(raw: str, root: Path) -> tuple[dict[str, int], list[dict[str, object]]]:
     """Return ``(clone fragments per file, clone groups)`` from a jscpd json report."""
     try:
@@ -89,9 +145,7 @@ def parse(raw: str, root: Path) -> tuple[dict[str, int], list[dict[str, object]]
             raise bl.ScanError(msg) from exc
         for side in located:
             counts[str(side['file'])] += 1
-        area = {
-            'frontend' if str(s['file']).startswith('frontend/') else 'backend' for s in located
-        }
+        area = {_area(str(s['file'])) for s in located}
         clones.append(
             {
                 'tokens': tokens,
@@ -106,7 +160,31 @@ def parse(raw: str, root: Path) -> tuple[dict[str, int], list[dict[str, object]]
     return dict(counts), clones
 
 
-def _run(root: Path, timeout: int) -> str:
+def _targets(root: Path, scan: Scan) -> list[str]:
+    """The paths one scan hands to jscpd; ``ScanError`` when there is nothing to read."""
+    targets = [p for p in scan.paths if (root / p).exists()]
+    if scan.tracked:
+        try:
+            listed = subprocess.run(
+                ['git', 'ls-files'],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=True,
+            ).stdout.splitlines()
+        except (OSError, subprocess.SubprocessError) as exc:
+            msg = f'git ls-files did not run for the {scan.name} scan: {exc}'
+            raise bl.ScanError(msg) from exc
+        pattern = re.compile(scan.tracked)
+        targets += [f for f in listed if pattern.search(f) and (root / f).is_file()]
+    if not targets:
+        msg = f'the {scan.name} scan found nothing to read'
+        raise bl.ScanError(msg)
+    return targets
+
+
+def _run_scan(root: Path, scan: Scan, timeout: int) -> str:
     jscpd = root / 'frontend' / 'node_modules' / '.bin' / 'jscpd'
     if not jscpd.exists():
         msg = f'{jscpd} is missing; run npm ci in frontend/'
@@ -114,11 +192,11 @@ def _run(root: Path, timeout: int) -> str:
     with tempfile.TemporaryDirectory(prefix='ot-jscpd.') as out:
         argv = [
             str(jscpd),
-            *SCAN_PATHS,
+            *_targets(root, scan),
             '--min-tokens',
             str(MIN_TOKENS),
             '--format',
-            FORMATS,
+            scan.formats,
             '--ignore',
             IGNORE,
             '--reporters',
@@ -128,18 +206,32 @@ def _run(root: Path, timeout: int) -> str:
             '--absolute',
             '--no-colors',
         ]
+        if scan.names:
+            argv += ['--formats-names', scan.names]
         try:
             proc = subprocess.run(
                 argv, cwd=root, capture_output=True, text=True, timeout=timeout, check=False
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            msg = f'jscpd did not run: {exc}'
+            msg = f'jscpd did not run for the {scan.name} scan: {exc}'
             raise bl.ScanError(msg) from exc
         report = Path(out) / 'jscpd-report.json'
         if proc.returncode not in (0, 1) or not report.is_file():
-            msg = f'jscpd exited {proc.returncode}: {proc.stderr.strip()[:500]}'
+            msg = f'jscpd ({scan.name}) exited {proc.returncode}: {proc.stderr.strip()[:500]}'
             raise bl.ScanError(msg)
         return report.read_text(encoding='utf-8')
+
+
+def collect(root: Path, timeout: int) -> tuple[dict[str, int], list[dict[str, object]]]:
+    """Run every scan and merge the per-file counts and clone groups."""
+    counts: Counter[str] = Counter()
+    clones: list[dict[str, object]] = []
+    for scan in SCANS:
+        scan_counts, scan_clones = parse(_run_scan(root, scan, timeout), root)
+        counts.update(scan_counts)
+        clones += scan_clones
+    clones.sort(key=lambda c: (-int(str(c['tokens'])), str(c['a'])))
+    return dict(counts), clones
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -154,15 +246,13 @@ def main(argv: list[str] | None = None) -> int:
     args = bl.parse_guard_args(parser, argv)
     try:
         root: Path = args.root or bl.find_root(_HERE, ('frontend/package.json',))
-        raw = (
-            args.jscpd_json.read_text(encoding='utf-8')
-            if args.jscpd_json
-            else _run(root, args.timeout)
-        )
-        current, clones = parse(raw, root)
+        if args.jscpd_json:
+            current, clones = parse(args.jscpd_json.read_text(encoding='utf-8'), root)
+        else:
+            current, clones = collect(root, args.timeout)
         if args.report:
             args.report.parent.mkdir(parents=True, exist_ok=True)
-            payload = {'min_tokens': MIN_TOKENS, 'scan_paths': SCAN_PATHS, 'clones': clones}
+            payload = {'min_tokens': MIN_TOKENS, 'scans': [s.name for s in SCANS], 'clones': clones}
             args.report.write_text(json.dumps(payload, indent=1) + '\n', encoding='utf-8')
         if args.write_baseline:
             written: int = bl.run_write_baseline(args, args.baseline, current)

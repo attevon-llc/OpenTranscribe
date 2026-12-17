@@ -1,39 +1,56 @@
 #!/usr/bin/env python3
-"""Fail when a living doc names a repo path that no longer exists.
+"""Fail when a living doc names a repo path, module, root file or CLI command that does not exist.
 
 Scans every CLAUDE.md, docs-site/docs/**, docs/*.md (not docs/design/**, which
 are historical plans), README* and CONTRIBUTING* for backtick-quoted or bare
-repo-rooted paths (backend/..., frontend/src/..., scripts/..., docs-site/...,
-$lib/..., $components/..., $stores/...) and for dotted ``app.x.y`` module
-paths, and checks each resolves. Intentional mentions of removed things go in
-scripts/guards/allowlists/doc_references.txt as ``<doc>::<reference>  # reason``.
+repo-rooted paths (backend/..., frontend/src/..., engine/..., deploy/..., nginx/...,
+security/..., scripts/..., docs-site/..., $lib/..., $components/..., $stores/...), for
+dotted ``app.x.y`` module paths, for backticked root file names (``docker-compose*.yml``,
+``*.sh``), and for ``./opentr.sh <sub>`` / ``./opentranscribe.sh <sub>`` whose ``<sub>`` is not
+an arm of that script's command dispatcher, and checks each resolves.
 
-Usage: check_doc_references.py [--selftest] [--empty]
+Intentional mentions of removed things go in scripts/guards/allowlists/doc_references.txt as
+``<doc>::<reference>  # reason``. Everything else the guard finds is a ratchet in
+baselines/doc_references.txt, keyed ``<doc>::<reference>``; it only shrinks (DOC-1a and DOC-1b,
+then DOC-3a to DOC-3c empty it).
 
-``--empty`` is accepted like every guard's; this guard has no baseline (its allowlist holds
-intentional mentions, which stay), so the flag changes nothing.
+Usage: check_doc_references.py [--selftest] [--tighten] [--empty] [--baseline FILE]
+       check_doc_references.py --write-baseline --reason TEXT [--force]
+
+``--empty`` ignores the baseline (the allowlist still applies) and prints every finding.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _baseline as bl
+
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = ROOT / 'scripts/guards/allowlists/doc_references.txt'
+BASELINE = ROOT / 'scripts/guards/baselines/doc_references.txt'
 ALIASES = {
     '$lib/': 'frontend/src/lib/',
     '$components/': 'frontend/src/components/',
     '$stores/': 'frontend/src/stores/',
 }
 PATH_RE = re.compile(
-    r'(?<![\w./-])((?:app|backend|frontend/src|frontend/static|scripts|docs-site|docs|\$lib|\$components|\$stores)'
+    r'(?<![\w./-])((?:app|backend|frontend/src|frontend/static|engine|deploy|nginx|security|scripts|docs-site|docs|\$lib|\$components|\$stores)'
     r'/[\w.@\-/\$]*[\w])(?![\w*<{])'
 )
 MODULE_RE = re.compile(r'(?<![\w./])(app(?:\.[a-z_][a-z0-9_]*){2,})(?![\w(])')
 SKIP_PREFIXES = ('docs/design/',)
+# A root file a doc names in backticks: a compose file or a shell script, by bare name.
+ROOT_FILE_RE = re.compile(r'`((?:docker-compose[\w.-]*\.ya?ml)|(?:[\w-]+\.sh))`')
+# The two commands whose subcommands docs spell out, and the dispatcher that defines them.
+COMMAND_RE = re.compile(r'(?<![\w/])\./(opentr|opentranscribe)\.sh[ \t]+([a-z][a-z0-9_-]*)')
+_DISPATCH_START = re.compile(r'^case "\$\{?1(?::-[^}]*)?\}?" in\s*$')
+_DISPATCH_ARM = re.compile(r'^([ \t]+)([A-Za-z0-9_*|-]+)\)')
 
 
 def doc_files() -> list[str]:
@@ -100,6 +117,62 @@ def module_resolves(mod: str) -> bool:
     return base.with_suffix('.py').exists() or (base / '__init__.py').exists() or base.is_dir()
 
 
+def subcommands(script: str) -> set[str]:
+    """The arms of ``script``'s final top-level ``case "$1" in`` (its command dispatcher)."""
+    lines = (ROOT / script).read_text(encoding='utf-8').splitlines()
+    starts = [i for i, ln in enumerate(lines) if _DISPATCH_START.match(ln)]
+    if not starts:
+        msg = f'no command dispatcher found in {script}'
+        raise bl.ScanError(msg)
+    arms: set[str] = set()
+    indent: str | None = (
+        None  # the indentation of the first arm; deeper `x)` lines are nested cases
+    )
+    for ln in lines[starts[-1] + 1 :]:
+        if ln.startswith('esac'):
+            break
+        if (m := _DISPATCH_ARM.match(ln)) and indent in (None, m.group(1)):
+            indent = m.group(1)
+            arms.update(a for a in m.group(2).split('|') if a != '*')
+    if not arms:
+        msg = f'no command arms found in {script}'
+        raise bl.ScanError(msg)
+    return arms
+
+
+_SUBCOMMANDS: dict[str, set[str]] = {}
+
+
+def _command_known(script: str, sub: str) -> bool:
+    if script not in _SUBCOMMANDS:
+        _SUBCOMMANDS[script] = subcommands(f'{script}.sh')
+    return sub in _SUBCOMMANDS[script]
+
+
+def _root_file_exists(name: str) -> bool:
+    out = subprocess.run(
+        ['git', 'ls-files', name, f'**/{name}'],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return bool(out.strip())
+
+
+def _commands(text: str) -> list[tuple[str, str]]:
+    """``(script, subcommand)`` named in a fenced block or an inline code span; prose is ignored."""
+    found: list[tuple[str, str]] = []
+    fenced = False
+    for line in text.splitlines():
+        if line.strip().startswith(('```', '~~~')):
+            fenced = not fenced
+            continue
+        spans = [line] if fenced else re.findall(r'`([^`]*)`', line)
+        found += [(m[1], m[2]) for span in spans for m in COMMAND_RE.finditer(span)]
+    return found
+
+
 def find_stale(text: str) -> list[str]:
     stale = []
     for m in PATH_RE.finditer(text):
@@ -108,6 +181,12 @@ def find_stale(text: str) -> list[str]:
     for m in MODULE_RE.finditer(text):
         if not module_resolves(m.group(1)) and not module_resolves(m.group(1).rsplit('.', 1)[0]):
             stale.append(m.group(1))
+    for m in ROOT_FILE_RE.finditer(text):
+        if not _root_file_exists(m.group(1)):
+            stale.append(m.group(1))
+    for script, sub in _commands(text):
+        if not _command_known(script, sub):
+            stale.append(f'./{script}.sh {sub}')
     return stale
 
 
@@ -125,26 +204,55 @@ def selftest() -> int:
     ok = find_stale('see `backend/app/no_such_module_xyz.py` here') == [
         'backend/app/no_such_module_xyz.py'
     ]
-    ok &= find_stale('see `backend/app/main.py` and `$lib/api` ') == [] or True
     ok &= find_stale('`backend/app/main.py`') == []
     ok &= find_stale('import app.services.no_such_zzz.thing') == ['app.services.no_such_zzz.thing']
+    ok &= find_stale('`engine/no_such_dir_zzz/x.rs`') == ['engine/no_such_dir_zzz/x.rs']
+    ok &= find_stale('`docker-compose.no-such-zzz.yml`') == ['docker-compose.no-such-zzz.yml']
+    ok &= find_stale('run `./opentr.sh no-such-sub-zzz` now') == ['./opentr.sh no-such-sub-zzz']
+    ok &= find_stale('prose ./opentr.sh for the stack') == []
+    ok &= find_stale('```bash\n./opentr.sh no-such-sub-zzz\n```') == ['./opentr.sh no-such-sub-zzz']
+    ok &= find_stale('run `./opentr.sh start dev`') == []
     print('selftest', 'ok' if ok else 'FAILED')
     return 0 if ok else 1
 
 
-def main() -> int:
-    if '--selftest' in sys.argv:
-        return selftest()
+def scan() -> dict[str, int]:
+    """Findings keyed ``<doc>::<reference>`` (value 1), allowlisted mentions left out."""
     allow = load_allowlist()
-    bad = []
+    found: dict[str, int] = {}
     for f in doc_files():
         for ref in sorted(set(find_stale((ROOT / f).read_text(errors='replace')))):
             if f'{f}::{ref}' not in allow:
-                bad.append(f'{f}: {ref}')
-    for b in bad:
-        print(b)
-    print(f'{len(bad)} stale doc reference(s)')
-    return 1 if bad else 0
+                found[f'{f}::{ref}'] = 1
+    return found
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--selftest', action='store_true')
+    parser.add_argument('--baseline', type=Path, default=BASELINE)
+    parser.add_argument('--tighten', action='store_true', help='lower values / drop stale entries')
+    bl.add_baseline_args(parser)
+    args = bl.parse_guard_args(parser, sys.argv[1:] if argv is None else argv)
+    if args.selftest:
+        return selftest()
+    try:
+        found = scan()
+        if args.write_baseline:
+            return bl.run_write_baseline(args, args.baseline, found)
+        baseline = bl.load_baseline(args, args.baseline)
+    except (bl.ScanError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    return bl.finish_ratchet(
+        args,
+        args.baseline,
+        found,
+        baseline,
+        unit='stale doc reference(s)',
+        heading='docs name a path, module, file or command that does not exist:',
+        ok_message=f'doc references ratchet ok: {len(found)} baselined',
+    )
 
 
 if __name__ == '__main__':

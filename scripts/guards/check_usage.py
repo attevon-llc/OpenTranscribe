@@ -1,0 +1,467 @@
+#!/usr/bin/env python3
+"""Ratchet guard: endpoints nothing calls or tests, and Celery tasks nothing dispatches.
+
+Reads committed files and syntax trees only and imports nothing from the app, so the hook needs
+no backend environment.
+
+Endpoints come from ``backend/openapi.json`` (kept current by the ``openapi-snapshot`` hook). An
+endpoint has a *caller* when its path (the ``/api`` prefix aside) is named by the frontend source,
+by a script or workflow or compose file, or by a docs-site page (a documented external API).
+Recorded exceptions are in ``allowlists/usage.txt``. An endpoint has a *test* when a backend test
+issues a request for its method and path (``scripts/audit-route-coverage.py`` resolves the URLs;
+this guard reuses its matcher).
+
+Tasks come from the ``name=`` of every Celery task decorator under ``backend/app/tasks``, read with
+``ast``. A name given as a module constant is resolved in the same module; a task whose name cannot
+be resolved exits 2 (fails closed). A task has a caller when ``backend/app`` has a ``.delay``,
+``.apply_async``, ``.apply``, ``.s``, ``.si`` or ``.signature`` call on its function, its name
+(a literal or a constant, one import hop) passed as an argument to any call (``send_task``,
+``signature``, a dispatch helper), a beat entry (``"task": name``) or a ``.tasks[name]`` lookup.
+A routing table that merely lists the name is not a caller.
+
+Findings are keyed ``<kind>::<subject>`` (kinds: ``endpoint-no-caller``, ``endpoint-no-test``,
+``task-no-caller``) in ``baselines/usage.txt``. The baseline only shrinks (BE-7 empties the
+endpoint kinds, JOB-3 the task kind).
+
+Usage:
+    check_usage.py [--root DIR] [--baseline FILE] [--tighten] [--empty]
+    check_usage.py --write-baseline --reason TEXT [--force]
+"""
+
+from __future__ import annotations
+
+import ast
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _baseline as bl
+
+_HERE = Path(__file__).resolve().parent
+_GUARDS = Path('scripts') / 'guards'
+_METHODS = ('get', 'post', 'put', 'patch', 'delete')
+_WILD = '\x00'
+_CALL_ATTRS = frozenset({'delay', 'apply_async', 'apply', 's', 'si', 'signature', 'subtask'})
+_TASK_DECORATORS = frozenset({'task', 'shared_task'})
+_FRONTEND_SUFFIXES = ('.ts', '.js', '.svelte')
+_CALLER_TREES = ('scripts', 'backend/scripts', 'frontend/scripts', '.github', 'monitoring', 'nginx')
+_CALLER_SUFFIXES = ('.sh', '.py', '.js', '.mjs', '.yml', '.yaml', '.conf', '.json', '.toml')
+_DOC_SUFFIXES = ('.md', '.mdx')
+_API_TOKEN = r'/(?:{roots})/[\w\-./{{}}$<>:]*[\w}}>]'
+_CONST = re.compile(r'\b([A-Za-z_]\w*)\s*(?::[^=\n]+)?=\s*(["\'`])(/[^"\'`]*)\2')
+_LITERAL = re.compile(r'(["\'`])((?:\\.|(?!\1).)*)\1')
+_PLACEHOLDER_REF = re.compile(r'\$\{(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*)\}')
+_PLACEHOLDER = re.compile(r'\$\{[^}]*\}|\$\w+|\{[^}/]*\}|<[^>/]*>|(?<=/):\w+')
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError) as exc:
+        msg = f'cannot read {path}: {exc}'
+        raise bl.ScanError(msg) from exc
+
+
+def _files(
+    root: Path, tree: str, suffixes: tuple[str, ...], *, optional: bool = False
+) -> list[Path]:
+    base = root / tree
+    if optional and not base.is_dir():
+        return []
+    if not base.is_dir():
+        msg = f'{base} is missing; wrong --root?'
+        raise bl.ScanError(msg)
+    return sorted(p for p in base.rglob('*') if p.suffix in suffixes and p.is_file())
+
+
+def _audit_module(root: Path) -> ModuleType:
+    """``scripts/audit-route-coverage.py``: the matcher that resolves the URLs tests call."""
+    path = root / 'scripts' / 'audit-route-coverage.py'
+    if not path.is_file():
+        msg = f'{path} is missing; wrong --root?'
+        raise bl.ScanError(msg)
+    spec = importlib.util.spec_from_file_location('_usage_route_coverage', path)
+    if spec is None or spec.loader is None:
+        msg = f'cannot load {path}'
+        raise bl.ScanError(msg)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def endpoints(root: Path) -> list[tuple[str, str]]:
+    """``(METHOD, path)`` for every operation in ``backend/openapi.json``."""
+    try:
+        paths = json.loads(_read(root / 'backend' / 'openapi.json'))['paths']
+    except (ValueError, KeyError, TypeError) as exc:
+        msg = f'backend/openapi.json is not a usable OpenAPI file: {exc}'
+        raise bl.ScanError(msg) from exc
+    found = [
+        (m.upper(), p)
+        for p, item in paths.items()
+        for m in item
+        if m in _METHODS and isinstance(item, dict)
+    ]
+    if not found:
+        msg = 'backend/openapi.json lists no operations'
+        raise bl.ScanError(msg)
+    return found
+
+
+def _segments(path: str) -> tuple[str, ...]:
+    """Path segments with each placeholder (``{id}``, ``${x}``, ``<id>``, ``:id``) as a wildcard."""
+    text = _PLACEHOLDER.sub(_WILD, path.split('?')[0])
+    segs = text.rstrip('/').split('/')
+    # a trailing placeholder glued to a name (`/files${query}`) is a query string, not a segment
+    if len(segs) > 1 and segs[-1] != _WILD and segs[-1].endswith(_WILD):
+        segs[-1] = segs[-1].rstrip(_WILD)
+    return tuple(segs)
+
+
+def _api_segments(path: str) -> tuple[str, ...]:
+    segs = _segments(path)
+    return segs if segs[:2] == ('', 'api') else ('', 'api', *segs[1:])
+
+
+def _matches(route: tuple[str, ...], candidate: tuple[str, ...]) -> bool:
+    if len(route) != len(candidate):
+        return False
+    for r_seg, c_seg in zip(route, candidate, strict=True):
+        r_param = r_seg.startswith('{') and r_seg.endswith('}')
+        if _WILD in c_seg:
+            if not r_param:
+                return False
+        elif not r_param and r_seg != c_seg:
+            return False
+    return True
+
+
+class _Named:
+    """Paths the repo names: whole ones, and tails whose leading base is a variable."""
+
+    def __init__(self) -> None:
+        self.whole: set[tuple[str, ...]] = set()
+        self.tails: set[tuple[str, ...]] = set()
+
+    def add_literal(self, body: str, consts: dict[str, list[str]]) -> None:
+        """Record one string or template literal of the frontend source.
+
+        A base constant defined more than once in a file (one per class) stands for each value.
+        """
+        texts = [body]
+        for name in dict.fromkeys(_PLACEHOLDER_REF.findall(body)):
+            if name in consts:
+                texts = [
+                    t.replace(m, v)
+                    for t in texts
+                    for m in re.findall(r'\$\{(?:[A-Za-z_]\w*\.)*' + name + r'\}', t)[:1]
+                    for v in consts[name]
+                ] or texts
+        for text in texts:
+            self._add(text)
+
+    def _add(self, text: str) -> None:
+        if text.startswith('/') and len(text) > 1:
+            self.whole.add(_api_segments(text))
+        elif text.startswith('${') and '}/' in text:
+            tail = _segments('/' + text.split('}/', 1)[1])[1:]
+            if any(seg and seg != _WILD for seg in tail):
+                self.tails.add(tail)
+
+    def matches(self, route: tuple[str, ...]) -> bool:
+        """True when some recorded path can be the call of ``route``."""
+        return any(_matches(route, c) for c in self.whole) or any(
+            len(route) > len(t) and _matches(route[-len(t) :], t) for t in self.tails
+        )
+
+
+def called_paths(root: Path, roots: tuple[str, ...]) -> _Named:
+    """Paths named by the frontend source, scripts, workflows, compose files and docs pages."""
+    named = _Named()
+    frontend = [
+        p
+        for p in _files(root, 'frontend/src', _FRONTEND_SUFFIXES)
+        if 'generated' not in p.parts and '.test.' not in p.name and 'test-mocks' not in p.parts
+    ]
+    for path in frontend:
+        text = _read(path)
+        consts: dict[str, list[str]] = {}
+        for m in _CONST.finditer(text):
+            consts.setdefault(m[1], []).append(m[3])
+        for line in text.splitlines():
+            for _quote, body in _LITERAL.findall(line):
+                named.add_literal(body, consts)
+    token = re.compile(_API_TOKEN.format(roots='|'.join(roots)))
+    others = [
+        p for tree in _CALLER_TREES for p in _files(root, tree, _CALLER_SUFFIXES, optional=True)
+    ]
+    others += sorted(root.glob('docker-compose*.yml'))
+    others += _files(root, 'docs-site/docs', _DOC_SUFFIXES)
+    for path in others:
+        named.whole.update(_segments(m) for m in token.findall(_read(path)))
+    return named
+
+
+def tested(root: Path, roots: tuple[str, ...]) -> dict[int, list[Any]]:
+    """Request evidence per path length from the backend tests (``audit-route-coverage``).
+
+    Only files that spell one of the routes' first segments (``/api``, ``/scim``) are parsed: a
+    request to a route has to name it somewhere in the file.
+    """
+    needles = tuple(f'/{r}' for r in roots)
+    audit = _audit_module(root)
+    evidence: dict[int, list[Any]] = {}
+    for file in _files(root, 'backend/tests', ('.py',)):
+        text = _read(file)
+        if not any(n in text for n in needles):
+            continue
+        try:
+            items = audit._evidence_from_source(text)
+        except SyntaxError as exc:
+            msg = f'{file} does not parse: {exc}'
+            raise bl.ScanError(msg) from exc
+        for item in items:
+            evidence.setdefault(len(item[1]), []).append(item)
+    return evidence
+
+
+def endpoint_findings(root: Path) -> dict[str, int]:
+    """``endpoint-no-caller`` and ``endpoint-no-test`` findings."""
+    audit = _audit_module(root)
+    found_endpoints = endpoints(root)
+    roots = tuple(sorted({p.split('/')[1] for _, p in found_endpoints}))
+    named = called_paths(root, roots)
+    evidence = tested(root, roots)
+    found: dict[str, int] = {}
+    for method, path in found_endpoints:
+        route = tuple(path.rstrip('/').split('/'))
+        if not named.matches(route):
+            found[f'endpoint-no-caller::{method} {path}'] = 1
+        if not audit._covered(method, path, evidence):
+            found[f'endpoint-no-test::{method} {path}'] = 1
+    return found
+
+
+# --- Celery tasks ------------------------------------------------------------------------------
+
+
+def _module_constants(tree: ast.Module) -> dict[str, str]:
+    consts: dict[str, str] = {}
+    for node in tree.body:
+        target, value = None, None
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target, value = node.targets[0], node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            target, value = node.target, node.value
+        if (
+            isinstance(target, ast.Name)
+            and isinstance(value, ast.Constant)
+            and isinstance(value.value, str)
+        ):
+            consts[target.id] = value.value
+    return consts
+
+
+class _Constants:
+    """String constants a module can name: its own, plus those it imports from ``app.*``."""
+
+    def __init__(self, root: Path) -> None:
+        self._app = root / 'backend'
+        self._cache: dict[str, dict[str, str]] = {}
+
+    def _of_module(self, dotted: str) -> dict[str, str]:
+        if dotted not in self._cache:
+            base = self._app / dotted.replace('.', '/')
+            consts: dict[str, str] = {}
+            for candidate in (base.with_suffix('.py'), base / '__init__.py'):
+                if candidate.is_file():
+                    try:
+                        consts = _module_constants(ast.parse(_read(candidate)))
+                    except SyntaxError as exc:
+                        msg = f'{candidate} does not parse: {exc}'
+                        raise bl.ScanError(msg) from exc
+                    break
+            self._cache[dotted] = consts
+        return self._cache[dotted]
+
+    def for_module(self, tree: ast.Module) -> dict[str, str]:
+        """Own constants and ``from app.x import NAME`` constants (one import hop)."""
+        consts = _module_constants(tree)
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith('app.'):
+                theirs = self._of_module(node.module)
+                for item in node.names:
+                    if item.name in theirs:
+                        consts.setdefault(item.asname or item.name, theirs[item.name])
+        return consts
+
+
+def _is_task_decorator(deco: ast.expr) -> ast.Call | None:
+    if not isinstance(deco, ast.Call):
+        return None
+    func = deco.func
+    attr = func.attr if isinstance(func, ast.Attribute) else getattr(func, 'id', '')
+    return deco if attr in _TASK_DECORATORS else None
+
+
+def task_defs(root: Path, constants: _Constants) -> dict[str, str]:
+    """``task name -> "path::function"`` for every task decorator under ``backend/app/tasks``."""
+    defs: dict[str, str] = {}
+    for file in _files(root, 'backend/app/tasks', ('.py',)):
+        rel = file.relative_to(root).as_posix()
+        try:
+            tree = ast.parse(_read(file))
+        except SyntaxError as exc:
+            msg = f'{rel} does not parse: {exc}'
+            raise bl.ScanError(msg) from exc
+        consts = constants.for_module(tree)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            for deco in filter(None, map(_is_task_decorator, node.decorator_list)):
+                name = _task_name(deco, consts)
+                if name is None:
+                    msg = f'{rel}::{node.name}: the task name cannot be resolved from its decorator'
+                    raise bl.ScanError(msg)
+                defs[name] = f'{rel}::{node.name}'
+    if not defs:
+        msg = 'no Celery task decorator found under backend/app/tasks; wrong --root?'
+        raise bl.ScanError(msg)
+    return defs
+
+
+def _task_name(deco: ast.Call, consts: dict[str, str]) -> str | None:
+    for kw in deco.keywords:
+        if kw.arg != 'name':
+            continue
+        if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+            return kw.value.value
+        if isinstance(kw.value, ast.Name):
+            return consts.get(kw.value.id)
+    return None
+
+
+class _Callers(ast.NodeVisitor):
+    """What one module dispatches: task function names, and task names given as strings."""
+
+    def __init__(self, consts: dict[str, str]) -> None:
+        self.consts = consts
+        self.functions: set[str] = set()
+        self.names: set[str] = set()
+        self.alias: dict[str, str] = {}
+
+    def _string(self, node: ast.expr | None) -> str | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return self.consts.get(node.id)
+        return None
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        for item in node.names:
+            if item.asname:
+                self.alias[item.asname] = item.name
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._visit_def(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._visit_def(node)
+
+    def _visit_def(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        # the decorator that defines a task passes its own name; that is not a dispatch
+        for deco in node.decorator_list:
+            if _is_task_decorator(deco) is None:
+                self.visit(deco)
+        self.generic_visit_body(node)
+
+    def generic_visit_body(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        for child in (*node.args.defaults, *node.body):
+            self.visit(child)
+
+    def visit_Call(self, node: ast.Call) -> None:
+        func = node.func
+        if isinstance(func, ast.Attribute) and func.attr in _CALL_ATTRS:
+            base = func.value
+            name = base.attr if isinstance(base, ast.Attribute) else getattr(base, 'id', None)
+            if name:
+                self.functions.add(self.alias.get(name, name))
+        for arg in (*node.args, *(kw.value for kw in node.keywords)):
+            if s := self._string(arg):
+                self.names.add(s)
+        self.generic_visit(node)
+
+    def visit_Dict(self, node: ast.Dict) -> None:
+        for key, value in zip(node.keys, node.values, strict=True):
+            if isinstance(key, ast.Constant) and key.value == 'task' and (s := self._string(value)):
+                self.names.add(s)
+        self.generic_visit(node)
+
+    def visit_Subscript(self, node: ast.Subscript) -> None:
+        base = node.value
+        if (
+            isinstance(base, ast.Attribute)
+            and base.attr == 'tasks'
+            and (s := self._string(node.slice))
+        ):
+            self.names.add(s)
+        self.generic_visit(node)
+
+
+def task_findings(root: Path) -> dict[str, int]:
+    """``task-no-caller`` findings: tasks nothing in ``backend/app`` dispatches."""
+    constants = _Constants(root)
+    defs = task_defs(root, constants)
+    functions: set[str] = set()
+    names: set[str] = set()
+    for file in _files(root, 'backend/app', ('.py',)):
+        try:
+            tree = ast.parse(_read(file))
+        except SyntaxError as exc:
+            msg = f'{file} does not parse: {exc}'
+            raise bl.ScanError(msg) from exc
+        visitor = _Callers(constants.for_module(tree))
+        visitor.visit(tree)
+        functions |= visitor.functions
+        names |= visitor.names
+    return {
+        f'task-no-caller::{name}': 1
+        for name, where in sorted(defs.items())
+        if name not in names and where.rsplit('::', 1)[1] not in functions
+    }
+
+
+def scan(root: Path) -> dict[str, int]:
+    """Every finding of the guard, keyed ``<kind>::<subject>``, less the recorded exceptions."""
+    allowed = bl.load_allowlist(root / _GUARDS / 'allowlists' / 'usage.txt')
+    found = {**endpoint_findings(root), **task_findings(root)}
+    stale = sorted(k for k in allowed if k not in found)
+    if stale:
+        msg = f'allowlists/usage.txt has entries with no finding left (delete them): {stale}'
+        raise bl.ScanError(msg)
+    return {k: v for k, v in found.items() if k not in allowed}
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the guard and return the process exit code (0 ok, 1 findings, 2 unusable input)."""
+    return bl.run_scan_guard(
+        argv,
+        doc=__doc__ or '',
+        here=_HERE,
+        marker='opentr.sh',
+        baseline_name='usage.txt',
+        scan=scan,
+        unit='usage finding(s)',
+        heading='endpoints or tasks nothing uses:',
+        ok_message=lambda f: f'usage ratchet ok: {len(f)} baselined finding(s)',
+    )
+
+
+if __name__ == '__main__':
+    sys.exit(main())

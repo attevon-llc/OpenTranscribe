@@ -3,7 +3,7 @@ AI Suggestion Service for Tags and Collections
 
 This service uses LLM to analyze transcripts and suggest relevant tags and
 collections to help users organize their media library. It follows prompt
-engineering best practices from PROMPT_ENGINEERING_GUIDE.md.
+engineering best practices from docs-site/docs/operations/prompt-engineering.md.
 
 Key Features:
     - Extracts 3-10 searchable tags per transcript

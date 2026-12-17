@@ -103,6 +103,6 @@ To rollback to FIPS 140-2:
 
 - [FIPS 140-3 Compliance Guide](/docs/FIPS_140_3_COMPLIANCE.md)
 - [FIPS 140-2 Compliance Guide](/docs/FIPS_COMPLIANCE.md)
-- [Super Admin Guide](/docs/SUPER_ADMIN_GUIDE.md)
+- [Authentication settings (admin)](/docs-site/docs/user-guide/admin-authentication-settings.md)
 - [Auth Deployment Guide](/docs/AUTH_DEPLOYMENT_GUIDE.md)
 - [Security Policy](/docs/SECURITY.md)

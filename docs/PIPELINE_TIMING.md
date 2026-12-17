@@ -3,7 +3,6 @@
 End-to-end wall-clock instrumentation for the OpenTranscribe transcription pipeline. This document is the canonical reference for every marker, how to enable them, how to read them, and how to interpret the numbers.
 
 See also:
-- `docs/BENCHMARK_GUIDE.md` — operational guide for running the scripts
 - `docs/BENCHMARK_RESULTS.md` — headline numbers from production hardware
 
 ## Why this exists

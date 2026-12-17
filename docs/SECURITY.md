@@ -200,7 +200,7 @@ OpenTranscribe includes features to support FedRAMP compliance requirements:
 - Source IP address and user agent logging
 - OpenSearch integration for audit log search and analysis
 
-For testing compliance features, see [TESTING_CHECKLIST.md](TESTING_CHECKLIST.md).
+For testing compliance features, see [Testing](../docs-site/docs/developer-guide/testing.md).
 For FIPS cryptographic compliance, see [FIPS_140_3_COMPLIANCE.md](FIPS_140_3_COMPLIANCE.md).
 
 ## Responsible Disclosure

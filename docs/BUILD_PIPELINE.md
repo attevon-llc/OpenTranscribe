@@ -401,4 +401,4 @@ This will check all prerequisites, prompt for configuration, and start the build
 - [scripts/README.md](../scripts/README.md) - Individual script documentation
 - [CLAUDE.md](../CLAUDE.md) - Project architecture and development guide
 - [README-OFFLINE.md](../README-OFFLINE.md) - Offline deployment guide
-- [SECURITY_SCANNING.md](SECURITY_SCANNING.md) - Security scanning details
+- [Releasing](../docs-site/docs/developer-guide/releasing.md) - the scan stage and its gates

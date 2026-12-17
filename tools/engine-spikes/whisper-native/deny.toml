@@ -7,8 +7,9 @@ all-features = true
 version = 2
 yanked = "deny"
 ignore = [
-    # paste is unmaintained (no vulnerability); it is a build-time macro of tokenizers 0.22.2,
-    # the version faster-whisper's tokenizer pins (0.22.x), with no maintained alternative
+    # 2026-12-05. paste is unmaintained (no vulnerability); it is a build-time macro of tokenizers
+    # 0.22.2, the version faster-whisper's tokenizer pins (0.22.x), with no maintained alternative.
+    # Retires when the tokenizer pin moves past 0.22.x or this spike is removed.
     { id = "RUSTSEC-2024-0436", reason = "build-time macro of tokenizers; unmaintained, not vulnerable" },
 ]
 

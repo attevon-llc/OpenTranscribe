@@ -35,6 +35,8 @@
 source "$(dirname "${BASH_SOURCE[0]}")/raw-mirror.sh"
 # shellcheck source=contracts.sh
 source "$(dirname "${BASH_SOURCE[0]}")/contracts.sh"
+# shellcheck source=upgrade-layout.sh
+source "$(dirname "${BASH_SOURCE[0]}")/upgrade-layout.sh"
 
 UV_PROJECT="${UV_PROJECT:-opentranscribe}"
 UV_SOURCE_STARTED=0
@@ -170,23 +172,16 @@ uv_removed_services() {
         --format '{{index .Labels "com.docker.compose.service"}}' | sort -u)
 }
 
-# uv_chain_off_layout DIR -> every chain file other than the base that is not under deploy/compose/.
-uv_chain_off_layout() {
-    local chain tok
-    chain="$(cd "$1" && ./opentranscribe.sh compose-files 2>/dev/null | tail -n 1)" || chain=""
-    [[ -n "$chain" ]] || echo "(compose-files printed no chain)"
-    for tok in $chain; do
-        case "$tok" in
-            -f | docker-compose.yml | deploy/compose/*) ;;
-            *) printf '%s\n' "$tok" ;;
-        esac
-    done
+# uv_chain DIR -> the compose chain the install's manager would use (one line).
+uv_chain() {
+    (cd "$1" && ./opentranscribe.sh compose-files 2>/dev/null | tail -n 1) || true
 }
 
-# uv_assert_upgraded LABEL DIR VOLUMES_BEFORE MEDIA_BEFORE ENV_EXPECTED
+# uv_assert_upgraded LABEL DIR VOLUMES_BEFORE MEDIA_BEFORE ENV_EXPECTED SOURCE_DIR
+# The layout is judged against the tree under test's own manifest, never a fixed path (upgrade-layout.sh).
 uv_assert_upgraded() {
-    local label="$1" dir="$2" vols_before="$3" media_before="$4" env_expected="$5"
-    local project f stray=() layout_backup=1
+    local label="$1" dir="$2" vols_before="$3" media_before="$4" env_expected="$5" source_dir="$6"
+    local project manifest="$REPO_ROOT/release-manifest.txt"
     project="$(docker inspect "$(gr_service_container backend)" \
         --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>/dev/null || true)"
     as_assert_eq "${label}: project name unchanged" "$UV_PROJECT" "$project"
@@ -199,13 +194,12 @@ uv_assert_upgraded() {
         as_record FAIL "${label}: .env is byte-identical to the user's own edit" \
             "$(diff "$env_expected" "$dir/.env" | head -n 6 | tr '\n' ';')"
     fi
-    compgen -G "$dir/backups/layout-*/docker-compose.prod.yml" >/dev/null || layout_backup=0
-    as_assert_eq "${label}: backups/layout-* holds the old overlays" "1" "$layout_backup"
-    for f in "$dir"/docker-compose.*.yml; do
-        [[ -e "$f" && "$(basename "$f")" != docker-compose.yml ]] && stray+=("$(basename "$f")")
-    done
-    as_assert_eq "${label}: no compose file at the root but the base" "" "${stray[*]:-}"
-    as_assert_eq "${label}: the chosen chain names deploy/compose/ paths" "" "$(uv_chain_off_layout "$dir")"
+    as_assert_eq "${label}: every compose file the chain names is in the target manifest" "" \
+        "$(uv_layout_chain_unlisted "$(uv_chain "$dir")" "$manifest")"
+    as_assert_eq "${label}: no compose file at the root that the target manifest dropped" "" \
+        "$(uv_layout_root_unlisted "$dir" "$manifest")"
+    as_assert_eq "${label}: backups/layout-* holds every file the target manifest dropped" "" \
+        "$(uv_layout_unbacked "$source_dir" "$dir" "$manifest")"
     as_assert_eq "${label}: no container of a removed service" "" "$(uv_removed_services "$dir")"
     if ac_wait_for_engine_ready; then
         as_record PASS "${label}: the engine is ready"
@@ -264,7 +258,7 @@ uv_run_variant() {
         uv_fetch_new_manager "$dir" || as_record FAIL "${label}: fetch the new manager through the curl wrapper"
     fi
     uv_new_update_full "$label" "$dir"
-    uv_assert_upgraded "$label" "$dir" "$vols" "$media" "$dir/.env.expected"
+    uv_assert_upgraded "$label" "$dir" "$vols" "$media" "$dir/.env.expected" "$TEST_ROOT/before"
     if ((${as_fail:-0} > fails_before)); then
         uv_verdict "$name" fail "$((${as_fail:-0} - fails_before)) assertion(s) failed, see the report rows labelled ${label}"
     else

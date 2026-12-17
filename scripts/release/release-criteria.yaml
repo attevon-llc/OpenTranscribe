@@ -309,7 +309,7 @@ stages:
           Scenario B variant B-doc, from every source release: the documented steps (back up, stop
           with the old script, fetch the new manager, update-full, restart), once with OT_IMAGE_TAG
           unset and once pinned. Project and volume names, rows and .env unchanged; the old overlays
-          archived; the chain under deploy/compose/; the engine ready; the C2 and C3 surfaces held.
+          archived; the chain and root layout matching the target's own manifest; the engine ready; the C2 and C3 surfaces held.
         severity: blocking
 
       - id: upgrade-b-legacy

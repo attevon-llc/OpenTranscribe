@@ -3,8 +3,6 @@ title: Fresh & Isolated Deployments
 description: Spin up throwaway stacks that can never touch your live data, and find out exactly where your data lives
 ---
 
-# Fresh & Isolated Deployments
-
 :::info[Git checkout only]
 `--fresh` is a feature of `./opentr.sh`, the script of a git checkout. An installed deployment
 (`./opentranscribe.sh`) has no `--fresh` mode; to try something without risking live data there,

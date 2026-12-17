@@ -7,8 +7,6 @@ import Images from './_generated/images.md';
 import ProviderSpeakers from './_generated/provider-speakers.md';
 import ValidityMatrix from './_generated/validity-matrix.md';
 
-# Deployment Variants
-
 OpenTranscribe processes a recording in four steps:
 
 1. **Transcription**: speech to text, with timestamps.

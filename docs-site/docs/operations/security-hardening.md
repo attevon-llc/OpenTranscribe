@@ -3,8 +3,6 @@ title: Security Hardening
 description: Security best practices and compliance checklist
 ---
 
-# Security Hardening
-
 This guide covers security best practices for production OpenTranscribe deployments, including authentication hardening, network security, data protection, and compliance considerations.
 
 ## Security Checklist

@@ -3,8 +3,6 @@ title: Public demo
 description: Run a public, read-only OpenTranscribe demo that visitors cannot change, that starts no background work, and that a published release upgrades on its own.
 ---
 
-# Public demo
-
 A public demo lets people try OpenTranscribe without installing it. Visitors sign in to a shared
 account and browse a library of pre-processed recordings: transcripts, speakers, search and
 summaries. They cannot upload, edit, delete or start any processing, and nothing one visitor

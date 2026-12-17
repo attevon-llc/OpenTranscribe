@@ -1,9 +1,8 @@
 ---
-title: Object storage (S3)
+title: "Object storage (S3): what we use and why"
 description: What OpenTranscribe stores in its S3 object store, which bundled store runs, and how to check or replace it.
+sidebar_label: "Object storage (S3)"
 ---
-
-# Object storage (S3): what we use and why
 
 OpenTranscribe keeps uploaded media in an S3-compatible object store. The bundled store runs as
 the `minio` service in `docker-compose.yml`, and the image it runs is **Silo**, a maintained fork of

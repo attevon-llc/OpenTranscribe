@@ -3,8 +3,6 @@ title: GDPR Erasure and Receipts
 description: How to erase a user, a member, a recording or an organization, what the erasure receipt proves, and what is kept on purpose
 ---
 
-# GDPR Erasure and Receipts
-
 An erasure (GDPR Art. 17) removes a subject's data from every store and then **measures** that
 nothing is left. The measurement is stored as an **erasure receipt**: counts per store, a verdict
 and a digest. A receipt never contains personal data, so it can be forwarded to the data subject

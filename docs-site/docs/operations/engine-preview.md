@@ -3,8 +3,6 @@ title: Engine
 description: The v0.7.0 Rust engine that runs every stack, how it picks its GPU, its secret and models, and how to check it
 ---
 
-# Engine
-
 `ot-engine` is the v0.7.0 Rust service that does the media and ML work: decoding, transcription
 (Whisper and Parakeet), speaker detection and voiceprints, word alignment, the search embeddings,
 reranking, personal-data detection, live sessions and playback. It is the only processing path in every stack

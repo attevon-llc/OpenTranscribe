@@ -1,9 +1,8 @@
 ---
-title: TEI Embedding Server
+title: "TEI embedding server"
 description: Optional text-embeddings-inference sidecar for the remote search embedding provider
+sidebar_label: "TEI Embedding Server"
 ---
-
-# TEI embedding server
 
 By default search embeddings are computed inside OpenSearch (ML Commons). The `remote` provider
 sends text to a separate embedding server instead. OpenTranscribe ships an optional compose overlay

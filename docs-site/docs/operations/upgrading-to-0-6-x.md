@@ -3,8 +3,6 @@ title: Upgrading to 0.6.x
 description: What to expect when you upgrade an existing OpenTranscribe install to 0.6.0 or 0.6.1, the few things that behave differently afterwards, and notes for older releases.
 ---
 
-# Upgrading to 0.6.x
-
 A jump from 0.5.x straight to 0.7.0 (a rehearsed path) needs the notes on this page as well as
 [Upgrading to 0.7.0](./upgrading-to-0-7-0.md). Upgrading to 0.6.0 is a standard upgrade: no manual
 migration step, no required `.env` change and no reindex. Back up, update, and the database is
@@ -458,7 +456,7 @@ existing super admin. User accounts, tasks, search and speaker maintenance stay 
 are `/api/auth/oidc/login` and `/api/auth/oidc/callback`. No identity provider needs reconfiguring,
 and every `KEYCLOAK_*` environment variable keeps working (the legacy spelling wins when both are
 set). Stored configuration is renamed automatically by migration `v379`. A script that writes
-`PUT /api/admin/auth-config/keycloak`, reads a `keycloak_*` key from `GET /api/admin/auth-config`, or
+the Keycloak PUT call of the auth-config API, reads a `keycloak_*` key from `GET /api/admin/auth-config`, or
 calls `/api/auth/keycloak/{login,callback}` directly must switch to the new names.
 
 **`POST /api/auth/token/refresh` requires the CSRF header for cookie-authenticated clients.**

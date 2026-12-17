@@ -3,8 +3,6 @@ title: Performance Tuning
 description: Optimize transcription speed, GPU utilization, and system performance
 ---
 
-# Performance Tuning
-
 This guide covers tuning OpenTranscribe for maximum throughput on your hardware. The transcription pipeline, GPU utilization, database, search, and task queue settings all contribute to overall performance. To size a deployment for a number of concurrent people (database connections, API workers, memory), see [Scaling and Sizing](scaling-and-sizing.md).
 
 ## Transcription Performance
@@ -276,7 +274,7 @@ Summaries, chat answers and speaker identification all wait on the LLM, so their
 chain of limits: the **innermost one binds**. Raising an outer limit does nothing while an inner one
 is lower, so size the chain together. In order from the request outward:
 
-```
+```text
 requests the caller sends at once  <  app concurrency limits  <  vLLM --max-num-seqs
 ```
 

@@ -1,9 +1,8 @@
 ---
-title: Speaker voiceprint upgrade (replaces the v3 to v4 migration)
+title: "Speaker voiceprint upgrade"
 description: The 0.7.0 voiceprint upgrade replaced the manual v3 to v4 migration; where to find it and what to do about an install still holding v3 voiceprints
+sidebar_label: "Speaker voiceprint upgrade (replaces the v3 to v4 migration)"
 ---
-
-# Speaker voiceprint upgrade
 
 This page is about the stored **speaker voiceprints**, not the semantic-search embedding model
 (that one is in [Neural search setup](./neural-search-setup.md)). The UI calls the tab **Speaker

@@ -59,7 +59,7 @@ leave it out of `.env`.
 ### Per-engine settings
 
 Every engine reads the same configuration (defaults, then its card's GPU profile). Each extra
-engine also reads its own operator file, `engine/config/slots/ot-engine-<b|c|d>.toml`; to change
+engine also reads its own operator file, `ot-engine-b.toml`, `ot-engine-c.toml` or `ot-engine-d.toml` in `engine/config/slots/`; to change
 one engine alone (its live slots, for example), copy that file, edit the copy and name it in
 `ENGINE_GPU_B_OPERATOR_FILE` (or `_C_`, `_D_`). Keep each engine's own speaker-model tune file:
 the tuning is measured per card.

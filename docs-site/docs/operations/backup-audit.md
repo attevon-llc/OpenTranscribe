@@ -3,8 +3,6 @@ title: Backup Completeness Audit
 description: A store-by-store view of what OpenTranscribe backs up, what you must protect yourself, and how to reach a real 3-2-1 posture
 ---
 
-# Backup Completeness Audit
-
 This page lists, store by store, what OpenTranscribe backs up **as shipped** and what stays your
 responsibility. It complements the how-to in [Backup & Restore](./backup-restore.md): that page tells
 you *how* to run a backup; this one tells you *what is and is not protected*.
@@ -83,7 +81,7 @@ may have been deleted) plus a GPU re-embed run; it is not a reindex. So:
 - `backup.include_opensearch` is on by default; a snapshot that could not run records how many
   voiceprints it left uncovered.
 
-## Configuration and secrets {/* #secrets-gap */}
+## Configuration and secrets {#secrets-gap}
 
 `ENCRYPTION_KEY` and `JWT_SECRET_KEY` are read from the **environment** (`.env`). The encryption key
 derives an AES-256-GCM key per secret (`backend/app/utils/encryption.py`) and protects every sensitive

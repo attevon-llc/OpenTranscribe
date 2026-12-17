@@ -1,8 +1,7 @@
 ---
-title: Introduction
+title: "Welcome to OpenTranscribe"
+sidebar_label: "Introduction"
 ---
-
-# Welcome to OpenTranscribe
 
 OpenTranscribe is a self-hosted platform that turns audio and video files into searchable, analyzable text, with speaker identification, AI summaries and chat across your whole library. It is open source (AGPL-3.0), and with local transcription everything runs on your own infrastructure. Audio is sent to a cloud provider only if you choose one.
 
@@ -30,7 +29,7 @@ Meeting and interview transcripts, podcast show notes, lecture and research anal
 
 ## Architecture overview
 
-```
+```text
 ┌─────────────┐     ┌──────────────┐     ┌─────────────┐
 │  Frontend   │────▶│   Backend    │────▶│   Workers   │
 │   (Svelte)  │     │  (FastAPI)   │     │  (Celery)   │

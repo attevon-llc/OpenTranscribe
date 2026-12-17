@@ -3,8 +3,6 @@ title: Deployment Configuration
 description: Every deployment type and its launch command, the first-init healthcheck model, the cross-worker scratch contract, GPU modes and the storage overlay
 ---
 
-# Deployment Configuration
-
 OpenTranscribe ships as a base `docker-compose.yml` plus a set of **overlay**
 files that are layered on for each deployment scenario. The scripts compose the correct overlay
 set for you, so **always launch the stack through them** rather than bare `docker compose`:

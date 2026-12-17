@@ -3,8 +3,6 @@ title: Storage Recovery
 description: Rebuild the database from surviving object-storage media when the database is lost but the object storage is intact
 ---
 
-# Storage Recovery
-
 OpenTranscribe keeps your **media** in object storage (the bundled Silo store, or your own S3; see
 [Object storage](./object-storage.md)) and all the **derived data** — transcripts, segments, speakers, search indices — in
 PostgreSQL and OpenSearch. If you ever lose the database but the media in the object store

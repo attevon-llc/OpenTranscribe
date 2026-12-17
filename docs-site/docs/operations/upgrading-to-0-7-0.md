@@ -3,8 +3,6 @@ title: Upgrading to 0.7.0
 description: Upgrading an existing 0.6.x install to 0.7.0, the release that brings the Rust engine, live transcription, on-demand playback and bring-your-own-model. What to do first, the removed settings, the one-way voiceprint upgrade and the changes that need your attention.
 ---
 
-# Upgrading to 0.7.0
-
 0.7.0 is a large release: the speech and media work moves from Python into a Rust service, the
 **engine** (`ot-engine`), and it ships live transcription, on-demand video playback, per-task
 language-model connections and transcript import. Upgrading from 0.6.x is still the usual
@@ -13,8 +11,8 @@ backend starts), with these things to know before you start:
 
 1. **The voiceprint upgrade is one-way.** There is no downgrade to 0.6.x except a restore of the
    backups you take now. See [Voiceprint upgrade](#voiceprint-upgrade).
-2. **Update with `update-full`, not `update`.** The 0.6.x compose files do not work with the
-   0.7.0 images. See [below](#update-with-update-full-not-update).
+2. **Upgrade with the 0.7.0 manager, not your 0.6.x script.** The 0.6.x compose files do not work
+   with the 0.7.0 images. See [below](#upgrade-with-the-070-manager).
 3. **The engine needs its models provisioned.** A new `ot-engine` service replaces the Python
    Whisper, PyAnnote and PyAV paths. It is not ready, and every file stays in processing, until
    its models are downloaded and verified (several GB, ungated, no Hugging Face token). See
@@ -59,40 +57,62 @@ Take both backups before you upgrade:
 See [Backup & Restore](./backup-restore.md). Keep both until you are satisfied with the
 upgraded install.
 
-### Update with `update-full`, not `update`
+### Upgrade from 0.6.x with the 0.7.0 manager {#upgrade-with-the-070-manager}
 
 **Check this if...** you upgrade a 0.6.x install with `./opentranscribe.sh`.
 
-**Action:** upgrade with `./opentranscribe.sh update-full`. The images-only `update` (with or
-without `--version`) keeps your 0.6.x compose files, and that breaks this upgrade.
-
-The 0.7.0 backend images ship no `curl`. The healthchecks of `backend` and `flower` run a Python probe (`/app/scripts/http_probe.py`) instead, falling back to
-`curl` only on an image without it, and that change is in the 0.7.0 compose files. The 0.6.x compose files still call `curl`, so with the 0.7.0
-images those containers never become healthy, and the services that wait for them never start.
-`update-full` downloads the compose files of the release your install points at, then pulls the
-images and restarts.
-
-The 0.6.x `opentranscribe.sh` cannot do this upgrade: it keeps running its own old code after it
-downloads the new files. Fetch the 0.7.0 one into your install directory first:
+**Run these steps in order. Do not run your current `update-full` first.** The 0.6.x updater keeps
+running its own old code after it downloads the new files, and that code cannot start 0.7.0. The
+0.7.0 manager moves the compose overlays to `deploy/compose/` and creates the engine's secret, so
+get it first. The images-only `update` (with or without `--version`) is not an upgrade path
+either: it keeps your 0.6.x compose files, and the 0.7.0 backend images (no `curl`, a Python
+health probe) never become healthy under them.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/v0.7.0/opentranscribe.sh -o opentranscribe.sh
-chmod +x opentranscribe.sh
+cd /path/to/opentranscribe          # the folder that holds opentranscribe.sh and .env
+./opentranscribe.sh backup          # 1. back up the database
+./opentranscribe.sh stop            # 2. stop with the old script
+cp opentranscribe.sh opentranscribe.sh.0.6.bak
+curl -fsSL https://raw.githubusercontent.com/attevon-llc/OpenTranscribe/v0.7.0/opentranscribe.sh \
+     -o opentranscribe.sh && chmod +x opentranscribe.sh   # 3. fetch the 0.7.0 manager
+grep '^OT_IMAGE_TAG=' .env          # 4. set OT_IMAGE_TAG=v0.7.0 in .env (edit or add the line)
+./opentranscribe.sh update-full     # 5. downloads 0.7.0, archives the old overlays, migrates, starts
+./opentranscribe.sh download-models # 6. provision the engine's models
+./opentranscribe.sh restart && ./opentranscribe.sh status
 ```
 
-`update-full` checks the release signature before it changes any file. A 0.6.x install has no
-signature checker of its own, so the new script downloads the release's and uses it only if it
-matches the copy the script was released with. If it says the checker does not match, you are
-updating to a different release than the script came from: fetch the `opentranscribe.sh` of that
-release and run `update-full` again.
+Your `.env`, data, volumes and certificates are not changed by the upgrade (step 4 is your own
+edit). `update-full` has no `--version` option: it takes its files from the release that
+`OT_IMAGE_TAG` in `.env` names.
 
-`update-full` has no `--version` option. It takes the compose files from the release named by
-`OT_IMAGE_TAG` in `.env`, or from the default branch when that is unset or `latest`:
+:::warning Set `OT_IMAGE_TAG` yourself (step 4)
+With `OT_IMAGE_TAG` unset or `latest`, `update-full` takes its files from the repository's default
+branch. That branch publishes no signed file list, so `update-full` refuses it. Until this is
+fixed, always write `OT_IMAGE_TAG=v0.7.0` in `.env` before step 5. Do not work around the refusal
+with `--allow-unsigned`.
+:::
 
-- **`OT_IMAGE_TAG` unset or `latest`:** run `./opentranscribe.sh update-full`.
-- **`OT_IMAGE_TAG` pinned to a 0.6.x release:** change it in `.env` to `OT_IMAGE_TAG=v0.7.0`,
-  then run `./opentranscribe.sh update-full`. Do not run `update --version v0.7.0` first: it pulls
-  the 0.7.0 images and restarts them under the 0.6.x compose files.
+What `update-full` checks and does:
+
+- **Docker Compose 2.24.0 or newer is required.** If yours is older, it stops before it changes
+  anything; update Compose and run it again.
+- **It verifies the release signature first.** The manager uses its own built-in keyring and loads
+  the release's verifier (`scripts/lib/release-verify.sh`) only if that file's pinned SHA-256
+  matches, fetching the release's copy when the local one is missing or different. If the
+  release's verifier does not match the one your script shipped with, it refuses and tells you to
+  fetch that release's `opentranscribe.sh`; do so and run `update-full` again. Instead of steps 3
+  to 5 you can re-run the installer command in the same folder; it checks every file against the
+  release's signed file list before it writes one.
+- **Files the release no longer ships move to `backups/layout-<UTC time>/`**, together with a copy
+  of `.env`. That includes the old overlays in the install root and the scripts that moved into
+  subfolders of `scripts/`. If you start compose by hand with `-f docker-compose.<name>.yml`, those
+  files are now under `deploy/compose/`; `./opentranscribe.sh compose-files` prints the chain.
+- **It waits on `/health/ready`**, not `/health`, so it reports success only when the schema is at
+  its head and the services are ready.
+
+**If you already ran `update-full` with the 0.6.x script** and it stopped with an error, your data
+is intact and the 0.7.0 manager is on disk: set `OT_IMAGE_TAG=v0.7.0` and run
+`./opentranscribe.sh update-full` once more, then step 6.
 
 ### Rolling back to 0.6.x
 
@@ -199,7 +219,7 @@ The bundled search engine is now `opensearchproject/opensearch:3.10.1` (it was `
 an in-place minor upgrade inside the 3.x line: the existing `opensearch_data` volume is opened
 by the new version, and the transcript, speaker and voiceprint indices keep working without a
 reindex. The image tag is in the compose files, so `./opentranscribe.sh update-full` (see
-[above](#update-with-update-full-not-update)) is what moves it; nothing else is needed.
+[above](#upgrade-with-the-070-manager)) is what moves it; nothing else is needed.
 
 - **Back up first.** OpenSearch nodes cannot be downgraded: once 3.10.1 has opened the volume,
   going back to 3.4.0 means a fresh install restored from a snapshot or from the backup below.
@@ -244,15 +264,15 @@ An existing `.env` keeps loading; these names are read by nothing now.
 | Removed | Because |
 |---|---|
 | `TORCH_DEVICE`, `COMPUTE_TYPE`, `WHISPER_COMPUTE_TYPE`, `BATCH_SIZE`, `GPU_DEFAULT_BATCH_SIZE`, `DIARIZATION_BATCH_SIZE`, `DIARIZATION_MODEL`, `DIAR_DEVICES`, `DIAR_OVERLAP`, `SPEAKRS_ARENA_SHRINK` | The engine chooses device, precision and batching from the card it opens; see [Performance tuning](./performance-tuning.md) |
-| `WHISPER_HYBRID_MODE`, `WHISPER_HYBRID_CPU_MODEL` | Hybrid mode is gone; a card too small for Whisper is refused with the reason, and a CPU-only host runs the engine's CPU path |
-| `GPU_VRAM_ADMISSION`, `GPU_VRAM_BUDGET_FRACTION`, `GPU_STAGE_VRAM_MB_ASR`, `GPU_STAGE_VRAM_MB_DIARIZATION`, `GPU_HOST_MEMORY_ADMISSION`, `GPU_HOST_BASELINE_MB`, `GPU_PER_TASK_HOST_MB`, `GPU_VRAM_ADMISSION_TIMEOUT_S`, `GPU_OOM_MAX_HALVINGS`, `GPU_POISONED_MAX_REQUEUES` | The engine's governor admits work against one VRAM budget (`gpu.vram_budget_mb`, `OT_ENGINE__*`) |
-| `GPU_TRANSCRIBE_DEVICE_ID`, `GPU_DIARIZE_DEVICE_ID`, `ENGINE_GPU_SPLIT`, `docker-compose.gpu-split.yml`, the `gpu-transcribe` and `gpu-diarize` workers and queues | One engine on one card (`ENGINE_GPU_DEVICE_ID`) does both |
-| `ENGINE_TRANSCRIBER_BACKEND`, `ENGINE_DIARIZER_BACKEND`, `ENGINE_DIARIZER_REQUIRE_SIDECAR` and the Diarizer Backend settings | There is one speaker engine and no fallback |
+| `WHISPER_HYBRID_MODE`, WHISPER_HYBRID_CPU_MODEL | Hybrid mode is gone; a card too small for Whisper is refused with the reason, and a CPU-only host runs the engine's CPU path |
+| GPU_VRAM_ADMISSION, GPU_VRAM_BUDGET_FRACTION, GPU_STAGE_VRAM_MB_ASR, GPU_STAGE_VRAM_MB_DIARIZATION, GPU_HOST_MEMORY_ADMISSION, GPU_HOST_BASELINE_MB, GPU_PER_TASK_HOST_MB, GPU_VRAM_ADMISSION_TIMEOUT_S, GPU_OOM_MAX_HALVINGS, `GPU_POISONED_MAX_REQUEUES` | The engine's governor admits work against one VRAM budget (`gpu.vram_budget_mb`, `OT_ENGINE__*`) |
+| GPU_TRANSCRIBE_DEVICE_ID, GPU_DIARIZE_DEVICE_ID, `ENGINE_GPU_SPLIT`, docker-compose.gpu-split.yml, the `gpu-transcribe` and `gpu-diarize` workers and queues | One engine on one card (`ENGINE_GPU_DEVICE_ID`) does both |
+| ENGINE_TRANSCRIBER_BACKEND, `ENGINE_DIARIZER_BACKEND`, `ENGINE_DIARIZER_REQUIRE_SIDECAR` and the Diarizer Backend settings | There is one speaker engine and no fallback |
 | `DIAR_NATIVE_*` and the `diar-native` overlays | The sidecar is the engine now: `OT_ENGINE_URL`, `ENGINE_*`, `OT_ENGINE_*` (see [Engine](./engine-preview.md)). The `--with-engine` and `--no-engine` flags are gone: the engine is in every stack |
 | `MIN_SPEAKERS`, `MAX_SPEAKERS`, `NUM_SPEAKERS` and the speaker-range inputs in the API and UI | Diarization finds any number of speakers itself; stored values are dropped by a migration |
 | `PRELOAD_CPU_WHISPER` and the `cpu-transcribe` queue | CPU transcription is an engine job (`native.device = "cpu"`) |
-| `NLTK_OFFLINE`, `PYANNOTE_METRICS_ENABLED`, `FFMPEG_THREADS`, `REDACTION_DEVICE`, `REDACTION_GPU_DEVICE_ID`, `REDACTION_MIN_FREE_VRAM_GB`, `REDACTION_PII_WORKERS`, `REDACTION_TORCH_THREADS`, `CHAT_RERANKER_TORCH_THREADS`, `OT_WORKER_SHUTDOWN_BUDGET_S`, `TEMP_DIR_HOST` | What they tuned no longer exists: personal-data detection, toxicity and reranking run in the engine, and media work in its sandboxed FFmpeg child |
-| `DOWNLOAD_ALL_OPENSEARCH_MODELS`, `OPENSEARCH_MODELS` | The app no longer downloads or registers an OpenSearch neural model; search embeddings come from the engine |
+| `NLTK_OFFLINE`, PYANNOTE_METRICS_ENABLED, `FFMPEG_THREADS`, `REDACTION_DEVICE`, `REDACTION_GPU_DEVICE_ID`, `REDACTION_MIN_FREE_VRAM_GB`, `REDACTION_PII_WORKERS`, `REDACTION_TORCH_THREADS`, `CHAT_RERANKER_TORCH_THREADS`, OT_WORKER_SHUTDOWN_BUDGET_S, `TEMP_DIR_HOST` | What they tuned no longer exists: personal-data detection, toxicity and reranking run in the engine, and media work in its sandboxed FFmpeg child |
+| `DOWNLOAD_ALL_OPENSEARCH_MODELS`, OPENSEARCH_MODELS | The app no longer downloads or registers an OpenSearch neural model; search embeddings come from the engine |
 | The Hugging Face token setting (`HUGGINGFACE_TOKEN` is read only by two optional overlays) | Every engine model is ungated and pinned by sha256 |
 
 New variables you may meet: `OT_ENGINE_*`, `ENGINE_*` (the engine; see [Engine](./engine-preview.md)),
@@ -272,7 +292,7 @@ variable is documented in `.env.example` and [Environment variables](../configur
 - **The AI personal-data detector refuses a remote model**, and the task menu offers local
   connections only. **Google Vertex AI** connections can be created, edited and tested by
   administrators only, because the identity is the server's.
-- **A saved API key can no longer be read back.** `GET /api/llm-settings/config/{uuid}/api-key` is
+- **A saved API key can no longer be read back.** The endpoint that returned a connection's key (GET on its `api-key` path) is
   removed and the key field is write-only (**Replace key**); admin media-source responses return
   `has_password` instead of the password. A script that read keys back must keep its own copy.
 - **No hybrid mode, no Python CPU Whisper.** A GPU too small for Whisper is refused for

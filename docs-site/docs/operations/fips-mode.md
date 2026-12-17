@@ -3,8 +3,6 @@ title: FIPS 140-3 mode
 description: Run OpenTranscribe with FIPS 140-3 approved cryptography, what changes, and how to verify it
 ---
 
-# FIPS 140-3 mode
-
 For government and high-security deployments, OpenTranscribe supports FIPS 140-3 compliant cryptographic operations.
 
 ## Enabling FIPS Mode

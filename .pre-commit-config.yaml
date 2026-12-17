@@ -46,29 +46,20 @@ repos:
       - id: detect-private-key
         exclude: ^backend/tests/unit/test_saml_sp\.py$
 
-  # Python formatting and linting with Ruff (replaces Black, isort, flake8)
-  #
-  # `scripts/` was UNLINTED until this change: 40 Python files, including every piece of
-  # gate tooling the suite's honesty rests on (audit-tests.py, audit-route-coverage.py,
-  # triage-mutants.py, check-schema-drift.py, analyze-test-timing.py). The tools that guard
-  # the tests were the least-guarded code in the repo, and it showed — enabling ruff turned
-  # up 109 findings, among them `benchmark-diarization.py` reading `os.environ` with no
-  # `import os` at module scope, i.e. a script that has raised NameError on import for as
-  # long as that line has existed and that nobody could have run since.
-  #
-  # Two configs are in play and that is deliberate, not an oversight: `backend/` resolves
-  # `backend/pyproject.toml` (double quotes, force-single-line isort) and `scripts/` resolves
-  # the root `pyproject.toml` (single quotes). Ruff picks the nearest config per file, so one
-  # `files:` pattern gets both. Do NOT "unify" them by deleting a config — that reformats a
-  # thousand files to settle a question nobody asked.
+  # Python formatting and linting with Ruff (replaces Black, isort, flake8). One lint base, the root
+  # pyproject.toml (single quotes); backend/pyproject.toml `extend`s it and changes only what the
+  # backend needs (double quotes, the `S` family, its per-file ignores). Ruff picks the nearest
+  # config per file (https://docs.astral.sh/ruff/configuration/#config-file-discovery), so one
+  # `files:` pattern serves both. backend/tests/unit/tooling/test_tool_scope_complete.py fails when
+  # a tracked Python file falls outside these patterns.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
       - id: ruff-check
         args: [--fix, --show-fixes]
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
       - id: ruff-format
-        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/
+        files: ^(backend|scripts|\.claude/skills|tools/engine-spikes)/|^engine/crates/.*\.py$
 
   # A `# type:` comment is invisible to mypy's strict settings and to readers; use an annotation.
   - repo: https://github.com/pre-commit/pygrep-hooks
@@ -95,7 +86,7 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
-        files: ^(backend|\.claude/skills)/
+        files: ^(backend|\.claude/skills)/|^engine/crates/.*\.py$
         # Generated engine stubs (scripts/gen-engine-proto.sh): handed both engine_pb2.py and its
         # .pyi, mypy reports a duplicate module; callers still read the .pyi through imports.
         exclude: ^backend/app/engine_client/_gen/
@@ -305,23 +296,23 @@ repos:
       # the whole-tree walk runs at pre-push and in CI (which invokes BOTH stages — see the
       # frontend-check comment above for why that pairing is mandatory).
       - id: bandit
-        name: bandit (staged backend files)
-        files: ^backend/
+        name: bandit (staged Python files)
+        files: ^(backend|\.claude/skills)/
         args: [-c, pyproject.toml]
         additional_dependencies: ["bandit[toml]"]
         stages: [pre-commit]
       - id: bandit
         alias: bandit-recursive
-        name: bandit (recursive backend/ scan)
-        files: ^backend/
+        name: bandit (recursive scan of backend/ and .claude/skills/)
+        files: ^(backend|\.claude/skills)/
         # --exclude on the CLI, not just [tool.bandit] exclude_dirs: the pyproject
         # glob does NOT reliably match here (the hook runs from the repo root, so paths
         # are `backend/mutants/...`), and bandit walks the FILESYSTEM, so gitignoring
         # mutmut's generated tree is not enough. Without this, a mutation run left ~330k
         # lines of deliberately corrupted source that failed the commit on a finding
         # inside a mutant. This is the tier that walks, so this is the tier that needs it.
-        args: [-c, pyproject.toml, -x, backend/mutants, -r, backend/]
-        # -r backend/ already covers the tree; passing the changed files too would scan
+        args: [-c, pyproject.toml, -x, backend/mutants, -r, backend/, .claude/skills/]
+        # -r already covers the trees; passing the changed files too would scan
         # them twice. `files:` still gates whether this tier runs at all.
         pass_filenames: false
         additional_dependencies: ["bandit[toml]"]
@@ -541,7 +532,7 @@ repos:
         language: python
         additional_dependencies: ['vulture==2.16']
         pass_filenames: false
-        files: ^((backend/app|scripts)/.*\.py|scripts/guards/.*)$
+        files: ^((backend/app|backend/scripts|scripts|\.claude/skills|engine/crates)/.*\.py|scripts/guards/.*)$
       # Declared vs imported Python dependencies (deptry, https://deptry.com/). Config and the
       # reason for every ignore live in backend/deptry.toml. The hook env installs only deptry,
       # so package -> module names come from that file's package_module_name_map. Whole-tree

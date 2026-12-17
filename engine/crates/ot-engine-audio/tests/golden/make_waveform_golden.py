@@ -17,13 +17,13 @@ from pathlib import Path
 from app.tasks.transcription.waveform_generator import WaveformGenerator
 
 ROOT = Path(__file__).resolve().parents[5]
-FIXTURES = ROOT / "backend/tests/fixtures/media"
+FIXTURES = ROOT / 'backend/tests/fixtures/media'
 OUT = Path(__file__).resolve().parent
 
-for name in ("sample_short", "fox_speech"):
+for name in ('sample_short', 'fox_speech'):
     # The constructor only checks that ffmpeg exists; this path never calls it.
     generator = WaveformGenerator.__new__(WaveformGenerator)
     generator.audio_stream_index = None
-    result = generator.generate_from_16khz_wav(str(FIXTURES / f"{name}.wav"))
-    (OUT / f"{name}.waveform.json").write_text(json.dumps(result, indent=1) + "\n")
-    print(name, {k: (v["samples"], round(v["duration"], 4)) for k, v in result.items()})
+    result = generator.generate_from_16khz_wav(str(FIXTURES / f'{name}.wav'))
+    (OUT / f'{name}.waveform.json').write_text(json.dumps(result, indent=1) + '\n')
+    print(name, {k: (v['samples'], round(v['duration'], 4)) for k, v in result.items()})

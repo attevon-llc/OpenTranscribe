@@ -756,6 +756,15 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # A deleted or renamed test needs a row in backend/tests/parity/ledger/*.tsv. It compares the
+      # staged change with HEAD, so it is a commit-time check: in CI's --all-files run the index is
+      # HEAD and it has nothing to compare (the phase exit runs it with --base <phase base>).
+      - id: check-parity-ledger
+        name: a deleted or renamed test has a row in the parity ledger
+        entry: python3 scripts/guards/check_parity_ledger.py
+        language: system
+        pass_filenames: false
+        always_run: true
 
   # Version consistency — VERSION, pyproject.toml, frontend/package.json,
   # frontend/package-lock.json (BOTH version fields), the Alembic single-head

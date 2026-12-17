@@ -5,7 +5,8 @@
 #
 # One process per card: the engine opens the card it can see as ordinal 0, so the container
 # sees exactly one GPU, the one named by ENGINE_GPU_DEVICE_ID. `--gpu-device N` moves it with
-# the rest of the stack. The default is GPU 1; there is no `:-0` anywhere in this file, because
+# the rest of the stack. The default is GPU_DEVICE_ID (the card setup-opentranscribe.sh wrote to
+# .env), else GPU 1; there is no `:-0` anywhere in this file, because
 # GPU 0 of this workstation runs unrelated work and an overlay must never fall back onto it.
 # opentr.sh also refuses a stack whose engine would land on a card in OT_FORBIDDEN_GPUS.
 #
@@ -47,4 +48,4 @@ services:
           devices:
             - driver: nvidia
               capabilities: [gpu]
-              device_ids: ['${ENGINE_GPU_DEVICE_ID:-1}']
+              device_ids: ['${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}']

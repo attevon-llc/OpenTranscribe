@@ -752,7 +752,7 @@ compose_overlay_gpu() {
     fi
     if [ -f docker-compose.engine-gpu.yml ]; then
         printf ' -f %s' docker-compose.engine-gpu.yml
-        echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default 1)${NC}" >&2
+        echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default GPU_DEVICE_ID from .env, else 1)${NC}" >&2
     fi
     return 0
 }

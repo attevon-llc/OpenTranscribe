@@ -148,10 +148,12 @@ def test_the_gpu_panel_reports_every_engines_card() -> None:
     the one engine's card from the GPU overlay, every engine's from this one, which loads later
     and so wins (Compose merges ``environment`` by name)."""
     gpu = _env_of(_services("docker-compose.gpu.yml")["celery-cpu-worker"])
-    assert gpu["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_DEVICE_ID:-1}"
+    assert gpu["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"
     engine_gpu = _services("docker-compose.engine-gpu.yml")["ot-engine"]
     reserved = engine_gpu["deploy"]["resources"]["reservations"]["devices"][0]["device_ids"]
-    assert reserved == ["${ENGINE_GPU_DEVICE_ID:-1}"], "the panel's default is the engine's card"
+    assert reserved == ["${ENGINE_GPU_DEVICE_ID:-${GPU_DEVICE_ID:-1}}"], (
+        "the panel's default is the engine's card"
+    )
     scale = _env_of(_services(OVERLAY)["celery-cpu-worker"])
     assert scale["ENGINE_GPU_CARDS"] == "${ENGINE_GPU_CARDS:-}"
 

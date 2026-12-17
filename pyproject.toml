@@ -13,28 +13,6 @@ classifiers = [
     "License :: OSI Approved :: GNU Affero General Public License v3",
 ]
 
-[tool.black]
-line-length = 100
-target-version = ['py312']
-include = '\.pyi?$'
-extend-exclude = '''
-/(
-  # directories
-  \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | venv
-  | _build
-  | buck-out
-  | build
-  | dist
-  | node_modules
-)/
-'''
-
 [tool.ruff]
 line-length = 100
 # py312 matches the runtime; the 3.12+ pyupgrade codemod landed with this bump.
@@ -54,7 +32,7 @@ select = [
     "RUF100", # unused noqa: a stale suppression hides nothing and misleads
 ]
 ignore = [
-    "E501",  # Line too long - handled by black
+    "E501",  # Line too long - handled by ruff format
     "B008",  # Do not perform function calls in argument defaults
     "W191",  # Indentation contains tabs
 ]
@@ -109,7 +87,16 @@ ignore_errors = true
 
 [tool.bandit]
 exclude_dirs = ["tests", "venv", ".venv", "node_modules"]
-skips = ["B101", "B404", "B601", "B607", "B608"]  # Skip assert_used, subprocess_import, paramiko_calls, start_process_with_partial_path, hardcoded_sql_expressions
+# Both bandit hooks read this file (`-c pyproject.toml` from the repo root); the backend file has no
+# bandit table. Each skip has a ruff rule that checks the same thing where the code is linted
+# with the backend's `S` family, so the finding is not lost, only reported once.
+skips = [
+    "B101",  # assert_used: asserts narrow types in app code and are the point of tests; ruff S101 is ignored for the same reason
+    "B404",  # subprocess import: importing the module is not a finding; the calls are (B603 stays on, ruff S603)
+    "B601",  # paramiko_calls: the repo does not use paramiko; ruff S601 would flag a first use
+    "B607",  # start_process_with_partial_path: ruff S607 enforces it (backend/pyproject.toml selects "S")
+    "B608",  # hardcoded_sql_expressions: ruff S608 enforces it (backend/pyproject.toml selects "S")
+]
 
 [tool.bandit.assert_used]
 skips = ["*_test.py", "test_*.py"]

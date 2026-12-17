@@ -1,0 +1,2 @@
+# <kind>::<subject> <TAB> 1 <TAB> reason. Recorded exceptions: an endpoint or task that is used in a way this guard cannot see.
+# The reason starts with a class: extension-seam, intentional-parallel, test-observation, ... (scripts/guards/_baseline.py).

@@ -57,11 +57,11 @@ def s3_backend(monkeypatch):
     monkeypatch.setattr(settings, "S3_ENDPOINT_URL", "")
     monkeypatch.setattr(settings, "S3_REGION", "eu-west-2")
     monkeypatch.setattr(settings, "S3_USE_IAM_ROLE", False)
-    monkeypatch.setattr(settings, "AWS_ACCESS_KEY_ID", "AKIAIOSFODNN7EXAMPLE")  # gitleaks:allow
+    monkeypatch.setattr(settings, "AWS_ACCESS_KEY_ID", "AKIAIOSFODNN7EXAMPLE")
     monkeypatch.setattr(
         settings,
         "AWS_SECRET_ACCESS_KEY",
-        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",  # gitleaks:allow
+        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
     )
     monkeypatch.setattr(settings, "STORAGE_PUBLIC_URL", "")
     monkeypatch.setattr(settings, "MINIO_PUBLIC_URL", "")
@@ -318,8 +318,8 @@ def test_minio_service_client_honours_storage_backend_at_import(run_in_clean_pro
             STORAGE_BACKEND="s3",
             S3_REGION="us-west-2",
             S3_USE_IAM_ROLE="false",
-            AWS_ACCESS_KEY_ID="AKIAIOSFODNN7EXAMPLE",  # gitleaks:allow
-            AWS_SECRET_ACCESS_KEY="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",  # gitleaks:allow
+            AWS_ACCESS_KEY_ID="AKIAIOSFODNN7EXAMPLE",
+            AWS_SECRET_ACCESS_KEY="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
         )
         == "https://s3.us-west-2.amazonaws.com|True|us-west-2"
     )

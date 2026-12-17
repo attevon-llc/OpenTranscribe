@@ -44,7 +44,7 @@ def _config_payload(name: str, **over):
         "name": name,
         "provider": "openai",
         "model_name": "gpt-4o-mini",
-        "api_key": "sk-routes-fixture-key",  # gitleaks:allow - fake fixture value
+        "api_key": "sk-routes-fixture-key",
         "base_url": "https://api.openai.com/v1",
         "max_tokens": 2000,
         "temperature": "0.3",
@@ -424,7 +424,7 @@ def test_anthropic_models_parses_a_stubbed_provider_listing(client, user_token_h
     with patch("aiohttp.ClientSession", session):
         resp = client.get(
             f"{_BASE}/anthropic/models",
-            params={"api_key": "sk-ant-fixture"},  # gitleaks:allow - fake fixture value
+            params={"api_key": "sk-ant-fixture"},
             headers=user_token_headers,
         )
     assert resp.status_code == status.HTTP_200_OK

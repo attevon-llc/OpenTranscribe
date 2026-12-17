@@ -16,7 +16,7 @@ from fastapi import status
 from app.main import app
 
 _BASE = "/api/llm-settings"
-_KEY = "sk-write-only-fixture-9f3a"  # gitleaks:allow - fabricated fixture
+_KEY = "sk-write-only-fixture-9f3a"
 _SECRETISH = re.compile(r"(api_?key|secret|password|passphrase|credential|private_key)", re.I)
 
 # (schema, property) pairs that are legitimately secret-named but never carry a stored

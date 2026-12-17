@@ -74,7 +74,7 @@ from app.services.asr.types import ASRConfig
 
 
 def _provider(model_name: str = "gpt-4o-transcribe") -> OpenAIASRProvider:
-    return OpenAIASRProvider(api_key="test-key", model_name=model_name)  # gitleaks:allow
+    return OpenAIASRProvider(api_key="test-key", model_name=model_name)
 
 
 # --- 1/2. supports_diarization() + the request response_format per model ---

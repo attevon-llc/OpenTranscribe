@@ -33,8 +33,8 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).e
 
 import ConnectionStepper from './ConnectionStepper.svelte';
 
-const KEY_ID = 'AKIAEXAMPLE0FAKE0KEY'; // gitleaks:allow - fabricated fixture
-const SECRET = 'fakeSecretAccessKey0123456789ABCDEFGHIJ'; // gitleaks:allow - fabricated fixture
+const KEY_ID = 'AKIAEXAMPLE0FAKE0KEY';
+const SECRET = 'fakeSecretAccessKey0123456789ABCDEFGHIJ';
 
 const bedrockRow = (o: Record<string, unknown> = {}) =>
   savedConnection({

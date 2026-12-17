@@ -23,7 +23,7 @@ from app.services.asr.types import ASRConfig
 from tests.helpers import stub_public_dns
 
 _BASE = "https://asr.example.com"
-_KEY = "sk-live-secret-1234567890"  # gitleaks:allow
+_KEY = "sk-live-secret-1234567890"  # gitleaks:allow - fake fixture value
 
 # The OpenAI-compatible transcription facade of ot-engine (`engine/crates/ot-engine-server`)
 # serialises a fixed JobResult to exactly these bytes (its test

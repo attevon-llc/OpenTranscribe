@@ -79,7 +79,7 @@ uv_write_overlay() {
             [[ -n "$svc" ]] || continue
             printf '  %s:\n    pull_policy: never\n    labels:\n      %s: "%s"\n' \
                 "$svc" "${TEST_LABEL%%=*}" "${TEST_LABEL#*=}"
-        done < <(docker compose -f "$REPO_ROOT/docker-compose.yml" config --services)
+        done < <(docker compose -p "$UV_PROJECT" -f "$REPO_ROOT/docker-compose.yml" config --services)
     } >"$out"
 }
 

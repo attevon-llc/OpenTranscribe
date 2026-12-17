@@ -87,7 +87,8 @@ updating to a different release than the script came from: fetch the `opentransc
 release and run `update-full` again.
 
 `update-full` has no `--version` option. It takes the compose files from the release named by
-`OT_IMAGE_TAG` in `.env`, or from the default branch when that is unset or `latest`:
+`OT_IMAGE_TAG` in `.env`, or from the latest published release when that is unset or `latest`
+(it says so, and stops with nothing changed if GitHub cannot be reached to name that release):
 
 - **`OT_IMAGE_TAG` unset or `latest`:** run `./opentranscribe.sh update-full`.
 - **`OT_IMAGE_TAG` pinned to a 0.6.x release:** change it in `.env` to `OT_IMAGE_TAG=v0.7.0`,

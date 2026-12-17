@@ -159,6 +159,7 @@ require_functions() {
         "$INSTALLER:download_manifest_artifact" \
         "$MANAGER:read_env_value" \
         "$MANAGER:resolve_default_branch" \
+        "$MANAGER:resolve_latest_release" \
         "$MANAGER:deployment_ref" \
         "$MANAGER:raw_url_for" \
         "$MANAGER:resolve_config_ref"; do
@@ -297,6 +298,7 @@ check_update_full_ref() {
         RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''
         $(extract_fn "$MANAGER" read_env_value)
         $(extract_fn "$MANAGER" resolve_default_branch)
+        $(extract_fn "$MANAGER" resolve_latest_release)
         $(extract_fn "$MANAGER" deployment_ref)
         $(extract_fn "$MANAGER" resolve_config_ref)
         unset OPENTRANSCRIBE_BRANCH
@@ -315,10 +317,11 @@ check_update_full_ref() {
 # Path 3 — an UNPINNED install (pre-pinning, OT_IMAGE_TAG unset or 'latest')
 #
 # Backward compatibility: these installs predate OT_IMAGE_TAG entirely and must keep
-# working -- but they must SAY they are unpinned rather than pretending otherwise.
+# working -- they take the latest published release (the default branch publishes no signed
+# list) and must SAY they are unpinned rather than pretending otherwise.
 # ---------------------------------------------------------------------------------------
 check_unpinned_update_full() {
-    local label="$1" env_body="$2" workdir out rc
+    local label="$1" env_body="$2" latest="$3" workdir out rc
     workdir=$(mktemp -d)
     printf '%s' "$env_body" >"$workdir/.env"
 
@@ -328,6 +331,7 @@ check_unpinned_update_full() {
         RED=''; GREEN=''; YELLOW=''; BLUE=''; NC=''
         $(extract_fn "$MANAGER" read_env_value)
         $(extract_fn "$MANAGER" resolve_default_branch)
+        $(extract_fn "$MANAGER" resolve_latest_release)
         $(extract_fn "$MANAGER" deployment_ref)
         $(extract_fn "$MANAGER" resolve_config_ref)
         unset OPENTRANSCRIBE_BRANCH
@@ -336,8 +340,10 @@ check_unpinned_update_full() {
     rc=$?
     set -e
 
-    if [[ $rc -eq 0 ]] && grep -q "not pinned to a release" <<<"$out"; then
-        pass "update-full on ${label}: still works AND warns it is unpinned"
+    if [[ $rc -eq 0 ]] && [[ "$(tail -n 1 <<<"$out")" != "$latest" ]]; then
+        fail "update-full on ${label}: took config from '$(tail -n 1 <<<"$out")', not the latest release ${latest}"
+    elif [[ $rc -eq 0 ]] && grep -q "not pinned to a release" <<<"$out"; then
+        pass "update-full on ${label}: takes the latest release ${latest} AND warns it is unpinned"
     elif [[ $rc -eq 0 ]]; then
         fail "update-full on ${label}: took tip config with NO unpinned warning"
     else
@@ -456,9 +462,9 @@ main() {
 
     echo "${BLUE}▶ Path 3: pre-pinning installs (backward compatibility)${NC}"
     check_unpinned_update_full "an install with no OT_IMAGE_TAG" 'FOO=bar
-'
+' "$latest"
     check_unpinned_update_full "an install pinned to 'latest'" 'OT_IMAGE_TAG=latest
-'
+' "$latest"
     echo ""
 
     local tag

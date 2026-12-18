@@ -2090,7 +2090,8 @@ update_report_env_drift() {
             echo "$stale_findings"
         fi
     fi
-    update_report_admin_editable_env
+    declare -F update_report_admin_editable_env >/dev/null && update_report_admin_editable_env
+    return 0
 }
 
 # .env lines the admin UI now edits (plan 04 ENV-3). The list is generated from the settings

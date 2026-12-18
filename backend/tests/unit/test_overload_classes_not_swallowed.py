@@ -6,7 +6,7 @@ into something else first: before lane A, a pool timeout during the revocation l
 answered **401** (the caller signed out for a busy database), and the optional-auth path
 answered the caller as **anonymous**.
 
-This scans ``backend/app/api`` and ``backend/app/auth`` for ``except`` clauses broad enough
+This scans ``backend/app/api``, ``backend/app/auth`` and ``backend/app/services/auth`` for ``except`` clauses broad enough
 to catch an overload (bare, ``Exception``, ``BaseException``, ``SQLAlchemyError``,
 ``OperationalError``, ``DBAPIError``) around code that uses a session, and requires each
 to do one of:
@@ -32,7 +32,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 BACKEND = Path(__file__).resolve().parents[2]
-SCANNED = ("app/api", "app/auth")
+SCANNED = ("app/api", "app/auth", "app/services/auth")
 ALLOWLIST = Path(__file__).with_name("overload_swallow_allowlist.txt")
 
 _BROAD = {"Exception", "BaseException", "SQLAlchemyError", "OperationalError", "DBAPIError"}

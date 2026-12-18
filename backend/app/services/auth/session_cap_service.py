@@ -29,6 +29,7 @@ from app.auth.audit_events import AuditOutcome
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.core.auth_settings import get_auth_settings
 from app.core.constants.auth import SESSION_CAP_SWEEP_MAX_PER_USER
+from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -86,6 +87,9 @@ def run_session_cap_sweep(db: Session) -> dict:
                 db, user_id, limit, batch_limit=SESSION_CAP_SWEEP_MAX_PER_USER
             )
             db.commit()
+        except OVERLOAD_EXCEPTION_CLASSES:
+            db.rollback()
+            raise
         except Exception:  # boundary: per-user isolation in the sweep, logged and counted
             db.rollback()
             logger.exception(

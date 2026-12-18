@@ -1,0 +1,4 @@
+# WAVEFIX-7: tests and cases that drove routes BE-7e deleted (owner route ruling 2026-12-18)
+backend/tests/api/test_transcript_presence_check.py::test_the_transcript_check_reads_no_segment_rows[extract]	case deleted with POST /api/files/{file_uuid}/extract; the summarize case stays, and batch-extract checks presence with the set query files_with_transcript
+backend/tests/api/test_transcript_presence_check.py::test_a_file_with_no_transcript_is_still_refused[extract]	case deleted with POST /api/files/{file_uuid}/extract; the summarize case stays
+backend/tests/api/test_topic_and_summary_endpoints_commit_counts.py::test_dismissing_suggestions_commits_once	deleted with DELETE /api/files/{file_uuid}/suggestions (no caller, not public API); the read and summary-delete commit-count tests stay

@@ -15,6 +15,7 @@
 import { get } from 'svelte/store';
 import { downloadStore } from '$stores/export/downloads';
 import { t } from '$stores/app/locale';
+import { toastStore } from '$stores/app/toast';
 import axiosInstance from '$lib/axios';
 import { getErrorMessage } from '$lib/utils/apiError';
 
@@ -44,6 +45,12 @@ export interface DownloadStreamManager {
   downloadMedia: (
     file: { uuid?: string | number; filename?: string } | null | undefined,
     mode: DownloadMode
+  ) => Promise<void>;
+  /** The actions bar's download: refuses a second one while `busy`, toasts a failure to start. */
+  requestDownload: (
+    file: { uuid?: string | number; filename?: string } | null | undefined,
+    mode: DownloadMode,
+    busy: boolean
   ) => Promise<void>;
   /** Close every open stream and clear every pending watchdog. Call from `onDestroy`. */
   cleanup: () => void;
@@ -182,6 +189,24 @@ export function createDownloadStreamManager(): DownloadStreamManager {
     }
   }
 
+  async function requestDownload(
+    file: { uuid?: string | number; filename?: string } | null | undefined,
+    mode: DownloadMode,
+    busy: boolean
+  ): Promise<void> {
+    if (busy) {
+      toastStore.warning(
+        translate('transcript.downloadAlreadyProcessing', { filename: file?.filename })
+      );
+      return;
+    }
+    try {
+      await downloadMedia(file, mode);
+    } catch (error: unknown) {
+      toastStore.error(getErrorMessage(error, translate('transcript.fileNotAvailable')));
+    }
+  }
+
   function cleanup(): void {
     // A stream torn down mid-flight can never report completion, so its store entry would
     // stay 'processing' and block every retry until a page reload.
@@ -193,5 +218,5 @@ export function createDownloadStreamManager(): DownloadStreamManager {
     downloadTimeouts.clear();
   }
 
-  return { downloadMedia, cleanup };
+  return { downloadMedia, requestDownload, cleanup };
 }

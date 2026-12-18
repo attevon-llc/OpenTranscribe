@@ -4,13 +4,29 @@
   import EyeIcon from '$components/ui/EyeIcon.svelte';
   import { resolve } from '$app/paths';
   import { goto, preloadCode } from '$app/navigation';
-  import { login, getAuthMethods, loginWithPKI, verifyMFA, accountLifecycle, clearAccountLifecycle, changeOwnPassword, logout, sessionEndReason, type AuthMethods } from "$stores/auth/auth";
+  import {
+    login,
+    getAuthMethods,
+    loginWithPKI,
+    verifyMFA,
+    accountLifecycle,
+    clearAccountLifecycle,
+    changeOwnPassword,
+    logout,
+    sessionEndReason,
+    type AuthMethods,
+  } from '$stores/auth/auth';
   import { resendEmailVerification } from '$lib/api/invitations';
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { toastStore } from '$stores/app/toast';
   import { t } from '$stores/app/locale';
-  import { loadPasswordPolicy, buildPasswordRequirements, FALLBACK_PASSWORD_POLICY, type PasswordPolicy } from '$lib/auth/passwordPolicy';
+  import {
+    loadPasswordPolicy,
+    buildPasswordRequirements,
+    FALLBACK_PASSWORD_POLICY,
+    type PasswordPolicy,
+  } from '$lib/auth/passwordPolicy';
   import { browser } from '$app/env';
   import { isCloudEdition } from '$lib/edition';
   import ClassificationBanner from '$components/auth/ClassificationBanner.svelte';
@@ -23,7 +39,8 @@
     isValidLoginIdentifier,
     forcedChangeError,
     loginFieldError,
-    failureFocusField
+    failureFocusField,
+    SIGNED_IN_REDIRECT_DELAY_MS,
   } from '$lib/auth/loginIdentifier';
   import { startOidcLogin } from '$lib/auth/oidcLogin';
   import { runOidcCallback } from '$lib/auth/oidcCallback';
@@ -37,9 +54,11 @@
   const externalSignIn = createExternalSignIn({
     getNode: () => externalSignInNode,
     isSignedIn: () => loginSuccess,
-    onSettled: () => { externalAuthLoading = false; },
+    onSettled: () => {
+      externalAuthLoading = false;
+    },
     onSuccess: () => redirectHome(),
-    onFailure: (message) => toastStore.error(message || $t('auth.loginFailed'))
+    onFailure: (message) => toastStore.error(message || $t('auth.loginFailed')),
   });
 
   // Import logo asset for proper Vite processing
@@ -47,8 +66,8 @@
   import FormField from '$components/ui/FormField.svelte';
 
   // Form data
-  let email = "";
-  let password = "";
+  let email = '';
+  let password = '';
   let loading = false;
   // A 429 carries Retry-After; hold the submit button for that long (#788).
   const retryCountdown = createRetryCountdown();
@@ -57,13 +76,8 @@
   let pkiLoading = false;
   let formSubmitted = false;
   let showPassword = false;
-  let successMessage = "";
+  let successMessage = '';
   let loginSuccess = false;
-  // How long the "signing in" screen shows before navigating home. It was 600 ms, which sat on
-  // top of the login round trip for every sign-in; the gallery code is now preloaded while the
-  // credentials are being verified, so a short beat is all the transition needs.
-  const SIGNED_IN_REDIRECT_DELAY_MS = 250;
-
   /** Show the "signing in" screen, then navigate home. */
   function redirectHome() {
     loginSuccess = true;
@@ -74,8 +88,8 @@
   // localStorage/sessionStorage, and cleared on every exit from the MFA steps.
   let mfaRequired = false;
   let mfaEnrollmentRequired = false;
-  let mfaToken = "";
-  let mfaCode = "";
+  let mfaToken = '';
+  let mfaCode = '';
   let mfaLoading = false;
   let useBackupCode = false;
 
@@ -85,13 +99,13 @@
   // message is needed.
   let emailNotVerified = false;
   let resendPending = false;
-  let resendNotice = "";
+  let resendNotice = '';
 
   // Forced password change (403 `detail.code === password_change_required`).
   // The session is alive; PUT /users/me is the only route that answers.
-  let forcedCurrentPassword = "";
-  let forcedNewPassword = "";
-  let forcedConfirmPassword = "";
+  let forcedCurrentPassword = '';
+  let forcedNewPassword = '';
+  let forcedConfirmPassword = '';
   let forcedChangeLoading = false;
 
   // Login banner (FedRAMP AC-8): consent is a server record, see $lib/auth/loginBanner.
@@ -101,7 +115,7 @@
     classification: bannerClassification,
     consentPending: bannerConsentPending,
     ackPending: bannerAckPending,
-    ackError: bannerAckError
+    ackError: bannerAckError,
   } = banner;
 
   // A banner hold means we are ALREADY signed in and the gate bounced us here,
@@ -122,7 +136,7 @@
 
   // Authentication methods
   let authMethods: AuthMethods = {
-    methods: ["local"],
+    methods: ['local'],
     oidc_enabled: false,
     pki_enabled: false,
     ldap_enabled: false,
@@ -132,8 +146,8 @@
     mfa_required: false,
     login_banner_enabled: false,
     demo_mode: false,
-    login_banner_text: "",
-    login_banner_classification: "UNCLASSIFIED",
+    login_banner_text: '',
+    login_banner_classification: 'UNCLASSIFIED',
   };
 
   // False until `getAuthMethods()` has answered — success OR failure. The sign-in UI is gated
@@ -191,10 +205,12 @@
       if (code && state) {
         // runOidcCallback never throws: an exception escaping here would pin the card to its
         // spinner (the auth-methods fetch below opens the gate), see $lib/auth/oidcCallback.
-        const outcome = await runOidcCallback(code, state, (value) => { oidcLoading = value; });
+        const outcome = await runOidcCallback(code, state, (value) => {
+          oidcLoading = value;
+        });
 
         if (outcome.kind === 'redirect-home') {
-          window.location.href = "/";
+          window.location.href = '/';
           return;
         }
         if (outcome.kind === 'success') {
@@ -296,7 +312,7 @@
     // instead of the app shell failing its first request with a 403.
     if (result.must_change_password) {
       accountLifecycle.set({ code: 'password_change_required', message: '' });
-      password = "";
+      password = '';
       loading = false;
       return;
     }
@@ -314,12 +330,12 @@
     const focusField = failureFocusField(result.status);
     if (focusField) document.getElementById(focusField)?.focus();
     // Clear password on failed authentication for security
-    if (focusField === 'password') password = "";
+    if (focusField === 'password') password = '';
   }
 
   // Handle form submission
   async function handleSubmit() {
-    successMessage = "";
+    successMessage = '';
 
     // Validate required fields first
     const fieldError = loginFieldError(email, password);
@@ -361,8 +377,8 @@
       // resend action instead of the generic "check your credentials" toast.
       if (!result.success && result.email_not_verified) {
         emailNotVerified = true;
-        resendNotice = "";
-        password = "";
+        resendNotice = '';
+        password = '';
         loading = false;
         return;
       }
@@ -373,7 +389,7 @@
         handleLoginFailure(result);
       }
     } catch (err) {
-      console.error("Login.svelte: Login error:", err);
+      console.error('Login.svelte: Login error:', err);
       toastStore.error($t('auth.unexpectedError'));
     } finally {
       loading = false;
@@ -418,7 +434,7 @@
   /** Leave the unverified-address state and show the credential form again. */
   function dismissEmailNotVerified() {
     emailNotVerified = false;
-    resendNotice = "";
+    resendNotice = '';
     setTimeout(() => document.getElementById('password')?.focus(), 0);
   }
 
@@ -429,7 +445,11 @@
    * the next request goes through — so we proceed exactly as after a login.
    */
   async function handleForcedPasswordChange() {
-    const invalid = forcedChangeError(forcedCurrentPassword, forcedNewPassword, forcedConfirmPassword);
+    const invalid = forcedChangeError(
+      forcedCurrentPassword,
+      forcedNewPassword,
+      forcedConfirmPassword
+    );
     if (invalid) {
       toastStore.error($t(invalid));
       return;
@@ -444,9 +464,9 @@
       return;
     }
 
-    forcedCurrentPassword = "";
-    forcedNewPassword = "";
-    forcedConfirmPassword = "";
+    forcedCurrentPassword = '';
+    forcedNewPassword = '';
+    forcedConfirmPassword = '';
     toastStore.success($t('auth.forcedChange.success'));
     // Navigate immediately rather than through the usual "signing in"
     // flourish: the hold has already dropped, so the shell would render its
@@ -456,10 +476,10 @@
 
   /** Abandon the forced change: end the session and return to the sign-in form. */
   async function abandonForcedChange() {
-    forcedCurrentPassword = "";
-    forcedNewPassword = "";
-    forcedConfirmPassword = "";
-    password = "";
+    forcedCurrentPassword = '';
+    forcedNewPassword = '';
+    forcedConfirmPassword = '';
+    password = '';
     await logout();
   }
 
@@ -520,12 +540,12 @@
         redirectHome();
       } else {
         toastStore.error(result.message || $t('auth.mfaVerificationFailed'));
-        mfaCode = "";
+        mfaCode = '';
       }
     } catch (err) {
-      console.error("MFA verification error:", err);
+      console.error('MFA verification error:', err);
       toastStore.error($t('auth.unexpectedError'));
-      mfaCode = "";
+      mfaCode = '';
     } finally {
       mfaLoading = false;
     }
@@ -534,10 +554,10 @@
   // Cancel MFA and return to login
   function cancelMFA() {
     mfaRequired = false;
-    mfaToken = "";
-    mfaCode = "";
+    mfaToken = '';
+    mfaCode = '';
     useBackupCode = false;
-    password = "";
+    password = '';
   }
 
   // Enrolment finished: /mfa/verify-setup already set the session cookies and
@@ -545,8 +565,8 @@
   // /auth/login again here would start a second challenge.
   async function handleEnrollmentComplete() {
     mfaEnrollmentRequired = false;
-    mfaToken = "";
-    password = "";
+    mfaToken = '';
+    password = '';
     await banner.recordConsent();
     redirectHome();
   }
@@ -555,26 +575,27 @@
   // credential form so they can mint a fresh one. The component owns the toast.
   function exitEnrollment() {
     mfaEnrollmentRequired = false;
-    mfaToken = "";
-    password = "";
+    mfaToken = '';
+    password = '';
     setTimeout(() => document.getElementById('password')?.focus(), 0);
   }
 
   async function handleBannerAcknowledge() {
     const outcome = await banner.acknowledge(bannerHold);
     if (outcome === 'signed-in') redirectHome();
-    else if (outcome === 'dismissed') setTimeout(() => document.getElementById('email')?.focus(), 100);
+    else if (outcome === 'dismissed')
+      setTimeout(() => document.getElementById('email')?.focus(), 100);
   }
 
   function handleBannerDecline() {
     return banner.decline(() => {
-      email = "";
-      password = "";
+      email = '';
+      password = '';
       emailNotVerified = false;
       mfaRequired = false;
       mfaEnrollmentRequired = false;
-      mfaToken = "";
-      mfaCode = "";
+      mfaToken = '';
+      mfaCode = '';
     });
   }
 </script>
@@ -594,474 +615,533 @@
     <p class="login-success-text">{$t('auth.signingIn')}</p>
   </div>
 {:else}
-{#if $bannerConsentPending}
-  <LoginBanner
-    pending={$bannerAckPending}
-    errorMessage={$bannerAckError}
-    noticeUpdated={bannerNoticeUpdated}
-    on:acknowledge={handleBannerAcknowledge}
-    on:decline={handleBannerDecline}
-  />
-{/if}
+  {#if $bannerConsentPending}
+    <LoginBanner
+      pending={$bannerAckPending}
+      errorMessage={$bannerAckError}
+      noticeUpdated={bannerNoticeUpdated}
+      on:acknowledge={handleBannerAcknowledge}
+      on:decline={handleBannerDecline}
+    />
+  {/if}
 
-<div class="auth-container" class:banner-offset={$bannerEnabled}>
-  <div class="auth-card">
-    <div class="auth-header">
-      <div class="auth-logo">
-        <img src={logoBanner} alt="OpenTranscribe" class="logo-banner" />
-      </div>
-      <!-- The lifecycle and unverified-address panels carry their own heading;
+  <div class="auth-container" class:banner-offset={$bannerEnabled}>
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <img src={logoBanner} alt="OpenTranscribe" class="logo-banner" />
+        </div>
+        <!-- The lifecycle and unverified-address panels carry their own heading;
            "Sign in to your account" would misdescribe them. -->
-      {#if !lifecyclePanel && !emailNotVerified}
-        <h1>{$t('auth.login')}</h1>
-        <p>{$t('auth.signInToAccount')}</p>
-        {#if $sessionEndReason}
-          <p class="session-ended-notice" role="status">
-            {$sessionEndReason === 'absolute_timeout'
-              ? $t('auth.sessionTimeout.endedAbsolute')
-              : $t('auth.sessionTimeout.endedIdle')}
-          </p>
+        {#if !lifecyclePanel && !emailNotVerified}
+          <h1>{$t('auth.login')}</h1>
+          <p>{$t('auth.signInToAccount')}</p>
+          {#if $sessionEndReason}
+            <p class="session-ended-notice" role="status">
+              {$sessionEndReason === 'absolute_timeout'
+                ? $t('auth.sessionTimeout.endedAbsolute')
+                : $t('auth.sessionTimeout.endedIdle')}
+            </p>
+          {/if}
         {/if}
-      {/if}
-    </div>
-    {#if lifecyclePanel}
-      <!-- Account-lifecycle hold. These states arrive as a 403 whose `detail` is
+      </div>
+      {#if lifecyclePanel}
+        <!-- Account-lifecycle hold. These states arrive as a 403 whose `detail` is
            an OBJECT carrying a machine-readable `code`; we branch on that code,
            never on the prose, which is server-owned and rendered as-is. The third
            code, `banner_acknowledgment_required`, is handled by the consent modal
            above and is excluded from `lifecyclePanel`. -->
-      {#if lifecyclePanel.code === 'password_change_required'}
-        <div class="lifecycle-panel">
-          <h2>{$t('auth.forcedChange.title')}</h2>
-          <p class="lifecycle-message">
-            {lifecyclePanel.message || $t('auth.forcedChange.description')}
-          </p>
+        {#if lifecyclePanel.code === 'password_change_required'}
+          <div class="lifecycle-panel">
+            <h2>{$t('auth.forcedChange.title')}</h2>
+            <p class="lifecycle-message">
+              {lifecyclePanel.message || $t('auth.forcedChange.description')}
+            </p>
 
-          <form on:submit|preventDefault={handleForcedPasswordChange} class="auth-form">
-            <FormField id="forced-current-password" label={$t('auth.forcedChange.currentPassword')} size="lg">
-              <input
-                type="password"
+            <form on:submit|preventDefault={handleForcedPasswordChange} class="auth-form">
+              <FormField
                 id="forced-current-password"
-                bind:value={forcedCurrentPassword}
-                autocomplete="current-password"
-                disabled={forcedChangeLoading}
-              />
-            </FormField>
+                label={$t('auth.forcedChange.currentPassword')}
+                size="lg"
+              >
+                <input
+                  type="password"
+                  id="forced-current-password"
+                  bind:value={forcedCurrentPassword}
+                  autocomplete="current-password"
+                  disabled={forcedChangeLoading}
+                />
+              </FormField>
 
-            <FormField id="forced-new-password" label={$t('auth.newPassword')} size="lg">
-              <input
-                type="password"
-                id="forced-new-password"
-                bind:value={forcedNewPassword}
-                placeholder={$t('auth.newPasswordPlaceholder')}
-                autocomplete="new-password"
-                disabled={forcedChangeLoading}
-              />
-            </FormField>
+              <FormField id="forced-new-password" label={$t('auth.newPassword')} size="lg">
+                <input
+                  type="password"
+                  id="forced-new-password"
+                  bind:value={forcedNewPassword}
+                  placeholder={$t('auth.newPasswordPlaceholder')}
+                  autocomplete="new-password"
+                  disabled={forcedChangeLoading}
+                />
+              </FormField>
 
-            <FormField id="forced-confirm-password" label={$t('auth.confirmPassword')} size="lg">
-              <input
-                type="password"
-                id="forced-confirm-password"
-                bind:value={forcedConfirmPassword}
-                placeholder={$t('auth.confirmPasswordPlaceholder')}
-                autocomplete="new-password"
-                disabled={forcedChangeLoading}
-              />
-            </FormField>
+              <FormField id="forced-confirm-password" label={$t('auth.confirmPassword')} size="lg">
+                <input
+                  type="password"
+                  id="forced-confirm-password"
+                  bind:value={forcedConfirmPassword}
+                  placeholder={$t('auth.confirmPasswordPlaceholder')}
+                  autocomplete="new-password"
+                  disabled={forcedChangeLoading}
+                />
+              </FormField>
 
-            <div class="password-policy">
-              <strong>{$t('auth.passwordRequirements')}</strong>
-              <ul>
-                {#each passwordRequirements as req (req.key)}
-                  <li>{$t(req.key, req.params)}</li>
-                {/each}
-              </ul>
+              <div class="password-policy">
+                <strong>{$t('auth.passwordRequirements')}</strong>
+                <ul>
+                  {#each passwordRequirements as req (req.key)}
+                    <li>{$t(req.key, req.params)}</li>
+                  {/each}
+                </ul>
+              </div>
+
+              <button type="submit" class="btn btn-lg btn-primary" disabled={forcedChangeLoading}>
+                {#if forcedChangeLoading}
+                  <Spinner size="small" color="white" /> {$t('auth.forcedChange.submitting')}
+                {:else}
+                  {$t('auth.forcedChange.submit')}
+                {/if}
+              </button>
+            </form>
+
+            <div class="mfa-options">
+              <button
+                type="button"
+                class="btn btn-link text-button cancel-button"
+                on:click={abandonForcedChange}
+                disabled={forcedChangeLoading}
+              >
+                {$t('nav.logout')}
+              </button>
             </div>
-
-            <button type="submit" class="btn btn-lg btn-primary" disabled={forcedChangeLoading}>
-              {#if forcedChangeLoading}
-                <Spinner size="small" color="white" /> {$t('auth.forcedChange.submitting')}
-              {:else}
-                {$t('auth.forcedChange.submit')}
-              {/if}
-            </button>
-          </form>
-
-          <div class="mfa-options">
-            <button
-              type="button"
-              class="btn btn-link text-button cancel-button"
-              on:click={abandonForcedChange}
-              disabled={forcedChangeLoading}
-            >
-              {$t('nav.logout')}
-            </button>
           </div>
-        </div>
-      {:else if lifecyclePanel.code === 'account_pending_approval'}
-        <!-- Awaiting an administrator's decision (v381). The session is still
+        {:else if lifecyclePanel.code === 'account_pending_approval'}
+          <!-- Awaiting an administrator's decision (v381). The session is still
              live — the hold clears the instant the queue is worked — but no route
              is exempt from the gate, so this is a blocking screen rather than a
              toast that would otherwise fire once per refused request, forever.
              Logout must stay reachable or a pending user is stuck in the app with
              no way out. -->
-        <div class="lifecycle-panel">
-          <h2>{$t('auth.pendingApproval.title')}</h2>
-          <p class="lifecycle-message">
-            {lifecyclePanel.message || $t('auth.pendingApproval.description')}
-          </p>
-          <p class="lifecycle-hint">{$t('auth.pendingApproval.hint')}</p>
-          <div class="mfa-options">
-            <button type="button" class="btn btn-link text-button" on:click={() => window.location.reload()}>
-              {$t('auth.pendingApproval.checkAgain')}
-            </button>
-            <button type="button" class="btn btn-link text-button cancel-button" on:click={() => logout()}>
-              {$t('nav.logout')}
-            </button>
+          <div class="lifecycle-panel">
+            <h2>{$t('auth.pendingApproval.title')}</h2>
+            <p class="lifecycle-message">
+              {lifecyclePanel.message || $t('auth.pendingApproval.description')}
+            </p>
+            <p class="lifecycle-hint">{$t('auth.pendingApproval.hint')}</p>
+            <div class="mfa-options">
+              <button
+                type="button"
+                class="btn btn-link text-button"
+                on:click={() => window.location.reload()}
+              >
+                {$t('auth.pendingApproval.checkAgain')}
+              </button>
+              <button
+                type="button"
+                class="btn btn-link text-button cancel-button"
+                on:click={() => logout()}
+              >
+                {$t('nav.logout')}
+              </button>
+            </div>
           </div>
-        </div>
-      {:else if lifecyclePanel.code === 'account_rejected'}
-        <!-- Refused by an administrator. Unlike "pending" this bites whether or
+        {:else if lifecyclePanel.code === 'account_rejected'}
+          <!-- Refused by an administrator. Unlike "pending" this bites whether or
              not approval is still required, the session has already been torn
              down, and there is nothing to wait for. Terminal by design. -->
-        <div class="lifecycle-panel">
-          <h2>{$t('auth.accountRejected.title')}</h2>
-          <p class="lifecycle-message">
-            {lifecyclePanel.message || $t('auth.accountRejected.description')}
-          </p>
-          <p class="lifecycle-hint">{$t('auth.accountRejected.contactAdmin')}</p>
-          <div class="mfa-options">
-            <button type="button" class="btn btn-link text-button" on:click={clearAccountLifecycle}>
-              {$t('auth.backToLogin')}
-            </button>
+          <div class="lifecycle-panel">
+            <h2>{$t('auth.accountRejected.title')}</h2>
+            <p class="lifecycle-message">
+              {lifecyclePanel.message || $t('auth.accountRejected.description')}
+            </p>
+            <p class="lifecycle-hint">{$t('auth.accountRejected.contactAdmin')}</p>
+            <div class="mfa-options">
+              <button
+                type="button"
+                class="btn btn-link text-button"
+                on:click={clearAccountLifecycle}
+              >
+                {$t('auth.backToLogin')}
+              </button>
+            </div>
           </div>
-        </div>
-      {:else}
-        <!-- Expired account: no self-service remedy exists, and the session has
+        {:else}
+          <!-- Expired account: no self-service remedy exists, and the session has
              already been torn down. Terminal state by design. -->
-        <div class="lifecycle-panel">
-          <h2>{$t('auth.accountExpired.title')}</h2>
-          <p class="lifecycle-message">
-            {lifecyclePanel.message || $t('auth.accountExpired.description')}
-          </p>
-          <p class="lifecycle-hint">{$t('auth.accountExpired.contactAdmin')}</p>
-          <div class="mfa-options">
-            <button type="button" class="btn btn-link text-button" on:click={clearAccountLifecycle}>
-              {$t('auth.backToLogin')}
-            </button>
+          <div class="lifecycle-panel">
+            <h2>{$t('auth.accountExpired.title')}</h2>
+            <p class="lifecycle-message">
+              {lifecyclePanel.message || $t('auth.accountExpired.description')}
+            </p>
+            <p class="lifecycle-hint">{$t('auth.accountExpired.contactAdmin')}</p>
+            <div class="mfa-options">
+              <button
+                type="button"
+                class="btn btn-link text-button"
+                on:click={clearAccountLifecycle}
+              >
+                {$t('auth.backToLogin')}
+              </button>
+            </div>
           </div>
-        </div>
-      {/if}
-    {:else if isCloudEdition}
-      <!-- Cloud edition: the hosted IdP owns login + registration + MFA. Its
+        {/if}
+      {:else if isCloudEdition}
+        <!-- Cloud edition: the hosted IdP owns login + registration + MFA. Its
            sign-in component mounts here; org context is resolved server-side
            from the IdP's org claim, and the IdP handles MFA factors itself. -->
-      {#if externalAuthLoading}
-        <div class="external-auth-loading">
-          <Spinner size="small" />
-          <p>{$t('auth.signingIn')}</p>
-        </div>
-      {/if}
-      <div class="external-auth-mount" bind:this={externalSignInNode}></div>
-    {:else}
-    <!-- Forced MFA enrolment: the deployment requires a second factor and this
+        {#if externalAuthLoading}
+          <div class="external-auth-loading">
+            <Spinner size="small" />
+            <p>{$t('auth.signingIn')}</p>
+          </div>
+        {/if}
+        <div class="external-auth-mount" bind:this={externalSignInNode}></div>
+      {:else}
+        <!-- Forced MFA enrolment: the deployment requires a second factor and this
          account has none, so login returned an enrolment half-token instead of
          a session. There is no way past this step. -->
-    {#if mfaEnrollmentRequired}
-      <MfaEnrollment
-        {mfaToken}
-        on:complete={handleEnrollmentComplete}
-        on:expired={exitEnrollment}
-        on:cancel={exitEnrollment}
-      />
-    <!-- MFA Verification Form -->
-    {:else if mfaRequired}
-      <div class="mfa-form">
-        <div class="mfa-icon">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            <circle cx="12" cy="16" r="1"/>
-          </svg>
-        </div>
-        <h2>{$t('auth.mfaRequired')}</h2>
-        <p class="mfa-description">
-          {#if useBackupCode}
-            {$t('auth.mfaEnterBackupCode')}
-          {:else}
-            {$t('auth.mfaEnterCode')}
-          {/if}
-        </p>
+        {#if mfaEnrollmentRequired}
+          <MfaEnrollment
+            {mfaToken}
+            on:complete={handleEnrollmentComplete}
+            on:expired={exitEnrollment}
+            on:cancel={exitEnrollment}
+          />
+          <!-- MFA Verification Form -->
+        {:else if mfaRequired}
+          <div class="mfa-form">
+            <div class="mfa-icon">
+              <svg
+                width="48"
+                height="48"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                <circle cx="12" cy="16" r="1" />
+              </svg>
+            </div>
+            <h2>{$t('auth.mfaRequired')}</h2>
+            <p class="mfa-description">
+              {#if useBackupCode}
+                {$t('auth.mfaEnterBackupCode')}
+              {:else}
+                {$t('auth.mfaEnterCode')}
+              {/if}
+            </p>
 
-        <form on:submit|preventDefault={handleMFASubmit} class="auth-form">
-          <FormField id="mfaCode" label={useBackupCode ? $t('auth.backupCode') : $t('auth.mfaCode')} size="lg">
-            <input
-              type="text"
-              id="mfaCode"
-              bind:value={mfaCode}
-              placeholder={useBackupCode ? 'XXXX-XXXX' : '000000'}
-              autocomplete="one-time-code"
-              inputmode={useBackupCode ? 'text' : 'numeric'}
-              pattern={useBackupCode ? '[A-Za-z0-9]{4}-[A-Za-z0-9]{4}' : '[0-9]{6}'}
-              maxlength={useBackupCode ? 9 : 6}
-              use:focusOnMount
-            />
-          </FormField>
+            <form on:submit|preventDefault={handleMFASubmit} class="auth-form">
+              <FormField
+                id="mfaCode"
+                label={useBackupCode ? $t('auth.backupCode') : $t('auth.mfaCode')}
+                size="lg"
+              >
+                <input
+                  type="text"
+                  id="mfaCode"
+                  bind:value={mfaCode}
+                  placeholder={useBackupCode ? 'XXXX-XXXX' : '000000'}
+                  autocomplete="one-time-code"
+                  inputmode={useBackupCode ? 'text' : 'numeric'}
+                  pattern={useBackupCode ? '[A-Za-z0-9]{4}-[A-Za-z0-9]{4}' : '[0-9]{6}'}
+                  maxlength={useBackupCode ? 9 : 6}
+                  use:focusOnMount
+                />
+              </FormField>
 
-          <button
-            type="submit"
-            class="btn btn-lg btn-primary"
-            disabled={mfaLoading}
-          >
-            {#if mfaLoading}
-              <Spinner size="small" color="white" /> {$t('auth.verifying')}
-            {:else}
-              {$t('auth.mfaVerify')}
-            {/if}
-          </button>
-        </form>
+              <button type="submit" class="btn btn-lg btn-primary" disabled={mfaLoading}>
+                {#if mfaLoading}
+                  <Spinner size="small" color="white" /> {$t('auth.verifying')}
+                {:else}
+                  {$t('auth.mfaVerify')}
+                {/if}
+              </button>
+            </form>
 
-        <div class="mfa-options">
-          <button
-            type="button"
-            class="btn btn-link text-button"
-            on:click={() => useBackupCode = !useBackupCode}
-          >
-            {#if useBackupCode}
-              {$t('auth.useAuthenticatorApp')}
-            {:else}
-              {$t('auth.useBackupCode')}
-            {/if}
-          </button>
-          <button
-            type="button"
-            class="btn btn-link text-button cancel-button"
-            on:click={cancelMFA}
-          >
-            {$t('auth.cancel')}
-          </button>
-        </div>
-      </div>
-    {:else if emailNotVerified}
-      <!-- Credentials accepted, address unverified. Distinct from a credential
+            <div class="mfa-options">
+              <button
+                type="button"
+                class="btn btn-link text-button"
+                on:click={() => (useBackupCode = !useBackupCode)}
+              >
+                {#if useBackupCode}
+                  {$t('auth.useAuthenticatorApp')}
+                {:else}
+                  {$t('auth.useBackupCode')}
+                {/if}
+              </button>
+              <button
+                type="button"
+                class="btn btn-link text-button cancel-button"
+                on:click={cancelMFA}
+              >
+                {$t('auth.cancel')}
+              </button>
+            </div>
+          </div>
+        {:else if emailNotVerified}
+          <!-- Credentials accepted, address unverified. Distinct from a credential
            failure: there is nothing to retype, so offer the resend instead. -->
-      <div class="lifecycle-panel">
-        <h2>{$t('auth.verifyEmail.notVerifiedTitle')}</h2>
-        <p class="lifecycle-message">{$t('auth.verifyEmail.notVerifiedDescription')}</p>
+          <div class="lifecycle-panel">
+            <h2>{$t('auth.verifyEmail.notVerifiedTitle')}</h2>
+            <p class="lifecycle-message">{$t('auth.verifyEmail.notVerifiedDescription')}</p>
 
-        <form on:submit|preventDefault={handleResendVerification} class="auth-form">
-          <FormField id="verify-email-address" label={$t('auth.email')} size="lg">
-            <input
-              type="email"
-              id="verify-email-address"
-              bind:value={email}
-              placeholder={$t('auth.emailPlaceholder')}
-              autocomplete="email"
-              disabled={resendPending}
-            />
-          </FormField>
+            <form on:submit|preventDefault={handleResendVerification} class="auth-form">
+              <FormField id="verify-email-address" label={$t('auth.email')} size="lg">
+                <input
+                  type="email"
+                  id="verify-email-address"
+                  bind:value={email}
+                  placeholder={$t('auth.emailPlaceholder')}
+                  autocomplete="email"
+                  disabled={resendPending}
+                />
+              </FormField>
 
-          <button type="submit" class="btn btn-lg btn-primary" disabled={resendPending}>
-            {#if resendPending}
-              <Spinner size="small" color="white" /> {$t('auth.verifyEmail.resending')}
-            {:else}
-              {$t('auth.verifyEmail.resend')}
-            {/if}
-          </button>
-        </form>
+              <button type="submit" class="btn btn-lg btn-primary" disabled={resendPending}>
+                {#if resendPending}
+                  <Spinner size="small" color="white" /> {$t('auth.verifyEmail.resending')}
+                {:else}
+                  {$t('auth.verifyEmail.resend')}
+                {/if}
+              </button>
+            </form>
 
-        {#if resendNotice}
-          <!-- Rendered verbatim and identically for every address: this notice
+            {#if resendNotice}
+              <!-- Rendered verbatim and identically for every address: this notice
                must never imply whether the account exists. -->
-          <p class="lifecycle-hint" role="status" aria-live="polite">{resendNotice}</p>
-        {/if}
+              <p class="lifecycle-hint" role="status" aria-live="polite">{resendNotice}</p>
+            {/if}
 
-        <div class="mfa-options">
-          <button type="button" class="btn btn-link text-button cancel-button" on:click={dismissEmailNotVerified}>
-            {$t('auth.backToLogin')}
-          </button>
-        </div>
-      </div>
-    {:else if !authMethodsLoaded}
-      <!-- Painted until /auth/methods answers. Everything below depends on which methods the
+            <div class="mfa-options">
+              <button
+                type="button"
+                class="btn btn-link text-button cancel-button"
+                on:click={dismissEmailNotVerified}
+              >
+                {$t('auth.backToLogin')}
+              </button>
+            </div>
+          </div>
+        {:else if !authMethodsLoaded}
+          <!-- Painted until /auth/methods answers. Everything below depends on which methods the
            deployment accepts, so rendering it against the defaults and correcting afterwards
            moves the submit button under the user's cursor (and under Playwright's click). -->
-      <div class="auth-methods-loading" aria-live="polite" aria-busy="true">
-        <Spinner size="small" />
-        <p>{$t('auth.loadingSignInOptions')}</p>
-      </div>
-    {:else}
-      <!-- Normal Login Form. Hidden entirely when neither local nor LDAP
+          <div class="auth-methods-loading" aria-live="polite" aria-busy="true">
+            <Spinner size="small" />
+            <p>{$t('auth.loadingSignInOptions')}</p>
+          </div>
+        {:else}
+          <!-- Normal Login Form. Hidden entirely when neither local nor LDAP
            credentials are accepted — otherwise the user fills it in and the
            backend rejects every submission. -->
-      {#if authMethods.demo_mode}
-        <DemoSignIn disabled={loading} onSignedIn={handleDemoSignedIn} />
-      {/if}
-      {#if credentialFormEnabled}
-      <form on:submit|preventDefault={handleSubmit} class="auth-form">
-      {#if successMessage}
-        <div class="success-message" role="alert" aria-live="polite">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="20,6 9,17 4,12"/>
-          </svg>
-          <span>{successMessage}</span>
-        </div>
-      {/if}
+          {#if authMethods.demo_mode}
+            <DemoSignIn disabled={loading} onSignedIn={handleDemoSignedIn} />
+          {/if}
+          {#if credentialFormEnabled}
+            <form on:submit|preventDefault={handleSubmit} class="auth-form">
+              {#if successMessage}
+                <div class="success-message" role="alert" aria-live="polite">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="20,6 9,17 4,12" />
+                  </svg>
+                  <span>{successMessage}</span>
+                </div>
+              {/if}
 
-      <FormField
-        id="email"
-        label={$t('auth.emailOrUsername')}
-        size="lg"
-        error={!emailValid && formSubmitted ? $t('auth.validIdentifierRequired') : ''}
-        let:describedby
-        let:invalid
-      >
-        <input
-          type="text"
-          id="email"
-          bind:value={email}
-          placeholder={$t('auth.emailOrUsernamePlaceholder')}
-          aria-describedby={describedby}
-          aria-invalid={invalid}
-          autocomplete="username"
-        />
-      </FormField>
+              <FormField
+                id="email"
+                label={$t('auth.emailOrUsername')}
+                size="lg"
+                error={!emailValid && formSubmitted ? $t('auth.validIdentifierRequired') : ''}
+                let:describedby
+                let:invalid
+              >
+                <input
+                  type="text"
+                  id="email"
+                  bind:value={email}
+                  placeholder={$t('auth.emailOrUsernamePlaceholder')}
+                  aria-describedby={describedby}
+                  aria-invalid={invalid}
+                  autocomplete="username"
+                />
+              </FormField>
 
-      <FormField
-        id="password"
-        label={$t('common.password')}
-        size="lg"
-        error={!passwordValid && formSubmitted ? $t('auth.passwordRequired') : ''}
-        let:describedby
-        let:invalid
-      >
-        <button
-          slot="label-after"
-          type="button"
-          class="toggle-password"
-          on:click={togglePasswordVisibility}
-          aria-label={showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
-          title={showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
-        >
-          <EyeIcon visible={showPassword} />
-        </button>
-        {#if showPassword}
-          <input
-            type="text"
-            id="password"
-            bind:value={password}
-            placeholder={$t('auth.passwordPlaceholder')}
-            aria-describedby={describedby}
-            aria-invalid={invalid}
-            autocomplete="current-password"
-          />
-        {:else}
-          <input
-            type="password"
-            id="password"
-            bind:value={password}
-            placeholder={$t('auth.passwordPlaceholder')}
-            aria-describedby={describedby}
-            aria-invalid={invalid}
-            autocomplete="current-password"
-          />
-        {/if}
-      </FormField>
+              <FormField
+                id="password"
+                label={$t('common.password')}
+                size="lg"
+                error={!passwordValid && formSubmitted ? $t('auth.passwordRequired') : ''}
+                let:describedby
+                let:invalid
+              >
+                <button
+                  slot="label-after"
+                  type="button"
+                  class="toggle-password"
+                  on:click={togglePasswordVisibility}
+                  aria-label={showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
+                  title={showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')}
+                >
+                  <EyeIcon visible={showPassword} />
+                </button>
+                {#if showPassword}
+                  <input
+                    type="text"
+                    id="password"
+                    bind:value={password}
+                    placeholder={$t('auth.passwordPlaceholder')}
+                    aria-describedby={describedby}
+                    aria-invalid={invalid}
+                    autocomplete="current-password"
+                  />
+                {:else}
+                  <input
+                    type="password"
+                    id="password"
+                    bind:value={password}
+                    placeholder={$t('auth.passwordPlaceholder')}
+                    aria-describedby={describedby}
+                    aria-invalid={invalid}
+                    autocomplete="current-password"
+                  />
+                {/if}
+              </FormField>
 
-      <!-- Self-service reset only exists for passwords stored here. An
+              <!-- Self-service reset only exists for passwords stored here. An
            LDAP-only deployment renders the form above but no reset link — the
            directory owns those credentials. -->
-      {#if authMethods.local_enabled}
-        <div class="forgot-password-row">
-          <a href={resolve('/forgot-password')} class="forgot-password-link">
-            {$t('auth.forgotPassword')}
-          </a>
-        </div>
-      {/if}
+              {#if authMethods.local_enabled}
+                <div class="forgot-password-row">
+                  <a href={resolve('/forgot-password')} class="forgot-password-link">
+                    {$t('auth.forgotPassword')}
+                  </a>
+                </div>
+              {/if}
 
-      <button
-        type="submit"
-        class="btn btn-lg btn-primary"
-        disabled={loading || $retryRemaining > 0}
-      >
-        {#if loading}
-          <Spinner size="small" color="white" /> {$t('auth.signingIn')}
-        {:else if $retryRemaining > 0}
-          {$t('auth.retryIn', { seconds: $retryRemaining })}
-        {:else}
-          {$t('auth.signIn')}
-        {/if}
-      </button>
-    </form>
-    {/if}
+              <button
+                type="submit"
+                class="btn btn-lg btn-primary"
+                disabled={loading || $retryRemaining > 0}
+              >
+                {#if loading}
+                  <Spinner size="small" color="white" /> {$t('auth.signingIn')}
+                {:else if $retryRemaining > 0}
+                  {$t('auth.retryIn', { seconds: $retryRemaining })}
+                {:else}
+                  {$t('auth.signIn')}
+                {/if}
+              </button>
+            </form>
+          {/if}
 
-    {#if ssoButtonsEnabled}
-      {#if credentialFormEnabled}
-        <div class="auth-divider">
-          <span>{$t('auth.orContinueWith')}</span>
-        </div>
-      {/if}
-
-      <div class="external-auth-buttons">
-        {#if authMethods.oidc_enabled}
-          <button
-            type="button"
-            class="btn btn-secondary external-auth-button oidc-button"
-            on:click={handleOIDCLogin}
-            disabled={oidcLoading || loading}
-          >
-            {#if oidcLoading}
-              <Spinner size="small" color="white" />
-            {:else}
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
-              </svg>
+          {#if ssoButtonsEnabled}
+            {#if credentialFormEnabled}
+              <div class="auth-divider">
+                <span>{$t('auth.orContinueWith')}</span>
+              </div>
             {/if}
-            <span>{$t('auth.loginWithOidc')}</span>
-          </button>
-        {/if}
 
-        {#if authMethods.pki_enabled}
-          <button
-            type="button"
-            class="btn btn-secondary external-auth-button pki-button"
-            on:click={handlePKILogin}
-            disabled={pkiLoading || loading}
-          >
-            {#if pkiLoading}
-              <Spinner size="small" color="white" />
-            {:else}
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <circle cx="12" cy="16" r="1"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-            {/if}
-            <span>{$t('auth.loginWithCertificate')}</span>
-          </button>
-        {/if}
-      </div>
-    {/if}
+            <div class="external-auth-buttons">
+              {#if authMethods.oidc_enabled}
+                <button
+                  type="button"
+                  class="btn btn-secondary external-auth-button oidc-button"
+                  on:click={handleOIDCLogin}
+                  disabled={oidcLoading || loading}
+                >
+                  {#if oidcLoading}
+                    <Spinner size="small" color="white" />
+                  {:else}
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"
+                      />
+                    </svg>
+                  {/if}
+                  <span>{$t('auth.loginWithOidc')}</span>
+                </button>
+              {/if}
 
-    {#if !credentialFormEnabled && !ssoButtonsEnabled}
-      <p class="no-auth-methods" role="alert">{$t('auth.noAuthMethodsAvailable')}</p>
-    {/if}
+              {#if authMethods.pki_enabled}
+                <button
+                  type="button"
+                  class="btn btn-secondary external-auth-button pki-button"
+                  on:click={handlePKILogin}
+                  disabled={pkiLoading || loading}
+                >
+                  {#if pkiLoading}
+                    <Spinner size="small" color="white" />
+                  {:else}
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <circle cx="12" cy="16" r="1" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  {/if}
+                  <span>{$t('auth.loginWithCertificate')}</span>
+                </button>
+              {/if}
+            </div>
+          {/if}
 
-    <!-- Only advertise signup when the backend actually accepts it; otherwise
+          {#if !credentialFormEnabled && !ssoButtonsEnabled}
+            <p class="no-auth-methods" role="alert">{$t('auth.noAuthMethodsAvailable')}</p>
+          {/if}
+
+          <!-- Only advertise signup when the backend actually accepts it; otherwise
          the user fills the whole registration form and gets a 403. -->
-    {#if authMethods.allow_registration}
-      <div class="auth-links">
-        <span class="auth-link-text">{$t('auth.needAccountPrefix')} <a
-          href={resolve('/register')}
-          class="auth-link"
-        >{$t('auth.register')}</a></span>
-      </div>
-    {/if}
-    {/if}
-    {/if}
+          {#if authMethods.allow_registration}
+            <div class="auth-links">
+              <span class="auth-link-text">
+                {$t('auth.needAccountPrefix')}
+                <a href={resolve('/register')} class="auth-link">{$t('auth.register')}</a>
+              </span>
+            </div>
+          {/if}
+        {/if}
+      {/if}
+    </div>
   </div>
-</div>
 {/if}
 
 <style>
@@ -1169,7 +1249,7 @@
 
   .auth-divider::before,
   .auth-divider::after {
-    content: "";
+    content: '';
     flex: 1;
     height: 1px;
     background-color: var(--border-color);
@@ -1353,7 +1433,14 @@
   }
 
   @keyframes login-success-pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.7; transform: scale(0.97); }
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.7;
+      transform: scale(0.97);
+    }
   }
 </style>

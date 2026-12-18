@@ -34,3 +34,28 @@ export function isForFile(n: Notification, fileId: string): boolean {
     currentFileId !== 'undefined'
   );
 }
+
+/**
+ * Picks the file's newest notification out of each websocket batch, and only when its content
+ * is new. `forget()` drops the last one, so the next is acted on even if it repeats it.
+ */
+export function createChangedNotificationPicker(): {
+  pick: (notifications: Notification[], fileId: string) => Notification | null;
+  forget: () => void;
+} {
+  let lastSignature = '';
+  return {
+    pick(notifications, fileId) {
+      const latest = latestNotificationForFile(notifications, fileId);
+      if (!latest) return null;
+      const signature = notificationSignature(latest);
+      if (signature === lastSignature) return null;
+      lastSignature = signature;
+      // No file id yet: the page is still initializing.
+      return fileId && isForFile(latest, fileId) ? latest : null;
+    },
+    forget() {
+      lastSignature = '';
+    },
+  };
+}

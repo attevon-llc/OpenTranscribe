@@ -3,6 +3,7 @@ import {
   SECTION_ALIASES,
   aliasIdsOf,
   dataTabFor,
+  rowDirty,
   sidebarRowFor,
   speakerIdTabFor,
   statusTabFor,
@@ -118,5 +119,17 @@ describe('Watch Sources aliases', () => {
   it('is null for the row id itself, so the Sources tab default applies', () => {
     expect(watchSourcesTabFor('watch-sources')).toBeNull();
     expect(sidebarRowFor('watch-sources')).toBe('watch-sources');
+  });
+});
+
+describe('rowDirty', () => {
+  it('is dirty for its own unsaved edits or those of an id that opens one of its tabs', () => {
+    expect(rowDirty({ profile: true }, 'profile')).toBe(true);
+    expect(rowDirty({ retention: true }, 'data-management')).toBe(true);
+  });
+
+  it('is clean when only another row has unsaved edits', () => {
+    expect(rowDirty({ retention: true, profile: false }, 'profile')).toBe(false);
+    expect(rowDirty({}, 'data-management')).toBe(false);
   });
 });

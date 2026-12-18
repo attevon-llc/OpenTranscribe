@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { Notification } from '$stores/websocket/websocket';
-import { isForFile, latestNotificationForFile, notificationSignature } from './notificationSelect';
+import {
+  createChangedNotificationPicker,
+  isForFile,
+  latestNotificationForFile,
+  notificationSignature,
+} from './notificationSelect';
 
 function n(
   id: string,
@@ -54,5 +59,30 @@ describe('isForFile', () => {
     expect(isForFile(n('a', 7, '2026-01-01T00:00:00Z'), '7')).toBe(true);
     expect(isForFile(n('a', 'f2', '2026-01-01T00:00:00Z'), 'f1')).toBe(false);
     expect(isForFile(n('a', undefined, '2026-01-01T00:00:00Z'), 'undefined')).toBe(false);
+  });
+});
+
+describe('createChangedNotificationPicker', () => {
+  it('hands over the newest notification once per change of its content', () => {
+    const picker = createChangedNotificationPicker();
+    const first = [n('a', 'f1', '2026-01-01T00:00:00Z', { status: 'processing' })];
+    expect(picker.pick(first, 'f1')?.id).toBe('a');
+    expect(picker.pick(first, 'f1')).toBeNull();
+    const updated = [n('a', 'f1', '2026-01-01T00:00:00Z', { status: 'completed' })];
+    expect(picker.pick(updated, 'f1')?.status).toBe('completed');
+  });
+
+  it('acts on a repeat after forget', () => {
+    const picker = createChangedNotificationPicker();
+    const list = [n('a', 'f1', '2026-01-01T00:00:00Z')];
+    picker.pick(list, 'f1');
+    picker.forget();
+    expect(picker.pick(list, 'f1')?.id).toBe('a');
+  });
+
+  it('picks nothing for another file or before the page has a file id', () => {
+    const picker = createChangedNotificationPicker();
+    expect(picker.pick([n('a', 'f2', '2026-01-01T00:00:00Z')], 'f1')).toBeNull();
+    expect(picker.pick([n('b', '', '2026-01-01T00:00:00Z')], '')).toBeNull();
   });
 });

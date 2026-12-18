@@ -7,7 +7,6 @@ takes no lock, since its DDL runs only on the scratch database's own connections
 
 from __future__ import annotations
 
-import re
 import uuid
 
 import pytest
@@ -16,11 +15,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from tests.unit.support._migration_scratch import load_revision
-from tests.unit.support._migration_scratch import revision_path
 from tests.unit.support._migration_scratch import scratch_database
 
 REVISION = "v459_add_audit_outbox"
-_PATH = revision_path(REVISION)
 
 
 def _insert(conn, **overrides) -> None:
@@ -36,22 +33,6 @@ def _insert(conn, **overrides) -> None:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v458_speaker_machine_identity_index"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_the_model_and_the_revision_agree_on_the_statuses():

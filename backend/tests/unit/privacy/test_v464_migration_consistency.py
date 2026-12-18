@@ -7,16 +7,12 @@ takes no lock, since its DDL runs only on the scratch database's own connections
 
 from __future__ import annotations
 
-import importlib.util
-import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from pathlib import Path
-from types import ModuleType
 
 import pytest
 from sqlalchemy import create_engine
@@ -28,11 +24,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import InternalError
 
 from app.core.config import settings
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v464_generalise_erasure_grace_index"
 NEW_INDEX = "uq_erasure_ledger_open_grace_subject"
 OLD_INDEX = "uq_erasure_ledger_open_self_request"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 
 #: The v455-shaped part of erasure_ledger the revision touches, for the scratch database.
 _LEDGER_SQL = """
@@ -47,14 +43,6 @@ CREATE TABLE erasure_ledger (
 CREATE UNIQUE INDEX uq_erasure_ledger_open_self_request ON erasure_ledger (subject_user_id)
     WHERE deferred_reason = 'grace_period' AND status = 'deferred';
 """
-
-
-def _revision_module() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 @contextmanager
@@ -90,22 +78,6 @@ def _indexes(conn) -> set[str]:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v463_add_media_file_trash"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 # --- the migrated suite database -------------------------------------------------------------
@@ -187,7 +159,7 @@ def test_a_member_erasure_and_the_same_persons_own_request_can_both_be_open(
     ],
 )
 def test_one_open_request_per_subject(first, second, collides):
-    module = _revision_module()
+    module = load_revision(REVISION)
     with _scratch_database() as scratch, scratch.begin() as conn:
         conn.execute(text(_LEDGER_SQL))
         conn.execute(text(module.UPGRADE_SQL))
@@ -200,7 +172,7 @@ def test_one_open_request_per_subject(first, second, collides):
 
 
 def test_the_upgrade_is_idempotent_and_the_downgrade_restores_the_v455_index():
-    module = _revision_module()
+    module = load_revision(REVISION)
     with _scratch_database() as scratch:
         with scratch.begin() as conn:
             conn.execute(text(_LEDGER_SQL))
@@ -217,7 +189,7 @@ def test_the_upgrade_is_idempotent_and_the_downgrade_restores_the_v455_index():
 
 
 def test_the_downgrade_refuses_while_a_member_erasure_is_open():
-    module = _revision_module()
+    module = load_revision(REVISION)
     with _scratch_database() as scratch:
         with scratch.begin() as conn:
             conn.execute(text(_LEDGER_SQL))

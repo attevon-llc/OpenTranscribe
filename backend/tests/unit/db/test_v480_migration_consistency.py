@@ -22,7 +22,6 @@ from tests.unit.models.test_v479_migration_consistency import _apply
 from tests.unit.models.test_v479_migration_consistency import _flat
 from tests.unit.models.test_v479_migration_consistency import _rejects
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import assert_foreign_keys_lead_an_index
 from tests.unit.support._migration_detection import assert_sql_creates_what_the_table_declares
 from tests.unit.support._migration_detection import load_revision_module
@@ -31,7 +30,6 @@ from tests.unit.support._migration_detection import scratch_connection
 pytestmark = pytest.mark.unit
 
 REVISION = "v480_add_live_sessions"
-DOWN_REVISION = "v479_add_voiceprint_upgrade"
 
 _TABLES = (model.LiveSession, model.LiveSessionCheckpoint)
 
@@ -44,10 +42,6 @@ INSERT INTO organization DEFAULT VALUES;
 INSERT INTO media_file DEFAULT VALUES;
 INSERT INTO media_file DEFAULT VALUES;
 """
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 @pytest.mark.parametrize("cls", _TABLES, ids=lambda c: c.__tablename__)

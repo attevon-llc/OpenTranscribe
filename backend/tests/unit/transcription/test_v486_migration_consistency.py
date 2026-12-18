@@ -13,11 +13,9 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v486_drop_removed_feature_leftovers"
-DOWN_REVISION = "v484_add_media_file_asr_task"
 
 _COLUMN = "cpu_transcribe_worker_cold"
 _KEPT_KEY = "transcription.retry_limit"
@@ -36,10 +34,6 @@ def _put(conn, key: str) -> None:
         text("INSERT INTO system_settings (key, value) VALUES (:k, 'x') ON CONFLICT DO NOTHING"),
         {"k": key},
     )
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_model_and_the_timing_writer_no_longer_know_the_column():

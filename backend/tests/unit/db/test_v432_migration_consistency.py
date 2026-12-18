@@ -12,7 +12,6 @@ or an owner, only ids, so it survives their erasure.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from tests.fixtures.audit_maintenance import audit_maintenance
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -31,15 +31,6 @@ from tests.fixtures.audit_maintenance import audit_maintenance
 REVISION = "v432_support_access_grant"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _MARKER = "ck_support_access_grant_target_kind"
-
-
-def _revision_module():
-    """Load the revision by path — ``alembic/`` is not an importable package (see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _new_user(conn) -> int:
@@ -120,7 +111,7 @@ def test_v432_migration_is_vendor_neutral():
 
 def test_the_marker_check_is_created_last():
     """A database interrupted part-way must not look finished to the detection arm."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     assert module.CHECKS[-1][0] == _MARKER
 
 
@@ -380,7 +371,7 @@ def test_detection_stamps_lower_without_the_tables(ddl_session):
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
@@ -397,7 +388,7 @@ def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
 
 def test_a_partial_earlier_run_is_completed(ddl_session):
     """Tables present but the later CHECKs missing: the re-run must finish the job."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(f"ALTER TABLE support_access_grant DROP CONSTRAINT {_MARKER}"))
@@ -418,7 +409,7 @@ def test_a_partial_earlier_run_is_completed(ddl_session):
 
 def test_the_downgrade_removes_the_tables_and_the_upgrade_restores_them(ddl_session):
     """The downgrade is executed here, not merely read."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))

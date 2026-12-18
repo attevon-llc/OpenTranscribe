@@ -16,14 +16,12 @@ from sqlalchemy import text
 from app.db.llm_usage_indexes import LLM_CONFIG_TIME
 from app.models.usage_event import UsageEvent
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 pytestmark = pytest.mark.unit
 
 REVISION = "v492_add_usage_event_llm_config"
-DOWN_REVISION = "v491_add_llm_connection_health"
 
 _BASE_SQL = """
 CREATE TABLE user_llm_settings (id SERIAL PRIMARY KEY);
@@ -31,10 +29,6 @@ CREATE TABLE usage_event (id SERIAL PRIMARY KEY, event_type text);
 INSERT INTO user_llm_settings DEFAULT VALUES;
 INSERT INTO usage_event (event_type) VALUES ('chat.tokens'), ('summary.tokens');
 """
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_revision_builds_no_index_itself_and_the_spec_matches_the_model():

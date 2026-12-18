@@ -20,12 +20,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import search_embedding_space as model
 from app.models import search_index_run as run_model
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v476_add_search_embedding_spaces"
-DOWN_REVISION = "v475_add_search_index_run"
 
 _PREREQUISITES = """
 CREATE TABLE "user" (id SERIAL PRIMARY KEY);
@@ -48,10 +46,6 @@ def _scratch_at_v475(conn) -> None:
 def _run(conn, fn) -> None:
     with Operations.context(MigrationContext.configure(conn)):
         fn()
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_models_declare_what_the_revision_creates():

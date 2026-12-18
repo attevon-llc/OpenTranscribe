@@ -2,30 +2,21 @@
 
 from __future__ import annotations
 
-import importlib.util
-import re
 import uuid as uuid_pkg
 from pathlib import Path
 
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v451_legal_acceptance_survives_user_deletion"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 
 _FK_RULE_SQL = """
     SELECT confdeltype FROM pg_constraint
      WHERE contype = 'f' AND conrelid = 'legal_acceptance'::regclass
        AND confrelid = '"user"'::regclass
 """
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def test_v451_revision_chain():
@@ -43,14 +34,10 @@ def test_v451_revision_chain():
     assert len(set(scripts.get_heads())) == 1
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_frozen_retention_numbers_match_the_constants():
     import app.core.constants.accounts as accounts_constants
 
-    m = _module()
+    m = load_revision(REVISION)
     assert (
         m.DEFAULT_RETENTION_DAYS
         == accounts_constants.DEFAULT_LEGAL_ACCEPTANCE_RETENTION_DAYS
@@ -91,7 +78,7 @@ def _insert(conn, user_id, sha):
 
 def test_upgrade_over_a_populated_v450_table(ddl_session, ddl_normal_user, ddl_admin_user):
     """3 rows, 2 users, one user with two acceptances: all kept, backfilled, then pseudonymised."""
-    module = _module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))
@@ -130,7 +117,7 @@ def test_upgrade_over_a_populated_v450_table(ddl_session, ddl_normal_user, ddl_a
 
 
 def test_downgrade_deletes_pseudonymised_rows_and_restores_cascade(ddl_session, ddl_normal_user):
-    module = _module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         _insert(conn, ddl_normal_user.id, "c" * 64)

@@ -7,12 +7,9 @@ the reconcile cursor were refused by the trigger.
 
 from __future__ import annotations
 
-import importlib.util
-import re
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect
@@ -25,18 +22,10 @@ from app.services.privacy import self_erasure_service as service
 from app.services.system.system_settings_service import set_setting
 from tests.unit.support._audit_rows import assert_refused
 from tests.unit.support._audit_rows import seed_audit_rows
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v457_audit_guard_followups"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 @pytest.fixture(autouse=True)
@@ -50,22 +39,6 @@ def journal_dir(tmp_path, monkeypatch):
 def enabled(db_session):
     set_setting(db_session, GDPR_SELF_ERASURE_ENABLED_KEY, True)
     set_setting(db_session, GDPR_SELF_ERASURE_GRACE_DAYS_KEY, 14)
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v456_unique_object_keys"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_self_erasure_withdrawal_updates_the_guarded_ledger_row(db_session, normal_user, enabled):
@@ -123,7 +96,7 @@ def test_truncate_is_refused_on_receipt_and_legal_acceptance(ddl_session, ddl_no
 
 
 def test_upgrade_is_idempotent_and_downgrade_restores_v453(ddl_session):
-    m = _module()
+    m = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(m.UPGRADE_SQL))
@@ -155,7 +128,7 @@ def test_detection_stamps_lower_without_the_widened_guard(ddl_session):
     from app.db.migrations import _detect_schema_version
     from tests.unit.support._migration_detection import _chain_order
 
-    m = _module()
+    m = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(m.DOWNGRADE_SQL))

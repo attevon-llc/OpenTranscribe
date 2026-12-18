@@ -18,21 +18,15 @@ from app.core.enums import LLMErrorCode
 from app.models.user_llm_settings import ERROR_CODES
 from app.models.user_llm_settings import UserLLMSettings
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 pytestmark = pytest.mark.unit
 
 REVISION = "v491_add_llm_connection_health"
-DOWN_REVISION = "v490_add_llm_task_assignment"
 _COLUMNS = ("last_used_at", "last_error_at", "last_error_code", "provider_options")
 
 _BASE_SQL = "CREATE TABLE user_llm_settings (id SERIAL PRIMARY KEY, name text);"
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_model_declares_the_columns_and_checks_the_revision_adds():

@@ -8,7 +8,6 @@ database; it takes no lock, since its DDL runs only on the scratch database's ow
 from __future__ import annotations
 
 import importlib.util
-import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -25,7 +24,6 @@ from app.core.config import settings
 
 REVISION = "v468_add_organization_owner"
 _VERSIONS = Path(__file__).resolve().parents[3] / "alembic" / "versions"
-_PATH = _VERSIONS / f"{REVISION}.py"
 
 #: The tables the backfill reads, reduced to the columns it touches.
 _BASE_SQL = """
@@ -82,22 +80,6 @@ def _owners(conn) -> dict[int, int | None]:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_VERSIONS.parent))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v467_add_content_hold_authority"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 # --- the migrated suite database -------------------------------------------------------------

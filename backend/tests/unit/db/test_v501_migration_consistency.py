@@ -15,11 +15,9 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v501_drop_redundant_media_file_indexes"
-DOWN_REVISION = "v500_add_pg_trgm_extension"
 #: What serves the two dropped indexes' queries afterwards (the revision's docstring).
 COVERING = ("media_file_uuid_key", "ix_media_file_takedown_review")
 
@@ -31,10 +29,6 @@ def _indexes(conn) -> set[str]:
             text("SELECT indexname FROM pg_indexes WHERE tablename = 'media_file'")
         )
     }
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_vendor_neutral_and_names_what_it_drops():

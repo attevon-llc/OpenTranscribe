@@ -13,7 +13,6 @@ pre-v430 shape (``organization_id`` NULL). Everything rolls back.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -22,18 +21,11 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v430_per_tenant_speaker_and_vocab_names"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _ALL = "infinity"
-
-
-def _revision_module():
-    """Load the revision by path — ``alembic/`` is not an importable package."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _stamp(conn, module, cutoff: str = _ALL) -> None:
@@ -322,7 +314,7 @@ def test_detection_stamps_lower_without_the_marker(ddl_session):
 
 
 def test_profile_takes_the_tenant_of_its_linked_files(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -341,7 +333,7 @@ def test_profile_takes_the_tenant_of_its_linked_files(db_session):
 
 
 def test_profile_linked_across_tenants_is_reported_not_guessed(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -361,7 +353,7 @@ def test_profile_linked_across_tenants_is_reported_not_guessed(db_session):
 
 
 def test_profile_linked_only_to_personal_files_stays_personal_and_unreported(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -378,7 +370,7 @@ def test_profile_linked_only_to_personal_files_stays_personal_and_unreported(db_
 
 
 def test_unlinked_profile_and_terms_follow_an_owner_with_exactly_one_tenant(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -398,7 +390,7 @@ def test_unlinked_profile_and_terms_follow_an_owner_with_exactly_one_tenant(db_s
 
 
 def test_owner_in_several_tenants_is_reported_for_unlinked_rows(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -427,7 +419,7 @@ def test_owner_in_several_tenants_is_reported_for_unlinked_rows(db_session):
 
 def test_community_rows_are_untouched_and_unreported(db_session):
     """No organization anywhere: nothing is stamped and nothing is ambiguous."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -448,7 +440,7 @@ def test_community_rows_are_untouched_and_unreported(db_session):
 
 
 def test_speaker_collection_follows_its_member_profiles(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -474,7 +466,7 @@ def test_speaker_collection_follows_its_member_profiles(db_session):
 def test_stamping_never_touches_rows_created_after_the_cutoff(db_session):
     """The re-run path (the backfill command) is bounded so it cannot re-stamp rows a
     user deliberately created in the personal workspace after the deploy."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -489,7 +481,7 @@ def test_stamping_never_touches_rows_created_after_the_cutoff(db_session):
 
 
 def test_already_stamped_rows_are_never_restamped(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -506,7 +498,7 @@ def test_already_stamped_rows_are_never_restamped(db_session):
 
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         owner = _user(conn)
@@ -523,7 +515,7 @@ def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
 
 
 def test_the_downgrade_restores_the_old_shape_and_the_upgrade_reapplies(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         # A name reused across tenants cannot be represented in the old shape; clear
@@ -580,7 +572,7 @@ def test_the_downgrade_restores_the_old_shape_and_the_upgrade_reapplies(ddl_sess
 
 def test_the_downgrade_leaves_the_per_tenant_shape_when_a_name_spans_tenants(ddl_session):
     """Partial downgrade, the v422 stance: nothing is deleted or renamed to fit."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         owner = _user(conn)

@@ -14,24 +14,16 @@ the backfilled data satisfies the new uniqueness. Everything rolls back.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v420_add_tag_organization_id"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision by path — ``alembic/`` is not an importable package (see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 # --------------------------------------------------------------------------- #
@@ -208,7 +200,7 @@ def test_backfill_splits_a_tag_used_in_several_tenants(ddl_session):
     organization gets its own row, and every file ends up carrying the row of
     its own tenant.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
@@ -239,7 +231,7 @@ def test_backfill_splits_a_tag_used_in_several_tenants(ddl_session):
 
 
 def test_backfill_moves_a_tag_used_only_inside_one_org(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
@@ -265,7 +257,7 @@ def test_backfill_merges_members_duplicates_within_an_org(ddl_session):
 
     A file that carried both ends up carrying the survivor exactly once.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
@@ -299,7 +291,7 @@ def test_backfill_merges_members_duplicates_within_an_org(ddl_session):
 
 def test_backfill_split_folds_into_an_existing_org_row(ddl_session):
     """A split copy is not minted when the org already holds that name."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text("DROP INDEX IF EXISTS uq_tag_org_name"))
@@ -330,7 +322,7 @@ def test_backfill_split_folds_into_an_existing_org_row(ddl_session):
 
 
 def test_backfill_leaves_unattached_and_system_tags_alone(db_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         owner = _user(conn)
@@ -352,7 +344,7 @@ def test_backfill_leaves_unattached_and_system_tags_alone(db_session):
 
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         before = conn.execute(text("SELECT count(*) FROM tag")).scalar()
@@ -365,7 +357,7 @@ def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
 
 
 def test_the_downgrade_removes_the_column_and_the_upgrade_restores_it(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))

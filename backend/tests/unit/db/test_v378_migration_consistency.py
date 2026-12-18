@@ -16,13 +16,14 @@ that grants neither a group nor a role and would therefore be invisible dead con
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
+
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -31,15 +32,6 @@ from sqlalchemy import text
 
 REVISION = "v378_idp_group_mapping"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision file by path (``alembic/`` is not importable — see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _insert_user(conn) -> int:
@@ -279,7 +271,7 @@ def test_deleting_the_group_cascades_the_mapping(db_session):
 
 def test_downgrade_mirrors_the_upgrade():
     """Every object the upgrade creates has a guarded drop."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     import inspect as py_inspect
 
     down = py_inspect.getsource(module.downgrade)

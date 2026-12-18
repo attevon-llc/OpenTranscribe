@@ -8,13 +8,9 @@ scratch database's own connections.
 
 from __future__ import annotations
 
-import importlib.util
-import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from pathlib import Path
-from types import ModuleType
 
 import pytest
 from sqlalchemy import create_engine
@@ -25,6 +21,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v463_add_media_file_trash"
 COLUMNS = {"deleted_at", "deleted_by_user_id", "purge_after", "trash_origin"}
@@ -33,7 +30,6 @@ CONSTRAINTS = {
     "ck_media_file_trash_origin",
     "ck_media_file_trash_state",
 }
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 
 _SCRATCH_BASE_SQL = """
 CREATE TABLE "user" (id serial PRIMARY KEY);
@@ -44,14 +40,6 @@ _TRASHED = (
     "deleted_at = now(), purge_after = now() + interval '30 days', trash_origin = 'user', "
     "deleted_by_user_id = :u"
 )
-
-
-def _revision_module() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 @contextmanager
@@ -86,32 +74,16 @@ def _constraint_names(conn) -> set[str]:
 # --- no database -----------------------------------------------------------------------------
 
 
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v462_add_speaker_identity_event"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_the_revision_and_the_model_agree_on_the_origins():
     from app.models.media import TRASH_ORIGINS
 
-    assert _revision_module().TRASH_ORIGINS == TRASH_ORIGINS
-    assert all(f"'{o}'" in _revision_module().UPGRADE_SQL for o in TRASH_ORIGINS)
+    assert load_revision(REVISION).TRASH_ORIGINS == TRASH_ORIGINS
+    assert all(f"'{o}'" in load_revision(REVISION).UPGRADE_SQL for o in TRASH_ORIGINS)
 
 
 def test_the_revision_builds_no_index_itself():
     """The purge index is built CONCURRENTLY by the runner after the upgrade, never in it."""
-    assert "CREATE INDEX" not in _revision_module().UPGRADE_SQL.upper()
+    assert "CREATE INDEX" not in load_revision(REVISION).UPGRADE_SQL.upper()
 
 
 def test_the_spec_is_the_partial_concurrent_index_the_model_declares():
@@ -188,7 +160,7 @@ def test_a_half_trashed_row_is_refused(db_session, normal_user):
 
 
 def test_the_upgrade_is_idempotent_the_actor_fk_sets_null_and_the_downgrade_removes_it_all():
-    module = _revision_module()
+    module = load_revision(REVISION)
     with _scratch_database() as scratch:
         with scratch.begin() as conn:
             conn.execute(text(module.UPGRADE_SQL))

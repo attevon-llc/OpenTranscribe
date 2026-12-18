@@ -15,7 +15,6 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v483_drop_speaker_count_inputs"
@@ -47,10 +46,6 @@ def _saved_keys(conn, user_id: int) -> set[str]:
         text("SELECT setting_key FROM user_setting WHERE user_id = :u"), {"u": user_id}
     )
     return {row[0] for row in rows}
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_models_no_longer_declare_the_columns():

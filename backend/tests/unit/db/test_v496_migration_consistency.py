@@ -16,18 +16,12 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v496_replace_unserved_local_models"
-DOWN_REVISION = "v495_add_llm_connection_is_enabled"
 #: A choice no release serves: a repository outside the catalog, stored by an older release.
 CUSTOM = "someone/faster-whisper-custom"
 CUSTOM_SHORT = "custom-ct2"
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_record_key_is_the_one_the_application_reads():

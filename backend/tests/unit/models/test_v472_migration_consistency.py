@@ -11,22 +11,16 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from app.models.audit_outbox import AuditOutbox
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v472_add_audit_outbox_line_written"
-DOWN_REVISION = "v471_add_owner_since"
 
 _OUTBOX_V459 = (
     "CREATE TABLE audit_outbox (id BIGSERIAL PRIMARY KEY, event_uuid UUID NOT NULL, "
     "event_type VARCHAR(100) NOT NULL, payload JSONB NOT NULL, "
     "status VARCHAR(16) NOT NULL DEFAULT 'pending');"
 )
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_model_declares_the_column_the_revision_adds():

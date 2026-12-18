@@ -12,7 +12,6 @@ runner re-runs a revision over its own output), restricted to this test's own sp
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
@@ -23,20 +22,13 @@ from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v439_infer_legacy_voiceprint_suggestion_source"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 
 #: A cosine score as a voiceprint matcher stores it; an LLM confidence is a round number.
 _COSINE = 0.8734512019
-
-
-def _revision_module():
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _stamp(db, module, speaker_ids: list[int]) -> None:
@@ -86,7 +78,7 @@ def test_the_revision_is_vendor_neutral():
 
 
 def test_only_provably_voiceprint_rows_are_stamped(db_session, normal_user, admin_user):
-    module = _revision_module()
+    module = load_revision(REVISION)
     db, user = db_session, normal_user
     try:
         dana = make_profile(db, user, name="Dana Okafor")
@@ -162,7 +154,7 @@ def test_only_provably_voiceprint_rows_are_stamped(db_session, normal_user, admi
 
 def test_a_row_proving_both_is_recorded_as_a_profile_match(db_session, normal_user):
     """The live matcher records ``profile_match`` whenever the match names a profile."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     db, user = db_session, normal_user
     try:
         kim = make_profile(db, user, name="Kim Adeyemi")
@@ -183,7 +175,7 @@ def test_the_downgrade_is_a_no_op():
     import inspect as pyinspect
     import textwrap
 
-    tree = ast.parse(textwrap.dedent(pyinspect.getsource(_revision_module().downgrade)))
+    tree = ast.parse(textwrap.dedent(pyinspect.getsource(load_revision(REVISION).downgrade)))
     func = tree.body[0]
     assert isinstance(func, ast.FunctionDef)
     assert len(func.body) == 1
@@ -211,7 +203,7 @@ def test_with_nothing_left_to_stamp_detection_stamps_v439_or_later(db_session):
     depend on what the deployment's own speakers hold."""
     from tests.unit.support._migration_detection import assert_detected_at_or_after
 
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = db_session.connection()
     try:
         for statement in module.STAMP_STATEMENTS:

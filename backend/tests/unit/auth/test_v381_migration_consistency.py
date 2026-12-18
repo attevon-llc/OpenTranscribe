@@ -21,13 +21,14 @@ every existing deployment is locked out behind a queue that only an administrato
 # widening a production signature to suit a test is worse.
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
+
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -36,15 +37,6 @@ from sqlalchemy import text
 
 REVISION = "v381_approval_state"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision file by path (``alembic/`` is not importable — see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _insert_user(conn) -> int:
@@ -162,7 +154,7 @@ def test_existing_rows_are_approved_not_pending(ddl_session):
     conn.execute(text('ALTER TABLE "user" DROP CONSTRAINT IF EXISTS ck_user_approval_status_valid'))
     conn.execute(text('ALTER TABLE "user" DROP COLUMN IF EXISTS approval_status'))
 
-    conn.execute(text(_revision_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
 
     status = conn.execute(
         text('SELECT approval_status FROM "user" WHERE email = :e'), {"e": email}
@@ -209,7 +201,7 @@ def test_the_application_constant_matches_the_check():
     """A value the code can write but the DB rejects is a 500 on an admin click."""
     from app.auth.approval import VALID_APPROVAL_STATUSES
 
-    module = _revision_module()
+    module = load_revision(REVISION)
     allowed = {part.strip().strip("'") for part in module.VALID_APPROVAL_STATUSES_SQL.split(",")}
     assert set(VALID_APPROVAL_STATUSES) == allowed
 
@@ -223,7 +215,7 @@ def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     scanner could not see DDL that arrives through an attribute lookup on a revision
     module (``module.UPGRADE_SQL``); it can now.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
 
     conn.execute(text(module.UPGRADE_SQL))
@@ -250,7 +242,7 @@ def test_the_index_backs_the_pending_queue(db_session):
 
 
 def test_downgrade_mirrors_the_upgrade():
-    module = _revision_module()
+    module = load_revision(REVISION)
     import inspect as py_inspect
 
     down = py_inspect.getsource(module.downgrade)

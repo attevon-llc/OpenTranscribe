@@ -6,7 +6,6 @@ re-runs a revision over its own partial output) and the downgrade's refusal whil
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 from typing import cast
 
@@ -16,17 +15,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from tests.unit.support._migration_detection import governance_facts_with
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v455_add_self_service_erasure_request"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_revision_chains_after_v452_and_the_graph_has_one_head():
@@ -52,7 +43,7 @@ def test_detection_arm_keys_on_the_last_object_created():
         indexes=frozenset({"ix_erasure_ledger_due_grace"})
     ).has_self_service_erasure
     assert (REVISION, "has_self_service_erasure") in governance._V452_ONWARD
-    sql = _module().UPGRADE_SQL
+    sql = load_revision(REVISION).UPGRADE_SQL
     assert sql.rindex("uq_erasure_ledger_open_self_request") > sql.rindex(
         "ix_erasure_ledger_due_grace"
     )
@@ -85,8 +76,8 @@ def test_the_upgrade_is_idempotent(ddl_session):
     conn = ddl_session.connection()
     count = text("SELECT count(*) FROM pg_constraint WHERE conrelid = 'erasure_ledger'::regclass")
     before = conn.execute(count).scalar_one()
-    conn.execute(text(_module().UPGRADE_SQL))
-    conn.execute(text(_module().UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
+    conn.execute(text(load_revision(REVISION).UPGRADE_SQL))
     assert conn.execute(count).scalar_one() == before
 
 
@@ -114,5 +105,5 @@ def test_the_downgrade_refuses_while_a_request_is_open(ddl_session, ddl_normal_u
     ddl_session.commit()
     nested = ddl_session.begin_nested()
     with pytest.raises(DBAPIError, match="self-service erasure requests are still open"):
-        ddl_session.connection().execute(text(_module().DOWNGRADE_SQL))
+        ddl_session.connection().execute(text(load_revision(REVISION).DOWNGRADE_SQL))
     nested.rollback()

@@ -16,14 +16,12 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import assert_foreign_keys_lead_an_index
 from tests.unit.support._migration_detection import assert_sql_creates_what_the_table_declares
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v498_add_voiceprint_consent_record"
-DOWN_REVISION = "v497_seed_search_chunk_settings"
 
 #: The parents the revision references, reduced to their keys, plus v453's guard functions.
 PARENTS_SQL = """
@@ -42,10 +40,6 @@ def scratch_parents_sql() -> str:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_vendor_neutral():

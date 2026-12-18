@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
-import re
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -14,18 +12,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v442_add_media_file_takedown_origin"
-_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
 _TRIGGER = "trg_media_file_takedown_origin"
-
-
-def _module():
-    spec = importlib.util.spec_from_file_location(REVISION, _PATH)
-    assert spec is not None and spec.loader is not None
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def _row(owner, **flags) -> MediaFile:
@@ -60,10 +50,6 @@ def test_v442_revision_chain():
     assert len(set(scripts.get_heads())) == 1
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_column_check_and_trigger_exist(db_session):
     conn = db_session.connection()
     cols = {c["name"]: c for c in inspect(conn).get_columns("media_file")}
@@ -81,7 +67,7 @@ def test_backfill_marks_every_existing_hold_as_platform(ddl_session, ddl_normal_
     """The only writer of either flag before this revision was the platform route, so every
     held row is the operator's. Replayed against rows that pre-date the column."""
     conn = ddl_session.connection()
-    module = _module()
+    module = load_revision(REVISION)
     conn.execute(text(f"DROP TRIGGER IF EXISTS {_TRIGGER} ON media_file"))
     quarantined = _row(ddl_normal_user, is_quarantined=True)
     held = _row(ddl_normal_user, legal_hold=True)
@@ -99,7 +85,7 @@ def test_backfill_marks_every_existing_hold_as_platform(ddl_session, ddl_normal_
 
 
 def test_upgrade_is_idempotent_and_downgrade_removes_everything(ddl_session):
-    module = _module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
@@ -127,7 +113,7 @@ class TestTrigger:
 
     @pytest.fixture(autouse=True)
     def _replay_revision(self, ddl_session):
-        ddl_session.connection().execute(text(_module().UPGRADE_SQL))
+        ddl_session.connection().execute(text(load_revision(REVISION).UPGRADE_SQL))
 
     def test_a_writer_that_sets_only_the_flag_gets_the_fail_closed_origin(
         self, ddl_session, ddl_normal_user

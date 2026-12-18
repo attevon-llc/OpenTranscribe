@@ -21,7 +21,6 @@ value the application believes is legal.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -29,6 +28,8 @@ import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+
+from tests.unit.support._migration_scratch import load_revision
 
 #: The tests that execute ALTER/DROP/CREATE run on `ddl_session`, this module's clone of the
 #: migrated template (`tests/fixtures/db_template.py`): they lock nothing any other worker uses,
@@ -53,15 +54,6 @@ _COLUMNS = (
     "recorded_date_candidates",
     "recorded_date_locked",
 )
-
-
-def _revision_module():
-    """Load the revision by path — ``alembic/`` is not an importable package (see v374)."""
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _new_user(conn) -> int:
@@ -411,7 +403,7 @@ def test_detection_stamps_lower_without_the_provenance_check(ddl_session):
 
 def test_rerunning_the_upgrade_is_a_no_op(ddl_session):
     """The invariant the startup runner depends on, executed rather than asserted about."""
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))
@@ -443,7 +435,7 @@ def test_the_checks_are_added_even_when_the_columns_already_exist(ddl_session):
     Simulates the real partial-run state: a database that got the columns from an earlier,
     interrupted run and is missing only the rules that make them trustworthy.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         for name in _CONSTRAINTS:
@@ -463,7 +455,7 @@ def test_the_downgrade_removes_the_columns_and_the_upgrade_restores_them(ddl_ses
     Before issue #431 no downgrade in this chain had ever been run by a test, so "downgrade
     mirrors upgrade" was a claim about source text.
     """
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.DOWNGRADE_SQL))

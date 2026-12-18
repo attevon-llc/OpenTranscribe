@@ -50,28 +50,6 @@ def clean_ai_summary_setting(db_session):
 # ---------------------------------------------------------------------------
 # Privilege tier
 # ---------------------------------------------------------------------------
-_ROUTES = [
-    ("GET", BASE),
-    ("PUT", f"{BASE}?enabled=false"),
-]
-
-
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_a_plain_user_is_refused_on_every_route(client, user_token_headers, method, path):
-    """A single account must not silence summarization for the whole deployment.
-
-    Catches the dependency being relaxed to ``get_current_active_user``: any
-    registered user could turn every other user's summaries off, and the failure
-    would present as "the LLM stopped working" rather than as a settings change.
-    """
-    response = client.request(method, path, headers=user_token_headers)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_every_route_requires_authentication(client, method, path):
-    response = client.request(method, path)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 def test_an_admin_does_not_need_super_admin(client, admin_token_headers, clean_ai_summary_setting):

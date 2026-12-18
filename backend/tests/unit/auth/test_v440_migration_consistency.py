@@ -6,7 +6,6 @@ first change is free. Expiry keeps reading ``password_changed_at``.
 
 from __future__ import annotations
 
-import importlib.util
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -15,17 +14,10 @@ from pathlib import Path
 from sqlalchemy import inspect
 from sqlalchemy import text
 
+from tests.unit.support._migration_scratch import load_revision
+
 REVISION = "v440_add_password_last_self_changed_at"
 COLUMN = "password_last_self_changed_at"
-_REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _has_column(conn) -> bool:
@@ -54,7 +46,7 @@ def test_the_column_exists_and_is_nullable_timestamptz(db_session):
 
 
 def test_upgrade_is_idempotent_and_downgrade_removes_the_column(ddl_session):
-    module = _revision_module()
+    module = load_revision(REVISION)
     conn = ddl_session.connection()
     try:
         conn.execute(text(module.UPGRADE_SQL))  # already present: must not raise

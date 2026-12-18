@@ -1,8 +1,6 @@
 .github/workflows/pre-commit.yml	6	YAML clone present when the guard started reading YAML, merged by CMP-1
-backend/tests/api/endpoints/test_admin_auth_config_audit_routes.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
+backend/tests/api/endpoints/test_admin_auth_config_audit_routes.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/endpoints/test_admin_auth_config_routes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/api/endpoints/test_admin_backup_mirror_ops_routes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/api/endpoints/test_admin_backup_mirror_routes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/endpoints/test_admin_data_integrity_routes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/endpoints/test_admin_user_delete_legal_hold.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/endpoints/test_misc_uncovered_routes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
@@ -115,12 +113,6 @@ backend/tests/unit/models/test_speakers_filter_picker.py	3	pre-existing duplicat
 backend/tests/unit/models/test_speakers_roster_query_shape.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/system/test_stats_helpers.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/trash/test_trash_restore_purge_race.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v378_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v379_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_v380_migration_consistency.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_v381_migration_consistency.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/db/test_v382_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/auth/test_v383_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v386_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v387_migration_consistency.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/db/test_v392_migration_consistency.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
@@ -227,3 +219,4 @@ opentranscribe.sh	5	standalone-launcher fallback copies (read_env_value, ot_is_v
 scripts/lib/common.sh	2	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
 scripts/lib/release-verify.sh	1	shell clone present when the guard started reading shell, merged into scripts/lib by SH-1
 setup-opentranscribe.sh	4	standalone-launcher fallback copies (read_env_value, ot_is_valid_hostname/ot_detect_lan_ip, Compose>=2.24 check, embedded release-verify): the curl|bash installer and the manager cannot source scripts/lib; each copy is pinned identical by test_env_value_reader / test_lan_install_scripts / test_release_signing_verify
+backend/tests/api/endpoints/test_admin_route_access.py	1	the audit-log routes file (owned by the audit-log lane) still holds the same two access tests; they fold into this table when that lane merges

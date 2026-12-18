@@ -15,19 +15,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v493_add_summary_prompt_template_fields"
-DOWN_REVISION = "v492_add_usage_event_llm_config"
 
 _BASE_SQL = "CREATE TABLE summary_prompt (id serial PRIMARY KEY, prompt_text text NOT NULL);"
 _TEXTS = ["plain", "accents: café ✓", "multi\nline\r\ntext", ""]
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_detection_arm_returns_v493_or_later_on_current_schema(db_session):

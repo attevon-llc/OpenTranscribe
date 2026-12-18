@@ -13,7 +13,6 @@ still fires on a post-migration schema and proves the split rule directly.
 
 from __future__ import annotations
 
-import importlib.util
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -26,22 +25,10 @@ from app.models.media import MediaFile
 from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.models.user import User
+from tests.unit.support._migration_scratch import load_revision
 
 REVISION = "v374_add_tag_user_id"
 _REVISION_PATH = Path(__file__).resolve().parents[3] / "alembic" / "versions" / f"{REVISION}.py"
-
-
-def _revision_module():
-    """Load the revision file by path.
-
-    ``alembic/`` is not an importable package — the installed alembic library
-    shadows it, so ``from alembic.versions... import`` does not work here.
-    """
-    spec = importlib.util.spec_from_file_location(REVISION, _REVISION_PATH)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_v374_revision_chain():
@@ -144,7 +131,7 @@ def test_backfill_splits_mixed_ownership_tags(db_session):
     original row (so external references stay valid) and every other owner gets
     their own copy with their ``file_tag`` rows repointed at it.
     """
-    backfill_sql = _revision_module().BACKFILL_SQL
+    backfill_sql = load_revision(REVISION).BACKFILL_SQL
 
     user_a = _make_user(db_session)
     user_b = _make_user(db_session)
@@ -188,7 +175,7 @@ def test_backfill_splits_mixed_ownership_tags(db_session):
 
 def test_backfill_leaves_unattached_tags_as_system_tags(db_session):
     """Tags attached to nobody stay NULL — this is what keeps the seeded defaults."""
-    backfill_sql = _revision_module().BACKFILL_SQL
+    backfill_sql = load_revision(REVISION).BACKFILL_SQL
 
     orphan_name = f"v374 orphan {uuid_pkg.uuid4().hex[:8]}"
     db_session.add(Tag(name=orphan_name, user_id=None))

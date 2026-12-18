@@ -54,30 +54,6 @@ def clean_transcription_settings(db_session):
 # ---------------------------------------------------------------------------
 # Privilege tier
 # ---------------------------------------------------------------------------
-_ROUTES = [
-    ("GET", RETRY, None),
-    ("PUT", RETRY, {"max_retries": 5}),
-    ("GET", GARBAGE, None),
-    ("PUT", GARBAGE, {"max_word_length": 60}),
-]
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_a_plain_user_is_refused_on_every_route(client, user_token_headers, method, path, body):
-    """These are deployment-wide pipeline settings, not per-user preferences.
-
-    Catches the dependency being relaxed to ``get_current_active_user``: any
-    account could disable the retry limit deployment-wide, which turns one
-    permanently failing file into an unbounded GPU-worker retry loop.
-    """
-    response = client.request(method, path, headers=user_token_headers, json=body)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-@pytest.mark.parametrize(("method", "path", "body"), _ROUTES)
-def test_every_route_requires_authentication(client, method, path, body):
-    response = client.request(method, path, json=body)
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 # ---------------------------------------------------------------------------

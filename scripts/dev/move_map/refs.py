@@ -289,9 +289,31 @@ def rewrite_token(
     # A bare link target of a page is a path from the page's folder before it is anything else.
     linked = from_folder and not lead and holder.endswith(BARE_RELATIVE)
     new = _relative(rest, holder, moves) if linked else None
-    new = new or moves.paths.get(rest)
+    new = new or moves.paths.get(rest) or _module_path(rest, moves.paths, moves)
     if new is None and not lead:
         new = moves.backend.get(rest) or moves.alias.get(rest) or _dotted(rest, moves)
+        new = new or _module_path(rest, moves.backend, moves, 'backend/')
         if new is None and holder.startswith(FRONTEND):
             new = moves.frontend.get(rest)
     return token if new is None else lead + new + tail
+
+
+_ATTRIBUTES = re.compile(r'(?:\.[A-Za-z_][A-Za-z0-9_]*)*')
+
+
+def _module_path(path: str, table: dict[str, str], moves: Moves, root: str = '') -> str | None:
+    """A Python module written as a slash path without ``.py``, an attribute or two after it.
+
+    ``backend/app/services/backup_service.run_pg_dump`` names ``backup_service.py``. A path
+    that is itself a file or a folder of the tree is that file or folder, never the module.
+    """
+    if '/' not in path or root + path in moves.known or root + path in moves.folders:
+        return None
+    folder, _, leaf = path.rpartition('/')
+    name, dot, attributes = leaf.partition('.')
+    if not _ATTRIBUTES.fullmatch(dot + attributes):
+        return None
+    new = table.get(f'{folder}/{name}.py')
+    if new is None or not new.endswith('.py'):
+        return None
+    return new[: -len('.py')] + dot + attributes

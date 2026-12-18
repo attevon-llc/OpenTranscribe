@@ -16,6 +16,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/image-signing.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/docker-build-push-usage.sh"
 # shellcheck source=scripts/lib/build-identity.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/build-identity.sh"
+# shellcheck source=scripts/lib/docker-build-push/prereqs.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/docker-build-push/prereqs.sh"
 
 # Configuration
 DOCKERHUB_USERNAME="${DOCKERHUB_USERNAME:-davidamacey}"
@@ -88,44 +90,6 @@ DRY_RUN="${DRY_RUN:-false}"
 # source a prod container has for its own version. See backend/app/core/version.py.
 GIT_SHA_FULL="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 BUILD_TIME="$(build_time_from_commit)"
-
-# Function to check if Docker is running
-check_docker() {
-    if ! docker info > /dev/null 2>&1; then
-        print_error "Docker is not running. Please start Docker and try again."
-        exit 1
-    fi
-}
-
-# Function to check if logged into Docker Hub
-check_docker_login() {
-    if ! docker info | grep -q "Username"; then
-        print_warning "Not logged into Docker Hub. Attempting login..."
-        docker login
-    else
-        print_success "Already logged into Docker Hub"
-    fi
-}
-
-# Function to detect changes since last commit
-detect_changes() {
-    local component=$1
-
-    if [ -z "$(git status --porcelain "${component}/")" ]; then
-        print_info "No uncommitted changes in ${component}"
-        # Check last commit
-        if git diff --name-only HEAD~1 HEAD | grep -q "^${component}/"; then
-            print_info "Changes detected in last commit for ${component}"
-            return 0
-        else
-            print_warning "No recent changes in ${component}"
-            return 1
-        fi
-    else
-        print_info "Uncommitted changes detected in ${component}"
-        return 0
-    fi
-}
 
 # Function to update security scanning tool databases
 update_security_tools() {

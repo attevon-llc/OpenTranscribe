@@ -1,1 +1,1 @@
-scripts/build/docker-build-push.sh	1266	oversize: split by concern planned; +3 for help answering before any Docker check
+scripts/build/docker-build-push.sh	1230	oversize: split by concern planned; +3 for help answering before any Docker check

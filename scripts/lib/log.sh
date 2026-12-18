@@ -1,13 +1,13 @@
 #!/bin/bash
-# Shared logging helpers for DEV scripts: colours, print_*, die.
+# Shared logging helpers: colours, print_*, die. Shipped (release-manifest.txt, offline package).
 #
 # Source it path-robustly from a script in scripts/:
 #   # shellcheck source=scripts/lib/log.sh
 #   source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 #
-# DEV/CI-only. Scripts listed in release-manifest.txt, the offline package and
-# anything baked into an image must NOT source this file (they are installed
-# without scripts/lib/; see backend/tests/unit/test_release_manifest.py).
+# A shipped script may source it because it is a release-manifest.txt row and is copied into the
+# offline package. Only setup-opentranscribe.sh (downloaded and run alone) and files baked into an
+# image without scripts/ (backend/docker/ffmpeg.sh) cannot, and keep their own copies.
 #
 # Output format matches what the dev scripts used before this lib existed:
 # every print_* writes to stdout as "[LEVEL] message", except print_error (and so die), which

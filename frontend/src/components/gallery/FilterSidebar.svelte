@@ -1,21 +1,13 @@
 <script lang="ts">
-  import type { TagWithCount } from '$lib/types/tag';
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import FilterSpeakers from './FilterSpeakers.svelte';
+  import FilterTags from './FilterTags.svelte';
+  import FilterOwnership from './FilterOwnership.svelte';
   import RangeSlider from 'svelte-range-slider-pips';
   import '$styles/range-slider-dual.css';
   import DateRangePicker from '$components/ui/DateRangePicker.svelte';
   import FilterChipButton from '$components/ui/FilterChipButton.svelte';
-  import {
-    loadLibraryMetadata,
-    loadOwners,
-    loadSpeakers,
-    loadTags,
-    ownerLabel,
-    speakerLabel,
-    SPEAKER_FILTER_PAGE_SIZE,
-    type FilterSpeaker,
-    type OwnerOption,
-  } from '$lib/gallery/filterData';
+  import { loadLibraryMetadata } from '$lib/gallery/filterData';
   import { latestOnly } from '$lib/utils/latestOnly';
   import {
     isDurationChipActive as chipActive,
@@ -26,12 +18,9 @@
     type DurationChip,
   } from '$lib/gallery/filterChips';
   import CollectionsFilter from '$components/collections/CollectionsFilter.svelte';
-  import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
-  import Spinner from '$components/ui/Spinner.svelte';
   import { t, locale } from '$stores/locale';
   import { getLanguageDirection } from '$lib/i18n/languages';
-  import { translateSpeakerLabel } from '$lib/i18n';
   import { DURATION_CHIP_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { createDebouncedHandler } from '$lib/utils/debounce';
   import { formatClock } from '$lib/utils/formatting';
@@ -97,75 +86,8 @@
   // silently does nothing would be worse than not rendering it.
   export let showOwnerFilter = true;
 
-  // State
-  let allTags: TagWithCount[] = [];
-  /** The option shape SearchableMultiSelect expects (its own `Option` type is component-local). */
-  type MultiSelectOption = { id: string; name: string; count: number };
-
-  // Reactive: Prepare dropdown tags with proper format
-  $: dropdownTags = allTags.map(
-    (tag): MultiSelectOption => ({
-      id: tag.uuid,
-      name: tag.name,
-      count: tag.usage_count || 0,
-    })
-  );
-
-  // Reactive: Convert selected tag names to IDs for multiselect
-  $: selectedTagIds = allTags
-    .filter((tag) => selectedTags.includes(tag.name))
-    .map((tag) => tag.uuid);
-
-  // Owners the caller can already see (issue #966).
-  let allOwners: OwnerOption[] = [];
-  let loadingOwners = false;
-  let errorOwners: string | null = null;
-
-  $: dropdownOwners = allOwners.map((owner) => ({
-    id: owner.uuid,
-    name: ownerLabel(owner),
-  }));
-
   // Component refs
   let collectionsFilterRef: CollectionsFilter | undefined;
-
-  let allSpeakers: FilterSpeaker[] = [];
-
-  // Named people vs. unlabeled diarization placeholders (#743).
-  //
-  // The API flags any entry no human has named with `is_unnamed`. A placeholder
-  // is scoped to ONE FILE — `SPEAKER_00` in two recordings is two different
-  // people — so these must NEVER be rendered as people. They are collapsed into
-  // a single "files with unlabeled speakers" facet below, which is a true
-  // statement about a file instead of a false one about a person.
-  $: namedSpeakers = allSpeakers.filter((speaker) => !speaker.is_unnamed);
-  $: unlabeledSpeakers = allSpeakers.filter((speaker) => speaker.is_unnamed);
-  $: unlabeledLabels = unlabeledSpeakers.map(speakerLabel);
-  $: unlabeledSelected =
-    unlabeledLabels.length > 0 &&
-    unlabeledLabels.every((label) => selectedSpeakers.includes(label));
-
-  // Reactive: Prepare dropdown speakers with proper format
-  $: dropdownSpeakers = namedSpeakers.map(
-    (speaker): MultiSelectOption => ({
-      id: speaker.uuid,
-      name: translateSpeakerLabel(speakerLabel(speaker)),
-      count: speaker.media_count || 0,
-    })
-  );
-
-  // Reactive: Convert selected speaker names to IDs for multiselect
-  $: selectedSpeakerIds = namedSpeakers
-    .filter((speaker) => selectedSpeakers.includes(speakerLabel(speaker)))
-    .map((speaker) => speaker.uuid);
-
-  let loadingTags = false;
-
-  let loadingSpeakers = false;
-
-  let errorTags: string | null = null;
-
-  let errorSpeakers: string | null = null;
 
   // Available options for filters
   const availableFileTypes = ['audio', 'video'];
@@ -214,186 +136,9 @@
   $: applyLanguageChange(selectedLanguage, isInitialized);
   $: applyCollectionChange(selectedCollectionId, isInitialized);
 
-  // Each facet keeps only its newest load's outcome (`latestOnly`): a superseded load
-  // leaves the section to the newer one, and a cancelled one is not an error.
-  const tagsLoad = latestOnly(loadTags);
-  const ownersLoad = latestOnly(loadOwners);
-  const speakersLoad = latestOnly(loadSpeakers);
+  // The metadata load keeps only its newest outcome (`latestOnly`): a superseded load leaves the
+  // section to the newer one, and a cancelled one is not an error.
   const metadataLoad = latestOnly(loadLibraryMetadata);
-
-  async function fetchTags() {
-    loadingTags = true;
-    errorTags = null;
-    const outcome = await tagsLoad();
-    if (outcome.kind === 'superseded') return;
-    loadingTags = false;
-    if (outcome.kind === 'ok') {
-      allTags = outcome.value;
-    } else if (outcome.kind === 'error') {
-      console.error('[FilterSidebar] Error fetching tags:', outcome.cause);
-      allTags = [];
-      errorTags = outcome.message;
-    }
-  }
-
-  async function fetchOwners() {
-    if (!showOwnerFilter) return;
-    loadingOwners = true;
-    errorOwners = null;
-    const outcome = await ownersLoad();
-    if (outcome.kind === 'superseded') return;
-    loadingOwners = false;
-    if (outcome.kind === 'ok') {
-      allOwners = outcome.value;
-    } else if (outcome.kind === 'error') {
-      console.error('[FilterSidebar] Error fetching owners:', outcome.cause);
-      allOwners = [];
-      errorOwners = outcome.message;
-    }
-  }
-
-  let speakersTruncated = false;
-
-  async function fetchSpeakers(q = '') {
-    loadingSpeakers = true;
-    errorSpeakers = null;
-    const outcome = await speakersLoad(q);
-    if (outcome.kind === 'superseded') return;
-    loadingSpeakers = false;
-    if (outcome.kind === 'ok') {
-      speakersTruncated = outcome.value.truncated;
-      allSpeakers = outcome.value.speakers;
-    } else if (outcome.kind === 'error') {
-      console.error('Error fetching speakers:', outcome.cause);
-      allSpeakers = [];
-      speakersTruncated = false;
-      errorSpeakers = outcome.message;
-    }
-  }
-
-  /** Debounced so typing a speaker name doesn't fire one request per keystroke. */
-  const SPEAKER_SEARCH_DEBOUNCE_MS = 300;
-  let speakerSearchQuery = '';
-  let searchingSpeakers = false;
-  const debouncedSpeakerSearch = createDebouncedHandler(async () => {
-    await fetchSpeakers(speakerSearchQuery);
-    searchingSpeakers = false;
-  }, SPEAKER_SEARCH_DEBOUNCE_MS);
-
-  function scheduleSpeakerSearch() {
-    searchingSpeakers = true;
-    debouncedSpeakerSearch.trigger();
-  }
-
-  onDestroy(() => debouncedSpeakerSearch.cleanup());
-
-  function toggleTag(tag: string) {
-    selectedTags = toggleItem(selectedTags, tag);
-    triggerFiltersImmediate();
-  }
-
-  /**
-   * Handle tag selection from multiselect dropdown
-   * @param event - Event with tag id
-   */
-  function handleTagSelect(event: CustomEvent) {
-    const tagId = event.detail.id;
-    const tag = allTags.find((t) => t.uuid === tagId);
-    if (tag && !selectedTags.includes(tag.name)) {
-      selectedTags = [...selectedTags, tag.name];
-      triggerFiltersImmediate();
-    }
-  }
-
-  /**
-   * Handle tag deselection from multiselect dropdown
-   * @param event - Event with tag id
-   */
-  function handleTagDeselect(event: CustomEvent) {
-    const tagId = event.detail.id;
-    const tag = allTags.find((t) => t.uuid === tagId);
-    if (tag) {
-      selectedTags = selectedTags.filter((t) => t !== tag.name);
-      triggerFiltersImmediate();
-    }
-  }
-
-  /**
-   * Handle owner selection from the multiselect dropdown (issue #966).
-   * @param event - Event with owner uuid
-   */
-  function handleOwnerSelect(event: CustomEvent) {
-    const ownerUuid = event.detail.id;
-    if (!selectedOwners.includes(ownerUuid)) {
-      selectedOwners = [...selectedOwners, ownerUuid];
-      triggerFiltersImmediate();
-    }
-  }
-
-  /**
-   * Handle owner deselection from the multiselect dropdown (issue #966).
-   * @param event - Event with owner uuid
-   */
-  function handleOwnerDeselect(event: CustomEvent) {
-    const ownerUuid = event.detail.id;
-    selectedOwners = selectedOwners.filter((o) => o !== ownerUuid);
-    triggerFiltersImmediate();
-  }
-
-  function toggleSpeaker(speaker: string) {
-    selectedSpeakers = toggleItem(selectedSpeakers, speaker);
-    triggerFiltersImmediate();
-  }
-
-  /**
-   * Toggle the "files with unlabeled speakers" facet (#743).
-   *
-   * Selects (or clears) EVERY unlabeled diarization label at once. The server
-   * ORs the `speaker` params, so this resolves to "files that still contain a
-   * speaker nobody has named" — the review question a user actually has —
-   * without ever claiming that `SPEAKER_00` is one person across files.
-   */
-  function toggleUnlabeledSpeakers() {
-    if (unlabeledSelected) {
-      selectedSpeakers = selectedSpeakers.filter((s) => !unlabeledLabels.includes(s));
-    } else {
-      selectedSpeakers = [
-        ...selectedSpeakers,
-        ...unlabeledLabels.filter((label) => !selectedSpeakers.includes(label)),
-      ];
-    }
-    triggerFiltersImmediate();
-  }
-
-  /**
-   * Handle speaker selection from multiselect dropdown
-   * @param event - Event with speaker id
-   */
-  function handleSpeakerSelect(event: CustomEvent) {
-    const speakerId = event.detail.id;
-    const speaker = allSpeakers.find((s) => s.uuid === speakerId);
-    if (speaker) {
-      const speakerName = speaker.display_name || speaker.name;
-      if (!selectedSpeakers.includes(speakerName)) {
-        selectedSpeakers = [...selectedSpeakers, speakerName];
-        triggerFiltersImmediate();
-      }
-    }
-  }
-
-  /**
-   * Handle speaker deselection from multiselect dropdown
-   * @param event - Event with speaker id
-   */
-  function handleSpeakerDeselect(event: CustomEvent) {
-    const speakerId = event.detail.id;
-    const speaker = allSpeakers.find((s) => s.uuid === speakerId);
-    if (speaker) {
-      const speakerName = speaker.display_name || speaker.name;
-      selectedSpeakers = selectedSpeakers.filter((s) => s !== speakerName);
-      triggerFiltersImmediate();
-    }
-  }
 
   /** The shared picker owns its own open/closing state and date formatting. */
   function handleDateRangeChange(event: CustomEvent<{ from: Date | null; to: Date | null }>) {
@@ -452,14 +197,6 @@
     durationSliderValues = [min, max];
     durationRange = rangeFromValues(min, max, durationBounds);
     // Discrete choice, unlike the debounced free-drag slider.
-    triggerFiltersImmediate();
-  }
-
-  /**
-   * Handle ownership filter change
-   */
-  function setOwnershipFilter(value: 'all' | 'mine' | 'shared') {
-    ownershipFilter = value;
     triggerFiltersImmediate();
   }
 
@@ -531,24 +268,14 @@
     }
   }
 
-  // Push-based cache invalidation listener
+  // Push-based cache invalidation listener: the speaker, tag and owner facets refresh
+  // themselves; the library metadata (duration bounds, languages) is this component's.
   function handleCacheInvalidation(event: Event) {
     const scope = (event as CustomEvent).detail?.scope;
-    if (scope === 'tags' || scope === 'all') void fetchTags();
-    // Re-fetch under whatever the user is currently typing, not the unfiltered
-    // default — otherwise a push-invalidation while searching would silently
-    // discard the in-progress search and repopulate the full list underneath it.
-    if (scope === 'speakers' || scope === 'all') void fetchSpeakers(speakerSearchQuery);
     if (scope === 'metadata' || scope === 'files' || scope === 'all') void fetchMediaMetadata();
-    // Owner visibility changes with the files a caller can see (a new upload)
-    // and with collection sharing — both scopes can add or remove an owner.
-    if (scope === 'files' || scope === 'collections' || scope === 'all') void fetchOwners();
   }
 
   onMount(() => {
-    void fetchTags();
-    void fetchOwners();
-    void fetchSpeakers();
     void fetchMediaMetadata();
 
     // Listen for push-based cache invalidation from WebSocket
@@ -640,102 +367,13 @@
     </div>
   </div>
 
-  <div class="filter-section">
-    <h3>{$t('common.speakers')}</h3>
-    <!-- No standalone search input here. The dropdown below already owns a
-         search box, and its `on:search` drives the same server-side fetch, so a
-         second input beside it was pure redundancy: two search fields plus the
-         quick chips, all filtering one list. -->
-    {#if loadingSpeakers && !searchingSpeakers}
-      <p class="loading-text">{$t('filter.loadingSpeakers')}</p>
-    {:else if errorSpeakers}
-      <EmptyState
-        icon="warning"
-        title={$t('filter.speakersLoadFailed')}
-        description={$t('filter.facetLoadFailedHelp')}
-        padding="12px 0"
-      >
-        <button
-          class="retry-button"
-          data-testid="speakers-retry"
-          on:click={() => fetchSpeakers(speakerSearchQuery)}
-        >
-          {$t('filter.retry')}
-        </button>
-      </EmptyState>
-    {:else}
-      {#if namedSpeakers.length === 0}
-        <p class="empty-text">
-          {#if speakerSearchQuery.trim()}
-            {$t('filter.noSpeakersMatchSearch')}
-          {:else if unlabeledSpeakers.length > 0}
-            {$t('filter.noNamedSpeakers')}
-          {:else}
-            {$t('filter.noSpeakersDetected')}
-          {/if}
-        </p>
-      {:else}
-        <div class="speakers-list">
-          {#each namedSpeakers.slice(0, 4) as speaker, i (i)}
-            <FilterChipButton
-              class="speaker-button"
-              selected={selectedSpeakers.includes(speakerLabel(speaker))}
-              count={speaker.media_count || null}
-              on:click={() => toggleSpeaker(speakerLabel(speaker))}
-              title={$t('filter.speakerTooltip', {
-                speaker: translateSpeakerLabel(speakerLabel(speaker)),
-                count: speaker.media_count
-                  ? $t('filter.speakerAppearsInFiles', { count: speaker.media_count })
-                  : '',
-              })}
-            >
-              {translateSpeakerLabel(speakerLabel(speaker))}
-            </FilterChipButton>
-          {/each}
-        </div>
-        <div class="dropdown-section">
-          <SearchableMultiSelect
-            options={dropdownSpeakers}
-            selectedIds={selectedSpeakerIds}
-            placeholder={$t('filter.selectSpeakersPlaceholder')}
-            maxHeight="300px"
-            showCounts={true}
-            on:select={handleSpeakerSelect}
-            on:deselect={handleSpeakerDeselect}
-            on:search={(e) => {
-              speakerSearchQuery = e.detail.term;
-              scheduleSpeakerSearch();
-            }}
-          />
-          {#if searchingSpeakers}
-            <div class="speaker-search-status">
-              <Spinner label={$t('common.loading')} size="small" />
-            </div>
-          {/if}
-        </div>
-      {/if}
-      <!-- Unlabeled speakers: ONE facet, never a list of pseudo-people (#743). -->
-      {#if unlabeledSpeakers.length > 0}
-        <div class="speakers-list">
-          <FilterChipButton
-            class="speaker-button"
-            selected={unlabeledSelected}
-            data-testid="unlabeled-speakers-facet"
-            on:click={toggleUnlabeledSpeakers}
-            title={$t('filter.unlabeledSpeakersTooltip')}
-          >
-            {$t('filter.unlabeledSpeakers')}
-          </FilterChipButton>
-        </div>
-        <small class="input-help">{$t('filter.unlabeledSpeakersHelp')}</small>
-      {/if}
-      {#if speakersTruncated}
-        <small class="input-help" data-testid="speakers-truncated">
-          {$t('filter.speakersTruncated', { count: SPEAKER_FILTER_PAGE_SIZE })}
-        </small>
-      {/if}
-    {/if}
-  </div>
+  <FilterSpeakers
+    {selectedSpeakers}
+    on:change={(e) => {
+      selectedSpeakers = e.detail;
+      triggerFiltersImmediate();
+    }}
+  />
 
   <!-- Duration range + quick chips.
        Gated on `metadataLoaded` (#744): a range control whose bounds are the
@@ -852,58 +490,15 @@
     </div>
   </div>
 
-  <div class="filter-section">
-    <h3>{$t('filter.tags')}</h3>
-    <!-- A page's own pseudo-tags, shown whatever the tag list's state (the gallery's computed
-         "Legal hold" chip). Search passes nothing. -->
-    <slot name="tags-leading" />
-    {#if loadingTags}
-      <p class="loading-text">{$t('filter.loadingTags')}</p>
-    {:else if errorTags}
-      <EmptyState
-        icon="warning"
-        title={$t('filter.tagsLoadFailed')}
-        description={$t('filter.facetLoadFailedHelp')}
-        padding="12px 0"
-      >
-        <button class="retry-button" data-testid="tags-retry" on:click={fetchTags}>
-          {$t('filter.retry')}
-        </button>
-      </EmptyState>
-    {:else if allTags.length === 0}
-      <p class="empty-text">{$t('filter.noTagsCreated')}</p>
-    {:else}
-      <div class="tags-list">
-        {#each allTags.slice(0, 6) as tag (tag.name)}
-          <FilterChipButton
-            class="tag-button"
-            selected={selectedTags.includes(tag.name)}
-            count={tag.usage_count || null}
-            on:click={() => toggleTag(tag.name)}
-            title={$t('filter.tagTooltip', {
-              tag: tag.name,
-              count: tag.usage_count ? $t('filter.tagUsedInFiles', { count: tag.usage_count }) : '',
-            })}
-          >
-            {tag.name}
-          </FilterChipButton>
-        {/each}
-      </div>
-      {#if allTags.length > 0}
-        <div class="dropdown-section">
-          <SearchableMultiSelect
-            options={dropdownTags}
-            selectedIds={selectedTagIds}
-            placeholder={$t('filter.selectTagsPlaceholder')}
-            maxHeight="300px"
-            showCounts={true}
-            on:select={handleTagSelect}
-            on:deselect={handleTagDeselect}
-          />
-        </div>
-      {/if}
-    {/if}
-  </div>
+  <FilterTags
+    {selectedTags}
+    on:change={(e) => {
+      selectedTags = e.detail;
+      triggerFiltersImmediate();
+    }}
+  >
+    <slot name="tags-leading" slot="tags-leading" />
+  </FilterTags>
 
   <div class="filter-section">
     <h3>{$t('filter.collections')}</h3>
@@ -930,61 +525,19 @@
     </div>
   {/if}
 
-  <div class="filter-section">
-    <h3>{$t('filter.ownership')}</h3>
-    <div class="ownership-list">
-      <FilterChipButton
-        class="ownership-button"
-        selected={ownershipFilter === 'all'}
-        on:click={() => setOwnershipFilter('all')}
-      >
-        {$t('filter.allFiles')}
-      </FilterChipButton>
-      <FilterChipButton
-        class="ownership-button"
-        selected={ownershipFilter === 'mine'}
-        on:click={() => setOwnershipFilter('mine')}
-      >
-        {$t('filter.myFiles')}
-      </FilterChipButton>
-      <FilterChipButton
-        class="ownership-button"
-        selected={ownershipFilter === 'shared'}
-        on:click={() => setOwnershipFilter('shared')}
-      >
-        {$t('filter.sharedWithMe')}
-      </FilterChipButton>
-    </div>
-    {#if showOwnerFilter}
-      {#if loadingOwners}
-        <p class="loading-text">{$t('filter.loadingOwners')}</p>
-      {:else if errorOwners}
-        <EmptyState
-          icon="warning"
-          title={$t('filter.ownersLoadFailed')}
-          description={$t('filter.facetLoadFailedHelp')}
-          padding="12px 0"
-        >
-          <button class="retry-button" data-testid="owners-retry" on:click={fetchOwners}>
-            {$t('filter.retry')}
-          </button>
-        </EmptyState>
-      {:else if allOwners.length === 0}
-        <p class="empty-text">{$t('filter.noOwners')}</p>
-      {:else}
-        <div class="dropdown-section">
-          <SearchableMultiSelect
-            options={dropdownOwners}
-            selectedIds={selectedOwners}
-            placeholder={$t('filter.selectOwnersPlaceholder')}
-            maxHeight="300px"
-            on:select={handleOwnerSelect}
-            on:deselect={handleOwnerDeselect}
-          />
-        </div>
-      {/if}
-    {/if}
-  </div>
+  <FilterOwnership
+    {ownershipFilter}
+    {selectedOwners}
+    {showOwnerFilter}
+    on:ownership={(e) => {
+      ownershipFilter = e.detail;
+      triggerFiltersImmediate();
+    }}
+    on:owners={(e) => {
+      selectedOwners = e.detail;
+      triggerFiltersImmediate();
+    }}
+  />
 
   <!-- Page-specific sections after the shared facets (the gallery's hidden-files chips). -->
   <slot />
@@ -1044,18 +597,18 @@
     transform: scale(1);
   }
 
-  .filter-section {
+  .filter-sidebar :global(.filter-section) {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     position: relative;
   }
 
-  .filter-section:not(:first-child) {
+  .filter-sidebar :global(.filter-section:not(:first-child)) {
     padding-top: var(--space-1);
   }
 
-  .filter-section:not(:first-child)::before {
+  .filter-sidebar :global(.filter-section:not(:first-child)::before) {
     content: '';
     position: absolute;
     top: -0.75rem;
@@ -1065,7 +618,7 @@
     opacity: 1;
   }
 
-  .filter-section h3 {
+  .filter-sidebar :global(.filter-section h3) {
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
@@ -1099,12 +652,12 @@
     color: var(--text-color);
   }
 
-  .dropdown-section {
+  .filter-sidebar :global(.dropdown-section) {
     margin-top: var(--space-3);
   }
 
-  .loading-text,
-  .empty-text {
+  .filter-sidebar :global(.loading-text),
+  .filter-sidebar :global(.empty-text) {
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
     margin: 0;
@@ -1135,14 +688,6 @@
     font-size: var(--font-size-xs);
   }
 
-  /* Status row for the dropdown's server-side speaker search. */
-  .speaker-search-status {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-1-5) 0;
-  }
-
   /* Retry control for a facet whose fetch failed — an empty facet must never
      be the way an outage looks (#743a). Global inside the sidebar so the child
      facets (CollectionsFilter) render the same control. */
@@ -1165,25 +710,25 @@
   /* Chip rows. Per-chip visual styling (background, border, selected state)
      now lives entirely in `ui/FilterChipButton.svelte` (#750) — these five
      lists used to each carry their own copy of the same button CSS. */
-  .tags-list,
-  .speakers-list,
-  .file-type-list,
-  .status-list,
-  .ownership-list,
-  .duration-chip-list {
+  .filter-sidebar :global(.tags-list),
+  .filter-sidebar :global(.speakers-list),
+  .filter-sidebar :global(.file-type-list),
+  .filter-sidebar :global(.status-list),
+  .filter-sidebar :global(.ownership-list),
+  .filter-sidebar :global(.duration-chip-list) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-top: var(--space-2);
   }
 
-  .duration-chip-list {
+  .filter-sidebar :global(.duration-chip-list) {
     margin-top: 0;
     margin-bottom: var(--space-2);
   }
 
   /* Input help text */
-  .input-help {
+  .filter-sidebar :global(.input-help) {
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
     margin-top: var(--space-1);

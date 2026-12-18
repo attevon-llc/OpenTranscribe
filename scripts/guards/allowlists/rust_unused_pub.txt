@@ -10,3 +10,4 @@ ot-cluster::geometry::ClusterGeometry	1	public-signature: named by the signature
 ot-diart::aggregate::Aggregated	1	public-signature: named by the signature of `DelayedAggregation::aggregate`; rustc private_interfaces rejects pub(crate)
 ot-diart::cluster::LocalMap	1	public-signature: named by the signature of `OnlineClustering::identify` and `OnlineDiarizer::assignment`; rustc private_interfaces rejects pub(crate)
 ot-diart::labels::Centroid	1	public-signature: named by the signature of `Labeller::centroids`; rustc private_interfaces rejects pub(crate)
+ot-pii::gliner::decode::DecodedSpan	1	public-signature: named by the signature of `gliner::decode::decode` and `decode::decode`; rustc private_interfaces rejects pub(crate)

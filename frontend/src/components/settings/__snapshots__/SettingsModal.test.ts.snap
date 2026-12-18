@@ -1,0 +1,1396 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`render pin > the dirty marker after editing the recording form 1`] = `
+"<div role="presentation" class="settings-modal-backdrop">
+<div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-busy="false">
+<div class="settings-header-bar">
+<h2 id="settings-modal-title" class="settings-header-title">common.settings</h2>
+<button class="btn btn-icon-only modal-close-button" aria-label="settings.modal.closeSettings" title="settings.modal.closeSettingsTitle">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="settings-modal-container">
+<aside class="settings-sidebar">
+<div role="search" class="settings-search sidebar" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-desktop-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-desktop-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<div class="sidebar-scroll">
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.account</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="profile">
+<span class="nav-item-label">settings.profile.title</span>
+</button>
+<button class="nav-item" data-section="groups">
+<span class="nav-item-label">groups.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.transcription</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="processing-pipeline">
+<span class="nav-item-label">settings.pipeline.title</span>
+</button>
+<button class="nav-item" data-section="transcription">
+<span class="nav-item-label">settings.transcription.title</span>
+</button>
+<button class="nav-item" data-section="speaker-identification">
+<span class="nav-item-label">settings.speakerIdentification.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.aiChat</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="chat">
+<span class="nav-item-label">chat.settings.title</span>
+</button>
+<button class="nav-item" data-section="content-redaction">
+<span class="nav-item-label">settings.privacyRedaction.title</span>
+</button>
+<button class="nav-item" data-section="llm-provider">
+<span class="nav-item-label">settings.llmProvider.title</span>
+</button>
+<button class="nav-item" data-section="llm-usage">
+<span class="nav-item-label">settings.llmUsage.title</span>
+</button>
+<button class="nav-item" data-section="ai-prompts">
+<span class="nav-item-label">settings.aiPrompts.title</span>
+</button>
+<button class="nav-item" data-section="organization-context">
+<span class="nav-item-label">settings.orgContext.title</span>
+</button>
+<button class="nav-item" data-section="auto-labeling">
+<span class="nav-item-label">autoLabel.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.mediaOutput</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="download">
+<span class="nav-item-label">settings.download.title</span>
+</button>
+<button class="nav-item" data-section="media-sources">
+<span class="nav-item-label">settings.mediaSources.title</span>
+</button>
+<button class="nav-item" data-section="watch-sources">
+<span class="nav-item-label">settings.watchSources.title</span>
+</button>
+<button class="nav-item active dirty" data-section="recording">
+<span class="nav-item-label">settings.recording.title</span>
+<span class="dirty-indicator" role="img" aria-label="settings.unsavedChanges" title="settings.unsavedChanges">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="menu-icon" width="10" height="10" data-icon="dot">
+<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none">
+</circle>
+</svg>
+</span>
+</button>
+<button class="nav-item" data-section="audio-extraction">
+<span class="nav-item-label">settings.audioExtraction.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.system</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="system-statistics">
+<span class="nav-item-label">settings.statistics.title</span>
+</button>
+<button class="nav-item" data-section="file-status">
+<span class="nav-item-label">settings.fileStatus.title</span>
+</button>
+<button class="nav-item" data-section="privacy-data">
+<span class="nav-item-label">privacyData.title</span>
+</button>
+</nav>
+</div>
+</div>
+</aside>
+<main class="settings-content">
+<div class="mobile-section-nav">
+<div role="search" class="settings-search" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-mobile-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-mobile-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<label class="mobile-nav-label" for="settings-mobile-section-select">common.settings</label>
+<select id="settings-mobile-section-select" class="mobile-nav-select">
+<optgroup label="settings.sections.account">
+<option value="profile">settings.profile.title</option>
+<option value="groups">groups.title</option>
+</optgroup>
+<optgroup label="settings.sections.transcription">
+<option value="processing-pipeline">settings.pipeline.title</option>
+<option value="transcription">settings.transcription.title</option>
+<option value="speaker-identification">settings.speakerIdentification.title</option>
+</optgroup>
+<optgroup label="settings.sections.aiChat">
+<option value="chat">chat.settings.title</option>
+<option value="content-redaction">settings.privacyRedaction.title</option>
+<option value="llm-provider">settings.llmProvider.title</option>
+<option value="llm-usage">settings.llmUsage.title</option>
+<option value="ai-prompts">settings.aiPrompts.title</option>
+<option value="organization-context">settings.orgContext.title</option>
+<option value="auto-labeling">autoLabel.title</option>
+</optgroup>
+<optgroup label="settings.sections.mediaOutput">
+<option value="download">settings.download.title</option>
+<option value="media-sources">settings.mediaSources.title</option>
+<option value="watch-sources">settings.watchSources.title</option>
+<option value="recording">settings.recording.title</option>
+<option value="audio-extraction">settings.audioExtraction.title</option>
+</optgroup>
+<optgroup label="settings.sections.system">
+<option value="system-statistics">settings.statistics.title</option>
+<option value="file-status">settings.fileStatus.title</option>
+<option value="privacy-data">privacyData.title</option>
+</optgroup>
+</select>
+</div>
+<div class="content-section">
+<h3 class="section-title">settings.recording.title</h3>
+<p class="section-description">settings.recording.description</p>
+<form class="settings-form">
+<div class="form-field ">
+<label class="form-field-label" for="maxRecordingDuration">settings.recording.maxDuration</label>
+<input type="number" id="maxRecordingDuration" class="form-control" min="15" max="480" required="" aria-describedby="maxRecordingDuration-hint">
+<p class="form-field-hint" id="maxRecordingDuration-hint">settings.recording.durationRange</p>
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="recordingQuality">settings.recording.quality</label>
+<select id="recordingQuality" class="form-control" aria-describedby="recordingQuality-hint">
+<option value="standard">settings.recording.qualityStandard</option>
+<option value="high">settings.recording.qualityHigh</option>
+<option value="maximum">settings.recording.qualityMaximum</option>
+</select>
+<p class="form-field-hint" id="recordingQuality-hint">settings.recording.qualityHelp</p>
+</div>
+<div class="form-field">
+<label class="checkbox-label">
+<input type="checkbox">
+<span>settings.recording.autoStop</span>
+</label>
+<small class="form-text">settings.recording.autoStopHelp</small>
+</div>
+<div class="form-actions">
+<button type="button" class="btn btn-secondary">common.resetToDefaults</button>
+<button type="submit" class="btn btn-primary">common.saveSettings</button>
+</div>
+</form>
+</div>
+</main>
+</div>
+</div>
+</div> "
+`;
+
+exports[`render pin > the locked-section pane for a plain user on an admin section 1`] = `
+"<div role="presentation" class="settings-modal-backdrop">
+<div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-busy="false">
+<div class="settings-header-bar">
+<h2 id="settings-modal-title" class="settings-header-title">common.settings</h2>
+<button class="btn btn-icon-only modal-close-button" aria-label="settings.modal.closeSettings" title="settings.modal.closeSettingsTitle">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="settings-modal-container">
+<aside class="settings-sidebar">
+<div role="search" class="settings-search sidebar" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-desktop-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-desktop-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<div class="sidebar-scroll">
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.account</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="profile">
+<span class="nav-item-label">settings.profile.title</span>
+</button>
+<button class="nav-item" data-section="groups">
+<span class="nav-item-label">groups.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.transcription</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="processing-pipeline">
+<span class="nav-item-label">settings.pipeline.title</span>
+</button>
+<button class="nav-item" data-section="transcription">
+<span class="nav-item-label">settings.transcription.title</span>
+</button>
+<button class="nav-item" data-section="speaker-identification">
+<span class="nav-item-label">settings.speakerIdentification.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.aiChat</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="chat">
+<span class="nav-item-label">chat.settings.title</span>
+</button>
+<button class="nav-item" data-section="content-redaction">
+<span class="nav-item-label">settings.privacyRedaction.title</span>
+</button>
+<button class="nav-item" data-section="llm-provider">
+<span class="nav-item-label">settings.llmProvider.title</span>
+</button>
+<button class="nav-item" data-section="llm-usage">
+<span class="nav-item-label">settings.llmUsage.title</span>
+</button>
+<button class="nav-item" data-section="ai-prompts">
+<span class="nav-item-label">settings.aiPrompts.title</span>
+</button>
+<button class="nav-item" data-section="organization-context">
+<span class="nav-item-label">settings.orgContext.title</span>
+</button>
+<button class="nav-item" data-section="auto-labeling">
+<span class="nav-item-label">autoLabel.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.mediaOutput</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="download">
+<span class="nav-item-label">settings.download.title</span>
+</button>
+<button class="nav-item" data-section="media-sources">
+<span class="nav-item-label">settings.mediaSources.title</span>
+</button>
+<button class="nav-item" data-section="watch-sources">
+<span class="nav-item-label">settings.watchSources.title</span>
+</button>
+<button class="nav-item" data-section="recording">
+<span class="nav-item-label">settings.recording.title</span>
+</button>
+<button class="nav-item" data-section="audio-extraction">
+<span class="nav-item-label">settings.audioExtraction.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.system</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="system-statistics">
+<span class="nav-item-label">settings.statistics.title</span>
+</button>
+<button class="nav-item" data-section="file-status">
+<span class="nav-item-label">settings.fileStatus.title</span>
+</button>
+<button class="nav-item" data-section="privacy-data">
+<span class="nav-item-label">privacyData.title</span>
+</button>
+</nav>
+</div>
+</div>
+</aside>
+<main class="settings-content">
+<div class="mobile-section-nav">
+<div role="search" class="settings-search" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-mobile-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-mobile-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<label class="mobile-nav-label" for="settings-mobile-section-select">common.settings</label>
+<select id="settings-mobile-section-select" class="mobile-nav-select">
+<optgroup label="settings.sections.account">
+<option value="profile">settings.profile.title</option>
+<option value="groups">groups.title</option>
+</optgroup>
+<optgroup label="settings.sections.transcription">
+<option value="processing-pipeline">settings.pipeline.title</option>
+<option value="transcription">settings.transcription.title</option>
+<option value="speaker-identification">settings.speakerIdentification.title</option>
+</optgroup>
+<optgroup label="settings.sections.aiChat">
+<option value="chat">chat.settings.title</option>
+<option value="content-redaction">settings.privacyRedaction.title</option>
+<option value="llm-provider">settings.llmProvider.title</option>
+<option value="llm-usage">settings.llmUsage.title</option>
+<option value="ai-prompts">settings.aiPrompts.title</option>
+<option value="organization-context">settings.orgContext.title</option>
+<option value="auto-labeling">autoLabel.title</option>
+</optgroup>
+<optgroup label="settings.sections.mediaOutput">
+<option value="download">settings.download.title</option>
+<option value="media-sources">settings.mediaSources.title</option>
+<option value="watch-sources">settings.watchSources.title</option>
+<option value="recording">settings.recording.title</option>
+<option value="audio-extraction">settings.audioExtraction.title</option>
+</optgroup>
+<optgroup label="settings.sections.system">
+<option value="system-statistics">settings.statistics.title</option>
+<option value="file-status">settings.fileStatus.title</option>
+<option value="privacy-data">privacyData.title</option>
+</optgroup>
+</select>
+</div>
+<div class="content-section">
+<div class="empty-state" style="padding: 48px 24px;">
+<div class="empty-icon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="menu-icon" width="32" height="32" style="width: var(--icon-size-xl, 32px); height: var(--icon-size-xl, 32px);" data-icon="lock">
+<rect x="3" y="11" width="18" height="11" rx="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</div>
+<h3 class="empty-title empty-title-body">settings.permission.superAdminTitle</h3>
+<p class="empty-description">settings.permission.superAdminMessage</p>
+</div>
+</div>
+</main>
+</div>
+</div>
+</div> "
+`;
+
+exports[`render pin > the sidebar, mobile picker and recording form for a admin 1`] = `
+"<div role="presentation" class="settings-modal-backdrop">
+<div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-busy="false">
+<div class="settings-header-bar">
+<h2 id="settings-modal-title" class="settings-header-title">common.settings</h2>
+<button class="btn btn-icon-only modal-close-button" aria-label="settings.modal.closeSettings" title="settings.modal.closeSettingsTitle">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="settings-modal-container">
+<aside class="settings-sidebar">
+<div role="search" class="settings-search sidebar" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-desktop-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-desktop-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<div class="sidebar-scroll">
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.account</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="profile">
+<span class="nav-item-label">settings.profile.title</span>
+</button>
+<button class="nav-item" data-section="groups">
+<span class="nav-item-label">groups.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.transcription</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="processing-pipeline">
+<span class="nav-item-label">settings.pipeline.title</span>
+</button>
+<button class="nav-item" data-section="transcription">
+<span class="nav-item-label">settings.transcription.title</span>
+</button>
+<button class="nav-item" data-section="speaker-identification">
+<span class="nav-item-label">settings.speakerIdentification.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.aiChat</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="chat">
+<span class="nav-item-label">chat.settings.title</span>
+</button>
+<button class="nav-item" data-section="content-redaction">
+<span class="nav-item-label">settings.privacyRedaction.title</span>
+</button>
+<button class="nav-item" data-section="llm-provider">
+<span class="nav-item-label">settings.llmProvider.title</span>
+</button>
+<button class="nav-item" data-section="llm-usage">
+<span class="nav-item-label">settings.llmUsage.title</span>
+</button>
+<button class="nav-item" data-section="ai-prompts">
+<span class="nav-item-label">settings.aiPrompts.title</span>
+</button>
+<button class="nav-item" data-section="organization-context">
+<span class="nav-item-label">settings.orgContext.title</span>
+</button>
+<button class="nav-item" data-section="auto-labeling">
+<span class="nav-item-label">autoLabel.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.mediaOutput</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="download">
+<span class="nav-item-label">settings.download.title</span>
+</button>
+<button class="nav-item" data-section="media-sources">
+<span class="nav-item-label">settings.mediaSources.title</span>
+</button>
+<button class="nav-item" data-section="watch-sources">
+<span class="nav-item-label">settings.watchSources.title</span>
+</button>
+<button class="nav-item active" data-section="recording">
+<span class="nav-item-label">settings.recording.title</span>
+</button>
+<button class="nav-item" data-section="audio-extraction">
+<span class="nav-item-label">settings.audioExtraction.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.administration</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="admin-users">
+<span class="nav-item-label">settings.users.title</span>
+</button>
+<button class="nav-item locked" data-section="authentication" disabled="" title="settings.nav.requiresSuperAdmin">
+<span class="nav-item-label">settings.authentication.title</span>
+<span class="lock-indicator" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="11" width="18" height="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</span>
+</button>
+<button class="nav-item locked" data-section="audit-logs" disabled="" title="settings.nav.requiresSuperAdmin">
+<span class="nav-item-label">settings.auditLog.navLabel</span>
+<span class="lock-indicator" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="11" width="18" height="11" rx="2" ry="2">
+</rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4">
+</path>
+</svg>
+</span>
+</button>
+<button class="nav-item" data-section="quarantine">
+<span class="nav-item-label">settings.quarantine.navLabel</span>
+</button>
+<button class="nav-item" data-section="takedown-notices">
+<span class="nav-item-label">takedown.admin.navLabel</span>
+</button>
+<button class="nav-item" data-section="platform-holds">
+<span class="nav-item-label">holds.platform.navLabel</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.system</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="system-statistics">
+<span class="nav-item-label">settings.statistics.title</span>
+</button>
+<button class="nav-item" data-section="file-status">
+<span class="nav-item-label">settings.fileStatus.title</span>
+</button>
+<button class="nav-item" data-section="privacy-data">
+<span class="nav-item-label">privacyData.title</span>
+</button>
+<button class="nav-item" data-section="data-management">
+<span class="nav-item-label">settings.dataManagement.title</span>
+</button>
+</nav>
+</div>
+</div>
+</aside>
+<main class="settings-content">
+<div class="mobile-section-nav">
+<div role="search" class="settings-search" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-mobile-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-mobile-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<label class="mobile-nav-label" for="settings-mobile-section-select">common.settings</label>
+<select id="settings-mobile-section-select" class="mobile-nav-select">
+<optgroup label="settings.sections.account">
+<option value="profile">settings.profile.title</option>
+<option value="groups">groups.title</option>
+</optgroup>
+<optgroup label="settings.sections.transcription">
+<option value="processing-pipeline">settings.pipeline.title</option>
+<option value="transcription">settings.transcription.title</option>
+<option value="speaker-identification">settings.speakerIdentification.title</option>
+</optgroup>
+<optgroup label="settings.sections.aiChat">
+<option value="chat">chat.settings.title</option>
+<option value="content-redaction">settings.privacyRedaction.title</option>
+<option value="llm-provider">settings.llmProvider.title</option>
+<option value="llm-usage">settings.llmUsage.title</option>
+<option value="ai-prompts">settings.aiPrompts.title</option>
+<option value="organization-context">settings.orgContext.title</option>
+<option value="auto-labeling">autoLabel.title</option>
+</optgroup>
+<optgroup label="settings.sections.mediaOutput">
+<option value="download">settings.download.title</option>
+<option value="media-sources">settings.mediaSources.title</option>
+<option value="watch-sources">settings.watchSources.title</option>
+<option value="recording">settings.recording.title</option>
+<option value="audio-extraction">settings.audioExtraction.title</option>
+</optgroup>
+<optgroup label="settings.sections.administration">
+<option value="admin-users">settings.users.title</option>
+<option disabled="" value="authentication">settings.authentication.title — settings.nav.requiresSuperAdmin</option>
+<option disabled="" value="audit-logs">settings.auditLog.navLabel — settings.nav.requiresSuperAdmin</option>
+<option value="quarantine">settings.quarantine.navLabel</option>
+<option value="takedown-notices">takedown.admin.navLabel</option>
+<option value="platform-holds">holds.platform.navLabel</option>
+</optgroup>
+<optgroup label="settings.sections.system">
+<option value="system-statistics">settings.statistics.title</option>
+<option value="file-status">settings.fileStatus.title</option>
+<option value="privacy-data">privacyData.title</option>
+<option value="data-management">settings.dataManagement.title</option>
+</optgroup>
+</select>
+</div>
+<div class="content-section">
+<h3 class="section-title">settings.recording.title</h3>
+<p class="section-description">settings.recording.description</p>
+<form class="settings-form">
+<div class="form-field ">
+<label class="form-field-label" for="maxRecordingDuration">settings.recording.maxDuration</label>
+<input type="number" id="maxRecordingDuration" class="form-control" min="15" max="480" required="" aria-describedby="maxRecordingDuration-hint">
+<p class="form-field-hint" id="maxRecordingDuration-hint">settings.recording.durationRange</p>
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="recordingQuality">settings.recording.quality</label>
+<select id="recordingQuality" class="form-control" aria-describedby="recordingQuality-hint">
+<option value="standard">settings.recording.qualityStandard</option>
+<option value="high">settings.recording.qualityHigh</option>
+<option value="maximum">settings.recording.qualityMaximum</option>
+</select>
+<p class="form-field-hint" id="recordingQuality-hint">settings.recording.qualityHelp</p>
+</div>
+<div class="form-field">
+<label class="checkbox-label">
+<input type="checkbox">
+<span>settings.recording.autoStop</span>
+</label>
+<small class="form-text">settings.recording.autoStopHelp</small>
+</div>
+<div class="form-actions">
+<button type="button" class="btn btn-secondary">common.resetToDefaults</button>
+<button type="submit" class="btn btn-primary" disabled="">common.saveSettings</button>
+</div>
+</form>
+</div>
+</main>
+</div>
+</div>
+</div> "
+`;
+
+exports[`render pin > the sidebar, mobile picker and recording form for a super_admin 1`] = `
+"<div role="presentation" class="settings-modal-backdrop">
+<div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-busy="false">
+<div class="settings-header-bar">
+<h2 id="settings-modal-title" class="settings-header-title">common.settings</h2>
+<button class="btn btn-icon-only modal-close-button" aria-label="settings.modal.closeSettings" title="settings.modal.closeSettingsTitle">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="settings-modal-container">
+<aside class="settings-sidebar">
+<div role="search" class="settings-search sidebar" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-desktop-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-desktop-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<div class="sidebar-scroll">
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.account</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="profile">
+<span class="nav-item-label">settings.profile.title</span>
+</button>
+<button class="nav-item" data-section="groups">
+<span class="nav-item-label">groups.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.transcription</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="processing-pipeline">
+<span class="nav-item-label">settings.pipeline.title</span>
+</button>
+<button class="nav-item" data-section="transcription">
+<span class="nav-item-label">settings.transcription.title</span>
+</button>
+<button class="nav-item" data-section="speaker-identification">
+<span class="nav-item-label">settings.speakerIdentification.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.aiChat</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="chat">
+<span class="nav-item-label">chat.settings.title</span>
+</button>
+<button class="nav-item" data-section="content-redaction">
+<span class="nav-item-label">settings.privacyRedaction.title</span>
+</button>
+<button class="nav-item" data-section="llm-provider">
+<span class="nav-item-label">settings.llmProvider.title</span>
+</button>
+<button class="nav-item" data-section="llm-usage">
+<span class="nav-item-label">settings.llmUsage.title</span>
+</button>
+<button class="nav-item" data-section="ai-prompts">
+<span class="nav-item-label">settings.aiPrompts.title</span>
+</button>
+<button class="nav-item" data-section="organization-context">
+<span class="nav-item-label">settings.orgContext.title</span>
+</button>
+<button class="nav-item" data-section="auto-labeling">
+<span class="nav-item-label">autoLabel.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.mediaOutput</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="download">
+<span class="nav-item-label">settings.download.title</span>
+</button>
+<button class="nav-item" data-section="media-sources">
+<span class="nav-item-label">settings.mediaSources.title</span>
+</button>
+<button class="nav-item" data-section="watch-sources">
+<span class="nav-item-label">settings.watchSources.title</span>
+</button>
+<button class="nav-item active" data-section="recording">
+<span class="nav-item-label">settings.recording.title</span>
+</button>
+<button class="nav-item" data-section="audio-extraction">
+<span class="nav-item-label">settings.audioExtraction.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.administration</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="admin-users">
+<span class="nav-item-label">settings.users.title</span>
+</button>
+<button class="nav-item" data-section="authentication">
+<span class="nav-item-label">settings.authentication.title</span>
+</button>
+<button class="nav-item" data-section="audit-logs">
+<span class="nav-item-label">settings.auditLog.navLabel</span>
+</button>
+<button class="nav-item" data-section="quarantine">
+<span class="nav-item-label">settings.quarantine.navLabel</span>
+</button>
+<button class="nav-item" data-section="takedown-notices">
+<span class="nav-item-label">takedown.admin.navLabel</span>
+</button>
+<button class="nav-item" data-section="platform-holds">
+<span class="nav-item-label">holds.platform.navLabel</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.system</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="system-statistics">
+<span class="nav-item-label">settings.statistics.title</span>
+</button>
+<button class="nav-item" data-section="file-status">
+<span class="nav-item-label">settings.fileStatus.title</span>
+</button>
+<button class="nav-item" data-section="privacy-data">
+<span class="nav-item-label">privacyData.title</span>
+</button>
+<button class="nav-item" data-section="data-management">
+<span class="nav-item-label">settings.dataManagement.title</span>
+</button>
+</nav>
+</div>
+</div>
+</aside>
+<main class="settings-content">
+<div class="mobile-section-nav">
+<div role="search" class="settings-search" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-mobile-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-mobile-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<label class="mobile-nav-label" for="settings-mobile-section-select">common.settings</label>
+<select id="settings-mobile-section-select" class="mobile-nav-select">
+<optgroup label="settings.sections.account">
+<option value="profile">settings.profile.title</option>
+<option value="groups">groups.title</option>
+</optgroup>
+<optgroup label="settings.sections.transcription">
+<option value="processing-pipeline">settings.pipeline.title</option>
+<option value="transcription">settings.transcription.title</option>
+<option value="speaker-identification">settings.speakerIdentification.title</option>
+</optgroup>
+<optgroup label="settings.sections.aiChat">
+<option value="chat">chat.settings.title</option>
+<option value="content-redaction">settings.privacyRedaction.title</option>
+<option value="llm-provider">settings.llmProvider.title</option>
+<option value="llm-usage">settings.llmUsage.title</option>
+<option value="ai-prompts">settings.aiPrompts.title</option>
+<option value="organization-context">settings.orgContext.title</option>
+<option value="auto-labeling">autoLabel.title</option>
+</optgroup>
+<optgroup label="settings.sections.mediaOutput">
+<option value="download">settings.download.title</option>
+<option value="media-sources">settings.mediaSources.title</option>
+<option value="watch-sources">settings.watchSources.title</option>
+<option value="recording">settings.recording.title</option>
+<option value="audio-extraction">settings.audioExtraction.title</option>
+</optgroup>
+<optgroup label="settings.sections.administration">
+<option value="admin-users">settings.users.title</option>
+<option value="authentication">settings.authentication.title</option>
+<option value="audit-logs">settings.auditLog.navLabel</option>
+<option value="quarantine">settings.quarantine.navLabel</option>
+<option value="takedown-notices">takedown.admin.navLabel</option>
+<option value="platform-holds">holds.platform.navLabel</option>
+</optgroup>
+<optgroup label="settings.sections.system">
+<option value="system-statistics">settings.statistics.title</option>
+<option value="file-status">settings.fileStatus.title</option>
+<option value="privacy-data">privacyData.title</option>
+<option value="data-management">settings.dataManagement.title</option>
+</optgroup>
+</select>
+</div>
+<div class="content-section">
+<h3 class="section-title">settings.recording.title</h3>
+<p class="section-description">settings.recording.description</p>
+<form class="settings-form">
+<div class="form-field ">
+<label class="form-field-label" for="maxRecordingDuration">settings.recording.maxDuration</label>
+<input type="number" id="maxRecordingDuration" class="form-control" min="15" max="480" required="" aria-describedby="maxRecordingDuration-hint">
+<p class="form-field-hint" id="maxRecordingDuration-hint">settings.recording.durationRange</p>
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="recordingQuality">settings.recording.quality</label>
+<select id="recordingQuality" class="form-control" aria-describedby="recordingQuality-hint">
+<option value="standard">settings.recording.qualityStandard</option>
+<option value="high">settings.recording.qualityHigh</option>
+<option value="maximum">settings.recording.qualityMaximum</option>
+</select>
+<p class="form-field-hint" id="recordingQuality-hint">settings.recording.qualityHelp</p>
+</div>
+<div class="form-field">
+<label class="checkbox-label">
+<input type="checkbox">
+<span>settings.recording.autoStop</span>
+</label>
+<small class="form-text">settings.recording.autoStopHelp</small>
+</div>
+<div class="form-actions">
+<button type="button" class="btn btn-secondary">common.resetToDefaults</button>
+<button type="submit" class="btn btn-primary" disabled="">common.saveSettings</button>
+</div>
+</form>
+</div>
+</main>
+</div>
+</div>
+</div> "
+`;
+
+exports[`render pin > the sidebar, mobile picker and recording form for a user 1`] = `
+"<div role="presentation" class="settings-modal-backdrop">
+<div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-busy="false">
+<div class="settings-header-bar">
+<h2 id="settings-modal-title" class="settings-header-title">common.settings</h2>
+<button class="btn btn-icon-only modal-close-button" aria-label="settings.modal.closeSettings" title="settings.modal.closeSettingsTitle">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="settings-modal-container">
+<aside class="settings-sidebar">
+<div role="search" class="settings-search sidebar" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-desktop-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-desktop-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<div class="sidebar-scroll">
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.account</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="profile">
+<span class="nav-item-label">settings.profile.title</span>
+</button>
+<button class="nav-item" data-section="groups">
+<span class="nav-item-label">groups.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.transcription</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="processing-pipeline">
+<span class="nav-item-label">settings.pipeline.title</span>
+</button>
+<button class="nav-item" data-section="transcription">
+<span class="nav-item-label">settings.transcription.title</span>
+</button>
+<button class="nav-item" data-section="speaker-identification">
+<span class="nav-item-label">settings.speakerIdentification.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.aiChat</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="chat">
+<span class="nav-item-label">chat.settings.title</span>
+</button>
+<button class="nav-item" data-section="content-redaction">
+<span class="nav-item-label">settings.privacyRedaction.title</span>
+</button>
+<button class="nav-item" data-section="llm-provider">
+<span class="nav-item-label">settings.llmProvider.title</span>
+</button>
+<button class="nav-item" data-section="llm-usage">
+<span class="nav-item-label">settings.llmUsage.title</span>
+</button>
+<button class="nav-item" data-section="ai-prompts">
+<span class="nav-item-label">settings.aiPrompts.title</span>
+</button>
+<button class="nav-item" data-section="organization-context">
+<span class="nav-item-label">settings.orgContext.title</span>
+</button>
+<button class="nav-item" data-section="auto-labeling">
+<span class="nav-item-label">autoLabel.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.mediaOutput</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="download">
+<span class="nav-item-label">settings.download.title</span>
+</button>
+<button class="nav-item" data-section="media-sources">
+<span class="nav-item-label">settings.mediaSources.title</span>
+</button>
+<button class="nav-item" data-section="watch-sources">
+<span class="nav-item-label">settings.watchSources.title</span>
+</button>
+<button class="nav-item active" data-section="recording">
+<span class="nav-item-label">settings.recording.title</span>
+</button>
+<button class="nav-item" data-section="audio-extraction">
+<span class="nav-item-label">settings.audioExtraction.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.system</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="system-statistics">
+<span class="nav-item-label">settings.statistics.title</span>
+</button>
+<button class="nav-item" data-section="file-status">
+<span class="nav-item-label">settings.fileStatus.title</span>
+</button>
+<button class="nav-item" data-section="privacy-data">
+<span class="nav-item-label">privacyData.title</span>
+</button>
+</nav>
+</div>
+</div>
+</aside>
+<main class="settings-content">
+<div class="mobile-section-nav">
+<div role="search" class="settings-search" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-mobile-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-mobile-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<label class="mobile-nav-label" for="settings-mobile-section-select">common.settings</label>
+<select id="settings-mobile-section-select" class="mobile-nav-select">
+<optgroup label="settings.sections.account">
+<option value="profile">settings.profile.title</option>
+<option value="groups">groups.title</option>
+</optgroup>
+<optgroup label="settings.sections.transcription">
+<option value="processing-pipeline">settings.pipeline.title</option>
+<option value="transcription">settings.transcription.title</option>
+<option value="speaker-identification">settings.speakerIdentification.title</option>
+</optgroup>
+<optgroup label="settings.sections.aiChat">
+<option value="chat">chat.settings.title</option>
+<option value="content-redaction">settings.privacyRedaction.title</option>
+<option value="llm-provider">settings.llmProvider.title</option>
+<option value="llm-usage">settings.llmUsage.title</option>
+<option value="ai-prompts">settings.aiPrompts.title</option>
+<option value="organization-context">settings.orgContext.title</option>
+<option value="auto-labeling">autoLabel.title</option>
+</optgroup>
+<optgroup label="settings.sections.mediaOutput">
+<option value="download">settings.download.title</option>
+<option value="media-sources">settings.mediaSources.title</option>
+<option value="watch-sources">settings.watchSources.title</option>
+<option value="recording">settings.recording.title</option>
+<option value="audio-extraction">settings.audioExtraction.title</option>
+</optgroup>
+<optgroup label="settings.sections.system">
+<option value="system-statistics">settings.statistics.title</option>
+<option value="file-status">settings.fileStatus.title</option>
+<option value="privacy-data">privacyData.title</option>
+</optgroup>
+</select>
+</div>
+<div class="content-section">
+<h3 class="section-title">settings.recording.title</h3>
+<p class="section-description">settings.recording.description</p>
+<form class="settings-form">
+<div class="form-field ">
+<label class="form-field-label" for="maxRecordingDuration">settings.recording.maxDuration</label>
+<input type="number" id="maxRecordingDuration" class="form-control" min="15" max="480" required="" aria-describedby="maxRecordingDuration-hint">
+<p class="form-field-hint" id="maxRecordingDuration-hint">settings.recording.durationRange</p>
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="recordingQuality">settings.recording.quality</label>
+<select id="recordingQuality" class="form-control" aria-describedby="recordingQuality-hint">
+<option value="standard">settings.recording.qualityStandard</option>
+<option value="high">settings.recording.qualityHigh</option>
+<option value="maximum">settings.recording.qualityMaximum</option>
+</select>
+<p class="form-field-hint" id="recordingQuality-hint">settings.recording.qualityHelp</p>
+</div>
+<div class="form-field">
+<label class="checkbox-label">
+<input type="checkbox">
+<span>settings.recording.autoStop</span>
+</label>
+<small class="form-text">settings.recording.autoStopHelp</small>
+</div>
+<div class="form-actions">
+<button type="button" class="btn btn-secondary">common.resetToDefaults</button>
+<button type="submit" class="btn btn-primary" disabled="">common.saveSettings</button>
+</div>
+</form>
+</div>
+</main>
+</div>
+</div>
+</div> "
+`;
+
+exports[`render pin > the unsaved-changes confirmation on close 1`] = `
+"<div>
+<div role="presentation" class="settings-modal-backdrop">
+<div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-busy="false">
+<div class="settings-header-bar">
+<h2 id="settings-modal-title" class="settings-header-title">common.settings</h2>
+<button class="btn btn-icon-only modal-close-button" aria-label="settings.modal.closeSettings" title="settings.modal.closeSettingsTitle">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="settings-modal-container">
+<aside class="settings-sidebar">
+<div role="search" class="settings-search sidebar" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-desktop-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-desktop-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<div class="sidebar-scroll">
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.account</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="profile">
+<span class="nav-item-label">settings.profile.title</span>
+</button>
+<button class="nav-item" data-section="groups">
+<span class="nav-item-label">groups.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.transcription</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="processing-pipeline">
+<span class="nav-item-label">settings.pipeline.title</span>
+</button>
+<button class="nav-item" data-section="transcription">
+<span class="nav-item-label">settings.transcription.title</span>
+</button>
+<button class="nav-item" data-section="speaker-identification">
+<span class="nav-item-label">settings.speakerIdentification.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.aiChat</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="chat">
+<span class="nav-item-label">chat.settings.title</span>
+</button>
+<button class="nav-item" data-section="content-redaction">
+<span class="nav-item-label">settings.privacyRedaction.title</span>
+</button>
+<button class="nav-item" data-section="llm-provider">
+<span class="nav-item-label">settings.llmProvider.title</span>
+</button>
+<button class="nav-item" data-section="llm-usage">
+<span class="nav-item-label">settings.llmUsage.title</span>
+</button>
+<button class="nav-item" data-section="ai-prompts">
+<span class="nav-item-label">settings.aiPrompts.title</span>
+</button>
+<button class="nav-item" data-section="organization-context">
+<span class="nav-item-label">settings.orgContext.title</span>
+</button>
+<button class="nav-item" data-section="auto-labeling">
+<span class="nav-item-label">autoLabel.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.mediaOutput</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="download">
+<span class="nav-item-label">settings.download.title</span>
+</button>
+<button class="nav-item" data-section="media-sources">
+<span class="nav-item-label">settings.mediaSources.title</span>
+</button>
+<button class="nav-item" data-section="watch-sources">
+<span class="nav-item-label">settings.watchSources.title</span>
+</button>
+<button class="nav-item active dirty" data-section="recording">
+<span class="nav-item-label">settings.recording.title</span>
+<span class="dirty-indicator" role="img" aria-label="settings.unsavedChanges" title="settings.unsavedChanges">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="menu-icon" width="10" height="10" data-icon="dot">
+<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none">
+</circle>
+</svg>
+</span>
+</button>
+<button class="nav-item" data-section="audio-extraction">
+<span class="nav-item-label">settings.audioExtraction.title</span>
+</button>
+</nav>
+</div>
+<div class="sidebar-section">
+<h3 class="section-heading">settings.sections.system</h3>
+<nav class="section-nav">
+<button class="nav-item" data-section="system-statistics">
+<span class="nav-item-label">settings.statistics.title</span>
+</button>
+<button class="nav-item" data-section="file-status">
+<span class="nav-item-label">settings.fileStatus.title</span>
+</button>
+<button class="nav-item" data-section="privacy-data">
+<span class="nav-item-label">privacyData.title</span>
+</button>
+</nav>
+</div>
+</div>
+</aside>
+<main class="settings-content">
+<div class="mobile-section-nav">
+<div role="search" class="settings-search" aria-label="settingsSearch.ariaLabel">
+<div class="search-field">
+<div class="search-bar search-bar-sm pill">
+<span class="search-bar-icon" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="11" cy="11" r="8">
+</circle>
+<path d="M21 21l-4.35-4.35">
+</path>
+</svg>
+</span>
+<input class="search-bar-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" id="settings-search-mobile-input" type="search" enterkeyhint="search" placeholder="settingsSearch.placeholder" role="combobox" aria-label="settingsSearch.ariaLabel" aria-controls="settings-search-mobile-results" aria-expanded="false" aria-autocomplete="list">
+<div class="search-bar-status" aria-live="polite">
+</div>
+</div>
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+</div>
+</div>
+<label class="mobile-nav-label" for="settings-mobile-section-select">common.settings</label>
+<select id="settings-mobile-section-select" class="mobile-nav-select">
+<optgroup label="settings.sections.account">
+<option value="profile">settings.profile.title</option>
+<option value="groups">groups.title</option>
+</optgroup>
+<optgroup label="settings.sections.transcription">
+<option value="processing-pipeline">settings.pipeline.title</option>
+<option value="transcription">settings.transcription.title</option>
+<option value="speaker-identification">settings.speakerIdentification.title</option>
+</optgroup>
+<optgroup label="settings.sections.aiChat">
+<option value="chat">chat.settings.title</option>
+<option value="content-redaction">settings.privacyRedaction.title</option>
+<option value="llm-provider">settings.llmProvider.title</option>
+<option value="llm-usage">settings.llmUsage.title</option>
+<option value="ai-prompts">settings.aiPrompts.title</option>
+<option value="organization-context">settings.orgContext.title</option>
+<option value="auto-labeling">autoLabel.title</option>
+</optgroup>
+<optgroup label="settings.sections.mediaOutput">
+<option value="download">settings.download.title</option>
+<option value="media-sources">settings.mediaSources.title</option>
+<option value="watch-sources">settings.watchSources.title</option>
+<option value="recording">settings.recording.title</option>
+<option value="audio-extraction">settings.audioExtraction.title</option>
+</optgroup>
+<optgroup label="settings.sections.system">
+<option value="system-statistics">settings.statistics.title</option>
+<option value="file-status">settings.fileStatus.title</option>
+<option value="privacy-data">privacyData.title</option>
+</optgroup>
+</select>
+</div>
+<div class="content-section">
+<h3 class="section-title">settings.recording.title</h3>
+<p class="section-description">settings.recording.description</p>
+<form class="settings-form">
+<div class="form-field ">
+<label class="form-field-label" for="maxRecordingDuration">settings.recording.maxDuration</label>
+<input type="number" id="maxRecordingDuration" class="form-control" min="15" max="480" required="" aria-describedby="maxRecordingDuration-hint">
+<p class="form-field-hint" id="maxRecordingDuration-hint">settings.recording.durationRange</p>
+</div>
+<div class="form-field ">
+<label class="form-field-label" for="recordingQuality">settings.recording.quality</label>
+<select id="recordingQuality" class="form-control" aria-describedby="recordingQuality-hint">
+<option value="standard">settings.recording.qualityStandard</option>
+<option value="high">settings.recording.qualityHigh</option>
+<option value="maximum">settings.recording.qualityMaximum</option>
+</select>
+<p class="form-field-hint" id="recordingQuality-hint">settings.recording.qualityHelp</p>
+</div>
+<div class="form-field">
+<label class="checkbox-label">
+<input type="checkbox">
+<span>settings.recording.autoStop</span>
+</label>
+<small class="form-text">settings.recording.autoStopHelp</small>
+</div>
+<div class="form-actions">
+<button type="button" class="btn btn-secondary">common.resetToDefaults</button>
+<button type="submit" class="btn btn-primary">common.saveSettings</button>
+</div>
+</form>
+</div>
+</main>
+</div>
+</div>
+</div>
+<div role="presentation" class="modal-backdrop" style="z-index: 1300; --modal-instance-z-index: 1300;">
+<div aria-modal="true" class="modal-container" style="max-width: 480px;" role="alertdialog" aria-describedby="modal-message" aria-labelledby="modal-title-<id>">
+<div class="modal-header">
+<h2 id="modal-title-<id>">settings.unsavedChanges</h2>
+<button class="modal-close-button" aria-label="modal.closeDialog">
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="18" y1="6" x2="6" y2="18">
+</line>
+<line x1="6" y1="6" x2="18" y2="18">
+</line>
+</svg>
+</button>
+</div>
+<div class="modal-body">
+<p id="modal-message" class="modal-message">settings.unsavedChangesMessage</p>
+</div>
+<div class="modal-footer">
+<button class="btn btn-lg btn-secondary" data-testid="confirm-dialog-cancel" type="button" data-autofocus="">settings.keepEditing</button>
+<button data-testid="confirm-dialog-confirm" type="button" class="btn btn-lg btn-danger">settings.closeWithoutSaving</button>
+</div>
+</div>
+</div>
+</div>"
+`;

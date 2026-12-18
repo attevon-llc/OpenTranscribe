@@ -40,6 +40,7 @@ from app.core.enums import LLMTask
 from app.core.enums import PostProcessingState
 from app.core.enums import PostProcessingTask
 from app.core.queues import NLPPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.files.file_provenance import llm_facts
@@ -487,7 +488,9 @@ def _handle_task_error(
     return {"status": "error", "message": error_msg}
 
 
-@celery_app.task(bind=True, name="ai.generate_summary", priority=NLPPriority.USER_TRIGGERED)
+@celery_app.task(
+    bind=True, name="ai.generate_summary", base=OneShotTask, priority=NLPPriority.USER_TRIGGERED
+)
 @tracks_post_processing(PostProcessingTask.SUMMARY, file_param="file_uuid", announce_start=False)
 def summarize_transcript_task(
     self,

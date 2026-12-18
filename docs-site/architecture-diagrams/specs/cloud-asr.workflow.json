@@ -3,6 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "OpenTranscribe — Cloud ASR, Speakers & Voiceprints",
+    "output": "cloud-asr.html",
     "quality_profile": "showcase",
     "views": [
       { "id": "provider-choice", "label": "Plan + provider", "focus": ["upload", "plan", "cloud_transcribe", "diarizer"], "note": "The plan names the user's cloud ASR config and speaker detector; a model with no timestamps is refused before dispatch." },

@@ -3,8 +3,8 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "OpenTranscribe — Frontend Module Map",
+    "output": "frontend-modules.html",
     "quality_profile": "showcase",
-    "viewBox": [1340, 650],
     "views": [
       { "id": "render-path", "label": "A page's render path", "focus": ["routes", "components", "stores", "lib"], "note": "Routes compose components, both read/write stores, stores call lib/api for network." },
       { "id": "seam", "label": "Community vs cloud seam", "focus": ["lib", "cloud"], "note": "$lib/cloud holds stub components in the OSS repo — the real implementation lives in the private commercial overlay." },

@@ -119,8 +119,15 @@ RUN echo "apk security refresh: ${APK_SECURITY_REFRESH}" \
 # --chown here instead of a later chown -R: that duplicated the whole site in a second layer.
 COPY --from=build --chown=nginx:nginx /app/dist /usr/share/nginx/html
 
-# Copy the nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The official image renders /etc/nginx/templates/*.template into /etc/nginx/conf.d at start
+# (envsubst, hub.docker.com/_/nginx "Using environment variables in nginx configuration").
+# NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 exports NGINX_LOCAL_RESOLVERS from /etc/resolv.conf:
+# Docker's 127.0.0.11 under compose, the cluster DNS in a Kubernetes pod. The filter keeps
+# envsubst away from nginx's own $variables. OT_UPSTREAM_SUFFIX is empty under compose.
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER='^(NGINX_LOCAL_RESOLVERS|OT_UPSTREAM_SUFFIX)$' \
+    OT_UPSTREAM_SUFFIX=""
 
 # Writes Flower's Basic credential at container start from FLOWER_USER/FLOWER_PASSWORD; the
 # /flower/ locations include its output. The placeholder lets `nginx -t` run without the
@@ -136,6 +143,7 @@ RUN chmod 0755 /docker-entrypoint.d/15-flower-basic-auth.sh && \
       > /etc/nginx/flower-auth/authorization.conf && \
     chown -R nginx:nginx /etc/nginx/flower-auth && \
     chmod 0700 /etc/nginx/flower-auth && chmod 0600 /etc/nginx/flower-auth/authorization.conf && \
+    rm -f /etc/nginx/conf.d/default.conf && chown nginx:nginx /etc/nginx/conf.d && \
     chown -R nginx:nginx /var/cache/nginx && \
     mkdir -p /var/log/nginx && \
     chown -R nginx:nginx /var/log/nginx && \

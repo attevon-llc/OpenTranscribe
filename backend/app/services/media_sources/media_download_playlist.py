@@ -13,8 +13,10 @@ from app.core.exceptions import DomainError
 from app.core.exceptions import InvalidInputError
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.files.file_route_queries import reload_files
 from app.services.media_sources.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
 from app.services.media_sources.media_download_formats import YT_DLP_BASE_OPTS
+from app.services.media_sources.playlist_queries import find_by_youtube_id
 
 logger = logging.getLogger(__name__)
 
@@ -46,20 +48,7 @@ def _check_existing_youtube_video(
     Returns:
         Existing MediaFile if found, None otherwise
     """
-    from sqlalchemy import text
-
-    from app.utils.db_helpers import org_stamp_is
-
-    return (
-        db.query(MediaFile)
-        .filter(
-            MediaFile.user_id == user_id,
-            org_stamp_is(MediaFile.organization_id, organization_id),
-            text("metadata_raw->>'youtube_id' = :youtube_id"),
-        )
-        .params(youtube_id=video_id)
-        .first()
-    )
+    return find_by_youtube_id(db, user_id, organization_id, video_id)
 
 
 def _is_unstarted_playlist_placeholder(existing: MediaFile, playlist_info: dict[str, Any]) -> bool:
@@ -387,8 +376,7 @@ class PlaylistMixin:
 
         # Commit and refresh all placeholder records
         db.commit()
-        for media_file in created_media_files:
-            db.refresh(media_file)
+        reload_files(db, created_media_files)
 
         if progress_callback:
             progress_callback(

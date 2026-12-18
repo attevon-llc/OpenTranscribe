@@ -9,8 +9,8 @@ over, not revoked and not held, and whose ``storage_path`` is still empty, someo
 an assembly.
 
 The sweep lists the parts prefixes (one entry per file; the listing is the truth, as in
-``archive_orphans``), asks Postgres about those files in bounded batches and queues the assembly
-for each session that has gone :data:`STALE_AFTER_S` without a queueing (the end, or the last time
+``archive_orphans``), asks Postgres about all of them in one statement (``media_file.uuid =
+ANY(:keys)``) and queues the assembly for each session that has gone :data:`STALE_AFTER_S` without a queueing (the end, or the last time
 this sweep queued it, ``archive.assembly_queued_at``). Queueing is safe to repeat: the assembly is
 deterministic, attaches the recording under a row lock and starts the batch pass once. A session
 whose assembly was refused for good (``archive.assembly_error``, an overlap or a recording no WAV
@@ -19,7 +19,6 @@ can hold) is not queued again; the browser's backup (``/recover``) is its way ou
 
 from __future__ import annotations
 
-import itertools
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -43,8 +42,6 @@ logger = logging.getLogger(__name__)
 STALE_AFTER_S = 1800
 #: The ``archive`` key holding the time this sweep last queued the assembly (ISO 8601, UTC).
 QUEUED_AT = "assembly_queued_at"
-#: File uuids asked of Postgres in one statement.
-BATCH = 500
 #: Assemblies queued in one tick at most; the next tick carries on.
 MAX_QUEUED = 50
 
@@ -89,7 +86,6 @@ def sweep(
     now: datetime,
     stale_after_s: int = STALE_AFTER_S,
     list_parts: Callable[[], set[uuid_pkg.UUID]] = archive_orphans.listed_parts_uuids,
-    batch: int = BATCH,
     max_queued: int = MAX_QUEUED,
 ) -> RedispatchReport:
     """One bounded pass: queue the assembly of every session that is owed one and is stale.
@@ -100,7 +96,6 @@ def sweep(
         now: The clock (a parameter so a test fixes it).
         stale_after_s: How long a session may go without a queueing before it is queued again.
         list_parts: The file uuids that have segments under ``live-parts/``.
-        batch: File uuids per database statement.
         max_queued: Sessions queued at most in this tick.
 
     Raises:
@@ -108,32 +103,28 @@ def sweep(
     """
     report = RedispatchReport()
     cutoff = now - timedelta(seconds=stale_after_s)
-    for chunk in itertools.batched(sorted(list_parts()), batch):
-        with factory() as db:
-            pending = aq.pending_assemblies(db, list(chunk))
-        report.examined += len(pending)
-        queued_ids: list[int] = []
-        for owed in pending:
-            if not _due(owed, cutoff):
-                continue
-            if report.queued >= max_queued:
-                break
-            try:
-                assemble(str(owed.session_uuid))
-            except (
-                Exception
-            ):  # boundary: one session never stops the sweep; the next tick retries it
-                report.failed += 1
-                logger.exception(
-                    "Queueing the assembly of live session %s failed", owed.session_uuid
-                )
-                continue
-            queued_ids.append(owed.session_id)
-            report.queued += 1
-            logger.warning("Queued the assembly of live session %s again", owed.session_uuid)
-        _remember_queued(factory, queued_ids, now, report)
+    listed = sorted(list_parts())
+    if not listed:
+        return report
+    with factory() as db:
+        pending = aq.pending_assemblies(db, listed)
+    report.examined += len(pending)
+    queued_ids: list[int] = []
+    for owed in pending:
+        if not _due(owed, cutoff):
+            continue
         if report.queued >= max_queued:
             break
+        try:
+            assemble(str(owed.session_uuid))
+        except Exception:  # boundary: one session never stops the sweep; the next tick retries it
+            report.failed += 1
+            logger.exception("Queueing the assembly of live session %s failed", owed.session_uuid)
+            continue
+        queued_ids.append(owed.session_id)
+        report.queued += 1
+        logger.warning("Queued the assembly of live session %s again", owed.session_uuid)
+    _remember_queued(factory, queued_ids, now, report)
     return report
 
 

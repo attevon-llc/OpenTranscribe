@@ -60,7 +60,7 @@ from playwright.sync_api import expect
 pytestmark = pytest.mark.pipeline_smoke
 
 LLM_TEST_PORT = int(os.environ.get("LLM_TEST_PORT", "5195"))
-# The vLLM --served-model-name (docker-compose.llm-test.yml), NOT the HF repo id
+# The vLLM --served-model-name (deploy/compose/dev/docker-compose.llm-test.yml), NOT the HF repo id
 # (LLM_TEST_MODEL env var, if set, is that repo id — e.g. "Chunity/gemma-4-E4B-it-AWQ-4bit").
 # A config naming the repo id passes creation/set-active (both 200) but the live
 # /api/llm/status health check reports available: false against it — vLLM's

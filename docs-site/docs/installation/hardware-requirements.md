@@ -252,7 +252,7 @@ For enterprise deployments:
 
 1. Set up NAS with 10GbE connection
 2. Mount NAS storage on Docker host
-3. Configure the NAS overlay (`docker-compose.nas.yml`, auto-loaded from `.env` —
+3. Configure the NAS overlay (`deploy/compose/docker-compose.nas.yml`, auto-loaded from `.env` —
    see [Fresh Deployments](../operations/fresh-deployments.md)) and set `MODEL_CACHE_DIR`
 4. Migrate existing data
 

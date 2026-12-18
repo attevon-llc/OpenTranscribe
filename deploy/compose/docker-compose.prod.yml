@@ -1,5 +1,5 @@
 # OpenTranscribe Production Overrides
-# Use with: docker compose -f docker-compose.yml -f docker-compose.prod.yml up
+# Use with: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml up
 #
 # This file contains ONLY production-specific settings:
 #   - Pull pre-built images from Docker Hub
@@ -136,7 +136,7 @@ services:
     pull_policy: always
     ports:
       # The front door when no HTTPS overlay is loaded, so it defaults to every
-      # interface. With docker-compose.nginx.yml in front, opentranscribe.sh and
+      # interface. With deploy/compose/docker-compose.nginx.yml in front, opentranscribe.sh and
       # opentr.sh default FRONTEND_BIND_HOST to 127.0.0.1 so plain HTTP is not
       # published beside HTTPS (issues #1264, #1332). Env, not an overlay `ports:`
       # entry: compose appends port lists (issue #343).

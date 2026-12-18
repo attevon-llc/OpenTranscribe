@@ -4,11 +4,11 @@
 # start-time work out of opentr.sh (whose file-size baseline may only go down).
 #
 #   engine_configure      every start / reset / rebuild: the card, the secret, the models
-#                         directory, and docker-compose.engine-gpu.yml when the nvidia runtime is
+#                         directory, and deploy/compose/docker-compose.engine-gpu.yml when the nvidia runtime is
 #                         present (never in lite or --cpu, which leave DOCKER_RUNTIME empty).
-#   --with-engine-sweep   docker-compose.engine-sweep.yml: mounts engine/config/operator.sweep.toml
+#   --with-engine-sweep   deploy/compose/dev/docker-compose.engine-operator.yml: mounts engine/config/operator.sweep.toml
 #                         (SWEEP-ONLY values, NOT MEASURED). Never automatic.
-#   --with-fast-diarization      docker-compose.engine-fast-diarization.yml: speakrs in its cuda-fast mode through a
+#   --with-fast-diarization      deploy/compose/dev/docker-compose.engine-fast-diarization.yml: speakrs in its cuda-fast mode through a
 #                         one-key operator file (engine/config/operator.fast-diarization.toml). Opt-in; the
 #                         default mode is unchanged. `serve` takes one operator file, so it cannot be
 #                         combined with --with-engine-sweep.
@@ -34,7 +34,15 @@ ENGINE_SERVICE="ot-engine"
 ENGINE_DEFAULT_SECRET="./secrets/ot_engine_internal_secret"
 # The chain `./opentr.sh engine` uses for the default deployment: the same dev files `start dev`
 # loads (the engine is in the base file). A --fresh deployment replays its own recorded chain.
-ENGINE_DEFAULT_CHAIN="-f docker-compose.yml -f docker-compose.override.yml"
+ENGINE_DEFAULT_CHAIN="-f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml"
+
+# A `docker compose` call of opentr.sh that passes no `-f` reads this chain: the base file plus the dev
+# file. Compose loaded the dev file by itself while it was the override file at the
+# root; under deploy/compose/dev/ (decision D2) it must be named, and the base file alone is not
+# a valid project. A call that passes `-f` ignores the variable
+# (https://docs.docker.com/compose/how-tos/environment-variables/envvars/#compose_file), and a
+# bare `docker compose` typed outside this script no longer attaches to the dev stack by accident.
+export COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml:deploy/compose/dev/docker-compose.dev.yml}"
 
 # 32 random bytes as hex, mode 0600, created only when missing and never printed.
 # Usage: engine_ensure_secret <path>
@@ -121,16 +129,16 @@ engine_configure() {
   live_public_dir="$(dirname "$live_key")/$LIVE_PUBLIC_DIR_NAME"
   export OT_LIVE_PUBLIC_KEYS_DIR="$live_public_dir"
   [ -z "${ENGINE_RESERVED_EXTERNAL_MB:-}" ] || export OT_ENGINE__GPU__RESERVED_EXTERNAL_MB="$ENGINE_RESERVED_EXTERNAL_MB"
-  if [ "${DOCKER_RUNTIME:-}" = "nvidia" ] && [ -f docker-compose.engine-gpu.yml ]; then
+  if [ "${DOCKER_RUNTIME:-}" = "nvidia" ] && [ -f deploy/compose/docker-compose.engine-gpu.yml ]; then
     engine_check_gpu "$ENGINE_GPU_DEVICE_ID"
     engine_export_card_identity "$ENGINE_GPU_DEVICE_ID"
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-gpu.yml"
-    echo "⚙️  engine on GPU $ENGINE_GPU_DEVICE_ID (docker-compose.engine-gpu.yml)"
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.engine-gpu.yml"
+    echo "⚙️  engine on GPU $ENGINE_GPU_DEVICE_ID (deploy/compose/docker-compose.engine-gpu.yml)"
   else
     echo "⚙️  engine on CPU (cpu profile: no nvidia runtime, --cpu or lite)"
   fi
   if [ -n "${WITH_ENGINE_SWEEP_FLAG:-}" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-sweep.yml"
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.engine-operator.yml"
     echo "   ⚠️  --with-engine-sweep: serve reads engine/config/operator.sweep.toml — SWEEP-ONLY, NOT MEASURED"
   fi
   if [ -n "${WITH_FAST_DIARIZATION_FLAG:-}" ]; then
@@ -138,7 +146,7 @@ engine_configure() {
       echo "❌ --with-fast-diarization and --with-engine-sweep each name the engine's one operator file; pick one." >&2
       exit 2
     fi
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.engine-fast-diarization.yml"
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.engine-fast-diarization.yml"
     echo "   ⚙️  --with-fast-diarization: speakrs runs in cuda-fast mode (engine/config/operator.fast-diarization.toml)"
   fi
   if [ -z "${DRY_RUN_FLAG:-}" ]; then

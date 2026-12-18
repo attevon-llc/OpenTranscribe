@@ -190,7 +190,7 @@ def test_real_opentr_fresh_start_never_loads_the_nas_overlay() -> None:
         timeout=60,
     )
     try:
-        assert "docker-compose.nas.yml" not in out.stdout
+        assert "deploy/compose/docker-compose.nas.yml" not in out.stdout
         assert "NAS overlay omitted by design" in out.stdout
     finally:
         subprocess.run(
@@ -371,7 +371,7 @@ def _gpu_rows(*rows: str) -> str:
     ("other", "refused"),
     [
         ("transcribe-app|opentranscribe-backend:latest|1", True),
-        # the stats-only celery-cpu-worker reservation (docker-compose.gpu.yml): no model
+        # the stats-only celery-cpu-worker reservation (deploy/compose/docker-compose.gpu.yml): no model
         ("transcribe-app|davidamacey/opentranscribe-backend:latest|all", False),
         ("transcribe-app|opentranscribe-backend:latest|0", False),
         ("transcribe-app|opentranscribe-backend:latest|", False),

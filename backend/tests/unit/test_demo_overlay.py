@@ -179,7 +179,7 @@ def _opentr_overlays(lite: str, demo: str, before: str) -> list[str]:
 def test_opentr_puts_the_demo_behind_cloudflare_when_nginx_fronts_it():
     """Must fire: the demo host's chain (opentranscribe.sh) loads the Cloudflare real-IP overlay
     behind nginx; an opentr.sh --demo stack must run the same chain to test it."""
-    files = _opentr_overlays("", "--demo", " -f docker-compose.nginx.yml")
+    files = _opentr_overlays("", "--demo", " -f deploy/compose/docker-compose.nginx.yml")
     assert files == [NGINX, LITE, DEMO, DEMO_CLOUDFLARE]
 
 

@@ -10,6 +10,8 @@ from urllib.parse import urlparse
 import pytest
 import yaml
 
+from tests.fixtures.compose_tree import compose_files
+
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
@@ -23,7 +25,7 @@ def _compose(name: str) -> dict[str, Any]:
 def test_the_service_publishes_no_port_in_any_overlay():
     declared = {
         path.name: service
-        for path in sorted(REPO.glob("docker-compose*.yml"))
+        for path in compose_files(REPO)
         if (
             service := (yaml.safe_load(path.read_text(encoding="utf-8")).get("services") or {}).get(
                 "internal-rpc"
@@ -54,11 +56,11 @@ def test_the_engines_default_control_url_names_this_service_and_port():
 @pytest.mark.parametrize(
     "overlay",
     [
-        "docker-compose.override.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.lite.yml",
-        "docker-compose.offline.yml",
-        "docker-compose.bench.yml",
+        "deploy/compose/dev/docker-compose.dev.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
+        "deploy/compose/docker-compose.offline.yml",
+        "deploy/compose/dev/docker-compose.bench.yml",
     ],
 )
 def test_every_image_overlay_gives_it_the_backend_image(overlay):

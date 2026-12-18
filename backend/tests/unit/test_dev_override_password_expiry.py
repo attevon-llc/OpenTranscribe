@@ -14,10 +14,11 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-OVERRIDE = REPO_ROOT / "docker-compose.override.yml"
+OVERRIDE = REPO_ROOT / "deploy/compose/dev/docker-compose.dev.yml"
 
 pytestmark = pytest.mark.skipif(
-    not OVERRIDE.is_file(), reason="docker-compose.override.yml is not present in this checkout"
+    not OVERRIDE.is_file(),
+    reason="deploy/compose/dev/docker-compose.dev.yml is not present in this checkout",
 )
 
 

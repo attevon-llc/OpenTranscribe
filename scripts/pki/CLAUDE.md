@@ -33,5 +33,5 @@ Moved intact from `scripts/CLAUDE.md`.
   `header_trust.default_gateways`, `test_header_trust_default_gateway.py`), so
   `test-pki-auth.sh` logs in through the mTLS nginx with the client cert, never a bare header.
   `start-pki-prod.sh` was deleted — superseded by `./opentr.sh start prod --build --with-pki`,
-  which (unlike the old script) includes `docker-compose.local.yml` so it serves the locally
+  which (unlike the old script) includes `deploy/compose/docker-compose.local.yml` so it serves the locally
   built image rather than stale Docker Hub tags, and never greps `.env`.

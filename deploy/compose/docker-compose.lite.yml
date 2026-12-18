@@ -1,5 +1,5 @@
 # API-Lite deployment overlay — cloud-only ASR, no GPU required
-# Usage: docker compose -f docker-compose.yml -f docker-compose.lite.yml up -d
+# Usage: docker compose -f docker-compose.yml -f deploy/compose/docker-compose.lite.yml up -d
 #
 # Disables: GPU workers (no PyTorch+CUDA); the engine runs its CPU image
 # Adds: cloud-asr worker (CPU-only, concurrency=4)

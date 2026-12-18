@@ -137,7 +137,7 @@ require_env_file_or_die() {
 # which aborts under `set -u` in any checkout whose .env omits it — i.e. every fresh
 # worktree. Empty means "no specific device", which that helper already handles.
 : "${GPU_DEVICE_ID:=}"
-# --with-pki host ports (docker-compose.pki.yml / docker-compose.pki-dev.yml).
+# --with-pki host ports (deploy/compose/docker-compose.pki.yml / deploy/compose/dev/docker-compose.pki-dev.yml).
 # Both are guarded with `:-` at every read site; listed per this block's contract.
 : "${PKI_HTTPS_PORT:=}"
 : "${PKI_HTTP_PORT:=}"
@@ -246,7 +246,7 @@ show_help() {
   echo "  --demo               - Public read-only demo on the lite image (docs: Operations > Public demo)"
   echo "  --cpu                - Everything local on the CPU, full image: private, much slower than a GPU; no GPU overlay"
   echo "  --with-pki           - Enable PKI certificate authentication (mTLS). Works in dev (via"
-  echo "                         docker-compose.pki-dev.yml, a built nginx in front of the"
+  echo "                         deploy/compose/dev/docker-compose.pki-dev.yml, a built nginx in front of the"
   echo "                         bind-mounted dev backend) and prod. Generates its own test-env"
   echo "                         fragment (scripts/pki/generate-test-env.sh) — never touches .env."
   echo "  --with-ldap-test     - Start LDAP test container (dev or prod; LDAPS localhost:6360, UI :17170)"
@@ -259,7 +259,7 @@ show_help() {
   echo "  --with-llm-test      - Start a real GPU-backed LLM (vLLM, localhost:5195) for chat"
   echo "                         testing against actual model output, not canned tokens."
   echo "                         Default model: Gemma 4 E4B (AWQ), GPU 2. See"
-  echo "                         docker-compose.llm-test.yml for the Ollama alternative."
+  echo "                         deploy/compose/dev/docker-compose.llm-test.yml for the Ollama alternative."
   embeddings_usage
   engine_usage
   echo "  --with-keycloak-test - Start Keycloak test container (dev or prod; localhost:8180)"
@@ -353,7 +353,7 @@ show_help() {
   echo "  ./opentr.sh start prod                       # Production (pulls from Docker Hub)"
   echo "  ./opentr.sh start prod --build               # Production with local build (test before push)"
   echo "  ./opentr.sh start prod --build --with-pki    # Production with PKI (requires nginx)"
-  echo "  ./opentr.sh start dev --with-pki             # Dev with PKI (docker-compose.pki-dev.yml)"
+  echo "  ./opentr.sh start dev --with-pki             # Dev with PKI (deploy/compose/dev/docker-compose.pki-dev.yml)"
   echo "  ./opentr.sh reset dev                        # Reset development environment"
   echo "  ./opentr.sh reset dev --lite                 # Reset in cloud-only ASR mode"
   echo "  ./opentr.sh logs backend                     # View backend logs"
@@ -382,7 +382,7 @@ show_help() {
 #
 # What it cost on 2026-09-07 (`/tmp/ot-run-dev-tests.ahnET0/overlay-bringup.log`):
 # `./opentr.sh start dev` printed "NVIDIA GPU detected but Container Toolkit not
-# available", dropped BOTH docker-compose.gpu.yml and the sidecar's GPU file
+# available", dropped BOTH deploy/compose/docker-compose.gpu.yml and the sidecar's GPU file
 # from the chain, and the whole dev stack — celery-worker included — came up with
 # `HostConfig.DeviceRequests: null`. The sidecar served ~68 real /diarize requests with
 # `device="cpu"` and nothing surfaced it, which is precisely the silent degradation
@@ -532,9 +532,9 @@ add_gpu_overlay() {
     return
   fi
 
-  if [ -f "docker-compose.gpu.yml" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu.yml"
-    echo "🎯 Adding GPU overlay (docker-compose.gpu.yml) for NVIDIA acceleration"
+  if [ -f "deploy/compose/docker-compose.gpu.yml" ]; then
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.gpu.yml"
+    echo "🎯 Adding GPU overlay (deploy/compose/docker-compose.gpu.yml) for NVIDIA acceleration"
   fi
 }
 
@@ -551,8 +551,8 @@ add_nas_overlay() {
   if [ -z "$NAS_FLAG" ]; then
     return
   fi
-  if [ ! -f "docker-compose.nas.yml" ]; then
-    echo "⚠️  --nas specified but docker-compose.nas.yml not found"
+  if [ ! -f "deploy/compose/docker-compose.nas.yml" ]; then
+    echo "⚠️  --nas specified but deploy/compose/docker-compose.nas.yml not found"
     return
   fi
   NAS_PATH="${MINIO_NAS_PATH:-/mnt/nas/opentranscribe-minio}"
@@ -565,8 +565,8 @@ add_nas_overlay() {
     echo "   Ensure NAS is mounted and set MINIO_NAS_PATH in .env"
     exit 1
   fi
-  COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.nas.yml"
-  echo "💾 Adding custom storage overlay (docker-compose.nas.yml)"
+  COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.nas.yml"
+  echo "💾 Adding custom storage overlay (deploy/compose/docker-compose.nas.yml)"
   echo "   MinIO media:  $NAS_PATH"
   echo "   PostgreSQL:   $PG_PATH"
   echo "   OpenSearch:   $OS_PATH"
@@ -578,15 +578,15 @@ add_nas_overlay() {
 # overlay_banner's case). Not here: pki (a computed overlay) and watch/backup/
 # scratch-tmpfs (host-dir side effects; fact-checked as exempt by test_opentr_fresh_aux_isolation).
 OVERLAY_TABLE=(
-  "WITH_KEYCLOAK_TEST_FLAG|docker-compose.keycloak.yml|keycloak"
-  "WITH_AUTHENTIK_TEST_FLAG|docker-compose.authentik.yml|authentik"
-  "WITH_LDAP_TEST_FLAG|docker-compose.ldap-test.yml|ldap"
-  "WITH_MOCK_LLM_FLAG|docker-compose.mock-llm.yml|mock_llm"
-  "WITH_MOCK_ASR_FLAG|docker-compose.mock-asr.yml|mock_asr"
-  "WITH_SMB_TEST_FLAG|docker-compose.smb-test.yml|smb"
-  "WITH_MONITORING_FLAG|docker-compose.monitoring.yml|monitoring"
-  "WITH_LLM_TEST_FLAG|docker-compose.llm-test.yml|llm_test"
-  "WITH_EMBEDDINGS_FLAG|docker-compose.embeddings.yml|embeddings"
+  "WITH_KEYCLOAK_TEST_FLAG|deploy/compose/dev/docker-compose.keycloak.yml|keycloak"
+  "WITH_AUTHENTIK_TEST_FLAG|deploy/compose/dev/docker-compose.authentik.yml|authentik"
+  "WITH_LDAP_TEST_FLAG|deploy/compose/dev/docker-compose.ldap-test.yml|ldap"
+  "WITH_MOCK_LLM_FLAG|deploy/compose/dev/docker-compose.mock-llm.yml|mock_llm"
+  "WITH_MOCK_ASR_FLAG|deploy/compose/dev/docker-compose.mock-asr.yml|mock_asr"
+  "WITH_SMB_TEST_FLAG|deploy/compose/dev/docker-compose.smb-test.yml|smb"
+  "WITH_MONITORING_FLAG|deploy/compose/services/docker-compose.monitoring.yml|monitoring"
+  "WITH_LLM_TEST_FLAG|deploy/compose/dev/docker-compose.llm-test.yml|llm_test"
+  "WITH_EMBEDDINGS_FLAG|deploy/compose/services/docker-compose.embeddings.yml|embeddings"
 )
 
 # Usage: overlay_field <flag-var> <2|3>  -> the table's file (2) or banner key (3)
@@ -601,31 +601,31 @@ overlay_file_for() { overlay_field "$1" 2; }
 overlay_banner() {
   case "$1" in
     mock_llm)
-      echo "🤖 Adding mock LLM provider (docker-compose.mock-llm.yml)"
+      echo "🤖 Adding mock LLM provider (deploy/compose/dev/docker-compose.mock-llm.yml)"
       echo "   From containers: http://mock-llm:5199/v1   From host: http://localhost:${MOCK_LLM_PORT:-5199}/v1"
       echo "   Models: mock-gpt (normal) mock-echo mock-empty mock-error mock-slow" ;;
     mock_asr)
-      echo "🤖 Adding mock cloud ASR provider (docker-compose.mock-asr.yml)"
+      echo "🤖 Adding mock cloud ASR provider (deploy/compose/dev/docker-compose.mock-asr.yml)"
       echo "   From containers: http://mock-asr:5198   From host: http://localhost:${MOCK_ASR_PORT:-5198}"
       echo "   Scenarios: ok (default) error malformed upload-reject" ;;
     embeddings) embeddings_banner ;;
     llm_test)
-      echo "🧠 Adding real LLM test provider (docker-compose.llm-test.yml)"
+      echo "🧠 Adding real LLM test provider (deploy/compose/dev/docker-compose.llm-test.yml)"
       echo "   vLLM — from containers: http://llm-test-vllm:8000/v1   from host: http://localhost:${LLM_TEST_PORT:-5195}/v1"
       echo "   Model: ${LLM_TEST_SERVED_NAME:-gemma-4-e4b}   GPU: ${LLM_TEST_GPU_DEVICE_ID:-2}"
       echo "   Ollama alternative (not auto-started): docker compose ... --profile ollama up -d llm-test-ollama" ;;
     ldap)
-      echo "🔐 Adding LDAP test container (docker-compose.ldap-test.yml + docker-compose.ldap-test-trust.yml)"
+      echo "🔐 Adding LDAP test container (deploy/compose/dev/docker-compose.ldap-test.yml + deploy/compose/dev/docker-compose.ldap-test-trust.yml)"
       echo "   LDAPS: localhost:${LDAP_TEST_LDAPS_PORT:-6360}  (from containers: ldaps://lldap-test:6360)"
       echo "   Backend CA file (set as ldap_ca_cert_file): /etc/opentranscribe/ldap-test-ca.crt"
       echo "   Plain LDAP (host-side seeding only; the backend refuses it): localhost:${LDAP_TEST_PORT:-3890}"
       echo "   Web UI: http://localhost:${LDAP_TEST_UI_PORT:-17170}" ;;
     keycloak)
-      echo "🔐 Adding Keycloak test container (docker-compose.keycloak.yml)"
+      echo "🔐 Adding Keycloak test container (deploy/compose/dev/docker-compose.keycloak.yml)"
       echo "   Keycloak URL: http://localhost:${KEYCLOAK_PORT:-8180}"
       echo "   Admin credentials: admin / admin" ;;
     authentik)
-      echo "🔐 Adding Authentik test container (docker-compose.authentik.yml)"
+      echo "🔐 Adding Authentik test container (deploy/compose/dev/docker-compose.authentik.yml)"
       echo "   Authentik URL: http://localhost:${AUTHENTIK_PORT:-9022}"
       # Only the shipped default is shown; a password the operator configured is never echoed.
       if [ -n "${AUTHENTIK_BOOTSTRAP_PASSWORD:-}" ]; then
@@ -634,10 +634,10 @@ overlay_banner() {
         echo "   Bootstrap credentials: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@example.com} / admin_password"
       fi ;;
     smb)
-      echo "🗄️  Adding SMB test container (docker-compose.smb-test.yml)"
+      echo "🗄️  Adding SMB test container (deploy/compose/dev/docker-compose.smb-test.yml)"
       echo "   SMB share: smb://localhost:${SMB_TEST_PORT:-4450}/media  (testuser / testpass)" ;;
     monitoring)
-      echo "📈 Adding Monitoring overlay (docker-compose.monitoring.yml)"
+      echo "📈 Adding Monitoring overlay (deploy/compose/services/docker-compose.monitoring.yml)"
       echo "   Prometheus: http://localhost:${PROMETHEUS_PORT:-5186}"
       echo "   Grafana:    http://localhost:${GRAFANA_PORT:-5185}  (admin / \$GRAFANA_PASSWORD, default admin)"
       echo "   Alertmanager: http://localhost:${ALERTMANAGER_PORT:-5188}  (webhook token: ALERTMANAGER_WEBHOOK_TOKEN)" ;;
@@ -662,7 +662,7 @@ add_flag_overlay() {
 # Shared by start_app and reset_and_init. Appends to COMPOSE_FILES in the calling shell.
 add_nginx_overlay() {
   if [ -n "$NGINX_SERVER_NAME" ] && [ "$ENVIRONMENT" = "prod" ]; then
-    if [ -f "docker-compose.nginx.yml" ]; then
+    if [ -f "deploy/compose/docker-compose.nginx.yml" ]; then
       # Check for SSL certificates
       CERT_FILE="${NGINX_CERT_FILE:-./nginx/ssl/server.crt}"
       KEY_FILE="${NGINX_CERT_KEY:-./nginx/ssl/server.key}"
@@ -679,7 +679,7 @@ add_nginx_overlay() {
         exit 1
       fi
 
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.nginx.yml"
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.nginx.yml"
       # nginx is the front door, so the frontend's plain-HTTP port defaults to loopback
       # (issue #1332); FRONTEND_BIND_HOST from .env (sourced at startup) still wins. Mirrors
       # opentranscribe.sh's pin_frontend_bind_host.
@@ -688,7 +688,7 @@ add_nginx_overlay() {
       echo "   Server name: $NGINX_SERVER_NAME"
       echo "   Access URL: https://$NGINX_SERVER_NAME"
     else
-      echo "⚠️  NGINX_SERVER_NAME is set but docker-compose.nginx.yml not found"
+      echo "⚠️  NGINX_SERVER_NAME is set but deploy/compose/docker-compose.nginx.yml not found"
     fi
   elif [ -n "$NGINX_SERVER_NAME" ] && [ "$ENVIRONMENT" = "dev" ]; then
     echo "ℹ️  NGINX_SERVER_NAME is set but skipped in dev mode (Vite serves frontend directly)"
@@ -699,10 +699,10 @@ add_nginx_overlay() {
 # Replaces two ~25-line blocks that used to be duplicated verbatim in
 # start_app() and reset() (issue: PKI test-env injection design doc).
 #
-# Dev vs prod: docker-compose.pki-dev.yml swaps in a Dockerfile.prod nginx in
+# Dev vs prod: deploy/compose/dev/docker-compose.pki-dev.yml swaps in a Dockerfile.prod nginx in
 # front of the bind-mounted dev backend (real mTLS, no image rebuild needed for
-# a backend fix); docker-compose.pki.yml is the prod/nginx overlay. Either way
-# docker-compose.override.yml / docker-compose.prod.yml must already be in
+# a backend fix); deploy/compose/docker-compose.pki.yml is the prod/nginx overlay. Either way
+# deploy/compose/dev/docker-compose.dev.yml / deploy/compose/docker-compose.prod.yml must already be in
 # $COMPOSE_FILES — start_app()/reset() add PKI after that base chain.
 #
 # Certificate generation and the test-env fragment are delegated to
@@ -717,9 +717,9 @@ add_pki_overlay() {
 
   local pki_compose_file
   if [ "$ENVIRONMENT" = "dev" ]; then
-    pki_compose_file="docker-compose.pki-dev.yml"
+    pki_compose_file="deploy/compose/dev/docker-compose.pki-dev.yml"
   else
-    pki_compose_file="docker-compose.pki.yml"
+    pki_compose_file="deploy/compose/docker-compose.pki.yml"
   fi
 
   if [ ! -f "$pki_compose_file" ]; then
@@ -792,7 +792,7 @@ fresh_project_name() {
 # Aux test overlays that hard-code a container_name. Their services are added to
 # the generated overlay ONLY when the matching --with-* flag is passed — an
 # overlay entry for a service no compose file defines makes `up` fail (issue
-# #347). docker-compose.keycloak.yml is absent on purpose: it declares no
+# #347). deploy/compose/dev/docker-compose.keycloak.yml is absent on purpose: it declares no
 # container_name, so the project name already namespaces it.
 FRESH_LDAP_SERVICES=(lldap)
 # Mock LLM provider (--with-mock-llm). Isolated like every other aux overlay so
@@ -923,7 +923,7 @@ fresh_generate_overlay() {
   echo "$file"
 }
 
-# Services docker-compose.override.yml bind-mounts ./backend:/app into for
+# Services deploy/compose/dev/docker-compose.dev.yml bind-mounts ./backend:/app into for
 # hot-reload (issue #55). --no-bindmount replaces each one's volumes so the
 # fresh stack runs the built image instead of whatever is on disk.
 # celery-worker-gpu-scaled is profile-gated (gpu-scale) and simply won't
@@ -1034,7 +1034,7 @@ fresh_generate_baked_overlay() {
 # route also preserves the `127.0.0.1:` loopback binding the base file puts on
 # every infra port — an overlay list replaced that with a 0.0.0.0 bind.
 #
-# Source of truth: `ports:` entries in docker-compose.yml + docker-compose.override.yml.
+# Source of truth: `ports:` entries in docker-compose.yml + deploy/compose/dev/docker-compose.dev.yml.
 FRESH_PORT_VARS=(
   "FRONTEND_PORT=5173"          # frontend (dev override) → :5173
   "BACKEND_PORT=5174"           # backend                 → :8080
@@ -1070,7 +1070,7 @@ FRESH_AUTHENTIK_PORT_VARS=(
 # port preflight must SKIP them, because nothing is going to bind them.
 #
 # ⚠️ The two consumers ask different questions, and conflating them cost a dev-gate run.
-# `step-ca` is `profiles: ["pki"]` in docker-compose.keycloak.yml, so `--with-keycloak-test`
+# `step-ca` is `profiles: ["pki"]` in deploy/compose/dev/docker-compose.keycloak.yml, so `--with-keycloak-test`
 # starts Keycloak alone; the preflight nevertheless checked STEP_CA_PORT, whose default
 # 9000 is one of the most contended ports on a developer machine (MinIO, Portainer, and on
 # this host an unrelated container). The whole run was refused over a port belonging to a
@@ -1078,7 +1078,7 @@ FRESH_AUTHENTIK_PORT_VARS=(
 #
 # Deleting the entry from FRESH_KEYCLOAK_PORT_VARS would "fix" this by breaking isolation.
 OT_PROFILE_GATED_PORT_VARS=(
-  "STEP_CA_PORT"   # step-ca, profiles: ["pki"] in docker-compose.keycloak.yml
+  "STEP_CA_PORT"   # step-ca, profiles: ["pki"] in deploy/compose/dev/docker-compose.keycloak.yml
 )
 
 FRESH_LDAP_PORT_VARS=(
@@ -1104,7 +1104,7 @@ FRESH_LLM_TEST_PORT_VARS=(
   "LLM_TEST_PORT=5195"          # vLLM   → :8000
   "LLM_TEST_OLLAMA_PORT=5196"   # ollama → :11434
 )
-# docker-compose.pki-dev.yml publishes BOTH — declares no container_name (backend
+# deploy/compose/dev/docker-compose.pki-dev.yml publishes BOTH — declares no container_name (backend
 # and frontend are already re-pinned by FRESH_NAMED_SERVICES), but DOES publish
 # ports, so the --with-pki exemption in
 # backend/tests/unit/test_opentr_fresh_aux_isolation.py was wrong (issue: PKI
@@ -1405,16 +1405,16 @@ write_live_data_markers() {
 # container_name overlay LAST so its re-pinning wins. NAS is never included.
 fresh_compose_chain() {
   local name="$1"
-  local chain="-f docker-compose.yml -f docker-compose.override.yml" aux
-  # A prod deployment records docker-compose.prod.yml (+ local.yml) in .aux: they replace the dev
+  local chain="-f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml" aux
+  # A prod deployment records deploy/compose/docker-compose.prod.yml (+ local.yml) in .aux: they replace the dev
   # override and must stay ahead of the GPU/nginx/PKI overlays, as in start_app (#1264 item 5).
-  if [ "$(fresh_read_aux "$name" | grep -cx 'docker-compose.prod.yml')" -gt 0 ]; then
-    chain="-f docker-compose.yml -f docker-compose.prod.yml"
-    [ "$(fresh_read_aux "$name" | grep -cx 'docker-compose.local.yml')" -gt 0 ] && chain="$chain -f docker-compose.local.yml"
+  if [ "$(fresh_read_aux "$name" | grep -cx 'deploy/compose/docker-compose.prod.yml')" -gt 0 ]; then
+    chain="-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"
+    [ "$(fresh_read_aux "$name" | grep -cx 'deploy/compose/docker-compose.local.yml')" -gt 0 ] && chain="$chain -f deploy/compose/docker-compose.local.yml"
   fi
-  [ -f "docker-compose.gpu.yml" ] && chain="$chain -f docker-compose.gpu.yml"
+  [ -f "deploy/compose/docker-compose.gpu.yml" ] && chain="$chain -f deploy/compose/docker-compose.gpu.yml"
   while IFS= read -r aux; do
-    case "$aux" in docker-compose.prod.yml | docker-compose.local.yml) continue ;; esac
+    case "$aux" in deploy/compose/docker-compose.prod.yml | deploy/compose/docker-compose.local.yml) continue ;; esac
     [ -n "$aux" ] && [ -f "$aux" ] && chain="$chain -f $aux"
   done < <(fresh_read_aux "$name")
   [ -f "${FRESH_OVERLAY_DIR}/${name}.yml" ] && chain="$chain -f ${FRESH_OVERLAY_DIR}/${name}.yml$(fresh_synonyms_chain "$name")"
@@ -1468,7 +1468,7 @@ print_data_paths() {
   echo "📍 OpenTranscribe data locations"
   echo "--------------------------------"
   if [ "$DP_NAS_ACTIVE" = "true" ]; then
-    echo "NAS/bind overlay: ACTIVE (docker-compose.nas.yml auto-loads from .env)"
+    echo "NAS/bind overlay: ACTIVE (deploy/compose/docker-compose.nas.yml auto-loads from .env)"
     echo ""
     echo "⚠️  LIVE BIND-MOUNTED DATA — DO NOT delete or 'clean up' these paths:"
     echo "   MinIO media:  ${MINIO_NAS_PATH:-<unset> (default /mnt/nas/opentranscribe-minio)}"
@@ -1951,7 +1951,7 @@ start_app() {
     if [ -n "$WITH_LDAP_TEST_FLAG" ]; then
       _port_vars+=("${FRESH_LDAP_PORT_VARS[@]}")
       _aux_services+=("${FRESH_LDAP_SERVICES[@]}")
-      _aux_files+=("$(overlay_file_for WITH_LDAP_TEST_FLAG)" "docker-compose.ldap-test-trust.yml")
+      _aux_files+=("$(overlay_file_for WITH_LDAP_TEST_FLAG)" "deploy/compose/dev/docker-compose.ldap-test-trust.yml")
     fi
     if [ -n "$WITH_MOCK_LLM_FLAG" ]; then
       _port_vars+=("${FRESH_MOCK_LLM_PORT_VARS[@]}")
@@ -1989,15 +1989,15 @@ start_app() {
     _aux_services+=("${FRESH_ENGINE_SERVICES[@]:?set by scripts/lib/engine-overlay.sh}")
     engine_fresh_pin "$FRESH_NAME"
     if [ -n "$WITH_ENGINE_SWEEP_FLAG" ]; then
-      _aux_files+=("docker-compose.engine-sweep.yml")
+      _aux_files+=("deploy/compose/dev/docker-compose.engine-operator.yml")
     fi
     if [ -n "$WITH_FAST_DIARIZATION_FLAG" ]; then
-      _aux_files+=("docker-compose.engine-fast-diarization.yml")
+      _aux_files+=("deploy/compose/dev/docker-compose.engine-fast-diarization.yml")
     fi
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
         _port_vars+=("${FRESH_PKI_PORT_VARS[@]}")
-        _aux_files+=("docker-compose.pki-dev.yml" "scripts/pki/test-certs/pki-test.compose.yml")
+        _aux_files+=("deploy/compose/dev/docker-compose.pki-dev.yml" "scripts/pki/test-certs/pki-test.compose.yml")
       fi
     fi
     fresh_prod_dispatch
@@ -2056,13 +2056,13 @@ start_app() {
     export COMPOSE_PROJECT_NAME="$FRESH_PROJECT"
 
     # --fresh isolates the compose PROJECT, named volumes, ports and container_names —
-    # it does NOT touch the docker IMAGE TAG a build writes to, and docker-compose.override.yml
+    # it does NOT touch the docker IMAGE TAG a build writes to, and deploy/compose/dev/docker-compose.dev.yml
     # hard-codes bare `opentranscribe-backend:latest` (and frontend/docs) for every dev service.
     # A build can happen here with NO --build flag: an unbuilt image (e.g. the engine's)
     # triggers one implicitly. Left unset, that build re-tags the SAME
     # `:latest` the MAIN dev stack's already-running containers resolved to — invisible until
     # its next restart-backend silently picks up this fresh deployment's code. Exporting
-    # OT_DEV_IMAGE_TAG here (docker-compose.override.yml interpolates
+    # OT_DEV_IMAGE_TAG here (deploy/compose/dev/docker-compose.dev.yml interpolates
     # `${OT_DEV_IMAGE_TAG:-latest}`) makes a fresh build write `opentranscribe-backend:otfresh-<name>`
     # instead — force it unconditionally,
     # not merely `:-`, because an ambient OT_DEV_IMAGE_TAG left over from a previous fresh shell
@@ -2144,7 +2144,7 @@ start_app() {
   # backend image when the cache is cold, which a validation loop must never do.
   # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only
   # and exports DOCKER_RUNTIME, which add_gpu_overlay() below uses to decide whether
-  # docker-compose.gpu.yml gets added to COMPOSE_FILES —
+  # deploy/compose/docker-compose.gpu.yml gets added to COMPOSE_FILES —
   # skipping it would validate a different overlay set than we run.
   if [ -z "$DRY_RUN_FLAG" ]; then
     # See require_env_file_or_die's own comment: a real (non-dry) start is
@@ -2193,7 +2193,7 @@ start_app() {
     echo "💾 NAS overlay AUTO-LOADED from .env (storage at MinIO=${MINIO_NAS_PATH:-default}, PG=${POSTGRES_DATA_PATH:-default}, OS=${OPENSEARCH_DATA_PATH:-default}). Use --no-nas to skip."
   fi
   if [ -n "$NAS_FLAG" ]; then
-    if [ -f "docker-compose.nas.yml" ]; then
+    if [ -f "deploy/compose/docker-compose.nas.yml" ]; then
       # Validate required directories exist
       NAS_PATH="${MINIO_NAS_PATH:-/mnt/nas/opentranscribe-minio}"
       PG_PATH="${POSTGRES_DATA_PATH:-/mnt/nvm/opentranscribe/pg}"
@@ -2209,19 +2209,19 @@ start_app() {
         exit 1
       fi
 
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.nas.yml"
-      echo "💾 Adding custom storage overlay (docker-compose.nas.yml)"
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.nas.yml"
+      echo "💾 Adding custom storage overlay (deploy/compose/docker-compose.nas.yml)"
       echo "   MinIO media:  $NAS_PATH"
       echo "   PostgreSQL:   $PG_PATH"
       echo "   OpenSearch:   $OS_PATH"
     else
-      echo "⚠️  --nas specified but docker-compose.nas.yml not found"
+      echo "⚠️  --nas specified but deploy/compose/docker-compose.nas.yml not found"
     fi
   fi
 
   # Optional database role split: auto-load when POSTGRES_APP_USER is set (.env or shell).
-  if [ -n "${POSTGRES_APP_USER:-}" ] && [ -f "docker-compose.db-roles.yml" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.db-roles.yml"
+  if [ -n "${POSTGRES_APP_USER:-}" ] && [ -f "deploy/compose/docker-compose.db-roles.yml" ]; then
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.db-roles.yml"
     echo "🔒 DB role split overlay AUTO-LOADED (POSTGRES_APP_USER is set; workers run without owner credentials)"
   fi
 
@@ -2229,8 +2229,8 @@ start_app() {
 
   add_lite_and_demo_overlays "$LITE_FLAG" "$DEMO_FLAG"
 
-  # Add PKI overlay if requested (dev routes to docker-compose.pki-dev.yml,
-  # prod to docker-compose.pki.yml; cert generation + the test-env fragment
+  # Add PKI overlay if requested (dev routes to deploy/compose/dev/docker-compose.pki-dev.yml,
+  # prod to deploy/compose/docker-compose.pki.yml; cert generation + the test-env fragment
   # are handled inside add_pki_overlay -> scripts/pki/generate-test-env.sh)
   add_pki_overlay
 
@@ -2244,12 +2244,12 @@ start_app() {
   # `pipeline_scratch` volume — see the --fresh aux-isolation exemption comment in
   # backend/tests/unit/test_opentr_fresh_aux_isolation.py.
   if [ -n "$WITH_SCRATCH_TMPFS_FLAG" ]; then
-    if [ -f "docker-compose.scratch-tmpfs.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.scratch-tmpfs.yml"
-      echo "🧠 Adding RAM-backed scratch volume override (docker-compose.scratch-tmpfs.yml)"
+    if [ -f "deploy/compose/docker-compose.scratch-tmpfs.yml" ]; then
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.scratch-tmpfs.yml"
+      echo "🧠 Adding RAM-backed scratch volume override (deploy/compose/docker-compose.scratch-tmpfs.yml)"
       echo "   pipeline_scratch is now tmpfs, size=${SCRATCH_TMPFS_SIZE:-2g}"
     else
-      echo "⚠️  --with-scratch-tmpfs specified but docker-compose.scratch-tmpfs.yml not found"
+      echo "⚠️  --with-scratch-tmpfs specified but deploy/compose/docker-compose.scratch-tmpfs.yml not found"
     fi
   fi
 
@@ -2267,21 +2267,21 @@ start_app() {
 
   # Add Keycloak test container if requested
   if [ -n "$WITH_KEYCLOAK_TEST_FLAG" ]; then
-    if [ -f "docker-compose.keycloak.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.keycloak.yml"
-      echo "🔐 Adding Keycloak test container (docker-compose.keycloak.yml)"
+    if [ -f "deploy/compose/dev/docker-compose.keycloak.yml" ]; then
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.keycloak.yml"
+      echo "🔐 Adding Keycloak test container (deploy/compose/dev/docker-compose.keycloak.yml)"
       echo "   Keycloak URL: http://localhost:${KEYCLOAK_PORT:-8180}"
       echo "   Admin credentials: admin / admin"
     else
-      echo "⚠️  --with-keycloak-test specified but docker-compose.keycloak.yml not found"
+      echo "⚠️  --with-keycloak-test specified but deploy/compose/dev/docker-compose.keycloak.yml not found"
     fi
   fi
 
   # Add Authentik test container if requested
   if [ -n "$WITH_AUTHENTIK_TEST_FLAG" ]; then
-    if [ -f "docker-compose.authentik.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.authentik.yml"
-      echo "🔐 Adding Authentik test container (docker-compose.authentik.yml)"
+    if [ -f "deploy/compose/dev/docker-compose.authentik.yml" ]; then
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.authentik.yml"
+      echo "🔐 Adding Authentik test container (deploy/compose/dev/docker-compose.authentik.yml)"
       echo "   Authentik URL: http://localhost:${AUTHENTIK_PORT:-9022}"
       if [ -n "${AUTHENTIK_BOOTSTRAP_PASSWORD:-}" ]; then
         echo "   Bootstrap credentials: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@example.com} / (AUTHENTIK_BOOTSTRAP_PASSWORD from your environment)"
@@ -2289,13 +2289,13 @@ start_app() {
         echo "   Bootstrap credentials: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@example.com} / admin_password"
       fi
     else
-      echo "⚠️  --with-authentik-test specified but docker-compose.authentik.yml not found"
+      echo "⚠️  --with-authentik-test specified but deploy/compose/dev/docker-compose.authentik.yml not found"
     fi
   fi
 
   # Add Watch Sources overlay if requested (mounts the host watch folder)
   if [ -n "$WITH_WATCH_FLAG" ]; then
-    if [ -f "docker-compose.watch.yml" ]; then
+    if [ -f "deploy/compose/docker-compose.watch.yml" ]; then
       WATCH_HOST_PATH="${WATCH_HOST_PATH:-./watch}"
       [ -n "$DRY_RUN_FLAG" ] || mkdir -p "$WATCH_HOST_PATH"
       # Match the non-root container user so imports can read/write. appuser is
@@ -2303,39 +2303,39 @@ start_app() {
       # bit is what the import path needs, but keep the GID honest.
       [ -n "$DRY_RUN_FLAG" ] || chown_watch_folder "$WATCH_HOST_PATH"
       export WATCH_HOST_PATH
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.watch.yml"
-      echo "👁️  Adding Watch Sources overlay (docker-compose.watch.yml)"
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.watch.yml"
+      echo "👁️  Adding Watch Sources overlay (deploy/compose/docker-compose.watch.yml)"
       echo "   Host watch folder: $WATCH_HOST_PATH → /watch (in containers)"
     else
-      echo "⚠️  --with-watch specified but docker-compose.watch.yml not found"
+      echo "⚠️  --with-watch specified but deploy/compose/docker-compose.watch.yml not found"
     fi
   fi
 
   # Add SMB test container if requested (Samba share for watch-source testing)
   if [ -n "$WITH_SMB_TEST_FLAG" ]; then
-    if [ -f "docker-compose.smb-test.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.smb-test.yml"
-      echo "🗄️  Adding SMB test container (docker-compose.smb-test.yml)"
+    if [ -f "deploy/compose/dev/docker-compose.smb-test.yml" ]; then
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.smb-test.yml"
+      echo "🗄️  Adding SMB test container (deploy/compose/dev/docker-compose.smb-test.yml)"
       echo "   SMB share: smb://localhost:${SMB_TEST_PORT:-4450}/media  (testuser / testpass)"
     else
-      echo "⚠️  --with-smb-test specified but docker-compose.smb-test.yml not found"
+      echo "⚠️  --with-smb-test specified but deploy/compose/dev/docker-compose.smb-test.yml not found"
     fi
   fi
 
   # Add Monitoring overlay if requested (Prometheus + Grafana for the /metrics endpoint)
   if [ -n "$WITH_MONITORING_FLAG" ]; then
-    if [ -f "docker-compose.monitoring.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.monitoring.yml"
+    if [ -f "deploy/compose/services/docker-compose.monitoring.yml" ]; then
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/services/docker-compose.monitoring.yml"
       overlay_banner monitoring
     else
-      echo "⚠️  --with-monitoring specified but docker-compose.monitoring.yml not found"
+      echo "⚠️  --with-monitoring specified but deploy/compose/services/docker-compose.monitoring.yml not found"
     fi
   fi
 
   # Add Backup overlay if requested (mounts BACKUP_HOST_PATH for scheduled backups
   # and BACKUP_MIRROR_HOST_PATH for the incremental media mirror, issue #242)
   if [ -n "$WITH_BACKUP_FLAG" ]; then
-    if [ -f "docker-compose.backup.yml" ]; then
+    if [ -f "deploy/compose/docker-compose.backup.yml" ]; then
       BACKUP_HOST_PATH="${BACKUP_HOST_PATH:-./backups}"
       BACKUP_MIRROR_HOST_PATH="${BACKUP_MIRROR_HOST_PATH:-./media-mirror}"
       if [ -z "$DRY_RUN_FLAG" ]; then
@@ -2343,12 +2343,12 @@ start_app() {
         mkdir -p "$BACKUP_MIRROR_HOST_PATH" 2>/dev/null || true
       fi
       export BACKUP_HOST_PATH BACKUP_MIRROR_HOST_PATH
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.backup.yml"
-      echo "💾 Adding Backup overlay (docker-compose.backup.yml)"
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.backup.yml"
+      echo "💾 Adding Backup overlay (deploy/compose/docker-compose.backup.yml)"
       echo "   Backup destination: $BACKUP_HOST_PATH → /backups (configure in admin UI → Backups)"
       echo "   Media mirror:       $BACKUP_MIRROR_HOST_PATH → /media-mirror (admin UI → Backups → Media Mirror)"
     else
-      echo "⚠️  --with-backup specified but docker-compose.backup.yml not found"
+      echo "⚠️  --with-backup specified but deploy/compose/docker-compose.backup.yml not found"
     fi
   fi
 
@@ -2617,7 +2617,7 @@ reset_and_init() {
     echo "ℹ️  Auto-detected custom storage paths in .env, enabling NAS overlay"
   fi
   if [ -n "$NAS_FLAG" ]; then
-    if [ -f "docker-compose.nas.yml" ]; then
+    if [ -f "deploy/compose/docker-compose.nas.yml" ]; then
       # Validate required directories exist
       NAS_PATH="${MINIO_NAS_PATH:-/mnt/nas/opentranscribe-minio}"
       PG_PATH="${POSTGRES_DATA_PATH:-/mnt/nvm/opentranscribe/pg}"
@@ -2633,19 +2633,19 @@ reset_and_init() {
         exit 1
       fi
 
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.nas.yml"
-      echo "💾 Adding custom storage overlay (docker-compose.nas.yml)"
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.nas.yml"
+      echo "💾 Adding custom storage overlay (deploy/compose/docker-compose.nas.yml)"
       echo "   MinIO media:  $NAS_PATH"
       echo "   PostgreSQL:   $PG_PATH"
       echo "   OpenSearch:   $OS_PATH"
     else
-      echo "⚠️  --nas specified but docker-compose.nas.yml not found"
+      echo "⚠️  --nas specified but deploy/compose/docker-compose.nas.yml not found"
     fi
   fi
 
   # Optional database role split: auto-load when POSTGRES_APP_USER is set (.env or shell).
-  if [ -n "${POSTGRES_APP_USER:-}" ] && [ -f "docker-compose.db-roles.yml" ]; then
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.db-roles.yml"
+  if [ -n "${POSTGRES_APP_USER:-}" ] && [ -f "deploy/compose/docker-compose.db-roles.yml" ]; then
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.db-roles.yml"
     echo "🔒 DB role split overlay AUTO-LOADED (POSTGRES_APP_USER is set; workers run without owner credentials)"
   fi
 
@@ -2653,8 +2653,8 @@ reset_and_init() {
 
   add_lite_and_demo_overlays "$LITE_FLAG" "$DEMO_FLAG"
 
-  # Add PKI overlay if requested (dev routes to docker-compose.pki-dev.yml,
-  # prod to docker-compose.pki.yml; cert generation + the test-env fragment
+  # Add PKI overlay if requested (dev routes to deploy/compose/dev/docker-compose.pki-dev.yml,
+  # prod to deploy/compose/docker-compose.pki.yml; cert generation + the test-env fragment
   # are handled inside add_pki_overlay -> scripts/pki/generate-test-env.sh)
   add_pki_overlay
 
@@ -2668,12 +2668,12 @@ reset_and_init() {
   # `pipeline_scratch` volume — see the --fresh aux-isolation exemption comment in
   # backend/tests/unit/test_opentr_fresh_aux_isolation.py.
   if [ -n "$WITH_SCRATCH_TMPFS_FLAG" ]; then
-    if [ -f "docker-compose.scratch-tmpfs.yml" ]; then
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.scratch-tmpfs.yml"
-      echo "🧠 Adding RAM-backed scratch volume override (docker-compose.scratch-tmpfs.yml)"
+    if [ -f "deploy/compose/docker-compose.scratch-tmpfs.yml" ]; then
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.scratch-tmpfs.yml"
+      echo "🧠 Adding RAM-backed scratch volume override (deploy/compose/docker-compose.scratch-tmpfs.yml)"
       echo "   pipeline_scratch is now tmpfs, size=${SCRATCH_TMPFS_SIZE:-2g}"
     else
-      echo "⚠️  --with-scratch-tmpfs specified but docker-compose.scratch-tmpfs.yml not found"
+      echo "⚠️  --with-scratch-tmpfs specified but deploy/compose/docker-compose.scratch-tmpfs.yml not found"
     fi
   fi
 
@@ -2695,7 +2695,7 @@ reset_and_init() {
 
   # Add Watch Sources overlay if requested (mounts the host watch folder)
   if [ -n "$WITH_WATCH_FLAG" ]; then
-    if [ -f "docker-compose.watch.yml" ]; then
+    if [ -f "deploy/compose/docker-compose.watch.yml" ]; then
       WATCH_HOST_PATH="${WATCH_HOST_PATH:-./watch}"
       [ -n "$DRY_RUN_FLAG" ] || mkdir -p "$WATCH_HOST_PATH"
       # Match the non-root container user so imports can read/write. appuser is
@@ -2703,11 +2703,11 @@ reset_and_init() {
       # bit is what the import path needs, but keep the GID honest.
       [ -n "$DRY_RUN_FLAG" ] || chown_watch_folder "$WATCH_HOST_PATH"
       export WATCH_HOST_PATH
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.watch.yml"
-      echo "👁️  Adding Watch Sources overlay (docker-compose.watch.yml)"
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.watch.yml"
+      echo "👁️  Adding Watch Sources overlay (deploy/compose/docker-compose.watch.yml)"
       echo "   Host watch folder: $WATCH_HOST_PATH → /watch (in containers)"
     else
-      echo "⚠️  --with-watch specified but docker-compose.watch.yml not found"
+      echo "⚠️  --with-watch specified but deploy/compose/docker-compose.watch.yml not found"
     fi
   fi
 
@@ -2718,7 +2718,7 @@ reset_and_init() {
   # Add Backup overlay if requested (mounts BACKUP_HOST_PATH for scheduled backups
   # and BACKUP_MIRROR_HOST_PATH for the incremental media mirror, issue #242)
   if [ -n "$WITH_BACKUP_FLAG" ]; then
-    if [ -f "docker-compose.backup.yml" ]; then
+    if [ -f "deploy/compose/docker-compose.backup.yml" ]; then
       BACKUP_HOST_PATH="${BACKUP_HOST_PATH:-./backups}"
       BACKUP_MIRROR_HOST_PATH="${BACKUP_MIRROR_HOST_PATH:-./media-mirror}"
       if [ -z "$DRY_RUN_FLAG" ]; then
@@ -2726,12 +2726,12 @@ reset_and_init() {
         mkdir -p "$BACKUP_MIRROR_HOST_PATH" 2>/dev/null || true
       fi
       export BACKUP_HOST_PATH BACKUP_MIRROR_HOST_PATH
-      COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.backup.yml"
-      echo "💾 Adding Backup overlay (docker-compose.backup.yml)"
+      COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.backup.yml"
+      echo "💾 Adding Backup overlay (deploy/compose/docker-compose.backup.yml)"
       echo "   Backup destination: $BACKUP_HOST_PATH → /backups (configure in admin UI → Backups)"
       echo "   Media mirror:       $BACKUP_MIRROR_HOST_PATH → /media-mirror (admin UI → Backups → Media Mirror)"
     else
-      echo "⚠️  --with-backup specified but docker-compose.backup.yml not found"
+      echo "⚠️  --with-backup specified but deploy/compose/docker-compose.backup.yml not found"
     fi
   fi
 
@@ -2873,7 +2873,7 @@ restart_compose() {
     COMPOSE_PROJECT_NAME="$RESTART_PROJECT" docker compose $RESTART_CHAIN "$@"
   else
     # No --fresh: bare `docker compose`, which in a repo clone auto-loads
-    # docker-compose.override.yml. Byte-identical to the previous behaviour, so
+    # deploy/compose/dev/docker-compose.dev.yml. Byte-identical to the previous behaviour, so
     # the default path is unchanged by this fix.
     docker compose "$@"
   fi
@@ -2987,20 +2987,20 @@ stop_all_containers() {
   # only by the straggler loop below
   # (same fix shape fresh_destroy() already uses for the identical class of profile leak).
   # shellcheck disable=SC2086
-  local dev_chain="-f docker-compose.yml -f docker-compose.override.yml \
-    -f docker-compose.gpu.yml \
-    -f docker-compose.gpu-scale.yml \
-    -f docker-compose.nas.yml"
+  local dev_chain="-f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml \
+    -f deploy/compose/docker-compose.gpu.yml \
+    -f deploy/compose/docker-compose.gpu-scale.yml \
+    -f deploy/compose/docker-compose.nas.yml"
   ot_rm_anonymous_volumes "$1" $dev_chain
   COMPOSE_PROFILES="*" docker compose $dev_chain "$@" 2>/dev/null || true
 
   # Prod compose chain. Same N5 fix as the dev chain above.
   # shellcheck disable=SC2086
-  local prod_chain="-f docker-compose.yml -f docker-compose.prod.yml \
-    -f docker-compose.local.yml -f docker-compose.gpu.yml \
-    -f docker-compose.gpu-scale.yml \
-    -f docker-compose.nas.yml \
-    -f docker-compose.nginx.yml -f docker-compose.pki.yml"
+  local prod_chain="-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml \
+    -f deploy/compose/docker-compose.local.yml -f deploy/compose/docker-compose.gpu.yml \
+    -f deploy/compose/docker-compose.gpu-scale.yml \
+    -f deploy/compose/docker-compose.nas.yml \
+    -f deploy/compose/docker-compose.nginx.yml -f deploy/compose/docker-compose.pki.yml"
   ot_rm_anonymous_volumes "$1" $prod_chain
   COMPOSE_PROFILES="*" docker compose $prod_chain "$@" 2>/dev/null || true
 
@@ -3050,8 +3050,8 @@ purge_system() {
   echo "🗑️ Removing any remaining OpenTranscribe images..."
   local _imgs _chain _p
   _imgs="$( {
-    for _chain in "-f docker-compose.yml -f docker-compose.override.yml" \
-                  "-f docker-compose.yml -f docker-compose.prod.yml"; do
+    for _chain in "-f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml" \
+                  "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"; do
       # shellcheck disable=SC2086
       COMPOSE_PROFILES="*" docker compose $_chain config --images 2>/dev/null || true
     done
@@ -3066,7 +3066,7 @@ purge_system() {
   echo "✅ Complete purge finished. Everything removed."
 }
 
-# Container-name prefix for the bench stack. docker-compose.bench.yml overrides
+# Container-name prefix for the bench stack. deploy/compose/dev/docker-compose.bench.yml overrides
 # container_name to otbench-* on EVERY service precisely so a bench stack can
 # coexist with the dev stack, so any `docker ps`/`docker inspect`/`docker exec`
 # in the bench flow MUST address otbench-*, never opentranscribe-* (issue #399).
@@ -3377,7 +3377,7 @@ case "$1" in
     # prevents cascade recreation of postgres/minio/opensearch, but the
     # overlay order still has to be correct so the backend containers get
     # the right env (e.g. host URLs) under NAS mode.
-    COMPOSE_FILES="-f docker-compose.yml -f docker-compose.override.yml"
+    COMPOSE_FILES="-f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml"
 
     # Add GPU overlay if NVIDIA GPU is detected
     add_gpu_overlay
@@ -3394,7 +3394,7 @@ case "$1" in
 
     # --no-deps keeps postgres/minio/opensearch/redis containers exactly as
     # they were running. Only rebuild + recreate the services that actually
-    # consume backend code -- every service in docker-compose.override.yml
+    # consume backend code -- every service in deploy/compose/dev/docker-compose.dev.yml
     # built from `image: opentranscribe-backend:latest`. celery-redaction was
     # missing from this list for a while: it shares the image but has its own
     # entry, so it silently kept running stale code after every rebuild until
@@ -3500,7 +3500,7 @@ case "$1" in
     detect_and_configure_hardware
 
     # Build compose file list
-    COMPOSE_FILES="-f docker-compose.yml -f docker-compose.override.yml"
+    COMPOSE_FILES="-f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml"
 
     # Add GPU overlay if NVIDIA GPU is detected
     add_gpu_overlay
@@ -3520,7 +3520,7 @@ case "$1" in
 
   bench)
     # Isolated upload-speed A/B benchmark — never touches NAS data.
-    # Uses docker-compose.bench.yml which mounts fresh named volumes for
+    # Uses deploy/compose/dev/docker-compose.bench.yml which mounts fresh named volumes for
     # postgres, minio, and opensearch, completely separate from the NAS dataset.
     BENCH_SUBCOMMAND="${2:-help}"
     bench_stack_env

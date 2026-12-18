@@ -1,6 +1,6 @@
 """`cc_manifest_compose_overlays` must honor the manifest's `optional` flag.
 
-`release-manifest.txt` marks `docker-compose.backup.yml` (among others)
+`release-manifest.txt` marks `deploy/compose/docker-compose.backup.yml` (among others)
 `optional` — a release build is allowed not to carry them. `test-upgrade.sh`'s
 `_replay_release_manifest` (the function that stages a deployment's after-tree from the
 manifest, mirroring `./opentranscribe.sh update-full`) already honors that: it skips an
@@ -67,17 +67,18 @@ def test_optional_overlay_absent_from_the_source_tree_is_skipped(tmp_path: Path)
     fake_repo = tmp_path / "repo"
     _write_manifest(
         fake_repo,
-        "docker-compose.yml\ndocker-compose.prod.yml\ndocker-compose.backup.yml\toptional\n",
+        "docker-compose.yml\ndeploy/compose/docker-compose.prod.yml\ndeploy/compose/docker-compose.backup.yml\toptional\n",
     )
     # Only create the non-optional files — backup is declared optional and absent,
     # exactly the "release build does not carry it" case.
     (fake_repo / "docker-compose.yml").touch()
-    (fake_repo / "docker-compose.prod.yml").touch()
+    (fake_repo / "deploy/compose").mkdir(parents=True, exist_ok=True)
+    (fake_repo / "deploy/compose/docker-compose.prod.yml").touch()
 
     overlays = _run(fake_repo)
 
-    assert overlays == ["docker-compose.yml", "docker-compose.prod.yml"], overlays
-    assert "docker-compose.backup.yml" not in overlays, (
+    assert overlays == ["docker-compose.yml", "deploy/compose/docker-compose.prod.yml"], overlays
+    assert "deploy/compose/docker-compose.backup.yml" not in overlays, (
         "an optional overlay absent from the source tree must not be demanded — "
         "this is the exact false-FAIL the fix prevents"
     )
@@ -90,14 +91,15 @@ def test_optional_overlay_present_is_still_reported(tmp_path: Path) -> None:
     fake_repo = tmp_path / "repo"
     _write_manifest(
         fake_repo,
-        "docker-compose.yml\ndocker-compose.backup.yml\toptional\n",
+        "docker-compose.yml\ndeploy/compose/docker-compose.backup.yml\toptional\n",
     )
     (fake_repo / "docker-compose.yml").touch()
-    (fake_repo / "docker-compose.backup.yml").touch()
+    (fake_repo / "deploy/compose").mkdir(parents=True, exist_ok=True)
+    (fake_repo / "deploy/compose/docker-compose.backup.yml").touch()
 
     overlays = _run(fake_repo)
 
-    assert overlays == ["docker-compose.yml", "docker-compose.backup.yml"], overlays
+    assert overlays == ["docker-compose.yml", "deploy/compose/docker-compose.backup.yml"], overlays
 
 
 @pytest.mark.unit
@@ -107,13 +109,13 @@ def test_non_optional_overlay_is_always_reported_even_if_absent(tmp_path: Path) 
     to silently swallow. (cc_assert_chain's own "was downloaded" assertion is what turns
     this into a FAIL; this test only proves the overlay reader still surfaces it.)"""
     fake_repo = tmp_path / "repo"
-    _write_manifest(fake_repo, "docker-compose.yml\ndocker-compose.nginx.yml\n")
+    _write_manifest(fake_repo, "docker-compose.yml\ndeploy/compose/docker-compose.nginx.yml\n")
     (fake_repo / "docker-compose.yml").touch()
-    # docker-compose.nginx.yml is deliberately NOT created, and NOT marked optional.
+    # deploy/compose/docker-compose.nginx.yml is deliberately NOT created, and NOT marked optional.
 
     overlays = _run(fake_repo)
 
-    assert overlays == ["docker-compose.yml", "docker-compose.nginx.yml"], overlays
+    assert overlays == ["docker-compose.yml", "deploy/compose/docker-compose.nginx.yml"], overlays
 
 
 @pytest.mark.unit
@@ -122,6 +124,6 @@ def test_against_the_real_manifest_the_backup_overlay_currently_exists(tmp_path:
     optional backup entry present on disk, so the fix must not change today's real output."""
     overlays = _run(REPO_ROOT)
 
-    assert "docker-compose.backup.yml" in overlays, (
-        "docker-compose.backup.yml exists in this checkout — it must still be reported"
+    assert "deploy/compose/docker-compose.backup.yml" in overlays, (
+        "deploy/compose/docker-compose.backup.yml exists in this checkout — it must still be reported"
     )

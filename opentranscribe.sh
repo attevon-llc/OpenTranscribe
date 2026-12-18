@@ -583,11 +583,11 @@ warn_engine_models_missing() {
 # v0.6.0 and v0.6.1, and the offline installer of those tags. Fixed here rather than read from the
 # installed manifest, which a 0.6.x update-full may already have replaced with the new one.
 OT_LAYOUT_LEGACY_OVERLAYS=(
-    docker-compose.backup.yml docker-compose.blackwell.yml docker-compose.db-roles.yml
-    docker-compose.diar-native-gpu.yml docker-compose.diar-native.yml docker-compose.gpu-scale.yml
-    docker-compose.gpu-split.yml docker-compose.gpu.yml docker-compose.lite.yml
-    docker-compose.nginx.yml docker-compose.offline.yml docker-compose.prod.yml
-    docker-compose.scratch-tmpfs.yml
+    docker-compose.backup.yml docker-compose.blackwell.yml docker-compose.db-roles.yml  # move-map: keep
+    docker-compose.diar-native-gpu.yml docker-compose.diar-native.yml docker-compose.gpu-scale.yml  # move-map: keep
+    docker-compose.gpu-split.yml docker-compose.gpu.yml docker-compose.lite.yml  # move-map: keep
+    docker-compose.nginx.yml docker-compose.offline.yml docker-compose.prod.yml  # move-map: keep
+    docker-compose.scratch-tmpfs.yml  # move-map: keep
 )
 
 # The base file uses `env_file` with `required`, which Compose reads from 2.24.0 on (contract C17).
@@ -670,7 +670,7 @@ migrate_install_layout() {
     fi
     backup="backups/layout-$(date -u +%Y%m%dT%H%M%SZ)"
     echo -e "${YELLOW}📦 Moving files this release no longer ships to ${backup}/:${NC}"
-    # backups/ keeps the normal umask (docker-compose.backup.yml bind-mounts it for another uid);
+    # backups/ keeps the normal umask (deploy/compose/docker-compose.backup.yml bind-mounts it for another uid);
     # only this run's folder, which holds a copy of .env, is private.
     mkdir -p backups || return 1
     (umask 077 && mkdir -p "$backup") || return 1
@@ -715,7 +715,7 @@ layout_stop_stack() {
 # Whether get_compose_files() loads the HTTPS overlay: server name in .env, overlay and both
 # certificates present. Shared with show_access_info() and pin_frontend_bind_host().
 nginx_overlay_ready() {
-    [ -n "$(read_env_value NGINX_SERVER_NAME)" ] && [ -f docker-compose.nginx.yml ] \
+    [ -n "$(read_env_value NGINX_SERVER_NAME)" ] && [ -f deploy/compose/docker-compose.nginx.yml ] \
         && [ -f "${NGINX_CERT_FILE:-./nginx/ssl/server.crt}" ] && [ -f "${NGINX_CERT_KEY:-./nginx/ssl/server.key}" ]
 }
 
@@ -746,7 +746,7 @@ apply_deployment_pins() {
 
     # Lite (CPU-only) overlay. Before issue #680 this branch did not exist at all:
     # DEPLOYMENT_MODE=lite was read by four other places in this script but could
-    # never actually select docker-compose.lite.yml, so a production install had no
+    # never actually select deploy/compose/docker-compose.lite.yml, so a production install had no
     # shipped way to run the lite images — scripts/release-tests/test-lite-mode.sh
     # says so in its own header and hand-assembles the chain instead. That gap is
     # what made "default arm64 to lite" impossible to honour, since there was
@@ -755,11 +755,11 @@ compose_overlay_lite() {
     set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local deployment_mode="$1"
     if [ "$deployment_mode" = "lite" ]; then
-        if [ -f docker-compose.lite.yml ]; then
-            printf ' -f %s' docker-compose.lite.yml
+        if [ -f deploy/compose/docker-compose.lite.yml ]; then
+            printf ' -f %s' deploy/compose/docker-compose.lite.yml
             echo -e "${BLUE}☁️  Lite overlay enabled (DEPLOYMENT_MODE=lite) — CPU-only image, cloud ASR${NC}" >&2
         else
-            echo -e "${YELLOW}⚠️  DEPLOYMENT_MODE=lite but docker-compose.lite.yml is missing${NC}" >&2
+            echo -e "${YELLOW}⚠️  DEPLOYMENT_MODE=lite but deploy/compose/docker-compose.lite.yml is missing${NC}" >&2
             echo -e "${YELLOW}   This install predates the lite overlay being shipped (release-manifest.txt).${NC}" >&2
             echo -e "${YELLOW}   Run './opentranscribe.sh update-full' to fetch it, or the full image will be used.${NC}" >&2
         fi
@@ -772,7 +772,7 @@ compose_overlay_lite() {
     # a lite deployment (the lite image carries no CUDA runtime at all, so a GPU
     # reservation on it reserves a device nothing in the container can use).
     #
-    # The engine's GPU reservation (docker-compose.engine-gpu.yml) loads with the GPU
+    # The engine's GPU reservation (deploy/compose/docker-compose.engine-gpu.yml) loads with the GPU
     # overlay and nowhere else, so the engine can never claim a device the rest of the
     # stack decided not to use (#660); lite and --cpu installs run the engine CPU-only.
 compose_overlay_gpu() {
@@ -792,12 +792,12 @@ compose_overlay_gpu() {
         return 0
     fi
 
-    if [ -f docker-compose.gpu.yml ]; then
-        printf ' -f %s' docker-compose.gpu.yml
+    if [ -f deploy/compose/docker-compose.gpu.yml ]; then
+        printf ' -f %s' deploy/compose/docker-compose.gpu.yml
         echo -e "${BLUE}GPU acceleration enabled (NVIDIA Container Toolkit detected)${NC}" >&2
     fi
-    if [ -f docker-compose.engine-gpu.yml ]; then
-        printf ' -f %s' docker-compose.engine-gpu.yml
+    if [ -f deploy/compose/docker-compose.engine-gpu.yml ]; then
+        printf ' -f %s' deploy/compose/docker-compose.engine-gpu.yml
         echo -e "${BLUE}Engine GPU reservation enabled (card ENGINE_GPU_DEVICE_ID, default GPU_DEVICE_ID from .env, else 1)${NC}" >&2
     fi
     return 0
@@ -809,8 +809,8 @@ compose_overlay_db_roles() {
     set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local db_app_user="${POSTGRES_APP_USER:-}"
     [ -n "$db_app_user" ] || db_app_user=$(read_env_value POSTGRES_APP_USER)
-    if [ -n "$db_app_user" ] && [ -f docker-compose.db-roles.yml ]; then
-        printf ' -f %s' docker-compose.db-roles.yml
+    if [ -n "$db_app_user" ] && [ -f deploy/compose/docker-compose.db-roles.yml ]; then
+        printf ' -f %s' deploy/compose/docker-compose.db-roles.yml
         echo -e "${BLUE}🔒 DB role split overlay AUTO-LOADED (POSTGRES_APP_USER is set)${NC}" >&2
     fi
     return 0
@@ -823,10 +823,10 @@ compose_overlay_nginx() {
     nginx_server_name=$(read_env_value NGINX_SERVER_NAME)
 
     if nginx_overlay_ready; then
-        printf ' -f %s' docker-compose.nginx.yml
+        printf ' -f %s' deploy/compose/docker-compose.nginx.yml
         echo -e "${BLUE}🔒 HTTPS enabled (NGINX reverse proxy with SSL)${NC}" >&2
         echo -e "${BLUE}   Server name: $nginx_server_name${NC}" >&2
-    elif [ -n "$nginx_server_name" ] && [ -f docker-compose.nginx.yml ]; then
+    elif [ -n "$nginx_server_name" ] && [ -f deploy/compose/docker-compose.nginx.yml ]; then
         echo -e "${YELLOW}⚠️  NGINX_SERVER_NAME is set but SSL certificates not found${NC}" >&2
         echo -e "${YELLOW}   Expected: ${NGINX_CERT_FILE:-./nginx/ssl/server.crt} and ${NGINX_CERT_KEY:-./nginx/ssl/server.key}${NC}" >&2
         echo -e "${YELLOW}   Generate with: ./opentranscribe.sh setup-ssl${NC}" >&2
@@ -846,8 +846,8 @@ compose_overlay_backup() {
     set -e  # runs in $(...): errexit is not inherited (bash 3.2 has no inherit_errexit)
     local backup_overlay_enabled=""
     backup_overlay_enabled=$(read_env_value BACKUP_OVERLAY_ENABLED)
-    if [ "$backup_overlay_enabled" = "true" ] && [ -f docker-compose.backup.yml ]; then
-        printf ' -f %s' docker-compose.backup.yml
+    if [ "$backup_overlay_enabled" = "true" ] && [ -f deploy/compose/docker-compose.backup.yml ]; then
+        printf ' -f %s' deploy/compose/docker-compose.backup.yml
         echo -e "${BLUE}💾 Scheduled-backup overlay enabled (BACKUP_OVERLAY_ENABLED=true)${NC}" >&2
         echo -e "${BLUE}   Destination: ${BACKUP_HOST_PATH:-./backups} → /backups${NC}" >&2
         echo -e "${YELLOW}   Note: this also sets path.repo on OpenSearch — the opensearch container will be recreated.${NC}" >&2
@@ -860,13 +860,13 @@ compose_overlay_demo() {
     local compose_files="$1"
     # #628, last so its refusals win over every overlay above
     [ "$(read_env_value DEMO_MODE)" = "true" ] || return 0
-    if [ -f docker-compose.demo.yml ]; then
-        printf ' -f %s' docker-compose.demo.yml
+    if [ -f deploy/compose/docker-compose.demo.yml ]; then
+        printf ' -f %s' deploy/compose/docker-compose.demo.yml
     else
-        echo -e "${RED}❌ DEMO_MODE=true but docker-compose.demo.yml is missing: run './opentranscribe.sh update-full'${NC}" >&2
+        echo -e "${RED}❌ DEMO_MODE=true but deploy/compose/docker-compose.demo.yml is missing: run './opentranscribe.sh update-full'${NC}" >&2
     fi
-    if [[ " $compose_files " == *" -f docker-compose.nginx.yml "* && -f docker-compose.demo-cloudflare.yml && -f nginx/cloudflare-real-ip.conf ]]; then
-        printf ' -f %s' docker-compose.demo-cloudflare.yml
+    if [[ " $compose_files " == *" -f deploy/compose/docker-compose.nginx.yml "* && -f deploy/compose/docker-compose.demo-cloudflare.yml && -f nginx/cloudflare-real-ip.conf ]]; then
+        printf ' -f %s' deploy/compose/docker-compose.demo-cloudflare.yml
     fi
     return 0
 }
@@ -892,8 +892,8 @@ get_compose_files() {
     arm64_deployment_preflight
 
     # Production deployment always uses prod overrides
-    if [ -f docker-compose.prod.yml ]; then
-        compose_files="$compose_files -f docker-compose.prod.yml"
+    if [ -f deploy/compose/docker-compose.prod.yml ]; then
+        compose_files="$compose_files -f deploy/compose/docker-compose.prod.yml"
     fi
 
     local deployment_mode
@@ -2013,7 +2013,7 @@ update_report_env_drift() {
 #   * Online deployments self-heal — the model lazy-downloads from
 #     HuggingFace on first use, so the only symptom is a long pause the
 #     first time someone touches that feature.
-#   * OFFLINE deployments do not. docker-compose.offline.yml sets
+#   * OFFLINE deployments do not. deploy/compose/docker-compose.offline.yml sets
 #     HF_HUB_OFFLINE=1, so a newly-required model that is not already in
 #     the cache is a hard failure with no network to recover from.
 #
@@ -2386,13 +2386,13 @@ setup_ssl_check_prereqs() {
         exit 1
     fi
 
-    # Check if docker-compose.nginx.yml exists
-    if [ ! -f docker-compose.nginx.yml ]; then
+    # Check if deploy/compose/docker-compose.nginx.yml exists
+    if [ ! -f deploy/compose/docker-compose.nginx.yml ]; then
         echo -e "${RED}❌ NGINX docker-compose file not found${NC}"
-        echo "   Expected: docker-compose.nginx.yml"
+        echo "   Expected: deploy/compose/docker-compose.nginx.yml"
         echo ""
         echo "   Download it from:"
-        echo "   curl -fsSL $(raw_url_for docker-compose.nginx.yml) -o docker-compose.nginx.yml"
+        echo "   curl -fsSL $(raw_url_for deploy/compose/docker-compose.nginx.yml) -o deploy/compose/docker-compose.nginx.yml"
         exit 1
     fi
 

@@ -293,7 +293,10 @@ def _setup_ssl_command() -> str:
 def _run_setup_ssl(tmp_path: Path, stdin: str) -> subprocess.CompletedProcess[str]:
     (tmp_path / "scripts").mkdir()
     shutil.copy(CERT_SCRIPT, tmp_path / "scripts" / "generate-ssl-cert.sh")
-    (tmp_path / "docker-compose.nginx.yml").write_text("services: {}\n", encoding="utf-8")
+    (tmp_path / "deploy/compose/docker-compose.nginx.yml").parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "deploy/compose/docker-compose.nginx.yml").write_text(
+        "services: {}\n", encoding="utf-8"
+    )
     (tmp_path / "nginx").mkdir()
     (tmp_path / "nginx" / "site.conf.template").write_text("x\n", encoding="utf-8")
     (tmp_path / ".env").write_text(ENV_WITH_COMMENTED_NAME, encoding="utf-8")

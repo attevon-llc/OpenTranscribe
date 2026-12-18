@@ -2,7 +2,7 @@
 compose project, named volumes, ports and container_names.
 
 Reproduced live twice: ``./opentr.sh start dev --fresh <name>`` builds through
-``docker-compose.override.yml``, which hard-coded a bare ``opentranscribe-backend:latest``
+``deploy/compose/dev/docker-compose.dev.yml``, which hard-coded a bare ``opentranscribe-backend:latest``
 (and ``-frontend``/``-docs``) for every dev service. The build can be **implicit** — an
 unbuilt ``--with-*`` overlay (e.g. ``--with-diar-native``) triggers one with no ``--build``
 flag given. Because the tag string is shared across every compose PROJECT on the host, a
@@ -18,7 +18,7 @@ This is the same family the repo already guards for aux overlays
 (``test_opentr_stop_container_scoping.py``, issue #693): a shared namespace that
 ``--fresh`` claims to isolate but a specific plane of which slips through.
 
-Fix: ``docker-compose.override.yml``'s backend/frontend/docs ``image:`` keys interpolate
+Fix: ``deploy/compose/dev/docker-compose.dev.yml``'s backend/frontend/docs ``image:`` keys interpolate
 ``${OT_DEV_IMAGE_TAG:-latest}``; ``opentr.sh``'s ``--fresh`` block exports
 ``OT_DEV_IMAGE_TAG="$FRESH_PROJECT"`` (e.g. ``otfresh-tagiso``) before any build/up, and the
 diar-native dev-default mirrors the same variable so the sidecar it may build stays paired
@@ -42,7 +42,7 @@ from tests.unit._opentr_stubbed import make_port_probe
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
-OVERRIDE = REPO_ROOT / "docker-compose.override.yml"
+OVERRIDE = REPO_ROOT / "deploy/compose/dev/docker-compose.dev.yml"
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
@@ -77,10 +77,12 @@ def test_no_dev_override_image_line_hardcodes_latest(override_source):
     literal tag every other project's already-running containers are pinned to.
     """
     lines = _image_lines(override_source)
-    assert lines, "expected image: lines for backend/frontend/docs in docker-compose.override.yml"
+    assert lines, (
+        "expected image: lines for backend/frontend/docs in deploy/compose/dev/docker-compose.dev.yml"
+    )
     bad = [line for line in lines if "OT_DEV_IMAGE_TAG" not in line]
     assert not bad, (
-        f"these docker-compose.override.yml image lines hard-code a shared tag instead of "
+        f"these deploy/compose/dev/docker-compose.dev.yml image lines hard-code a shared tag instead of "
         f"interpolating ${{OT_DEV_IMAGE_TAG:-latest}}: {bad}"
     )
 
@@ -195,9 +197,9 @@ exit 0
 
 BASE_OVERLAYS = (
     "docker-compose.yml",
-    "docker-compose.override.yml",
-    "docker-compose.gpu.yml",
-    "docker-compose.nas.yml",
+    "deploy/compose/dev/docker-compose.dev.yml",
+    "deploy/compose/docker-compose.gpu.yml",
+    "deploy/compose/docker-compose.nas.yml",
 )
 
 
@@ -207,6 +209,7 @@ def _make_checkout(tmp_path: Path) -> Path:
     # Every library opentr.sh sources, read-only: a dry run writes nothing under scripts/.
     (checkout / "scripts").symlink_to(OPENTR.parent / "scripts")
     for name in BASE_OVERLAYS:
+        (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text("services: {}\n", encoding="utf-8")
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
     shutil.copy2(OPENTR, checkout / "opentr.sh")

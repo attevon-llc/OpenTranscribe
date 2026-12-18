@@ -57,7 +57,7 @@ class CeleryQueues:
 def gpu_preferred_queue(deployment_mode: str | None = None) -> str:
     """Queue for work that PREFERS a GPU but produces a correct result without one.
 
-    ``gpu`` in a full deployment; ``cpu`` in lite. ``docker-compose.lite.yml``
+    ``gpu`` in a full deployment; ``cpu`` in lite. ``deploy/compose/docker-compose.lite.yml``
     scales BOTH ``gpu``-consuming workers (``celery-worker`` and
     ``celery-worker-gpu-scaled``) to ``replicas: 0``, so a task published to
     ``gpu`` there lands in a queue with no consumer, forever, with no error
@@ -65,7 +65,7 @@ def gpu_preferred_queue(deployment_mode: str | None = None) -> str:
     exactly that; the user-visible shape was a speaker reassignment reporting
     success while the cross-file voiceprint update never happened.
 
-    Routing is decided by the PUBLISHER, and ``docker-compose.lite.yml`` sets
+    Routing is decided by the PUBLISHER, and ``deploy/compose/docker-compose.lite.yml`` sets
     ``DEPLOYMENT_MODE=lite`` on **every** service in the deployment — including
     beat, flower and each worker — so keying on it covers every process that can
     publish one of these tasks. Read at call time, never cached, so a test can

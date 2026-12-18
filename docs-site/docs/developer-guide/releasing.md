@@ -317,7 +317,7 @@ guidance this rehearsal is meant to keep accurate.
 
 ### Scenario C's demo leg (`lite-demo-overlay`)
 
-After its feature checks, Scenario C starts the public-demo overlay (`docker-compose.demo.yml`,
+After its feature checks, Scenario C starts the public-demo overlay (`deploy/compose/docker-compose.demo.yml`,
 layered last) on the lite stack's own images: `up -d --no-build --pull never`, so nothing is
 rebuilt or pulled. It asserts the frontend and backend are healthy, the backend health endpoint answers 200 through
 the frontend, and a write is refused with `demo_read_only`. This is its own blocking criterion,

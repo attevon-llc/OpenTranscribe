@@ -133,7 +133,7 @@ def test_without_debug_the_same_state_sends(allowed, posts, stored_on):
     assert len(posts) == 1
 
 
-@pytest.mark.parametrize("overlay", ["docker-compose.pki.yml"])
+@pytest.mark.parametrize("overlay", ["deploy/compose/docker-compose.pki.yml"])
 def test_the_overlay_forces_the_report_off_for_the_services_that_send(overlay):
     services = yaml.safe_load((REPO_ROOT / overlay).read_text())["services"]
 
@@ -147,7 +147,9 @@ def test_the_overlay_forces_the_report_off_for_the_services_that_send(overlay):
 
 
 def test_the_offline_overlay_sets_the_offline_switch_on_the_sending_worker():
-    services = yaml.safe_load((REPO_ROOT / "docker-compose.offline.yml").read_text())["services"]
+    services = yaml.safe_load(
+        (REPO_ROOT / "deploy/compose/docker-compose.offline.yml").read_text()
+    )["services"]
 
     assert "HF_HUB_OFFLINE=1" in services["celery-worker"]["environment"]
 

@@ -9,9 +9,9 @@ INSTALL_DIR="/opt/opentranscribe"
 # Compose files are built dynamically to ensure correct override order
 # CRITICAL: offline.yml MUST be last to ensure offline settings override everything
 BASE_COMPOSE_FILE="$INSTALL_DIR/docker-compose.yml"
-OFFLINE_COMPOSE_FILE="$INSTALL_DIR/docker-compose.offline.yml"
-GPU_SCALE_COMPOSE_FILE="$INSTALL_DIR/docker-compose.gpu-scale.yml"
-ENGINE_GPU_COMPOSE_FILE="$INSTALL_DIR/docker-compose.engine-gpu.yml"
+OFFLINE_COMPOSE_FILE="$INSTALL_DIR/deploy/compose/docker-compose.offline.yml"
+GPU_SCALE_COMPOSE_FILE="$INSTALL_DIR/deploy/compose/docker-compose.gpu-scale.yml"
+ENGINE_GPU_COMPOSE_FILE="$INSTALL_DIR/deploy/compose/docker-compose.engine-gpu.yml"
 # The engine's internal secret FILE (compose secret ot_engine_internal_secret). Exported so
 # compose interpolation and ensure_engine_secret agree on one path.
 export OT_ENGINE_SECRET_FILE="${OT_ENGINE_SECRET_FILE:-$INSTALL_DIR/secrets/ot_engine_internal_secret}"
@@ -88,9 +88,9 @@ show_help() {
 
 # Check if running from correct directory
 check_location() {
-    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/docker-compose.offline.yml" ]; then
+    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/deploy/compose/docker-compose.offline.yml" ]; then
         print_error "Docker Compose files not found in: $INSTALL_DIR"
-        print_info "Required: docker-compose.yml and docker-compose.offline.yml"
+        print_info "Required: docker-compose.yml and deploy/compose/docker-compose.offline.yml"
         exit 1
     fi
 }
@@ -102,7 +102,7 @@ check_env() {
         exit 1
     fi
 
-    # No HuggingFace-token check, by design: every service in docker-compose.offline.yml is
+    # No HuggingFace-token check, by design: every service in deploy/compose/docker-compose.offline.yml is
     # pinned to HF_HUB_OFFLINE=1 and the models arrive pre-downloaded in the package, so a token
     # could never be used here (the installer says the same). Warning about its absence told
     # operators to fix something that does not exist.
@@ -144,7 +144,7 @@ build_compose_files() {
         if [ -f "$GPU_SCALE_COMPOSE_FILE" ]; then
             COMPOSE_FILES="$COMPOSE_FILES -f $GPU_SCALE_COMPOSE_FILE"
         else
-            print_warning "docker-compose.gpu-scale.yml not found - GPU scaling not available"
+            print_warning "deploy/compose/docker-compose.gpu-scale.yml not found - GPU scaling not available"
         fi
     fi
 

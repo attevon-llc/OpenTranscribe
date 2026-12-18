@@ -82,7 +82,7 @@ rewrite audit rows. **If you asked for the split and it is not effective** (for 
 role turned out to be a superuser, or owns a protected table), the backend and the workers
 refuse to start and log the reason.
 
-The `docker-compose.db-roles.yml` overlay is loaded automatically when `POSTGRES_APP_USER` is
+The `deploy/compose/docker-compose.db-roles.yml` overlay is loaded automatically when `POSTGRES_APP_USER` is
 set. It removes the owner password from every service except the one-shot `migrate` service, so a worker that
 runs ffmpeg or model code on untrusted media never holds it.
 

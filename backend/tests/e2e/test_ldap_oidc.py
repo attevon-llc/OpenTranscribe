@@ -69,7 +69,7 @@ LLDAP_URL = os.environ.get("LLDAP_URL", "http://localhost:17170")
 LLDAP_LDAP_PORT = int(os.environ.get("LLDAP_LDAP_PORT", "3890"))
 # What the BACKEND (inside the compose network) uses. The backend refuses plaintext binds and
 # verifies the certificate, so it talks LDAPS to the overlay's network alias, trusting the test
-# CA that docker-compose.ldap-test-trust.yml mounts. These are container-side values, so a
+# CA that deploy/compose/dev/docker-compose.ldap-test-trust.yml mounts. These are container-side values, so a
 # --fresh --port-offset stack uses the same ones; only the host-published ports move.
 LLDAP_BACKEND_HOST = "lldap-test"
 LLDAPS_BACKEND_PORT = 6360
@@ -477,7 +477,7 @@ class TestLDAPConfiguration:
 
         # Fill in LLDAP connection details. The backend runs inside Docker, so it uses the
         # overlay's network alias, over LDAPS with certificate verification ON (the CA is the
-        # one docker-compose.ldap-test-trust.yml mounts). Plaintext is refused by the backend.
+        # one deploy/compose/dev/docker-compose.ldap-test-trust.yml mounts). Plaintext is refused by the backend.
         page.fill("#ldap_server", LLDAP_BACKEND_HOST)
         page.fill("#ldap_port", str(LLDAPS_BACKEND_PORT))
 

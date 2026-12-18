@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -36,7 +38,7 @@ _PINNED_DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
 def _compose_files() -> list[Path]:
-    return sorted(REPO_ROOT.glob("docker-compose*.yml"))
+    return compose_files(REPO_ROOT)
 
 
 def _minio_block() -> str:

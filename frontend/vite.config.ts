@@ -48,7 +48,7 @@ export const DEV_OPTIMIZE_DEPS_INCLUDE = [
 ] as const;
 
 /**
- * The engines `--gpu-scale` adds after `ot-engine` (docker-compose.engine-scale.yml). A live
+ * The engines `--gpu-scale` adds after `ot-engine` (deploy/compose/docker-compose.engine-scale.yml). A live
  * session placed on one of them connects to `/engine/<name>/v1/live`, which reaches that engine,
  * as nginx's `$live_upstream` map does. A key starting with `^` is a RegExp
  * (https://vite.dev/config/server-options#server-proxy).

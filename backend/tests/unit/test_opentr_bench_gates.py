@@ -2,7 +2,7 @@
 
 Two defect classes, both of which shipped and neither of which any test could see.
 
-**Gating on the wrong stack.** ``docker-compose.bench.yml`` renames every service to
+**Gating on the wrong stack.** ``deploy/compose/dev/docker-compose.bench.yml`` renames every service to
 ``otbench-*`` precisely so a benchmark stack can coexist with the dev stack. Three checks in
 the ``bench`` subcommands still looked for ``opentranscribe-*``, which inverted the safety
 gate: with only the bench stack up it aborted ("worker not running"), and with the dev stack
@@ -30,7 +30,7 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _OPENTR = _REPO_ROOT / "opentr.sh"
-_BENCH_OVERLAY = _REPO_ROOT / "docker-compose.bench.yml"
+_BENCH_OVERLAY = _REPO_ROOT / "deploy/compose/dev/docker-compose.bench.yml"
 _BENCH_STACK_LIB = _REPO_ROOT / "scripts" / "lib" / "bench-stack.sh"
 
 #: Container-name prefix the bench overlay assigns. Read from the overlay rather than
@@ -69,7 +69,7 @@ def test_the_bench_overlay_really_renames_containers():
     assert _BENCH_OVERLAY.is_file()
     overlay = _BENCH_OVERLAY.read_text()
     assert f"container_name: {_BENCH_PREFIX}" in overlay, (
-        f"docker-compose.bench.yml no longer names containers {_BENCH_PREFIX}* — the bench "
+        f"deploy/compose/dev/docker-compose.bench.yml no longer names containers {_BENCH_PREFIX}* — the bench "
         "arms' gates need to follow it"
     )
 
@@ -211,8 +211,10 @@ def test_bench_compose_loads_the_engine_gpu_file_after_the_bench_overlay():
     match = re.search(r'^\s*BENCH_COMPOSE="([^"]+)"', _BENCH_STACK_LIB.read_text(), re.MULTILINE)
     assert match, "BENCH_COMPOSE is no longer assigned a literal in scripts/lib/bench-stack.sh"
     files = re.findall(r"-f (\S+)", match.group(1))
-    assert "docker-compose.engine-gpu.yml" in files
-    assert files.index("docker-compose.engine-gpu.yml") > files.index("docker-compose.bench.yml")
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in files
+    assert files.index("deploy/compose/docker-compose.engine-gpu.yml") > files.index(
+        "deploy/compose/dev/docker-compose.bench.yml"
+    )
     assert "docker-compose.engine.yml" not in files
     assert not [f for f in files if "diar-native" in f]
 

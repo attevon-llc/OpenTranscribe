@@ -1,7 +1,7 @@
 """`./opentr.sh --gpu-device N` must move EVERY GPU this stack reserves.
 
 Before this flag there was no way to retarget a GPU from the CLI at all.
-`docker-compose.gpu.yml` interpolates ``device_ids: ['${GPU_DEVICE_ID:-0}']``, and
+`deploy/compose/docker-compose.gpu.yml` interpolates ``device_ids: ['${GPU_DEVICE_ID:-0}']``, and
 ``opentr.sh`` opens with ``set -a; source ./.env``, so a pre-exported
 ``GPU_DEVICE_ID=2 ./opentr.sh start dev`` is overwritten by `.env` before any
 compose file is read. The only workaround left was editing `.env` — which is
@@ -101,7 +101,11 @@ def _composed_overlays() -> set[Path]:
     # The engine overlay's own helper appends its GPU file (opentr.sh's size is ratcheted).
     sources = _script() + (REPO_ROOT / "scripts/lib/engine-overlay.sh").read_text(encoding="utf-8")
     for assignment in re.findall(r'COMPOSE_FILES="[^"]*"', sources):
-        names.update(re.findall(r"-f\s+(docker-compose[\w.-]*\.yml)", assignment))
+        names.update(
+            re.findall(
+                r"-f\s+((?:deploy/compose/(?:\w+/)?)?docker-compose[\w.-]*\.yml)", assignment
+            )
+        )
     return {REPO_ROOT / name for name in names if (REPO_ROOT / name).exists()}
 
 
@@ -137,8 +141,8 @@ def _engine_scale_card_vars() -> set[str]:
 
 def test_the_compose_scan_finds_the_device_ids_at_all():
     """Guard the guard: an empty scan would make the contract test vacuous."""
-    overlays = {path.name for path in _composed_overlays()}
-    assert "docker-compose.gpu.yml" in overlays, overlays
+    overlays = {path.relative_to(REPO_ROOT).as_posix() for path in _composed_overlays()}
+    assert "deploy/compose/docker-compose.gpu.yml" in overlays, overlays
     interpolated = _interpolated_device_vars()
     assert {"GPU_DEVICE_ID", "GPU_SCALE_DEVICE_ID", "ENGINE_GPU_DEVICE_ID"} <= interpolated
     assert len(interpolated) >= 3, interpolated
@@ -242,8 +246,11 @@ def sandbox(tmp_path):
     (checkout / "VERSION").write_text("0.0.0-test\n")
     # Only the overlays start_app probes with `[ -f ... ]` need to exist.
     (checkout / "docker-compose.yml").write_text("services: {}\n")
-    (checkout / "docker-compose.override.yml").write_text("services: {}\n")
-    (checkout / "docker-compose.gpu.yml").write_text("services: {}\n")
+    (checkout / "deploy/compose/dev/docker-compose.dev.yml").parent.mkdir(
+        parents=True, exist_ok=True
+    )
+    (checkout / "deploy/compose/dev/docker-compose.dev.yml").write_text("services: {}\n")
+    (checkout / "deploy/compose/docker-compose.gpu.yml").write_text("services: {}\n")
     # The .env that clobbers a pre-exported value — the defect being fixed.
     (checkout / ".env").write_text(f"GPU_DEVICE_ID={DOTENV_DEVICE_ID}\n")
 

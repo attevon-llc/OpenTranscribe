@@ -119,7 +119,7 @@ class Settings(
     # instead), every deployment — including `./opentr.sh start prod` — silently ran
     # with all of those protections disabled.
     #
-    # Dev relaxation is now explicit: docker-compose.override.yml sets
+    # Dev relaxation is now explicit: deploy/compose/dev/docker-compose.dev.yml sets
     # ENVIRONMENT=development, and that file is never loaded in prod.
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "production")
     DEBUG: bool | None = None  # unset: on in a relaxed environment (see validate_auth_settings)
@@ -487,7 +487,7 @@ class Settings(
     # max concurrent imports, FS-events) — is DB-backed and managed live from the
     # admin UI with NO restart (see watch_settings_service + the watch_source
     # table). Container path of the mounted local watch folder; empty → the
-    # "local" source type is hidden in the UI. Mounted by docker-compose.watch.yml.
+    # "local" source type is hidden in the UI. Mounted by deploy/compose/docker-compose.watch.yml.
     WATCH_FOLDER_PATH: str = os.getenv("WATCH_FOLDER_PATH", "")
     # Temp dir for downloaded/stitched files; falls back to TEMP_DIR when empty.
     WATCH_TEMP_DIR: str = os.getenv("WATCH_TEMP_DIR", "")

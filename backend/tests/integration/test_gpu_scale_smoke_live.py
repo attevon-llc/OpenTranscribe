@@ -8,7 +8,7 @@ long time (see the script's own git history / issue #590's body for the full acc
 
 WHAT THIS CHECKS AND WHY IT IS NOT "N WORKERS REGISTERED"
 -----------------------------------------------------------
-``docker-compose.gpu-scale.yml`` runs exactly ONE celery process, ``gpu-scaled@%h``,
+``deploy/compose/docker-compose.gpu-scale.yml`` runs exactly ONE celery process, ``gpu-scaled@%h``,
 with ``--pool=threads --concurrency=$GPU_SCALE_WORKERS``. Flower's ``/api/workers``
 never shows N processes -- it shows one worker whose pool max-concurrency equals
 ``GPU_SCALE_WORKERS``. This checks the concurrency value on that one process, plus the

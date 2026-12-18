@@ -134,7 +134,7 @@ compat_routes_require_secret = true
 drain_s = 25
 
 [fleet]
-# Several engines in one deployment (one per card, docker-compose.engine-scale.yml): each writes a
+# Several engines in one deployment (one per card, deploy/compose/docker-compose.engine-scale.yml): each writes a
 # record `engine:<id>` to the Redis at live.redis_url, with a TTL, and the API and the workers
 # route across the records (backend/app/engine_client/fleet.py). On SIGTERM the record says
 # `draining` before admission stops, so no new work is routed to an engine that is leaving.

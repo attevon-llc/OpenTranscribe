@@ -27,11 +27,11 @@ Each was re-read against the tree at the time of writing, not taken on trust.
 
 `opentranscribe.sh start` calls `get_compose_files()`, which calls
 `detect_nvidia_runtime()`, `is_blackwell_gpu()` and `force_cpu_mode_requested()` to
-choose between `docker-compose.gpu.yml`, `docker-compose.blackwell.yml` and a
+choose between `deploy/compose/docker-compose.gpu.yml`, `docker-compose.blackwell.yml` and a
 CPU-only chain, then optionally adds the nginx and backup overlays.
 
-The rehearsal instead hardcoded `-f docker-compose.yml -f docker-compose.prod.yml
-[-f docker-compose.gpu.yml]` keyed on its own `TEST_USE_GPU`
+The rehearsal instead hardcoded `-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml
+[-f deploy/compose/docker-compose.gpu.yml]` keyed on its own `TEST_USE_GPU`
 (`test-fresh-install.sh` phase 04, `test-upgrade.sh` phase 04). Consequences:
 
 * **Blackwell detection was never exercised.** The manifest's own header documents a
@@ -66,7 +66,7 @@ Measured against the real FROM release (v0.4.1 worktree):
 | `start` / `get_compose_files` | yes | yes |
 | `update --version` | **no** (`update` pulls `:latest` only) | yes |
 | `backup` / `restore` arm | **no** (added by #613 in v0.5.0) | yes |
-| `${OT_IMAGE_TAG}` in `docker-compose.prod.yml` | **no** (`:latest` hardcoded) | yes |
+| `${OT_IMAGE_TAG}` in `deploy/compose/docker-compose.prod.yml` | **no** (`:latest` hardcoded) | yes |
 
 So the fix is per-site, not blanket:
 
@@ -112,19 +112,19 @@ image, so on a host without a stale `:latest` the `docs` service falls back to i
 `build: context: ./docs-site`, which the installer never downloads.
 
 Fix: pin **one** line — `OT_IMAGE_TAG` in the install `.env` — which every service in
-`docker-compose.prod.yml` already resolves through `${OT_IMAGE_TAG:-latest}`
+`deploy/compose/docker-compose.prod.yml` already resolves through `${OT_IMAGE_TAG:-latest}`
 (statically guarded by `test_every_prod_service_image_is_tag_pinnable`), delete the
 per-service list, build/provision the docs image in phase 01, and assert the docs
 container is up and serving.
 
 Deliberately NOT changed: `test-upgrade.sh` phase 03 keeps its per-service pins.
-v0.4.1's `docker-compose.prod.yml` hardcodes `:latest` with no `${OT_IMAGE_TAG}`, so
+v0.4.1's `deploy/compose/docker-compose.prod.yml` hardcodes `:latest` with no `${OT_IMAGE_TAG}`, so
 the one-line `.env` pin is inert there and the per-service rewrite is the only thing
 that works.
 
 ### E — `--lite` rehearses a deployment shape no real user can reach
 
-`test-lite-mode.sh` runs `-f docker-compose.lite.yml`, but that file is **not** in
+`test-lite-mode.sh` runs `-f deploy/compose/docker-compose.lite.yml`, but that file is **not** in
 `release-manifest.txt` and `get_compose_files()` has no lite branch. A curl install
 therefore never downloads it and can never select it. `README.md` nevertheless
 advertises "API-Lite Deployment"; the only documented invocation

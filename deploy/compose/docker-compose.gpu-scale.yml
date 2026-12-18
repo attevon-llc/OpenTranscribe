@@ -1,8 +1,8 @@
-# docker-compose.gpu-scale.yml
+# deploy/compose/docker-compose.gpu-scale.yml
 # The queue workers that feed the engines of `--gpu-scale` (loaded with
-# docker-compose.engine-scale.yml by scripts/lib/engine-scale.sh; never on its own).
+# deploy/compose/docker-compose.engine-scale.yml by scripts/lib/engine-scale.sh; never on its own).
 #
-# `--gpu-scale` runs one engine per listed card (docker-compose.engine-scale.yml); the GPU work
+# `--gpu-scale` runs one engine per listed card (deploy/compose/docker-compose.engine-scale.yml); the GPU work
 # is the engines'. This worker reserves no GPU and runs no model: it takes jobs off the `gpu`
 # queue and hands each to the engine the dispatcher picks (backend/app/engine_client/dispatch.py).
 # Its --concurrency is how many jobs it hands to the engines AT ONCE, so engine-scale.sh sets

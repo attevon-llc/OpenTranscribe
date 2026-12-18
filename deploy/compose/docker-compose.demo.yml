@@ -1,4 +1,4 @@
-# docker-compose.demo.yml — public read-only demo (issue #628)
+# deploy/compose/docker-compose.demo.yml — public read-only demo (issue #628)
 #
 # Layer it LAST, on top of the lite chain (CPU-only image; DEPLOYMENT_MODE stays `lite`):
 #   ./opentr.sh start prod --lite --demo                   (repository checkout)

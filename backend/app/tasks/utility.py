@@ -21,15 +21,15 @@ from app.utils.gpu_stats import query_gpu_stats
 
 logger = logging.getLogger(__name__)
 
-#: The engines of docker-compose.engine-scale.yml, in card order (scripts/lib/engine-scale.sh).
+#: The engines of deploy/compose/docker-compose.engine-scale.yml, in card order (scripts/lib/engine-scale.sh).
 ENGINE_NAMES = ("ot-engine", "ot-engine-b", "ot-engine-c", "ot-engine-d")
 
 
 def engine_cards() -> list[int]:
     """The host GPU indexes the stack's engines run on, first engine first, de-duplicated.
 
-    ``ENGINE_GPU_CARDS`` is set on this worker by docker-compose.gpu.yml (the one engine's card)
-    and, with --gpu-scale, docker-compose.engine-scale.yml (every engine's card, in engine
+    ``ENGINE_GPU_CARDS`` is set on this worker by deploy/compose/docker-compose.gpu.yml (the one engine's card)
+    and, with --gpu-scale, deploy/compose/docker-compose.engine-scale.yml (every engine's card, in engine
     order). Without it (no GPU overlay) or with a value that is not a list of card indexes
     (logged), the one engine's configured card (:func:`engine_gpu_device_id`:
     ``ENGINE_GPU_DEVICE_ID``, else ``GPU_DEVICE_ID``).

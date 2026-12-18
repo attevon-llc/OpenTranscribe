@@ -66,7 +66,7 @@ The Prometheus + Grafana overlay is **optional** and started with a single flag:
 ./opentr.sh start dev --with-monitoring
 ```
 
-This loads `docker-compose.monitoring.yml` and brings up:
+This loads `deploy/compose/services/docker-compose.monitoring.yml` and brings up:
 
 | Service | URL | Notes |
 |---------|-----|-------|

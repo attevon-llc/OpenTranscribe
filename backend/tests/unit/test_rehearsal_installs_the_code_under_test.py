@@ -2,7 +2,7 @@
 
 ``scripts/release/65-rehearse.sh`` is *"the stage that proves the release"*. Two of its three
 scenarios install through ``setup-opentranscribe.sh``, which downloads every
-``release-manifest.txt`` file — ``docker-compose.yml``, ``docker-compose.lite.yml``,
+``release-manifest.txt`` file — ``docker-compose.yml``, ``deploy/compose/docker-compose.lite.yml``,
 ``opentranscribe.sh`` — from ``OPENTRANSCRIBE_BRANCH``. Both scenario scripts defaulted that
 to ``master`` and the orchestrator never overrode it.
 

@@ -162,8 +162,8 @@ def test_installer_adds_the_overlay_to_a_demo_behind_nginx_and_only_then(tmp_pat
     base = ("DEMO_MODE=true", "NGINX_SERVER_NAME=demo.example.org")
     overlays = (
         "docker-compose.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.lite.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
         NGINX,
         DEMO,
         OVERLAY,

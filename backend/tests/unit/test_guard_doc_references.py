@@ -61,7 +61,7 @@ def test_root_file_names_must_exist() -> None:
         "docker-compose.no-such-zzz.yml",
         "no-such-zzz.sh",
     ]
-    assert guard.find_stale("`docker-compose.prod.yml` and `opentr.sh`") == []
+    assert guard.find_stale("`deploy/compose/docker-compose.prod.yml` and `opentr.sh`") == []
 
 
 def test_cli_subcommand_must_be_a_dispatcher_arm() -> None:

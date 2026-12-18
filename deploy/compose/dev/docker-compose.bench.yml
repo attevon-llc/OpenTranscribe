@@ -1,28 +1,28 @@
-# docker-compose.bench.yml
+# deploy/compose/dev/docker-compose.bench.yml
 # Benchmark isolation overlay — replaces ALL persistent storage with fresh named volumes
 # and builds backend/frontend images from local source (no live code mounts).
 #
 # Purpose: A/B upload-speed benchmarks that must never touch the NAS dataset
-# (postgres, MinIO, OpenSearch, Redis).  Use this instead of docker-compose.nas.yml.
+# (postgres, MinIO, OpenSearch, Redis).  Use this instead of deploy/compose/docker-compose.nas.yml.
 #
-# IMPORTANT: Do NOT combine with docker-compose.override.yml — the override mounts
+# IMPORTANT: Do NOT combine with deploy/compose/dev/docker-compose.dev.yml — the override mounts
 # ./backend:/app which makes the running code track the current git branch, not the
 # branch that was built.  The bench stack must use the built image to stay on the
 # branch that was checked out when `docker compose build` ran.
 #
 # Usage (master baseline):
 #   git checkout master
-#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml \
-#     -f docker-compose.bench.yml up -d --build
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml \
+#     -f deploy/compose/dev/docker-compose.bench.yml up -d --build
 #
 # Usage (branch after):
 #   git checkout feat/upload-speed-improvement
-#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml \
-#     -f docker-compose.bench.yml down -v
-#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml \
-#     -f docker-compose.bench.yml up -d --build
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml \
+#     -f deploy/compose/dev/docker-compose.bench.yml down -v
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml \
+#     -f deploy/compose/dev/docker-compose.bench.yml up -d --build
 #
-# The NAS bind mounts in docker-compose.nas.yml are NOT loaded here, so the
+# The NAS bind mounts in deploy/compose/docker-compose.nas.yml are NOT loaded here, so the
 # production dataset is completely isolated from these runs.
 
 services:

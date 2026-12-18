@@ -16,9 +16,9 @@ ROOT_MANIFEST = "docker-compose.yml\ndocker-compose.prod.yml\tpreserve\ndocker-c
 MOVED_MANIFEST = "# comment\ndocker-compose.yml\nelsewhere/compose/prod.yml\nelsewhere/compose/gpu.yml\toptional\n"
 OLD_FILES = (
     "docker-compose.yml",
-    "docker-compose.prod.yml",
-    "docker-compose.gpu.yml",
-    "docker-compose.offline.yml",
+    "docker-compose.prod.yml",  # move-map: keep
+    "docker-compose.gpu.yml",  # move-map: keep
+    "docker-compose.offline.yml",  # move-map: keep
 )
 
 
@@ -57,7 +57,7 @@ def test_root_layout_target_passes_without_a_backup_when_nothing_was_dropped(
     manifest.write_text(ROOT_MANIFEST, encoding="utf-8")
     source = _install(tmp_path, "src", OLD_FILES[:3])
     upgraded = _install(tmp_path, "up", OLD_FILES[:3])
-    chain = "-f docker-compose.yml -f docker-compose.prod.yml -f ./docker-compose.gpu.yml"
+    chain = "-f docker-compose.yml -f docker-compose.prod.yml -f ./docker-compose.gpu.yml"  # move-map: keep
     assert _all_findings(source, upgraded, manifest, chain) == {
         "chain": [],
         "root": [],
@@ -71,11 +71,11 @@ def test_root_layout_target_requires_a_backup_for_a_dropped_overlay(tmp_path: Pa
     source = _install(tmp_path, "src", OLD_FILES)
     upgraded = _install(tmp_path, "up", OLD_FILES[:3])
     assert _run("uv_layout_unbacked", str(source), str(upgraded), str(manifest)) == [
-        "docker-compose.offline.yml"
+        "docker-compose.offline.yml"  # move-map: keep
     ]
     backup = upgraded / "backups" / "layout-20260101T000000Z"
     backup.mkdir(parents=True)
-    (backup / "docker-compose.offline.yml").write_text("x\n", encoding="utf-8")
+    (backup / "docker-compose.offline.yml").write_text("x\n", encoding="utf-8")  # move-map: keep
     assert _run("uv_layout_unbacked", str(source), str(upgraded), str(manifest)) == []
 
 
@@ -85,13 +85,16 @@ def test_moved_layout_target_needs_root_overlays_gone_and_backed_up(tmp_path: Pa
     source = _install(tmp_path, "src", OLD_FILES)
     left_behind = _install(tmp_path, "bad", OLD_FILES)
     bad = _all_findings(
-        source, left_behind, manifest, "-f docker-compose.yml -f docker-compose.prod.yml"
+        source,
+        left_behind,
+        manifest,
+        "-f docker-compose.yml -f docker-compose.prod.yml",  # move-map: keep
     )
-    assert bad["chain"] == ["docker-compose.prod.yml"]
+    assert bad["chain"] == ["docker-compose.prod.yml"]  # move-map: keep
     assert bad["root"] == [
-        "docker-compose.gpu.yml",
-        "docker-compose.offline.yml",
-        "docker-compose.prod.yml",
+        "docker-compose.gpu.yml",  # move-map: keep
+        "docker-compose.offline.yml",  # move-map: keep
+        "docker-compose.prod.yml",  # move-map: keep
     ]
     assert len(bad["unbacked"]) == 3
 

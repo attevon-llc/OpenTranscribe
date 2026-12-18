@@ -36,23 +36,23 @@
 # docker-compose.yml is FIRST and is not optional: it carries the service
 # definitions every overlay merges on top of.
 docker-compose.yml
-docker-compose.prod.yml
-docker-compose.gpu.yml
-docker-compose.gpu-scale.yml
-docker-compose.nginx.yml
-docker-compose.backup.yml	optional
+deploy/compose/docker-compose.prod.yml
+deploy/compose/docker-compose.gpu.yml
+deploy/compose/docker-compose.gpu-scale.yml
+deploy/compose/docker-compose.nginx.yml
+deploy/compose/docker-compose.backup.yml	optional
 # The engine's GPU reservation. The engine itself (`ot-engine`) is a service of
 # docker-compose.yml and runs in every stack; this file adds the device reservation and is
-# loaded by opentranscribe.sh next to docker-compose.gpu.yml,
+# loaded by opentranscribe.sh next to deploy/compose/docker-compose.gpu.yml,
 # never on a lite or --cpu install. Required, not optional: the engine is the only
 # processing path, and a 404 during `update-full` would leave a GPU host on the CPU profile.
-docker-compose.engine-gpu.yml
+deploy/compose/docker-compose.engine-gpu.yml
 # Opt-in RAM-backed override for the `pipeline_scratch` cross-worker WAV handoff volume
 # (issue #661 E5; see backend/app/utils/scratch_volume.py). `optional` — this is a
 # performance knob for RAM-rich hosts, never required, and the base compose file already
 # references it by name so a fresh install that skips it just keeps the disk-backed
 # default. Load with `./opentr.sh start dev --with-scratch-tmpfs`.
-docker-compose.scratch-tmpfs.yml	optional
+deploy/compose/docker-compose.scratch-tmpfs.yml	optional
 # The lite (CPU-only, cloud-ASR) overlay. `optional` because most installs are full
 # deployments and an older release genuinely does not carry this file — but it is NOT
 # cosmetic: before issue #680 this file was in no manifest at all AND had no branch in
@@ -62,10 +62,10 @@ docker-compose.scratch-tmpfs.yml	optional
 # It is also what makes the arm64 default reachable: the full/CUDA image publishes no
 # arm64 manifest (see arm64_deployment_preflight in opentranscribe.sh), so on arm64 this
 # overlay is the only thing there is to run.
-docker-compose.lite.yml	optional
-docker-compose.db-roles.yml	optional
+deploy/compose/docker-compose.lite.yml	optional
+deploy/compose/docker-compose.db-roles.yml	optional
 # Public read-only demo (issue #628): selected by get_compose_files() when DEMO_MODE=true.
-docker-compose.demo.yml	optional
+deploy/compose/docker-compose.demo.yml	optional
 
 # --- Reverse proxy -------------------------------------------------------------
 nginx/site.conf.template
@@ -108,7 +108,7 @@ scripts/lib/stack_checks.py	optional
 scripts/lib/stack_core.py	optional
 scripts/demo/refresh-cloudflare-ips.sh	optional,exec
 nginx/cloudflare-real-ip.conf	optional
-docker-compose.demo-cloudflare.yml	optional
+deploy/compose/docker-compose.demo-cloudflare.yml	optional
 scripts/demo/systemd/opentranscribe-demo-upgrade.service	optional
 scripts/demo/systemd/opentranscribe-demo-upgrade.timer	optional
 scripts/demo/systemd/opentranscribe-demo-reset.service	optional

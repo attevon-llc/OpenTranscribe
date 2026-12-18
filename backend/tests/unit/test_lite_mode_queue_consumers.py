@@ -1,6 +1,6 @@
 """No task may be routed to a queue that lite mode leaves with zero consumers (#865).
 
-``docker-compose.lite.yml`` scales ``celery-worker`` and
+``deploy/compose/docker-compose.lite.yml`` scales ``celery-worker`` and
 ``celery-worker-gpu-scaled`` — the only two services that bind ``-Q gpu`` — to
 ``replicas: 0``. Eight speaker/diarization tasks were nonetheless pinned to
 ``gpu`` in ``task_routes``, so in lite every one of them was published into a
@@ -33,7 +33,7 @@ from app.core.queues import gpu_preferred_queue
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _BASE_COMPOSE = _REPO_ROOT / "docker-compose.yml"
-_LITE_COMPOSE = _REPO_ROOT / "docker-compose.lite.yml"
+_LITE_COMPOSE = _REPO_ROOT / "deploy/compose/docker-compose.lite.yml"
 
 # A route may legitimately name a queue lite does not staff ONLY when the task
 # cannot run in lite at all AND lite refuses it somewhere the caller can see.
@@ -107,7 +107,7 @@ def test_the_compose_parsing_actually_found_workers():
 def test_lite_mode_leaves_the_gpu_queue_unstaffed():
     """The premise. If lite ever staffs 'gpu', this whole file needs rethinking."""
     assert CeleryQueues.GPU not in _queues_with_a_consumer_in_lite(), (
-        "docker-compose.lite.yml now runs a 'gpu' consumer — the reroute in "
+        "deploy/compose/docker-compose.lite.yml now runs a 'gpu' consumer — the reroute in "
         "gpu_preferred_queue() may no longer be needed"
     )
 

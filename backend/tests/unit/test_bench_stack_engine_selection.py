@@ -32,7 +32,7 @@ def test_the_bench_stack_carries_the_engine_gpu_file_and_no_sidecar_or_engine_ov
     out = _compose(tmp_path, GPU_DEVICE_ID="2")
     assert out.returncode == 0, out.stderr
     files = out.stdout.split("COMPOSE=")[1].splitlines()[0].split()
-    assert "docker-compose.engine-gpu.yml" in files
+    assert "deploy/compose/docker-compose.engine-gpu.yml" in files
     assert "docker-compose.engine.yml" not in files
     assert not [f for f in files if "diar-native" in f]
     assert "ENGINE_GPU=2" in out.stdout

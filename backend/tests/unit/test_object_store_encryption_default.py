@@ -25,9 +25,9 @@ pytestmark = pytest.mark.unit
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 CHAINS: dict[str, tuple[str, ...]] = {
-    "dev": ("docker-compose.yml", "docker-compose.override.yml"),
-    "prod": ("docker-compose.yml", "docker-compose.prod.yml"),
-    "offline": ("docker-compose.yml", "docker-compose.offline.yml"),
+    "dev": ("docker-compose.yml", "deploy/compose/dev/docker-compose.dev.yml"),
+    "prod": ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"),
+    "offline": ("docker-compose.yml", "deploy/compose/docker-compose.offline.yml"),
 }
 
 #: The prod overlay refuses to render without it (test_prod_flower_password_required.py).
@@ -38,6 +38,7 @@ needs_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="docker
 
 def _minio_env(tmp_path: Path, chain: tuple[str, ...], env: str) -> dict:
     for name in chain:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / name, tmp_path / name)
     (tmp_path / "test.env").write_text(BASE_ENV + env, encoding="utf-8")
     args = ["docker", "compose", "--env-file", "test.env"]

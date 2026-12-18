@@ -5,7 +5,7 @@ ot-reltest-lite" although compose had created and started `ot-reltest-lite-ot-en
 project was right (the other lite containers are named `opentranscribe-*` by their compose
 `container_name`, which does not change their project label); the lookup lists RUNNING
 containers only, and the engine had stopped by then. The scenario also built, attributed and
-expected `opentranscribe-engine`, while docker-compose.lite.yml runs `opentranscribe-engine-lite`.
+expected `opentranscribe-engine`, while deploy/compose/docker-compose.lite.yml runs `opentranscribe-engine-lite`.
 """
 
 from __future__ import annotations
@@ -19,11 +19,11 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LITE = REPO_ROOT / "scripts" / "release-tests" / "test-lite-mode.sh"
-LITE_COMPOSE = REPO_ROOT / "docker-compose.lite.yml"
+LITE_COMPOSE = REPO_ROOT / "deploy/compose/docker-compose.lite.yml"
 
 
 def _lite_engine_repo() -> str:
-    """The repository docker-compose.lite.yml's ot-engine resolves to with no overrides."""
+    """The repository deploy/compose/docker-compose.lite.yml's ot-engine resolves to with no overrides."""
     image = yaml.safe_load(LITE_COMPOSE.read_text(encoding="utf-8"))["services"]["ot-engine"][
         "image"
     ]

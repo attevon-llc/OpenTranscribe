@@ -113,7 +113,7 @@ def test_every_selectable_compose_overlay_is_listed():
     listed = {path for path, _ in _entries()}
 
     # Comments are prose, not selection logic. opentranscribe.sh explains in a
-    # comment that docker-compose.offline.yml sets HF_HUB_OFFLINE=1 — that file is
+    # comment that deploy/compose/docker-compose.offline.yml sets HF_HUB_OFFLINE=1 — that file is
     # shipped inside the offline package and is never downloaded, so matching it
     # made this test fail on a documentation change.
     code = "\n".join(
@@ -125,7 +125,9 @@ def test_every_selectable_compose_overlay_is_listed():
     legacy = re.search(r"^OT_LAYOUT_LEGACY_OVERLAYS=\((.*?)^\)", code, re.M | re.S)
     assert legacy, "OT_LAYOUT_LEGACY_OVERLAYS=( ... ) not found in opentranscribe.sh"
     code = code[: legacy.start()] + code[legacy.end() :]
-    referenced = set(re.findall(r"docker-compose[a-z0-9.-]*\.yml", code))
+    referenced = set(
+        re.findall(r"(?:deploy/compose/(?:[a-z]+/)?)?docker-compose[a-z0-9.-]*\.yml", code)
+    )
 
     unlisted = sorted(referenced - listed)
     assert not unlisted, (
@@ -148,7 +150,7 @@ def test_installer_reads_the_manifest():
 
     The manifest header has always claimed setup-opentranscribe.sh as a consumer, but
     the installer kept its own hardcoded list of compose files instead, and nothing
-    enforced the claim — so `docker-compose.backup.yml`
+    enforced the claim — so `deploy/compose/docker-compose.backup.yml`
     was listed here, downloaded by `update-full`, and never by a fresh install.
     """
     text = INSTALLER.read_text()
@@ -252,7 +254,7 @@ def test_a_fresh_install_downloads_every_compose_overlay_the_manifest_lists(tmp_
     )
 
     # The one the hardcoded list forgot, named explicitly so a regression is unambiguous.
-    for overlay in ("docker-compose.backup.yml",):
+    for overlay in ("deploy/compose/docker-compose.backup.yml",):
         assert (workdir / overlay).is_file(), f"{overlay} was not written to the install dir"
 
 

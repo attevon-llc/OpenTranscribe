@@ -1,4 +1,4 @@
-# docker-compose.nas.yml
+# deploy/compose/docker-compose.nas.yml
 # Optional overlay for custom storage paths
 #
 # Replaces default Docker volumes with bind mounts for optimal storage layout:
@@ -7,10 +7,10 @@
 #   - OpenSearch data → NVMe (fast indexing and vector search)
 #
 # Usage:
-#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.nas.yml up
+#   docker compose -f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml -f deploy/compose/docker-compose.nas.yml up
 #   OR with production + gpu-scale:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.local.yml \
-#     -f docker-compose.gpu-scale.yml -f docker-compose.nas.yml up -d
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.local.yml \
+#     -f deploy/compose/docker-compose.gpu-scale.yml -f deploy/compose/docker-compose.nas.yml up -d
 #
 # Configuration (.env):
 #   MINIO_NAS_PATH=/mnt/nas/opentranscribe-minio    # Media file storage (NAS)

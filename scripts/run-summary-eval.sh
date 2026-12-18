@@ -218,7 +218,7 @@ gpu_check() {
 # ------------------------------------------------------------------------------ 2. stack
 # The image the llm-test overlay serves, tag resolved the way compose resolves it, for provenance.
 vllm_image() {
-    local compose="$REPO_ROOT/docker-compose.llm-test.yml" ref default
+    local compose="$REPO_ROOT/deploy/compose/dev/docker-compose.llm-test.yml" ref default
     ref="$(grep -m1 'image:.*vllm' "$compose" 2>/dev/null | awk '{print $2}')"
     default="$(echo "$ref" | sed -n 's/.*LLM_TEST_VLLM_TAG:-\([^}]*\)}.*/\1/p')"
     echo "${ref%%:*}:${LLM_TEST_VLLM_TAG:-${default:-unknown}}"

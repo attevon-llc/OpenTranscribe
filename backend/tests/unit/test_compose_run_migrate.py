@@ -44,7 +44,7 @@ def _call(services: str, run_rc: int = 0) -> str:
     snippet = f"""
 {_fake_docker(services, run_rc)}
 source {COMMON}
-compose_run_migrate "-f docker-compose.yml -f docker-compose.prod.yml"
+compose_run_migrate "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"
 echo "RC:$?"
 """
     return run_shell(snippet)
@@ -113,7 +113,7 @@ source {COMMON}
 cd {tmp_path}
 check_environment() {{ :; }}
 require_db_helpers() {{ :; }}
-get_compose_files() {{ echo "-f docker-compose.yml -f docker-compose.prod.yml"; }}
+get_compose_files() {{ echo "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"; }}
 set -- restore --yes {dump}
 {_backup_restore_arm()}
 """
@@ -169,7 +169,7 @@ docker() {{
   return 0
 }}
 {body}
-perform_phased_restart "-f docker-compose.yml -f docker-compose.prod.yml"
+perform_phased_restart "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"
 echo "RC:$?"
 """
     out = run_shell(snippet)

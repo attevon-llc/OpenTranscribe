@@ -501,7 +501,7 @@ def main() -> None:
     # Loopback by DEFAULT: this server answers every prompt with no
     # authentication, so a bare `python scripts/mock-llm-server.py` on a
     # developer's workstation must not expose it to the LAN. The container
-    # opts into 0.0.0.0 explicitly in docker-compose.mock-llm.yml, where the
+    # opts into 0.0.0.0 explicitly in deploy/compose/dev/docker-compose.mock-llm.yml, where the
     # container boundary plus a 127.0.0.1-only published port are the isolation.
     parser.add_argument('--host', default='127.0.0.1')
     # Opt-in, used only by the pytest fixture. A SIGKILLed test worker never runs its fixture

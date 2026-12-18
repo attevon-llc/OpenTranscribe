@@ -1,5 +1,5 @@
 # GPU reservation for the engine (the `ot-engine` service of docker-compose.yml) — ADDITIVE,
-# load ONLY next to docker-compose.gpu.yml (opentr.sh's engine_configure appends it when an
+# load ONLY next to deploy/compose/docker-compose.gpu.yml (opentr.sh's engine_configure appends it when an
 # nvidia runtime is present and the stack is not lite or --cpu; opentranscribe.sh does the same).
 # Compose has no `if`, so the device reservation cannot share a file with the CPU-safe base (#660).
 #

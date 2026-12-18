@@ -22,7 +22,7 @@ from tests.unit.test_opentr_engine_overlay import _scratch
 
 pytestmark = pytest.mark.unit
 
-OVERLAY = ROOT / "docker-compose.engine-fast-diarization.yml"
+OVERLAY = ROOT / "deploy/compose/dev/docker-compose.engine-fast-diarization.yml"
 OPERATOR = ROOT / "engine" / "config" / "operator.fast-diarization.toml"
 TABLE = "speakrs-community1"
 MODES = ("cuda", "cuda-fast", "cpu")
@@ -75,8 +75,8 @@ def test_the_overlay_serves_with_that_operator_file_and_mounts_it_read_only() ->
 def test_nothing_that_loads_by_default_mentions_the_overlay() -> None:
     for name in (
         "docker-compose.yml",
-        "docker-compose.engine-gpu.yml",
-        "docker-compose.engine-sweep.yml",
+        "deploy/compose/docker-compose.engine-gpu.yml",
+        "deploy/compose/dev/docker-compose.engine-operator.yml",
     ):
         code = "\n".join(
             line
@@ -89,17 +89,19 @@ def test_nothing_that_loads_by_default_mentions_the_overlay() -> None:
 def test_the_flag_adds_exactly_that_overlay_after_the_engine_gpu_file(tmp_path: Path) -> None:
     root, env = _scratch(tmp_path, nvidia=True)
     plain = _files(_run(root, env, "start", "dev", "--gpu-device", "1", "--dry-run").stdout)
-    assert "docker-compose.engine-fast-diarization.yml" not in plain
+    assert "deploy/compose/dev/docker-compose.engine-fast-diarization.yml" not in plain
 
     out = _run(
         root, env, "start", "dev", "--with-fast-diarization", "--gpu-device", "1", "--dry-run"
     )
     assert out.returncode == 0, out.stdout + out.stderr
     files = _files(out.stdout)
-    assert [f for f in files if f not in plain] == ["docker-compose.engine-fast-diarization.yml"]
-    assert files.index("docker-compose.engine-fast-diarization.yml") > files.index(
-        "docker-compose.engine-gpu.yml"
-    )
+    assert [f for f in files if f not in plain] == [
+        "deploy/compose/dev/docker-compose.engine-fast-diarization.yml"
+    ]
+    assert files.index(
+        "deploy/compose/dev/docker-compose.engine-fast-diarization.yml"
+    ) > files.index("deploy/compose/docker-compose.engine-gpu.yml")
     assert "cuda-fast" in out.stdout
 
 
@@ -109,10 +111,10 @@ def test_a_fresh_stack_records_the_overlay_so_every_later_command_sees_it(tmp_pa
     plain = _files(_run(root, env, *args, "--dry-run").stdout)
     out = _run(root, env, *args, "--with-fast-diarization", "--dry-run")
     assert out.returncode == 0, out.stdout + out.stderr
-    assert "docker-compose.engine-fast-diarization.yml" not in plain
-    assert "docker-compose.engine-fast-diarization.yml" in out.stdout
+    assert "deploy/compose/dev/docker-compose.engine-fast-diarization.yml" not in plain
+    assert "deploy/compose/dev/docker-compose.engine-fast-diarization.yml" in out.stdout
     assert [f for f in _files(out.stdout) if f not in plain] == [
-        "docker-compose.engine-fast-diarization.yml"
+        "deploy/compose/dev/docker-compose.engine-fast-diarization.yml"
     ]
 
 

@@ -1,6 +1,6 @@
 """`./opentr.sh start --gpu-scale-default-worker 0|1` must beat `.env`.
 
-docker-compose.gpu-scale.yml scales the default celery-worker with
+deploy/compose/docker-compose.gpu-scale.yml scales the default celery-worker with
 ``${GPU_SCALE_DEFAULT_WORKER:-0}`` and opentr.sh does ``set -a; source ./.env``, so a
 caller's ``GPU_SCALE_DEFAULT_WORKER=0`` is overwritten by a ``.env`` that says 1. The cross-card
 diar-native tests need 0 (no default worker on the gpu queue) and editing the shared ``.env`` is

@@ -85,8 +85,10 @@ _clean_stale_opentranscribe_network() {
 rb_repos_the_to_adds() {
     local from to
     from="$(git -C "$REPO_ROOT" show "$1:docker-compose.yml" 2>/dev/null)" || return 2
-    from+=$'\n'"$(git -C "$REPO_ROOT" show "$1:docker-compose.prod.yml" 2>/dev/null || true)"
-    to="$(cat "$REPO_ROOT/docker-compose.yml" "$REPO_ROOT/docker-compose.prod.yml" 2>/dev/null)" || return 2
+    # FROM_TAG keeps its prod overlay at the root (before 0.7.0) or under deploy/compose/ (since).
+    from+=$'\n'"$(git -C "$REPO_ROOT" show "$1:deploy/compose/docker-compose.prod.yml" 2>/dev/null ||
+        git -C "$REPO_ROOT" show "$1:docker-compose.prod.yml" 2>/dev/null || true)" # move-map: keep
+    to="$(cat "$REPO_ROOT/docker-compose.yml" "$REPO_ROOT/deploy/compose/docker-compose.prod.yml" 2>/dev/null)" || return 2
     comm -13 <(grep -oE 'davidamacey/opentranscribe-[a-z0-9-]+' <<<"$from" | sort -u) \
         <(grep -oE 'davidamacey/opentranscribe-[a-z0-9-]+' <<<"$to" | sort -u)
 }

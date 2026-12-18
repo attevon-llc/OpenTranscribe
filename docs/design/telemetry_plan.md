@@ -128,7 +128,7 @@ Guardrails:
 ### 4.1 Where it runs
 - Backend only — a Celery beat task. The frontend SPA never phones home directly.
 - Also mirror Sentry's air-gap pattern: any of the offline/PKI/FIPS deployment overlays
-  (`docker-compose.offline.yml`, `--with-pki`, FIPS mode) **force telemetry off unconditionally**,
+  (`deploy/compose/docker-compose.offline.yml`, `--with-pki`, FIPS mode) **force telemetry off unconditionally**,
   regardless of the env var or DB setting — these deployments are explicitly for environments
   that must never make outbound calls.
 - `HF_HUB_DISABLE_TELEMETRY=1` also gets added to the container environment. This is unrelated to
@@ -258,7 +258,7 @@ and the right choice given this project's privacy-sensitive audience for a trans
    page.
 6. Add `HF_HUB_DISABLE_TELEMETRY=1` to the backend/celery-worker container environment in
    `docker-compose.yml`.
-7. Force-disable in `docker-compose.offline.yml` and any PKI/FIPS overlay.
+7. Force-disable in `deploy/compose/docker-compose.offline.yml` and any PKI/FIPS overlay.
 8. Write the payload-schema-parity test (asserts the actual dict keys built by the task exactly
    match the documented list in the new docs page — fails the build if someone adds a field
    without updating docs, enforcing §4.4's "schema bump in the same PR" rule mechanically).

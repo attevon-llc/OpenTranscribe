@@ -92,7 +92,7 @@ reach Docker Hub. For air-gapped hosts see
 
 ## GPU Issues
 
-GPU not detected, CUDA out-of-memory errors and slow GPU performance are covered in [GPU Setup](./gpu-setup.md#troubleshooting). A quick first check is `nvidia-smi`, then `./opentranscribe.sh compose-files` (it should list `docker-compose.gpu.yml`) and `FORCE_CPU_MODE` in `.env` (it must not be `true`).
+GPU not detected, CUDA out-of-memory errors and slow GPU performance are covered in [GPU Setup](./gpu-setup.md#troubleshooting). A quick first check is `nvidia-smi`, then `./opentranscribe.sh compose-files` (it should list `deploy/compose/docker-compose.gpu.yml`) and `FORCE_CPU_MODE` in `.env` (it must not be `true`).
 
 ## Models / Speaker Diarization Issues
 

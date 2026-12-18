@@ -430,7 +430,7 @@ class TestEveryCeleryWorkerUsesThePoolAwareCheck:
 
     COMPOSE_FILES = (
         "docker-compose.yml",
-        "docker-compose.gpu-scale.yml",
+        "deploy/compose/docker-compose.gpu-scale.yml",
     )
 
     def _worker_services(self):

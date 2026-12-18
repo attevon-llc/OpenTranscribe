@@ -39,14 +39,14 @@ def test_config_validates_the_start_overlay_chain(tmp_path):
             "check_environment() { :; }",
             'docker() { echo "$@" >> docker.log; return 0; }',
             "apply_deployment_pins() { :; }",
-            "get_compose_files() { echo '-f docker-compose.yml -f docker-compose.gpu.yml'; }",
+            "get_compose_files() { echo '-f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml'; }",
             extract_function(MANAGER, "cmd_config"),
             "cmd_config",
         ]
     )
     _bash(script, tmp_path)
     assert (
-        "compose -f docker-compose.yml -f docker-compose.gpu.yml config"
+        "compose -f docker-compose.yml -f deploy/compose/docker-compose.gpu.yml config"
         in (tmp_path / "docker.log").read_text()
     )
 

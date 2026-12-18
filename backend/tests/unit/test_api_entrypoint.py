@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "backend" / "scripts" / "api-start.sh"
 DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite")
@@ -120,10 +122,22 @@ def _render(*files: str) -> dict:
 @pytest.mark.parametrize(
     "chain",
     [
-        ("docker-compose.yml", "docker-compose.prod.yml"),
-        ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.lite.yml"),
-        ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.offline.yml"),
-        ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.nginx.yml"),
+        ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"),
+        (
+            "docker-compose.yml",
+            "deploy/compose/docker-compose.prod.yml",
+            "deploy/compose/docker-compose.lite.yml",
+        ),
+        (
+            "docker-compose.yml",
+            "deploy/compose/docker-compose.prod.yml",
+            "deploy/compose/docker-compose.offline.yml",
+        ),
+        (
+            "docker-compose.yml",
+            "deploy/compose/docker-compose.prod.yml",
+            "deploy/compose/docker-compose.nginx.yml",
+        ),
     ],
 )
 def test_production_chains_use_the_image_command_with_two_workers(chain: tuple[str, ...]) -> None:
@@ -134,12 +148,12 @@ def test_production_chains_use_the_image_command_with_two_workers(chain: tuple[s
 
 
 def test_bench_overlay_starts_through_the_script() -> None:
-    backend = _render("docker-compose.yml", "docker-compose.bench.yml")
+    backend = _render("docker-compose.yml", "deploy/compose/dev/docker-compose.bench.yml")
     assert backend["command"] == ["/app/scripts/api-start.sh"]
 
 
 def test_dev_override_pins_one_process_because_reload_is_single_process() -> None:
-    backend = _render("docker-compose.yml", "docker-compose.override.yml")
+    backend = _render("docker-compose.yml", "deploy/compose/dev/docker-compose.dev.yml")
     assert "--reload" in backend["command"]
     assert "--workers" not in backend["command"]
     assert "--no-proxy-headers" in backend["command"]
@@ -148,8 +162,8 @@ def test_dev_override_pins_one_process_because_reload_is_single_process() -> Non
 
 def test_no_overlay_sets_a_bare_uvicorn_command_for_the_backend() -> None:
     """Only the dev override may name uvicorn directly; everything else goes through the script."""
-    for path in sorted(REPO.glob("docker-compose*.yml")):
-        if path.name == "docker-compose.override.yml":
+    for path in compose_files(REPO):
+        if path.relative_to(REPO).as_posix() == "deploy/compose/dev/docker-compose.dev.yml":
             continue
         for line in path.read_text().splitlines():
             if line.strip().startswith("command:") and "uvicorn app.main" in line:

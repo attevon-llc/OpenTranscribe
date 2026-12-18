@@ -187,7 +187,7 @@ tasks should stay thin and call in here.
   model: the engine installs every model set itself (`local_models/engine_install.py` asks it,
   `AdminService.InstallModelSet`), sending `HF_TOKEN` only for a set its manifest marks gated (none
   is). The stored-token service and `/admin/hf-token` are gone; `HUGGINGFACE_TOKEN` is read only by the
-  optional `docker-compose.llm-test.yml` and `docker-compose.embeddings.yml` overlays. `v486` deletes the
+  optional `deploy/compose/dev/docker-compose.llm-test.yml` and `deploy/compose/services/docker-compose.embeddings.yml` overlays. `v486` deletes the
   `transcription.hf_access_token_encrypted` row an upgraded install would otherwise keep unread.
 - **Ops** — backup/recovery, cleanup, migration lock+progress, task detection/filtering/recovery,
   system settings, usage, GDPR erasure (`gdpr_erasure_service.py` with `gdpr_erasure_steps.py` and `gdpr_voiceprint_erasure.py` +

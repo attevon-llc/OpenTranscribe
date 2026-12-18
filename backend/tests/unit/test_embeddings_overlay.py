@@ -1,6 +1,6 @@
 """Static guards for the TEI (text-embeddings-inference) compose overlays.
 
-``docker-compose.embeddings.yml`` + ``docker-compose.embeddings-gpu.yml`` are optional and
+``deploy/compose/services/docker-compose.embeddings.yml`` + ``docker-compose.embeddings-gpu-<slot>.yml`` are optional and
 opt-in (``./opentr.sh start dev --with-embeddings[=<slots>]``). Nothing here starts a container; it
 reads the YAML. The properties checked are the ones the v0.8.0 search plan (section 2.7) and the
 repo's standing rules require and that fail silently if lost: a digest-pinned image, a pinned
@@ -18,9 +18,11 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
-CPU = ROOT / "docker-compose.embeddings.yml"
+CPU = ROOT / "deploy/compose/services/docker-compose.embeddings.yml"
 SLOTS = ("a", "b", "c")
-GPU_FILES = {k: ROOT / f"docker-compose.embeddings-gpu-{k}.yml" for k in SLOTS}
+GPU_FILES = {
+    k: ROOT / f"deploy/compose/services/docker-compose.embeddings-gpu-{k}.yml" for k in SLOTS
+}
 TEI_SERVICES = tuple(f"text-embeddings-{k}" for k in SLOTS)
 
 

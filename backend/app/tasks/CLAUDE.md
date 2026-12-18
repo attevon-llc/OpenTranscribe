@@ -211,7 +211,7 @@ indexing → WebSocket notification.
   **Never put `queue=` in a task decorator**: Celery merges the route UNDER the task's own
   options, so a decorator queue silently overrides `task_routes` (the same test forbids it).
 - ⚠️ **A valid route is not a drained route, and `--lite` is where they diverge.**
-  `docker-compose.lite.yml` scales BOTH `gpu` consumers (`celery-worker`,
+  `deploy/compose/docker-compose.lite.yml` scales BOTH `gpu` consumers (`celery-worker`,
   `celery-worker-gpu-scaled`) to `replicas: 0`, so anything pinned to `gpu` there is
   published into a queue nothing drains — no error, no retry, and the API has already
   answered 200 (issue #865, and issue #584 for one earlier instance of the same shape).
@@ -372,7 +372,7 @@ A structural "does it call session_scope" test is not enough.
   `postprocess.py` comment and the `redaction_task.py` docstring claimed "always" until #296.)
 - Multi-GPU: `--gpu-scale` runs **one engine per card** (`ENGINE_GPU_DEVICE_IDS`, default
   `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID`; `ot-engine`, then `ot-engine-b`/`-c`/`-d` of
-  `docker-compose.engine-scale.yml`). `celery-worker-gpu-scaled` only hands `gpu`-queue jobs to
+  `deploy/compose/docker-compose.engine-scale.yml`). `celery-worker-gpu-scaled` only hands `gpu`-queue jobs to
   the engine `engine_client/dispatch.py` picks from the fleet registry (`--concurrency` =
   `GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); live sessions go to an engine
   with free slots (`services/live/engine_pick.py`); `system.update_gpu_stats` reports each

@@ -4,11 +4,11 @@
 # Works with both dev and prod modes.
 #
 # Usage with local build (recommended for testing):
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.local.yml -f docker-compose.pki.yml up -d
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.local.yml -f deploy/compose/docker-compose.pki.yml up -d
 #
 # Or use opentr.sh then add PKI:
 #   ./opentr.sh start prod --build
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.local.yml -f docker-compose.pki.yml up -d frontend
+#   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.local.yml -f deploy/compose/docker-compose.pki.yml up -d frontend
 #
 # Setup:
 #   1. Generate test certificates: ./scripts/pki/setup-test-pki.sh
@@ -28,7 +28,7 @@ services:
       # backend (frontend/nginx-pki.conf), so `request.client.host` is that proxy for
       # every API request. Without a trusted-proxy list all callers share one
       # rate-limit bucket and the audit log records the proxy instead of the user.
-      # See docker-compose.nginx.yml for why the default is Docker's own pool rather
+      # See deploy/compose/docker-compose.nginx.yml for why the default is Docker's own pool rather
       # than the full RFC1918 set. Override in .env if Docker's pool is customised.
       #
       # Note this is the RATE LIMIT / audit resolver, which is separate from

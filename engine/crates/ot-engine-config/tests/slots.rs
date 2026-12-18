@@ -1,5 +1,5 @@
 //! The operator files of the engines `--gpu-scale` adds (`engine/config/slots/`, mounted by
-//! `docker-compose.engine-scale.yml`): each loads over the defaults and gives its engine a speakrs
+//! `deploy/compose/docker-compose.engine-scale.yml`): each loads over the defaults and gives its engine a speakrs
 //! tune file of its own, so two cards never share one (speakrs keys a tune file by the device and
 //! re-tunes when another card's key is in it).
 

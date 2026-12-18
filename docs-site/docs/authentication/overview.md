@@ -345,7 +345,7 @@ codes.
   request deadline, or the database down), sign-in answers **503 with `Retry-After`** and
   records **no** lockout attempt, since no password was checked. A wrong password with the
   database healthy is still the same counted 401 as an unknown account.
-- The dev stack relaxes both (`docker-compose.override.yml`: 120 requests/min, lockout threshold
+- The dev stack relaxes both (`deploy/compose/dev/docker-compose.dev.yml`: 120 requests/min, lockout threshold
   100). Production never loads that overlay.
 
 ## Transactional auth email

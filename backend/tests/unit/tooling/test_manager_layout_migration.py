@@ -40,22 +40,23 @@ MANIFEST = REPO_ROOT / "release-manifest.txt"
 # overlays the offline installer of those tags copied (`git show <tag>:<file>`, read 2026-12-17).
 # The last four of the first group are the ones no current release ships.
 OLD_RELEASE_OVERLAYS = {
-    "docker-compose.prod.yml",
-    "docker-compose.gpu.yml",
-    "docker-compose.gpu-scale.yml",
-    "docker-compose.nginx.yml",
-    "docker-compose.backup.yml",
-    "docker-compose.scratch-tmpfs.yml",
-    "docker-compose.lite.yml",
-    "docker-compose.db-roles.yml",
+    "docker-compose.prod.yml",  # move-map: keep
+    "docker-compose.gpu.yml",  # move-map: keep
+    "docker-compose.gpu-scale.yml",  # move-map: keep
+    "docker-compose.nginx.yml",  # move-map: keep
+    "docker-compose.backup.yml",  # move-map: keep
+    "docker-compose.scratch-tmpfs.yml",  # move-map: keep
+    "docker-compose.lite.yml",  # move-map: keep
+    "docker-compose.db-roles.yml",  # move-map: keep
     "docker-compose.gpu-split.yml",
     "docker-compose.blackwell.yml",
     "docker-compose.diar-native.yml",
     "docker-compose.diar-native-gpu.yml",
-    "docker-compose.offline.yml",
+    "docker-compose.offline.yml",  # move-map: keep
 }
 REMOVED = ["docker-compose.blackwell.yml", "docker-compose.diar-native.yml"]
-STILL_SHIPPED = "docker-compose.prod.yml"
+# Where this release ships it (decision D2); the same file at the root is the 0.6.x layout.
+STILL_SHIPPED = "deploy/compose/docker-compose.prod.yml"
 USER_OVERLAY = "docker-compose.my-site.yml"
 
 BLOCK = re.compile(
@@ -100,6 +101,7 @@ def _old_install(tmp_path: Path) -> Path:
     (install / ".env").write_text("REDIS_PASSWORD=s3cret # kept\nOT_IMAGE_TAG=v0.6.1\n")
     (install / "docker-compose.yml").write_text("services: {}\n")
     for name in [*REMOVED, STILL_SHIPPED, USER_OVERLAY]:
+        (install / name).parent.mkdir(parents=True, exist_ok=True)
         (install / name).write_text(f"# {name}\n")
     (install / "release-manifest.txt").write_text(MANIFEST.read_text(encoding="utf-8"))
     return install
@@ -161,7 +163,7 @@ def test_the_old_layout_is_archived(tmp_path: Path):
 
 @pytest.mark.parametrize("marker", ["dir", "file"])
 def test_a_git_checkout_is_never_migrated(tmp_path: Path, marker: str):
-    """A dev checkout tracks docker-compose.offline.yml: starting from it must not move or stop anything."""
+    """A dev checkout tracks deploy/compose/docker-compose.offline.yml: starting from it must not move or stop anything."""
     install = _old_install(tmp_path)
     if marker == "dir":
         (install / ".git").mkdir()
@@ -178,7 +180,7 @@ def test_a_git_checkout_is_never_migrated(tmp_path: Path, marker: str):
 
 
 def test_only_the_run_folder_is_private_not_backups_itself(tmp_path: Path):
-    """docker-compose.backup.yml bind-mounts ./backups for another uid, so it keeps the normal umask."""
+    """deploy/compose/docker-compose.backup.yml bind-mounts ./backups for another uid, so it keeps the normal umask."""
     install = _old_install(tmp_path)
 
     out = _run_migration(tmp_path, install)
@@ -364,16 +366,17 @@ def _run_offline_install(tmp_path: Path, *, front_end: bool) -> tuple[Path, str]
     (package / "config").mkdir(parents=True)
     for name in [
         "docker-compose.yml",
-        "docker-compose.offline.yml",
-        "docker-compose.gpu-scale.yml",
+        "deploy/compose/docker-compose.offline.yml",
+        "deploy/compose/docker-compose.gpu-scale.yml",
     ]:
+        (package / "config" / name).parent.mkdir(parents=True, exist_ok=True)
         (package / "config" / name).write_text(f"# {name}\n")
     install = tmp_path / "opt"
     install.mkdir()
     (install / ".env").write_text("A=1\n")
     for name in [
         "docker-compose.yml",
-        "docker-compose.offline.yml",
+        "docker-compose.offline.yml",  # move-map: keep
         "docker-compose.diar-native.yml",
         USER_OVERLAY,
     ]:
@@ -414,7 +417,9 @@ def test_the_offline_installer_archives_what_the_package_no_longer_installs(tmp_
     [backup] = _backups(install)
     assert (backup / "docker-compose.diar-native.yml").exists()
     assert not (install / "docker-compose.diar-native.yml").exists()
-    assert (install / "docker-compose.offline.yml").exists(), "the package still installs it"
+    # The package installs the offline overlay under deploy/compose/ now, so the root copy goes too.
+    assert (backup / "docker-compose.offline.yml").exists()  # move-map: keep
+    assert not (install / "docker-compose.offline.yml").exists()  # move-map: keep
     assert (install / USER_OVERLAY).exists()
     # Stopped by the install's own front end, whose chain still names the overlay being retired,
     # before anything moved; no hand-built compose chain beside it.

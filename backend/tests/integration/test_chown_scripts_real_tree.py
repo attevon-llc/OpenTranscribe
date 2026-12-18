@@ -37,6 +37,7 @@ import pytest
 
 from tests.docker_ops import TEST_ARTIFACT_LABEL
 from tests.docker_ops import no_compose_identity
+from tests.fixtures.compose_tree import compose_files
 from tests.unit.test_chown_script_targets import EXPECTED_OWNER
 
 pytestmark = [
@@ -64,7 +65,7 @@ def _resolve_local_backend_image() -> str | None:
     """Prefer ``opentranscribe-backend:latest``; else the first locally-present image tag
     referenced by ``docker-compose*.yml``. Never builds or pulls anything."""
     candidates = ["opentranscribe-backend:latest"]
-    for compose_file in sorted(_REPO_ROOT.glob("docker-compose*.yml")):
+    for compose_file in compose_files(_REPO_ROOT):
         for match in re.finditer(
             r"image:\s*(?:\$\{[^}]*:-)?(\S*opentranscribe-backend\S*?):?(?:\$\{[^}]*\})?[\"'}]?\s*$",
             compose_file.read_text(encoding="utf-8"),

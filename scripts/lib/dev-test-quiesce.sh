@@ -86,7 +86,7 @@ except Exception as exc:
 if await_stable is not None:
     t0 = time.monotonic()
     # Capped at 60% of the budget, deliberately. A backend that is flapping (see the
-    # --reload-dir note in docker-compose.override.yml) never produces 3 consecutive 200s,
+    # --reload-dir note in deploy/compose/dev/docker-compose.dev.yml) never produces 3 consecutive 200s,
     # and an uncapped leg 1 would eat the whole budget and leave OpenSearch reported as
     # "NOT SETTLED after 0s" having never been probed — measured, on the first live run.
     problem = await_stable(backend_url, required=3, budget=max(5.0, budget * 0.6))

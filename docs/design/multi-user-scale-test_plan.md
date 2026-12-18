@@ -66,7 +66,7 @@ file has a path, and every phase has exit criteria and verification.
 | Direct-row corpus injection with deterministic ids and run manifest | `backend/app/scripts/corpus_injection/` | Pattern and code for the builder |
 | Seeded synthetic meeting generator (SplitMix64, byte-identical) | `backend/tests/eval/synthetic/` | Public seed library, deterministic RNG |
 | E2E/Playwright stack | `backend/tests/e2e/` | Capturing real page call bundles (HAR) |
-| Prometheus + Grafana overlay | `docker-compose.monitoring.yml`, `monitoring/` | Extended by the load overlay |
+| Prometheus + Grafana overlay | `deploy/compose/services/docker-compose.monitoring.yml`, `monitoring/` | Extended by the load overlay |
 | Metrics | `app/core/metrics.py` (`http_request_duration_seconds`, `http_requests_in_flight`, `db_query_duration_seconds`, `db_queries_per_request`, `cache_operations_total`, `celery_queue_depth`, `celery_queue_reserved`, `celery_queue_oldest_unacked_age_seconds`, `celery_queue_orphaned`); `app/core/stage_timing.py` (`pipeline_stage_duration_seconds`, #1170) | Server-side truth |
 | In flight | #1172: `celery_task_queue_wait_seconds`, `celery_queue_oldest_message_age_seconds` | Queue-wait SLOs. **Dependency for P3.** |
 | Older benchmark scripts | `scripts/benchmark_concurrent_uploads.py`, `scripts/benchmark_upload_matrix.py`, `backend/scripts/benchmark_queries.py` | Kept; the new framework supersedes them for multi-user work |

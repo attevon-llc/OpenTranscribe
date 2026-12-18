@@ -26,7 +26,7 @@ import os
 import tempfile
 from pathlib import Path
 
-# The dev stack's host port mappings (docker-compose.override.yml). Injecting
+# The dev stack's host port mappings (deploy/compose/dev/docker-compose.dev.yml). Injecting
 # into these is almost always a mistake — use ./opentr.sh start dev --fresh.
 LIVE_DEV_PORTS = {"POSTGRES_PORT": "5176", "OPENSEARCH_PORT": "5180", "MINIO_PORT": "5178"}
 

@@ -72,7 +72,10 @@ def _make_arm64_install(
     install = tmp_path / "install"
     install.mkdir(parents=True)
     (install / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
-    (install / "docker-compose.prod.yml").write_text("services: {}\n", encoding="utf-8")
+    (install / "deploy/compose/docker-compose.prod.yml").parent.mkdir(parents=True, exist_ok=True)
+    (install / "deploy/compose/docker-compose.prod.yml").write_text(
+        "services: {}\n", encoding="utf-8"
+    )
 
     scripts_dir = install / "scripts"
     scripts_dir.mkdir()

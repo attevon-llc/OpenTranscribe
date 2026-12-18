@@ -31,7 +31,7 @@ services:
   # ASR_ALLOW_PRIVATE_ENDPOINTS: "mock-asr" is a private compose hostname, and the
   # #594 SSRF guard refuses any non-default Gladia base URL — env-var- or
   # config-supplied alike — unless this is set, mirroring how
-  # docker-compose.mock-llm.yml sets LLM_ALLOW_PRIVATE_ENDPOINTS for the identical
+  # deploy/compose/dev/docker-compose.mock-llm.yml sets LLM_ALLOW_PRIVATE_ENDPOINTS for the identical
   # reason.
   backend:
     environment:

@@ -1212,10 +1212,10 @@ report_voiceprint_consistency() {
 #   $1 compose_files  the `-f` chain to address the running stack, unquoted and
 #                      word-split at every `docker compose $compose_files ...` call site
 #                      (# shellcheck disable=SC2086, the same idiom opentranscribe.sh already
-#                      uses at its own compose call sites). "" for opentr.sh — a repo clone
-#                      auto-loads docker-compose.override.yml, which supplies image:/build:
-#                      for every application service, so bare `docker compose` is
-#                      byte-identical to what opentr.sh ran before this move.
+#                      uses at its own compose call sites). "" for opentr.sh — it exports
+#                      COMPOSE_FILE (the base file and deploy/compose/dev/docker-compose.dev.yml,
+#                      which supplies image:/build: for every application service), so its
+#                      bare `docker compose` addresses the dev stack.
 #                      "$(get_compose_files)" for opentranscribe.sh. MEASURED (issue #613):
 #                      the base compose file ALONE is not a valid compose project — it
 #                      declares image: for only postgres/minio/redis/opensearch, and neither
@@ -1438,7 +1438,7 @@ restore_database() {
       echo "❌ Error: fetch of $s3_name failed — see the error above. Nothing was touched."
       exit 1
     fi
-    # fetch_backup.py writes into cfg["destination"], which docker-compose.backup.yml
+    # fetch_backup.py writes into cfg["destination"], which deploy/compose/docker-compose.backup.yml
     # mounts at /backups <- BACKUP_HOST_PATH on the host — the same default the
     # --with-backup overlay documents. If backup.destination was reconfigured in the
     # admin UI to something other than the default /backups, this guess can miss; the

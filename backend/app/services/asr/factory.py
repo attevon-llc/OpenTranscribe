@@ -29,7 +29,7 @@ logger.addFilter(MessageFreeTracebackFilter())
 def _guard_local_allowed() -> None:
     """Raise if resolving to ``LocalASRProvider`` is not viable under this deployment.
 
-    Lite deployments (``DEPLOYMENT_MODE=lite``, set by ``docker-compose.lite.yml``) ship
+    Lite deployments (``DEPLOYMENT_MODE=lite``, set by ``deploy/compose/docker-compose.lite.yml``) ship
     from ``requirements-lite.txt``, which has no whisperx/faster-whisper — that image is
     cloud-ASR-only by design. Without this guard, resolution silently returns
     ``LocalASRProvider()`` and the failure only surfaces much later, deep in a Celery GPU

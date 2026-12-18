@@ -1,7 +1,7 @@
 """With the database role split, only the migrate step holds owner (DDL) credentials.
 
 docs/design/migrate_job_plan.md: the one-shot ``migrate`` service owns migrations, so under
-``docker-compose.db-roles.yml`` the API and every worker connect with the runtime role only
+``deploy/compose/docker-compose.db-roles.yml`` the API and every worker connect with the runtime role only
 (the owner password and ``MIGRATION_DATABASE_URL`` are blanked, ``RUN_MIGRATIONS_ON_STARTUP``
 is false), and ``migrate`` keeps them.
 
@@ -52,13 +52,13 @@ OWNER_KEYS = ("POSTGRES_PASSWORD", "MIGRATION_DATABASE_URL")
 CHAINS = {
     "prod+db-roles": (
         "docker-compose.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.db-roles.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.db-roles.yml",
     ),
     "dev+db-roles": (
         "docker-compose.yml",
-        "docker-compose.override.yml",
-        "docker-compose.db-roles.yml",
+        "deploy/compose/dev/docker-compose.dev.yml",
+        "deploy/compose/docker-compose.db-roles.yml",
     ),
 }
 

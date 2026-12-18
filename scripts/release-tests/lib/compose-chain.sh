@@ -3,8 +3,8 @@
 #
 # WHY THIS FILE EXISTS
 #
-# Both scenarios used to hand-build `-f docker-compose.yml -f docker-compose.prod.yml
-# [-f docker-compose.gpu.yml]` from their own TEST_USE_GPU variable. That is a second
+# Both scenarios used to hand-build `-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml
+# [-f deploy/compose/docker-compose.gpu.yml]` from their own TEST_USE_GPU variable. That is a second
 # implementation of `opentranscribe.sh:get_compose_files()`, and it meant the shipped
 # selector — GPU vs CPU-only, nginx, scheduled backup — was never exercised by a release
 # gate. release-manifest.txt's own header records what that costs: a fresh install
@@ -57,7 +57,7 @@ cc_chain_files() {
 #   does: an optional entry this SOURCE TREE does not actually carry is skipped, not
 #   reported. Both readers of release-manifest.txt used to disagree here — this one
 #   ignored `optional` outright — which is currently harmless (the optional
-#   overlays, such as docker-compose.backup.yml, all exist in this checkout) but would silently produce a false FAIL in
+#   overlays, such as deploy/compose/docker-compose.backup.yml, all exist in this checkout) but would silently produce a false FAIL in
 #   cc_assert_chain's "every compose overlay ... was downloaded" check the day either
 #   one is genuinely absent from a release's source tree.
 cc_manifest_compose_overlays() {
@@ -69,7 +69,7 @@ cc_manifest_compose_overlays() {
         path="$(printf '%s' "$line" | cut -f1 | tr -d '[:space:]')"
         flags="$(printf '%s' "$line" | cut -s -f2)"
         [[ -n "$path" ]] || continue
-        case "$path" in docker-compose*.yml) ;; *) continue ;; esac
+        case "${path##*/}" in docker-compose*.yml) ;; *) continue ;; esac
         case ",$flags," in
             *,optional,*) [[ -f "$repo_root/$path" ]] || continue ;;
         esac
@@ -78,7 +78,7 @@ cc_manifest_compose_overlays() {
 }
 
 # cc_expected_gpu_overlay INSTALL_DIR
-#   Echo the GPU overlay this HOST should get: "docker-compose.gpu.yml", or "" for none.
+#   Echo the GPU overlay this HOST should get: "deploy/compose/docker-compose.gpu.yml", or "" for none.
 #   Derived from two facts, not from get_compose_files(): the operator's opt-out and
 #   docker's advertised runtimes.
 cc_expected_gpu_overlay() {
@@ -101,7 +101,7 @@ cc_expected_gpu_overlay() {
     # SIGPIPE (141) and `pipefail` makes 141 the PIPELINE's status. A host that DOES advertise
     # the nvidia runtime then reads as one that does not, and this function is the ORACLE the
     # rehearsal's "GPU overlay matches this host's hardware" assertion compares against: it
-    # would expect `<none>` while `opentranscribe.sh` correctly resolved docker-compose.gpu.yml,
+    # would expect `<none>` while `opentranscribe.sh` correctly resolved deploy/compose/docker-compose.gpu.yml,
     # i.e. a rehearsal reporting a wrong verdict about GPU support on a GPU host.
     #
     # ⚠️ This is NOT made safe by `docker info` being small (1,609 B here, ~40x under the 64 KB
@@ -113,34 +113,34 @@ cc_expected_gpu_overlay() {
         echo ""; return 0
     fi
 
-    if [[ -f "$dir/docker-compose.gpu.yml" ]]; then
-        echo "docker-compose.gpu.yml"; return 0
+    if [[ -f "$dir/deploy/compose/docker-compose.gpu.yml" ]]; then
+        echo "deploy/compose/docker-compose.gpu.yml"; return 0
     fi
     echo ""
 }
 
-# cc_expected_nginx_overlay INSTALL_DIR — "docker-compose.nginx.yml" or ""
+# cc_expected_nginx_overlay INSTALL_DIR — "deploy/compose/docker-compose.nginx.yml" or ""
 cc_expected_nginx_overlay() {
     local dir="$1" name=""
     name="$(grep -E '^NGINX_SERVER_NAME=' "$dir/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "' || true)"
-    if [[ -n "$name" && -f "$dir/docker-compose.nginx.yml" &&
+    if [[ -n "$name" && -f "$dir/deploy/compose/docker-compose.nginx.yml" &&
         -f "$dir/${NGINX_CERT_FILE:-nginx/ssl/server.crt}" &&
         -f "$dir/${NGINX_CERT_KEY:-nginx/ssl/server.key}" ]]; then
-        echo "docker-compose.nginx.yml"
+        echo "deploy/compose/docker-compose.nginx.yml"
     else
         echo ""
     fi
 }
 
-# cc_expected_backup_overlay INSTALL_DIR — "docker-compose.backup.yml" or ""
+# cc_expected_backup_overlay INSTALL_DIR — "deploy/compose/docker-compose.backup.yml" or ""
 #   Keyed on the DEDICATED toggle, never on BACKUP_HOST_PATH: .env.example ships that
 #   set, so a truthiness test would enable the overlay (and its OpenSearch path.repo
 #   recreate) for every install (issue #616).
 cc_expected_backup_overlay() {
     local dir="$1" enabled=""
     enabled="$(grep -E '^BACKUP_OVERLAY_ENABLED=' "$dir/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d ' "' || true)"
-    if [[ "$enabled" == "true" && -f "$dir/docker-compose.backup.yml" ]]; then
-        echo "docker-compose.backup.yml"
+    if [[ "$enabled" == "true" && -f "$dir/deploy/compose/docker-compose.backup.yml" ]]; then
+        echo "deploy/compose/docker-compose.backup.yml"
     else
         echo ""
     fi
@@ -175,8 +175,8 @@ cc_assert_chain() {
     # Order is not cosmetic: compose merges later -f files ONTO earlier ones, and the
     # base file is what carries every service definition.
     as_assert_eq "$label: base compose file is first" "docker-compose.yml" "${files[0]}"
-    if [[ -f "$dir/docker-compose.prod.yml" ]]; then
-        as_assert_eq "$label: prod overlay is second" "docker-compose.prod.yml" "${files[1]:-<none>}"
+    if [[ -f "$dir/deploy/compose/docker-compose.prod.yml" ]]; then
+        as_assert_eq "$label: prod overlay is second" "deploy/compose/docker-compose.prod.yml" "${files[1]:-<none>}"
     fi
 
     # A chain naming a file the deployment does not have is the silent-degradation
@@ -211,9 +211,9 @@ cc_assert_chain() {
     local got_gpu="" got_nginx="" got_backup=""
     for f in "${files[@]}"; do
         case "$f" in
-            docker-compose.gpu.yml) got_gpu="$f" ;;
-            docker-compose.nginx.yml) got_nginx="$f" ;;
-            docker-compose.backup.yml) got_backup="$f" ;;
+            deploy/compose/docker-compose.gpu.yml) got_gpu="$f" ;;
+            deploy/compose/docker-compose.nginx.yml) got_nginx="$f" ;;
+            deploy/compose/docker-compose.backup.yml) got_backup="$f" ;;
         esac
     done
 

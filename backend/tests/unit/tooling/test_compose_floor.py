@@ -118,7 +118,8 @@ def test_the_offline_manager_refuses_an_old_compose_before_it_starts_anything(
 ):
     install = tmp_path / "install"
     (install / "scripts").mkdir(parents=True)
-    for name in ("docker-compose.yml", "docker-compose.offline.yml", ".env"):
+    for name in ("docker-compose.yml", "deploy/compose/docker-compose.offline.yml", ".env"):
+        (install / name).parent.mkdir(parents=True, exist_ok=True)
         (install / name).write_text("services: {}\n" if name.endswith(".yml") else "A=1\n")
     block = _BLOCK.search(MANAGER.read_text(encoding="utf-8"))
     assert block

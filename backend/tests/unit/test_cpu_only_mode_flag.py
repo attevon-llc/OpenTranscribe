@@ -292,7 +292,12 @@ def _opentr_sandbox(tmp_path: Path) -> tuple[Path, Path]:
         dirs_exist_ok=True,
     )
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
-    for overlay in ("docker-compose.yml", "docker-compose.override.yml", "docker-compose.gpu.yml"):
+    for overlay in (
+        "docker-compose.yml",
+        "deploy/compose/dev/docker-compose.dev.yml",
+        "deploy/compose/docker-compose.gpu.yml",
+    ):
+        (checkout / overlay).parent.mkdir(parents=True, exist_ok=True)
         (checkout / overlay).write_text("services: {}\n", encoding="utf-8")
     (checkout / ".env").write_text("GPU_DEVICE_ID=0\n", encoding="utf-8")
 
@@ -331,12 +336,12 @@ def _dry_run_start(tmp_path: Path, *flags: str) -> tuple[list[str], str]:
 def test_opentr_start_without_cpu_adds_the_gpu_overlay_on_an_nvidia_host(tmp_path: Path):
     """Control: the sandbox really is an NVIDIA host, so the next test can fail."""
     chain, _ = _dry_run_start(tmp_path)
-    assert "docker-compose.gpu.yml" in chain
+    assert "deploy/compose/docker-compose.gpu.yml" in chain
 
 
 def test_opentr_start_cpu_skips_the_gpu_overlay_and_says_so(tmp_path: Path):
     chain, output = _dry_run_start(tmp_path, "--cpu")
-    assert "docker-compose.gpu.yml" not in chain, chain
+    assert "deploy/compose/docker-compose.gpu.yml" not in chain, chain
     assert "CPU-only mode enabled" in output, output
     assert "Detecting hardware configuration" not in output, (
         "--cpu must skip detect_and_configure_hardware entirely"

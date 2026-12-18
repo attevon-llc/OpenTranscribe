@@ -8,7 +8,7 @@ content is canned, which is the one part that needs a paid vendor account.
 
 Two ways to get a server, tried in order:
 
-1. The ``mock-asr`` container from ``docker-compose.mock-asr.yml``
+1. The ``mock-asr`` container from ``deploy/compose/dev/docker-compose.mock-asr.yml``
    (``./opentr.sh start dev --with-mock-asr``). Preferred, because the BACKEND
    can reach it too — required for anything that drives the app over HTTP.
 2. A subprocess on a free port, started per session. Enough for tests that call
@@ -22,7 +22,7 @@ backend container is the container, not the host.
 ``base_url`` — :func:`register_mock_gladia_asr_config` sets one to
 ``mock_asr_base_url_for_backend``, so that alone is enough for a real pipeline run
 to reach the mock. ``GLADIA_API_BASE_URL`` remains a fallback for flows that never
-save a config at all (release-rehearsal scripts); ``docker-compose.mock-asr.yml``
+save a config at all (release-rehearsal scripts); ``deploy/compose/dev/docker-compose.mock-asr.yml``
 still sets it on ``backend``/``celery-cloud-asr-worker`` when the stack is started
 with ``--with-mock-asr``, alongside ``ASR_ALLOW_PRIVATE_ENDPOINTS=true`` — required
 because ``mock-asr`` is a private compose hostname and the #594 SSRF guard refuses

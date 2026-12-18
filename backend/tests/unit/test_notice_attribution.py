@@ -121,7 +121,7 @@ def test_backend_dockerfiles_build_context_cannot_reach_root_notice():
     """Documents WHY the manifest entry above is required, not merely sufficient.
 
     Both backend Dockerfiles COPY the full build context (`COPY --chown=... . .`), but
-    docker-compose.prod.yml scopes that context to ./backend -- a repo-root NOTICE is
+    deploy/compose/docker-compose.prod.yml scopes that context to ./backend -- a repo-root NOTICE is
     never inside it. If this ever changes (e.g. the compose context widens to the repo
     root), a Dockerfile COPY becomes a second valid shipping mechanism and this test
     should be revisited rather than treated as a permanent constraint.

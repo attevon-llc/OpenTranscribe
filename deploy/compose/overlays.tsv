@@ -1,0 +1,37 @@
+flag	file	kind	modes	shipped
+start prod	deploy/compose/docker-compose.prod.yml	mode	prod	yes
+auto:nvidia-runtime	deploy/compose/docker-compose.gpu.yml	mode	dev,prod	yes
+auto:nvidia-runtime	deploy/compose/docker-compose.engine-gpu.yml	mode	dev,prod,offline	yes
+--gpu-scale	deploy/compose/docker-compose.gpu-scale.yml	mode	dev,prod,offline	yes
+--gpu-scale	deploy/compose/docker-compose.engine-scale.yml	mode	dev,prod	no
+--lite|env:DEPLOYMENT_MODE=lite	deploy/compose/docker-compose.lite.yml	mode	dev,prod	yes
+env:NGINX_SERVER_NAME	deploy/compose/docker-compose.nginx.yml	mode	dev,prod	yes
+--with-pki	deploy/compose/docker-compose.pki.yml	mode	prod	no
+offline-package	deploy/compose/docker-compose.offline.yml	mode	offline	no
+env:DB_APP_USER	deploy/compose/docker-compose.db-roles.yml	mode	dev,prod	yes
+--with-backup|env:BACKUP_OVERLAY_ENABLED	deploy/compose/docker-compose.backup.yml	mode	dev,prod	yes
+--with-scratch-tmpfs|env:SCRATCH_TMPFS	deploy/compose/docker-compose.scratch-tmpfs.yml	mode	dev,prod	yes
+--demo|env:DEMO_MODE	deploy/compose/docker-compose.demo.yml	mode	dev,prod	yes
+auto:demo-behind-nginx	deploy/compose/docker-compose.demo-cloudflare.yml	mode	dev,prod	yes
+--local|--build	deploy/compose/docker-compose.local.yml	mode	prod	no
+--nas	deploy/compose/docker-compose.nas.yml	mode	dev,prod	no
+--with-watch	deploy/compose/docker-compose.watch.yml	mode	dev,prod	no
+--with-monitoring	deploy/compose/services/docker-compose.monitoring.yml	service	dev,prod	no
+--with-embeddings	deploy/compose/services/docker-compose.embeddings.yml	service	dev,prod	no
+--with-embeddings=a:gpu	deploy/compose/services/docker-compose.embeddings-gpu-a.yml	service	dev,prod	no
+--with-embeddings=b:gpu	deploy/compose/services/docker-compose.embeddings-gpu-b.yml	service	dev,prod	no
+--with-embeddings=c:gpu	deploy/compose/services/docker-compose.embeddings-gpu-c.yml	service	dev,prod	no
+start dev	deploy/compose/dev/docker-compose.dev.yml	dev	dev	no
+--with-keycloak-test	deploy/compose/dev/docker-compose.keycloak.yml	dev	dev,prod	no
+--with-authentik-test	deploy/compose/dev/docker-compose.authentik.yml	dev	dev,prod	no
+--with-ldap-test	deploy/compose/dev/docker-compose.ldap-test.yml	dev	dev,prod	no
+--with-ldap-test	deploy/compose/dev/docker-compose.ldap-test-trust.yml	dev	dev,prod	no
+--with-smb-test	deploy/compose/dev/docker-compose.smb-test.yml	dev	dev,prod	no
+--with-mock-llm	deploy/compose/dev/docker-compose.mock-llm.yml	dev	dev,prod	no
+--with-mock-asr	deploy/compose/dev/docker-compose.mock-asr.yml	dev	dev,prod	no
+--with-llm-test	deploy/compose/dev/docker-compose.llm-test.yml	dev	dev,prod	no
+--with-pki	deploy/compose/dev/docker-compose.pki-dev.yml	dev	dev	no
+--with-engine-sweep	deploy/compose/dev/docker-compose.engine-operator.yml	dev	dev	no
+--with-fast-diarization	deploy/compose/dev/docker-compose.engine-fast-diarization.yml	dev	dev	no
+bench	deploy/compose/dev/docker-compose.bench.yml	dev	dev	no
+bench	deploy/compose/dev/docker-compose.bench-gpu.yml	dev	dev	no

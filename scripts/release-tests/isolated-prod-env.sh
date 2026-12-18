@@ -117,7 +117,7 @@ PY
 
 # The demo tree is the install demo-reset.sh and demo-upgrade.sh act on, so its .env says what the
 # demo host's says (docs-site/docs/operations/public-demo.md, "Set up the host"): lite, demo mode,
-# and nginx with a certificate, which is the reset's fence and loads docker-compose.demo-cloudflare.yml.
+# and nginx with a certificate, which is the reset's fence and loads deploy/compose/docker-compose.demo-cloudflare.yml.
 # Host ports live in .env too, where an install keeps them, so a plain
 # `docker compose` in this tree reaches the isolated stack, never the default ports. opentr.sh offsets a port .env already sets from that value, so `run demo` passes it
 # no --port-offset.

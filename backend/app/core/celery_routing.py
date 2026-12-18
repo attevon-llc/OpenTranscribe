@@ -12,7 +12,7 @@ from app.core.queues import CeleryQueues
 from app.core.queues import gpu_preferred_queue
 
 # Speaker/diarization work that PREFERS a GPU but produces a correct result on CPU
-# (issue #865). All eight were pinned to 'gpu' — a queue `docker-compose.lite.yml`
+# (issue #865). All eight were pinned to 'gpu' — a queue `deploy/compose/docker-compose.lite.yml`
 # scales to zero consumers — so in lite mode every one of them was published into a
 # queue nothing drains, with no error and the API already returned 200. The
 # user-visible shape: a speaker reassignment reports success and the cross-file
@@ -141,7 +141,7 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "regenerate_rename_digests": {"queue": CeleryQueues.CPU},
     "process_speaker_merge_background": {"queue": CeleryQueues.CPU},
     # CPU, not GPU: this task asks the engine's Embed RPC for the vectors of
-    # already-known segments, so it holds no GPU. Lite mode (docker-compose.lite.yml)
+    # already-known segments, so it holds no GPU. Lite mode (deploy/compose/docker-compose.lite.yml)
     # scales the GPU worker to zero replicas, so pinning this to 'gpu' left it queued
     # forever there (issue #584).
     "extract_speaker_embeddings": {"queue": CeleryQueues.CPU},

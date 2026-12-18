@@ -26,7 +26,7 @@ This table is about launch commands and overlays. For what each image can do (lo
 
 | Deployment | Command | Notes |
 |---|---|---|
-| **Dev (default)** | `./opentr.sh start dev` | Vite hot-reload, relaxed auth limits, auto-loads `docker-compose.override.yml`. |
+| **Dev (default)** | `./opentr.sh start dev` | Vite hot-reload, relaxed auth limits, loads `deploy/compose/dev/docker-compose.dev.yml`. |
 | **Production** | `./opentranscribe.sh start` (checkout: `./opentr.sh start prod`) | Docker Hub images, nginx when `NGINX_SERVER_NAME` is set, strict auth. Add `--build` to `./opentr.sh start prod` to build the images from source and start with those instead. |
 | **CPU-only** | `./opentr.sh start dev --cpu` | Full image, local transcription on CPU; skips the GPU overlay. Speaker detection is not switched off by this mode: when a user's speaker-detection choice puts it on this server, it runs on the CPU. To skip it, choose Off in Settings (the old `ENABLE_DIARIZATION` variable is gone; see [Environment Variables](../configuration/environment-variables.md)). |
 | **Lite (cloud only)** | `./opentr.sh start dev --lite` | No GPU. Transcription and speaker detection are done by cloud providers you configure; lite has no local Whisper and no local speaker detection (choosing either is refused with a clear message, issue #1228). Voiceprints for cross-file speaker identification are still computed on this server's CPU, by the engine's CPU build; that is why the lite image still ships `pyannote.audio` and a CPU `torch`. Which image each variant uses and what it can run: [Deployment Variants](../installation/deployment-variants.md). |
@@ -49,12 +49,11 @@ This table is about launch commands and overlays. For what each image can do (lo
 | **AWS (managed OpenSearch + S3)** | `./opentranscribe.sh start` with `.env` set to [the AWS profile](../configuration/environment-variables.md#the-aws-profile) | No dedicated overlay/flag — SigV4 auth, a managed embedding model, native S3, and (on a multi-node domain) `OPENSEARCH_CHUNKS_INDEX_REPLICAS>0` are all plain env vars the existing seams already branch on. |
 
 Flags combine where they make sense (e.g. `--gpu-scale --nas`,
-`--with-monitoring --with-watch`). Mixing dev and prod overlays requires explicit
-flags because the dev override is **not** auto-loaded once you pass other
-overlays.
+`--with-monitoring --with-watch`). The dev file is loaded only because `opentr.sh`
+names it: Compose does not load it by itself, so a hand-written chain must list it.
 
 :::note[PKI in development]
-The dev `--with-pki` flow uses `docker-compose.pki-dev.yml`, which only overrides
+The dev `--with-pki` flow uses `deploy/compose/dev/docker-compose.pki-dev.yml`, which only overrides
 `frontend` + `backend` — every other service comes from the dev override, so the
 override **must** be in the chain (`./opentr.sh` handles this). Because the dev
 override already publishes Vite on `:5173` and the docs site on `:5183`, the PKI
@@ -197,7 +196,7 @@ generate strong random secrets. What is exposed, how to widen it, and the full c
 ## Storage overlay (NAS / NVMe)
 
 By default all primary data lives in **Docker named volumes**. The optional
-NAS/NVMe overlay (`docker-compose.nas.yml`) instead **bind-mounts** custom host
+NAS/NVMe overlay (`deploy/compose/docker-compose.nas.yml`) instead **bind-mounts** custom host
 paths for media (MinIO), the database (PostgreSQL), and the search index
 (OpenSearch), configured in `.env`:
 

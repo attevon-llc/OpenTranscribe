@@ -33,6 +33,7 @@ on:
       - 'backend/alembic/versions/**'
       - 'release-manifest.txt'
       - 'docker-compose*.yml'
+      - 'deploy/compose/**'
       - '.env.example'
       - 'scripts/release/**'
       - 'scripts/validate-deployments.sh'

@@ -55,7 +55,7 @@ password lives where the level enforces expiry (`hardened`, or `custom`; `basic`
 expire passwords). When a local-password account signs in with a password older than that, the login
 sets `must_change_password` and the user must choose a new password before any other request is
 served. Accounts that sign in through LDAP, OIDC or PKI, and accounts with no recorded password
-change time, are not affected. The development stack's `docker-compose.override.yml` sets
+change time, are not affected. The development stack's `deploy/compose/dev/docker-compose.dev.yml` sets
 `PASSWORD_MAX_AGE_DAYS` from `DEV_PASSWORD_MAX_AGE_DAYS` (default `0`, expiry off) so the seeded admin
 never expires; that file is never loaded in production.
 

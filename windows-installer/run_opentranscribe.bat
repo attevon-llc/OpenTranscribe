@@ -172,7 +172,7 @@ echo.
 
 REM Check if services are already running
 echo Checking for existing OpenTranscribe containers...
-docker compose -f "%INSTALL_DIR%config\docker-compose.yml" -f "%INSTALL_DIR%config\docker-compose.offline.yml" ps --services --filter "status=running" >nul 2>&1
+docker compose -f "%INSTALL_DIR%config\docker-compose.yml" -f "%INSTALL_DIR%config\deploy/compose/docker-compose.offline.yml" ps --services --filter "status=running" >nul 2>&1
 if %errorlevel% equ 0 (
     echo OpenTranscribe services are already running.
     echo.
@@ -183,7 +183,7 @@ if %errorlevel% equ 0 (
     echo Application is accessible at: http://localhost:5173
     echo.
     echo To stop OpenTranscribe, close this window or run:
-    echo   docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml down
+    echo   docker compose -f config\docker-compose.yml -f config\deploy/compose/docker-compose.offline.yml down
     echo.
     pause
     exit /b 0
@@ -198,11 +198,11 @@ echo.
 REM Set environment variables for offline mode
 REM
 REM The engine (ot-engine) is a service of docker-compose.yml and is the only processing
-REM path. On an NVIDIA host its GPU reservation (docker-compose.engine-gpu.yml) joins the
+REM path. On an NVIDIA host its GPU reservation (deploy/compose/docker-compose.engine-gpu.yml) joins the
 REM chain; the offline overlay stays LAST so its settings win.
 set "COMPOSE_FILE_BASE=%INSTALL_DIR%config\docker-compose.yml"
-set "COMPOSE_FILE_OFFLINE=%INSTALL_DIR%config\docker-compose.offline.yml"
-set "COMPOSE_FILE_ENGINE_GPU=%INSTALL_DIR%config\docker-compose.engine-gpu.yml"
+set "COMPOSE_FILE_OFFLINE=%INSTALL_DIR%config\deploy/compose/docker-compose.offline.yml"
+set "COMPOSE_FILE_ENGINE_GPU=%INSTALL_DIR%config\deploy/compose/docker-compose.engine-gpu.yml"
 set "ENGINE_GPU_ARG="
 if "%GPU_AVAILABLE%"=="true" if exist "%COMPOSE_FILE_ENGINE_GPU%" set "ENGINE_GPU_ARG=-f "%COMPOSE_FILE_ENGINE_GPU%""
 REM A Windows workstation has its card at index 0; the overlay defaults to card 1.
@@ -229,8 +229,8 @@ if %errorlevel% neq 0 (
     echo.
     echo Troubleshooting:
     echo   1. Check Docker Desktop is running
-    echo   2. Check logs: docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml logs
-    echo   3. Try: docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml down
+    echo   2. Check logs: docker compose -f config\docker-compose.yml -f config\deploy/compose/docker-compose.offline.yml logs
+    echo   3. Try: docker compose -f config\docker-compose.yml -f config\deploy/compose/docker-compose.offline.yml down
     echo   4. Then run this script again
     echo.
     pause
@@ -275,16 +275,16 @@ echo   Useful Commands
 echo ========================================
 echo.
 echo View logs:
-echo   docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml logs -f [service]
+echo   docker compose -f config\docker-compose.yml -f config\deploy/compose/docker-compose.offline.yml logs -f [service]
 echo.
 echo Stop services:
-echo   docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml down
+echo   docker compose -f config\docker-compose.yml -f config\deploy/compose/docker-compose.offline.yml down
 echo.
 echo Restart services:
-echo   docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml restart
+echo   docker compose -f config\docker-compose.yml -f config\deploy/compose/docker-compose.offline.yml restart
 echo.
 echo Check status:
-echo   docker compose -f config\docker-compose.yml -f config\docker-compose.offline.yml ps
+echo   docker compose -f config\docker-compose.yml -f config\deploy/compose/docker-compose.offline.yml ps
 echo.
 echo For detailed documentation, see README-WINDOWS.md
 echo.

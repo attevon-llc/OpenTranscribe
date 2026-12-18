@@ -120,7 +120,7 @@ def budget_rows(compose: dict[str, Any]) -> list[tuple[str, int, int]]:
 
 
 #: Overlays that add a worker's command; merged so its process count is counted too.
-_WORKER_OVERLAYS = (_REPO / "docker-compose.gpu-scale.yml",)
+_WORKER_OVERLAYS = (_REPO / "deploy/compose/docker-compose.gpu-scale.yml",)
 
 
 @pytest.fixture(scope="module")

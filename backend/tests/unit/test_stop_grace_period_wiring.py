@@ -76,16 +76,16 @@ CUDA_HOLDING_SERVICES = frozenset(
 #: a per-overlay override would defeat the drift guard for whichever deployment shape
 #: loads that overlay.
 OVERLAY_FILES = (
-    "docker-compose.override.yml",
-    "docker-compose.gpu.yml",
-    "docker-compose.gpu-scale.yml",
-    "docker-compose.prod.yml",
-    "docker-compose.local.yml",
-    "docker-compose.lite.yml",
-    "docker-compose.offline.yml",
-    "docker-compose.nas.yml",
-    "docker-compose.nginx.yml",
-    "docker-compose.pki.yml",
+    "deploy/compose/dev/docker-compose.dev.yml",
+    "deploy/compose/docker-compose.gpu.yml",
+    "deploy/compose/docker-compose.gpu-scale.yml",
+    "deploy/compose/docker-compose.prod.yml",
+    "deploy/compose/docker-compose.local.yml",
+    "deploy/compose/docker-compose.lite.yml",
+    "deploy/compose/docker-compose.offline.yml",
+    "deploy/compose/docker-compose.nas.yml",
+    "deploy/compose/docker-compose.nginx.yml",
+    "deploy/compose/docker-compose.pki.yml",
 )
 
 
@@ -155,19 +155,19 @@ def test_no_overlay_redefines_the_key():
 
 @pytest.mark.unit
 def test_lite_mode_scales_the_grace_period_to_zero_containers():
-    """Edge case (issue #782 B3): docker-compose.lite.yml sets replicas: 0 on
+    """Edge case (issue #782 B3): deploy/compose/docker-compose.lite.yml sets replicas: 0 on
     celery-worker/celery-worker-gpu-scaled. The grace period key is inert there BY
     CONSTRUCTION -- it applies at container create time, and lite creates none -- which
     this test pins so a future lite-mode change can't silently reintroduce a live
     CUDA-holding container with no grace period."""
-    lite_path = REPO_ROOT / "docker-compose.lite.yml"
+    lite_path = REPO_ROOT / "deploy/compose/docker-compose.lite.yml"
     doc = yaml.safe_load(lite_path.read_text(encoding="utf-8"))
     services = doc["services"]
     for name in ("celery-worker", "celery-worker-gpu-scaled"):
-        assert name in services, f"expected {name} in docker-compose.lite.yml"
+        assert name in services, f"expected {name} in deploy/compose/docker-compose.lite.yml"
         replicas = services[name].get("deploy", {}).get("replicas")
         assert replicas == 0, (
-            f"docker-compose.lite.yml no longer scales {name} to 0 replicas -- if it now "
+            f"deploy/compose/docker-compose.lite.yml no longer scales {name} to 0 replicas -- if it now "
             "creates a real container, that container needs the base file's "
             "stop_grace_period to actually apply, not just be inert"
         )

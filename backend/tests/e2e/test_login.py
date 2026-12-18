@@ -261,7 +261,7 @@ class TestLoginSecurity:
     def test_rate_limiting(self, page: Page, base_url: str):
         """Test repeated failed logins never authenticate the browser.
 
-        Dev relaxes ``RATE_LIMIT_AUTH_PER_MINUTE`` to 120 (docker-compose.override.yml,
+        Dev relaxes ``RATE_LIMIT_AUTH_PER_MINUTE`` to 120 (deploy/compose/dev/docker-compose.dev.yml,
         `DEV_RATE_LIMIT_AUTH_PER_MINUTE`), and this E2E suite always runs against the dev
         stack, so 6 attempts in a tight loop do not reliably cross the rate-limit threshold —
         asserting "the rate-limit UI appeared" would be flaky against the very settings this

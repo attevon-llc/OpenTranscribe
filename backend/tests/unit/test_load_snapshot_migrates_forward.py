@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts" / "perf" / "load" / "tools" / "build_snapshot.sh"
 
@@ -138,7 +140,7 @@ def test_run_profile_prepares_statement_statistics_itself_and_never_in_a_shipped
     assert "stack_target.py prepare --fresh" in readme
     core = (ROOT / "scripts" / "lib" / "stack_core.py").read_text()
     assert "ALTER SYSTEM SET shared_preload_libraries = pg_stat_statements" in core
-    for compose in ROOT.glob("docker-compose*.yml"):
+    for compose in compose_files(ROOT):
         assert "shared_preload_libraries" not in compose.read_text(), compose.name
 
 

@@ -14,6 +14,8 @@ import ast
 import re
 from pathlib import Path
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 APP_DIR = REPO_ROOT / "backend" / "app"
 CONFIG_SRC = APP_DIR / "transcription" / "config.py"
@@ -97,7 +99,7 @@ def test_shadowed_names_are_not_advertised():
         "WHISPER_REPETITION_PENALTY",
         "SOURCE_LANGUAGE",
     )
-    files = [REPO_ROOT / ".env.example", *REPO_ROOT.glob("docker-compose*.yml")]
+    files = [REPO_ROOT / ".env.example", *compose_files(REPO_ROOT)]
     assert len(files) > 5, "compose glob found too few files to mean anything"
     mentions = [
         f"{path.name}: {name}"

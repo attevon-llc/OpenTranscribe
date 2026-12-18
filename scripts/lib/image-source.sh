@@ -7,14 +7,14 @@
 # wave, a soak and the release checks each ran different image IDs.
 #
 #   (default)              dev: `up --build`. prod: pull policy of the compose files.
-#   --build                prod: build_prod_images, then run them (docker-compose.local.yml).
+#   --build                prod: build_prod_images, then run them (deploy/compose/docker-compose.local.yml).
 #   --pull                 prod: `compose pull` first.
 #   --no-build             build and pull nothing: `up --no-build --pull never` (Docker Compose
 #                          `up` reference: --no-build "Don't build an image, even if it's
 #                          policy"; --pull never). A missing image is an error, never a build.
 #   --local-images <tag>   (start only) run the legs `release.sh build` produced, by their bare
 #                          `repo:<tag>` tag, which 40-build.sh points at the host leg.
-#                          prod: OT_IMAGE_TAG=<tag> + docker-compose.local.yml, nothing built.
+#                          prod: OT_IMAGE_TAG=<tag> + deploy/compose/docker-compose.local.yml, nothing built.
 #                          dev:  the dev chain (bind mounts, dev env) on the SHIPPED backend and
 #                                engine. The backend leg is tagged as the dev image name (a name,
 #                                no new bytes); the engine runs by OT_ENGINE_IMAGE. Only the
@@ -107,8 +107,8 @@ image_source_select() {
     local verb="$1"
     COMPOSE_FILES="-f docker-compose.yml"
     if [ "${ENVIRONMENT:-}" != "prod" ]; then
-        # Development: auto-loads docker-compose.override.yml.
-        COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.override.yml"
+        # Development: the dev file, named here (Compose does not load it by itself).
+        COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/dev/docker-compose.dev.yml"
         BUILD_CMD="--build"
         if [ -n "${LOCAL_IMAGES_TAG:-}" ]; then
             echo "🔄 ${verb} in DEVELOPMENT mode on the ${LOCAL_IMAGES_TAG} backend and engine legs..."
@@ -117,13 +117,13 @@ image_source_select() {
             echo "🔄 ${verb} in DEVELOPMENT mode on the images already built (--no-build)..."
             BUILD_CMD="$IMAGE_SOURCE_NO_BUILD_FLAGS"
         else
-            echo "🔄 ${verb} in DEVELOPMENT mode (auto-loads docker-compose.override.yml)..."
+            echo "🔄 ${verb} in DEVELOPMENT mode (deploy/compose/dev/docker-compose.dev.yml)..."
         fi
         return 0
     fi
 
     # Production: base + prod override. The schema is managed by the one-shot migrate service.
-    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.prod.yml"
+    COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.prod.yml"
     if [ "${PULL_FLAG:-}" = "--pull" ] && [ -z "${DRY_RUN_FLAG:-}" ]; then
         echo "⬇️  Forcing pull of latest production images from Docker Hub..."
         # shellcheck disable=SC2086
@@ -135,14 +135,14 @@ image_source_select() {
     if [ -n "${LOCAL_IMAGES_TAG:-}" ]; then
         echo "🔄 ${verb} in PRODUCTION mode on the LOCAL images :${LOCAL_IMAGES_TAG} (nothing built or pulled)..."
         export OT_IMAGE_TAG="$LOCAL_IMAGES_TAG"
-        COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.local.yml"
+        COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.local.yml"
         BUILD_CMD="$IMAGE_SOURCE_NO_BUILD_FLAGS"
     elif [ "${BUILD_FLAG:-}" = "--build" ]; then
         echo "🔄 ${verb} in PRODUCTION mode with LOCAL BUILD (testing before push)..."
         echo "⚠️  Building backend and frontend images locally instead of pulling from Docker Hub"
         [ -n "${DRY_RUN_FLAG:-}" ] || build_prod_images "${LITE_FLAG:-}" # a dry run must not build
         # Local override to prevent pulling from Docker Hub (overrides pull_policy: always).
-        COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.local.yml"
+        COMPOSE_FILES="$COMPOSE_FILES -f deploy/compose/docker-compose.local.yml"
         # Force no-pull at `up` time. pull_policy:never in the override is NOT reliably honored
         # when a service also defines a build: context — `docker compose up` still pulls the
         # referenced image: tag and clobbers the locally-built one. `--pull never` is explicit.

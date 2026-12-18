@@ -150,7 +150,7 @@ offline-package-build/
     │   ├── nltk_data/          # NLTK data
     │   └── engine/             # the engine's verified model sets
     ├── config/                 # Configuration files
-    │   ├── docker-compose.offline.yml
+    │   ├── deploy/compose/docker-compose.offline.yml
     │   ├── .env.example
     │   └── nginx.conf
     ├── database/               # Empty; the schema is created by Alembic on first start
@@ -485,7 +485,7 @@ The first time you run OpenTranscribe:
      install; there is no separate sidecar and no fallback pipeline. `run_opentranscribe.bat`
      creates its internal secret file (`secrets\ot_engine_internal_secret`, 32 random bytes as
      hex, readable only by your Windows user) before it runs `docker compose up`, and on an
-     NVIDIA host it adds `config\docker-compose.engine-gpu.yml` (card 0) to the chain. The
+     NVIDIA host it adds `config\deploy/compose/docker-compose.engine-gpu.yml` (card 0) to the chain. The
      installer package carries the engine image and its verified models (`models\engine`);
      if the package was built without them, the engine never becomes ready.
 
@@ -501,7 +501,7 @@ Check all services are running:
 
 ```powershell
 cd "C:\Program Files\OpenTranscribe"
-docker compose -f config\docker-compose.offline.yml ps
+docker compose -f config\deploy/compose/docker-compose.offline.yml ps
 ```
 
 Expected output:
@@ -574,7 +574,7 @@ BACKEND_PORT=5174   → Change to 5184
 **Check logs:**
 ```powershell
 cd "C:\Program Files\OpenTranscribe"
-docker compose -f config\docker-compose.offline.yml logs
+docker compose -f config\deploy/compose/docker-compose.offline.yml logs
 ```
 
 **Common issues:**
@@ -640,33 +640,33 @@ docker images --filter "reference=davidamacey/opentranscribe-*" --format "{{.Rep
 
 **View all logs:**
 ```powershell
-docker compose -f config\docker-compose.offline.yml logs -f
+docker compose -f config\deploy/compose/docker-compose.offline.yml logs -f
 ```
 
 **View specific service logs:**
 ```powershell
-docker compose -f config\docker-compose.offline.yml logs -f backend
-docker compose -f config\docker-compose.offline.yml logs -f celery-worker
+docker compose -f config\deploy/compose/docker-compose.offline.yml logs -f backend
+docker compose -f config\deploy/compose/docker-compose.offline.yml logs -f celery-worker
 ```
 
 **Restart services:**
 ```powershell
-docker compose -f config\docker-compose.offline.yml restart
+docker compose -f config\deploy/compose/docker-compose.offline.yml restart
 ```
 
 **Stop services:**
 ```powershell
-docker compose -f config\docker-compose.offline.yml down
+docker compose -f config\deploy/compose/docker-compose.offline.yml down
 ```
 
 **Start services:**
 ```powershell
-docker compose -f config\docker-compose.offline.yml up -d
+docker compose -f config\deploy/compose/docker-compose.offline.yml up -d
 ```
 
 **Check service status:**
 ```powershell
-docker compose -f config\docker-compose.offline.yml ps
+docker compose -f config\deploy/compose/docker-compose.offline.yml ps
 ```
 
 ### File Locations
@@ -716,7 +716,7 @@ All installer files are in the `windows-installer/` directory. To update:
 
 Files automatically updated during build:
 - `.env` is generated from `.env.example`
-- `docker-compose.offline.yml` gets image versions from `docker-compose.yml`
+- `deploy/compose/docker-compose.offline.yml` gets image versions from `docker-compose.yml`
 - All `windows-installer/` files are copied as-is
 
 ### Version Updates

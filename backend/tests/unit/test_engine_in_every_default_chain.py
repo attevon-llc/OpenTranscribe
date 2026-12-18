@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.fixtures.compose_tree import copy_compose_files
 from tests.unit._opentr_stubbed import make_port_probe
 
 pytestmark = pytest.mark.unit
@@ -56,8 +57,7 @@ def _scratch(tmp_path: Path, *, nvidia: bool) -> tuple[Path, dict[str, str]]:
     root.mkdir()
     (root / "scripts").symlink_to(ROOT / "scripts")
     (root / "engine").symlink_to(ROOT / "engine")
-    for f in ROOT.glob("docker-compose*.yml"):
-        shutil.copy(f, root / f.name)
+    copy_compose_files(ROOT, root)
     shutil.copy(ROOT / "opentr.sh", root / "opentr.sh")
     bindir = tmp_path / "bin"
     bindir.mkdir()
@@ -90,7 +90,11 @@ def _chain(tmp_path: Path, name: str) -> tuple[Path, list[str], str]:
         check=False,
     )
     assert out.returncode == 0, out.stdout + out.stderr
-    files = re.findall(r"^\s+- (docker-compose[\w.-]*\.yml)$", out.stdout, re.MULTILINE)
+    files = re.findall(
+        r"^\s+- ((?:deploy/compose/(?:\w+/)?)?docker-compose[\w.-]*\.yml)$",
+        out.stdout,
+        re.MULTILINE,
+    )
     assert files and files[0] == "docker-compose.yml", out.stdout
     return root, files, out.stdout
 
@@ -151,7 +155,9 @@ def _reserves_a_device(service: dict[str, Any]) -> bool:
 def test_every_default_chain_runs_the_engine_and_no_sidecar(tmp_path: Path, name: str) -> None:
     root, files, stdout = _chain(tmp_path, name)
     assert not [f for f in files if "diar" in f], files
-    assert "docker-compose.engine-sweep.yml" not in files, "the sweep file is never automatic"
+    assert "deploy/compose/dev/docker-compose.engine-operator.yml" not in files, (
+        "the sweep file is never automatic"
+    )
     services = _resolve(root, files)
     assert len(_workers(services)) >= 6, sorted(services)
     assert _engine_gaps(services) == []

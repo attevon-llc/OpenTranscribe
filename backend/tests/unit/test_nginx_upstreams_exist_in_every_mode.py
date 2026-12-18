@@ -4,7 +4,7 @@ nginx resolves a literal host in ``proxy_pass`` once, while it parses the config
 to start when the name does not resolve ("host not found in upstream"). Inside a compose
 network a service name resolves only while that service has a running container, so a
 literal upstream is safe only for a service that is (a) never absent in any mode and
-(b) started before the proxy container (a ``depends_on`` of it). ``docker-compose.demo.yml``
+(b) started before the proxy container (a ``depends_on`` of it). ``deploy/compose/docker-compose.demo.yml``
 scales Flower to 0, and ``frontend/nginx.conf`` named ``flower:5555`` literally: the public
 demo's frontend crash-looped on start and the demo could not serve a single page.
 
@@ -34,6 +34,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.fixtures.compose_tree import overlay_files
 from tests.unit.test_compose_file_selection import BASE
 from tests.unit.test_compose_file_selection import DEMO
 from tests.unit.test_compose_file_selection import LITE
@@ -43,7 +44,7 @@ from tests.unit.test_compose_file_selection import _files
 from tests.unit.test_compose_file_selection import _resolve
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-PKI = "docker-compose.pki.yml"
+PKI = "deploy/compose/docker-compose.pki.yml"
 DOCKER_DNS = "127.0.0.11"
 
 #: Each config the stack serves, and the compose service whose container loads it.
@@ -209,7 +210,7 @@ def topology(files: Iterable[str], loader: Loader = _load) -> Topology:
 
 
 def _every_compose_file() -> list[str]:
-    others = sorted(p.name for p in REPO_ROOT.glob("docker-compose.*.yml"))
+    others = sorted(str(p.relative_to(REPO_ROOT)) for p in overlay_files(REPO_ROOT))
     return [BASE, *others]
 
 

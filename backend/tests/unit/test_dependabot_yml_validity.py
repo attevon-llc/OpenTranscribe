@@ -64,7 +64,9 @@ def test_every_update_entry_has_the_required_fields() -> None:
     assert updates, "dependabot.yml has no updates: entries -- nothing would ever run"
     for update in updates:
         assert "package-ecosystem" in update, f"update entry missing package-ecosystem: {update}"
-        assert "directory" in update, f"update entry missing directory: {update}"
+        assert ("directory" in update) != ("directories" in update), (
+            f"update entry needs exactly one of directory and directories: {update}"
+        )
         assert "schedule" in update, f"update entry missing schedule: {update}"
 
 
@@ -167,12 +169,23 @@ _WATCHED_FILES = (
     ("Cargo.lock", "cargo"),
     ("Dockerfile*", "docker"),
     ("requirements*.txt", "pip"),
+    # Dependabot's compose updater finds files by this name pattern, one folder at a time.
+    ("docker-compose*.yml", "docker-compose"),
 )
+
+
+def _directories(update: dict[str, Any]) -> list[str]:
+    """The folders an entry watches: its ``directories`` list, or its one ``directory``."""
+    if "directories" in update:
+        return list(update["directories"])
+    return [update["directory"]] if "directory" in update else []
 
 
 def _unwatched(tracked: list[str], config: dict[str, Any]) -> list[str]:
     watched = {
-        (u["package-ecosystem"], u["directory"]) for u in config["updates"] if "directory" in u
+        (u["package-ecosystem"], directory)
+        for u in config["updates"]
+        for directory in _directories(u)
     }
     missing = []
     for path in tracked:
@@ -204,3 +217,37 @@ def test_the_coverage_check_flags_an_unwatched_directory_and_accepts_a_watched_o
         "tools/x/Cargo.lock needs a cargo entry for /tools/x"
     ]
     assert _unwatched(["Dockerfile"], config) == ["Dockerfile needs a docker entry for /"]
+
+
+def test_a_compose_file_outside_the_watched_folders_is_flagged() -> None:
+    config = {
+        "updates": [
+            {"package-ecosystem": "docker-compose", "directories": ["/", "/deploy/compose"]}
+        ]
+    }
+    tracked = [
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/dev/docker-compose.keycloak.yml",
+        "deploy/compose/services/monitoring.yml",
+    ]
+    assert _unwatched(tracked, config) == [
+        "deploy/compose/dev/docker-compose.keycloak.yml needs a docker-compose entry "
+        "for /deploy/compose/dev"
+    ]
+
+
+def test_every_compose_file_keeps_the_name_the_compose_updater_matches() -> None:
+    """A file renamed to ``monitoring.yml`` would leave the updates with no error (D2)."""
+    listing = subprocess.run(
+        ["git", "ls-files", "deploy/compose"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    yaml_files = [f for f in listing if f.endswith((".yml", ".yaml"))]
+    assert yaml_files, "git ls-files returned no compose overlay"
+    assert [
+        f for f in yaml_files if not fnmatch.fnmatchcase(f.rsplit("/", 1)[1], "docker-compose*.yml")
+    ] == []

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Validate the monitoring configuration with the same pinned images the overlay runs
-# (issue #791). Single source of the pins: docker-compose.monitoring.yml.
+# (issue #791). Single source of the pins: deploy/compose/services/docker-compose.monitoring.yml.
 #
 #   promtool check config   monitoring/prometheus/prometheus.yml (also loads rule_files)
 #   promtool check rules    monitoring/prometheus/rules/*.yml
@@ -12,7 +12,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-overlay="$root/docker-compose.monitoring.yml"
+overlay="$root/deploy/compose/services/docker-compose.monitoring.yml"
 
 image_of() {
     sed -n "s|^[[:space:]]*image:[[:space:]]*\(${1}[^[:space:]]*\).*|\1|p" "$overlay" | head -n1

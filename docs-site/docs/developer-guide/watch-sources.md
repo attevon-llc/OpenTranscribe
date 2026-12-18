@@ -147,7 +147,7 @@ is untouched and remains the safety net.
 
 In **celery-beat**, started from Celery's `beat_init` signal (`core/celery.py`). Beat is the one
 service that is single-instance by design, so exactly one observer set exists per deployment.
-`docker-compose.watch.yml` therefore mounts the watch folder into `celery-beat` as well as the
+`deploy/compose/docker-compose.watch.yml` therefore mounts the watch folder into `celery-beat` as well as the
 backend and the download/cpu workers.
 
 ### Choosing an observer — and why `auto` is not just `Observer()`
@@ -279,7 +279,7 @@ facts would be unavailable for exactly the rows whose warnings need them.
 
 ## Infrastructure
 
-`docker-compose.watch.yml` mounts `WATCH_HOST_PATH` into the backend + download + cpu workers
+`deploy/compose/docker-compose.watch.yml` mounts `WATCH_HOST_PATH` into the backend + download + cpu workers
 + celery-beat (the FS-event observer);
-`docker-compose.smb-test.yml` is a Samba test share. `opentr.sh` adds `--with-watch` and
+`deploy/compose/dev/docker-compose.smb-test.yml` is a Samba test share. `opentr.sh` adds `--with-watch` and
 `--with-smb-test`. Seed data: `scripts/setup-watch-source-test-data.sh`.

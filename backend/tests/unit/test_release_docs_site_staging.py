@@ -2,7 +2,7 @@
 
 WHAT WAS HAPPENING
 
-`docker-compose.prod.yml` declares `build: context: ./docs-site` for the docs service, and the
+`deploy/compose/docker-compose.prod.yml` declares `build: context: ./docs-site` for the docs service, and the
 staged rehearsal trees force `pull_policy: never`, so `test-upgrade.sh` copies `docs-site/`
 into each staged tree or `docker compose up` cannot prepare the build context (issue #618's
 shape: the whole `up` batch aborts, not just docs).

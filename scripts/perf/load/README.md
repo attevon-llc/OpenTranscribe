@@ -271,7 +271,7 @@ scripts/perf/load/run.sh --fresh perf1337 --profile soak-8h -- --target-users 10
 
 That is a two-minute run of the 8 h shape (the same users, personas and verdict). Fault
 injection (`--faults`, below) and multi-GPU ingest (start the fresh stack with `--gpu-scale`: one
-engine per card in `ENGINE_GPU_DEVICE_IDS`, `docker-compose.engine-scale.yml`) are built. Only
+engine per card in `ENGINE_GPU_DEVICE_IDS`, `deploy/compose/docker-compose.engine-scale.yml`) are built. Only
 Kubernetes load runs are a follow-up (they wait on #864).
 
 ## Watch it: the exporters
@@ -283,7 +283,7 @@ while the run goes:
 COMPOSE_PROFILES=load-monitoring ./opentr.sh start dev --fresh perf1337 --port-offset 300 --with-mock-llm --with-monitoring
 ```
 
-The `load-monitoring` profile of `docker-compose.monitoring.yml` adds the maintained exporters, pinned by tag and digest:
+The `load-monitoring` profile of `deploy/compose/services/docker-compose.monitoring.yml` adds the maintained exporters, pinned by tag and digest:
 [postgres_exporter](https://github.com/prometheus-community/postgres_exporter) v0.20.1,
 [redis_exporter](https://github.com/oliver006/redis_exporter) v1.97.0 and
 [cAdvisor](https://github.com/google/cadvisor/blob/master/docs/running.md) v0.60.6. They publish

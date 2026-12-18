@@ -146,7 +146,7 @@ reporting healthy. `scripts/release-tests/lib/env-template.sh` did exactly this 
 generated `.env` that every service reads; that is why the line is now a warning comment.
 
 **The one `count: all` reservation is `celery-cpu-worker`, and it holds no CUDA.** Its
-reservation is `capabilities: [utility]` only (`docker-compose.gpu.yml`): the NVIDIA runtime
+reservation is `capabilities: [utility]` only (`deploy/compose/docker-compose.gpu.yml`): the NVIDIA runtime
 mounts `nvidia-smi` and NVML for `system.update_gpu_stats` and gives the process no compute
 context, so it sees every card to report without being able to run on one. Any process that does
 see several CUDA devices still resolves its ordinal through `resolve_cuda_device_index()`: one

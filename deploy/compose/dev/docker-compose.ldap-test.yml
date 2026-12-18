@@ -15,7 +15,7 @@
 # the container name. The alias is stable; `--fresh` re-pins container_name to
 # otfresh-<name>-lldap (issue #347). The backend REFUSES plaintext binds and VERIFIES
 # the server certificate, so it must use LDAPS with the test CA mounted by
-# docker-compose.ldap-test-trust.yml (loaded together with this file by opentr.sh), which also
+# deploy/compose/dev/docker-compose.ldap-test-trust.yml (loaded together with this file by opentr.sh), which also
 # sets these in the backend's environment so no `.env` is needed:
 #   LDAP_SERVER=ldaps://lldap-test   LDAP_PORT=6360
 #   LDAP_CA_CERT_FILE=/etc/opentranscribe/ldap-test-ca.crt

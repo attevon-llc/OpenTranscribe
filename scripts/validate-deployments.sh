@@ -191,7 +191,7 @@ trap cleanup EXIT
 #
 #    Compose files:
 #      - docker-compose.yml
-#      - docker-compose.override.yml
+#      - deploy/compose/dev/docker-compose.dev.yml
 resolve_chain() {
     local args="$1" out
     # shellcheck disable=SC2086  # deliberate word-splitting of the argument string

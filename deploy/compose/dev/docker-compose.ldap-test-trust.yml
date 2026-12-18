@@ -1,7 +1,7 @@
-# Wire the backend to the LLDAP test overlay (loaded WITH docker-compose.ldap-test.yml by
+# Wire the backend to the LLDAP test overlay (loaded WITH deploy/compose/dev/docker-compose.ldap-test.yml by
 # `./opentr.sh start ... --with-ldap-test`; never on its own).
 #
-# Kept apart from docker-compose.ldap-test.yml because that file is also started
+# Kept apart from deploy/compose/dev/docker-compose.ldap-test.yml because that file is also started
 # standalone, and a file that extends `backend:` without an image is not a valid compose
 # project by itself.
 #
@@ -15,7 +15,7 @@
 #     backend to ldaps://lldap-test:6360 and enable LDAP; an admin who saves settings in the UI
 #     (test_ldap_oidc.py does) still overrides them.
 # The bind account and password are LLDAP's published test bootstrap admin
-# (docker-compose.ldap-test.yml), a throwaway IdP reachable only on loopback.
+# (deploy/compose/dev/docker-compose.ldap-test.yml), a throwaway IdP reachable only on loopback.
 x-ldap-test-env: &ldap-test-env
   LDAP_ENABLED: "true"
   LDAP_SERVER: ldaps://lldap-test

@@ -27,7 +27,7 @@
 # positive by `test_lite_mode_is_reachable_by_a_shipped_deployment`
 # (backend/tests/unit/test_compose_file_selection.py):
 #
-#   * `docker-compose.lite.yml` IS in release-manifest.txt, so a real
+#   * `deploy/compose/docker-compose.lite.yml` IS in release-manifest.txt, so a real
 #     `curl … setup-opentranscribe.sh | bash` install downloads it.
 #   * `opentranscribe.sh:get_compose_files()` HAS a lite branch keyed on
 #     DEPLOYMENT_MODE, so a production install can select it.
@@ -50,12 +50,12 @@
 #
 # Since v0.8.0 the Rust engine (`ot-engine`, a service of docker-compose.yml) serves
 # diarization, speaker embeddings, search embeddings and redaction in every stack. Lite runs it
-# with the cpu profile (no docker-compose.engine-gpu.yml, so no GPU reservation); its weights
+# with the cpu profile (no deploy/compose/docker-compose.engine-gpu.yml, so no GPU reservation); its weights
 # come from `${MODEL_CACHE_DIR}/engine`, pre-seeded here from the shared model cache so the run
 # is deterministic rather than depending on network access mid-rehearsal. The engine image is
 # the CPU one, built locally from the code under test (scripts/engine-image-build.sh --component
 # engine-lite) and tagged davidamacey/opentranscribe-engine-lite:$LOCAL_IMAGE_TAG, which
-# docker-compose.lite.yml's ot-engine names (${OT_IMAGE_TAG}).
+# deploy/compose/docker-compose.lite.yml's ot-engine names (${OT_IMAGE_TAG}).
 # This does NOT make lite shippable; it is still reachable only from here and from opentr.sh.
 #
 # Idempotent: phases are tracked under $TEST_ROOT/.phase/<phase>.done so
@@ -269,7 +269,7 @@ phase_01_build_lite_images() {
             -f "$REPO_ROOT/frontend/Dockerfile.prod" \
             "$REPO_ROOT/frontend"
     fi
-    # Lite runs the CPU engine image, opentranscribe-engine-lite (docker-compose.lite.yml's
+    # Lite runs the CPU engine image, opentranscribe-engine-lite (deploy/compose/docker-compose.lite.yml's
     # ot-engine), not the CUDA one: checking or building opentranscribe-engine here rehearsed an
     # image the lite stack never starts.
     if docker image inspect "davidamacey/opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
@@ -313,33 +313,34 @@ phase_02_run_one_liner() {
 phase_03_pin_and_layer_overlays() {
     local target="$TEST_ROOT/install/opentranscribe"
     [[ -d "$target" ]] || target="$TEST_ROOT/install"
-    [[ -f "$target/docker-compose.prod.yml" ]] || gr_die "no docker-compose.prod.yml under $target"
+    [[ -f "$target/deploy/compose/docker-compose.prod.yml" ]] || gr_die "no deploy/compose/docker-compose.prod.yml under $target"
 
-    cp "$target/docker-compose.prod.yml" "$target/docker-compose.prod.yml.bak"
+    cp "$target/deploy/compose/docker-compose.prod.yml" "$target/docker-compose.prod.yml.bak"
     cp "$target/docker-compose.yml" "$target/docker-compose.yml.bak"
 
-    cp_force_pull_policy "$target/docker-compose.prod.yml" never
+    cp_force_pull_policy "$target/deploy/compose/docker-compose.prod.yml" never
     cp_inject_labels_all "$target" "$TEST_LABEL"
-    # Frontend and the workers not overridden by docker-compose.lite.yml still
-    # come from docker-compose.prod.yml, so pin those too.
-    cp_pin_image_tag "$target/docker-compose.prod.yml" frontend "$LOCAL_IMAGE_TAG"
+    # Frontend and the workers not overridden by deploy/compose/docker-compose.lite.yml still
+    # come from deploy/compose/docker-compose.prod.yml, so pin those too.
+    cp_pin_image_tag "$target/deploy/compose/docker-compose.prod.yml" frontend "$LOCAL_IMAGE_TAG"
     for svc in celery-worker celery-beat flower ot-engine; do
-        cp_pin_image_tag "$target/docker-compose.prod.yml" "$svc" "$LOCAL_IMAGE_TAG" 2>/dev/null || true
+        cp_pin_image_tag "$target/deploy/compose/docker-compose.prod.yml" "$svc" "$LOCAL_IMAGE_TAG" 2>/dev/null || true
     done
 
     # Copy the lite + mock overlays (and the scripts/fixtures they bind-mount)
     # into the install dir so the compose chain below can reference them with
     # the same relative paths used everywhere else in this repo.
-    cp "$REPO_ROOT/docker-compose.lite.yml" "$target/docker-compose.lite.yml"
-    cp "$REPO_ROOT/docker-compose.mock-asr.yml" "$target/docker-compose.mock-asr.yml"
-    cp "$REPO_ROOT/docker-compose.mock-llm.yml" "$target/docker-compose.mock-llm.yml"
+    mkdir -p "$target/deploy/compose/dev"
+    cp "$REPO_ROOT/deploy/compose/docker-compose.lite.yml" "$target/deploy/compose/docker-compose.lite.yml"
+    cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-asr.yml" "$target/deploy/compose/dev/docker-compose.mock-asr.yml"
+    cp "$REPO_ROOT/deploy/compose/dev/docker-compose.mock-llm.yml" "$target/deploy/compose/dev/docker-compose.mock-llm.yml"
     mkdir -p "$target/scripts" "$target/backend/tests/fixtures/media"
     cp "$REPO_ROOT/scripts/mock-asr-server.py" "$target/scripts/mock-asr-server.py"
     cp "$REPO_ROOT/scripts/mock-llm-server.py" "$target/scripts/mock-llm-server.py"
     cp "$REPO_ROOT/backend/tests/fixtures/media/sample_transcript.json" \
         "$target/backend/tests/fixtures/media/sample_transcript.json"
 
-    # Pin the locally-built lite image explicitly (docker-compose.lite.yml
+    # Pin the locally-built lite image explicitly (deploy/compose/docker-compose.lite.yml
     # defaults to :latest via BACKEND_LITE_IMAGE, which is never what a
     # release rehearsal should trust).
     {
@@ -348,17 +349,17 @@ phase_03_pin_and_layer_overlays() {
         echo "PULL_POLICY=never"
     } >> "$target/.env"
 
-    # docker-compose.mock-asr.yml (as of Phase 3) already sets
+    # deploy/compose/dev/docker-compose.mock-asr.yml (as of Phase 3) already sets
     # GLADIA_API_BASE_URL: http://mock-asr:5198 directly on the backend and
     # celery-cloud-asr-worker services in the compose file itself — the app
     # never reads a .env value of the same name because
     # GladiaProvider._base resolves it at construction time regardless of
     # source, so a duplicate .env entry would be redundant, not additive.
-    # Verified by reading docker-compose.mock-asr.yml rather than assumed.
-    if ! grep -q 'GLADIA_API_BASE_URL:' "$target/docker-compose.mock-asr.yml"; then
-        gr_die "docker-compose.mock-asr.yml no longer sets GLADIA_API_BASE_URL directly — .env now needs the override"
+    # Verified by reading deploy/compose/dev/docker-compose.mock-asr.yml rather than assumed.
+    if ! grep -q 'GLADIA_API_BASE_URL:' "$target/deploy/compose/dev/docker-compose.mock-asr.yml"; then
+        gr_die "deploy/compose/dev/docker-compose.mock-asr.yml no longer sets GLADIA_API_BASE_URL directly — .env now needs the override"
     fi
-    gr_ok "GLADIA_API_BASE_URL is set by docker-compose.mock-asr.yml; no .env write needed"
+    gr_ok "GLADIA_API_BASE_URL is set by deploy/compose/dev/docker-compose.mock-asr.yml; no .env write needed"
 
     # Model cache: lite mode still runs the engine locally (search embeddings, diarization),
     # so seed those trees only (see mc_seed_cache in lib/model-cache.sh).
@@ -411,7 +412,7 @@ phase_04_start_stack() {
     pushd "$target" >/dev/null
     # The one bring-up in this directory that does NOT go through
     # `./opentranscribe.sh start`, and the header explains why: no shipped command can
-    # select docker-compose.lite.yml (absent from release-manifest.txt, no branch in
+    # select deploy/compose/docker-compose.lite.yml (absent from release-manifest.txt, no branch in
     # get_compose_files()). Scenarios A and B were converted; this one cannot be until
     # lite becomes a real shipped mode. Do not "fix" it by copying their pattern — you
     # would be asking opentranscribe.sh for a chain it has no way to produce.
@@ -422,9 +423,9 @@ phase_04_start_stack() {
     engine_ensure_secret "$target/secrets/ot_engine_internal_secret"
     gr_log "docker compose up -d (base + prod + lite + mock-asr + mock-llm, CPU-only, engine on the cpu profile)"
     docker compose -p "$TEST_PROJECT_NAME" \
-        -f docker-compose.yml -f docker-compose.prod.yml \
-        -f docker-compose.lite.yml \
-        -f docker-compose.mock-asr.yml -f docker-compose.mock-llm.yml \
+        -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml \
+        -f deploy/compose/docker-compose.lite.yml \
+        -f deploy/compose/dev/docker-compose.mock-asr.yml -f deploy/compose/dev/docker-compose.mock-llm.yml \
         up -d
     popd >/dev/null
 }
@@ -537,7 +538,7 @@ phase_06b_engine_check() {
 }
 
 #: How long to wait for a recreated mock-asr to report healthy. Its healthcheck is
-#: `interval: 10s` (docker-compose.mock-asr.yml), so 30 s is three probes — generous for a
+#: `interval: 10s` (deploy/compose/dev/docker-compose.mock-asr.yml), so 30 s is three probes — generous for a
 #: stdlib HTTP server, and bounded so a genuinely broken container fails here by name rather
 #: than as a confusing assertion failure three steps later.
 LM_MOCK_ASR_HEALTHY_TIMEOUT_S="${LM_MOCK_ASR_HEALTHY_TIMEOUT_S:-30}"
@@ -789,9 +790,9 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
     [[ -d "$target" ]] || target="$TEST_ROOT/install"
     pushd "$target" >/dev/null
     MOCK_ASR_SCENARIO=error docker compose -p "$TEST_PROJECT_NAME" \
-        -f docker-compose.yml -f docker-compose.prod.yml \
-        -f docker-compose.lite.yml \
-        -f docker-compose.mock-asr.yml -f docker-compose.mock-llm.yml \
+        -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml \
+        -f deploy/compose/docker-compose.lite.yml \
+        -f deploy/compose/dev/docker-compose.mock-asr.yml -f deploy/compose/dev/docker-compose.mock-llm.yml \
         up -d --force-recreate --no-deps mock-asr
     popd >/dev/null
     _lm_wait_for_mock_asr_healthy
@@ -836,9 +837,9 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
 
     pushd "$target" >/dev/null
     MOCK_ASR_SCENARIO=ok docker compose -p "$TEST_PROJECT_NAME" \
-        -f docker-compose.yml -f docker-compose.prod.yml \
-        -f docker-compose.lite.yml \
-        -f docker-compose.mock-asr.yml -f docker-compose.mock-llm.yml \
+        -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml \
+        -f deploy/compose/docker-compose.lite.yml \
+        -f deploy/compose/dev/docker-compose.mock-asr.yml -f deploy/compose/dev/docker-compose.mock-llm.yml \
         up -d --force-recreate --no-deps mock-asr
     popd >/dev/null
     # This recreate had NO wait at all, not even a sleep. Everything after it runs against a

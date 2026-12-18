@@ -11,9 +11,9 @@ Moved intact from `scripts/CLAUDE.md`. Read before editing `common.sh`, `opentr.
   are the ONE shared implementation of the backup/restore CLI both front ends dispatch into —
   `opentr.sh`'s `backup)`/`restore)` arms and `opentranscribe.sh`'s `backup|restore)` arm both call
   them. Two new LEADING parameters on top of the primitives' existing "first arg is an exec
-  prefix" contract: `$1` is the compose-files chain (`""` for `opentr.sh` — a repo clone
-  auto-loads `docker-compose.override.yml`, which supplies `image:`/`build:` for every
-  application service, so bare `docker compose` is unchanged; `"$(get_compose_files)"` for
+  prefix" contract: `$1` is the compose-files chain (`""` for `opentr.sh` — it exports
+  `COMPOSE_FILE` with the base file and `deploy/compose/dev/docker-compose.dev.yml`, which supplies
+  `image:`/`build:` for every application service, so its bare `docker compose` works; `"$(get_compose_files)"` for
   `opentranscribe.sh` — MEASURED that the base compose file alone is an invalid project, so a
   curl install needs the real chain), `$2` is the front-end name (`"./opentr.sh"` |
   `"./opentranscribe.sh"`) used only in operator-facing next-step messages, so a production

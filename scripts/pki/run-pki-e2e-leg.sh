@@ -181,7 +181,7 @@ if [[ $rc -eq 0 ]]; then
 fi
 
 if [[ $rc -eq 0 ]]; then
-    # The frontend nginx terminates mTLS on PKI_HTTPS_PORT (docker-compose.pki.yml default 5182).
+    # The frontend nginx terminates mTLS on PKI_HTTPS_PORT (deploy/compose/docker-compose.pki.yml default 5182).
     # `opentr.sh start` returned from `up --wait`, which waits for that container's HEALTHCHECK
     # (frontend/Dockerfile.prod), and the same nginx process serves the mTLS listener, so it is
     # answering now: one probe, no poll. A refusal here is a real failure.

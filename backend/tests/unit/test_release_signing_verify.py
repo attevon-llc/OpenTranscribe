@@ -720,7 +720,8 @@ def test_the_nginx_template_is_never_fetched_unverified(tmp_path):
     work = tmp_path / "ssl"
     (work / "scripts").mkdir(parents=True)
     (work / "scripts" / "generate-ssl-cert.sh").write_text("#!/bin/bash\n")
-    (work / "docker-compose.nginx.yml").write_text("services: {}\n")
+    (work / "deploy/compose").mkdir(parents=True)
+    (work / "deploy/compose/docker-compose.nginx.yml").write_text("services: {}\n")
     srv = Server(tmp_path)
     called = tmp_path / "curl.called"
     (srv.bin / "curl").write_text(f"#!/bin/bash\necho called >> {called}\nexit 22\n")

@@ -54,12 +54,19 @@ PY = REPO / 'backend' / 'venv' / 'bin' / 'python'
 # Compose file sets (always prefixed with -p otbench). ot-engine is a service of
 # docker-compose.yml; the engine's GPU reservation goes LAST, the order opentr.sh uses for every
 # stack, so the engine sits on the phase's card (ENGINE_GPU_DEVICE_ID) and never on GPU 0.
-_CORE_FILES = ['docker-compose.yml', 'docker-compose.gpu.yml', 'docker-compose.bench.yml']
-_ENGINE_GPU_FILES = ['docker-compose.engine-gpu.yml']
+_CORE_FILES = [
+    'docker-compose.yml',
+    'deploy/compose/docker-compose.gpu.yml',
+    'deploy/compose/dev/docker-compose.bench.yml',
+]
+_ENGINE_GPU_FILES = ['deploy/compose/docker-compose.engine-gpu.yml']
 BASE_FILES = _CORE_FILES + _ENGINE_GPU_FILES
 GPU_SCALE_FILES = (
     _CORE_FILES
-    + ['docker-compose.gpu-scale.yml', 'docker-compose.bench-gpu.yml']
+    + [
+        'deploy/compose/docker-compose.gpu-scale.yml',
+        'deploy/compose/dev/docker-compose.bench-gpu.yml',
+    ]
     + _ENGINE_GPU_FILES
 )
 ALL_FILES = GPU_SCALE_FILES

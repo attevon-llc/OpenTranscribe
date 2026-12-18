@@ -9,7 +9,7 @@ the one part that needs a GPU or an API key.
 
 Two ways to get a server, tried in order:
 
-1. The ``mock-llm`` container from ``docker-compose.mock-llm.yml``
+1. The ``mock-llm`` container from ``deploy/compose/dev/docker-compose.mock-llm.yml``
    (``./opentr.sh start dev --with-mock-llm``). Preferred, because the BACKEND
    can reach it too — required for anything that drives the app over HTTP.
 2. A subprocess on a free port, started per session. Enough for tests that call

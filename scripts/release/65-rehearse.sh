@@ -421,7 +421,7 @@ else
     # when this block sat above the `if` (3 tests in test_rehearse_patch_waiver.py).
     #
     # Scenarios A and C install through `setup-opentranscribe.sh`, which DOWNLOADS every
-    # release-manifest.txt file (docker-compose.yml, docker-compose.lite.yml,
+    # release-manifest.txt file (docker-compose.yml, deploy/compose/docker-compose.lite.yml,
     # opentranscribe.sh, ...) from $OPENTRANSCRIBE_BRANCH. Both scenario scripts default
     # TO_BRANCH to `master`, and this orchestrator used to leave that alone — so rehearsing an
     # unreleased version from a feature branch installed MASTER's deployment files, and every

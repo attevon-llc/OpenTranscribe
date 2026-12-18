@@ -11,11 +11,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_no_compose_file_mounts_ml_models_or_enables_url_registration():
-    composes = sorted(REPO_ROOT.glob("docker-compose*.yml"))
+    composes = compose_files(REPO_ROOT)
     assert composes, "no compose files found: the check below would be vacuous"
     for compose in composes:
         text = compose.read_text(encoding="utf-8")

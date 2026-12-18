@@ -27,7 +27,7 @@ placement is deliberate and load-bearing:
 
 ⚠️ It authenticates with nothing. The shipped OpenSearch runs with
 ``DISABLE_SECURITY_PLUGIN=true`` in both dev and prod (``docker-compose.yml``,
-``docker-compose.prod.yml``'s ``OPENSEARCH_DISABLE_SECURITY`` default), the same
+``deploy/compose/docker-compose.prod.yml``'s ``OPENSEARCH_DISABLE_SECURITY`` default), the same
 assumption ``scripts/speaker-profiles-backup.sh`` already makes. On a deployment
 that turned the security plugin on, a 401/403 is reported as a hard failure naming
 the cause — it never degrades to an empty artifact, because an empty artifact is

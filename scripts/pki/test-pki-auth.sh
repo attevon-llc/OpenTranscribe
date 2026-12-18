@@ -64,7 +64,7 @@ test_pki_auth() {
     echo -e "  DN: ${dn}"
     echo ""
 
-    # -k: the test server certificate is a self-signed localhost one (docker-compose.pki.yml
+    # -k: the test server certificate is a self-signed localhost one (deploy/compose/docker-compose.pki.yml
     # setup step 2). The client certificate is what this exercises, and nginx verifies it.
     echo -e "${YELLOW}Calling: POST ${PKI_URL}/api/auth/pki/authenticate (mTLS)${NC}"
     echo ""

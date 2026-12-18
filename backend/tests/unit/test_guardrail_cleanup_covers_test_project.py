@@ -3,7 +3,7 @@
 ``gr_cleanup`` removed containers matching ``label=$TEST_LABEL``. That label is stamped onto
 the compose files present in the staged tree at staging time — but the installer then
 downloads *further* overlays into that same directory afterwards
-(``docker-compose.mock-asr.yml``, ``docker-compose.mock-llm.yml``), so their services are
+(``deploy/compose/dev/docker-compose.mock-asr.yml``, ``deploy/compose/dev/docker-compose.mock-llm.yml``), so their services are
 created carrying no release-test label at all.
 
 Measured 2026-09-07: lite-mode's ``opentranscribe-mock-asr`` and ``opentranscribe-mock-llm``

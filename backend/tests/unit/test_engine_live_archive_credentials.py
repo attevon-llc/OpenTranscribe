@@ -23,6 +23,7 @@ import pytest
 import yaml
 
 from app.services.live.archive_keys import PARTS_ROOT
+from tests.fixtures.compose_tree import compose_files
 
 pytestmark = pytest.mark.unit
 
@@ -76,7 +77,7 @@ def _policy() -> dict[str, Any]:
 def test_no_compose_file_gives_the_engine_a_root_or_storage_credential() -> None:
     engines = {
         path.name: service
-        for path in sorted(REPO.glob("docker-compose*.yml"))
+        for path in compose_files(REPO)
         if (
             service := (
                 (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("services") or {}
@@ -162,14 +163,14 @@ def test_the_init_runs_once_per_start_before_the_engine() -> None:
     assert _env(init)["OT_ARCHIVE_POLICY"].startswith(tmpfs.split(":")[0] + "/"), "writable tmpfs"
     assert init["cap_drop"] == ["ALL"]
     assert set(init["cap_add"]) == {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
-    offline = _load("docker-compose.offline.yml")["services"]
+    offline = _load("deploy/compose/docker-compose.offline.yml")["services"]
     assert offline["minio-init"]["pull_policy"] == "never"
 
 
 def test_no_read_only_service_takes_an_inline_content_config() -> None:
     """Compose refuses ``content:`` configs for a read-only service: ``file`` is the sole option."""
     problems: list[str] = []
-    for path in sorted(REPO.glob("docker-compose*.yml")):
+    for path in compose_files(REPO):
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         inline = {
             name for name, cfg in (data.get("configs") or {}).items() if "content" in (cfg or {})

@@ -1,6 +1,6 @@
 """The engine fleet registry, as the API and the workers read it.
 
-A deployment that runs several engines (one per card: ``docker-compose.engine-scale.yml``) sets
+A deployment that runs several engines (one per card: ``deploy/compose/docker-compose.engine-scale.yml``) sets
 ``OT_ENGINE_FLEET=true`` on the backend and the workers, and each engine writes its record to
 Redis as ``engine:<engine id>`` with a TTL heartbeat (``fleet.advertise_url`` in the engine
 config; ``ot-engine-server/src/registry_record.rs`` writes it, record version 2). Without the

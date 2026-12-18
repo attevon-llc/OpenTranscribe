@@ -35,7 +35,7 @@ pytestmark = requires_install_scripts
 OPENTR = REPO_ROOT / "opentr.sh"
 UPGRADE = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
 UPDATE_LIB = REPO_ROOT / "scripts" / "release-tests" / "lib" / "update-commands.sh"
-CHAIN = "-f docker-compose.yml -f docker-compose.prod.yml"
+CHAIN = "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"
 
 # `docker compose config` output: two explicit one-shots, a long-running service, and an overlay
 # service with no restart key at all (must never be treated as a one-shot).

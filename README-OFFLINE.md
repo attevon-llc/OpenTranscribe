@@ -491,7 +491,7 @@ Backups stored in: `/opt/opentranscribe/backups/`
 ```bash
 cd /opt/opentranscribe
 sudo ./opentr.sh start
-sudo docker compose -f docker-compose.yml -f docker-compose.offline.yml exec -T postgres psql -U postgres -d opentranscribe < backups/backup_file.sql
+sudo docker compose -f docker-compose.yml -f deploy/compose/docker-compose.offline.yml exec -T postgres psql -U postgres -d opentranscribe < backups/backup_file.sql
 ```
 
 ### Updates
@@ -560,7 +560,7 @@ If you prefer to uninstall manually or the script is unavailable:
 ```bash
 cd /opt/opentranscribe
 sudo ./opentr.sh stop
-sudo docker compose -f docker-compose.yml -f docker-compose.offline.yml down -v
+sudo docker compose -f docker-compose.yml -f deploy/compose/docker-compose.offline.yml down -v
 ```
 
 **Remove installation:**

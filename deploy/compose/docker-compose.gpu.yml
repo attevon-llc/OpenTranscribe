@@ -1,7 +1,7 @@
-# docker-compose.gpu.yml
+# deploy/compose/docker-compose.gpu.yml
 # Optional overlay for NVIDIA hosts
 #
-# Every model runs in the engine (docker-compose.engine-gpu.yml reserves its card), so no Python
+# Every model runs in the engine (deploy/compose/docker-compose.engine-gpu.yml reserves its card), so no Python
 # service opens a CUDA context and none reserves a compute device. The one thing left here is
 # NVML access for the admin GPU panel (`system.update_gpu_stats` runs `nvidia-smi`).
 #
@@ -10,7 +10,7 @@
 # Usage:
 #   ./opentr.sh start dev              # Auto-detects GPU and applies if available
 #   OR manually:
-#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.gpu.yml up
+#   docker compose -f docker-compose.yml -f deploy/compose/dev/docker-compose.dev.yml -f deploy/compose/docker-compose.gpu.yml up
 #
 # Note: This file is automatically included by opentr.sh when NVIDIA GPU is detected.
 # On macOS or systems without NVIDIA GPU, this file is not loaded, allowing the base
@@ -18,8 +18,8 @@
 #
 # Configuration:
 #   ENGINE_GPU_DEVICE_ID    - the engine's card, which the admin panel reports (default: GPU_DEVICE_ID, the
-#                             card the installer wrote, else 1; as in docker-compose.engine-gpu.yml). With --gpu-scale the panel reports
-#                             every engine's card instead (docker-compose.engine-scale.yml).
+#                             card the installer wrote, else 1; as in deploy/compose/docker-compose.engine-gpu.yml). With --gpu-scale the panel reports
+#                             every engine's card instead (deploy/compose/docker-compose.engine-scale.yml).
 
 services:
   celery-cpu-worker:

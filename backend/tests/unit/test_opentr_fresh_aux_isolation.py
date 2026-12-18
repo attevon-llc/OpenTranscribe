@@ -31,16 +31,16 @@ OPENTR = Path(__file__).resolve().parents[3] / "opentr.sh"
 #: llm-test gap would come back.
 EXEMPT: dict[str, str] = {
     "WITH_WATCH_FLAG": (
-        "docker-compose.watch.yml binds LIVE host directories and declares no "
+        "deploy/compose/docker-compose.watch.yml binds LIVE host directories and declares no "
         "container_name or ports; opentr.sh warns rather than isolating it, "
         "because there is nothing project-scoped to re-pin."
     ),
     "WITH_BACKUP_FLAG": (
-        "docker-compose.backup.yml binds live host directories, same as watch, "
+        "deploy/compose/docker-compose.backup.yml binds live host directories, same as watch, "
         "and likewise declares no container_name or ports."
     ),
     "WITH_SCRATCH_TMPFS_FLAG": (
-        "docker-compose.scratch-tmpfs.yml declares no container_name or ports — it only "
+        "deploy/compose/docker-compose.scratch-tmpfs.yml declares no container_name or ports — it only "
         "overrides the driver of the already-existing, already project-namespaced "
         "pipeline_scratch named volume (docker compose auto-prefixes named volumes with "
         "COMPOSE_PROJECT_NAME), so there is nothing left for --fresh to re-pin."
@@ -181,7 +181,9 @@ def _overlay_files_for_flag(source: str, flag: str) -> set[str]:
         while j < len(lines) and lines[j] != close:
             j += 1
         block = "\n".join(lines[i:j])
-        files.update(re.findall(r"-f (docker-compose\.[\w.-]+\.yml)", block))
+        files.update(
+            re.findall(r"-f ((?:deploy/compose/(?:\w+/)?)?docker-compose\.[\w.-]+\.yml)", block)
+        )
     return files
 
 
@@ -203,7 +205,7 @@ def test_every_exemption_reason_is_factually_true(flag, source):
 
     ``--with-pki``'s exemption *said* "layers onto existing services... rather
     than adding its own" — true of ``container_name``, false of ``ports:``
-    (``docker-compose.pki.yml`` publishes ``PKI_HTTPS_PORT``). Nothing checked
+    (``deploy/compose/docker-compose.pki.yml`` publishes ``PKI_HTTPS_PORT``). Nothing checked
     the prose against the file it described, so the wrong exemption sat there
     until read by hand. This reads the actual overlay(s) each exempt flag
     loads and asserts neither property appears — the two an exemption's
@@ -269,8 +271,8 @@ def test_the_overlay_extractor_finds_the_flag_own_dispatch_reference():
 
 # --- prod + nginx / PKI combinations (#1264 item 5) ---------------------------------------------
 #
-# `start prod --fresh` loads docker-compose.prod.yml and, when NGINX_SERVER_NAME is set, the nginx
-# proxy (hard-coded container_name, host 80/443); --with-pki loads docker-compose.pki.yml. None of
+# `start prod --fresh` loads deploy/compose/docker-compose.prod.yml and, when NGINX_SERVER_NAME is set, the nginx
+# proxy (hard-coded container_name, host 80/443); --with-pki loads deploy/compose/docker-compose.pki.yml. None of
 # those are --with-* dispatch blocks the scanner above sees, so each prod overlay is enumerated
 # here against the tables in scripts/lib/fresh-prod.sh.
 
@@ -278,8 +280,8 @@ FRESH_PROD_LIB = OPENTR.parent / "scripts" / "lib" / "fresh-prod.sh"
 
 #: prod-chain overlay -> (lib array of its services, lib array of its port vars)
 PROD_OVERLAYS: dict[str, tuple[str | None, str | None]] = {
-    "docker-compose.nginx.yml": ("FRESH_NGINX_SERVICES", "FRESH_NGINX_PORT_VARS"),
-    "docker-compose.pki.yml": (None, "FRESH_PKI_PROD_PORT_VARS"),
+    "deploy/compose/docker-compose.nginx.yml": ("FRESH_NGINX_SERVICES", "FRESH_NGINX_PORT_VARS"),
+    "deploy/compose/docker-compose.pki.yml": (None, "FRESH_PKI_PROD_PORT_VARS"),
 }
 
 
@@ -322,7 +324,7 @@ def test_every_prod_overlay_name_and_port_is_isolated(overlay, prod_lib):
 
 
 def test_prod_base_ports_are_offset_by_the_shared_port_table(source):
-    prod = (OPENTR.parent / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    prod = (OPENTR.parent / "deploy/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
     published = _compose_published_vars(prod)
     assert {"FRONTEND_PORT", "DOCS_PORT"} <= set(published)
     table = dict(
@@ -360,7 +362,10 @@ echo "tag=${{OT_IMAGE_TAG:-}}"
 def test_prod_dispatch_records_nginx_pki_and_project_tag(prod_lib):
     out = _run_dispatch(prod_lib, "prod", nginx=True, pki=True, build=True)
     assert "NGINX_HTTP_PORT=80 NGINX_HTTPS_PORT=443 PKI_HTTPS_PORT=5182" in out
-    assert "docker-compose.prod.yml docker-compose.local.yml docker-compose.nginx.yml" in out
+    assert (
+        "deploy/compose/docker-compose.prod.yml deploy/compose/docker-compose.local.yml deploy/compose/docker-compose.nginx.yml"
+        in out
+    )
     assert "svc=nginx" in out
     assert "tag=otfresh-t" in out, "a --build must not retag the main stack's :latest"
 
@@ -369,12 +374,12 @@ def test_prod_dispatch_is_inert_in_dev_and_skips_nginx_without_a_server_name(pro
     dev = _run_dispatch(prod_lib, "dev", nginx=True, pki=True, build=True)
     assert "ports=\nfiles=\nsvc=\ntag=" in dev
     plain = _run_dispatch(prod_lib, "prod", nginx=False, pki=False, build=False)
-    assert "nginx" not in plain and "files=docker-compose.prod.yml" in plain
+    assert "nginx" not in plain and "files=deploy/compose/docker-compose.prod.yml" in plain
 
 
 # --- --with-embeddings (TEI sidecar, v0.8.0 plan section 2.7) ------------------------------------
 
-EMBEDDINGS_OVERLAY = OPENTR.parent / "docker-compose.embeddings.yml"
+EMBEDDINGS_OVERLAY = OPENTR.parent / "deploy/compose/services/docker-compose.embeddings.yml"
 EMBEDDINGS_LIB = OPENTR.parent / "scripts" / "lib" / "embeddings-overlay.sh"
 
 
@@ -385,7 +390,7 @@ def embeddings_lib() -> str:
 
 def test_the_embeddings_overlay_is_isolated(source):
     assert "WITH_EMBEDDINGS_FLAG" in _isolated_flags(source)
-    assert "WITH_EMBEDDINGS_FLAG|docker-compose.embeddings.yml|" in source
+    assert "WITH_EMBEDDINGS_FLAG|deploy/compose/services/docker-compose.embeddings.yml|" in source
 
 
 def test_every_embeddings_port_and_service_is_recorded_for_fresh(embeddings_lib):
@@ -424,7 +429,7 @@ def test_fresh_records_every_gpu_overlay_with_the_flag(source, embeddings_lib):
         "fresh-destroy would not address the GPU overlays' chain (the #347 shape)"
     )
     for slot in "abc":
-        assert f"docker-compose.embeddings-gpu-{slot}.yml" in embeddings_lib
+        assert f"services/docker-compose.embeddings-gpu-{slot}.yml" in embeddings_lib
 
 
 def _run_embeddings(body: str, env: str = "") -> subprocess.CompletedProcess[str]:

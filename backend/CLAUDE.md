@@ -32,7 +32,7 @@ That is the **same** `requirements.txt` `Dockerfile.prod` installs, so the venv 
 resolve to the same versions. There is no separate lock file and no Dockerfile-only install
 step: if a package is only ever installed inside the image, it belongs in one of these files.
 
-**There is no separate dev image.** `docker-compose.override.yml` builds every backend and Celery
+**There is no separate dev image.** `deploy/compose/dev/docker-compose.dev.yml` builds every backend and Celery
 service from `Dockerfile.prod`, bind-mounts `./backend:/app` over it, and runs
 `uvicorn --reload`. So dev and prod share one dependency set — pinning `requirements.txt` aligns
 the dev containers, the prod containers and the venv in a single move. (Only the *frontend* has a

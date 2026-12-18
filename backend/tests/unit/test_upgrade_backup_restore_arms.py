@@ -247,7 +247,7 @@ source {COMMON}
 cd {tmp_path}
 check_environment() {{ :; }}
 require_db_helpers() {{ :; }}
-get_compose_files() {{ echo "-f docker-compose.yml -f docker-compose.prod.yml"; }}
+get_compose_files() {{ echo "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"; }}
 backup_database() {{ echo "BACKUP_CALL:$*"; }}
 restore_database() {{ echo "RESTORE_CALL:$*"; }}
 set -- backup
@@ -255,7 +255,8 @@ set -- backup
 """
     out = run_shell(snippet)
     assert (
-        "BACKUP_CALL:-f docker-compose.yml -f docker-compose.prod.yml ./opentranscribe.sh" in out
+        "BACKUP_CALL:-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml ./opentranscribe.sh"
+        in out
     ), out
 
 
@@ -432,8 +433,8 @@ def test_arms_handle_a_long_compose_chain(tmp_path: Path):
     dump = tmp_path / "dump.sql"
     dump.write_text(_FAKE_DUMP)
     chain = (
-        "-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.nginx.yml "
-        "-f docker-compose.gpu.yml -f docker-compose.engine-gpu.yml -f docker-compose.local.yml"
+        "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.nginx.yml "
+        "-f deploy/compose/docker-compose.gpu.yml -f deploy/compose/docker-compose.engine-gpu.yml -f deploy/compose/docker-compose.local.yml"
     )
     body = _backup_restore_arm()
     snippet = f"""
@@ -458,7 +459,7 @@ def test_long_chain_control_a_collapsed_chain_breaks_the_stub_oracle():
     """Must-fire control: proves the oracle above actually distinguishes a correctly
     word-split chain from a collapsed one, using the fake docker stub's own logic directly.
     """
-    collapsed = "-f docker-compose.yml -f docker-compose.prod.yml"  # one shell word if quoted
+    collapsed = "-f docker-compose.yml -f deploy/compose/docker-compose.prod.yml"  # one shell word if quoted
     # Simulate what the stub does: strip "-f X" pairs one at a time. A correctly split
     # chain (the real scenario — this string arrives ALREADY split by bash, since it is
     # embedded unquoted in `docker compose $compose_files ...`) consumes cleanly:

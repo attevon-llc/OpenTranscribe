@@ -37,6 +37,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BASE_COMPOSE = REPO_ROOT / "docker-compose.yml"
 GENERATE_TEST_ENV = REPO_ROOT / "scripts" / "pki" / "generate-test-env.sh"
@@ -77,7 +79,7 @@ def test_no_overlay_republishes_the_backend_port():
     publish the wildcard binding alongside the loopback one and silently undo the fix."""
     offenders = {
         path.name: ports
-        for path in sorted(REPO_ROOT.glob("docker-compose*.yml"))
+        for path in compose_files(REPO_ROOT)
         if path != BASE_COMPOSE and (ports := _backend_ports(path))
     }
     assert not offenders, (

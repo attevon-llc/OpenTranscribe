@@ -1,6 +1,6 @@
 #!/bin/bash
 # `./opentr.sh start dev --with-embeddings[=<slots>]`: the optional TEI embedding servers, one
-# container per embedding model (docker-compose.embeddings.yml; docs-site/docs/operations/embeddings-server.md).
+# container per embedding model (deploy/compose/services/docker-compose.embeddings.yml; docs-site/docs/operations/embeddings-server.md).
 # Sourced by opentr.sh, never run on its own. opentr.sh keeps the dispatch the isolation test
 # scans (the flag->file table row, the --fresh aux block, the ports preflight); everything else
 # about this overlay lives here so opentr.sh does not grow.
@@ -31,9 +31,9 @@ FRESH_EMBEDDINGS_PORT_VARS=(
 )
 # shellcheck disable=SC2034  # see above
 FRESH_EMBEDDINGS_GPU_OVERLAYS=(
-  docker-compose.embeddings-gpu-a.yml
-  docker-compose.embeddings-gpu-b.yml
-  docker-compose.embeddings-gpu-c.yml
+  deploy/compose/services/docker-compose.embeddings-gpu-a.yml
+  deploy/compose/services/docker-compose.embeddings-gpu-b.yml
+  deploy/compose/services/docker-compose.embeddings-gpu-c.yml
 )
 
 # Value of EMBEDDINGS_<SLOT>_<NAME>, or the default.   Usage: _emb_var <slot> <NAME> [default]
@@ -95,7 +95,7 @@ embeddings_validate_slots() {
   done
 }
 
-# The defaults baked into docker-compose.embeddings.yml, for the checks above.
+# The defaults baked into deploy/compose/services/docker-compose.embeddings.yml, for the checks above.
 embeddings_default() {
   case "$1:$2" in
     a:MODEL_ID) echo "sentence-transformers/all-MiniLM-L6-v2" ;;
@@ -175,7 +175,7 @@ embeddings_configure() {
   fi
   local slot file
   for slot in $EMBEDDINGS_GPU_SLOTS; do
-    file="docker-compose.embeddings-gpu-$slot.yml"
+    file="deploy/compose/services/docker-compose.embeddings-gpu-$slot.yml"
     if [ ! -f "$file" ]; then
       echo "⚠️  slot $slot is on gpu but $file not found"
       continue
@@ -186,7 +186,7 @@ embeddings_configure() {
 
 embeddings_banner() {
   local slot
-  echo "🔎 Adding text-embeddings-inference servers (docker-compose.embeddings.yml), slots: $EMBEDDINGS_SLOTS"
+  echo "🔎 Adding text-embeddings-inference servers (deploy/compose/services/docker-compose.embeddings.yml), slots: $EMBEDDINGS_SLOTS"
   for slot in $EMBEDDINGS_SLOTS; do
     case " $EMBEDDINGS_GPU_SLOTS " in
       *" $slot "*) echo "   slot $slot: CUDA on GPU ${EMBEDDINGS_GPU_DEVICE_ID:-1}  http://text-embeddings-$slot:8080" ;;

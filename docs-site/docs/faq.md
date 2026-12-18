@@ -61,7 +61,7 @@ Any NVIDIA GPU with CUDA support; 8GB of VRAM runs the whole pipeline at full sp
 
 No. Every model the engine uses, including the speaker detection models, is ungated and pinned by sha256, so there is no token to create and no agreement to accept. `./scripts/download-models.sh` (run for you by the installer) fetches and verifies them. The speaker model files are CC-BY-4.0; attribution is in `NOTICE`.
 
-`HUGGINGFACE_TOKEN` is read only by two optional operator overlays: `docker-compose.llm-test.yml` (gated vLLM models) and `docker-compose.embeddings.yml` (the TEI embedding servers).
+`HUGGINGFACE_TOKEN` is read only by two optional operator overlays: `deploy/compose/dev/docker-compose.llm-test.yml` (gated vLLM models) and `deploy/compose/services/docker-compose.embeddings.yml` (the TEI embedding servers).
 
 ### Why did the object store change in 0.6.0? Is my data safe?
 

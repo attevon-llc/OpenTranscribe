@@ -24,7 +24,7 @@ should import `app.api` or `app.services` at module scope.
   and because nothing passed `ENVIRONMENT` into the containers it was never true in any
   deployment — the default-secret refusal, `DEBUG` enforcement, Redis-password requirement, and
   cookie `Secure` flag were all dead code until #284 A0.3. Dev declares itself via the
-  `x-dev-environment` anchor in `docker-compose.override.yml`, which prod never loads.
+  `x-dev-environment` anchor in `deploy/compose/dev/docker-compose.dev.yml`, which prod never loads.
   **`ALLOW_INSECURE_COOKIES` (default `false`) is the one narrow, explicit opt-out from the
   `Secure` half of that** — for a hardened deployment reached over plain HTTP with no
   TLS-terminating reverse proxy in front (a homelab/small-business LAN IP, e.g.

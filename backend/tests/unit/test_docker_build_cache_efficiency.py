@@ -62,7 +62,7 @@ def _compose(name: str) -> dict[str, dict[str, Any]]:
 
 
 def test_dev_backend_image_is_built_by_two_services() -> None:
-    services = _compose("docker-compose.override.yml")
+    services = _compose("deploy/compose/dev/docker-compose.dev.yml")
     backend_image = services["backend"]["image"]
     shared = {n: s for n, s in services.items() if s.get("image") == backend_image}
     assert len(shared) > 5
@@ -75,7 +75,12 @@ def test_dev_backend_image_is_built_by_two_services() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["docker-compose.yml", "docker-compose.override.yml", "docker-compose.gpu-scale.yml"]
+    "name",
+    [
+        "docker-compose.yml",
+        "deploy/compose/dev/docker-compose.dev.yml",
+        "deploy/compose/docker-compose.gpu-scale.yml",
+    ],
 )
 def test_backend_celery_and_frontend_healthchecks_set_start_interval(name: str) -> None:
     checked = 0

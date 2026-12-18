@@ -27,7 +27,7 @@ SCRATCH_MOUNT = "pipeline_scratch:/scratch/opentranscribe"
 #: service's image/build do not introduce a new service name and are not listed.
 SCANNED_COMPOSE_FILES = [
     "docker-compose.yml",
-    "docker-compose.gpu-scale.yml",
+    "deploy/compose/docker-compose.gpu-scale.yml",
 ]
 
 #: A celery `-Q` queue name counts as diarization-capable if a diarize task can land on it.

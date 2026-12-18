@@ -1,6 +1,6 @@
 """The dev frontend image must drop root and repair reused volumes (issue #1372).
 
-``docker-compose.override.yml`` bind-mounts ``./frontend`` and mounts anonymous volumes at
+``deploy/compose/dev/docker-compose.dev.yml`` bind-mounts ``./frontend`` and mounts anonymous volumes at
 ``/app/node_modules`` and ``/app/.svelte-kit``. A root-run dev server leaves root-owned files in the
 checkout. A plain ``USER node`` is not enough: Docker reuses an existing volume as-is (it only
 populates an empty one from the image), so stacks created by the old root image crash-looped with

@@ -268,7 +268,7 @@ def _build_destination(cfg: dict[str, Any], db: Session | None) -> MirrorDestina
     if not backup_config.destination_status(destination)["writable"]:
         raise ValueError(
             f"Media mirror destination {destination!r} is not a writable mount — mount a "
-            "host path via docker-compose.backup.yml (BACKUP_MIRROR_HOST_PATH)."
+            "host path via deploy/compose/docker-compose.backup.yml (BACKUP_MIRROR_HOST_PATH)."
         )
     return FolderDestination(destination)
 

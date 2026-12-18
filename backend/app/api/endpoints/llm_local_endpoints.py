@@ -55,7 +55,7 @@ class _LocalEndpointSpec:
 #: here is derived from a request, an env var, a DB row, or a compose file read at
 #: runtime (issue #644 §C.5, non-negotiable #1). `provider` is `custom` for the two
 #: OpenAI-compatible rows, matching the compose overlays' own operator instructions
-#: (`docker-compose.llm-test.yml`'s header, `docker-compose.mock-llm.yml`'s) now that
+#: (`deploy/compose/dev/docker-compose.llm-test.yml`'s header, `deploy/compose/dev/docker-compose.mock-llm.yml`'s) now that
 #: issue #839 made `custom` a selectable provider in the admin UI.
 #:
 #: ⚠️ This table WILL rot as overlays are added or renamed — the drift test
@@ -77,11 +77,11 @@ _LOCAL_ENDPOINT_TABLE: tuple[_LocalEndpointSpec, ...] = (
         base_url="http://llm-test-ollama:11434",
         provider=schemas.LLMProvider.OLLAMA,
         probe_path="/api/tags",
-        # Not started by --with-llm-test alone (docker-compose.llm-test.yml:116) — the
+        # Not started by --with-llm-test alone (deploy/compose/dev/docker-compose.llm-test.yml:116) — the
         # start command must say so, or this reproduces #644's original complaint in a
         # new place (issue #644 §C.8 T2).
         start_command=(
-            "docker compose -f docker-compose.yml -f docker-compose.llm-test.yml "
+            "docker compose -f docker-compose.yml -f deploy/compose/dev/docker-compose.llm-test.yml "
             "--profile ollama up -d llm-test-ollama"
         ),
     ),

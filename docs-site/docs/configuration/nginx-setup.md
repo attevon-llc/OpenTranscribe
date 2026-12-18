@@ -27,7 +27,7 @@ frontend directly), so HTTPS needs `./opentranscribe.sh start` or `./opentr.sh s
 ## PKI / mutual TLS
 
 NGINX is required for PKI certificate-based authentication. `--with-pki` loads
-`docker-compose.pki.yml`, which makes NGINX verify client certificates before forwarding requests to
+`deploy/compose/docker-compose.pki.yml`, which makes NGINX verify client certificates before forwarding requests to
 the backend.
 
 ```bash
@@ -156,7 +156,7 @@ then import the new `server.crt` on each device. For Let's Encrypt run `sudo cer
 
 Edit `nginx/site.conf.template` for customizations. It is rendered with `envsubst` at container start
 from `NGINX_SERVER_NAME`, the Flower credentials and the redirect port suffix only; another `${VAR}`
-needs adding to the whitelist in `docker-compose.nginx.yml`.
+needs adding to the whitelist in `deploy/compose/docker-compose.nginx.yml`.
 
 - HTTP Basic Auth for Flower/MinIO
 - Custom headers

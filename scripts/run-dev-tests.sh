@@ -541,7 +541,7 @@ if $WITH_PIPELINE_SMOKE || $WITH_SUMMARY_EVAL; then
         # Set BEFORE the start: a start or health wait that fails (exit 3) or is interrupted
         # still stops the GPU-holding container from the exit trap. No poll afterwards: the one
         # start below is `up --wait`, which waits for llm-test-vllm's healthcheck
-        # (docker-compose.llm-test.yml, GET /v1/models).
+        # (deploy/compose/dev/docker-compose.llm-test.yml, GET /v1/models).
         LLM_TEST_STARTED_BY_US=true
         EXTRA_START_FLAGS+=(--with-llm-test)
     fi

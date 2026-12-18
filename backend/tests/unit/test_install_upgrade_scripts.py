@@ -307,7 +307,7 @@ def test_update_full_mentions_the_model_cache():
 # Release-harness image pinning
 # --------------------------------------------------------------------------- #
 
-PROD_COMPOSE = REPO_ROOT / "docker-compose.prod.yml"
+PROD_COMPOSE = REPO_ROOT / "deploy/compose/docker-compose.prod.yml"
 
 
 UPGRADE_SCENARIO = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
@@ -321,7 +321,7 @@ def test_every_prod_service_image_is_tag_pinnable():
 
     The scenarios also rewrite individual `image:` lines through
     cp_pin_image_tag, but that call takes an explicit service list which had
-    already drifted — it named 11 services while docker-compose.prod.yml declares
+    already drifted — it named 11 services while deploy/compose/docker-compose.prod.yml declares
     15, missing `docs` and the three GPU worker variants. Under
     `pull_policy: never` those would have run whatever `:latest` was in the local
     cache, i.e. the PREVIOUS release: a mixed-version stack, and a rehearsal
@@ -570,7 +570,7 @@ def test_base_compose_does_not_blank_the_baked_version():
     )
 
     # Dev genuinely needs it: bind-mounted source over a possibly stale image.
-    override = (REPO_ROOT / "docker-compose.override.yml").read_text()
+    override = (REPO_ROOT / "deploy/compose/dev/docker-compose.dev.yml").read_text()
     assert "APP_VERSION" in override, "dev override should still supply APP_VERSION"
 
 

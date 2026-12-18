@@ -16,7 +16,7 @@ NC='\033[0m' # No Color
 # Configuration
 INSTALL_DIR="/opt/opentranscribe"
 # Use base + offline override pattern
-COMPOSE_FILES="-f $INSTALL_DIR/docker-compose.yml -f $INSTALL_DIR/docker-compose.offline.yml"
+COMPOSE_FILES="-f $INSTALL_DIR/docker-compose.yml -f $INSTALL_DIR/deploy/compose/docker-compose.offline.yml"
 BACKUP_DIR="$INSTALL_DIR/backups"
 
 # Grace period (seconds) for CUDA-holding services on stop/down (issue #782). This script
@@ -86,7 +86,7 @@ check_installation() {
         exit 1
     fi
 
-    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/docker-compose.offline.yml" ]; then
+    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/deploy/compose/docker-compose.offline.yml" ]; then
         print_warning "Docker Compose files not found in: $INSTALL_DIR"
         print_warning "Installation may be incomplete or already removed"
     fi
@@ -182,7 +182,7 @@ confirm_uninstall() {
 stop_services() {
     print_header "Stopping Services"
 
-    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/docker-compose.offline.yml" ]; then
+    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/deploy/compose/docker-compose.offline.yml" ]; then
         print_warning "Docker Compose files not found - skipping service stop"
         return
     fi
@@ -214,7 +214,7 @@ stop_services() {
 remove_volumes() {
     print_header "Removing Docker Volumes"
 
-    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/docker-compose.offline.yml" ]; then
+    if [ ! -f "$INSTALL_DIR/docker-compose.yml" ] || [ ! -f "$INSTALL_DIR/deploy/compose/docker-compose.offline.yml" ]; then
         print_warning "Docker Compose files not found - skipping volume removal"
         return
     fi
@@ -281,7 +281,7 @@ remove_images() {
 
     print_info "Removing Docker images..."
 
-    # Define images to remove (matching docker-compose.offline.yml)
+    # Define images to remove (matching deploy/compose/docker-compose.offline.yml)
     local images=(
         "davidamacey/opentranscribe-backend:latest"
         "davidamacey/opentranscribe-frontend:latest"

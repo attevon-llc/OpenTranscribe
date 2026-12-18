@@ -42,6 +42,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILE_PROD = REPO_ROOT / "backend" / "Dockerfile.prod"
 DOCKERFILE_LITE = REPO_ROOT / "backend" / "Dockerfile.lite"
@@ -125,8 +127,7 @@ def _compose_documents() -> list[tuple[dict[str, dict], set[str]]]:
     outside whatever short list this test happened to enumerate.
     """
     return [
-        (_compose_services(path), _compose_named_volumes(path))
-        for path in sorted(REPO_ROOT.glob("docker-compose*.yml"))
+        (_compose_services(path), _compose_named_volumes(path)) for path in compose_files(REPO_ROOT)
     ]
 
 
@@ -226,8 +227,8 @@ def test_the_compose_walk_finds_the_known_volumes() -> None:
     the walk visited more than one compose file, so a walk silently scoped to a single file
     would still fail loudly.
     """
-    compose_files = sorted(REPO_ROOT.glob("docker-compose*.yml"))
-    assert len(compose_files) > 1, (
+    walked = compose_files(REPO_ROOT)
+    assert len(walked) > 1, (
         "expected multiple docker-compose*.yml files — the walk must span all of them, "
         "not silently narrow to one"
     )

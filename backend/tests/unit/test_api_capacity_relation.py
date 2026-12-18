@@ -77,7 +77,7 @@ def test_compose_passes_the_same_limit_to_the_backend_and_the_dev_command():
     env = base["services"]["backend"]["environment"]
     assert f"UVICORN_LIMIT_CONCURRENCY=${{UVICORN_LIMIT_CONCURRENCY:-{default}}}" in env
 
-    dev = yaml.safe_load((REPO / "docker-compose.override.yml").read_text())
+    dev = yaml.safe_load((REPO / "deploy/compose/dev/docker-compose.dev.yml").read_text())
     command = dev["services"]["backend"]["command"]
     assert f"--limit-concurrency ${{UVICORN_LIMIT_CONCURRENCY:-{default}}}" in command
 

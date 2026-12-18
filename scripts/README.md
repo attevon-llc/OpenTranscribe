@@ -184,7 +184,7 @@ Create complete offline installation packages for air-gapped deployments.
 The package carries the engine's pinned model sets (`download-models.sh`), so there is no model
 to choose; the script asks only whether to continue on low disk space and whether to compress the
 package. Set `OT_IMAGE_TAG` to pin which
-application image tag is pulled (default `latest`); the packaged `docker-compose.offline.yml` is
+application image tag is pulled (default `latest`); the packaged `deploy/compose/docker-compose.offline.yml` is
 rewritten to the same tag. `INCLUDE_PASSWORD_BLOCKLIST=false` skips building the breached-password
 list (otherwise a multi-hour, resumable API-driven step).
 
@@ -233,9 +233,9 @@ opentranscribe-offline-v{version}/
 │   └── model_manifest.json
 ├── config/
 │   ├── docker-compose.yml
-│   ├── docker-compose.offline.yml
-│   ├── docker-compose.gpu-scale.yml
-│   ├── docker-compose.engine-gpu.yml
+│   ├── deploy/compose/docker-compose.offline.yml
+│   ├── deploy/compose/docker-compose.gpu-scale.yml
+│   ├── deploy/compose/docker-compose.engine-gpu.yml
 │   └── nginx.conf
 ├── scripts/
 │   └── common.sh

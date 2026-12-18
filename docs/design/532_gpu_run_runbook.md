@@ -373,7 +373,7 @@ G1-G6 are not computed by it. USED is read from the persisted `citations`, never
 `files_consulted_uuids`.
 
 **8.4 Stale vLLM-network gotcha.** The `probe_chat_rag.py` docstring, `rag-evaluation.md:2425-2437`
-and the `docker-compose.llm-test.yml` header ("Not wired into --fresh isolation") all still require
+and the `deploy/compose/dev/docker-compose.llm-test.yml` header ("Not wired into --fresh isolation") all still require
 `docker network connect --alias`. `opentr.sh:1107-1122` now isolates `llm-test-vllm` per fresh
 project, so running the connect would put a second container under the same alias.
 
@@ -381,7 +381,7 @@ project, so running the connect would put a second container under the same alia
 exits on a mismatch. The prompt-dump caveat for (b)/(c) still applies.
 
 **8.6 "~20 GB vLLM" is not the default.** `LLM_TEST_VLLM_GPU_UTIL:-0.85`
-(`docker-compose.llm-test.yml:84`) gives ~41.8 GiB on GPU 2.
+(`deploy/compose/dev/docker-compose.llm-test.yml:84`) gives ~41.8 GiB on GPU 2.
 
 **8.7 Line refs moved.** The 2026-09-09 plan's `constants.py:1385-1387`/`:1286` are now
 `:1499-1501`/`:1380`. `map_tier_hybrid` is at `:1391`. The registry entries are at

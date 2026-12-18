@@ -299,7 +299,7 @@ because a worker started with an old `.env` would otherwise silently keep runnin
 
 ### 4.6 Compose and scripts (WP-A5, D6)
 
-- New `docker-compose.db-roles.yml`. Every service gets `POSTGRES_APP_USER:
+- New `deploy/compose/docker-compose.db-roles.yml`. Every service gets `POSTGRES_APP_USER:
   ${POSTGRES_APP_USER:-}` / `POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}`, and every service
   except `backend` and `postgres` gets `POSTGRES_PASSWORD: ""` and `MIGRATION_DATABASE_URL: ""`.
   Workers then cannot reach owner credentials.

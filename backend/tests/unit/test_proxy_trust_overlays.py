@@ -27,10 +27,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 #: a dedicated reverse proxy; prod.yml makes the frontend container an nginx that
 #: proxies /api; the two pki overlays swap in an mTLS-terminating nginx frontend.
 PROXY_OVERLAYS = [
-    "docker-compose.nginx.yml",
-    "docker-compose.prod.yml",
-    "docker-compose.pki.yml",
-    "docker-compose.pki-dev.yml",
+    "deploy/compose/docker-compose.nginx.yml",
+    "deploy/compose/docker-compose.prod.yml",
+    "deploy/compose/docker-compose.pki.yml",
+    "deploy/compose/dev/docker-compose.pki-dev.yml",
 ]
 
 VAR = "RATE_LIMIT_TRUSTED_PROXIES"
@@ -85,6 +85,6 @@ def test_dev_overlay_keeps_its_direct_connection_posture():
     Dev's relaxed auth limits live in the same file and are deliberately untouched by
     this change.
     """
-    env = _backend_environment("docker-compose.override.yml")
+    env = _backend_environment("deploy/compose/dev/docker-compose.dev.yml")
 
     assert VAR not in env, "the proxy-less dev overlay must not trust forwarding headers"

@@ -1,6 +1,6 @@
 """`./opentr.sh bench` must address the bench stack, not the dev stack.
 
-`docker-compose.bench.yml` overrides ``container_name`` to ``otbench-*`` on every
+`deploy/compose/dev/docker-compose.bench.yml` overrides ``container_name`` to ``otbench-*`` on every
 service, precisely so a bench stack can run beside the dev stack without a name
 collision (Docker container names are global — the compose project name alone
 does not separate them). Every ``docker ps`` / ``docker inspect`` / ``docker
@@ -24,7 +24,7 @@ parser, the failure mode is literally "the wrong string", and exercising the rea
 thing means standing up two GPU stacks. Two rules keep them from ossifying around
 one particular fix:
 
-* the expected prefix is read out of **docker-compose.bench.yml**, which is the
+* the expected prefix is read out of **deploy/compose/dev/docker-compose.bench.yml**, which is the
   authority on what the containers are called — not out of opentr.sh, which would
   make the test agree with the script by construction;
 * ``$VAR`` references in the strings under test are expanded against opentr.sh's
@@ -41,7 +41,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
-BENCH_COMPOSE = REPO_ROOT / "docker-compose.bench.yml"
+BENCH_COMPOSE = REPO_ROOT / "deploy/compose/dev/docker-compose.bench.yml"
 
 # Subcommands whose `case` pattern is a catch-all or is the usage text itself —
 # there is nothing for show_help() to document separately.
@@ -49,7 +49,7 @@ NON_DOCUMENTED_ARMS = frozenset({"help", "*"})
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists() or not BENCH_COMPOSE.exists(),
-    reason="opentr.sh / docker-compose.bench.yml not present in this checkout",
+    reason="opentr.sh / deploy/compose/dev/docker-compose.bench.yml not present in this checkout",
 )
 
 
@@ -84,14 +84,14 @@ def _compose_container_names() -> list[str]:
 
 
 def _bench_container_prefix() -> str:
-    """The prefix docker-compose.bench.yml actually gives every bench container.
+    """The prefix deploy/compose/dev/docker-compose.bench.yml actually gives every bench container.
 
     Read from the compose file rather than opentr.sh on purpose: the compose file
     is what Docker obeys, so it is the only side of this contract that can be
     "right" independently of the script under test.
     """
     names = _compose_container_names()
-    assert names, "docker-compose.bench.yml declares no container_name overrides"
+    assert names, "deploy/compose/dev/docker-compose.bench.yml declares no container_name overrides"
     prefixes = {name.split("-", 1)[0] for name in names}
     assert len(prefixes) == 1, f"bench containers use mixed prefixes: {sorted(prefixes)}"
     return prefixes.pop()
@@ -176,11 +176,11 @@ def test_the_bench_overlay_renames_containers_away_from_the_dev_stack():
     """The premise of every assertion below. If this changes, they are all wrong."""
     prefix = _bench_container_prefix()
     assert prefix != "opentranscribe", (
-        "docker-compose.bench.yml no longer renames bench containers; the whole "
+        "deploy/compose/dev/docker-compose.bench.yml no longer renames bench containers; the whole "
         "dev/bench name separation this file tests has been removed"
     )
     assert len(_compose_container_names()) >= 10, (
-        "docker-compose.bench.yml renames suspiciously few services — a service "
+        "deploy/compose/dev/docker-compose.bench.yml renames suspiciously few services — a service "
         "without a container_name override keeps the dev stack's global name"
     )
 
@@ -205,7 +205,7 @@ def test_bench_flow_never_names_a_dev_stack_container():
 
     assert not offenders, (
         "bench commands referencing dev-stack container names. "
-        "docker-compose.bench.yml renames every service to "
+        "deploy/compose/dev/docker-compose.bench.yml renames every service to "
         f"{_bench_container_prefix()}-*, so these address the wrong stack "
         "(issue #399):\n" + "\n".join(f"  {o}" for o in offenders)
     )

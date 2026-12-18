@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fixtures.compose_tree import compose_files
+
 yaml = pytest.importorskip("yaml")
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -86,7 +88,7 @@ BACKEND_DOCKERFILES = ("Dockerfile.prod", "Dockerfile.lite")
 
 _INTERP = re.compile(r"^\$\{(?P<name>[A-Z0-9_]+)(?::?-(?P<default>[^}]*))?\}$")
 
-COMPOSE_FILES = sorted(REPO_ROOT.glob("docker-compose*.yml"))
+COMPOSE_FILES = compose_files(REPO_ROOT)
 
 
 @functools.cache
@@ -150,8 +152,12 @@ def _defining_file(service_name: str) -> Path:
 
 
 def test_compose_files_found() -> None:
-    names = {p.name for p in COMPOSE_FILES}
-    assert {"docker-compose.yml", "docker-compose.prod.yml", "docker-compose.offline.yml"} <= names
+    names = {p.relative_to(REPO_ROOT).as_posix() for p in COMPOSE_FILES}
+    assert {
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.offline.yml",
+    } <= names
 
 
 def test_backend_services_detected() -> None:
@@ -291,21 +297,25 @@ def test_npm_update_notifier_off_in_build_stages(dockerfile: str) -> None:
 #: Profile-gated services (gpu-scale) are resolved too via ``--profile *``, except for
 #: offline, whose overlay does not give them an image.
 COMBOS: dict[str, tuple[str, ...]] = {
-    "dev": ("docker-compose.yml", "docker-compose.override.yml"),
-    "prod": ("docker-compose.yml", "docker-compose.prod.yml"),
-    "prod+lite": ("docker-compose.yml", "docker-compose.prod.yml", "docker-compose.lite.yml"),
+    "dev": ("docker-compose.yml", "deploy/compose/dev/docker-compose.dev.yml"),
+    "prod": ("docker-compose.yml", "deploy/compose/docker-compose.prod.yml"),
+    "prod+lite": (
+        "docker-compose.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.lite.yml",
+    ),
     "prod+gpu-scale": (
         "docker-compose.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.gpu-scale.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.gpu-scale.yml",
     ),
     "prod+gpu+engine-gpu": (
         "docker-compose.yml",
-        "docker-compose.prod.yml",
-        "docker-compose.gpu.yml",
-        "docker-compose.engine-gpu.yml",
+        "deploy/compose/docker-compose.prod.yml",
+        "deploy/compose/docker-compose.gpu.yml",
+        "deploy/compose/docker-compose.engine-gpu.yml",
     ),
-    "offline": ("docker-compose.yml", "docker-compose.offline.yml"),
+    "offline": ("docker-compose.yml", "deploy/compose/docker-compose.offline.yml"),
 }
 
 

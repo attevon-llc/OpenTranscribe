@@ -31,6 +31,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from tests.fixtures.compose_tree import compose_files
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _MODEL_SH = _REPO_ROOT / "scripts" / "fix-model-permissions.sh"
 _VOLUME_SH = _REPO_ROOT / "scripts" / "fix-shared-volume-perms.sh"
@@ -63,7 +65,7 @@ def _reserved_container_paths() -> set[str]:
 
 def _compose_volumes_for(paths: set[str]) -> set[str]:
     volumes: set[str] = set()
-    for compose_file in sorted(_REPO_ROOT.glob("docker-compose*.yml")):
+    for compose_file in compose_files(_REPO_ROOT):
         for line in compose_file.read_text(encoding="utf-8").splitlines():
             match = _COMPOSE_VOLUME_RE.match(line)
             if match and match.group(2) in paths:

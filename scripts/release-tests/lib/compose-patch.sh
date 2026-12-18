@@ -125,11 +125,50 @@ path.write_text(yaml.safe_dump(data, sort_keys=False, default_flow_style=False))
 PY
 }
 
+# cp_overlay_path DIR NAME
+#   The path, relative to DIR, of docker-compose.NAME.yml in the layout DIR has: at the root
+#   (every release before 0.7.0) or under deploy/compose/ (0.7.0 and later). A DIR with neither
+#   gets the deploy/compose/ path, so the caller's own "missing" message names the current layout.
+cp_overlay_path() {
+    if [[ ! -f "$1/deploy/compose/docker-compose.$2.yml" && -f "$1/docker-compose.$2.yml" ]]; then
+        echo "docker-compose.$2.yml"
+    else
+        echo "deploy/compose/docker-compose.$2.yml"
+    fi
+}
+
+# cp_stage_manager_prod SRC_STAGE MANAGER_DIR
+#   Copy SRC_STAGE's prod overlay to where the manager staged in MANAGER_DIR looks for it (the
+#   root before 0.7.0, deploy/compose/ since): the two layouts differ when a FROM-layout stage is
+#   driven by this checkout's manager. Returns 1 when SRC_STAGE has no prod overlay.
+cp_stage_manager_prod() {
+    local src dst="docker-compose.prod.yml" # move-map: keep
+    src="$(cp_overlay_path "$1" prod)"
+    [[ -f "$1/$src" ]] || return 1
+    if grep -q 'deploy/compose/docker-compose\.prod\.yml' "$2/opentranscribe.sh"; then
+        dst="deploy/compose/docker-compose.prod.yml"
+    fi
+    mkdir -p "$2/$(dirname "$dst")"
+    cp "$1/$src" "$2/$dst"
+}
+
+# cp_compose_files DIR
+#   Every compose file of the install or checkout at DIR, relative to DIR, one per line: the
+#   root (the base file, and the overlays of a release before 0.7.0), then deploy/compose/ and
+#   its services/ and dev/ folders.
+cp_compose_files() {
+    local dir="$1" file
+    for file in "$dir"/docker-compose*.yml "$dir"/deploy/compose/docker-compose*.yml \
+        "$dir"/deploy/compose/*/docker-compose*.yml; do
+        if [[ -f "$file" ]]; then printf '%s\n' "${file#"$dir"/}"; fi
+    done
+}
+
 # cp_inject_labels_all DIR LABEL_KV
-#   Label EVERY docker-compose*.yml in DIR, not a hand-listed subset.
+#   Label EVERY compose file of DIR (cp_compose_files), not a hand-listed subset.
 #
 # ⚠️ Enumerating the files by name is what broke the rehearsal on 2026-09-07. The three
-# scenarios patched `docker-compose.yml` and `docker-compose.prod.yml`; the `diar-native`
+# scenarios patched `docker-compose.yml` and `deploy/compose/docker-compose.prod.yml`; the `diar-native`
 # sidecar lived in its own overlay file (since deleted), so its container was created with the
 # stock compose-project label but WITHOUT the release-test label. `gr_cleanup` removes only
 # labelled containers, so `opentranscribe-diar-native-1` survived teardown, kept
@@ -148,11 +187,10 @@ cp_inject_labels_all() {
     local label_kv="$2"
     local file
     local found=0
-    for file in "$dir"/docker-compose*.yml; do
-        [[ -f "$file" ]] || continue
-        cp_inject_labels "$file" "$label_kv"
+    while IFS= read -r file; do
+        cp_inject_labels "$dir/$file" "$label_kv"
         found=$((found + 1))
-    done
+    done < <(cp_compose_files "$dir")
     if ((found == 0)); then
         echo "cp_inject_labels_all: no docker-compose*.yml found in '$dir'" >&2
         return 1
@@ -187,7 +225,7 @@ def repo_of(value: str) -> str:
     """The repository half of a compose `image:`, including the interpolated form.
 
     ⚠️ `value.split(":", 1)[0]` is WRONG whenever the image is a compose variable
-    expression, and every backend service in docker-compose.prod.yml is one:
+    expression, and every backend service in deploy/compose/docker-compose.prod.yml is one:
 
         ${BACKEND_IMAGE:-davidamacey/opentranscribe-backend:${OT_IMAGE_TAG:-latest}}
 
@@ -238,7 +276,7 @@ PY
 #
 # WHY THIS EXISTS
 #
-# docker-compose.prod.yml declares `build: context: ./docs-site` for the docs service. The
+# deploy/compose/docker-compose.prod.yml declares `build: context: ./docs-site` for the docs service. The
 # staged rehearsal trees force `pull_policy: never`, so that directory has to exist and
 # `docker compose config` has to validate — a real user always has it in their checkout, only
 # these staged trees need it copied in.

@@ -2,8 +2,9 @@
 
 For each chain in ``CHAINS`` the test runs ``docker compose <chain> config`` and compares the
 result with ``compose_config_golden.json``, which was captured before any compose file moved.
-A chain names its files by base name; ``compose_files`` finds each one wherever it now lives,
-so the same matrix proves the tree before and after the move.
+A chain names its files by short name (``gpu`` for the ``gpu`` overlay, ``base`` for the
+root file); ``compose_files`` finds each one wherever it now lives, so the same matrix proves
+the tree before and after the move, and no path here goes stale when a file moves again.
 
 How the output is made comparable:
 
@@ -45,72 +46,72 @@ GOLDEN = Path(__file__).with_name("compose_config_golden.json")
 #: Folders that may hold compose files, before the move (the root) and after it (D2).
 COMPOSE_DIRS = ("", "deploy/compose/", "deploy/compose/services/", "deploy/compose/dev/")
 ABSENT = "<absent>"
-BASE = "docker-compose.yml"
-DEV = (BASE, "docker-compose.override.yml")
-PROD = (BASE, "docker-compose.prod.yml")
+BASE = "base"
+DEV = (BASE, "dev")
+PROD = (BASE, "prod")
 
 #: The fixed matrix of D2: dev, prod, lite, offline, nginx, pki, gpu-scale, each test overlay.
 #: Every chain starts with the base file, as both CLIs build it.
 CHAINS: dict[str, tuple[str, ...]] = {
     "dev": DEV,
-    "dev-gpu": (*DEV, "docker-compose.gpu.yml", "docker-compose.engine-gpu.yml"),
+    "dev-gpu": (*DEV, "gpu", "engine-gpu"),
     "dev-gpu-scale": (
         *DEV,
-        "docker-compose.gpu.yml",
-        "docker-compose.gpu-scale.yml",
-        "docker-compose.engine-scale.yml",
+        "gpu",
+        "gpu-scale",
+        "engine-scale",
     ),
-    "dev-nas": (*DEV, "docker-compose.nas.yml"),
-    "dev-db-roles": (*DEV, "docker-compose.db-roles.yml"),
-    "dev-scratch-tmpfs": (*DEV, "docker-compose.scratch-tmpfs.yml"),
-    "dev-watch": (*DEV, "docker-compose.watch.yml"),
-    "dev-backup": (*DEV, "docker-compose.backup.yml"),
-    "dev-monitoring": (*DEV, "docker-compose.monitoring.yml"),
+    "dev-nas": (*DEV, "nas"),
+    "dev-db-roles": (*DEV, "db-roles"),
+    "dev-scratch-tmpfs": (*DEV, "scratch-tmpfs"),
+    "dev-watch": (*DEV, "watch"),
+    "dev-backup": (*DEV, "backup"),
+    "dev-monitoring": (*DEV, "monitoring"),
     "dev-embeddings": (
         *DEV,
-        "docker-compose.embeddings.yml",
-        "docker-compose.embeddings-gpu-a.yml",
-        "docker-compose.embeddings-gpu-b.yml",
-        "docker-compose.embeddings-gpu-c.yml",
+        "embeddings",
+        "embeddings-gpu-a",
+        "embeddings-gpu-b",
+        "embeddings-gpu-c",
     ),
-    "dev-engine-sweep": (*DEV, "docker-compose.engine-sweep.yml"),
-    "dev-engine-fast-diarization": (*DEV, "docker-compose.engine-fast-diarization.yml"),
-    "dev-keycloak": (*DEV, "docker-compose.keycloak.yml"),
-    "dev-authentik": (*DEV, "docker-compose.authentik.yml"),
+    "dev-engine-sweep": (*DEV, "engine-operator"),
+    "dev-engine-fast-diarization": (*DEV, "engine-fast-diarization"),
+    "dev-keycloak": (*DEV, "keycloak"),
+    "dev-authentik": (*DEV, "authentik"),
     "dev-ldap-test": (
         *DEV,
-        "docker-compose.ldap-test.yml",
-        "docker-compose.ldap-test-trust.yml",
+        "ldap-test",
+        "ldap-test-trust",
     ),
-    "dev-smb-test": (*DEV, "docker-compose.smb-test.yml"),
-    "dev-mock-llm": (*DEV, "docker-compose.mock-llm.yml"),
-    "dev-mock-asr": (*DEV, "docker-compose.mock-asr.yml"),
-    "dev-llm-test": (*DEV, "docker-compose.llm-test.yml"),
-    "dev-pki-dev": (*DEV, "docker-compose.pki-dev.yml"),
+    "dev-smb-test": (*DEV, "smb-test"),
+    "dev-mock-llm": (*DEV, "mock-llm"),
+    "dev-mock-asr": (*DEV, "mock-asr"),
+    "dev-llm-test": (*DEV, "llm-test"),
+    "dev-pki-dev": (*DEV, "pki-dev"),
     "bench": (
         BASE,
-        "docker-compose.gpu.yml",
-        "docker-compose.bench.yml",
-        "docker-compose.engine-gpu.yml",
-        "docker-compose.bench-gpu.yml",
+        "gpu",
+        "bench",
+        "engine-gpu",
+        "bench-gpu",
     ),
     "prod": PROD,
-    "prod-local": (*PROD, "docker-compose.local.yml"),
-    "prod-lite": (*PROD, "docker-compose.lite.yml"),
-    "prod-offline": (*PROD, "docker-compose.offline.yml"),
-    "prod-nginx": (*PROD, "docker-compose.nginx.yml"),
+    "prod-local": (*PROD, "local"),
+    "prod-lite": (*PROD, "lite"),
+    "prod-offline": (*PROD, "offline"),
+    "prod-nginx": (*PROD, "nginx"),
     "prod-pki": (
         *PROD,
-        "docker-compose.local.yml",
-        "docker-compose.nginx.yml",
-        "docker-compose.pki.yml",
+        "local",
+        "nginx",
+        "pki",
     ),
     "prod-demo": (
         *PROD,
-        "docker-compose.lite.yml",
-        "docker-compose.nginx.yml",
-        "docker-compose.demo.yml",
-        "docker-compose.demo-cloudflare.yml",
+        "lite",
+        "nginx",
+        "demo",
+        "demo-cloudflare",
     ),
 }
 
@@ -121,12 +122,14 @@ pytestmark = pytest.mark.host_venv_only
 
 
 def compose_files(root: Path) -> dict[str, str]:
-    """Base name -> path under ``root`` of every compose file in a compose folder."""
+    """Short name -> path under ``root`` of every compose file in a compose folder."""
     found: dict[str, str] = {}
     for folder in COMPOSE_DIRS:
         for path in sorted((root / folder).glob("docker-compose*.yml")):
-            assert path.name not in found, f"{path.name} is in two compose folders"
-            found[path.name] = folder + path.name
+            short = path.name.removeprefix("docker-compose.").removesuffix("yml").rstrip(".")
+            short = short or BASE
+            assert short not in found, f"{path.name} is in two compose folders"
+            found[short] = folder + path.name
     return found
 
 
@@ -245,7 +248,7 @@ def test_a_copy_of_the_tree_resolves_to_the_golden_configuration(tmp_path: Path)
 
 def test_one_changed_image_tag_in_an_overlay_is_reported(tmp_path: Path) -> None:
     _copy_compose_tree(tmp_path)
-    overlay = tmp_path / compose_files(tmp_path)["docker-compose.nginx.yml"]
+    overlay = tmp_path / compose_files(tmp_path)["nginx"]
     text = overlay.read_text(encoding="utf-8")
     image = next(line for line in text.splitlines() if line.strip().startswith("image:"))
     overlay.write_text(text.replace(image, image.split("image:")[0] + "image: changed:0"))
@@ -260,7 +263,7 @@ def test_one_changed_image_tag_in_an_overlay_is_reported(tmp_path: Path) -> None
 def test_a_moved_overlay_with_a_path_that_no_longer_resolves_is_reported(tmp_path: Path) -> None:
     """Why paths are resolved: an ``include``d or mis-rooted file shows up as a changed path."""
     _copy_compose_tree(tmp_path)
-    overlay = tmp_path / compose_files(tmp_path)["docker-compose.nginx.yml"]
+    overlay = tmp_path / compose_files(tmp_path)["nginx"]
     text = overlay.read_text(encoding="utf-8")
     assert "./nginx/" in text
     overlay.write_text(text.replace("./nginx/", "../nginx/"))

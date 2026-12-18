@@ -2,7 +2,7 @@
 # Environment variables are substituted at container startup via envsubst
 #
 # Required: NGINX_SERVER_NAME (e.g., transcribe.local, transcribe.example.com)
-# Derived by docker-compose.nginx.yml: NGINX_HTTPS_REDIRECT_SUFFIX (empty when the host
+# Derived by deploy/compose/docker-compose.nginx.yml: NGINX_HTTPS_REDIRECT_SUFFIX (empty when the host
 # HTTPS port is 443, otherwise ":<port>" so the redirect lands on the published port).
 
 # Access log of everything else (W9R-PB). An HLS playback URL carries its credential as a path
@@ -36,7 +36,7 @@ log_format ot_live_ws '$remote_addr [$time_local] "$request" $status $body_bytes
 map $eng $live_upstream {
     default "";
     ot-engine ot-engine:8710;
-    # The engines --gpu-scale adds, one per further card (docker-compose.engine-scale.yml).
+    # The engines --gpu-scale adds, one per further card (deploy/compose/docker-compose.engine-scale.yml).
     ot-engine-b ot-engine-b:8710;
     ot-engine-c ot-engine-c:8710;
     ot-engine-d ot-engine-d:8710;
@@ -84,7 +84,7 @@ server {
     # Hide NGINX version in response headers and error pages
     server_tokens off;
 
-    # Flower is optional (the public demo scales it to 0, docker-compose.demo.yml), so its
+    # Flower is optional (the public demo scales it to 0, deploy/compose/docker-compose.demo.yml), so its
     # proxy_pass names a variable and nginx resolves it per request here instead of refusing
     # to start on "host not found in upstream" (nginx.org ngx_http_proxy_module, proxy_pass).
     # 127.0.0.11 is Docker's embedded DNS on user-defined networks (docs.docker.com/engine/network).

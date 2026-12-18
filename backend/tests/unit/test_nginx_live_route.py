@@ -90,7 +90,9 @@ def _engine_hosts() -> set[str]:
     compose = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     env = dict(e.split("=", 1) for e in compose["services"]["backend"]["environment"])
     hosts = {urlsplit(env["OT_ENGINE_URL"]).hostname or ""}
-    scale = yaml.safe_load((REPO_ROOT / "docker-compose.engine-scale.yml").read_text("utf-8"))
+    scale = yaml.safe_load(
+        (REPO_ROOT / "deploy/compose/docker-compose.engine-scale.yml").read_text("utf-8")
+    )
     for svc in scale["services"].values():
         name = (svc.get("environment") or {}).get("OT_ENGINE__LIVE__ENGINE_NAME")
         if name:

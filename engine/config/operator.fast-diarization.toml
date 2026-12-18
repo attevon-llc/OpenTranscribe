@@ -1,6 +1,6 @@
 # The diarization mode of the model ladder's "cuda-fast" legs, and nothing else.
 #
-# Loaded only by `./opentr.sh start dev --with-fast-diarization` (docker-compose.engine-fast-diarization.yml), never
+# Loaded only by `./opentr.sh start dev --with-fast-diarization` (deploy/compose/dev/docker-compose.engine-fast-diarization.yml), never
 # automatically: the default mode stays "cuda" (defaults.toml, `models.speakrs-community1.mode`).
 # "cuda-fast" runs speakrs' segmentation at a 2 s step instead of 1 s, for higher throughput
 # (speakrs README, "Choosing a mode"); what it costs in DER is what the ladder measures.

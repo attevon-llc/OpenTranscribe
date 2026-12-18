@@ -375,7 +375,7 @@ DEFAULT_FRONTEND_URL = "http://localhost:5173"
 # Scheduled database backups (Feature C, issue: data-loss incident).
 # DB-backed via SystemSettings (admin-UI managed, no beat restart). Coded defaults
 # here are the single source of truth — there are NO backup .env vars. The ONLY
-# physical env is BACKUP_HOST_PATH (docker-compose.backup.yml mount) which lands at
+# physical env is BACKUP_HOST_PATH (deploy/compose/docker-compose.backup.yml mount) which lands at
 # the container path DEFAULT_BACKUP_DESTINATION. SystemSettings keys: backup.enabled /
 # backup.schedule / backup.destination / backup.retention_daily|weekly|monthly /
 # backup.encrypt / backup.passphrase_file / backup.include_opensearch /
@@ -426,7 +426,7 @@ DEFAULT_BACKUP_S3_ACCESS_KEY_ID = ""
 # (media bucket, minus regenerable prefixes) to a second location on a schedule.
 # Same conventions as the DB backup above: DB-backed SystemSettings (backup.mirror_*),
 # coded defaults here, NO .env vars beyond the physical mount BACKUP_MIRROR_HOST_PATH
-# (docker-compose.backup.yml → container path DEFAULT_BACKUP_MIRROR_DESTINATION).
+# (deploy/compose/docker-compose.backup.yml → container path DEFAULT_BACKUP_MIRROR_DESTINATION).
 # The mirror NEVER deletes destination objects (fat-finger/ransomware protection).
 DEFAULT_BACKUP_MIRROR_ENABLED = False  # opt-in: reads the whole media bucket
 DEFAULT_BACKUP_MIRROR_SCHEDULE = "30 3 * * *"  # nightly, offset from the 03:00 DB dump

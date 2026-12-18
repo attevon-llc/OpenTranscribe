@@ -132,7 +132,7 @@ def test_unset_keys_produce_no_findings(tmp_path: Path):
 # --------------------------------------------------------------------------- #
 # BACKEND_LITE_IMAGE (issue #895/#896): the OLD .env.example shipped this line SET to
 # the exact placeholder `davidamacey/opentranscribe-backend-lite:latest`, which
-# overrides docker-compose.lite.yml's `${BACKEND_LITE_IMAGE:-...${OT_IMAGE_TAG:-latest}}`
+# overrides deploy/compose/docker-compose.lite.yml's `${BACKEND_LITE_IMAGE:-...${OT_IMAGE_TAG:-latest}}`
 # derivation and makes `update --version` / `--rollback` silent no-ops for every lite
 # service. Deliberately narrow: flag ONLY that exact value, never any pin whose tag
 # merely differs from OT_IMAGE_TAG — a broader rule would also flag a private registry

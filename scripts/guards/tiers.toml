@@ -105,3 +105,10 @@ runs = "leg 3 (scripts/release/65-rehearse.sh)"
 needs = ["stack", "docker"]
 paths = ["scripts/release-tests/**"]
 markers = []
+
+[tier.helm-chart]
+description = "Helm chart test leg: static checks from pinned images, then the k3d CPU and GPU installs."
+runs = "leg 1.11 (deploy/helm/tests/static.sh); leg 3, Scenario H (scripts/release/65-rehearse.sh)"
+needs = ["docker"]
+paths = ["deploy/helm/tests/**"]
+markers = []

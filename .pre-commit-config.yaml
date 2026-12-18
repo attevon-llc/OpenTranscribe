@@ -29,6 +29,8 @@ repos:
         exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: check-yaml
         args: [--unsafe]  # Allow custom YAML tags in docker-compose
+        # Helm templates are Go templates, not YAML; the helm-lint hook below checks the chart.
+        exclude: ^deploy/helm/[^/]+/templates/
       - id: check-json
         exclude: ^security/reports/
       - id: check-added-large-files
@@ -295,6 +297,19 @@ repos:
         # pattern but is not a Dockerfile.
         exclude: \.dockerignore$
         types: [file]
+
+  # Helm chart lint: `helm lint --strict` with the CI values, in the digest-pinned chart-testing
+  # image (Helm 3; the host's Helm 4 must also lint it, checked by the K8S test leg). Replaces the
+  # YAML checks for the chart's Go templates, which check-yaml and yamllint cannot parse.
+  # https://helm.sh/docs/helm/helm_lint/
+  - repo: local
+    hooks:
+      - id: helm-lint
+        name: Lint the Helm chart (helm lint --strict)
+        language: docker_image
+        entry: quay.io/helmpack/chart-testing:v3.15.0@sha256:54317f2d93730ea9ca1236e3d79cd95d74110b8d733b6ab124e5829209b5f4e4 helm lint --strict deploy/helm/opentranscribe -f deploy/helm/opentranscribe/ci/cpu-values.yaml
+        pass_filenames: false
+        files: ^deploy/helm/
 
   # Secret detection
   - repo: https://github.com/gitleaks/gitleaks
@@ -903,7 +918,7 @@ repos:
         entry: python3 scripts/release/check-version-consistency.py --mode ci
         language: system
         pass_filenames: false
-        files: ^(VERSION|pyproject\.toml|frontend/package\.json|frontend/package-lock\.json|backend/alembic/versions/.*\.py|backend/Dockerfile\.prod|docs-site/blog/.*\.md)$
+        files: ^(VERSION|pyproject\.toml|frontend/package\.json|frontend/package-lock\.json|backend/alembic/versions/.*\.py|backend/Dockerfile\.prod|docs-site/blog/.*\.md|deploy/helm/opentranscribe/Chart\.yaml)$
 
   # Test-suite quality gate (issue #431) — finds tests that pass whether the code
   # works or not. The vitest counterpart (`npm run test:audit`) has run in CI since

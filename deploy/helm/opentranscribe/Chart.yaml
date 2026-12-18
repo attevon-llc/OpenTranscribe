@@ -1,0 +1,22 @@
+---
+apiVersion: v2
+name: opentranscribe
+description: >-
+  OpenTranscribe on any Kubernetes cluster: API, workers, Rust engine, web server and the
+  data services, from one vendor-neutral chart.
+type: application
+# The chart's own version (SemVer, changelog in CHANGELOG.md). Bump it on every chart change.
+version: 0.1.0
+# The application release, written by scripts/release/20-bump.sh and checked by
+# scripts/release/check-version-consistency.py (chart-app-version). It is the default image tag.
+appVersion: "v0.7.0"
+# StatefulSet persistentVolumeClaimRetentionPolicy is stable from 1.32.
+kubeVersion: ">=1.32.0-0"
+home: https://github.com/attevon-llc/OpenTranscribe
+sources:
+  - https://github.com/attevon-llc/OpenTranscribe
+keywords:
+  - transcription
+  - speech-to-text
+  - diarization
+  - whisper

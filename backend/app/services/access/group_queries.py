@@ -1,11 +1,14 @@
 """Read queries behind the user-group endpoints."""
 
 from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
+from app.models.collection import CollectionMember
 from app.models.group import UserGroup
 from app.models.group import UserGroupMember
+from app.models.sharing import CollectionShare
 
 
 def get_membership(db: Session, group_id: int, user_id: int) -> UserGroupMember | None:
@@ -89,3 +92,15 @@ def list_members_with_users(db: Session, group_id: int) -> list[UserGroupMember]
         .filter(UserGroupMember.group_id == group_id)
         .all()
     )
+
+
+def shared_file_ids(db: Session, group_id: int) -> list[int]:
+    """Media file ids reachable through a collection shared with the group, each once."""
+    rows = db.execute(
+        select(CollectionMember.media_file_id)
+        .join(CollectionShare, CollectionShare.collection_id == CollectionMember.collection_id)
+        .where(CollectionShare.target_group_id == group_id)
+        .distinct()
+        .order_by(CollectionMember.media_file_id)
+    )
+    return [int(r[0]) for r in rows]

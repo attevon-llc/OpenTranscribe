@@ -24,10 +24,16 @@ from typing import Any
 from sqlalchemy import and_
 from sqlalchemy import exists
 from sqlalchemy import or_
+from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.organization import OrganizationMembership
+from app.services.access import tenant_queries as queries
+from app.services.access.tenant_queries import group_members_in_any_org as group_members_in_any_org
+from app.services.access.tenant_queries import (
+    group_members_outside_org as group_members_outside_org,
+)
 
 
 def owner_in_tenant(owner_id_col: Any, org_id: int | None) -> ColumnElement[bool]:
@@ -119,52 +125,10 @@ def shared_usable_by(
     return or_(owner_id_col == user_id, in_tenant)
 
 
-def user_in_tenant(db: Any, user_id: int, org_id: int | None) -> bool:
+def user_in_tenant(db: Session, user_id: int, org_id: int | None) -> bool:
     """Is ``user_id`` in tenant ``org_id``? (a member of it; or, for None, of no org at all)
 
     Row-level twin of :func:`owner_in_tenant` for share *targets*: a grant may only name a
     user the grantor's tenant can already see (``GET /users/search`` lists exactly these).
     """
-    result: bool = bool(db.query(owner_in_tenant(user_id, org_id)).scalar())
-    return result
-
-
-def group_members_outside_org(db: Any, group_id: int, org_id: int) -> int:
-    """How many members of group ``group_id`` are NOT members of organization ``org_id``.
-
-    Groups can span organizations, so granting an org-stamped resource to a group is
-    only in-tenant when this is zero.
-    """
-    from app.models.group import UserGroupMember
-
-    count: int = (
-        db.query(UserGroupMember.user_id)
-        .filter(
-            UserGroupMember.group_id == group_id,
-            ~exists().where(
-                OrganizationMembership.user_id == UserGroupMember.user_id,
-                OrganizationMembership.organization_id == org_id,
-            ),
-        )
-        .count()
-    )
-    return count
-
-
-def group_members_in_any_org(db: Any, group_id: int) -> int:
-    """How many members of group ``group_id`` belong to at least one organization.
-
-    A personal workspace is its own tenant (organization-less users only), so granting a
-    personal resource to a group is only in-tenant when this is zero.
-    """
-    from app.models.group import UserGroupMember
-
-    count: int = (
-        db.query(UserGroupMember.user_id)
-        .filter(
-            UserGroupMember.group_id == group_id,
-            exists().where(OrganizationMembership.user_id == UserGroupMember.user_id),
-        )
-        .count()
-    )
-    return count
+    return queries.evaluate(db, owner_in_tenant(user_id, org_id))

@@ -36,9 +36,6 @@ BARE_LOOKUPS: dict[str, str] = {
     "endpoints/takedown/admin_quarantine.py::release_media_file": (
         "platform-admin takedown route: the admin acts on any file and must see the true state"
     ),
-    "endpoints/files/reprocess_dispatch.py::_owner_ids": (
-        "internal task dispatch after the route authorised the file; reads the owner id only"
-    ),
     "endpoints/files/media_delivery.py::get_thumbnail": (
         "runs its own gate right after (takedown, public, owner or share, tenant), "
         "every refusal a 404 'File not found'"

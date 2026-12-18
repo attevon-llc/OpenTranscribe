@@ -398,25 +398,12 @@ mkdir -p "$PHASE_DIR"
 TEST_ASSERT_LEDGER="$PHASE_DIR/assertions.ledger"
 export TEST_ASSERT_LEDGER
 (( DO_FORCE == 0 )) || rm -f "$TEST_ASSERT_LEDGER"
-phase_done()  { mkdir -p "$PHASE_DIR"; touch "$PHASE_DIR/$1.done"; echo "phase $1 done duration_s=$(( SECONDS - ${PHASE_T0:-$SECONDS} ))"; }
-phase_check() { [[ -f "$PHASE_DIR/$1.done" && $DO_FORCE -eq 0 ]]; }
-phase()       { local n="$1"; shift
-                if phase_check "$n"; then
-                    echo -e "\033[0;33m[skip]\033[0m phase $n already complete"
-                    return
-                fi
-                echo -e "\n\033[1;34m═══ phase $n ═══\033[0m $(date -u +%FT%TZ)"; PHASE_T0=$SECONDS
-                "$@"
-                phase_done "$n"
-              }
-
-ensure_secrets_file() {
-    # B's FROM releases (v0.6.x and older) load the gated PyAnnote pipeline with it: lib/test-secrets.sh.
-    local f
-    { f="$(ts_secrets_file)" && ts_secrets_has_hf_token "$f"; } ||
-        gr_die "no HUGGINGFACE_TOKEN in $(ts_secrets_candidates | paste -sd' ' -): the FROM release's PyAnnote diarization needs it"
-    ts_load_secrets && export HUGGINGFACE_TOKEN
-}
+# phase, phase_done, phase_check and ensure_secrets_file are the scenarios' shared ones. The FROM
+# releases of this scenario (v0.6.x and older) load the gated PyAnnote pipeline, so the secrets
+# file must carry a Hugging Face token here.
+SCENARIO_REQUIRES_HF_TOKEN=1
+# shellcheck source=lib/scenario.sh
+source "$LIB_DIR/scenario.sh"
 
 # shellcheck source=lib/upgrade-phases-setup.sh
 source "$LIB_DIR/upgrade-phases-setup.sh"

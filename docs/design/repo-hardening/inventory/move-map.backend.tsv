@@ -303,6 +303,7 @@ backend/app/api/validation_errors.py	keep	keep	-	-	-	keep	-	confirmed (old path 
 backend/app/api/websockets.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/CLAUDE.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/account_linking.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/auth/account_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/auth/approval.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/audit.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/audit_events.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -322,6 +323,7 @@ backend/app/auth/invitations.py	backend/app/services/auth/invitations.py	move	BE
 backend/app/auth/ldap_auth.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/ldap_directory.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/ldap_probe.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/auth/local_login.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/auth/lockout.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/lockout_admin.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/lockout_store.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -342,6 +344,7 @@ backend/app/auth/oidc/provisioning.py	keep	keep	-	-	-	keep	-	confirmed (old path
 backend/app/auth/password_aging.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/auth/password_blocklist.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/password_history.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/auth/password_history_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/auth/password_policy.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/password_reset.py	backend/app/services/auth/password_reset.py	move	BE-6	-	-	planned	layering (a): fixes auth -> services.email_service	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/auth/pki_auth.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -545,6 +548,7 @@ backend/app/internal_rpc/server.py	keep	keep	-	-	-	keep	-	confirmed (old path tr
 backend/app/internal_rpc/servicer.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/legal/__init__.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/legal/acceptance.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/legal/acceptance_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/legal/documents/.markdownlint.jsonc	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/legal/documents/MANIFEST.json	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/legal/documents/data-flows-annex.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -553,6 +557,7 @@ backend/app/legal/documents/privacy-notice.md	keep	keep	-	-	-	keep	-	confirmed (
 backend/app/legal/documents/terms-of-use.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/legal/processing_gate.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/legal/processing_gate_admin.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/legal/processing_gate_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/legal/registry.py	keep	keep	-	-	yes	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/main.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/middleware/__init__.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -793,6 +798,8 @@ backend/app/services/account_lifecycle_service.py	backend/app/services/accounts/
 backend/app/services/account_purge.py	backend/app/services/accounts/account_purge.py	move	BE-6	-	-	planned	flat module -> domain accounts	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/account_security_service.py	backend/app/services/accounts/account_security_service.py	move	BE-6	-	-	planned	flat module -> domain accounts	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/accounts/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/accounts/account_purge_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/accounts/user_deletion_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/admin_file_queries.py	backend/app/services/files/admin_file_queries.py	move	BE-6	-	-	planned	flat module -> domain files	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/admin_file_search.py	backend/app/services/files/admin_file_search.py	move	BE-6	-	-	planned	flat module -> domain files	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/ai_insights_companion.py	backend/app/services/summaries/ai_insights_companion.py	move	BE-6	-	-	planned	flat module -> domain summaries	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -829,6 +836,11 @@ backend/app/services/audit_index_retention.py	backend/app/services/audit/audit_i
 backend/app/services/audit_outbox.py	backend/app/services/audit/audit_outbox.py	move	BE-6	-	-	planned	flat module -> domain audit	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/audit_spool.py	backend/app/services/audit/audit_spool.py	move	BE-6	-	-	planned	flat module -> domain audit	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/auth/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/auth/auth_mail_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/auth/auth_token_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/auth/demo_session_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/auth/directory_sync_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/auth/session_cap_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/auth_config_keys.py	backend/app/services/auth/auth_config_keys.py	move	BE-6	-	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/auth_config_queries.py	backend/app/services/auth/auth_config_queries.py	move	BE-6	-	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/auth_config_service.py	backend/app/services/auth/auth_config_service.py	move	BE-6	-	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1072,6 +1084,7 @@ backend/app/services/live/errors.py	keep	keep	-	-	-	keep	-	confirmed (old path t
 backend/app/services/live/finalise.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/live/heartbeat.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/live/identity_carry.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/live/identity_carry_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/live/profile_scope.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/live/profile_scope_queries.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/live/recording_state.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1081,8 +1094,13 @@ backend/app/services/live/sessions.py	keep	keep	-	-	-	keep	-	confirmed (old path
 backend/app/services/live/sweeper.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/live/sweeper_queries.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/live/tokens.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/live/voiceprint_event_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/live/voiceprint_events.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/llm/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/llm/auto_llm_settings_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/llm/llm_budget_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/llm/llm_spend_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/llm/usage_event_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/llm_bedrock.py	backend/app/services/llm/llm_bedrock.py	move	BE-6	-	-	planned	flat module -> domain llm	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/llm_budget.py	backend/app/services/llm/llm_budget.py	move	BE-6	-	-	planned	flat module -> domain llm	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/llm_call_events.py	backend/app/services/llm/llm_call_events.py	move	BE-6	-	-	planned	flat module -> domain llm	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1219,6 +1237,10 @@ backend/app/services/privacy/consent_service.py	keep	keep	-	-	-	keep	-	confirmed
 backend/app/services/privacy/dsr_link_queries.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/dsr_queries.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/dsr_service.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/privacy/erasure_index_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/privacy/erasure_ledger_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/privacy/erasure_notification_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/privacy/erasure_org_member_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/privacy/export/__init__.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/export/archive_schema.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/export/builder.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1230,7 +1252,9 @@ backend/app/services/privacy/export_collect_queries.py	keep	keep	-	-	-	keep	-	co
 backend/app/services/privacy/export_queries.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/file_consent.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/gates.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/privacy/gdpr_erasure_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/privacy/identity_reverify.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/privacy/identity_reverify_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/privacy/label_reindex.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/ledger.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/privacy/ledger_journal.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
@@ -1258,6 +1282,7 @@ backend/app/services/privacy/purge_voiceprints_queries.py	keep	keep	-	-	-	keep	a
 backend/app/services/privacy/redact_view.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/retention_steps.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/rights_audit.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/privacy/scheduled_erasure_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/privacy/settings_admin.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/settings_bounds.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/privacy/settings_linked.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1301,6 +1326,7 @@ backend/app/services/request_context.py	backend/app/services/access/request_cont
 backend/app/services/scheduled_erasure_service.py	backend/app/services/privacy/scheduled_erasure_service.py	move	BE-6	-	-	planned	flat module -> domain privacy	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/scheduled_job_settings.py	backend/app/services/system/scheduled_job_settings.py	move	BE-6	-	-	planned	flat module -> domain system	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/scim/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/scim/scim_token_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/scim_group_service.py	backend/app/services/scim/scim_group_service.py	move	BE-6	-	-	planned	flat module -> domain scim	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/scim_queries.py	backend/app/services/scim/scim_queries.py	move	BE-6	-	-	planned	flat module -> domain scim	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/scim_service.py	backend/app/services/scim/scim_service.py	move	BE-6	-	-	planned	flat module -> domain scim	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1451,6 +1477,7 @@ backend/app/services/speaker_matching/CLAUDE.md	keep	keep	-	-	-	keep	-	confirmed
 backend/app/services/speaker_matching/__init__.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/speaker_matching/match_handling.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/speaker_matching/match_queries.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/speaker_matching/match_row_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/speaker_matching/match_storage.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/speaker_matching/processing.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/speaker_matching/profiles.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1466,7 +1493,15 @@ backend/app/services/speaker_status_service.py	backend/app/services/speakers/spe
 backend/app/services/speaker_timeline.py	backend/app/services/speakers/speaker_timeline.py	move	BE-6	-	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/speaker_timeline_queries.py	backend/app/services/speakers/speaker_timeline_queries.py	move	BE-6	-	-	planned	flat module -> domain speakers	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/speakers/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/speakers/speaker_cleanup_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_correction_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_identity_history_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_identity_rule_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_profile_rename_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_profile_write_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/speakers/speaker_provenance_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/speakers/speaker_task_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/speakers/voiceprint_orphan_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/storage/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/storage_absence.py	backend/app/services/storage/storage_absence.py	move	BE-6	-	-	planned	flat module -> domain storage	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/storage_backend.py	backend/app/services/storage/storage_backend.py	move	BE-6	-	-	planned	flat module -> domain storage	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1475,6 +1510,7 @@ backend/app/services/storage_recovery_service.py	backend/app/services/storage/st
 backend/app/services/storage_versions.py	backend/app/services/storage/storage_versions.py	move	BE-6	-	-	planned	flat module -> domain storage	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/subtitle_service.py	backend/app/services/captions/subtitle_service.py	move	BE-6	-	-	planned	flat module -> domain captions	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/summaries/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/summaries/file_summary_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/summary_envelope.py	backend/app/services/summaries/summary_envelope.py	move	BE-6	-	-	planned	flat module -> domain summaries	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/summary_export_service.py	backend/app/services/summaries/summary_export_service.py	move	BE-6	-	-	planned	flat module -> domain summaries	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/summary_in_flight.py	backend/app/services/summaries/summary_in_flight.py	move	BE-6	-	-	planned	flat module -> domain summaries	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1513,6 +1549,7 @@ backend/app/services/tags/tag_sharing_queries.py	keep	keep	-	-	-	keep	added afte
 backend/app/services/tags/tag_stored_names_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/tags/tag_tenant_repair_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/takedown/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/takedown/quarantined_file_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/takedown_authority.py	backend/app/services/takedown/takedown_authority.py	move	BE-6	-	-	planned	flat module -> domain takedown	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/takedown_notice_queries.py	backend/app/services/takedown/takedown_notice_queries.py	move	BE-6	-	-	planned	flat module -> domain takedown	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/takedown_notice_service.py	backend/app/services/takedown/takedown_notice_service.py	move	BE-6	-	-	planned	flat module -> domain takedown	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -1582,6 +1619,7 @@ backend/app/services/transcript_realign/repository.py	backend/app/services/trans
 backend/app/services/transcript_segment_queries.py	backend/app/services/transcripts/transcript_segment_queries.py	move	BE-6	-	-	planned	flat module -> domain transcripts	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/transcription/__init__.py	keep	keep	-	-	-	keep	package marker of a domain folder BE-6 made	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/transcription/pipeline_run_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
+backend/app/services/transcription/transcription_task_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/transcription_defaults.py	backend/app/services/transcription/transcription_defaults.py	move	BE-6	-	-	planned	flat module -> domain transcription	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/transcription_fairness.py	backend/app/services/transcription/transcription_fairness.py	move	BE-6	-	-	planned	flat module -> domain transcription	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/transcription_retry.py	backend/app/services/transcription/transcription_retry.py	move	BE-6	-	-	planned	flat module -> domain transcription	confirmed (old path tracked, once in the ledger; new path unique and free)

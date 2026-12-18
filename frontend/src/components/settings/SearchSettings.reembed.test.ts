@@ -76,6 +76,10 @@ function mockRoutes(degraded: Record<string, unknown> | null, failing?: string) 
   });
 }
 
+/** The confirm button of the open dialog: the last button with the re-embed label. */
+const confirmButton = () =>
+  defined(screen.getAllByRole('button', { name: 'settings.search.reembedButton' }).at(-1));
+
 describe('SearchSettings — degraded-file re-embed preview+confirm (#626)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -132,8 +136,7 @@ describe('SearchSettings — degraded-file re-embed preview+confirm (#626)', () 
     );
     await fireEvent.click(screen.getByRole('button', { name: 'settings.search.reembedButton' }));
 
-    const confirmButtons = screen.getAllByRole('button', { name: 'settings.search.reembedButton' });
-    await fireEvent.click(defined(confirmButtons[confirmButtons.length - 1]));
+    await fireEvent.click(confirmButton());
 
     await waitFor(() => expect(post).toHaveBeenCalledWith('/search/reembed-degraded'));
     await waitFor(() =>
@@ -168,8 +171,7 @@ describe('SearchSettings — degraded-file re-embed preview+confirm (#626)', () 
       expect(screen.getByRole('button', { name: 'settings.search.reembedButton' })).toBeEnabled()
     );
     await fireEvent.click(screen.getByRole('button', { name: 'settings.search.reembedButton' }));
-    const confirmButtons = screen.getAllByRole('button', { name: 'settings.search.reembedButton' });
-    await fireEvent.click(defined(confirmButtons[confirmButtons.length - 1]));
+    await fireEvent.click(confirmButton());
 
     await waitFor(() =>
       expect(toastStore.info).toHaveBeenCalledWith('settings.search.reembedAlreadyRunning')

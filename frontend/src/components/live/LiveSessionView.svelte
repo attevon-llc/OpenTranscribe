@@ -25,7 +25,7 @@
   import { liveIdentityWriter } from '$lib/api/liveSpeakers';
   import { listProfiles } from '$lib/api/speakerClusters';
   import { armAutoRecover, recoverBackup, type RecoverOutcome } from '$lib/live/recoverBackup';
-  import { downloadBackup } from '$lib/live/backupDownload';
+  import { downloadBlob } from '$lib/utils/download';
   import {
     confirmSpeaker,
     dismissSpeakerSuggestion,
@@ -278,7 +278,7 @@
   }
 
   function saveBackup() {
-    if (state.backup) downloadBackup(state.backup, 'live-session-backup.webm');
+    if (state.backup) downloadBlob(state.backup, 'live-session-backup.webm');
   }
 
   async function openCaptions() {

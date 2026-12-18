@@ -542,7 +542,7 @@ class TestDeliveryTasksAbsorb:
 
         from app.core.exceptions import EmailTransientError
 
-        module = importlib.import_module(f"app.auth.{module_name}")
+        module = importlib.import_module(f"app.services.auth.{module_name}")
 
         def flaky(*_args, **_kwargs):
             raise EmailTransientError("connection reset")

@@ -3,7 +3,7 @@
 Chat has its own guard (``test_chat_redactor.py``). These tests cover the *other*
 three paths that post transcript text to a third-party provider — summarization,
 speaker identification and topic extraction — which share
-``services/redaction/llm_guard.py`` and ``utils/transcript_builders.py``.
+``services/redaction/llm_guard.py`` and ``services/transcripts/transcript_builders.py``.
 
 The controlling property is the same one chat enforces: when we cannot establish
 that text is safe to send, we must not send it. Every test here previously passed
@@ -340,7 +340,7 @@ def test_dispatch_failure_still_defers():
 
 def test_topic_extraction_service_does_not_resolve_policy_itself():
     """``TopicExtractionService`` is constructed inside request handlers
-    (``api/endpoints/topics.py``), so it must not raise an error whose only
+    (``api/endpoints/summaries/topics.py``), so it must not raise an error whose only
     correct handler is a Celery retry. It masks with the config it is handed;
     resolving — and deferring — belongs to the task.
     """

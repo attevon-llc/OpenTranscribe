@@ -1,6 +1,6 @@
 """FedRAMP AC-10 concurrent-session ceiling — the periodic sweep (issue #632).
 
-``services/session_cap_service.py`` is defence in depth for the login-time /
+``services/auth/session_cap_service.py`` is defence in depth for the login-time /
 backstop enforcement in ``token_service``: an admin LOWERING the cap does not
 retroactively shrink sessions minted under the old, higher one, and a pre-fix
 backlog needs a one-time (or nightly, until cleared) catch-up pass. This file

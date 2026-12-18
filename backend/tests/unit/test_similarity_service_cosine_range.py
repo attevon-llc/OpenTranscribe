@@ -264,7 +264,7 @@ def test_no_production_call_site_names_boost_recent():
     sources = sorted(app_root.rglob("*.py"))
 
     assert len(sources) > 100, f"the scan found only {len(sources)} files — wrong root?"
-    assert app_root / "services" / "similarity_service.py" in sources
+    assert app_root / "services" / "speakers" / "similarity_service.py" in sources
 
     offenders = [
         str(path.relative_to(app_root))

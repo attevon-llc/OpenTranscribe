@@ -1,4 +1,4 @@
-"""Characterization tests for ``api/endpoints/system.py``.
+"""Characterization tests for ``api/endpoints/system/system.py``.
 
 Routes (mounted at ``/api/system``):
 

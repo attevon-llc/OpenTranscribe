@@ -64,7 +64,7 @@ _DECIDED = (
 #: G5 is the load-bearing half of this list: these are the paths that keep a
 #: digest's permissions and tenancy correct, and filtering them is the leak.
 _ALLOWED: dict[str, str] = {
-    "tasks/search_file_field_tasks.py::_rewrite_file_documents": (
+    "tasks/search/search_file_field_tasks.py::_rewrite_file_documents": (
         "G5: the one rewrite behind the ACL (update_file_access_index) and tag "
         "(update_file_tags_index) updates. It keys on file_id and MUST reach digest and "
         "summary documents: a digest excluded here keeps the ACL it was last stamped with "
@@ -86,21 +86,21 @@ _ALLOWED: dict[str, str] = {
         "drop the ACL; a chunk-only walk would miss a file that holds only digests or summary "
         "leaves, and those would stay readable through a collection that no longer exists."
     ),
-    "tasks/opensearch_integrity_task.py::_cleanup_index_by_field": (
+    "tasks/search/opensearch_integrity_task.py::_cleanup_index_by_field": (
         "A whole-file orphan sweep across several indices. Its unit of work is the "
         "file, not the plane — a chunk-only delete would strand the digests."
     ),
-    "tasks/opensearch_integrity_task.py::get_index_overview": (
+    "tasks/search/opensearch_integrity_task.py::get_index_overview": (
         "Reports index SIZE for the admin panel. Every document counts, including "
         "digests; filtering would under-report what the cluster is holding."
     ),
-    "api/endpoints/search_index_health.py::_probe_index_health": (
+    "api/endpoints/search/search_index_health.py::_probe_index_health": (
         "A liveness probe — match_all/size 0 against each of eight indices, asking "
         "whether the index answers at all. It selects no documents to act on, and "
         "seven of the eight have no planes. Extracted from repair_indices, which "
         "held this same exemption before the session-lifetime split."
     ),
-    "api/endpoints/search_index_health.py::_scope_doc_counts_to_caller": (
+    "api/endpoints/search/search_index_health.py::_scope_doc_counts_to_caller": (
         "The non-admin twin of get_index_health's _cat/indices doc count: the "
         "caller's own document count per index, every plane included, so it "
         "measures the same thing the admin number does."
@@ -175,8 +175,8 @@ def test_the_sweep_finds_the_readers_it_is_meant_to_check() -> None:
     for expected in (
         "services/search/indexing/chunk_plane.py::delete_transcript_chunks",
         "services/search/suggestions.py::get_suggestions",
-        "tasks/reindex_completion.py::_cleanup_orphaned_chunks",
-        "tasks/search_file_field_tasks.py::_rewrite_file_documents",
+        "tasks/search/reindex_completion.py::_cleanup_orphaned_chunks",
+        "tasks/search/search_file_field_tasks.py::_rewrite_file_documents",
     ):
         assert expected in keys, f"the sweep no longer reaches {expected} — it is broken"
 

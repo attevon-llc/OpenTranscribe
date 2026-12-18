@@ -1,4 +1,4 @@
-"""Characterization tests for ``api/endpoints/speaker_update.py``.
+"""Characterization tests for ``api/endpoints/speakers/speaker_update.py``.
 
 Wave-3 (speakers domain). NOTE: despite living under ``api/endpoints/``, this
 module exposes NO FastAPI router — it is a library of speaker auto-profiling /

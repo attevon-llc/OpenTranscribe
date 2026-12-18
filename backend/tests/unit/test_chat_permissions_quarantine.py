@@ -1,6 +1,6 @@
 """The chat-plane quarantine gate.
 
-Quarantine is not an OpenSearch filter field — `api/endpoints/search.py`'s
+Quarantine is not an OpenSearch filter field — `api/endpoints/search/search.py`'s
 `_drop_quarantined_search_hits` post-filters the search UI's results in
 Postgres for exactly that reason. Chat had no equivalent: an explicitly-scoped
 turn is protected by `scope_queries._visible_files` (which excludes

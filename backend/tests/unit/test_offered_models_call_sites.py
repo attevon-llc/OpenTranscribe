@@ -19,12 +19,12 @@ FILTER_NAMES = {"offered_models", "require_offered"}
 
 # (module path under app/, function that must call the filter)
 SURFACES = [
-    ("api/endpoints/local_models.py", "list_local_models"),
-    ("api/endpoints/local_models.py", "start_local_model_install"),
-    ("api/endpoints/asr_local_model.py", "set_active_local_model"),
-    ("api/endpoints/asr_provider_catalog.py", "get_providers"),
-    ("api/endpoints/asr_provider_catalog.py", "get_local_models"),
-    ("api/endpoints/asr_local_model.py", "get_active_local_model"),
+    ("api/endpoints/local_models/local_models.py", "list_local_models"),
+    ("api/endpoints/local_models/local_models.py", "start_local_model_install"),
+    ("api/endpoints/local_models/asr_local_model.py", "set_active_local_model"),
+    ("api/endpoints/asr/asr_provider_catalog.py", "get_providers"),
+    ("api/endpoints/asr/asr_provider_catalog.py", "get_local_models"),
+    ("api/endpoints/local_models/asr_local_model.py", "get_active_local_model"),
     ("services/local_models/model_choice.py", "require_offered_local_model"),
     ("services/local_models/model_choice.py", "require_servable_whisper_model"),
     ("tasks/transcription/engine_routing.py", "resolve_engine_route"),

@@ -1,6 +1,6 @@
 """``group_file_index_service`` — the shared file-set derivation + dispatch helper.
 
-Extracted from ``api/endpoints/groups.py``'s ``_reindex_group_shared_files`` so a
+Extracted from ``api/endpoints/access/groups.py``'s ``_reindex_group_shared_files`` so a
 SCIM- or directory-driven membership change can dispatch the same
 ``update_file_access_index`` reindex the admin-UI membership endpoints already
 trigger, instead of a stale ``accessible_user_ids`` surviving indefinitely on every

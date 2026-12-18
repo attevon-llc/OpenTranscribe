@@ -1,6 +1,6 @@
 """Tests for ``app/tasks/auth/directory_sync_task.py`` (issue #474).
 
-Two Celery tasks. ``services/directory_sync_service.py`` (own tests in
+Two Celery tasks. ``services/auth/directory_sync_service.py`` (own tests in
 ``test_directory_sync.py``) owns the actual policy — fail closed on ambiguity
 not error, never touch ``super_admin``/``local`` accounts, disable-not-delete,
 bounded by a per-run cap, revoke sessions on disable. This file's job is

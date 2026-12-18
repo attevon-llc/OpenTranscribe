@@ -102,7 +102,7 @@ def complexity_enforced():
 class TestTheWrappersForwardTheCallersClock:
     """Consequence prevented: a wrapper that quietly answers "as of now".
 
-    ``api/endpoints/admin.py`` and the account-status report ask these questions
+    ``api/endpoints/system/admin.py`` and the account-status report ask these questions
     about a *supplied* instant. Every existing test called the wrappers with one
     argument, so dropping the second — or passing ``None`` for either — was
     invisible: the answer stayed plausible because it was computed against the

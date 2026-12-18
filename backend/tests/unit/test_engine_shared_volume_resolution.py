@@ -111,7 +111,7 @@ def test_every_reader_and_writer_goes_through_the_resolver() -> None:
     # including these, not merely that it found no violations.
     known_readers = {
         "tasks/transcription/preprocess.py",
-        "transcription/engine/config.py",
+        "engine_client/config.py",
     }
     seen_readers: set[str] = set()
     files_scanned = 0

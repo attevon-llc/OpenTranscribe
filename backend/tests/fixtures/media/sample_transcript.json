@@ -4,7 +4,7 @@
     "audio": "sample_short.wav (same directory) \u2014 all times fall inside its 10.0 s.",
     "text_is_synthetic": "Hand-authored dialogue, NOT an ASR transcription of sample_short.wav (the clip is single-voice narration and this fixture needs 2 speakers). Treat the two files as independent fixtures unless a test only needs shape.",
     "speaker_id_is_null": "TranscriptSegment.speaker_id is an integer FK assigned at insert time. Load `speakers` first, then map segment['speaker'] (the diarization label, equal to Speaker.name) to the new row ids \u2014 that is exactly what create_speaker_mapping returns.",
-    "display_fields_absent": "formatted_timestamp / display_timestamp / speaker_label / resolved_speaker_name / computed_status are computed at read time by services/formatting_service.py and SpeakerStatusService, never stored."
+    "display_fields_absent": "formatted_timestamp / display_timestamp / speaker_label / resolved_speaker_name / computed_status are computed at read time by services/files/formatting_service.py and SpeakerStatusService, never stored."
   },
   "media_file": {
     "filename": "sample_short.wav",

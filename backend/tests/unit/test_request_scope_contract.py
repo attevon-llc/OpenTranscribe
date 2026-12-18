@@ -18,9 +18,9 @@ FRAMEWORK_FREE = (
     "core/locked_settings.py",
     "utils/client_ip.py",
     "auth/provider_registry.py",
-    "services/content_audit.py",
-    "services/auth_config_service.py",
-    "services/account_security_service.py",
+    "services/audit/content_audit.py",
+    "services/auth/auth_config_service.py",
+    "services/accounts/account_security_service.py",
 )
 
 

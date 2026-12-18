@@ -89,12 +89,12 @@ _SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 _KNOWN_RESIDUAL_SCOPES: set[str] = set()
 
 _SPEAKER_PLANE_FILES = (
-    "api/endpoints/speakers_profile_workflow.py",
-    "api/endpoints/speaker_update.py",
-    "tasks/speaker_update_task.py",
-    "tasks/speaker_merge_task.py",
-    "services/smart_speaker_suggestion_service.py",
-    "services/profile_embedding_service.py",
+    "api/endpoints/speakers/speakers_profile_workflow.py",
+    "api/endpoints/speakers/speaker_update.py",
+    "tasks/speakers/speaker_update_task.py",
+    "tasks/speakers/speaker_merge_task.py",
+    "services/speakers/smart_speaker_suggestion_service.py",
+    "services/speakers/profile_embedding_service.py",
 )
 
 

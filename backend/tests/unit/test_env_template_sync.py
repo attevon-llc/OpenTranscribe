@@ -249,9 +249,16 @@ def _broad_surface_names() -> frozenset[str]:
 def _reader_names() -> set[str]:
     """The direction-(a) reader set: base compose union config.py, real files."""
     names = _compose_vars(BASE_COMPOSE.read_text(encoding="utf-8"))
-    for settings_file in (CONFIG_PY, *sorted(CONFIG_PY.parent.glob("settings_*.py"))):
+    for settings_file in (CONFIG_PY, *_settings_mixin_files()):
         names |= _config_py_vars(settings_file.read_text(encoding="utf-8"))
     return names
+
+
+def _settings_mixin_files() -> list[Path]:
+    """The ``settings_*`` mixins ``Settings`` is built from (``app/core/settings/``)."""
+    files = sorted((CONFIG_PY.parent / "settings").glob("settings_*.py"))
+    assert len(files) >= 10, f"only {len(files)} settings mixins found; did the package move?"
+    return files
 
 
 # ---------------------------------------------------------------------------------------------

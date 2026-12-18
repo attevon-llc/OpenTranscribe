@@ -494,7 +494,9 @@ def test_the_role_scan_ignores_other_objects_and_the_bypass_flag():
 def test_a_widener_outside_the_tables_is_unclassified():
     assert "UNCLASSIFIED" in matrix.site_row("scope-widener", "api/new.py::list_things").guard
     assert "UNCLASSIFIED" in matrix.site_row("reveal-widener", "api/new.py::show_things").guard
-    known = matrix.site_row("scope-widener", "api/endpoints/speakers_list.py::list_speakers")
+    known = matrix.site_row(
+        "scope-widener", "api/endpoints/speakers/speakers_list.py::list_speakers"
+    )
     assert "UNCLASSIFIED" not in known.guard
 
 
@@ -553,5 +555,5 @@ def test_the_site_scan_finds_each_shape_and_ignores_unrelated_code():
 def test_a_new_allows_site_is_unclassified_until_someone_decides():
     row = matrix.site_row("allows", "api/endpoints/new_thing.py::get_new_thing")
     assert "UNCLASSIFIED" in row.guard
-    known = matrix.site_row("allows", "services/uuid_helpers.py::require_speaker_access")
+    known = matrix.site_row("allows", "services/access/uuid_helpers.py::require_speaker_access")
     assert "UNCLASSIFIED" not in known.guard

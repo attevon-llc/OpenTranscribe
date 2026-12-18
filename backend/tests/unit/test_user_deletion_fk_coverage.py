@@ -246,7 +246,7 @@ _ACTOR: dict[str, Disposition] = {
         DB_SET_NULL,
         "v451. Evidence record of which legal text was accepted; it outlives the account, "
         "pseudonymised by trg_legal_acceptance_guard (IP and user agent blanked, retention clock "
-        "started) and deleted later by tasks/legal_retention.py. Every deletion path, including "
+        "started) and deleted later by tasks/accounts/legal_retention.py. Every deletion path, including "
         "the first-run wizard's raw DELETE, reaches it through this rule.",
     ),
     "media_file.voiceprint_consent_by_user_id": Disposition(

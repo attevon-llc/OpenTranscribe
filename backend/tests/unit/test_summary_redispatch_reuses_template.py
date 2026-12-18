@@ -17,9 +17,9 @@ APP = Path(__file__).resolve().parents[2] / "app"
 EXPECTED_SITES = {
     "api/endpoints/files/bulk_action_handlers.py": 1,
     "api/endpoints/files/reprocess_dispatch.py": 1,
-    "api/endpoints/summarization.py": 1,
-    "services/task_recovery_post_transcription.py": 1,
-    "tasks/summary_retry.py": 1,
+    "api/endpoints/summaries/summarization.py": 1,
+    "services/jobs/task_recovery_post_transcription.py": 1,
+    "tasks/summaries/summary_retry.py": 1,
     "tasks/transcription/downstream.py": 1,
 }
 

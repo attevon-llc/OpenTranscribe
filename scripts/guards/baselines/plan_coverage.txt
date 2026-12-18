@@ -36,3 +36,4 @@ backend/app/services/voiceprint_upgrade/repository/reviews.py	7	uncovered at gua
 backend/app/services/voiceprint_upgrade/repository/runs.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/watch_sources/watch_email_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/watch_sources/watch_source_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
+backend/app/services/privacy/ledger_queries.py	2	completed_entries and index_check_entries: no index serves the complete rows (forced EXPLAIN is a sequential scan); moved from erasure_ledger_service.py by BE-5a, 9a.P adds the index and the plan test

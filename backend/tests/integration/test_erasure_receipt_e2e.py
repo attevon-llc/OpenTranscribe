@@ -240,9 +240,9 @@ def test_user_erasure_receipt_is_verified(world):
 
 
 def _journal_files():
-    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import ledger_journal
 
-    path = ledger.journal_path()
+    path = ledger_journal.journal_path()
     return [path] if path.exists() else []
 
 

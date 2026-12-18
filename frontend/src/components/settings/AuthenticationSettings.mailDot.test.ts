@@ -20,6 +20,9 @@ vi.mock('$lib/api/authConfig', () => ({
   },
 }));
 
+vi.mock('$lib/api/registrySettings', () => ({
+  listRegistrySettings: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('$lib/api/watchSourcesApi', () => ({
   getEmailConfigs: vi.fn(),
 }));

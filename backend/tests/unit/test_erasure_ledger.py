@@ -34,7 +34,9 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from app.models.erasure import ErasureLedgerEntry
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
+from app.services.privacy import ledger_journal
+from app.services.privacy import ledger_queries
 from tests.audit_maintenance import audit_maintenance
 
 #: The only textual columns the table is allowed to have, each backed by a CHECK.
@@ -49,7 +51,7 @@ def journal_dir(tmp_path, monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
-    resolved = ledger.journal_path()
+    resolved = ledger_journal.journal_path()
     assert str(resolved).startswith(str(tmp_path)), (
         "the journal is still pointed at the real data volume — this test would write "
         f"to {resolved}"
@@ -245,8 +247,8 @@ def test_open_entries_returns_everything_unfinished_and_completed_entries_does_n
     ledger.record_outcome(db_session, done, {"errors": [], "legal_holds_skipped": 0})
     ledger.record_outcome(db_session, deferred, {"errors": [], "legal_holds_skipped": 1})
 
-    open_uuids = {e.uuid for e in ledger.open_entries(db_session, limit=500)}
-    complete_uuids = {e.uuid for e in ledger.completed_entries(db_session, limit=500)}
+    open_uuids = {e.uuid for e in ledger_queries.open_entries(db_session, limit=500)}
+    complete_uuids = {e.uuid for e in ledger_queries.completed_entries(db_session, limit=500)}
 
     assert deferred.uuid in open_uuids
     assert done.uuid not in open_uuids
@@ -273,7 +275,7 @@ def test_overdue_entries_finds_an_open_request_past_its_deadline(db_session):
         ledger.record_outcome(db_session, finished, {"errors": [], "legal_holds_skipped": 0})
         db_session.commit()
 
-    overdue = {e.uuid for e in ledger.overdue_entries(db_session)}
+    overdue = {e.uuid for e in ledger_queries.overdue_entries(db_session)}
 
     assert stale.uuid in overdue
     assert finished.uuid not in overdue
@@ -294,7 +296,7 @@ def test_the_journal_line_carries_surrogate_keys_and_nothing_else(db_session, jo
     )
     assert entry is not None
 
-    lines = ledger.journal_path().read_text(encoding="utf-8").splitlines()
+    lines = ledger_journal.journal_path().read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1, f"expected exactly one journal line, got {len(lines)}"
     record = json.loads(lines[0])
 
@@ -392,7 +394,7 @@ def test_a_corrupt_journal_line_does_not_stop_the_rest(db_session, journal_dir):
         db_session, subject_type="user", subject_user_id=int(user.id), subject_user_uuid=user.uuid
     )
     assert entry is not None
-    path = ledger.journal_path()
+    path = ledger_journal.journal_path()
     good_line = path.read_text(encoding="utf-8")
     path.write_text("{not json at all\n" + good_line, encoding="utf-8")
 
@@ -428,4 +430,4 @@ def test_an_unwritable_journal_does_not_abort_the_erasure_record(db_session, tmp
     assert persisted.status == "pending"
     assert persisted.subject_user_id == user_id
     # The journal really did fail — otherwise this test would pass while proving nothing.
-    assert not ledger.journal_path().exists()
+    assert not ledger_journal.journal_path().exists()

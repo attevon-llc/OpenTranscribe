@@ -162,7 +162,7 @@ class TestNewAccountsAreHeld:
         """The administrator typing it in IS the approval; holding it is absurd."""
         _require_approval(db_session, super_admin_user, True)
         from app.api.endpoints.accounts.users import create_user
-        from app.schemas.user import UserCreate
+        from app.auth.user_create import UserCreate
 
         email = f"provisioned-{uuid_pkg.uuid4().hex[:8]}@example.com"
         created = create_user(

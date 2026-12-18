@@ -156,7 +156,8 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
     """
     from app.db.session_utils import session_scope
     from app.models.erasure import ErasureLedgerEntry
-    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import ledger
+    from app.services.privacy import ledger_queries
     from app.services.privacy import scheduled_erasure_service as scheduled_erasure
     from app.services.privacy.erasure_index_reconcile import run_index_phase
     from app.services.privacy.erasure_org_member_rerun import rerun_state
@@ -181,9 +182,12 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
         # subject rows back, ledger row gone — and it is the one case an in-database
         # ledger cannot detect about itself.
         restored = ledger.restore_from_journal(db)
-        open_ids = [int(e.id) for e in ledger.open_entries(db, limit=MAX_OPEN_ENTRIES_PER_RUN)]
+        open_ids = [
+            int(e.id) for e in ledger_queries.open_entries(db, limit=MAX_OPEN_ENTRIES_PER_RUN)
+        ]
         completed_ids = [
-            int(e.id) for e in ledger.completed_entries(db, limit=MAX_COMPLETED_CHECKS_PER_RUN)
+            int(e.id)
+            for e in ledger_queries.completed_entries(db, limit=MAX_COMPLETED_CHECKS_PER_RUN)
         ]
 
     # Phase 2 — one session per entry. Dying mid-sweep therefore loses at most one
@@ -231,7 +235,7 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
     index_phase = run_index_phase()
 
     with session_scope() as db:
-        overdue = len(ledger.overdue_entries(db))
+        overdue = len(ledger_queries.overdue_entries(db))
 
     if resurrected:
         logger.error(

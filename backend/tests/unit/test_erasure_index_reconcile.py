@@ -202,7 +202,7 @@ def test_the_audit_index_is_never_touched(opensearch):
 
 
 def test_a_live_user_with_the_same_id_is_ambiguous_not_deleted(db_session, normal_user):
-    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import ledger
 
     entry = ledger.record_request(
         db_session,
@@ -249,7 +249,7 @@ def test_select_subjects_names_what_an_org_member_was_handed(db_session, monkeyp
     from app.models.organization import Organization
     from app.models.organization import OrganizationMembership
     from app.services.organizations import org_content_transfer
-    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import ledger
     from tests.user_owned_rows import make_user
 
     monkeypatch.setattr("app.core.celery.celery_app.send_task", lambda *a, **k: None)

@@ -23,9 +23,11 @@ from app.models.content_hold import ContentHoldFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy import purge_report
+from app.services.privacy import purge_residual
 from app.services.privacy.purge_file_guard import scope_protection
 from app.services.privacy.purge_residual import measure_voiceprint_residual
+from app.services.privacy.purge_scope import PurgeScope
 from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import org_stamp_clause
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
@@ -227,7 +229,7 @@ def task_seams(db_session, monkeypatch):
         records.update(counts=counts, **kw)
 
     def no_residual(*a, **k):
-        return purge.Residual(counts=dict.fromkeys(purge.VOICEPRINT_RESIDUAL_KEYS, 0))
+        return purge.Residual(counts=dict.fromkeys(purge_residual.VOICEPRINT_RESIDUAL_KEYS, 0))
 
     replaced: dict[Any, dict[str, Any]] = {
         importlib.import_module("app.tasks.privacy.privacy_purge_task"): {
@@ -243,11 +245,13 @@ def task_seams(db_session, monkeypatch):
                 "statuses_refreshed": 0,
                 "reindex_queue_failed": 0,
             },
-            "write_record": write_record,
-            "read_record": lambda task_id: dict(records) or None,
             "measure_voiceprint_residual": no_residual,
         },
-        purge.audit_logger: {"log": lambda **kw: audits.append(kw["details"])},
+        purge_report: {
+            "write_record": write_record,
+            "read_record": lambda task_id: dict(records) or None,
+        },
+        purge_report.audit_logger: {"log": lambda **kw: audits.append(kw["details"])},
         privacy_purge_task: {"apply_async": lambda *a, **k: None},
     }
     for target, attrs in replaced.items():

@@ -36,7 +36,8 @@ from app.models.erasure import ErasureReceipt
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.user import User
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
+from app.services.privacy import ledger_journal
 from tests.audit_maintenance import audit_maintenance
 
 # One worker for the whole module. The sweep walks EVERY committed ledger entry (the index
@@ -129,7 +130,7 @@ def quiet_stores(no_receipt_measurement):
         # partial. Same stand-in the other erasure suites use.
         patch("app.services.privacy.gdpr_erasure_service.erase_extras"),
         patch("app.services.privacy.gdpr_erasure_service.audit_logger"),
-        patch("app.services.privacy.erasure_ledger_service.audit_logger"),
+        patch("app.services.privacy.ledger.audit_logger"),
     ):
         yield
 
@@ -145,7 +146,7 @@ def sweep(db_session, quiet_stores, tmp_path, monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
-    assert str(ledger.journal_path()).startswith(str(tmp_path))
+    assert str(ledger_journal.journal_path()).startswith(str(tmp_path))
 
     @contextmanager
     def _test_session_scope():

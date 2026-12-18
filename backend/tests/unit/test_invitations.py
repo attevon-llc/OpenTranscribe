@@ -477,7 +477,7 @@ class TestAdminDirectCreation:
     """``users.create_user`` — the path the audit found unusable."""
 
     def _payload(self, monkeypatch, **overrides):
-        from app.schemas.user import UserCreate
+        from app.auth.user_create import UserCreate
 
         params = {"email": "made@example.com", "password": STRONG_PASSWORD}
         params.update(overrides)
@@ -511,7 +511,7 @@ class TestAdminDirectCreation:
     def test_a_local_account_without_a_password_is_rejected(self):
         from pydantic import ValidationError
 
-        from app.schemas.user import UserCreate
+        from app.auth.user_create import UserCreate
 
         with pytest.raises(ValidationError):
             UserCreate(email="x@example.com", auth_type="local")
@@ -519,7 +519,7 @@ class TestAdminDirectCreation:
     def test_an_external_account_with_a_password_is_rejected(self):
         from pydantic import ValidationError
 
-        from app.schemas.user import UserCreate
+        from app.auth.user_create import UserCreate
 
         with pytest.raises(ValidationError):
             UserCreate(email="x@example.com", auth_type="ldap", password=STRONG_PASSWORD)
@@ -527,7 +527,7 @@ class TestAdminDirectCreation:
     def test_an_unknown_auth_type_is_rejected(self):
         from pydantic import ValidationError
 
-        from app.schemas.user import UserCreate
+        from app.auth.user_create import UserCreate
 
         with pytest.raises(ValidationError):
             UserCreate(email="x@example.com", auth_type="carrier-pigeon")

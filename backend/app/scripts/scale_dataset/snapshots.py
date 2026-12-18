@@ -12,12 +12,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import create_engine
-from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import NullPool
 
+from app.db.migration_connection import create_migration_engine
+from app.scripts.scale_dataset import snapshots_queries as q
 from app.services.backup.opensearch_snapshot import REPO_LOCATION
 
 REPO = "loadtest_snapshots"
@@ -42,21 +42,12 @@ def _maintenance_engine(engine: Engine) -> Engine:
     docs, "Template Databases"), so nothing here may open one on it: not even a pooled connection
     that is merely idle. Every check and statement goes through this engine instead.
     """
-    return create_engine(
-        engine.url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
-    )
-
-
-def _sessions(conn: Connection, database: str) -> int:
-    return int(
-        conn.execute(
-            text("SELECT count(*) FROM pg_stat_activity WHERE datname = :d"), {"d": database}
-        ).scalar_one()
-    )
+    url = engine.url.set(database="postgres").render_as_string(hide_password=False)
+    return create_migration_engine(url, isolation_level="AUTOCOMMIT", poolclass=NullPool)
 
 
 def _require_quiet(conn: Connection, database: str) -> None:
-    if n := _sessions(conn, database):
+    if n := q.count_sessions(conn, database):
         raise SnapshotError(
             f"{n} sessions are connected to {database}; stop the backend and workers first"
         )
@@ -71,7 +62,7 @@ def pg_snapshot(engine: Engine, name: str) -> str:
     try:
         with admin.connect() as conn:
             _require_quiet(conn, db)
-            conn.execute(text(f'CREATE DATABASE "{target}" TEMPLATE "{db}"'))
+            q.create_database_from_template(conn, target, db)
     finally:
         admin.dispose()
     return target
@@ -96,8 +87,7 @@ def pg_restore_check(engine: Engine, name: str) -> str:
 
 
 def _check_restorable(conn: Connection, db: str, source: str) -> None:
-    exists = conn.execute(text("SELECT 1 FROM pg_database WHERE datname = :d"), {"d": source})
-    if exists.first() is None:
+    if not q.database_exists(conn, source):
         raise SnapshotError(f"no snapshot database {source}")
     _require_quiet(conn, db)
 
@@ -115,8 +105,8 @@ def pg_restore(engine: Engine, name: str) -> str:
     try:
         with admin.connect() as conn:
             _check_restorable(conn, db, source)
-            conn.execute(text(f'DROP DATABASE "{db}"'))
-            conn.execute(text(f'CREATE DATABASE "{db}" TEMPLATE "{source}"'))
+            q.drop_database(conn, db)
+            q.create_database_from_template(conn, db, source)
     finally:
         admin.dispose()
     return source

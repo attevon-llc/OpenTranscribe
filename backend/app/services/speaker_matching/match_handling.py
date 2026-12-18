@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 import numpy as np
-from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_MEDIUM
@@ -18,8 +17,10 @@ from app.services.embeddings import embedding_mode_service
 from app.services.opensearch_service import add_speaker_embedding
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
+from app.services.speaker_matching import match_row_queries as rows
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
 from app.services.speaker_matching.thresholds import ConfidenceLevel
+from app.services.speakers import speaker_lookup_queries as lookup
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_MATCH
 from app.utils.speaker_identity_detail import ORIGIN_VOICE_MATCH
@@ -50,9 +51,7 @@ def linked_speaker_count(self: "SpeakerMatchingService", profile_id: int) -> int
     Returns:
         Number of ``Speaker`` rows pointing at the profile.
     """
-    return (
-        self.db.query(func.count(Speaker.id)).filter(Speaker.profile_id == profile_id).scalar() or 0
-    )
+    return rows.profile_member_count(self.db, profile_id)
 
 
 def refusals(self: "SpeakerMatchingService", speaker_id: int) -> tuple[set[str], set[int]]:
@@ -183,7 +182,9 @@ def _blend_into_profile_centroid(
         fold_in: False for a speaker that was already a member: its voice is in the
             centroid already, so only the derived member count is refreshed.
     """
-    profile = self.db.query(SpeakerProfile).filter(SpeakerProfile.id == speaker.profile_id).first()
+    if speaker.profile_id is None:
+        return
+    profile = lookup.profile_by_id(self.db, speaker.profile_id)
     if not profile:
         return
     # Weighted incremental average with existing profile embedding.
@@ -258,9 +259,7 @@ def _sync_profile_to_index(self: "SpeakerMatchingService", speaker: Speaker) -> 
 
     profile_uuid = None
     if speaker.profile_id:
-        profile = (
-            self.db.query(SpeakerProfile).filter(SpeakerProfile.id == speaker.profile_id).first()
-        )
+        profile = lookup.profile_by_id(self.db, speaker.profile_id)
         if profile:
             profile_uuid = str(profile.uuid)
 

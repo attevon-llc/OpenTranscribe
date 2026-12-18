@@ -28,7 +28,7 @@ For a **user** (``erase_user``) or an **organization** (``erase_organization``):
 The ledger (issue #442)
 -----------------------
 Every call opens a row in ``erasure_ledger`` **before** it destroys anything and
-closes it afterwards (``services/erasure_ledger_service``). That row is what makes
+closes it afterwards (``services/privacy/ledger``). That row is what makes
 three otherwise-invisible things work, and none of them existed before:
 
 * **Art. 30 demonstrability.** The erasure used to leave a summary dict and a log
@@ -118,7 +118,7 @@ from app.services.erasure_receipt.destroy_extras import erase_extras
 from app.services.erasure_receipt.measure import Measurement
 from app.services.erasure_receipt.types import Captured
 from app.services.erasure_receipt.types import ErasureScope
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
 from app.services.privacy.erasure_org_member_rerun import acquired_after
 from app.services.privacy.erasure_org_member_rerun import owned_since
 from app.services.privacy.gdpr_erasure_steps import _actor_kind

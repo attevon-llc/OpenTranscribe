@@ -28,6 +28,7 @@ const data = {
   password_min_age_hours: 24,
   password_blocklist_enabled: '',
   password_hibp_enabled: false,
+  password_policy_enabled: true,
 };
 
 describe('PasswordPolicySettings FormField wiring', () => {

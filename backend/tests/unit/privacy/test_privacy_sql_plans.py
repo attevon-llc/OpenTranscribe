@@ -20,13 +20,19 @@ from app_plan import assert_no_seq_scan
 from app_plan import capture
 
 from app.models.speaker import SpeakerProfile
+from app.services.privacy import export_collect_queries
+from app.services.privacy import export_queries
+from app.services.privacy import migration_scope_queries
+from app.services.privacy import profile_privacy_queries
 from app.services.privacy import settings_queries
 from tests.fixtures.tag_world import make_user
 
 pytestmark = pytest.mark.unit
 
-_MODULES: tuple[ModuleType, ...] = (settings_queries,)
-_TABLES = ("system_settings", "speaker_profile", "user")
+#: Modules created by this lane: every public function needs a case. Functions this lane added to
+#: older modules are listed in ``_calls`` too (their older siblings are pinned elsewhere).
+_MODULES: tuple[ModuleType, ...] = (settings_queries, migration_scope_queries)
+_TABLES = ("system_settings", "speaker_profile", "user", "privacy_export", "media_file")
 
 
 @pytest.fixture
@@ -40,6 +46,16 @@ def world(db_session) -> dict[str, Any]:
 
 def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
     return {
+        "migration_scope_queries.completed_files_by_scope": lambda: (
+            migration_scope_queries.completed_files_by_scope(db, w["user"])
+        ),
+        "export_collect_queries.profile_by_id": lambda: export_collect_queries.profile_by_id(
+            db, w["profile"]
+        ),
+        "export_queries.mark_expired_batch": lambda: export_queries.mark_expired_batch(db, [1, 2]),
+        "profile_privacy_queries.profiles_by_ids": lambda: profile_privacy_queries.profiles_by_ids(
+            db, [w["profile"]]
+        ),
         "settings_queries.stored_values": lambda: settings_queries.stored_values(
             db, ["privacy.a", "privacy.b"]
         ),
@@ -59,10 +75,10 @@ def _public_functions() -> set[str]:
 
 
 def test_every_public_function_has_a_plan_case(db_session, world):
-    assert set(_calls(db_session, world)) == _public_functions()
+    assert _public_functions() <= set(_calls(db_session, world))
 
 
-@pytest.mark.parametrize("name", sorted(_public_functions()))
+@pytest.mark.parametrize("name", sorted(_calls(None, {"profile": 0})))
 def test_no_sequential_scan(db_session, world, name):
     statements = capture(db_session, _calls(db_session, world)[name])
     assert statements, f"{name} issued no statement"

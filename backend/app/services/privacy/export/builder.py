@@ -30,8 +30,7 @@ from app.core.privacy_defaults import PRIVACY_EXPORT_FILE_PAGE_SIZE
 from app.core.privacy_defaults import PRIVACY_EXPORT_MAX_BYTES
 from app.core.privacy_defaults import PRIVACY_EXPORT_PAGE_SIZE
 from app.db.session_utils import session_scope
-from app.models.speaker import SpeakerProfile
-from app.models.user import User
+from app.services.accounts import user_queries
 from app.services.privacy import dsr_queries
 from app.services.privacy import export_collect_queries as q
 from app.services.privacy.export import archive_schema as schema
@@ -169,7 +168,7 @@ def _build_profile_scope(
 ) -> None:
     assert target.profile_id is not None
     with session_scope() as db:
-        profile = db.get(SpeakerProfile, target.profile_id)
+        profile = q.profile_by_id(db, target.profile_id)
         if profile is None or int(profile.user_id) != target.user_id:
             raise LookupError("profile_not_found")
         entry = collect.profile_entries(db, target, [profile])[0]
@@ -190,7 +189,7 @@ def _build_person_scope(
     writer: ArchiveWriter, target: collect.ExportTarget, result: BuildResult
 ) -> None:
     with session_scope() as db:
-        user = db.get(User, target.user_id)
+        user = user_queries.get_user_by_id(db, target.user_id)
         if user is None:
             raise LookupError("user_not_found")
         writer.add_model(schema.ACCOUNT_MEMBER, collect.account_entry(user))

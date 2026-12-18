@@ -11,8 +11,7 @@ Sessions, Auth Email, Change history), **super_admin-only**. Configuration lives
 table, secrets are encrypted with AES-256-GCM, and changes apply without a restart.
 
 {/*shot: auth-local-tab*/}
-{/*shot: auth-sessions-tab*/}
-{/*shot: auth-change-history*/}
+{/*shot: auth-sessions-tab*/} {/*shot: auth-change-history*/}
 
 ## Where a setting comes from
 
@@ -195,7 +194,6 @@ Password resets, invitations and verification links need a designated mail provi
 settings, or they are not sent ([Email delivery](./email-delivery.md)). Authentication and admin
 events go to the OpenSearch-backed audit log (Settings → Audit Logs, super_admin; see
 [Audit log](../compliance/audit-log)); **Authentication → Change history** shows who changed the auth
-configuration, from `auth_config_audit` in Postgres. SCIM: [SCIM provisioning](./scim.md); MFA:
-[Multi-factor authentication](./mfa.md). The FedRAMP and NIST control behind each feature is in
+configuration. See also [SCIM](./scim.md) and [MFA](./mfa.md). The FedRAMP and NIST control behind each feature is in
 [Controls mapping](../compliance/controls-mapping); every variable is in
 [Environment variables](../configuration/environment-variables.md).

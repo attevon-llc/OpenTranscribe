@@ -55,17 +55,9 @@
   } from '$lib/settings/settingsSearch';
   import { buildSectionAccess } from '$lib/settings/sectionCapabilities';
   import { createRecordingForm } from '$lib/settings/recordingForm';
-  import {
-    countPendingApprovals,
-    countSupportRequests,
-    fetchAdminUsers,
-    fetchSystemStats,
-    initialSystemStats,
-    recoverUserFilesRequest,
-    type AdminUserRow,
-    type SearchHealthStatus,
-    type SearchIndexStatus,
-  } from '$lib/settings/adminLoaders';
+  import { createAdminStats } from '$lib/settings/adminStatsState';
+  import { createAdminUsers } from '$lib/settings/adminUsersState';
+  import { countPendingApprovals, countSupportRequests } from '$lib/settings/adminLoaders';
   import {
     dataTabFor,
     statusTabFor,
@@ -126,8 +118,7 @@
   const recordingForm = createRecordingForm();
 
   // Admin Users section
-  let users: AdminUserRow[] = [];
-  let usersLoading = false;
+  const adminUsers = createAdminUsers();
 
   /**
    * Accounts awaiting an approval decision. Owned here rather than in the panel
@@ -160,17 +151,13 @@
   const onSupportAccessChange = () => void loadSupportRequestCount();
 
   // Admin Stats section
-  let stats = initialSystemStats($t);
+  const adminStats = createAdminStats(
+    // Cloud only: capabilities are fail-open until their fetch resolves, so wait for them
+    // before asking for a stat the tenant may not have.
+    () => !isCloudEdition || (capState.loaded && capOn(capState, 'system.hardware_stats'))
+  );
   let showProcessingDetails = false;
   let processingDetailsSection = 'performance';
-  let statsLoading = false;
-  let statsRefreshing = false;
-  let statsInitialLoaded = false;
-  let gpuRetryScheduled = false;
-
-  // Search index status (for system stats card)
-  let searchIndexStatus: SearchIndexStatus | null = null;
-  let searchHealthStatus: SearchHealthStatus | null = null;
 
   // Admin Task Health confirmation flow (panel dispatches, modal owns ConfirmationModal)
   const confirmDialog = createConfirmDialog();
@@ -300,15 +287,15 @@
 
     // Add escape key listener
     document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('gpu-stats-updated', handleGpuStatsEvent);
-    window.addEventListener('reindex-complete', handleReindexCompleteStats);
+    window.addEventListener('gpu-stats-updated', adminStats.onGpuStats);
+    window.addEventListener('reindex-complete', adminStats.onReindexComplete);
     window.addEventListener(SUPPORT_ACCESS_EVENT, onSupportAccessChange);
   });
 
   onDestroy(() => {
     document.removeEventListener('keydown', handleKeyDown);
-    window.removeEventListener('gpu-stats-updated', handleGpuStatsEvent);
-    window.removeEventListener('reindex-complete', handleReindexCompleteStats);
+    window.removeEventListener('gpu-stats-updated', adminStats.onGpuStats);
+    window.removeEventListener('reindex-complete', adminStats.onReindexComplete);
     window.removeEventListener(SUPPORT_ACCESS_EVENT, onSupportAccessChange);
     cancelWarmup?.();
     if (previousOpenState) unlockScroll();
@@ -364,9 +351,9 @@
       // Load data for the active section when modal opens.
       // The file-status tabs self-load on their panel's mount.
       if (activeSection === 'system-statistics') {
-        void loadStats();
+        void adminStats.load();
       } else if (activeSection === 'admin-users' && isAdmin) {
-        void loadAdminUsers();
+        void adminUsers.load();
       }
       if (isAdmin) void loadPendingApprovalCount();
       void loadSupportRequestCount();
@@ -420,122 +407,17 @@
     settingsModalStore.clearAllDirty();
   }
 
-  function handleGpuStatsEvent(event: Event) {
-    const gpuData = (event as CustomEvent).detail;
-    if (gpuData && stats?.system) {
-      const gpus = Array.isArray(gpuData) ? gpuData : [gpuData];
-      // SystemStatisticsPanel clamps its own GPU index reactively on count change.
-      stats = { ...stats, system: { ...stats.system, gpus } };
-    }
-  }
-
   function switchSection(sectionId: SettingsSection) {
     settingsModalStore.setActiveSection(sectionId);
 
     // Load data for specific sections on navigation.
     // GPU stats refresh via WebSocket broadcast (every 5 min) — no polling needed.
     if (sectionId === 'system-statistics') {
-      void loadStats();
+      void adminStats.load();
     } else if (sectionId === 'admin-users') {
-      void loadAdminUsers();
+      void adminUsers.load();
     }
     // The Recovery tab of file-status self-loads on its panel's mount.
-  }
-
-  // Admin functions. The user table's search is answered by the server; the newest answer wins.
-  let usersQuery = '';
-  let usersRequest = 0;
-  async function loadAdminUsers(showLoading = true) {
-    // Only show loading spinner on initial load, not on refresh
-    if (showLoading) {
-      usersLoading = true;
-    }
-
-    const request = ++usersRequest;
-    try {
-      const found = await fetchAdminUsers(usersQuery);
-      if (request === usersRequest) users = found;
-    } catch (err: unknown) {
-      console.error('Error loading admin users:', err);
-      const message = getErrorMessage(err, $t('settings.toast.usersLoadFailed'));
-      toastStore.error(message);
-    } finally {
-      if (showLoading) {
-        usersLoading = false;
-      }
-    }
-  }
-
-  async function refreshAdminUsers() {
-    // Silent refresh - don't show loading spinner to reduce flicker
-    await loadAdminUsers(false);
-  }
-
-  async function recoverUserFiles(userId: string) {
-    try {
-      await recoverUserFilesRequest(userId);
-      toastStore.success($t('settings.toast.userRecoveryInitiated'));
-    } catch (err: unknown) {
-      console.error('Error recovering user files:', err);
-      const message = getErrorMessage(err, $t('settings.toast.userRecoveryFailed'));
-      toastStore.error(message);
-    }
-  }
-
-  async function loadStats() {
-    // Cloud only: capabilities are fail-open until their fetch resolves (see
-    // stores/capabilities.ts), and system-statistics is the modal's default
-    // section, so on mount this can fire before capabilities confirm
-    // system.hardware_stats is disabled for this tenant -- hitting the
-    // capability-gated endpoint and surfacing a user-visible 404 toast for a
-    // panel the user never asked to see. isCloudEdition is a build-time
-    // constant (not a fetch), so this adds no delay/flicker for self-host,
-    // where the capability is always enabled and this condition never holds.
-    if (isCloudEdition && (!capState.loaded || !capOn(capState, 'system.hardware_stats'))) {
-      return;
-    }
-    if (statsInitialLoaded) {
-      statsRefreshing = true;
-    } else {
-      statsLoading = true;
-    }
-
-    try {
-      const result = await fetchSystemStats();
-
-      stats = result.stats;
-      statsInitialLoaded = true;
-
-      if (result.indexStatus) searchIndexStatus = result.indexStatus;
-      if (result.indexHealth) searchHealthStatus = result.indexHealth;
-
-      // Auto-retry once if GPU stats are loading
-      if (result.stats?.system?.gpus?.[0]?.loading && !gpuRetryScheduled) {
-        gpuRetryScheduled = true;
-        setTimeout(() => {
-          gpuRetryScheduled = false;
-          void loadStats();
-        }, 5000);
-      }
-    } catch (err: unknown) {
-      console.error('Error loading stats:', err);
-      const message = getErrorMessage(err, $t('settings.toast.statisticsLoadFailed'));
-      toastStore.error(message);
-    } finally {
-      statsLoading = false;
-      statsRefreshing = false;
-    }
-  }
-
-  async function refreshStats() {
-    await loadStats();
-  }
-
-  function handleReindexCompleteStats() {
-    // Refresh system stats after reindex completes (e.g., new embedding model)
-    if (statsInitialLoaded) {
-      void loadStats();
-    }
   }
 
   function openProcessingDetails(section: string) {
@@ -843,20 +725,17 @@
              account appears there in the same interaction. -->
           <LazySection load={sectionLoaders.pendingApprovals} lines={2} let:Component>
             <Component
-              onDecided={refreshAdminUsers}
+              onDecided={adminUsers.refresh}
               on:countchange={(e: CustomEvent<number>) => (pendingApprovalCount = e.detail)}
             />
           </LazySection>
           <LazySection load={sectionLoaders.userTable} let:Component>
             <Component
-              {users}
-              loading={usersLoading}
-              onRefresh={refreshAdminUsers}
-              onSearch={(query: string) => {
-                usersQuery = query;
-                void loadAdminUsers(false);
-              }}
-              onUserRecovery={recoverUserFiles}
+              users={$adminUsers.users}
+              loading={$adminUsers.loading}
+              onRefresh={adminUsers.refresh}
+              onSearch={(query: string) => void adminUsers.search(query)}
+              onUserRecovery={adminUsers.recoverFiles}
             />
           </LazySection>
           <LazySection load={sectionLoaders.lockedAccounts} lines={2} let:Component>
@@ -931,12 +810,12 @@
       {#if effectiveActiveSection === 'system-statistics'}
         <LazySection load={sectionLoaders.statistics} let:Component>
           <Component
-            {stats}
-            {statsLoading}
-            {statsRefreshing}
-            {searchIndexStatus}
-            {searchHealthStatus}
-            on:refresh={refreshStats}
+            stats={$adminStats.stats}
+            statsLoading={$adminStats.loading}
+            statsRefreshing={$adminStats.refreshing}
+            searchIndexStatus={$adminStats.searchIndexStatus}
+            searchHealthStatus={$adminStats.searchHealthStatus}
+            on:refresh={adminStats.load}
             on:openDetails={(e: CustomEvent<string>) => openProcessingDetails(e.detail)}
           />
         </LazySection>
@@ -1136,5 +1015,5 @@
 <ProcessingDetailsModal
   bind:isOpen={showProcessingDetails}
   bind:section={processingDetailsSection}
-  {stats}
+  stats={$adminStats.stats}
 />

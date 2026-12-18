@@ -1,4 +1,3 @@
-README-OFFLINE.md::MD040	4	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 backend/CLAUDE.md::MD018	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 backend/README.md::MD040	2	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 backend/README.md::MD051	7	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

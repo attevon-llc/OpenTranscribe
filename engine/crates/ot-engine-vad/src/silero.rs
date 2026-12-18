@@ -225,10 +225,7 @@ fn read_pinned(model: &Path) -> Result<Weights, VadError> {
         reason,
     };
     let bytes = std::fs::read(model).map_err(|e| file_err(e.to_string()))?;
-    let hex: String = Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let hex = base16ct::lower::encode_string(&Sha256::digest(&bytes));
     if hex != SILERO_V6_SHA256 {
         return Err(file_err(format!(
             "sha256 {hex} is not the pinned faster-whisper 1.2.1 file {SILERO_V6_SHA256}"

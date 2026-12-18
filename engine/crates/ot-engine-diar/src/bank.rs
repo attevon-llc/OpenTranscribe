@@ -227,10 +227,7 @@ pub fn canonical_json(value: &Value) -> Result<String, BankError> {
 /// sha256 of `bytes`, lower-case hex.
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    base16ct::lower::encode_string(&Sha256::digest(bytes))
 }
 
 /// The key id of an identity block: first 16 hex of the sha256 of its canonical JSON.

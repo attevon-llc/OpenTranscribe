@@ -2,10 +2,10 @@
 //! the oracle the device path is judged against, run on the backbone of
 //! [`super::bert::HostEncoder`] and the BiLSTM of `ot_nn::reference::lstm`.
 
+use ot_nn::reference::head::sigmoid_one as sigmoid;
 use ot_nn::reference::lstm::{LstmShape, Weights, bilstm};
 
 use super::bert::HostEncoder;
-use super::ops::sigmoid;
 use crate::error::EncoderError;
 use crate::layout::span;
 use crate::manifest::Manifest;

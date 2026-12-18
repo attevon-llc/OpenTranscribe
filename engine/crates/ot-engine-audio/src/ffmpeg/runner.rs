@@ -492,8 +492,7 @@ impl Runner {
             force_copy,
             extra_input,
         } = plan;
-        let deadline = Instant::now() + limits.wall_clock;
-        let permit = self.slot(deadline).await?;
+        let budget = self.budget(limits).await?;
         let copy = force_copy || needs_seeking(&*source).await.map_err(InputError::from)?;
         let spooled = if copy {
             Some(
@@ -518,16 +517,12 @@ impl Runner {
         let feeder = spooled
             .is_none()
             .then_some((source, self.settings.read_chunk_bytes));
-        self.launch(
-            recipe,
-            &files,
+        let input = Input {
+            files,
             feeder,
-            Box::new((spooled, extra_input)),
-            limits,
-            deadline,
-            permit,
-        )
-        .await
+            held: Box::new((spooled, extra_input)),
+        };
+        self.launch(recipe, input, budget).await
     }
 
     /// Starts `recipe` (a concat recipe) over `parts`, which the child reads in place: the list
@@ -541,23 +536,18 @@ impl Runner {
         parts: &[PathBuf],
         limits: Limits,
     ) -> Result<Running, StartError> {
-        let deadline = Instant::now() + limits.wall_clock;
-        let permit = self.slot(deadline).await?;
+        let budget = self.budget(limits).await?;
         let list = self.concat_list(parts)?;
         let files = Files {
             input: Some(list.path().to_owned()),
             also_readable: parts.to_vec(),
         };
-        self.launch(
-            recipe,
-            &files,
-            None,
-            Box::new(list),
-            limits,
-            deadline,
-            permit,
-        )
-        .await
+        let input = Input {
+            files,
+            feeder: None,
+            held: Box::new(list),
+        };
+        self.launch(recipe, input, budget).await
     }
 
     /// Starts `recipe` over a local file the caller owns, read in place (Landlock grants it
@@ -572,21 +562,31 @@ impl Runner {
         path: &Path,
         limits: Limits,
     ) -> Result<Running, StartError> {
-        let deadline = Instant::now() + limits.wall_clock;
-        let permit = self.slot(deadline).await?;
+        let budget = self.budget(limits).await?;
         let files = Files {
             input: Some(path.to_owned()),
             also_readable: Vec::new(),
         };
-        self.launch(recipe, &files, None, Box::new(()), limits, deadline, permit)
-            .await
+        let input = Input {
+            files,
+            feeder: None,
+            held: Box::new(()),
+        };
+        self.launch(recipe, input, budget).await
     }
 
-    async fn slot(&self, deadline: Instant) -> Result<OwnedSemaphorePermit, StartError> {
-        tokio::time::timeout_at(deadline, Arc::clone(&self.slots).acquire_owned())
+    /// Waits for a child slot within the wall clock of `limits`, which starts now.
+    async fn budget(&self, limits: Limits) -> Result<Budget, StartError> {
+        let deadline = Instant::now() + limits.wall_clock;
+        let permit = tokio::time::timeout_at(deadline, Arc::clone(&self.slots).acquire_owned())
             .await
             .map_err(|_| StartError::NoSlot)?
-            .map_err(|_| StartError::NoSlot)
+            .map_err(|_| StartError::NoSlot)?;
+        Ok(Budget {
+            limits,
+            deadline,
+            permit,
+        })
     }
 
     /// The list file of the concat demuxer (`file '<path>'` lines). Its format has no escape for
@@ -612,27 +612,29 @@ impl Runner {
         Ok(list)
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "one launch path for a pipe input and a concat list"
-    )]
     async fn launch(
         &self,
         recipe: &Recipe,
-        files: &Files,
-        feeder: Option<(Arc<dyn MediaSource>, u32)>,
-        held: Box<dyn std::any::Any + Send>,
-        limits: Limits,
-        deadline: Instant,
-        permit: OwnedSemaphorePermit,
+        input: Input,
+        budget: Budget,
     ) -> Result<Running, StartError> {
+        let Input {
+            files,
+            feeder,
+            held,
+        } = input;
+        let Budget {
+            limits,
+            deadline,
+            permit,
+        } = budget;
         let output = match recipe.output() {
             OutputKind::Stdout => None,
             OutputKind::File { .. } => Some(self.output_file(recipe.output_suffix())?),
         };
         let command = self.command(
             recipe,
-            files,
+            &files,
             output.as_ref().map(tempfile::TempPath::as_ref),
             limits,
         );
@@ -693,6 +695,22 @@ impl Runner {
             .map(tempfile::NamedTempFile::into_temp_path)
             .map_err(StartError::Spawn)
     }
+}
+
+/// How a child's input reaches it: the files it may read, the source piped into its stdin (with
+/// the chunk size) when it reads none, and whatever must live as long as the child does (the
+/// spooled copy, the concat list).
+struct Input {
+    files: Files,
+    feeder: Option<(Arc<dyn MediaSource>, u32)>,
+    held: Box<dyn std::any::Any + Send>,
+}
+
+/// A child's reserved run: its slot, its limits and the deadline their wall clock gives.
+struct Budget {
+    limits: Limits,
+    deadline: Instant,
+    permit: OwnedSemaphorePermit,
 }
 
 struct Supervise {

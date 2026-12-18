@@ -28,7 +28,8 @@ pub use words::{
 };
 
 /// Python's `str.strip()`: `str.isspace` also counts the ASCII separators 0x1c..0x1f, which
-/// Rust's `trim` does not.
+/// Rust's `trim` does not. `ot_whisper::search::py_strip` is the same function, but `ot-whisper` is this
+/// crate's dependency only with the `native` feature and this module builds without it.
 pub(crate) fn py_strip(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }

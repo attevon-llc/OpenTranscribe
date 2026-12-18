@@ -251,6 +251,18 @@ impl<T: Send + 'static, K: Clone + Eq + Hash + Send + 'static> ModelRunner<T, K>
         clock: Arc<dyn Clock>,
         exec: impl FnMut(Batch<T, K>) + Send + 'static,
     ) -> std::io::Result<Self> {
+        Self::start(model, core, gate, clock, move |worker| run(worker, exec))
+    }
+
+    /// The runner's shared state and its thread, which runs `body` and then reports that it is
+    /// done.
+    fn start(
+        model: ModelId,
+        core: BatcherCore<T, K>,
+        gate: Arc<Gate>,
+        clock: Arc<dyn Clock>,
+        body: impl FnOnce(&Arc<Shared<T, K>>) + Send + 'static,
+    ) -> std::io::Result<Self> {
         let shared = Arc::new(Shared {
             model: model.clone(),
             state: Mutex::new(State {
@@ -266,7 +278,7 @@ impl<T: Send + 'static, K: Clone + Eq + Hash + Send + 'static> ModelRunner<T, K>
         let thread = std::thread::Builder::new()
             .name(format!("ot-model-{model}"))
             .spawn(move || {
-                run(&worker, exec);
+                body(&worker);
                 // The receiver may be gone (the runner was dropped); nothing to tell then.
                 let _ = done_tx.send(());
             })?;
@@ -292,42 +304,22 @@ impl<T: Send + 'static, K: Clone + Eq + Hash + Send + 'static> ModelRunner<T, K>
         clock: Arc<dyn Clock>,
         setup: impl FnOnce(Driver<T, K>) + Send + 'static,
     ) -> std::io::Result<Self> {
-        let shared = Arc::new(Shared {
-            model: model.clone(),
-            state: Mutex::new(State {
-                core,
-                closing: false,
-            }),
-            wake: Condvar::new(),
-            gate,
-            clock,
-        });
-        let (done_tx, done) = mpsc::sync_channel(1);
-        let worker = Arc::clone(&shared);
-        let thread = std::thread::Builder::new()
-            .name(format!("ot-model-{model}"))
-            .spawn(move || {
-                let driver = Driver {
-                    shared: Arc::clone(&worker),
-                };
-                if catch_unwind(AssertUnwindSafe(|| setup(driver))).is_err() {
-                    tracing::error!(model = %worker.model, "a model runner's setup panicked");
-                }
-                let dropped = {
-                    let mut st = worker.lock();
-                    st.closing = true;
-                    st.core.cancel_where(|_| true)
-                };
-                if !dropped.is_empty() {
-                    tracing::warn!(model = %worker.model, items = dropped.len(), "the runner stopped with items queued; they are dropped");
-                }
-                drop(dropped);
-                let _ = done_tx.send(());
-            })?;
-        Ok(Self {
-            handle: RunnerHandle(shared),
-            thread: Some(thread),
-            done,
+        Self::start(model, core, gate, clock, move |worker| {
+            let driver = Driver {
+                shared: Arc::clone(worker),
+            };
+            if catch_unwind(AssertUnwindSafe(|| setup(driver))).is_err() {
+                tracing::error!(model = %worker.model, "a model runner's setup panicked");
+            }
+            let dropped = {
+                let mut st = worker.lock();
+                st.closing = true;
+                st.core.cancel_where(|_| true)
+            };
+            if !dropped.is_empty() {
+                tracing::warn!(model = %worker.model, items = dropped.len(), "the runner stopped with items queued; they are dropped");
+            }
+            drop(dropped);
         })
     }
 

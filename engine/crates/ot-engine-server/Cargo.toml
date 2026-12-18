@@ -48,6 +48,7 @@ safetensors.workspace = true
 # https://docs.rs/rustix/1.1.6/rustix/thread/fn.sched_getaffinity.html
 rustix = { workspace = true, features = ["process", "thread"] }
 sha2.workspace = true
+base16ct.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
 # `multipart`: the OpenAI transcription facade streams its file field (axum::extract::Multipart).

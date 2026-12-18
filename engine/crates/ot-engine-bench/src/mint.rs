@@ -64,10 +64,7 @@ pub fn kid(key: &SigningKey) -> String {
         .to_public_key_der()
         .map(|d| d.as_bytes().to_vec());
     let digest = Sha256::digest(der.unwrap_or_default());
-    digest.iter().take(8).fold(String::new(), |mut s, b| {
-        s.push_str(&format!("{b:02x}"));
-        s
-    })
+    base16ct::lower::encode_string(&digest[..8])
 }
 
 /// The engine instance name the shipped configuration gives (`live.engine_name`).

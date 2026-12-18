@@ -209,7 +209,7 @@ mod tests {
         let public = public_suffixes(&u);
         assert_eq!(public.len(), 6871);
         let digest = Sha256::digest(public.join("\n").as_bytes());
-        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        let hex = base16ct::lower::encode_string(&digest);
         assert_eq!(
             hex,
             "f4344115d659814cf45964deabcd05e0467ce0cc4ac962f6551c32a4645a8bd9"

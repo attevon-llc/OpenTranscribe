@@ -134,7 +134,7 @@ impl GpuIdentity {
 
 /// The CUDA driver's 16-byte device UUID in NVML's `GPU-8-4-4-4-12` form.
 pub fn format_cuda_uuid(bytes: [u8; 16]) -> String {
-    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let hex = base16ct::lower::encode_string(&bytes);
     format!(
         "GPU-{}-{}-{}-{}-{}",
         &hex[0..8],

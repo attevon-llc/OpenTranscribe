@@ -18,7 +18,7 @@ use ot_engine_core::metrics::{
     TuneFileLabels, TuneOutcome, WhisperCheckLabels, WhisperCheckPhase, WhisperStepKind,
     WhisperStepLabels,
 };
-use ot_engine_core::transfer::{HostMemory, TransferKind as EngineKind, TransferMeter};
+use ot_engine_core::transfer::{HostMemory, Transfer, TransferKind as EngineKind, TransferMeter};
 use ot_whisper::observe::{
     CheckPhase, Direction, Memory, ModelObserver, ModelOp, StepKind, TransferKind,
 };
@@ -60,8 +60,24 @@ impl ModelObserver for EngineObserver {
         };
         let stage = StageName::Asr;
         match direction {
-            Direction::H2d => self.meter.h2d(None, kind, bytes, memory, stage),
-            Direction::D2h => self.meter.d2h(None, kind, bytes, memory, stage),
+            Direction::H2d => self.meter.h2d(
+                None,
+                Transfer {
+                    kind,
+                    bytes,
+                    mem: memory,
+                    stage,
+                },
+            ),
+            Direction::D2h => self.meter.d2h(
+                None,
+                Transfer {
+                    kind,
+                    bytes,
+                    mem: memory,
+                    stage,
+                },
+            ),
         }
     }
 

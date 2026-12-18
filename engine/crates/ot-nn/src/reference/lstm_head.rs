@@ -9,6 +9,7 @@
 //! Arithmetic is `f64` from the FP32 inputs and state; the probabilities, the hidden outputs and
 //! the final state are rounded once to FP32.
 
+use super::head::sigmoid_f64 as sigmoid;
 use super::lstm::GATES;
 
 /// The speech head: `[hidden]` weights and a bias.
@@ -66,10 +67,6 @@ pub struct HeadRun {
     pub hidden: Vec<f32>,
     /// The state after the last step (the given state when there are no steps).
     pub state: State,
-}
-
-fn sigmoid(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
 }
 
 /// The head's probability for one hidden vector, in `f64` from FP32 `h`.

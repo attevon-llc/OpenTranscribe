@@ -3,7 +3,8 @@
 
 /// Python's `str.isspace` for one character: Unicode White_Space plus the four ASCII separator
 /// controls U+001C to U+001F that Python also counts as whitespace.
-pub(crate) fn is_py_space(c: char) -> bool {
+#[must_use]
+pub fn is_py_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
@@ -13,7 +14,7 @@ pub(crate) fn py_strip(s: &str) -> &str {
 }
 
 /// Python's `str.split()` with no argument: runs of whitespace separate, empty parts are dropped.
-pub(crate) fn py_split_whitespace(s: &str) -> impl Iterator<Item = &str> {
+pub fn py_split_whitespace(s: &str) -> impl Iterator<Item = &str> {
     s.split(is_py_space).filter(|part| !part.is_empty())
 }
 

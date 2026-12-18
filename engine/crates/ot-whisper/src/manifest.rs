@@ -48,9 +48,27 @@ pub enum ManifestError {
     /// The manifest is readable but inconsistent.
     #[error("invalid manifest: {0}")]
     Invalid(String),
-    /// The special token ids are not in Whisper's order.
+    /// The special token ids are not in Whisper's order (a Whisper manifest only).
     #[error(transparent)]
     Vocab(#[from] VocabError),
+}
+
+/// Reads `dir/manifest.json` as `T`, the manifest type of the runtime that owns the directory
+/// (this crate's [`Manifest`], or `ot-encoder`'s). The caller validates it.
+///
+/// # Errors
+///
+/// [`ManifestError::Io`] when the file is unreadable, [`ManifestError::Json`] when it is not a `T`.
+pub fn read_manifest<T: serde::de::DeserializeOwned>(dir: &Path) -> Result<T, ManifestError> {
+    let path = dir.join(MANIFEST_FILE);
+    let text = std::fs::read_to_string(&path).map_err(|source| ManifestError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    serde_json::from_str(&text).map_err(|source| ManifestError::Json {
+        path: path.display().to_string(),
+        source,
+    })
 }
 
 /// The model's dimensions, as `WhisperConfig` names them.
@@ -285,15 +303,7 @@ impl Manifest {
     ///
     /// [`ManifestError`] when the file is unreadable, not a manifest, or inconsistent.
     pub fn load(dir: &Path) -> Result<Self, ManifestError> {
-        let path = dir.join(MANIFEST_FILE);
-        let text = std::fs::read_to_string(&path).map_err(|source| ManifestError::Io {
-            path: path.display().to_string(),
-            source,
-        })?;
-        let manifest: Self = serde_json::from_str(&text).map_err(|source| ManifestError::Json {
-            path: path.display().to_string(),
-            source,
-        })?;
+        let manifest: Self = read_manifest(dir)?;
         manifest.validate()?;
         Ok(manifest)
     }

@@ -3068,6 +3068,7 @@ name = "ot-engine-bench"
 version = "0.8.0"
 dependencies = [
  "axum",
+ "base16ct",
  "base64 0.22.1",
  "chrono",
  "clap",
@@ -3099,6 +3100,7 @@ dependencies = [
 name = "ot-engine-config"
 version = "0.8.0"
 dependencies = [
+ "base16ct",
  "figment",
  "proptest",
  "serde",
@@ -3124,6 +3126,7 @@ dependencies = [
 name = "ot-engine-diar"
 version = "0.8.0"
 dependencies = [
+ "base16ct",
  "cargo_metadata",
  "clap",
  "cudakit",
@@ -3151,6 +3154,7 @@ dependencies = [
 name = "ot-engine-gpu"
 version = "0.8.0"
 dependencies = [
+ "base16ct",
  "cudakit",
  "half",
  "hdrhistogram",
@@ -3176,6 +3180,7 @@ version = "0.8.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base16ct",
  "base64 0.22.1",
  "bytes",
  "ed25519-dalek",
@@ -3212,6 +3217,7 @@ name = "ot-engine-playback"
 version = "0.8.0"
 dependencies = [
  "async-trait",
+ "base16ct",
  "m3u8-rs",
  "mp4-atom",
  "ot-engine-audio",
@@ -3242,6 +3248,7 @@ version = "0.8.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base16ct",
  "candle-core",
  "cargo_metadata",
  "chrono",
@@ -3329,6 +3336,7 @@ dependencies = [
 name = "ot-engine-vad"
 version = "0.8.0"
 dependencies = [
+ "base16ct",
  "cudakit",
  "half",
  "hound",
@@ -3376,6 +3384,7 @@ version = "0.8.0"
 name = "ot-pii"
 version = "0.8.0"
 dependencies = [
+ "base16ct",
  "fancy-regex 0.21.0",
  "idna",
  "ot-spacy",
@@ -3433,6 +3442,7 @@ dependencies = [
 name = "ot-whisper"
 version = "0.8.0"
 dependencies = [
+ "base16ct",
  "cudakit",
  "flate2",
  "half",

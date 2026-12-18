@@ -50,6 +50,7 @@ rustix = { workspace = true, features = ["process"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
+base16ct.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 toml_edit.workspace = true

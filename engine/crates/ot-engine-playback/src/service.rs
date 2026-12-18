@@ -213,11 +213,7 @@ pub fn rendition_key(file: &FileKey, r: &Rendition) -> String {
         r.pipeline.as_str()
     );
     h.update(text.as_bytes());
-    h.finalize()
-        .iter()
-        .take(8)
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    base16ct::lower::encode_string(&h.finalize()[..8])
 }
 
 impl Playback {

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ot_engine_core::metrics::{ModelOp, ModelOutcome, ModelPhase};
-use ot_engine_core::transfer::{HostMemory, TransferKind};
+use ot_engine_core::transfer::{HostMemory, Transfer, TransferKind};
 use ot_engine_core::{AudioSeconds, JobCtx, StageName};
 use tokio::sync::oneshot;
 
@@ -224,10 +224,12 @@ impl<B: DiarBackend> Loop<B> {
         };
         self.transfer.h2d(
             Some(&common.meter),
-            TransferKind::Pcm,
-            bytes as u64,
-            HostMemory::Upstream,
-            StageName::Diarization,
+            Transfer {
+                kind: TransferKind::Pcm,
+                bytes: bytes as u64,
+                mem: HostMemory::Upstream,
+                stage: StageName::Diarization,
+            },
         );
         self.outcome(if ok {
             ModelOutcome::Success

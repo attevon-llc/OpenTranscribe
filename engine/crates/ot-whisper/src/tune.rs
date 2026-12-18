@@ -72,10 +72,7 @@ impl TuneKey {
         let capability = gpu.compute_capability();
         Ok(Self::new(
             name,
-            uuid.bytes
-                .iter()
-                .map(|b| format!("{:02x}", *b as u8))
-                .collect(),
+            base16ct::lower::encode_string(&uuid.bytes.map(|b| b as u8)),
             format!("{}.{}", capability.major, capability.minor),
             gpu.cublaslt_version()?,
             model,

@@ -99,7 +99,7 @@ impl CellContext {
             h.update(part.as_bytes());
             h.update([0]);
         }
-        let key = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        let key = base16ct::lower::encode_string(&h.finalize());
         (key, config_sha)
     }
 }

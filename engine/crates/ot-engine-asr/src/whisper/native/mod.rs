@@ -419,16 +419,11 @@ impl NativeWhisper {
     }
 }
 
-fn host(pcm: PcmSource<'_>) -> Result<&dyn PcmRead, AsrError> {
+/// The host reader of `pcm`. The match names every arm, so the device arm fails to compile here
+/// the day it is added, and is then answered on purpose.
+fn host(pcm: PcmSource<'_>) -> &dyn PcmRead {
     match pcm {
-        PcmSource::Host(read) => Ok(read),
-        #[expect(
-            unreachable_patterns,
-            reason = "PcmSource is non-exhaustive: the device arm arrives with DevicePcm"
-        )]
-        _ => Err(AsrError::Unsupported(
-            "only host PCM reaches the native backend".into(),
-        )),
+        PcmSource::Host(read) => read,
     }
 }
 
@@ -466,7 +461,7 @@ impl AsrBackend for NativeWhisper {
         opts: &AsrOptions,
         work: Submission,
     ) -> Result<(), AsrError> {
-        self.queue_job(ctx, JobAudio::Now(host(pcm)?), opts, work)
+        self.queue_job(ctx, JobAudio::Now(host(pcm)), opts, work)
     }
 
     /// Keeps the spool: each window is read when the lane admits it, so the queued windows of a
@@ -677,7 +672,7 @@ impl NativeWhisper {
         if ctx.cancel.is_cancelled() {
             return Err(AsrError::Cancelled);
         }
-        let read = host(pcm)?;
+        let read = host(pcm);
         let mut audio = Vec::new();
         let mut frames = 0;
         for w in probes {

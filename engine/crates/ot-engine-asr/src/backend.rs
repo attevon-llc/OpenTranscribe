@@ -18,8 +18,9 @@ use crate::types::{AsrCapabilities, LanguageScore, WindowResult, WindowSpec};
 /// Where a backend reads a job's audio.
 ///
 /// Only the host arm exists today. The device arm (`DevicePcmView`) is added when device PCM
-/// lands; the enum is non-exhaustive so backends already match with a
-/// fallback arm that answers [`AsrError::Unsupported`].
+/// lands; the enum is non-exhaustive so a backend in another crate must match with a fallback
+/// arm that answers [`AsrError::Unsupported`]. Inside this crate the attribute has no effect: a
+/// match here names every arm and stops compiling when one is added.
 #[derive(Clone, Copy)]
 #[non_exhaustive]
 pub enum PcmSource<'a> {

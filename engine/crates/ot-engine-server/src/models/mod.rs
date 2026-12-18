@@ -140,12 +140,4 @@ impl ModelsError {
 }
 
 /// Lower-case hex of `bytes`.
-#[must_use]
-pub fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
-            out.push_str(&format!("{b:02x}"));
-            out
-        })
-}
+pub use base16ct::lower::encode_string as hex;

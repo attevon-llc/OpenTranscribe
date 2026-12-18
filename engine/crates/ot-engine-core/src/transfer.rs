@@ -101,6 +101,19 @@ impl Direction {
     }
 }
 
+/// One copy across PCIe, as every transfer site reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Transfer {
+    /// What the bytes are.
+    pub kind: TransferKind,
+    /// How many bytes crossed.
+    pub bytes: u64,
+    /// The host memory they were copied from or into.
+    pub mem: HostMemory,
+    /// The stage that copied them.
+    pub stage: StageName,
+}
+
 /// Counts copies engine-wide and per job. Cheap to clone.
 #[derive(Debug, Clone)]
 pub struct TransferMeter {
@@ -114,49 +127,27 @@ impl TransferMeter {
         Self { metrics }
     }
 
-    /// Records one host-to-device copy of `bytes`.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the one signature every transfer site shares"
-    )]
-    pub fn h2d(
-        &self,
-        job: Option<&JobMeter>,
-        kind: TransferKind,
-        bytes: u64,
-        mem: HostMemory,
-        stage: StageName,
-    ) {
+    /// Records one host-to-device copy.
+    pub fn h2d(&self, job: Option<&JobMeter>, copy: Transfer) {
         self.metrics
             .h2d_bytes
-            .get_or_create(&TransferLabels { kind })
-            .inc_by(bytes);
-        self.copy(Direction::H2d, stage, mem);
+            .get_or_create(&TransferLabels { kind: copy.kind })
+            .inc_by(copy.bytes);
+        self.copy(Direction::H2d, copy.stage, copy.mem);
         if let Some(job) = job {
-            job.add_transfer(Direction::H2d, bytes, mem);
+            job.add_transfer(Direction::H2d, copy.bytes, copy.mem);
         }
     }
 
-    /// Records one device-to-host copy of `bytes`.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the one signature every transfer site shares"
-    )]
-    pub fn d2h(
-        &self,
-        job: Option<&JobMeter>,
-        kind: TransferKind,
-        bytes: u64,
-        mem: HostMemory,
-        stage: StageName,
-    ) {
+    /// Records one device-to-host copy.
+    pub fn d2h(&self, job: Option<&JobMeter>, copy: Transfer) {
         self.metrics
             .d2h_bytes
-            .get_or_create(&TransferLabels { kind })
-            .inc_by(bytes);
-        self.copy(Direction::D2h, stage, mem);
+            .get_or_create(&TransferLabels { kind: copy.kind })
+            .inc_by(copy.bytes);
+        self.copy(Direction::D2h, copy.stage, copy.mem);
         if let Some(job) = job {
-            job.add_transfer(Direction::D2h, bytes, mem);
+            job.add_transfer(Direction::D2h, copy.bytes, copy.mem);
         }
     }
 

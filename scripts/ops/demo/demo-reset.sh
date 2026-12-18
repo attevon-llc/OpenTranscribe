@@ -47,6 +47,10 @@ INSTALL_DIR="${DEMO_INSTALL_DIR:-$PWD}"
 UP_TIMEOUT="${DEMO_UP_TIMEOUT:-900}"
 SEED_BUNDLE="${DEMO_SEED_BUNDLE:-}"
 
+# read_env_value: the shipped .env reader, which follows Compose's grammar (last match wins, quotes stripped).
+# shellcheck source=scripts/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+
 cd "$INSTALL_DIR"
 [ -x ./opentranscribe.sh ] || {
     echo "not an install directory: $INSTALL_DIR" >&2; exit 2
@@ -55,11 +59,6 @@ if [ -z "$SEED_BUNDLE" ] || [ ! -f "$SEED_BUNDLE/manifest.json" ]; then
     echo "DEMO_SEED_BUNDLE must name a seed bundle directory (with manifest.json)" >&2
     exit 2
 fi
-
-run() {
-    echo "+ $*"
-    [ "$DRY_RUN" = 1 ] || "$@"
-}
 
 # The upgrade script already holds the lock when it calls us; inherit it then.
 if [ -z "${DEMO_LOCK_HELD:-}" ]; then
@@ -86,8 +85,7 @@ esac
 
 # The seed creates the shared account from these; refuse before anything is stopped or
 # deleted, naming the fix, rather than failing after the volumes are gone.
-env_value() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d ' "'"'"; }
-if [ -z "${DEMO_USER_PASSWORD:-$(env_value DEMO_USER_PASSWORD)}" ]; then
+if [ -z "${DEMO_USER_PASSWORD:-$(read_env_value DEMO_USER_PASSWORD)}" ]; then
     echo "DEMO_USER_PASSWORD is not set in .env or the environment; the seed creates the demo account with it." >&2
     echo "Generate one and add it to .env:  echo \"DEMO_USER_PASSWORD=\$(openssl rand -base64 18)\" >> .env" >&2
     exit 2

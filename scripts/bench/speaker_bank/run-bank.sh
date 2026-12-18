@@ -106,7 +106,7 @@ if [[ -z "${OT_BANK_LOCKED:-}" && "$LEG_DRY_RUN" == 0 && -n "${HOST_COORD_DIR:-}
     coord="$HOST_COORD_DIR"
     line="opentranscribe | speaker bank $set_name ($producers) on GPU $gpu | since $(date -Is)"
     echo "$line" >>"$coord/overlap.owner"
-    # shellcheck disable=SC2064
+    # shellcheck disable=SC2064 # the trap string is expanded now on purpose, freezing $line and $coord when it is set
     trap "grep -vxF '$line' '$coord/overlap.owner' >'$coord/overlap.owner.$$' || true; mv '$coord/overlap.owner.$$' '$coord/overlap.owner'" EXIT
     OT_BANK_LOCKED=1 flock -s "$coord/heavy.lock" nice -n 19 "${BASH_SOURCE[0]}" "${args[@]}"
     exit $?

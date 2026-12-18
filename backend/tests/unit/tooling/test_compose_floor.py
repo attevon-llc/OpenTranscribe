@@ -124,6 +124,9 @@ def test_the_offline_manager_refuses_an_old_compose_before_it_starts_anything(
     block = _BLOCK.search(MANAGER.read_text(encoding="utf-8"))
     assert block
     (install / "scripts" / "layout-migration.sh").write_text(block.group(0) + "\n")
+    (install / "scripts" / "lib").mkdir()
+    for name in ("log.sh", "secrets.sh"):
+        shutil.copy(REPO_ROOT / "scripts" / "lib" / name, install / "scripts" / "lib" / name)
     script = tmp_path / "opentr.sh"
     script.write_text(
         OFFLINE_MANAGER.read_text(encoding="utf-8").replace(

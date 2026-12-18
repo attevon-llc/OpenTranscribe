@@ -103,7 +103,7 @@ Moved intact from `scripts/guards/audit_tests/CLAUDE.md`.
     constant (`_BASE = "/api/user-settings"` + `f"{_BASE}/download"`), so the full path appears
     nowhere. It resolves module-level string constants per file and matches **structurally**,
     segment by segment — a substring regex scored `/api/tasks/{task_id}` as covered by a test
-    naming `/api/tasks/system/fix-file/x`. Both regressions are `--selftest` cases (29 total).
+    naming the fix-file route of the system tasks API. Both regressions are `--selftest` cases (29 total).
     It measures REFERENCE, not execution, and says so in every run: an upper bound on
     "untested". Measured 2026-10-27: **17 of 570** routes unreferenced
     (`audit-route-coverage.py` prints the live figure), plus 1 WebSocket route (`/api/ws`) reported

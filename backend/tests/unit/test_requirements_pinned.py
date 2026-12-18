@@ -32,7 +32,7 @@ BACKEND = REPO_ROOT / "backend"
 #: an unpinned file that nothing checks is exactly how this regressed.
 REQUIREMENTS = {
     "requirements.txt": "Dockerfile.prod, the dev venv",
-    "requirements-lite.txt": "Dockerfile.lite (CPU-only image)",
+    "requirements-lite.txt": "Dockerfile.prod --target lite (CPU-only image)",
     "requirements-test.txt": "Dockerfile.test, GitHub Actions (beside requirements.txt), the venv",
     "requirements-dev.txt": "the venv only (pytest, linters, pre-commit)",
 }
@@ -126,7 +126,7 @@ def test_no_requirements_file_reinstalls_the_python_redaction_stack(requirements
     assert not declared, f"{requirements} declares the removed redaction stack: {sorted(declared)}"
 
 
-@pytest.mark.parametrize("dockerfile", ["Dockerfile.prod", "Dockerfile.lite"])
+@pytest.mark.parametrize("dockerfile", ["Dockerfile.prod"])
 def test_no_dockerfile_installs_packages_outside_a_requirements_file(dockerfile: str) -> None:
     """The container must not add dependencies the venv cannot get.
 

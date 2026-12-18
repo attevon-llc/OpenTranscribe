@@ -28,9 +28,8 @@
 #
 # TRACING (OBS-4): the otel-collector and jaeger services sit behind the `monitoring` profile
 # (COMPOSE_PROFILES=monitoring) and the backend, the engine-calling workers and the engine only
-# export once TRACING_ENABLED=true. The engine (OBS-3) starts exporting when it is given an
-# endpoint, so its endpoint stays empty until OTEL_EXPORTER_OTLP_ENDPOINT is set in .env
-# (http://otel-collector:4318). Page: docs-site/docs/operations/observability.md.
+# export once TRACING_ENABLED=true (the one switch; the engine reads it too). Page:
+# docs-site/docs/operations/observability.md.
 #
 # FUTURE ADD-ON (not included): a celery-exporter container. The backend
 # already publishes `celery_queue_depth` per queue via /metrics, so queue
@@ -195,8 +194,7 @@ services:
 
   ot-engine:
     environment:
-      # Empty (no export) until set in .env: the engine exports whenever it has an endpoint.
-      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       - OTEL_EXPORTER_OTLP_PROTOCOL=${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}
       - OTEL_SERVICE_NAME=opentranscribe-engine
       - TRACING_ENABLED=${TRACING_ENABLED:-false}

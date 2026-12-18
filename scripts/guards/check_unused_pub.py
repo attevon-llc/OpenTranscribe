@@ -10,6 +10,12 @@ file outside that library's own ``src/`` (another crate, or the same package's `
 those). Every other ``pub`` item is a finding: narrow it to ``pub(crate)`` (then ``dead_code``
 names the dead ones) or delete it.
 
+One kind of item stays ``pub`` with no outside reference: a type or trait that the signature of a
+used ``pub`` item names (a field, a variant, a parameter, a return type, a bound). Callers hold it
+by inference and never write its name, and rustc's ``private_interfaces`` / ``private_bounds``
+lints reject narrowing it. Those live in ``allowlists/rust_unused_pub.txt``, class
+``public-signature``, each with the item whose signature names it.
+
 Tool: ``rust-analyzer scip`` from the pinned engine toolchain (``engine/rust-toolchain.toml``);
 the guard accepts only ``rust-analyzer`` ``PIN`` and exits 2 when it is missing or another
 version. Classification uses the path of the referencing file, never the SCIP package name
@@ -22,7 +28,8 @@ macros to index, so this is a push-stage guard; its build output goes to ``$CARG
 every cargo feature on, so a consumer behind a feature counts.
 
 Key: ``<crate>::<module path>[::<impl type>]::<item>`` with value 1, in
-``baselines/rust_unused_pub.txt``. RS-4 empties that baseline.
+``baselines/rust_unused_pub.txt`` (empty, on the ``ZERO`` list) and
+``allowlists/rust_unused_pub.txt``.
 
 Usage::
 
@@ -51,6 +58,8 @@ PIN = '1.97.1'
 TIMEOUT_SECONDS = 1800
 _DEFINITION = 1  # scip SymbolRole.Definition
 _PROTO_DIR = _HERE.parent / 'vendor' / 'scip'
+#: Allowlist reason classes (see ``_baseline.load_allowlist``).
+ALLOW_CLASSES = ('public-signature',)
 
 #: Text before the item's name on its line, for a bare ``pub`` item.
 _PUB_PREFIX = re.compile(
@@ -292,7 +301,9 @@ def main(argv: list[str] | None = None) -> int:
         scan=scan,
         unit='unused pub item(s)',
         heading='pub items no other crate uses (narrow to pub(crate) or delete; do not baseline):',
-        ok_message=lambda f: f'rust unused pub: {sum(f.values())} items, all in the baseline',
+        ok_message=lambda f: f'rust unused pub: {sum(f.values())} items, all recorded',
+        allowlist_name='rust_unused_pub.txt',
+        allowlist_classes=ALLOW_CLASSES,
     )
 
 

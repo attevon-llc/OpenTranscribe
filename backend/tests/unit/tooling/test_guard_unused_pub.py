@@ -166,3 +166,42 @@ def test_missing_tool_exits_2(tmp_path, monkeypatch):
 def test_an_index_without_documents_exits_2(tmp_path, monkeypatch):
     root = plant(tmp_path, monkeypatch, scip.Index())
     assert run(root) == 2
+
+
+def _allow(root: Path, text: str) -> None:
+    path = root / "scripts/guards/allowlists/rust_unused_pub.txt"
+    path.parent.mkdir(parents=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_an_allowlisted_public_signature_item_passes_and_the_rest_still_fail(
+    tmp_path, monkeypatch, capsys
+):
+    root = plant(tmp_path, monkeypatch, build_index())
+    _allow(root, "a::Thing\t1\tpublic-signature: the return type of a::shared\n")
+    assert run(root, "--empty") == 1
+    err = capsys.readouterr().err
+    assert "a::lonely" in err
+    assert "a::Thing::method" in err
+    assert "a::Thing: " not in err
+    _allow_all = (
+        "a::Thing\t1\tpublic-signature: the return type of a::shared\n"
+        "a::Thing::method\t1\tpublic-signature: named by a::shared\n"
+        "a::lonely\t1\tpublic-signature: named by a::shared\n"
+    )
+    (root / "scripts/guards/allowlists/rust_unused_pub.txt").write_text(_allow_all, "utf-8")
+    assert run(root, "--empty") == 0
+
+
+def test_a_stale_allowlist_line_fails(tmp_path, monkeypatch, capsys):
+    root = plant(tmp_path, monkeypatch, build_index(thing_used_by=LIB_B))
+    _allow(root, "a::Thing\t1\tpublic-signature: the return type of a::shared\n")
+    assert run(root, "--empty") == 1
+    assert "a::Thing: stale allowlist entry" in capsys.readouterr().err
+
+
+def test_an_allowlist_reason_without_its_class_exits_2(tmp_path, monkeypatch, capsys):
+    root = plant(tmp_path, monkeypatch, build_index())
+    _allow(root, "a::Thing\t1\tit is fine\n")
+    assert run(root) == 2
+    assert "public-signature" in capsys.readouterr().err

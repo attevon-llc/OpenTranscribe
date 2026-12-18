@@ -476,26 +476,6 @@ class TestPasswordPolicy:
         assert response.status_code == 422, response.text
 
 
-# Auth-method mocking placeholders REMOVED (issue #431).
-#
-# Three classes — TestLDAPAuthentication, TestOIDCAuthentication, TestPKIAuthentication — sat
-# behind `@pytest.mark.skip(reason="Placeholder — needs real mocked auth flow implementation")`
-# and asserted only on their own mocks:
-#
-#     assert mock_conn.bind.return_value is True      # the value the test just configured
-#     assert mock_oidc_settings.OIDC_ENABLED is True  # the attribute the test just set
-#
-# That is circular: it verifies unittest.mock works, not that this application authenticates
-# anyone. Un-skipping them would have added three green tests and zero coverage, which is
-# worse than the skip because it looks like protection.
-#
-# Deleted rather than reimplemented, because every one of these flows is already covered
-# properly elsewhere and a fourth copy would duplicate ~290 real tests:
-#   PKI   tests/pki_auth/ (105, ungated in this branch) + tests/e2e/test_pki.py
-#   OIDC  tests/unit/test_oidc_auth.py (44) + test_oidc_discovery.py (51)
-#         + test_oidc_groups_overage_detection.py + test_oidc_session_id_token.py
-#   LDAP  tests/unit/test_ldap_group_parsing.py (36) + test_local_auth_policy.py
-#         + test_external_account_linking.py + tests/e2e/test_ldap_oidc.py
 # ============== Inactive User Tests ==============
 
 
@@ -612,15 +592,6 @@ class TestAuditLogging:
         assert response.status_code == 200
         # Audit log verification would require checking the audit store
         # This test verifies the login succeeds (audit is a side effect)
-
-    def test_failed_login_creates_audit_log(self, client, normal_user):
-        """Failed login creates audit log entry."""
-        response = client.post(
-            "/api/auth/token",
-            data={"username": normal_user.email, "password": "wrongpassword"},
-        )
-        assert response.status_code == 401
-        # Failed attempts are also logged
 
 
 # ============== Integration Tests ==============

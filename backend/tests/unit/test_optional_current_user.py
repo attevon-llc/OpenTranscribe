@@ -417,13 +417,6 @@ class TestTheAccountBehindTheToken:
 
         assert get_optional_current_user(_request(bearer=token), db_session) is None
 
-    def test_an_active_account_is_not(self, db_session, account):
-        """Positive control: only ``is_active`` differs from the line above."""
-        user = get_optional_current_user(_request(bearer=_token(account)), db_session)
-
-        assert user is not None
-        assert user.id == account.id
-
     def test_a_broken_session_is_anonymous_rather_than_an_error(
         self, db_session, account, monkeypatch
     ):

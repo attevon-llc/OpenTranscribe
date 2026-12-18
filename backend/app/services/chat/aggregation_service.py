@@ -27,7 +27,7 @@ takes a ``session_factory`` and not a ``Session``. Holding the caller's
 transaction open across the ``size: 0`` search would put a chat turn — a
 high-concurrency path — ``idle in transaction`` for the length of an OpenSearch
 round trip, queueing every ``ALTER TABLE`` behind it. See
-``scripts/audit-session-lifetime.py``.
+``scripts/guards/audit-session-lifetime.py``.
 
 Every shape **declines** (returns ``None``) rather than guessing. A number from
 the wrong mechanism is indistinguishable from a number from the right one, so

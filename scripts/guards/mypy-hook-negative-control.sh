@@ -13,15 +13,15 @@
 # WHAT IT DOES
 #
 # Builds a throwaway repository from `git archive REF` (default HEAD) under an `ot-redcheck.`
-# temp dir, copies scripts/mypy_negative_control_fixture.py.txt into it as
+# temp dir, copies scripts/guards/mypy_negative_control_fixture.py.txt into it as
 # zz_mypy_negative_control.py under backend/app/, and runs the REAL hook on that one file. Every
 # `# EXPECT: <code>` line in the fixture must come back as `<file>:<line>: error: ... [<code>]`.
 # It runs in a throwaway repo, so it can never stash or touch the checkout it was started from.
 #
 # USAGE
 #
-#   scripts/mypy-hook-negative-control.sh               # control against HEAD
-#   scripts/mypy-hook-negative-control.sh --ref REF     # control against any commit
+#   scripts/guards/mypy-hook-negative-control.sh               # control against HEAD
+#   scripts/guards/mypy-hook-negative-control.sh --ref REF     # control against any commit
 #
 # Exit codes: 0 every control caught; 1 at least one NOT caught (the hook is blind to it);
 # 2 misuse or environment (no pre-commit, bad ref).
@@ -49,8 +49,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FIXTURE_REL="scripts/mypy_negative_control_fixture.py.txt"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+FIXTURE_REL="scripts/guards/mypy_negative_control_fixture.py.txt"
 TARGET_REL="backend/app/zz_mypy_negative_control.py"
 
 # Prefer the pre-commit on PATH (CI), else the backend venv's.

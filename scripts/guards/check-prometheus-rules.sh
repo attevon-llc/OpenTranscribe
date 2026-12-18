@@ -11,7 +11,7 @@
 #       https://prometheus.io/docs/alerting/latest/configuration/
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 overlay="$root/deploy/compose/services/docker-compose.monitoring.yml"
 
 image_of() {

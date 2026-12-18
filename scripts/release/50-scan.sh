@@ -217,7 +217,7 @@ while IFS=$'\t' read -r comp capability platforms; do
             continue
         fi
         h_rc=0
-        h_out=$(./scripts/check-image-hygiene.sh "$leg" 2>&1) || h_rc=$?
+        h_out=$(./scripts/guards/check-image-hygiene.sh "$leg" 2>&1) || h_rc=$?
         case "$h_rc" in
             0) hygiene_clean=$((hygiene_clean + 1)) ;;
             1)
@@ -239,7 +239,7 @@ if ((${#hygiene_dirty[@]} > 0)); then
 elif ((${#hygiene_unchecked[@]} > 0 || hygiene_clean == 0)); then
     record images-carry-no-dev-artifacts not-measured \
         "could not inspect: ${hygiene_unchecked[*]:-no legs derived}" \
-        "./scripts/check-image-hygiene.sh <leg tag>"
+        "./scripts/guards/check-image-hygiene.sh <leg tag>"
     rc=1
 elif ((${#hygiene_not_built[@]} > 0)); then
     # Same exception as every-arch-leg-scanned below: legs that were never built cannot be

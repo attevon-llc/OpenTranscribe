@@ -28,8 +28,8 @@ So each model is registered, deployed, and then asked to actually work:
 
 Usage
 -----
-    python3 scripts/verify-embedding-models.py --url http://localhost:19203
-    python3 scripts/verify-embedding-models.py --url ... --models all-MiniLM-L6-v2
+    python3 scripts/guards/verify-embedding-models.py --url http://localhost:19203
+    python3 scripts/guards/verify-embedding-models.py --url ... --models all-MiniLM-L6-v2
 
 Point it at a THROWAWAY cluster. It registers and deploys models, which on a shared
 cluster would fight with whatever model that cluster is serving.
@@ -149,9 +149,10 @@ def _embed(base: str, model_id: str, text: str) -> list[float] | None:
         },
     )
     try:
-        return payload['inference_results'][0]['output'][0]['data']
+        data: list[float] = payload['inference_results'][0]['output'][0]['data']
     except (KeyError, IndexError, TypeError):
         return None
+    return data
 
 
 def verify_model(base: str, short_name: str) -> dict:
@@ -260,7 +261,7 @@ def check_availability(short_name: str, version: str = '1.0.1') -> dict:
     model's config.json answered 403 while every real one answers 200.
     """
     prefix = f'{ARTIFACT_BASE}/{short_name}/{version}/torch_script'
-    outcome = {'model': short_name}
+    outcome: dict[str, str | int | bool] = {'model': short_name}
     for label, url in (
         ('zip', f'{prefix}/sentence-transformers_{short_name}-{version}-torch_script.zip'),
         ('config', f'{prefix}/config.json'),

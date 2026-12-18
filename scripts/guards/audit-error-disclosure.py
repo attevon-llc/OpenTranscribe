@@ -24,8 +24,8 @@ Detectors
 
 Usage::
 
-    scripts/audit-error-disclosure.py backend/app
-    scripts/audit-error-disclosure.py --selftest
+    scripts/guards/audit-error-disclosure.py backend/app
+    scripts/guards/audit-error-disclosure.py --selftest
 
 Exits 1 on any finding. There is deliberately no allowlist: a read edge is either sanitized
 or it is a disclosure.
@@ -77,7 +77,7 @@ def _receiver_name(node: ast.AST) -> str | None:
 def _is_model_column(node: ast.Attribute) -> bool:
     """``MediaFile.last_error_message`` / ``TaskModel.error_message`` — a column, not a value."""
     name = _receiver_name(node.value)
-    return bool(name) and name[0].isupper()
+    return name is not None and name[:1].isupper()
 
 
 def _raw_reads(func: ast.AST) -> list[tuple[int, str]]:

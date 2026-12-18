@@ -318,7 +318,7 @@ PHASE_SKIP_CEILING="$UNIT_SKIP_CEILING" run_phase_watching_skips "Unit/API suite
 
 _FIXTURE_NON_PYTEST = """
 run_phase "Dependency parity: venv vs container" \\
-    "$PROJECT_ROOT/scripts/check-dependency-parity.sh"
+    "$PROJECT_ROOT/scripts/guards/check-dependency-parity.sh"
 """
 
 _FIXTURE_COLLECT_ONLY = """

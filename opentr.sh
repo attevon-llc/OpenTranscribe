@@ -2139,7 +2139,7 @@ start_app() {
   export BUILD_ENV="$ENVIRONMENT"
 
   # Side-effecting host preparation. Skipped under --dry-run so the compose chain
-  # can be resolved and validated cheaply (scripts/validate-deployments.sh runs this
+  # can be resolved and validated cheaply (scripts/guards/validate-deployments.sh runs this
   # ~20 times). The model-cache steps in particular will `docker pull` a multi-GB
   # backend image when the cache is cold, which a validation loop must never do.
   # detect_and_configure_hardware above is deliberately NOT skipped: it is read-only

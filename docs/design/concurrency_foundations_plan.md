@@ -190,9 +190,9 @@ reached on every page load or reconnect. See R4.
 
 ### 2.3 Sessions held across slow I/O
 
-Ran `scripts/audit-session-lifetime.py backend/app`: **0 open, 2 backlog**, both already
+Ran `scripts/guards/audit-session-lifetime.py backend/app`: **0 open, 2 backlog**, both already
 allowlisted with written reasons (`services/opensearch_service/speaker_metadata.py::sync_speaker_profiles_to_opensearch`,
-`services/watch_sources/processing.py::_finalize_media_ingest`, `scripts/session-lifetime-allowlist.txt`).
+`services/watch_sources/processing.py::_finalize_media_ingest`, `scripts/guards/allowlists/session-lifetime-allowlist.txt`).
 The tool covers Celery `session_scope()` bodies and functions that take a `Session` and call a
 recognised slow API by name. Request handlers are covered behaviourally by
 `backend/tests/unit/test_endpoint_session_lifetime.py`. Neither saw the following.

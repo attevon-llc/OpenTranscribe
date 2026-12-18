@@ -410,14 +410,14 @@ record github-release-created pass
 # live GitHub Release assets. A signing key that is not in the keyring, a missing .sig asset or a hash
 # that does not match fails here, not on the first user's install.
 echo -e "${YELLOW}Verifying the published release installs with its signature...${NC}" >&2
-if ./scripts/verify-install-paths.sh --ref "$VERSION" >&2; then
+if ./scripts/guards/verify-install-paths.sh --ref "$VERSION" >&2; then
     record signed-install-verified pass
 else
     record signed-install-verified fail \
         "the installer could not install the published $VERSION with its signature" \
-        "fix the signing assets, then ./scripts/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
+        "fix the signing assets, then ./scripts/guards/verify-install-paths.sh --ref $VERSION; do NOT merge to the default branch"
     echo -e "${RED}the published release does not verify: do not merge the release branch to the default branch${NC}" >&2
-    fail_out 1 "\"./scripts/verify-install-paths.sh --ref $VERSION\""
+    fail_out 1 "\"./scripts/guards/verify-install-paths.sh --ref $VERSION\""
 fi
 
 echo -e "${GREEN}released $VERSION${NC}" >&2

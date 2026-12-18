@@ -280,7 +280,7 @@ stages:
         severity: blocking
 
       - id: images-carry-no-dev-artifacts
-        description: scripts/check-image-hygiene.sh is clean on every per-leg local tag (no mutants/, test DBs, caches, keys, .env)
+        description: scripts/guards/check-image-hygiene.sh is clean on every per-leg local tag (no mutants/, test DBs, caches, keys, .env)
         # v0.6.0's backend and lite images shipped /app/mutants, test.db,
         # celerybeat-schedule* and .import_linter_cache from the build host,
         # because `COPY . .` copies whatever is on disk. Could-not-inspect is

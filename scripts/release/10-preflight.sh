@@ -341,12 +341,12 @@ else
 fi
 
 # ── Deployment matrix ──────────────────────────────────────────────────────
-if ./scripts/validate-deployments.sh >/dev/null 2>&1; then
+if ./scripts/guards/validate-deployments.sh >/dev/null 2>&1; then
     record deployment-matrix pass
 else
     record deployment-matrix fail \
         "a deployment permutation produces an invalid compose config" \
-        "./scripts/validate-deployments.sh"
+        "./scripts/guards/validate-deployments.sh"
 fi
 
 # ── Live stack (informational here, blocking at `rehearse`) ────────────────

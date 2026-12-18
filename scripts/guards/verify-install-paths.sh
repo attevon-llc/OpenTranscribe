@@ -27,9 +27,9 @@
 # would have passed happily throughout the outage.
 #
 # Usage:
-#   ./scripts/verify-install-paths.sh                 # the latest release (CI default)
-#   ./scripts/verify-install-paths.sh --all-releases  # every published release
-#   ./scripts/verify-install-paths.sh --ref v0.4.1    # one specific tag
+#   ./scripts/guards/verify-install-paths.sh                 # the latest release (CI default)
+#   ./scripts/guards/verify-install-paths.sh --all-releases  # every published release
+#   ./scripts/guards/verify-install-paths.sh --ref v0.4.1    # one specific tag
 #
 # Env: GITHUB_TOKEN (optional) raises the API rate limit from 60/hr to 5000/hr.
 # Exit: 0 all paths good, 1 a path is broken, 2 misuse//unreachable API.
@@ -55,7 +55,7 @@ MIN_SUPPORTED_RELEASE="v0.3.0"
 # installer verifies a release at or above it and refuses to install it unsigned; older releases carry
 # no signature and are installed with the documented override, so this gate keeps covering them.
 FIRST_SIGNED_RELEASE="v0.7.0"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 INSTALLER="$ROOT/setup-opentranscribe.sh"
 MANAGER="$ROOT/opentranscribe.sh"
 

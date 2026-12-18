@@ -3,7 +3,7 @@
 # Validated by `promtool check rules` and unit-tested by `promtool test rules`
 # (deploy/monitoring/prometheus/tests/opentranscribe_test.yml); see
 # https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/
-# Run both with scripts/check-prometheus-rules.sh.
+# Run both with scripts/guards/check-prometheus-rules.sh.
 
 groups:
   - name: opentranscribe-availability

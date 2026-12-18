@@ -5072,7 +5072,7 @@ export interface paths {
          *     Runs in three phases — **gather, close, mask** — because citation masking runs
          *     live detectors and a Presidio pass inside an open transaction holds ACCESS SHARE
          *     for its duration, queuing every ``ALTER TABLE`` behind a download
-         *     (``services/chat/CLAUDE.md``; ``scripts/audit-session-lifetime.py`` exists for
+         *     (``services/chat/CLAUDE.md``; ``scripts/guards/audit-session-lifetime.py`` exists for
          *     exactly this shape).
          */
         get: operations["export_conversation_api_chat_conversations__conversation_uuid__export_get"];

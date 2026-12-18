@@ -200,7 +200,7 @@ an embedding**. Any health check that reads model *state* calls that cluster hea
 you shrink the heap, verify with a real prediction:
 
 ```bash
-python3 scripts/verify-embedding-models.py --url http://localhost:9200
+python3 scripts/guards/verify-embedding-models.py --url http://localhost:9200
 ```
 
 ### ⚠️ A high heap percentage is usually NOT a problem

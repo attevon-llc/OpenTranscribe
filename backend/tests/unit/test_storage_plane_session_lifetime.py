@@ -8,7 +8,7 @@ Sibling of ``test_task_session_lifetime.py``, which covers the Celery half and
 documents the measured incident (a CPU worker ``idle in transaction`` for 48 min,
 an NLP worker for 1 h 26 m, both found only because DDL migration tests started
 failing with ``LockNotAvailable``). This module covers the eleven findings
-``scripts/audit-session-lifetime.py`` catalogued in the files/storage plane:
+``scripts/guards/audit-session-lifetime.py`` catalogued in the files/storage plane:
 
 ===================================================  ==================================
 site                                                 slow work formerly inside the txn

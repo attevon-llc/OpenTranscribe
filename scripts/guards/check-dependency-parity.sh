@@ -23,7 +23,7 @@
 
 set -uo pipefail
 
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # OT_PARITY_VENV_PIP lets the unit test reach the exec step on a host with no backend/venv.
 VENV_PIP="${OT_PARITY_VENV_PIP:-${PROJECT_ROOT}/backend/venv/bin/pip}"
 

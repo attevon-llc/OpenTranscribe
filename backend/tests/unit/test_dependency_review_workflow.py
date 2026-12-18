@@ -276,7 +276,7 @@ def test_workflow_invokes_real_scripts_with_flags_that_exist() -> None:
         seen.add(script)
     assert seen == {
         "security/dependency-diff.py",
-        "check-requirements-resolve.py",
+        "guards/check-requirements-resolve.py",
         "security/check-licenses.py",
     }
 
@@ -378,7 +378,8 @@ def test_gate_resolve_step_writes_the_reports_where_the_gate_reads_them(
     import requirements_resolve as rr
 
     spec = importlib.util.spec_from_file_location(
-        "check_requirements_resolve_wf", REPO / "scripts" / "check-requirements-resolve.py"
+        "check_requirements_resolve_wf",
+        REPO / "scripts" / "guards" / "check-requirements-resolve.py",
     )
     assert spec and spec.loader
     script = importlib.util.module_from_spec(spec)

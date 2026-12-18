@@ -844,7 +844,7 @@ fi
 # A model or column that exists on one side only raises at runtime; catching it after the
 # release candidate is built is too late.
 #
-# Its three tests spawn ./scripts/check-schema-drift.py, which resolves the DB from the repo
+# Its three tests spawn ./scripts/guards/check-schema-drift.py, which resolves the DB from the repo
 # root, so this phase runs from anywhere the rest of the gate does.
 #
 # ⚠️ `-rs` and a ceiling of 0, both missing until now. This phase SETS the very variable that

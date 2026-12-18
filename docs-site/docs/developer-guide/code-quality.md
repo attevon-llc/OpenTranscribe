@@ -94,7 +94,7 @@ services, requests and responses were renamed to the STANDARD names (`JobsServic
 not used: they hide the next finding of the same rule too.
 
 The wire contract is first published with v0.7.0, so a rename made before then is not a compatibility
-concern. `scripts/buf-breaking.sh` therefore compares the proto with its merge base only once a release
+concern. `scripts/guards/buf-breaking.sh` therefore compares the proto with its merge base only once a release
 tag carries `engine/proto`; before that it reports that and passes. The base is `$BUF_BREAKING_BASE`
 (which also skips that check), else `origin/$GITHUB_BASE_REF` on a pull request, else the branch upstream,
 else `origin/master`.

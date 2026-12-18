@@ -34,7 +34,7 @@
 //      `server.result_chunk_bytes` is sent as ordered ResultChunk events instead.
 //   6. This contract is first published with v0.8.0. Until a release tag carries it, renames are
 //      not breaking changes (the v0.8.0 rename to buf's STANDARD lint names, which gave each RPC
-//      its own request and response type, happened under this rule); scripts/buf-breaking.sh
+//      its own request and response type, happened under this rule); scripts/guards/buf-breaking.sh
 //      starts comparing against the published tag once one exists. From then on rules 1 to 4
 //      apply to every change.
 //

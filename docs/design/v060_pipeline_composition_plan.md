@@ -559,7 +559,7 @@ def rediarize_task(self, file_uuid, min_speakers=None, max_speakers=None, num_sp
   top of the task (defence in depth behind the plan and the API).
 - Session lifetime: read phase (plain data incl. decrypted key resolved into the provider object
   only, never an ORM row), HTTP/model work with **no session open**, short write phase.
-  `scripts/audit-session-lifetime.py` must stay clean.
+  `scripts/guards/audit-session-lifetime.py` must stay clean.
 - Failure semantics: a missing key/config fails the file with the fixed sentence (reuse
   `DiarizationNotConfiguredError`; add `DiarizerConfigUnusableError` registered in
   `ErrorCategorizationService` with retry category `CONFIGURATION_REQUIRED`). A vendor-side
@@ -1001,7 +1001,7 @@ Depends on WP2. Files:
 - `services/diarization/factory.py`: `create_for_engine`; delete `create_for_source`,
   `create_for_user`, duplicate constants; `local_provider.py` becomes live.
 - `services/error_categorization_service.py`: register `DiarizerConfigUnusableError`'s sentence
-  (and keep `scripts/audit-error-disclosure.py` green).
+  (and keep `scripts/guards/audit-error-disclosure.py` green).
 - `api/endpoints/user_settings.py`: generalised plan-based 409 (E2); delete WP1's refusal.
 - Alembic data migration (D).
 - Locales: revert WP1's key, update `source.pyannoteDesc`, `source.localDesc`, `credential.local`.
@@ -1289,7 +1289,7 @@ configuration and speaker-detection pages and covered by WP8's drift check.
   hand-edit the HTML.
 - **Drift check (none exists today**: no hit for `architecture` in `.pre-commit-config.yaml` or
   `.github/workflows/*.yml`). Add: the generator appends `<!-- spec-sha256: <hash> -->` to each
-  rendered HTML; new `scripts/check-architecture-diagram-drift.py` (stdlib only, so CI can run it
+  rendered HTML; new `scripts/guards/check-architecture-diagram-drift.py` (stdlib only, so CI can run it
   without Archify) fails when a spec's hash differs from its HTML's comment or a spec has no
   HTML; wire it as a pre-commit hook (`files: ^docs-site/(architecture-diagrams/specs|static/architecture)/`)
   and it then runs in CI's existing pre-commit job. Self-test: a must-fire case (edited spec) and

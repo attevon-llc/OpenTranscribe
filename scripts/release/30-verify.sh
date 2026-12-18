@@ -138,10 +138,10 @@ else
 fi
 
 # Every documented deployment permutation
-if ./scripts/validate-deployments.sh >/dev/null 2>&1; then
+if ./scripts/guards/validate-deployments.sh >/dev/null 2>&1; then
     record deployment-matrix pass
 else
-    record deployment-matrix fail "a permutation is invalid" "./scripts/validate-deployments.sh"
+    record deployment-matrix fail "a permutation is invalid" "./scripts/guards/validate-deployments.sh"
 fi
 
 # Release-artifact manifest: every listed path must exist, or a pinned install

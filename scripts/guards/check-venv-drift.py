@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parent.parent / 'backend'
+BACKEND = Path(__file__).resolve().parent.parent.parent / 'backend'
 DEFAULT_FILES = ('requirements.txt', 'requirements-dev.txt')
 
 _PIN = re.compile(r'^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)\s*(;.*)?$')

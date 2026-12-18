@@ -123,7 +123,7 @@ python3 scripts/guards/audit-tests.py backend/tests              # AST detectors
 python3 scripts/guards/audit-tests.py --selftest                 # run after touching a detector
 python3 scripts/guards/audit-tests.py --help                     # lists the detector categories
 python3 scripts/analyze-test-timing.py <junit.xml>        # barriers / slow tail
-python3 scripts/audit-route-coverage.py                   # API routes no test references
+python3 scripts/guards/audit-route-coverage.py                   # API routes no test references
 cd frontend && npm run test:audit && npm run test:audit:selftest   # the vitest sibling
 ./scripts/run-mutation-tests.sh --module spans            # opt-in mutation testing, never in CI
 ```

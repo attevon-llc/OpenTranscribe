@@ -57,7 +57,7 @@ venv, same 2,269 files, found only by comparing them). Its `rev` and every depen
 must equal `backend/requirements*.txt`, and `backend/tests/unit/test_precommit_mypy_env_parity.py` derives the rest
 (every typed import under `backend/` must be a hook dependency or sit in that test's `EXEMPT` table with a reason:
 torch, transformers and friends are checked by the venv only). Bumping a package means changing it in
-`backend/requirements*.txt` **and** the hook in the same commit. `scripts/mypy-hook-negative-control.sh [--ref REF]`
+`backend/requirements*.txt` **and** the hook in the same commit. `scripts/guards/mypy-hook-negative-control.sh [--ref REF]`
 runs the real hook on deliberately mistyped code in a throwaway repo and must report `caught 3/3`; CI runs it. The
 frontend hooks (`frontend-check` at commit stage, `frontend-build` at push stage) only fire when `frontend/src/**/*.{svelte,ts,js,css,html}` is staged. Note that `prettier` **rewrites files** and then reports failure — re-stage and re-run, don't "fix" anything by hand.
 

@@ -24,7 +24,7 @@ import license_gate as gate
 
 COLUMNS = ('ecosystem', 'area', 'package', 'version', 'license', 'source', 'class', 'allowlisted')
 REGENERATE = (
-    'regenerate it from the gate: backend/venv/bin/python scripts/check-requirements-resolve.py '
+    'regenerate it from the gate: backend/venv/bin/python scripts/guards/check-requirements-resolve.py '
     '--report-dir DIR && python3 scripts/security/check-licenses.py --pip-report-dir DIR --update-inventory'
 )
 

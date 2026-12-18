@@ -1,7 +1,4 @@
 scripts/analyze-test-timing.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/audit-error-disclosure.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/audit-route-coverage.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/audit-session-lifetime.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/bench-transcript-document.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/bench_common.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/bench_identity.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
@@ -14,20 +11,11 @@ scripts/benchmark_rag.py	1	a loose or mis-named script that ROOT-3 moves into it
 scripts/benchmark_router.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/benchmark_summary.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/benchmark_upload_baseline.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/buf-breaking.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/build-all.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/build-offline-package.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/build-windows-installer.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/build_probe_question_set.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/bulk-processing-cheatsheet.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-architecture-diagram-drift.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-dependency-parity.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-docs-live.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-image-hygiene.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-prometheus-rules.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-requirements-resolve.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-schema-drift.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/check-venv-drift.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/cleanup-test-data.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/cleanup-test-leftovers.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/cleanup-test-users.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
@@ -75,8 +63,6 @@ scripts/mock-llm-server.py	1	a loose or mis-named script that ROOT-3 moves into 
 scripts/models-backup.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/mutation-baselines.tsv	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/mutation-verify-apply.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/mypy-hook-negative-control.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/mypy_negative_control_fixture.py.txt	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/offline-common.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/opentr-info.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/opentr-offline.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
@@ -112,7 +98,6 @@ scripts/score_diar_parity.py	1	a loose or mis-named script that ROOT-3 moves int
 scripts/score_live_latency.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/seed-fresh-deployment.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/seed-query-review.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/session-lifetime-allowlist.txt	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/setup-remote-builder.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/setup-watch-source-test-data.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/smoke-container-free.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
@@ -132,11 +117,7 @@ scripts/testrun-registry.sh	1	a loose or mis-named script that ROOT-3 moves into
 scripts/triage-mutants.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/uninstall-offline-package.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/update-a11y-baseline.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/validate-deployments.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/verify-embedding-models.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/verify-eval-corpus-settled.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/verify-install-paths.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/verify_vendored.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/voiceprint-backup.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/voiceprint-short-clip-eval.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/voiceprint-upgrade-rehearsal.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty

@@ -12,7 +12,7 @@ Scope
             next to it. ``--all-npm`` adds ``docs-site`` and the repo root (their lockfiles carry no
             licence for many entries and need ``npm ci`` first, so a missing one is UNKNOWN there).
     Python  the full resolved closure (transitives included) of the pip ``--report`` files written
-            by ``scripts/check-requirements-resolve.py --report-dir DIR`` for the shipped
+            by ``scripts/guards/check-requirements-resolve.py --report-dir DIR`` for the shipped
             requirements files (``requirements.txt``,
             ``requirements-lite.txt``). Licence sources, in order: ``license_expression``,
             ``license``, then the ``License ::`` trove classifiers.

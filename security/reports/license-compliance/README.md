@@ -56,7 +56,7 @@ that stage scans locally built images with trivy, while this file needs a pip re
 Regenerate it whenever a requirements file or the lockfile changes, and before each release:
 
 ```bash
-backend/venv/bin/python scripts/check-requirements-resolve.py --report-dir /tmp/pip-reports
+backend/venv/bin/python scripts/guards/check-requirements-resolve.py --report-dir /tmp/pip-reports
 python3 scripts/security/check-licenses.py --pip-report-dir /tmp/pip-reports --update-inventory
 ```
 

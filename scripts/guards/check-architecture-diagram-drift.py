@@ -12,8 +12,8 @@ available there), so it compares stamps rather than re-rendering:
 - an HTML with no spec -> orphan (a renamed or deleted spec left its old render behind).
 
 Usage:
-    python3 scripts/check-architecture-diagram-drift.py            # check the repo
-    python3 scripts/check-architecture-diagram-drift.py --selftest # prove it can fail
+    python3 scripts/guards/check-architecture-diagram-drift.py            # check the repo
+    python3 scripts/guards/check-architecture-diagram-drift.py --selftest # prove it can fail
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 SPEC_DIR = REPO_ROOT / 'docs-site' / 'architecture-diagrams' / 'specs'
 HTML_DIR = REPO_ROOT / 'docs-site' / 'static' / 'architecture'
 STAMP = re.compile(r'<!-- spec-sha256: ([0-9a-f]{64}) -->')

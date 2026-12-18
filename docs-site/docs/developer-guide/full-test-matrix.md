@@ -16,7 +16,7 @@ fresh-install/upgrade/lite legs *are* `release.sh rehearse <v>`, and Stage 4 her
 matrix on a branch before opening a PR; run `release.sh` when you are actually cutting a version.
 
 Every leg here wraps an existing script. This doc does not introduce new test logic — it
-sequences `scripts/validate-deployments.sh`, `scripts/run-integration-tests.sh`,
+sequences `scripts/guards/validate-deployments.sh`, `scripts/run-integration-tests.sh`,
 `scripts/run-auth-e2e.sh`, `scripts/engine/engine-smoke.sh`,
 `scripts/release-tests/{test-fresh-install,test-upgrade}.sh`, and `scripts/release.sh` itself.
 `scripts/test-matrix.sh` is a thin dispatcher over exactly this table — see
@@ -115,8 +115,8 @@ still exits 0?" and write that test first.
 | 1 | `scripts/safe-precommit.sh run --all-files` | Exit 0, no `files were modified by this hook`. Runs with `SKIP` set to the workflow's `SUPERSEDED_COMMIT_HOOKS` (the commit-stage hooks leg 1b supersedes, such as `frontend-check`), as CI does. Includes the backend test auditor and its self-test (`audit-tests`, `audit-tests-selftest`; the DEFERRED count must not rise) and the version-consistency check (`--mode ci`, all version sources agree, single Alembic head) |
 | 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push` | Exit 0. `--all-files` alone runs the commit-stage hooks only; this is the push tier CI runs as its second pre-commit step (frontend production build, whole-tree bandit, the whole-tree guards). The frontend build hook runs i18n parity, svelte-check, vitest with the coverage floors, the frontend test auditor and its self-test and the vite build (`guard-eslint-ratchet` lints the same tree in this stage); the `docs-build` hook runs the docs-site build |
 | 2 | `./scripts/run-backend-tests.sh --require-fresh --summary` | Exit 0, 0 failures. ⚠️ `--summary` runs **no tests** — it re-reports `/tmp/ot-backend-tests/<checkout-hash>/last.xml`. `--require-fresh` refuses an artifact from a different commit or older than `OT_SUMMARY_MAX_AGE_S` (default 7200s); without it this leg passed on a two-day-old, 5-test artifact from another commit. Run the suite first: `./scripts/run-backend-tests.sh` |
-| 6 | `./scripts/validate-deployments.sh --json` | Every permutation `ok`, no "documented flag with no matrix entry" |
-| 8 | `backend/venv/bin/python3 scripts/audit-route-coverage.py --json` | Uncovered-route count not increased vs the prior run |
+| 6 | `./scripts/guards/validate-deployments.sh --json` | Every permutation `ok`, no "documented flag with no matrix entry" |
+| 8 | `backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json` | Uncovered-route count not increased vs the prior run |
 | 9 | `python3 scripts/security/dependency-audit.py` | Exit 0: no critical or high advisory in the locked npm, pip or cargo dependencies that is not in `security/dependency-audit-allowlist.yaml`. Exit 3 (a tool did not run, for example no network) is not a pass |
 | 10 | `scripts/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration` | Exit 0, 0 failures, 0 skipped. Runs on a throwaway Postgres migrated with this tree's own alembic, so it needs no dev stack: fresh upgrade to head, round trip down to the last release and back, upgrade of each released schema dump. Does not prove the live dev database |
 
@@ -551,7 +551,7 @@ RELEASE_REHEARSE_SOURCE=local ./scripts/release.sh rehearse vX.Y.Z --yes
 
 `scripts/test-matrix.sh` parses this document's leg tables and fails loudly if a documented leg
 has no matching implementation in the script, or vice versa — the same technique
-`scripts/validate-deployments.sh` uses to keep its deployment matrix from drifting out of sync
+`scripts/guards/validate-deployments.sh` uses to keep its deployment matrix from drifting out of sync
 with `opentr.sh`. Don't add a row here without adding its leg to the dispatcher in the same
 change, and don't add a leg to the dispatcher without a row here.
 

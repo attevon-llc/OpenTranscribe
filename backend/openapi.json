@@ -44392,7 +44392,7 @@
     },
     "/api/chat/conversations/{conversation_uuid}/export": {
       "get": {
-        "description": "Download a conversation as Markdown or JSON.\n\nSuperseded turns (edited questions and their replaced answers) are omitted:\nan export should read as the conversation the user actually had.\n\nRuns in three phases — **gather, close, mask** — because citation masking runs\nlive detectors and a Presidio pass inside an open transaction holds ACCESS SHARE\nfor its duration, queuing every ``ALTER TABLE`` behind a download\n(``services/chat/CLAUDE.md``; ``scripts/audit-session-lifetime.py`` exists for\nexactly this shape).",
+        "description": "Download a conversation as Markdown or JSON.\n\nSuperseded turns (edited questions and their replaced answers) are omitted:\nan export should read as the conversation the user actually had.\n\nRuns in three phases — **gather, close, mask** — because citation masking runs\nlive detectors and a Presidio pass inside an open transaction holds ACCESS SHARE\nfor its duration, queuing every ``ALTER TABLE`` behind a download\n(``services/chat/CLAUDE.md``; ``scripts/guards/audit-session-lifetime.py`` exists for\nexactly this shape).",
         "operationId": "export_conversation_api_chat_conversations__conversation_uuid__export_get",
         "parameters": [
           {

@@ -6,7 +6,9 @@ from pathlib import Path
 
 from session_lifetime_audit.findings import Finding
 
-ALLOWLIST_PATH = Path(__file__).resolve().parent.parent / 'session-lifetime-allowlist.txt'
+ALLOWLIST_PATH = (
+    Path(__file__).resolve().parent.parent / 'allowlists' / 'session-lifetime-allowlist.txt'
+)
 
 #: Reason prefix marking an entry as DEFERRED WORK rather than an accepted pattern.
 BACKLOG_PREFIX = 'BACKLOG'

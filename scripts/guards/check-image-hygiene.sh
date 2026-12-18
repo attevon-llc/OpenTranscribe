@@ -58,7 +58,7 @@ repo_basename() {
 ENGINE_REPOS=""
 engine_repos() {
     if [[ -z "$ENGINE_REPOS" ]]; then
-        ENGINE_REPOS=$(bash "$(dirname "${BASH_SOURCE[0]}")/security/security-scan.sh" list-repos 2>/dev/null |
+        ENGINE_REPOS=$(bash "$(dirname "${BASH_SOURCE[0]}")/../security/security-scan.sh" list-repos 2>/dev/null |
             awk -F'\t' '$1 ~ /^engine/ { n = split($2, a, "/"); print a[n] }') || ENGINE_REPOS=""
     fi
     printf '%s\n' "$ENGINE_REPOS"

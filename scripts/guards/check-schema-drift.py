@@ -39,9 +39,9 @@ The always-on protections that came out of the same work and DO gate:
   * tests/unit/test_alembic_chain.py — single head, reachability, id conventions
 
 Usage:
-    ./scripts/check-schema-drift.py                 # human report
-    ./scripts/check-schema-drift.py --json
-    ./scripts/check-schema-drift.py --fail-on tables,columns   # gate categories
+    ./scripts/guards/check-schema-drift.py                 # human report
+    ./scripts/guards/check-schema-drift.py --json
+    ./scripts/guards/check-schema-drift.py --fail-on tables,columns   # gate categories
 
 Exit codes: 0 clean (for the selected categories), 1 drift found, 2 misuse,
 3 database unreachable, 20-28 stack not resolvable or schema not at head
@@ -63,7 +63,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND = REPO_ROOT / 'backend'
 
 # Categories worth gating on: each one means the application will hit a runtime
@@ -144,7 +144,7 @@ def _bootstrap_env() -> int:
     return 0
 
 
-def _include_object(_obj, name, _type, _reflected, _compare_to) -> bool:
+def _include_object(_obj, name: str | None, _type, _reflected, _compare_to) -> bool:
     """Alembic's include_object hook: skip alembic's own bookkeeping table.
 
     Alembic dictates this five-argument signature, so four parameters are unused. They are
@@ -180,7 +180,8 @@ def collect_diffs() -> list:
                 'include_object': _include_object,
             },
         )
-        return compare_metadata(context, Base.metadata)
+        diffs: list = compare_metadata(context, Base.metadata)
+        return diffs
 
 
 def classify(diffs: list) -> dict[str, list[str]]:

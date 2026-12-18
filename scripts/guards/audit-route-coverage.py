@@ -44,12 +44,12 @@ all of which are ``--selftest`` cases now:
 
 Usage::
 
-    python3 scripts/audit-route-coverage.py                 # summary by router prefix
-    python3 scripts/audit-route-coverage.py --list           # every uncovered route
-    python3 scripts/audit-route-coverage.py --json           # machine-readable
-    python3 scripts/audit-route-coverage.py --prefix admin   # one cluster
-    python3 scripts/audit-route-coverage.py --selftest       # check the matcher itself
-    python3 scripts/audit-route-coverage.py --fail-on-uncovered   # exit 1 if any uncovered
+    python3 scripts/guards/audit-route-coverage.py                 # summary by router prefix
+    python3 scripts/guards/audit-route-coverage.py --list           # every uncovered route
+    python3 scripts/guards/audit-route-coverage.py --json           # machine-readable
+    python3 scripts/guards/audit-route-coverage.py --prefix admin   # one cluster
+    python3 scripts/guards/audit-route-coverage.py --selftest       # check the matcher itself
+    python3 scripts/guards/audit-route-coverage.py --fail-on-uncovered   # exit 1 if any uncovered
 
 ``--fail-on-uncovered`` is OFF by default: the plain run is a report and keeps exiting 0 so
 existing callers do not start failing. Turn it on to use this as a gate once the backlog it
@@ -67,7 +67,7 @@ import pathlib
 import re
 import sys
 
-_REPO = pathlib.Path(__file__).resolve().parent.parent
+_REPO = pathlib.Path(__file__).resolve().parent.parent.parent
 _BACKEND = _REPO / 'backend'
 
 #: Sentinel for an f-string / format field whose value could not be resolved. It stands in

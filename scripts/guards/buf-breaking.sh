@@ -6,7 +6,7 @@
 # those changes mechanically by comparing the working tree with the module as it was at the
 # common ancestor of HEAD and a base ref. Docs: https://buf.build/docs/breaking/
 #
-# Usage: scripts/buf-breaking.sh [-h|--help]
+# Usage: scripts/guards/buf-breaking.sh [-h|--help]
 #
 # The contract is first published with v0.8.0, so there is nothing to stay compatible with until a
 # release tag (v<digits>...) carries engine/proto: until then the script reports that and exits 0,

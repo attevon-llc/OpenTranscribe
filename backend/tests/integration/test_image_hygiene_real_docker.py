@@ -4,7 +4,7 @@
    holding every denylisted name at the root and nested is sent with the real ignore file and
    exported as a tar (``--output type=tar``, no image is created), and nothing denylisted may
    arrive. This is what the unit test's matcher only models.
-2. ``scripts/check-image-hygiene.sh`` runs against two tiny ``FROM scratch`` images built
+2. ``scripts/guards/check-image-hygiene.sh`` runs against two tiny ``FROM scratch`` images built
    here, one with a leaked nested file, under a ``host:port`` registry name. The images carry
    ``ot-test-artifact=1`` plus a per-test ``ot-test-build`` label and are removed by that label
    in ``finally``.
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "check-image-hygiene.sh"
+SCRIPT = REPO_ROOT / "scripts" / "guards" / "check-image-hygiene.sh"
 BACKEND_IGNORE = REPO_ROOT / "backend" / ".dockerignore"
 _DOCKER_TIMEOUT = 180
 

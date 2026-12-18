@@ -1,6 +1,6 @@
 """The session-lifetime gate must be able to fail.
 
-``scripts/audit-session-lifetime.py`` exists because holding a DB session across slow
+``scripts/guards/audit-session-lifetime.py`` exists because holding a DB session across slow
 non-DB work is this codebase's single most repeated defect — it has wedged the live
 database twice in one day, on two different workers (48 min and 1 h 26 m ``idle in
 transaction``), and it was found only because DDL migration tests started failing with
@@ -30,7 +30,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "scripts"
 
 
 def _load_auditor() -> SimpleNamespace:
-    """Gather the ``scripts/session_lifetime_audit`` package's modules under one name."""
+    """Gather the ``scripts/guards/session_lifetime_audit`` package's modules under one name."""
     sys.path.insert(0, str(_SCRIPTS_DIR))
     try:
         from session_lifetime_audit import allowlist

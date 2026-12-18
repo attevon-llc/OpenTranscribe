@@ -32,6 +32,7 @@ def _run(
         shutil.copy(REPO_ROOT / "scripts" / "release" / name, repo / "scripts" / "release" / name)
     s = repo / "scripts"
     (s / "security").mkdir()
+    (s / "guards").mkdir()
     cases = "".join(f"{c}) rc={rc} ;; " for c, rc in rc_for.items())
     _exe(
         s / "security" / "security-scan.sh",
@@ -45,7 +46,7 @@ def _run(
         s / "docker-build-push.sh",
         "printf 'a\\tcuda\\tlinux/amd64\\nb\\tcuda\\tlinux/amd64\\nc\\tcuda\\tlinux/amd64\\n'\n",
     )
-    _exe(s / "check-image-hygiene.sh", "exit 0\n")
+    _exe(s / "guards" / "check-image-hygiene.sh", "exit 0\n")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     _exe(bindir / "docker", "exit 0\n")

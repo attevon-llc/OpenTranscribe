@@ -1,4 +1,4 @@
-# Allowlist for scripts/audit-session-lifetime.py
+# Allowlist for scripts/guards/audit-session-lifetime.py
 #
 #   <file>::<scope>::<category>  # reason
 #

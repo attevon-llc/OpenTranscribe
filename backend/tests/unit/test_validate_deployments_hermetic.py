@@ -62,7 +62,7 @@ def _run(
     root: Path, only: str, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", "scripts/validate-deployments.sh", "--only", only],
+        ["bash", "scripts/guards/validate-deployments.sh", "--only", only],
         cwd=root,
         env=env,
         capture_output=True,

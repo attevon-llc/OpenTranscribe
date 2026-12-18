@@ -189,11 +189,10 @@ def run_content_checks(a: argparse.Namespace, repo: Path | None) -> list[Result]
         )
 
     slug = newest_blog_slug(repo) if repo else None
-    blog_url = f'{base}/blog/{slug}' if slug else None
     if slug is None:
         out.append(Result('c newest blog', FAIL, 'no dated post found under docs-site/blog'))
     else:
-        st, _, _ = fetch(blog_url)
+        st, _, _ = fetch(f'{base}/blog/{slug}')
         _, listing, _ = fetch(base + '/blog/')
         listed = f'/blog/{slug}' in listing
         ok = st == 200 and listed
@@ -372,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--base-url', default=DEFAULT_BASE_URL)
     p.add_argument(
         '--repo-root',
-        default=str(Path(__file__).resolve().parent.parent),
+        default=str(Path(__file__).resolve().parent.parent.parent),
         help='checkout to derive expectations from',
     )
     p.add_argument(
@@ -397,8 +396,8 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     if not a.base_url.startswith(('http://', 'https://')):
         p.error('--base-url must be http(s)')
-    repo = Path(a.repo_root)
-    repo = repo if (repo / 'docs-site').is_dir() else None
+    repo_root = Path(a.repo_root)
+    repo = repo_root if (repo_root / 'docs-site').is_dir() else None
 
     deadline, delay = time.monotonic() + a.wait_seconds, 5.0
     while True:

@@ -1,6 +1,6 @@
 """Resolve a backend requirements file with ``pip install --dry-run --report``, stdlib only.
 
-Shared by ``scripts/check-requirements-resolve.py`` (does every file resolve, do the variants
+Shared by ``scripts/guards/check-requirements-resolve.py`` (does every file resolve, do the variants
 agree with prod) and ``scripts/security/dependency-diff.py`` (what is the transitive closure of a file at
 two refs). One implementation of "run pip and read its report", so the two cannot disagree about
 what a file resolves to.

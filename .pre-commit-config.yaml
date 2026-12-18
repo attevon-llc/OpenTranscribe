@@ -81,7 +81,7 @@ repos:
   #   * the types-* stubs here are exactly the ones in requirements-dev.txt. A stub must never
   #     shadow a listed package that has inline types (types-redis hid redis 8's real signatures).
   # To bump a package, change it in backend/requirements*.txt AND here in the same commit.
-  # scripts/mypy-hook-negative-control.sh proves the hook still rejects deliberately mistyped code.
+  # scripts/guards/mypy-hook-negative-control.sh proves the hook still rejects deliberately mistyped code.
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
     hooks:
@@ -931,16 +931,16 @@ repos:
   # reports zero findings, which is indistinguishable from a clean codebase.
       - id: audit-session-lifetime-selftest
         name: session-lifetime self-test (every detector must still fire)
-        entry: python3 scripts/audit-session-lifetime.py --selftest
+        entry: python3 scripts/guards/audit-session-lifetime.py --selftest
         language: system
         pass_filenames: false
-        files: ^scripts/(audit-session-lifetime\.py|session_lifetime_audit/.*\.py)$
+        files: ^scripts/guards/(audit-session-lifetime\.py|session_lifetime_audit/.*\.py)$
       - id: audit-session-lifetime
         name: audit DB session lifetime (no transaction held across slow work)
-        entry: python3 scripts/audit-session-lifetime.py backend/app
+        entry: python3 scripts/guards/audit-session-lifetime.py backend/app
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/session-lifetime-allowlist\.txt|scripts/audit-session-lifetime\.py|scripts/session_lifetime_audit/.*\.py)$
+        files: ^(backend/app/.*\.py|scripts/guards/allowlists/session-lifetime-allowlist\.txt|scripts/guards/audit-session-lifetime\.py|scripts/guards/session_lifetime_audit/.*\.py)$
 
   # Error-disclosure gate (issues #786, #959) — every read edge that puts a stored failure
   # column (`last_error_message`, a task's `error_message`) on the wire must go through
@@ -952,16 +952,16 @@ repos:
     hooks:
       - id: audit-error-disclosure-selftest
         name: error-disclosure self-test (every detector must still fire)
-        entry: python3 scripts/audit-error-disclosure.py --selftest
+        entry: python3 scripts/guards/audit-error-disclosure.py --selftest
         language: system
         pass_filenames: false
-        files: ^scripts/audit-error-disclosure\.py$
+        files: ^scripts/guards/audit-error-disclosure\.py$
       - id: audit-error-disclosure
         name: audit error disclosure (no raw failure text on the wire)
-        entry: python3 scripts/audit-error-disclosure.py backend/app
+        entry: python3 scripts/guards/audit-error-disclosure.py backend/app
         language: system
         pass_filenames: false
-        files: ^(backend/app/.*\.py|scripts/audit-error-disclosure\.py)$
+        files: ^(backend/app/.*\.py|scripts/guards/audit-error-disclosure\.py)$
 
   # /architecture diagrams (issue #1230): every rendered HTML must carry the sha256 of the
   # spec it was rendered from. Stdlib only, so it runs in CI's pre-commit job without
@@ -970,16 +970,16 @@ repos:
     hooks:
       - id: architecture-diagram-drift-selftest
         name: architecture diagram drift check self-test (must-fire cases still fire)
-        entry: python3 scripts/check-architecture-diagram-drift.py --selftest
+        entry: python3 scripts/guards/check-architecture-diagram-drift.py --selftest
         language: system
         pass_filenames: false
-        files: ^scripts/check-architecture-diagram-drift\.py$
+        files: ^scripts/guards/check-architecture-diagram-drift\.py$
       - id: architecture-diagram-drift
         name: architecture diagrams match their specs
-        entry: python3 scripts/check-architecture-diagram-drift.py
+        entry: python3 scripts/guards/check-architecture-diagram-drift.py
         language: system
         pass_filenames: false
-        files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(check-architecture-diagram-drift\.py|generate-architecture-diagrams\.sh)$)
+        files: ^(docs-site/(architecture-diagrams/specs|static/architecture)/|scripts/(guards/check-architecture-diagram-drift\.py|generate-architecture-diagrams\.sh)$)
 
   # Rust gates for the engine measurement spike workspace (tools/engine-spikes/).
   # One hook per gate so a failure names it; all call scripts/engine/engine-spikes-gate.sh, the single
@@ -1059,7 +1059,7 @@ repos:
   # rules are in engine/proto/buf.yaml. Lint is a ratchet (scripts/guards/check_buf_lint.py,
   # baseline scripts/guards/baselines/buf_lint.txt): the contract's pre-existing naming findings
   # are frozen because fixing them renames wire-level services, new findings fail. Breaking
-  # detection compares with the merge base of HEAD and the PR base (scripts/buf-breaking.sh), so it
+  # detection compares with the merge base of HEAD and the PR base (scripts/guards/buf-breaking.sh), so it
   # needs history and runs at the push stage, which CI runs with fetch-depth 0.
   - repo: local
     hooks:
@@ -1081,13 +1081,13 @@ repos:
         files: ^engine/proto/
       - id: buf-breaking
         name: buf breaking change check of engine/proto against the merge base
-        entry: scripts/buf-breaking.sh
+        entry: scripts/guards/buf-breaking.sh
         language: golang
         language_version: 1.26.7
         additional_dependencies: ['github.com/bufbuild/buf/cmd/buf@v1.76.0']
         pass_filenames: false
         stages: [pre-push]
-        files: ^(engine/proto/|scripts/buf-breaking\.sh$)
+        files: ^(engine/proto/|scripts/guards/buf-breaking\.sh$)
 
   # shfmt (https://github.com/mvdan/sh, `shfmt --help`): one shell layout for every script, the
   # way ruff-format does it for Python and rustfmt for Rust. 4-space indent and indented `case`

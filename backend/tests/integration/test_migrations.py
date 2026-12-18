@@ -5,7 +5,7 @@ Ported from the shared standards kit's ``templates/alembic/test_migrations.py`` 
 * **Fresh database.** An empty database goes to head through the runner the release uses
   (``python -m app.startup.migrate --no-seed``, i.e. ``app.db.migrations.run_migrations``, which
   also builds the indexes no revision creates), then the model-vs-schema drift is checked with
-  ``scripts/check-schema-drift.py``'s own comparison, gated on the categories
+  ``scripts/guards/check-schema-drift.py``'s own comparison, gated on the categories
   ``tests/unit/test_schema_drift.py`` gates. Not ``alembic check``: its diff is never empty here
   (about 800 naming differences; ``backend/alembic/env.py``).
 * **Round trip.** From head down to the revision the last release shipped, then up again; the
@@ -61,7 +61,7 @@ pytestmark = pytest.mark.integration
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _RELEASED = _BACKEND / "tests" / "fixtures" / "released_schemas"
-_DRIFT_SCRIPT = _BACKEND.parent / "scripts" / "check-schema-drift.py"
+_DRIFT_SCRIPT = _BACKEND.parent / "scripts" / "guards" / "check-schema-drift.py"
 #: The categories ``tests/unit/test_schema_drift.py`` gates (a missing table or column raises at
 #: runtime; index and constraint names differ by design, see ``check-schema-drift.py``).
 _GATED_DRIFT = ("tables", "columns")

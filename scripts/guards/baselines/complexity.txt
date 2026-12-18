@@ -11,5 +11,5 @@ scripts/e2e_bench/stages.py::calculate_stages	24	complexity: decomposition plann
 scripts/security/generate-sbom-report.py::main	18	complexity: decomposition planned
 scripts/mutation-verify-apply.py::main	20	complexity: decomposition planned
 scripts/rag_bench/cli.py::main	22	complexity: decomposition planned
-scripts/session_lifetime_audit/cli.py::main	21	complexity: decomposition planned
-scripts/session_lifetime_audit/scan.py::scan_source	21	complexity: decomposition planned
+scripts/guards/session_lifetime_audit/cli.py::main	21	complexity: decomposition planned
+scripts/guards/session_lifetime_audit/scan.py::scan_source	21	complexity: decomposition planned

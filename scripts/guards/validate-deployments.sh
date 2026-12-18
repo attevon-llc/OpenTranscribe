@@ -30,19 +30,19 @@
 # minute and belongs in CI and pre-commit rather than the multi-hour release gate.
 #
 # Usage:
-#   ./scripts/validate-deployments.sh              # all permutations
-#   ./scripts/validate-deployments.sh --list       # show the matrix, run nothing
-#   ./scripts/validate-deployments.sh --only dev   # substring filter on the name
-#   ./scripts/validate-deployments.sh --json       # machine-readable summary
+#   ./scripts/guards/validate-deployments.sh              # all permutations
+#   ./scripts/guards/validate-deployments.sh --list       # show the matrix, run nothing
+#   ./scripts/guards/validate-deployments.sh --only dev   # substring filter on the name
+#   ./scripts/guards/validate-deployments.sh --json       # machine-readable summary
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
 
-# shellcheck source=release-tests/lib/assertions.sh
-source "$SCRIPT_DIR/release-tests/lib/assertions.sh"
+# shellcheck source=scripts/release-tests/lib/assertions.sh
+source "$SCRIPT_DIR/../release-tests/lib/assertions.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'

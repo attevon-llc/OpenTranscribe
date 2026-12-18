@@ -144,7 +144,7 @@ def test_user_cleanup_counts_a_failed_delete_and_logs_it(
 def test_schema_drift_exits_3_with_a_traceback_when_the_db_is_down(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
-    drift = _load(_SCRIPTS / "check-schema-drift.py", "check_schema_drift_under_test")
+    drift = _load(_SCRIPTS / "guards" / "check-schema-drift.py", "check_schema_drift_under_test")
 
     def boom() -> list:
         raise OperationalError("SELECT 1", {}, Exception("db down"))

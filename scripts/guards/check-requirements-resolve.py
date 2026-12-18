@@ -20,12 +20,12 @@ image ships 1.9.0" (lite and dev today; CI installs requirements.txt itself).
 
 Usage::
 
-    python3 scripts/check-requirements-resolve.py            # all files
-    python3 scripts/check-requirements-resolve.py --only requirements-lite.txt
+    python3 scripts/guards/check-requirements-resolve.py            # all files
+    python3 scripts/guards/check-requirements-resolve.py --only requirements-lite.txt
         # also resolves requirements.txt: it is the reference the drift check needs
-    python3 scripts/check-requirements-resolve.py --report-dir out/head
+    python3 scripts/guards/check-requirements-resolve.py --report-dir out/head
         # keeps each file's raw pip report (<file>.json) for scripts/security/dependency-diff.py
-    python3 scripts/check-requirements-resolve.py --backend-dir /path/to/other/checkout/backend
+    python3 scripts/guards/check-requirements-resolve.py --backend-dir /path/to/other/checkout/backend
         # resolve another checkout's files (a worktree of the base ref), same pip, same flags
 
 Run it with the interpreter that matches the images (3.13); a different minor can resolve
@@ -43,7 +43,7 @@ from pathlib import Path
 
 # The pip dry-run machinery lives in scripts/lib/requirements_resolve.py, shared with
 # scripts/security/dependency-diff.py (scripts/ is not a package, so put its lib/ on the path).
-sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from requirements_resolve import BACKEND, STEPS, Outcome, base_version, resolve
 
 #: Files whose resolved set must agree with requirements.txt wherever both resolve a package.

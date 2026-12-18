@@ -4,7 +4,7 @@
 # docs-site/docs/developer-guide/full-test-matrix.md.
 #
 # THIS SCRIPT OWNS NO TEST LOGIC OF ITS OWN. Every leg wraps an existing script
-# (scripts/run-backend-tests.sh, scripts/validate-deployments.sh,
+# (scripts/run-backend-tests.sh, scripts/guards/validate-deployments.sh,
 # scripts/run-integration-tests.sh, scripts/run-auth-e2e.sh,
 # scripts/engine/engine-smoke.sh, scripts/lite-smoke.sh, scripts/gpu-scale-smoke.sh,
 # scripts/release-tests/*, scripts/release.sh). If a leg needs new behaviour, the
@@ -12,7 +12,7 @@
 #
 # ANTI-STALENESS (the reason this file exists rather than a hand-run checklist)
 # -------------------------------------------------------------------------
-# scripts/validate-deployments.sh keeps its deployment matrix from drifting out
+# scripts/guards/validate-deployments.sh keeps its deployment matrix from drifting out
 # of sync with opentr.sh by parsing the doc's flag list and failing when a
 # documented flag has no matrix row. This script applies the same technique in
 # the other direction: it parses full-test-matrix.md's leg identifiers and
@@ -133,8 +133,8 @@ LEGS=(
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.
     "1.2|1|backend test summary|scripts/run-backend-tests.sh --require-fresh --summary|standard"
-    "1.6|1|deployment matrix validation|scripts/validate-deployments.sh --json|standard"
-    "1.8|1|route coverage|backend/venv/bin/python3 scripts/audit-route-coverage.py --json|standard"
+    "1.6|1|deployment matrix validation|scripts/guards/validate-deployments.sh --json|standard"
+    "1.8|1|route coverage|backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json|standard"
     "1.9|1|dependency advisory audit|python3 scripts/security/dependency-audit.py|standard"
     # Needs no stack: --throwaway-db migrates a disposable Postgres with this tree's own alembic.
     "1.10|1|migration gate (throwaway DB)|scripts/run-backend-tests.sh --throwaway-db tests/integration/test_migrations.py -m integration|standard"

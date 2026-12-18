@@ -70,8 +70,8 @@ jobs:
             # --no-drift-check: the lite-vs-prod parity gate lives in pre-commit.yml; here a
             # drift must not turn this evidence-only job red.
             only=(--only requirements.txt --only requirements-lite.txt --no-drift-check)
-            python3 scripts/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-head"
-            python3 scripts/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-base" \
+            python3 scripts/guards/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-head"
+            python3 scripts/guards/check-requirements-resolve.py "${only[@]}" --report-dir "$RUNNER_TEMP/resolved-base" \
               --backend-dir "$RUNNER_TEMP/base/backend"
             echo "resolved=true" >> "$GITHUB_OUTPUT"
           else
@@ -156,7 +156,7 @@ jobs:
       - name: Resolve the shipped Python closure
         run: |
           python -m pip install --upgrade pip
-          python3 scripts/check-requirements-resolve.py \
+          python3 scripts/guards/check-requirements-resolve.py \
             --only requirements.txt --only requirements-lite.txt \
             --no-drift-check --report-dir pipreports
 

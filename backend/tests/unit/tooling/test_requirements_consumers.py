@@ -36,7 +36,7 @@ CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     "backend/requirements-dev.txt": (
         ("backend/Dockerfile.test", "COPY --chown=appuser:appuser requirements-dev.txt"),
-        ("scripts/check-venv-drift.py", "'requirements-dev.txt'"),
+        ("scripts/guards/check-venv-drift.py", "'requirements-dev.txt'"),
     ),
     # Installed by hand into a host venv, never by an image or a workflow (licence boundary).
     "backend/requirements-eval.txt": (

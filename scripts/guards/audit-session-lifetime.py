@@ -64,13 +64,13 @@ Detectors
 
 Usage::
 
-    scripts/audit-session-lifetime.py backend/app
-    scripts/audit-session-lifetime.py backend/app --json
-    scripts/audit-session-lifetime.py backend/app --category session-llm
-    scripts/audit-session-lifetime.py --selftest     # audit the auditor (no tree needed)
+    scripts/guards/audit-session-lifetime.py backend/app
+    scripts/guards/audit-session-lifetime.py backend/app --json
+    scripts/guards/audit-session-lifetime.py backend/app --category session-llm
+    scripts/guards/audit-session-lifetime.py --selftest     # audit the auditor (no tree needed)
 
 Exits 1 when any finding is not in the allowlist, so this can gate a commit. The allowlist is
-``scripts/session-lifetime-allowlist.txt``: one ``<file>::<scope>::<category>  # reason`` per
+``scripts/guards/allowlists/session-lifetime-allowlist.txt``: one ``<file>::<scope>::<category>  # reason`` per
 line, all three segments required and the reason mandatory. The category is part of the key on
 purpose — an entry keyed by function alone would exempt it from every detector at once.
 

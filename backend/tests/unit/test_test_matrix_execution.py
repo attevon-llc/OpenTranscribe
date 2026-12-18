@@ -572,7 +572,7 @@ def test_a_clean_interleg_cleanup_stays_quiet(tmp_path: Path):
 
 _GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
 # Replaced with `true` in the scratch copy so one leg can PASS without the repo's tooling.
-_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/audit-route-coverage.py --json"
+_PASSING_LEG_CMD = "backend/venv/bin/python3 scripts/guards/audit-route-coverage.py --json"
 
 
 def _git(root: Path, *args: str) -> str:

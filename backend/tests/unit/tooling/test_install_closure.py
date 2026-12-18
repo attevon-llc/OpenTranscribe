@@ -9,8 +9,8 @@ Three closures, each read from the scripts' text (nothing is run, no Docker):
    one the builder writes.
 3. Every image a shipped script runs by name (``docker run <image>``) is one the install already
    has (an image of the base compose file) or carries a digest: an air-gapped install pulls
-   nothing. ``busybox:latest`` and ``alpine:3`` are the two exceptions below; CTR-3 pins them and
-   empties the table.
+   nothing. Ownership repairs run in ``$OT_HELPER_IMAGE``, the base file's Redis image
+   (``test_helper_image_pin.py``); ``IMAGE_EXEMPTIONS`` is empty and stays so.
 """
 
 from __future__ import annotations
@@ -20,19 +20,14 @@ import re
 import shlex
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[4]
 
 MANAGER = "opentranscribe.sh"
 OFFLINE_SCRIPTS = ("scripts/ops/install-offline-package.sh", "scripts/ops/opentr-offline.sh")
 OFFLINE_BUILDER = "scripts/build/build-offline-package.sh"
 
-# image -> owner. CTR-3 pins each image by digest in phase 4 and deletes its row.
-IMAGE_EXEMPTIONS = {
-    "busybox:latest": "CTR-3",
-    "alpine:3": "CTR-3",
-}
+# image -> the work item that removes it. Empty since CTR-3; a new row needs a reason and an owner.
+IMAGE_EXEMPTIONS: dict[str, str] = {}
 
 _PATH_TOKEN = re.compile(r"(?<![\w/.$-])(?:\./)?((?:scripts|nginx|docker)/[\w./-]+\.(?:sh|py))")
 _SHELLCHECK_SOURCE = re.compile(r"^\s*#\s*shellcheck\s+source=(\S+)")
@@ -294,17 +289,9 @@ def test_every_image_a_shipped_script_runs_is_one_the_install_has_or_is_pinned()
     assert not found, f"images an air-gapped install cannot pull: {found}"
 
 
-def test_the_exemption_table_holds_only_images_a_shipped_script_still_runs():
-    still_run = set()
-    for script in shipped_shell_files():
-        still_run |= images_run_by_name(script)
-    stale = sorted(set(IMAGE_EXEMPTIONS) - still_run)
-    assert not stale, f"delete these rows, nothing runs them any more: {stale}"
-
-
-@pytest.mark.parametrize(("image", "owner"), sorted(IMAGE_EXEMPTIONS.items()))
-def test_every_exemption_names_the_work_item_that_removes_it(image, owner):
-    assert owner == "CTR-3", image
+def test_the_exemption_table_is_empty():
+    """CTR-3 emptied it: busybox and alpine now run as the base file's Redis image."""
+    assert IMAGE_EXEMPTIONS == {}, IMAGE_EXEMPTIONS
 
 
 def test_an_unlisted_image_without_a_digest_is_refused():

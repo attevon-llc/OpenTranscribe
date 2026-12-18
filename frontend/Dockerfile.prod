@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile-upstream:master-labs
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # --- Minimal, LGPL-2.1+-only FFmpeg.wasm core (issue #473) -----------------------------
 # Baked into the image at build time so prod never fetches a codec binary from a CDN.
@@ -6,7 +6,7 @@
 # entry point for local iteration/testing — see ffmpeg-wasm-build/PROVENANCE.md and
 # ffmpeg-wasm-build/test/run-matrix.mjs — this copy is what actually ships). Any change to
 # the enabled demuxers/muxers/parsers/bsfs must be made in both places.
-FROM emscripten/emsdk:6.0.13 AS emsdk-base
+FROM emscripten/emsdk:6.0.13@sha256:fb7864e398acfda863dfcea78b8bc8adad359fa60c6a0bbeb845931de64aa68a AS emsdk-base
 ENV INSTALL_DIR=/opt
 ENV FFMPEG_VERSION=n5.1.4
 ENV CFLAGS="-I$INSTALL_DIR/include $CFLAGS"
@@ -17,11 +17,13 @@ ENV EM_TOOLCHAIN_FILE=$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscript
 ENV PKG_CONFIG_PATH=$PKG_CONFIG_PATH:$EM_PKG_CONFIG_PATH
 ENV FFMPEG_ST=1
 RUN apt-get update && \
-      apt-get install -y pkg-config autoconf automake libtool ragel && \
+      apt-get install -y --no-install-recommends pkg-config autoconf automake libtool libtool-bin ragel && \
       rm -rf /var/lib/apt/lists/*
 
 FROM emsdk-base AS ffmpeg-base
-ADD https://github.com/FFmpeg/FFmpeg.git#$FFMPEG_VERSION /src
+# --checksum is the full commit of tag n5.1.4 (`git ls-remote https://github.com/FFmpeg/FFmpeg.git
+# 'refs/tags/n5.1.4^{}'`); a moved tag then fails the build. Bump it with FFMPEG_VERSION.
+ADD --checksum=4729204c17f756e186d622060088371d10b34f7e https://github.com/FFmpeg/FFmpeg.git#$FFMPEG_VERSION /src
 
 # audioExtractionService.ts only ever runs `-c copy` (stream copy — no decode/encode/
 # filter), so this needs zero external codec libraries and zero --enable-gpl/--enable-
@@ -49,7 +51,7 @@ RUN mkdir -p /src/dist/esm && bash -x /src/build.sh \
 # --- end FFmpeg.wasm core -----------------------------------------------------------
 
 # Build stage
-FROM node:26-alpine AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 # npm's update-notifier phones registry.npmjs.org for a newer npm on every run; off.
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
@@ -86,7 +88,7 @@ ENV GIT_SHA=${GIT_SHA}
 RUN npm run build
 
 # Production stage
-FROM nginx:1.31.10-alpine3.24
+FROM nginx:1.31.10-alpine3.24@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS runtime
 
 # OCI annotations for container metadata and compliance
 LABEL org.opencontainers.image.title="OpenTranscribe Frontend" \

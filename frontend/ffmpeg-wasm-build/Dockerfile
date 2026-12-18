@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile-upstream:master-labs
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # Minimal, LGPL-2.1+-only FFmpeg.wasm core for issue #473.
 #
@@ -10,7 +10,7 @@
 # Build with: `docker buildx build -o dist --target exportor .` from this directory
 # (see build.sh). Produces dist/esm/{ffmpeg-core.js,ffmpeg-core.wasm}.
 
-FROM emscripten/emsdk:6.0.13 AS emsdk-base
+FROM emscripten/emsdk:6.0.13@sha256:fb7864e398acfda863dfcea78b8bc8adad359fa60c6a0bbeb845931de64aa68a AS emsdk-base
 ENV INSTALL_DIR=/opt
 ENV FFMPEG_VERSION=n5.1.4
 ENV CFLAGS="-I$INSTALL_DIR/include $CFLAGS"
@@ -22,14 +22,16 @@ ENV PKG_CONFIG_PATH=$PKG_CONFIG_PATH:$EM_PKG_CONFIG_PATH
 # Single-threaded core only — this app never loads @ffmpeg/core-mt.
 ENV FFMPEG_ST=1
 RUN apt-get update && \
-      apt-get install -y pkg-config autoconf automake libtool ragel && \
+      apt-get install -y --no-install-recommends pkg-config autoconf automake libtool libtool-bin ragel && \
       rm -rf /var/lib/apt/lists/*
 
 # FFmpeg source only — NO external codec library stages (x264/x265/libvpx/lame/opus/
 # theora/vorbis/zlib/libwebp/freetype2/fribidi/harfbuzz/libass/zimg). We don't need any of
 # them: every operation is a stream copy, so FFmpeg's own container (de)muxers are enough.
 FROM emsdk-base AS ffmpeg-base
-ADD https://github.com/FFmpeg/FFmpeg.git#$FFMPEG_VERSION /src
+# --checksum is the full commit of tag n5.1.4 (`git ls-remote https://github.com/FFmpeg/FFmpeg.git
+# 'refs/tags/n5.1.4^{}'`); a moved tag then fails the build. Bump it with FFMPEG_VERSION.
+ADD --checksum=4729204c17f756e186d622060088371d10b34f7e https://github.com/FFmpeg/FFmpeg.git#$FFMPEG_VERSION /src
 
 # Configure with --disable-everything, then enable only the demuxers/muxers/parsers/bsfs
 # actually exercised by audioExtractionService.ts's two commands. No --enable-gpl, no
@@ -99,5 +101,6 @@ RUN mkdir -p /src/dist/esm && bash -x /src/build.sh \
       -o dist/esm/ffmpeg-core.js
 
 FROM scratch AS exportor
+# non-root exempt: export-only stage FROM scratch; two files, no executable, never run as a container.
 COPY --from=ffmpeg-wasm-builder /src/dist /dist
 COPY --from=ffmpeg-builder /src/configure-summary.txt /configure-summary.txt

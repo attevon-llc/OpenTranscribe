@@ -33,7 +33,7 @@ changed by #680: `deploy/compose/docker-compose.lite.yml` **is** in `release-man
 install downloads it), `get_compose_files()` **has** a `DEPLOYMENT_MODE=lite` branch, and
 `scripts/build/docker-build-push.sh all` **does** build and publish
 `opentranscribe-backend-lite`. `test_lite_mode_is_reachable_by_a_shipped_deployment`
-(`backend/tests/unit/test_compose_file_selection.py`) now asserts all three in the
+(`backend/tests/unit/tooling/test_compose_file_selection.py`) now asserts all three in the
 positive, so this section still cannot go stale unnoticed.
 
 It matters most on **arm64**, where the full/CUDA image publishes no manifest at all, so
@@ -118,7 +118,7 @@ seeds itself, never a real embedding it did not write; the GPU check does not
 compare transcript text with a reference (quality is `benchmark_rag`/the DER gates); the v448 index
 build is exercised on a corpus of a few rows, so its lock time on a large `task` table is unmeasured.
 Decisions live in `lib/feature-checks.py` (a good and a bad
-case each: `backend/tests/unit/test_release_feature_checks.py`); `selftest-feature-checks.sh` runs every
+case each: `backend/tests/unit/tooling/test_release_feature_checks.py`); `selftest-feature-checks.sh` runs every
 check against an in-memory backend model, clean and then with one defect injected at a time.
 
 ## Secrets file
@@ -295,4 +295,4 @@ See the dedicated section in the planning doc and the `Edge Cases & Mitigations`
 
 ## Isolated prod checks
 
-`release-tests/isolated-prod-env.sh {prepare|run} {pki|demo} [--name N] [--port-offset N] [--keep-stack] [--bundle DIR] [-- <start flags>]`: builds a temp tree of the tracked files with a GENERATED production-grade `.env` (never the operator's, which in a worktree is a symlink the prod backend rightly refuses), starts `./opentr.sh start prod --build --fresh N` with `--with-pki` or `--lite --demo`, asserts via `stack_target.py`, runs `test_pki.py` or `demo_seed import`, and stops it. Pass `-- --with-mock-llm` for the mock LLM. Test: `backend/tests/unit/test_isolated_prod_env.py`.
+`release-tests/isolated-prod-env.sh {prepare|run} {pki|demo} [--name N] [--port-offset N] [--keep-stack] [--bundle DIR] [-- <start flags>]`: builds a temp tree of the tracked files with a GENERATED production-grade `.env` (never the operator's, which in a worktree is a symlink the prod backend rightly refuses), starts `./opentr.sh start prod --build --fresh N` with `--with-pki` or `--lite --demo`, asserts via `stack_target.py`, runs `test_pki.py` or `demo_seed import`, and stops it. Pass `-- --with-mock-llm` for the mock LLM. Test: `backend/tests/unit/tooling/test_isolated_prod_env.py`.

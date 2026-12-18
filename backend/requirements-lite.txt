@@ -80,7 +80,7 @@ tokenizers==0.22.2
 
 # Cloud ASR provider SDKs (lazily imported — only needed for configured provider)
 # deepgram-sdk<7.6.0 breaks under websockets>=15 — see backend/requirements.txt for the
-# full explanation. Caught by tests/unit/test_provider_sdk_compat.py.
+# full explanation. Caught by tests/unit/tooling/test_provider_sdk_compat.py.
 deepgram-sdk==7.19.0
 assemblyai==1.10.11
 google-cloud-speech==2.41.0
@@ -101,7 +101,7 @@ json-repair==0.64.9
 # so `pip install -r requirements-lite.txt` resolved the newest release of each (starlette 1.10.0 against the
 # image's 1.9.0; protobuf, grpcio, multidict 7.x ...) and the lite image tested a different program from the
 # one the prod image ships. Versions-move-forward: change them in requirements.txt FIRST and copy
-# here. tests/unit/test_requirements_pinned.py and scripts/guards/check-requirements-resolve.py both
+# here. tests/unit/tooling/test_requirements_pinned.py and scripts/guards/check-requirements-resolve.py both
 # fail on drift. typer is capped below 0.26 by huggingface-hub 1.17 (see requirements.txt).
 starlette==1.10.0
 anyio==4.16.0

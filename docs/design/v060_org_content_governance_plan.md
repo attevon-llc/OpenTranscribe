@@ -131,7 +131,7 @@ directly on them.
 \#1122 is **implemented**: `services/platform_bypass.py` (`PlatformBypass.allows`, `record_use`
 fail-closed 503), `api/deps_context.py` (`get_base_context`, `resolve_request_bypass`,
 `refuse_under_support_grant`), `services/support_access_*`. Structural tests exist:
-- `tests/unit/test_platform_bypass_discipline.py`: AST allowlist of `.is_admin` / `is_admin=` sites,
+- `tests/unit/tooling/test_platform_bypass_discipline.py`: AST allowlist of `.is_admin` / `is_admin=` sites,
   classes N/P/Q.
 - `test_platform_bypass_route_coverage.py`: routes that skip the context.
 - `tests/api/test_support_access_enforcement.py`: pending, expired, revoked, demoted, cross-org and
@@ -343,7 +343,7 @@ A scan test `tests/unit/test_collection_visibility_discipline.py` AST-scans `app
   - Audit `collection.visibility.change` (always on).
   - WS `collection_access_changed` `{collection_uuid}` to members who just lost visibility, so
     their UI drops it. They already knew the uuid, so the payload discloses nothing. Allowlist it in
-    `tests/unit/test_ws_event_quarantine_discipline.py` (it names no MediaFile).
+    `tests/unit/tooling/test_ws_event_quarantine_discipline.py` (it names no MediaFile).
 - **Name conflicts:** keep `uq_collection_org_name`. The 409 for a hidden collection reads "A
   collection with this name already exists in this organization", **with no uuid**. Residual
   oracle: name existence only (Q6).
@@ -395,7 +395,7 @@ def refusal_detail(state, *, reveal_uuids: bool) -> dict  # {"error":"FILE_UNDER
 - `files/reprocess.py` entry points (D-7): 409 `FILE_UNDER_LEGAL_HOLD`.
 - Collection delete and remove-media in `media_collections.py` (D-6).
 
-Add scan test `tests/unit/test_hold_guard_single_source.py`: no `MediaFile.legal_hold` /
+Add scan test `tests/unit/tooling/test_hold_guard_single_source.py`: no `MediaFile.legal_hold` /
 `.legal_hold` read outside `hold_guard.py`, `takedown_*`, schemas and the org takedown list.
 
 **Platform side, kept correct:** in `takedown_service.release_file`, clear the S3 object lock only
@@ -593,7 +593,7 @@ Prove every must-fail-first test red on HEAD with the root `CLAUDE.md` `git arch
 | `tests/api/test_content_audit_events.py`: per event type, **one** event per action with correct `organization_id`/`tenant_scope`/`resource_uuid`; second view within 900 s writes none; download twice writes two; flag off writes none; Redis down still writes | events do not exist |
 | `tests/api/test_org_audit_ui_api.py`: export scoping, capability 404, uuid filters, display fields | route absent |
 | `tests/api/test_org_legal_hold.py`: one test per path. Interactive delete, bulk action, cancel-upload, account delete, retention sweep, GDPR user / org-member / org erasure, orphan cleanup, reprocess, collection delete, remove-from-held-collection. Each asserts the file survives and the documented refusal; release restores, and fires `notify_hold_released` | no org holds |
-| `tests/unit/test_hold_guard_single_source.py`, `test_collection_visibility_discipline.py` | scanners new; each ships a must-fire and a must-stay-clean self-test case |
+| `tests/unit/tooling/test_hold_guard_single_source.py`, `test_collection_visibility_discipline.py` | scanners new; each ships a must-fire and a must-stay-clean self-test case |
 | `tests/unit/test_platform_access_matrix.py` (WP-0): unlisted admin route fails; stale row fails; every `.allows(` site has a `G` row; self-test with a synthetic route | matrix absent |
 | `tests/api/test_support_access_matrix.py`: parametrized over one representative route per `G` chokepoint (file, collection, speaker, profile, comment, watch source, task, thumbnail): no grant → refused; expired → `support_grant_expired`; revoked → `support_grant_revoked`; valid → 200 + `support_access_use` row | today only `media_file` is covered |
 | `test_superuser_capability_bypass_still_needs_grant_for_content` (class S) | not pinned |

@@ -22,7 +22,7 @@ so keep heavy imports lazy.
   the raw primitive, so a quarantined file cannot be disclosed over a live WS push even though
   the same file already 404s on every read surface. Exactly one selector is required — passing
   zero or more than one raises `TypeError` at the call site rather than silently falling back to
-  an unguarded send. `tests/unit/test_ws_event_quarantine_discipline.py` is the structural gate:
+  an unguarded send. `tests/unit/tooling/test_ws_event_quarantine_discipline.py` is the structural gate:
   it AST-scans `app/` for any direct `send_ws_event` call site not on its written-reason
   allowlist, plus any raw `.publish("websocket_notifications", …)` bypassing both functions
   entirely. Both return bool, never raise (`send_ws_event_for_file`'s `TypeError` on a bad
@@ -32,7 +32,7 @@ so keep heavy imports lazy.
   `attachment; filename="<name>"` around an Arabic/CJK/accented name is an HTTP 500, and a quote or
   CR/LF in a name breaks out of the header. It emits an ASCII `filename=` fallback plus an exact
   `filename*=UTF-8''...`, strips control and bidi characters and path separators.
-  `tests/unit/test_content_disposition_convention.py` AST-scans `app/` and fails on any
+  `tests/unit/tooling/test_content_disposition_convention.py` AST-scans `app/` and fails on any
   `Content-Disposition` value that is not a constant or a call to it; the presign path
   (`minio_service.get_presigned_download_url`) uses it too.
 - `speaker_labels.py` — **the only home for a speaker's canonical display label** (what search,
@@ -194,7 +194,7 @@ plain data the engine reads (`scripts/ops/model_download/nltk.py` fetches it, pi
 - `encryption.py` transparently decrypts legacy Fernet ciphertext — don't assume a single format.
 - `decrypt_api_key`/`decrypt_value` return `None` ONLY for an empty input (nothing stored). A wrong key, wrong AAD or corrupt/tampered value raises `SecretDecryptionError` (an `EncryptionError`, not a `ValueError`); `main.py` renders it as 409 `stored_value_unreadable`. Never catch it to mean "unset" without logging, and never write back over the stored ciphertext after one.
 - `audio_stream.py` is the one audio-track rule (#1263): no Python code starts ffmpeg (the
-  engine decodes; `tests/unit/test_audio_stream_choice.py` fails on any Python ffmpeg call).
+  engine decodes; `tests/unit/tooling/test_audio_stream_choice.py` fails on any Python ffmpeg call).
   Every engine request that decodes audio carries `audio_stream_index`
   (`media_file.audio_stream_index`, None = the first stream), which the engine's recipes turn
   into `-map 0:a:N?`; `effective_audio_index` resolves the ordinal. A non-first track also needs a playback

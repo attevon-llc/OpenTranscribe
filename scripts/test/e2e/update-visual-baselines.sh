@@ -122,7 +122,7 @@ VENV_PY="$REPO_ROOT/backend/venv/bin/python"
 #
 # report_changes is not that. It is pure image maths (numpy + PIL + the repo's own
 # _visual_diff), and it is driven directly by
-# backend/tests/unit/test_visual_baseline_update_tool.py, which runs in CI where no venv is
+# backend/tests/unit/tooling/test_visual_baseline_update_tool.py, which runs in CI where no venv is
 # ever created. Hardcoding VENV_PY there made that test die with a bare rc 127 "No such file
 # or directory" — a precondition failure wearing the costume of a broken report. Prefer the
 # venv so a developer gets the pinned versions; fall back to python3 so the pure-maths half

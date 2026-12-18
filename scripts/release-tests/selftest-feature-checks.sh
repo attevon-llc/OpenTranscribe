@@ -12,7 +12,7 @@
 #
 # It does NOT prove the real backend behaves; it proves the checks notice when it does not. The
 # decision predicates have their own good/bad cases in
-# backend/tests/unit/test_release_feature_checks.py.
+# backend/tests/unit/tooling/test_release_feature_checks.py.
 #
 # Usage: ./scripts/release-tests/selftest-feature-checks.sh
 # Exit:  0 every case behaved - 1 a check failed to fire (or fired on a correct backend)

@@ -64,7 +64,7 @@ business logic belongs in `app/services`, pipeline work in `app/tasks`.
   fails on an unlisted opt-out or a bare `get_file_by_uuid` in a route), `require_resource_owner` replaces copy-pasted 403 checks. The platform-admin
   bypass is **evaluated on the loaded row** (`ctx.bypass.allows(org_id=row.organization_id, ...)`),
   never in front of the lookup; pass `bypass=ctx.bypass` through the chokepoints and never read
-  `current_user.is_admin` to widen content access (`tests/unit/test_platform_bypass_discipline.py`
+  `current_user.is_admin` to widen content access (`tests/unit/tooling/test_platform_bypass_discipline.py`
   fails on a new site without a reasoned allowlist entry).
 - **Two contexts.** `get_current_context` is the content context: it reads the
   `X-Support-Access-Grant` header, validates the grant on every request, writes the request-level

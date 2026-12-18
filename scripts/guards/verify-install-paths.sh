@@ -128,7 +128,7 @@ gh_api() {
 }
 
 # Pull one shell function out of a script so it can be run in isolation. Same approach as
-# backend/tests/unit/test_release_manifest.py::_extract_function -- deliberately, so the
+# backend/tests/unit/tooling/test_release_manifest.py::_extract_function -- deliberately, so the
 # shell gate and the pytest gate exercise identical text.
 # Two definition shapes exist and both must be extractable. opentranscribe.sh ships
 # standalone, so read_env_value/resolve_default_branch are defined INSIDE an

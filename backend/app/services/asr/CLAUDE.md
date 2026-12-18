@@ -112,7 +112,7 @@ uses the same skeleton but has its own traps — see `../diarization/CLAUDE.md`.
 New `<vendor>_provider.py` subclassing `ASRProvider`, then three edits in `catalog.py` and `factory.py`:
 an entry in `ASR_PROVIDER_CATALOG` in `catalog.py` (this alone drives the UI), an `if provider == "<name>"` branch in
 **both** `_from_env()` and `create_from_config()` (`factory.py`), and the env-var name in `_KEY_REQUIRED` if it needs
-a key. Finally add the module to `ASR_PROVIDER_MODULES` in `tests/unit/test_provider_sdk_compat.py` —
+a key. Finally add the module to `ASR_PROVIDER_MODULES` in `tests/unit/tooling/test_provider_sdk_compat.py` —
 providers lazy-import their SDK *inside* methods, so that import smoke test is the only guard against
 SDK drift. **There is no decorator/registry**; dispatch is a literal if/elif chain deliberately
 confined to the factory. Call sites branch only on `provider_name != "local"`, never on a vendor name.

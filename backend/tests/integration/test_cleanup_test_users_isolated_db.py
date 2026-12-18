@@ -1,7 +1,7 @@
 """Integration proof for ``scripts/dev/cleanup-test-users.py`` against a throwaway Postgres.
 
 Issue #601: the script had ZERO test coverage and three real bugs (see
-``backend/tests/unit/test_cleanup_test_users_safety.py`` for the full writeup — Bug A: an
+``backend/tests/unit/tooling/test_cleanup_test_users_safety.py`` for the full writeup — Bug A: an
 orphan port variable that always silently resolved to the live dev stack; Bug B: one
 blocked candidate aborted the ENTIRE bulk DELETE with an unhandled traceback; Bug C: the
 dry-run report promised deletions the database could not actually perform). This file

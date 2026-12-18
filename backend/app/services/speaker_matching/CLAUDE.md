@@ -241,7 +241,7 @@ suggestion UIs with its confidence and nothing more; accepting it writes `displa
   `clear_suggestion`: it snapshots the suggestion the person accepted. While a file's voiceprints are
   off the record of a machine identity and the detail of a voice suggestion are hidden with the name and
   link (`redact_view.hide_machine_identities`/`redact_speaker_rows`, `hides_provenance`), the purge clears
-  and counts them in the same UPDATE, and `tests/unit/test_speaker_provenance_never_indexed.py` fails if
+  and counts them in the same UPDATE, and `tests/unit/tooling/test_speaker_provenance_never_indexed.py` fails if
   an index or prompt builder names them. The API `identity`/`suggestion` objects are attached by
   `speaker_provenance_view.attach_speaker_provenance(db, rows, viewer)` AFTER the redaction;
   `identity.by` is shown only to the file's owner, an org admin of its organization and a platform admin whose reach covers the file (`_can_see_actor` asks `bypass.allows`: single mode any admin, multi mode only under a grant, which records the use; a bare `user_is_admin` is NOT the test), and an account named by an erasure request is the `{"erased": true}` marker, never a name.

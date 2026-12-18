@@ -186,7 +186,7 @@ def _verifiers() -> dict[str, tuple[tuple[str, ...], Callable[[str, str], object
         Reproduced rather than called because both dependencies there need a
         ``Request``, a database and a live user row. That the real module builds its
         list this same way is enforced statically by
-        ``tests/unit/test_jwt_algorithm_single_owner.py``, which fails if either
+        ``tests/unit/tooling/test_jwt_algorithm_single_owner.py``, which fails if either
         decode site stops calling ``accepted_algorithms``.
         """
         from joserfc import jwt as joserfc_jwt

@@ -171,9 +171,9 @@ declare -A OVERLAY_TEARDOWN_EXEMPT=(
 )
 
 # --with-* flags opentr.sh dispatches that this script deliberately does NOT manage, each with a
-# written reason. backend/tests/unit/test_run_dev_tests_overlay_coverage.py enumerates opentr.sh's
+# written reason. backend/tests/unit/tooling/test_run_dev_tests_overlay_coverage.py enumerates opentr.sh's
 # actual --with-* dispatch and fails if a flag is neither a key of OVERLAY_SERVICE above nor listed
-# here — the same convention backend/tests/unit/test_opentr_fresh_aux_isolation.py uses for --fresh
+# here — the same convention backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py uses for --fresh
 # isolation, adopted so a newly-added opentr.sh overlay can't silently go unhandled here the way
 # --with-llm-test once went unhandled there (see that test's docstring / root CLAUDE.md).
 declare -A EXEMPT_WITH_FLAGS=(

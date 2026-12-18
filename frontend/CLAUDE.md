@@ -72,7 +72,7 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
   rewrote a templated `style="..."` attribute and escaped a `<style>` inside a CSS comment.
 - `npm run format` / `format:check` — Prettier over every file it understands (`--ignore-unknown`,
   `.prettierignore` skips generated and vendored output). The devDependency is pinned to the
-  `prettier` pre-commit hook's rev (`backend/tests/unit/test_prettier_hook_version_parity.py`),
+  `prettier` pre-commit hook's rev (`backend/tests/unit/tooling/test_prettier_hook_version_parity.py`),
   so the script and the hook format identically.
 - `npm run test` / `test:watch` — Vitest unit/component tests (jsdom).
   ⚠️ **Those scripts set `NODE_OPTIONS=--no-experimental-webstorage`, and it is load-bearing on
@@ -85,7 +85,7 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
   `clearUserState`, `auth.logoutOrdering` and `txtExportPrefs` all `vi.spyOn(Storage.prototype, …)`,
   which cannot hook an object that doesn't inherit from it. Measured equivalent at the time — node:26+flag and
   node:24 both 189 files / 1747 passed (a point-in-time comparison; re-derive the current count with `npm run test`). Enforced by
-  `backend/tests/unit/test_node_version_consistency.py`, gated on `.nvmrc` so it lapses if we ever
+  `backend/tests/unit/tooling/test_node_version_consistency.py`, gated on `.nvmrc` so it lapses if we ever
   drop below 26. If you run bare `npx vitest` on Node 26 you will hit this.
 - `npm run test:audit` — finds tests that pass whether the code works or not (below).
 - `npm run test:coverage` — the suite with v8 coverage. `coverage.thresholds` in
@@ -93,7 +93,7 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
   non-zero, in CI and in `scripts/dev/frontend-check.sh` (the commit-stage hook runs
   `test:coverage`). The floors are a **ratchet** set about 1 point under the measured value, like
   the backend's `fail_under`: raise them (and `FLOOR_TABLE` in
-  `backend/tests/unit/test_frontend_coverage_gate.py`) when coverage rises, never lower them to
+  `backend/tests/unit/tooling/test_frontend_coverage_gate.py`) when coverage rises, never lower them to
   make a run pass.
 - **Before committing**: lint + svelte-check + build + test must be green (pre-commit enforces
   it via `scripts/dev/frontend-check.sh`: the commit stage runs it with `--check-only`, i.e. everything
@@ -382,7 +382,7 @@ caveat: `src/components/ui/CLAUDE.md`.
     hook's `types_or` has no `json` (locale files are tagged `json` by `identify`), so a commit
     touching ONLY locale JSON used to fire nothing and fail only in CI; the `i18n-parity` hook
     (commit stage, `files: ^frontend/src/lib/i18n/locales/`, `types: [json]`) now covers exactly
-    that case. `backend/tests/unit/test_precommit_i18n_locale_hook.py` pins both filters.
+    that case. `backend/tests/unit/tooling/test_precommit_i18n_locale_hook.py` pins both filters.
 
   This bites hardest on releases that touch a lot of copy at once, and on any long-lived branch:
   every locale file is a shared edit surface, so a branch that sits unmerged collects conflicts in
@@ -395,4 +395,4 @@ caveat: `src/components/ui/CLAUDE.md`.
 the entrypoint, so the image's `node_modules` is already uid 1000 and a fresh volume needs no
 `chown -R`; prod/docs: `/root/.npm`). nginx html is owned via `COPY --chown`, never a later
 `chown -R` layer. No apk build tools (python3/make/g++/git): the lockfile has no install script that
-needs them on Linux. Guards: `backend/tests/unit/test_frontend_docker_build_efficiency.py`.
+needs them on Linux. Guards: `backend/tests/unit/tooling/test_frontend_docker_build_efficiency.py`.

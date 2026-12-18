@@ -59,7 +59,7 @@ Run `./opentr.sh` with no arguments for full usage. The ones you'll reach for:
 
 ### Fresh / isolated deployments (data-safety guardrails)
 
-**Use `--fresh` for any throwaway or experimental stack — never develop against the live NAS data.** `./opentr.sh start dev --fresh <name> [--port-offset N]` runs in its own `otfresh-<name>` compose project (separate containers AND named volumes) and never loads the NAS/bind overlay; `./opentr.sh fresh-list`, `fresh-destroy <name>` (the ONLY destructive fresh op) and `data-paths` (check before deleting anything) round it out. If you see a `.opentranscribe-live-data` marker, you are looking at live data: do not delete. Port offsetting, `--with-*` overlay isolation (issue #347, policed by `backend/tests/unit/test_opentr_fresh_aux_isolation.py`), the exemptions and the NAS overlay: `scripts/notes/fresh-deployments.md` (root-`CLAUDE.md` text moved intact to its end) and `docs-site/docs/operations/fresh-deployments.md`.
+**Use `--fresh` for any throwaway or experimental stack — never develop against the live NAS data.** `./opentr.sh start dev --fresh <name> [--port-offset N]` runs in its own `otfresh-<name>` compose project (separate containers AND named volumes) and never loads the NAS/bind overlay; `./opentr.sh fresh-list`, `fresh-destroy <name>` (the ONLY destructive fresh op) and `data-paths` (check before deleting anything) round it out. If you see a `.opentranscribe-live-data` marker, you are looking at live data: do not delete. Port offsetting, `--with-*` overlay isolation (issue #347, policed by `backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py`), the exemptions and the NAS overlay: `scripts/notes/fresh-deployments.md` (root-`CLAUDE.md` text moved intact to its end) and `docs-site/docs/operations/fresh-deployments.md`.
 
 ### Test overlays (auth IdPs, mock LLM, mock ASR)
 
@@ -111,7 +111,7 @@ two whole-tree jobs that dominated it — the frontend production `vite build` a
 **default-stage hooks only** (`default_stages: [pre-commit]`), so "I ran pre-commit" no
 longer means "I ran everything CI runs" — run the second line too before pushing.
 `.github/workflows/pre-commit.yml` has a step per stage and
-`backend/tests/unit/test_precommit_stage_ci_parity.py` fails if a hook ever sits in a stage
+`backend/tests/unit/tooling/test_precommit_stage_ci_parity.py` fails if a hook ever sits in a stage
 CI does not invoke.
 
 **One-time local setup, per checkout:** `pre-commit install --install-hooks` — the config's

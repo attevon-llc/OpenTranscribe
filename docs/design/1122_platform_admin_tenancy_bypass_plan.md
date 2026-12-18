@@ -528,7 +528,7 @@ across tenants) and `PLATFORM_ADMIN_METADATA_ACCESS` (§5.4).
 - `support_access_revoked` to the grantee. Payload: `{grant_uuid, status}`.
 
 None name a `MediaFile`, so the raw primitive is allowed. Add all four to the allowlist in
-`backend/tests/unit/test_ws_event_quarantine_discipline.py` with that reason.
+`backend/tests/unit/tooling/test_ws_event_quarantine_discipline.py` with that reason.
 
 **Cloud seam:** bump `CLOUD_SEAM_VERSION` 7 → 8 (`auth/constants.py:108`). Staff tooling in the
 managed edition now needs a grant.
@@ -778,7 +778,7 @@ bypassed under `TESTING=true`. Paths are relative to `backend/`.
     `test_grant_detail_404_for_non_grantee`.
 37. `test_personal_break_glass_notifies_subject_and_refuses_own_workspace` (A11).
 
-`tests/unit/test_platform_bypass_discipline.py` (structural guard, in the style of
+`tests/unit/tooling/test_platform_bypass_discipline.py` (structural guard, in the style of
 `test_ws_event_quarantine_discipline.py`)
 38. AST-scan `app/api` + `app/services` + `app/utils`, failing on any site not in an allowlist
     keyed `<file>::<function>` with a written reason. Flag:

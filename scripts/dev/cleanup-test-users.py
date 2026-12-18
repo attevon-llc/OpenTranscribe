@@ -83,9 +83,9 @@ def _host_setting() -> str:
 # must match one of these, or a run killed before its teardown leaves an account no sweep
 # can find — which is what happened to `mfa-e2e-<hex>@example.com`: test_mfa.py created one
 # per session with no teardown at all and no pattern here matched it.
-# `tests/unit/test_e2e_data_hygiene.py` is the gate that stops a NEW unswept prefix
+# `tests/unit/tooling/test_e2e_data_hygiene.py` is the gate that stops a NEW unswept prefix
 # appearing; this list is the backstop for runs that died mid-flight.
-# `tests/unit/test_cleanup_test_users_safety.py::test_every_e2e_registered_prefix_has_an_orphan_pattern`
+# `tests/unit/tooling/test_cleanup_test_users_safety.py::test_every_e2e_registered_prefix_has_an_orphan_pattern`
 # is the gate that stops a NEW email-minting prefix appearing here with no match.
 #
 # Split into two tiers (issue #629): UNAMBIGUOUS patterns carry an `-e2e-`/`-test-`-style

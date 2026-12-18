@@ -4,7 +4,7 @@ It started as the handful of calls ``core/task_liveness.py`` and ``core/task_can
 make (issue #1020) and is now installed for every ``get_redis()`` / ``get_request_redis()`` call
 in the tests that use it, so it has to answer whatever command the code under test sends. It
 lagged once: ``bump_corpus_version`` started calling ``incr`` and eleven export tests failed with
-an ``AttributeError`` from this file. ``tests/unit/test_fake_redis_covers_app_calls.py`` now
+an ``AttributeError`` from this file. ``tests/unit/tooling/test_fake_redis_covers_app_calls.py`` now
 fails when the app sends a command through those factories that this fake does not implement.
 
 TTLs are recorded but never expire: every test here asserts on marker presence at a single

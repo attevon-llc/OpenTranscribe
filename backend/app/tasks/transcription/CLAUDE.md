@@ -167,7 +167,7 @@ Moved intact from `backend/app/tasks/CLAUDE.md` ("Key files"). The session-lifet
   run queued only on a normal return, `Retry` or `Reject(requeue=True)`, never on a teardown
   exception. Detection of a dead worker's stage takes `BROKER_ORPHAN_STALE_SECONDS` (120) plus up
   to one `BROKER_ORPHAN_SWEEP_INTERVAL_SECONDS` (60) sweep. Pinned by
-  `unit/test_billiard_shutdown_is_not_acked.py`.
+  `unit/tooling/test_billiard_shutdown_is_not_acked.py`.
 
 ## The engine chain (the v0.8.0 batch pipeline design notes)
 

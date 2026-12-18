@@ -40,7 +40,7 @@ There is no SQL bootstrap file: the legacy `database/init_db.sql` was removed in
    marker column/table/constraint unique to your revision: a probe (and a facts field) in the
    newest era module of `schema_detect/`, and an arm at the TOP of that module's `ARMS`
    (start a new era module, prepended to `LADDER`, only when a module outgrows its size cap).
-   Add the revision's step to `_MODERN_CHAIN` in `tests/unit/test_schema_detection_ladder.py`.
+   Add the revision's step to `_MODERN_CHAIN` in `tests/unit/tooling/test_schema_detection_ladder.py`.
    Skipping this silently mis-stamps untracked DBs.
 5. Test both paths: `./opentr.sh reset dev` (full chain) **and** a rebuild-and-restart (applied on
    startup over an existing DB). A consistency test that replays the revision's DDL takes `ddl_session`
@@ -308,7 +308,7 @@ storage is set and reset. `tests/unit/test_idle_in_transaction_backstop.py` asse
   supported next moves (`./opentranscribe.sh update --rollback`, or `--migrate-forward`
   if the forward migration is genuinely wanted). The decision is a pure function,
   `pg_restore_restart_decision` in `scripts/lib/common.sh`, tested independently of
-  Docker/Postgres in `backend/tests/unit/test_restore_restart_decision.py`. This does
+  Docker/Postgres in `backend/tests/unit/tooling/test_restore_restart_decision.py`. This does
   **not** touch `run_migrations()` itself — normal `./opentranscribe.sh update` still
   auto-migrates exactly as before; the fix is entirely in the host-side restore/rollback
   tooling's sequencing, not the migration runner.

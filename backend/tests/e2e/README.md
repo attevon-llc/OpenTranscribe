@@ -186,7 +186,7 @@ The reason also names:
 
 Each discarded attempt's PNGs and snapshots are kept in `<out>/attempts/` for inspection.
 Unit tests for the pure parts:
-`backend/tests/unit/test_styling_ab.py`. The axe surface for the shared-component fixture
+`backend/tests/unit/tooling/test_styling_ab.py`. The axe surface for the shared-component fixture
 (`/a11y-fixtures/ui-kit`, surfaces `ui-kit` and `ui-kit-ar`) is in `test_a11y.py`.
 
 ## Test Structure

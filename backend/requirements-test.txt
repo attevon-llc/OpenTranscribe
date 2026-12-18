@@ -29,7 +29,7 @@ pytest-xdist==3.8.0  # Parallel execution — pyproject addopts uses "-n auto"
 # Postgres advisory lock; without a timeout a genuine lock cycle hangs the run forever
 # instead of failing (issue #431).
 pytest-timeout==2.4.0
-# The REAL plugin whose ini/option interaction unit/test_e2e_base_url_precedence.py proves (#965).
+# The REAL plugin whose ini/option interaction unit/tooling/test_e2e_base_url_precedence.py proves (#965).
 # On a workstation pytest-playwright pulls it in; CI and the gate's test image install no
 # playwright, so without it `--base-url` does not exist there and the second test of that file
 # dies with "unrecognized arguments".
@@ -42,7 +42,7 @@ coverage==7.16.1
 # CI sharding (issue #1099, .github/workflows/pre-commit.yml backend-test-shard): splits the suite
 # into duration-balanced groups, one matrix leg each.
 pytest-split==0.11.0
-# unit/test_import_contracts.py runs lint-imports (the layer contracts and the app ↛ cloud seam in
+# unit/tooling/test_import_contracts.py runs lint-imports (the layer contracts and the app ↛ cloud seam in
 # pyproject.toml) and fails, not skips, under CI without it. The import-linter hook pins the same.
 import-linter==2.17
 
@@ -53,8 +53,8 @@ import-linter==2.17
 # pyannote.metrics is a torch-free scoring library, the one piece of the pyannote family the test
 # suite still needs; it used to arrive as a dependency of pyannote.audio and now has to be pinned
 # here (the note in scripts/bench/parity/__init__.py). Used by benchmarks and tests only, so they are test
-# tooling: the production image carries none of it (tests/unit/test_scoring_deps_stay_out_of_app.py,
-# tests/unit/test_no_removed_ml_package.py). Every transitive package is pinned like the rest
+# tooling: the production image carries none of it (tests/unit/tooling/test_scoring_deps_stay_out_of_app.py,
+# tests/unit/tooling/test_no_removed_ml_package.py). Every transitive package is pinned like the rest
 # (issue #492). meeteval and kaldialign ship as sdists only: backend/Dockerfile.test compiles
 # them in a builder stage, so the test image itself still carries no compiler.
 meeteval==0.4.3
@@ -73,7 +73,7 @@ joblib==1.6.0  # via scikit-learn
 threadpoolctl==3.8.0  # via scikit-learn
 
 # Test tooling that reads and writes files the engine's tools make, not model runtimes: the product
-# image carries neither (tests/unit/test_no_removed_ml_package.py keeps both out of the runtime files).
+# image carries neither (tests/unit/tooling/test_no_removed_ml_package.py keeps both out of the runtime files).
 #  - safetensors: the container format of the speaker-bank vectors and the encoder oracle references
 #    (scripts/bench/speaker_bank/, scripts/bench/model_parity/); a Rust-backed reader with no torch behind it.
 #    ~25 unit modules import those scripts.

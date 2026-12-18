@@ -126,7 +126,7 @@ should import `app.api` or `app.services` at module scope.
   async clients) are listed in its docstring. Code that runs while serving a request uses
   `get_request_redis()` instead: same db, but with `REDIS_REQUEST_*_TIMEOUT_SECONDS` socket
   bounds, so a hung Redis fails the call open in seconds rather than holding a thread forever.
-  `tests/unit/test_request_path_redis_is_bounded.py` fails on any `get_redis` under `app/api`,
+  `tests/unit/tooling/test_request_path_redis_is_bounded.py` fails on any `get_redis` under `app/api`,
   `app/auth`, `app/services` or the request-reached core/utils modules it lists; a justified
   exception (a blocking read) goes in its `ALLOWED` table with the reason.
 - `capabilities.py` — server-driven feature gating; `require_capability()` dependency,
@@ -307,7 +307,7 @@ should import `app.api` or `app.services` at module scope.
   `acks_late` task and a "queued" marker hid the lost run for `TRANSCRIPTION_QUEUE_MAX_WAIT_SECONDS`
   (a week); billiard >= 4.3.1 (pinned) reports the job lost so Celery requeues it to the head of
   its queue, and `broker_orphans.read_queued_run_ids` keeps the reaper from re-dispatching that
-  run. Pinned by `unit/test_billiard_shutdown_is_not_acked.py` and the live cold-shutdown test.
+  run. Pinned by `unit/tooling/test_billiard_shutdown_is_not_acked.py` and the live cold-shutdown test.
 - `db_metrics` per-request counting stores a **mutable dict** in a ContextVar: `BaseHTTPMiddleware`
   runs `call_next` in a child task, so re-`set()`ing the var would not propagate back.
 - `FileStatus` is `(str, enum.Enum)` and deliberately **not** `StrEnum` — `str(FileStatus.X) ==

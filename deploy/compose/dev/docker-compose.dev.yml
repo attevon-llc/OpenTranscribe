@@ -46,7 +46,7 @@ x-dev-environment: &dev-environment
 # (e.g. `otfresh-tagiso`) before any build/up, so a fresh build writes
 # `opentranscribe-backend:otfresh-tagiso` and the shared `:latest` is never
 # touched. The non-fresh path leaves the var unset and gets `:latest` exactly as
-# before. `backend/tests/unit/test_opentr_fresh_image_tag_isolation.py` enforces
+# before. `backend/tests/unit/tooling/test_opentr_fresh_image_tag_isolation.py` enforces
 # this never regresses.
 x-backend-build: &backend-build
   context: ./backend

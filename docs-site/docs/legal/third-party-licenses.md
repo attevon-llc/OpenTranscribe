@@ -11,7 +11,7 @@ copyright holder of the project's own code is "OpenTranscribe". Third-party attr
 `security/reports/license-compliance/` (`pinned-requirements-licenses.csv`).
 
 :::note This page is checked, not trusted
-`backend/tests/unit/test_third_party_license_doc.py` reads the generated inventory and fails
+`backend/tests/unit/tooling/test_third_party_license_doc.py` reads the generated inventory and fails
 when a package classified REVIEW, BLOCKER, PROPRIETARY-REVIEW or UNKNOWN is not named on this
 page. Regenerate the inventory with `scripts/security/check-licenses.py` after changing a pin, then add
 the new package here.

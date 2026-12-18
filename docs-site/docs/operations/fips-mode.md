@@ -21,7 +21,7 @@ FIPS_VALIDATE_ENTROPY=true          # Validate entropy sources
 `FIPS_VERSION` defaults to `140-3` on **every** deployment, so a condition that reads it
 alone can never be false. Every gate in the codebase therefore goes through one property,
 `settings.fips_140_3_active` (= `FIPS_MODE and FIPS_VERSION == "140-3"`), and
-`tests/unit/test_jwt_algorithm_single_owner.py` fails the build if a module reads
+`tests/unit/tooling/test_jwt_algorithm_single_owner.py` fails the build if a module reads
 `FIPS_VERSION` directly. Set `FIPS_MODE=true`.
 :::
 

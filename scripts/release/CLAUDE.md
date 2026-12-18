@@ -40,7 +40,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/release/release.sh`
     `criteria_assert_all_checked` is reachable only on the fall-through path — on an early exit
     the later criteria genuinely were not checked, and the library's exit 2 would rewrite a gate
     failure (1) or an unmet precondition (3) into misuse.
-  - `backend/tests/unit/test_release_criteria_wiring.py` asserts the same contract **statically**,
+  - `backend/tests/unit/tooling/test_release_criteria_wiring.py` asserts the same contract **statically**,
     because most stages cannot run on a developer machine (they need multi-GB images, a pushed
     tag, or Docker Hub credentials) and a mis-wired criterion would otherwise surface during a
     real release. It matches a **literal** `record <id>`, so a helper that calls
@@ -72,7 +72,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/release/release.sh`
   Never lower it to silence a red run. Runs on PRs (latest release only), and on a **schedule**
   because publishing a release can break the invariant with no commit at all. The hermetic half
   (no network, so it runs in the fast suite and CI) is
-  `backend/tests/unit/test_install_upgrade_scripts.py`'s install-path section.
+  `backend/tests/unit/tooling/test_install_upgrade_scripts.py`'s install-path section.
 
 ### Signed update downloads (v0.7.0)
 
@@ -122,7 +122,7 @@ leg tag digest and the index entry for the platform must equal the pushed digest
 (`registry-digest-matches-pushed`), and the pushed manifest's config digest must equal the
 recorded ID (`registry-leg-matches-built-image`). No `docker-build-push.sh` build, no
 `--no-cache`, no re-scan (scan already examined these image IDs). Tests:
-`unit/test_publish_pushes_built_legs.py` (fake docker + fake registry, markers `BEGIN/END`).
+`unit/tooling/test_publish_pushes_built_legs.py` (fake docker + fake registry, markers `BEGIN/END`).
 
 ⚠️ **What a push preserves.** The host daemon here is classic overlay2 (27.x). Remote-builder
 arm64 legs are `--load`ed into it as images with a foreign architecture; they push fine, but the
@@ -157,7 +157,7 @@ operator steps: releasing.md, "Signing the published images" and "Release signin
 - **Pinned cosign.** `scripts/lib/cosign.pin` + `scripts/ops/install-cosign.sh`; `imgsign_*` refuse any other
   `GitVersion`. v3 flags differ from v2 and from the main-branch docs (`--no-signing-config` does not
   exist in v3.1.6), so check a bump against `cosign <cmd> --help` of the new binary.
-- Tests: `backend/tests/unit/test_image_signing.py` (fake `cosign`, `tests/unit/_fake_cosign_bin.py`, accepts only the
+- Tests: `backend/tests/unit/tooling/test_image_signing.py` (fake `cosign`, `tests/unit/tooling/_fake_cosign_bin.py`, accepts only the
   flags of v3.1.6 listed in `_cosign_v3_1_6_flags.json` and exits 1 on any other;
   the extracted `sign-published-images` and `verify-published-signatures` blocks; the real
   `80-publish.sh` with no key). Not covered: a real signature on Docker Hub (first real publish).

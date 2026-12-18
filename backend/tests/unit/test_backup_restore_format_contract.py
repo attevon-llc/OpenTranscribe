@@ -28,8 +28,8 @@ from unittest import mock
 import pytest
 
 from app.services.backup import backup_service as bs
-from tests.unit.test_opentr_restore_safety import extract_function
-from tests.unit.test_opentr_restore_safety import first_line_index
+from tests.unit.tooling.test_opentr_restore_safety import extract_function
+from tests.unit.tooling.test_opentr_restore_safety import first_line_index
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 # The moved-to-common.sh code this file exercises (issue #613): restore_database now lives

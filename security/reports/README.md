@@ -65,7 +65,7 @@ Need the JSON? Regenerate it:
 > (`backend-trivy.json`) sat here for a month after nothing could refresh them, silently
 > presenting scans of two-releases-old images as the current posture. Transparency depends on
 > the published file being regenerable, so
-> `backend/tests/unit/test_security_reports_are_regenerable.py` now fails on any tracked report
+> `backend/tests/unit/tooling/test_security_reports_are_regenerable.py` now fails on any tracked report
 > whose filename the current scanner could not produce.
 
 Regenerate with `./scripts/security/security-scan.sh <component>` (`./scripts/security/security-scan.sh list-components`

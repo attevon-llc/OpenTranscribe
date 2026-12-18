@@ -265,7 +265,7 @@ BY_HAND = {
         "backend/tests/unit/voiceprint_upgrade/test_vpu_reembed_gate.py",
         "by hand: subject services.voiceprint_upgrade.reembed",
     ),
-    "backend/tests/unit/test_import_contracts.py": (
+    "backend/tests/unit/tooling/test_import_contracts.py": (
         "backend/tests/unit/tooling/test_import_contracts.py",
         "by hand: tests the import-linter contracts of backend/pyproject.toml",
     ),

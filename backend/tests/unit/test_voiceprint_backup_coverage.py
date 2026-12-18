@@ -24,8 +24,8 @@ from types import ModuleType
 
 import pytest
 
-from tests.unit.test_opentr_restore_safety import extract_function
-from tests.unit.test_opentr_restore_safety import first_line_index
+from tests.unit.tooling.test_opentr_restore_safety import extract_function
+from tests.unit.tooling.test_opentr_restore_safety import first_line_index
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _COMMON_SH = _REPO_ROOT / "scripts" / "lib" / "common.sh"

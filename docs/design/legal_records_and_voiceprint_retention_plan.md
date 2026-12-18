@@ -303,7 +303,7 @@ and lets `auto_link` be switched off by a constant if David says no. New profile
 `last_interaction_at = now()` at creation (`speakers.py` ~1927/2534 `new_profile`, and
 `speaker_update.py` ~171).
 
-Guard test: `backend/tests/unit/test_profile_interaction_sites.py`. AST-scan `backend/app` for
+Guard test: `backend/tests/unit/tooling/test_profile_interaction_sites.py`. AST-scan `backend/app` for
 assignments to `.profile_id` on a `Speaker`, and for profile-mutating route handlers. Require each
 enclosing function either to call `touch_profile_interaction` or to be listed in an `EXEMPT` dict
 with a reason. Pattern: `test_user_deletion_fk_coverage.py`. Self-test: one must-fire fixture and
@@ -330,7 +330,7 @@ Write them, watch them fail with the `git archive HEAD` red-check tree described
 4. `backend/tests/unit/test_speaker_profile_activity.py`: a human assign sets
    `last_interaction_at`; `GET /profiles` does not; a profile embedding recompute
    (`profile_embedding_service`) does not.
-5. `backend/tests/unit/test_profile_interaction_sites.py` (the guard, with its self-test).
+5. `backend/tests/unit/tooling/test_profile_interaction_sites.py` (the guard, with its self-test).
 6. Extend `frontend/src/lib/api/legal.ts` types only. There is no UI in 0.6.1, so no i18n is
    needed.
 

@@ -506,7 +506,7 @@ _stage_manager_at() {
     # at phase 06b because scripts/ops/voiceprint-backup.py was not staged beside it — and the
     # reason was invisible, since that error went to stdout inside the artifact redirect.
     # Copied conditionally: an older tag legitimately predates the helper.
-    # backend/tests/unit/test_upgrade_manager_stage_helpers.py fails if common.sh ever
+    # backend/tests/unit/tooling/test_upgrade_manager_stage_helpers.py fails if common.sh ever
     # gains a sibling dependency that is not staged here.
     cp_copy_manager_helpers "$script_src" "$dst"
     cp "$src_stage/docker-compose.yml" "$dst/docker-compose.yml"

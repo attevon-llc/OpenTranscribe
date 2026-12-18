@@ -18,7 +18,7 @@ correctly running deployment) when ``GPU_SCALE_DEFAULT_WORKER=1``.
 
 Flower's ``/api/workers`` is a one-shot startup snapshot (issue #609), not a live
 roster, so every read here passes ``?refresh=1`` and retries -- see
-``backend/tests/unit/test_flower_worker_discovery.py`` for the mechanism.
+``backend/tests/unit/tooling/test_flower_worker_discovery.py`` for the mechanism.
 
 The operator-facing CLI (``scripts/test/gpu-scale-smoke.sh``, still wired into
 ``scripts/test/test-matrix.sh`` Stage 2b) is UNCHANGED by this file. This test exists so the

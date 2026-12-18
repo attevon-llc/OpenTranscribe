@@ -467,7 +467,7 @@ check_baseline() {
 # removed from the security suites (they run by DEFAULT now), so nothing selected below is
 # gated. A skipped test still kills no mutant, so keep MODULE_TESTS honest about files that
 # skip for other reasons (a missing service, an absent optional dependency).
-# `backend/tests/unit/test_gate_run_env_vars_are_live.py` fails on any `RUN_*` set here that no
+# `backend/tests/unit/tooling/test_gate_run_env_vars_are_live.py` fails on any `RUN_*` set here that no
 # test reads.
 
 # Sourced (a unit test): every function above is defined; stop before reading .env or running.

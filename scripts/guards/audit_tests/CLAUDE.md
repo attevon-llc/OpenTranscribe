@@ -50,7 +50,7 @@ Moved intact from `scripts/CLAUDE.md`. Entry point: `scripts/guards/audit-tests.
     --help` shows the live set via its `--category` flag's `choices=CATEGORIES`
     (`--list` prints every finding, not the detectors). There is no `--list-detectors` flag.
     **`--selftest` is not optional.** 82 cases (must-fire, must-stay-clean, path-tier,
-    fires-exactly-once and allowlist; the run prints the live count), run in-memory; `backend/tests/unit/test_audit_tests_selftest.py` runs the same cases under
+    fires-exactly-once and allowlist; the run prints the live count), run in-memory; `backend/tests/unit/tooling/test_audit_tests_selftest.py` runs the same cases under
     pytest so a dead detector fails the ordinary suite too, and the tree scan refuses to be
     trusted (prints `SELF-TEST BROKEN`) when a fixture stops firing. Three case tiers, and the
     last two exist because the fires/clean pair could not express what they check:

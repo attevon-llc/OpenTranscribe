@@ -59,7 +59,7 @@ injection payload. `CREATE TEMP TABLE` is exempt (session-private `pg_temp_*` sc
 A test that opens its **own** connection cannot be reached by the marker: DDL on a private
 database it created (`scratch_connection`, a module's `_scratch_database()`, or a helper wrapping
 one) takes no lock at all and the guard recognises it, and any other own-connection DDL must call
-`tests/fixtures/db_locks.py`'s `acquire_ddl_lock_exclusive()` itself. `unit/test_uuid7_migration_guard.py`
+`tests/fixtures/db_locks.py`'s `acquire_ddl_lock_exclusive()` itself. `unit/tooling/test_uuid7_migration_guard.py`
 runs its raw v368 block on `ddl_engine`.
 **App-opened connections are covered too.** `pytest_configure` installs
 `db_locks.install_connection_lock_hook()`: class-level SQLAlchemy `ConnectionEvents` on

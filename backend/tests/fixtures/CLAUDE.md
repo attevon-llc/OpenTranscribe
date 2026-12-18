@@ -19,7 +19,7 @@ Moved intact from `backend/tests/CLAUDE.md` "Gotchas".
   both, neither, or either present, and `tests/api/` (no `__init__.py`) breaks the same way.
   Bisected: 8.4.2 and 9.0.3 clean, 9.1.0/9.1.1 broken, 9.1.1 is newest. Worked around by
   `fixtures/dir_collector_memo.py` (memoises directory collectors; registered from the root
-  conftest's `pytest_plugins`) and pinned by `unit/test_conftest_fixture_visibility.py`, whose
+  conftest's `pytest_plugins`) and pinned by `unit/tooling/test_conftest_fixture_visibility.py`, whose
   must-fire control **skips with removal instructions** once upstream fixes it. Confirmed
   victims were `run_in_clean_process` + `revisions_at_or_after` (`unit/conftest.py`) and
   `org_context` + `organizations_capability_on` (`api/conftest.py`).
@@ -29,7 +29,7 @@ Moved intact from `backend/tests/CLAUDE.md` "Gotchas".
   same reason `--import-mode=importlib` is unusable here.
 - **A fixture plugin is loaded twice** (`fixtures.<module>` by conftest, `tests.fixtures.<module>`
   by tests), so a top-level random value differs between the copies. Draw per-run values from
-  `tests.run_identity.RUN_TOKEN` (enforced by `unit/test_fixture_plugins_share_run_state.py`).
+  `tests.run_identity.RUN_TOKEN` (enforced by `unit/tooling/test_fixture_plugins_share_run_state.py`).
   The exception is `seed_cache`, loaded as `tests.fixtures.seed_cache` (the name plan modules
   import `Seed` from): `seeded_db` checks `isinstance(PLAN_SEED, Seed)`, which a second module
   object fails, so `fixtures.seed_cache` is refused at import (wave Dec-13: 109 setup errors).
@@ -113,7 +113,7 @@ The three `*-json` scenarios put the SHA-256 of the request's **system message**
 last 200) and `POST <root>/_mock/requests/clear` empties it — the root is `mock_llm_url` without its `/v1`. Clear it
 at the start of a test; the server is shared by the whole worker session.
 
-**CI needs no setup**: the subprocess fallback means `tests/unit/test_mock_llm_fixture.py`
+**CI needs no setup**: the subprocess fallback means `tests/unit/tooling/test_mock_llm_fixture.py`
 runs in the GitHub `backend-tests` job with no compose stack. Tests that need the
 *backend* to reach the mock must use `mock_llm_base_url_for_backend` and will skip
 in CI rather than fail.
@@ -201,5 +201,5 @@ committed speech clips, made with the **pinned** ffmpeg (`pinned_ffmpeg()`: `PLA
 host's pinned `/opt/ffmpeg-9.1`; never the distro's). Authoring needs the wide encoder set: the backend
 image's 9.1 minimal build has only the app's 11 encoders and `generate_matrix` names what it lacks. WebM, HEVC
 and Theora are committed (`media/README.md`). `python3 playback_matrix.py --list` prints the rows;
-`--out DIR [--rows ...]` writes them. Consumers: `unit/test_playback_matrix.py` (rows re-probed),
+`--out DIR [--rows ...]` writes them. Consumers: `unit/tooling/test_playback_matrix.py` (rows re-probed),
 `e2e/test_media_playback.py::TestFormatMatrix` and `scripts/bench/playback-load-test.py`.

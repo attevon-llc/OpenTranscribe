@@ -6,7 +6,7 @@ value drawn at a fixture module's top level differs between them. ``support_worl
 did, and the org-erasure cases re-authenticated with a password the plugin never hashed.
 Fixture modules draw their per-run values from here instead: both copies execute the same
 ``from tests.run_identity import RUN_TOKEN``, which resolves to this one module.
-``tests/unit/test_fixture_plugins_share_run_state.py`` enforces both halves.
+``tests/unit/tooling/test_fixture_plugins_share_run_state.py`` enforces both halves.
 """
 
 from __future__ import annotations

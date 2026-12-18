@@ -14,7 +14,7 @@ user — through the production corpus-injection tool
 search are all exercised for real. The corpus and its ground truth
 (``GOLD``/``ANCHOR_PHRASES``/``SPEAKER_FILE_COUNTS``) live in
 ``tests/fixtures/search_corpus.py`` and are guarded by
-``tests/unit/test_search_corpus_fixture.py``, which must pass before this file is
+``tests/unit/tooling/test_search_corpus_fixture.py``, which must pass before this file is
 trusted.
 
 Set RUN_SEARCH_QUALITY_TESTS=true to run this suite (it is not run in CI, which

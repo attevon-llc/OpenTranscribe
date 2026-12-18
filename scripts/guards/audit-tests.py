@@ -146,7 +146,7 @@ reported as stale, exactly like an entry whose finding vanished entirely. That i
 two detectors matching *nothing*, which reports 0 findings and is indistinguishable from a
 clean suite — the exact failure mode this script exists to prevent. Every detector needs a
 case that must fire and the tree of clean cases must stay silent.
-``backend/tests/unit/test_audit_tests_selftest.py`` runs the same cases under pytest, so the
+``backend/tests/unit/tooling/test_audit_tests_selftest.py`` runs the same cases under pytest, so the
 suite fails if a detector goes blind even when nobody remembers the flag.
 """
 

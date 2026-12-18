@@ -248,7 +248,7 @@ fi
 # behind. Setting a variable nothing reads is not coverage — it is a phase name that describes
 # a mechanism that no longer exists.
 #
-# `tests/unit/test_gate_run_env_vars_are_live.py` fails on any `RUN_*` this script sets that
+# `tests/unit/tooling/test_gate_run_env_vars_are_live.py` fails on any `RUN_*` this script sets that
 # no test reads through a LIVE expression. Its predecessor could not catch this: it matched the
 # variable name as a plain substring over the whole file, and every one of these files still
 # *mentions* its dead variable in the comment quoted above — a guard that could not fail, in
@@ -341,7 +341,7 @@ GPU_SKIP_CEILING="${GPU_SKIP_CEILING:-12}"
 #: The three biggest — Unit/API (13,622 tests), the FIPS pass (394) and the drift phase (3) —
 #: went through plain `run_phase`, so **99% of the gate by test count could mass-skip and still
 #: print `✓ Unit/API suite passed`**. That is the same silent-skip trap the integration phase's
-#: ceiling exists for, on twenty times the surface. `tests/unit/test_gate_phase_skip_accounting.py`
+#: ceiling exists for, on twenty times the surface. `tests/unit/tooling/test_gate_phase_skip_accounting.py`
 #: now fails if a pytest-invoking phase is added here without one.
 #:
 #: All three numbers below are DERIVED from the junit artifacts of the 2026-09-07 gate run
@@ -430,7 +430,7 @@ fi
 INTEGRATION_SELECTION="${INTEGRATION_SELECTION:-integration$MULTI_GPU_FILTER$OPT_IN_FILTER$HOST_VENV_ONLY_FILTER}"
 #: --overlay-only selects by the `overlay_gated` marker (backend/pyproject.toml), never by a file
 #: list, so a new overlay-gated test is picked up the moment it carries the marker and
-#: tests/unit/test_overlay_gated_selection.py fails when it forgets to. Every other phase of this
+#: tests/unit/tooling/test_overlay_gated_selection.py fails when it forgets to. Every other phase of this
 #: gate is already run by the release `test` stage, which is the point of the mode.
 if $OVERLAY_ONLY; then
     INTEGRATION_SELECTION="integration and overlay_gated"
@@ -646,7 +646,7 @@ fi
 # the suites themselves rather than in this script: see `tests/integration/conftest.py` and
 # `tests/unit/test_{throwaway_pg_sharing,integration_container_sharing}.py`.
 #
-# The narrowing is guarded: tests/unit/test_gate_phase_coverage.py fails if an
+# The narrowing is guarded: tests/unit/tooling/test_gate_phase_coverage.py fails if an
 # `integration`-marked test appears outside these paths, so one added elsewhere cannot go
 # silently unrun the way `gpu` did before #297 (issue #431).
 #
@@ -822,11 +822,11 @@ if $RUN_GPU; then
     # Collected from the paths that hold `gpu`-marked tests, not all of tests/ — the same
     # narrowing (and the same guard) the integration phase above already has. `-m gpu` over
     # the whole tree paid a full-tree collection to find tests in 12 files, and
-    # tests/unit/test_gate_phase_coverage.py now fails if a `gpu`-marked test appears outside
+    # tests/unit/tooling/test_gate_phase_coverage.py now fails if a `gpu`-marked test appears outside
     # these paths, so one added elsewhere cannot go silently unrun the way `gpu` itself did
     # before #297.
     run_phase_watching_skips "GPU-marked tests" "$GPU_SKIP_CEILING" \
-        "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/test_cuda_device_guard.py \
+        "${REDIS_ENV[@]}" "${ENGINE_ENV[@]}" "${GPU_ENV[@]}" "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/integration/ tests/unit/tooling/test_cuda_device_guard.py \
         -o addopts="" -m "$GPU_SELECTION" -q --tb=short --strict-markers \
         --timeout="${GPU_TEST_TIMEOUT:-1800}" \
         "${SKIP_REASONS[@]}" "${DURATIONS[@]}" --junitxml="$GATE_ARTIFACT_DIR/gpu.xml"
@@ -853,7 +853,7 @@ fi
 # already in for months. Without `-rs` the skip would also have had no recorded reason: the
 # `-o addopts=""` drops pyproject's flags, and this phase never restored them.
 run_phase_watching_skips "Model-vs-schema drift" "$SCHEMA_DRIFT_SKIP_CEILING" \
-    env RUN_SCHEMA_DRIFT_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/unit/test_schema_drift.py \
+    env RUN_SCHEMA_DRIFT_TESTS=true "$PYTEST_PY" -m pytest "${NO_SELECT[@]}" tests/unit/tooling/test_schema_drift.py \
     -o addopts="" -q --tb=short "${SKIP_REASONS[@]}"
 
 # 5b. DB session lifetime. A session held across slow non-DB work keeps a transaction open,

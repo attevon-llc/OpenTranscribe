@@ -1335,7 +1335,7 @@ services:
     # (--queues has never been one), and Flower already resolves the broker
     # from CELERY_BROKER_URL below via settings.CELERY_BROKER_URL — removing
     # them is a no-op fix that also silences a boot-time warning.
-    # backend/tests/unit/test_flower_worker_discovery.py guards both facts so
+    # backend/tests/unit/tooling/test_flower_worker_discovery.py guards both facts so
     # a future silently-dropped flag doesn't reappear unnoticed.
     command: >
       python -m celery -A app.core.celery flower

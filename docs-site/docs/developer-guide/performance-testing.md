@@ -185,7 +185,7 @@ an older key of the same recipe, is evicted.
 
 1. Add the suspect endpoint to `USER_CALLS` or `ADMIN_ONLY` in `drive.py`.
 2. Add its statement as `queries/<id>.sql` (and `<id>.after.sql` for the fix). The test
-   `backend/tests/unit/test_query_review_sql_files.py` plans every file against the current schema.
+   `backend/tests/unit/tooling/test_query_review_sql_files.py` plans every file against the current schema.
 3. Measure, fix, measure again as above.
 4. Add a `count_statements` or plan-shape test beside the endpoint's other tests, and prove it red on
    a `git archive HEAD` tree before relying on it.

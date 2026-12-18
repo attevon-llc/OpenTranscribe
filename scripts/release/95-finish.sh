@@ -212,7 +212,7 @@ fi
 # full history of why "attach whatever is there" shipped releases with zero, or three STALE,
 # SBOMs and nobody noticed either way.
 #
-# These BEGIN/END markers bound the block backend/tests/unit/test_release_finish_assets.py
+# These BEGIN/END markers bound the block backend/tests/unit/tooling/test_release_finish_assets.py
 # extracts to drive against a scratch scan dir — see that file's header for why extraction
 # beats running the whole stage (gh-cli/tag/Docker-Hub/CI preconditions this block does not
 # need). Keep the block self-contained between the markers: it may assume $VERSION,
@@ -369,7 +369,7 @@ echo "  copied ${published_reports} scan report(s) into security/reports/ (uncom
 #
 # --- BEGIN latest-policy ---
 # (extracted verbatim and driven against stub predicates by
-#  backend/tests/unit/test_release_finish_latest_policy.py — keep the markers)
+#  backend/tests/unit/tooling/test_release_finish_latest_policy.py — keep the markers)
 # shellcheck source=scripts/release/patch-lib.sh
 source "$SCRIPT_DIR/patch-lib.sh"
 
@@ -428,7 +428,7 @@ echo -e "${GREEN}released $VERSION${NC}" >&2
 # the demo, it cannot un-publish anything.
 # --- BEGIN demo-upgraded ---
 # (extracted verbatim and driven against stub record/fail_out by
-#  backend/tests/unit/test_release_demo_upgraded.py — keep the markers)
+#  backend/tests/unit/tooling/test_release_demo_upgraded.py — keep the markers)
 # shellcheck source=scripts/release/demo-status-lib.sh
 source "$SCRIPT_DIR/demo-status-lib.sh"
 if ! demo_status_configured; then

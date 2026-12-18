@@ -4,7 +4,7 @@
 migrated only to v090 has ``speaker``, ``speaker_profile`` and ``speaker_match`` but not that
 column, and the probe used to raise ``UndefinedColumn`` there, so ``run_migrations`` failed on
 any untracked v010-v090 database. The unit fake models the same shape
-(``tests/unit/test_schema_detection_data_probe_columns.py``); this proves it against the
+(``tests/unit/tooling/test_schema_detection_data_probe_columns.py``); this proves it against the
 engine that actually raises. It runs the real Alembic chain on the throwaway container of
 ``test_v436_lite_settings_migration`` (loopback port, tmpfs, uuid-named, removed in ``finally``).
 """

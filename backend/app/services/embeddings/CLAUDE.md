@@ -81,7 +81,7 @@ tenant; tenants share a space (and an index family) when they share a model. Rul
   (ACL, availability, rename, tags, backfill, erasure, surveys) go through `transcript_chunks_all`.
 - A flip during a read is retried once (`retried_across_flip`, on `search`, `search_summary_plane`
   and chat retrieval); the chat retrieval cache keys on `space_token` (space key + flip generation).
-- `tests/unit/test_chunks_index_read_write_discipline.py` polices all of it.
+- `tests/unit/tooling/test_chunks_index_read_write_discipline.py` polices all of it.
 
 ## Gotchas
 

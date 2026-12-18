@@ -239,7 +239,7 @@ and the right choice given this project's privacy-sensitive audience for a trans
 - `--fresh` deployments (per root CLAUDE.md's isolated-stack convention) and any CI test run must
   have telemetry forced off by default in their generated overlay — add this to the `--fresh`
   overlay generator alongside the other isolation work, and add a coverage entry to
-  `backend/tests/unit/test_opentr_fresh_aux_isolation.py`'s exemption/isolation enumeration if a
+  `backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py`'s exemption/isolation enumeration if a
   new overlay flag is introduced for this.
 
 ## 5. Implementation checklist (for whoever picks this up)

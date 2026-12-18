@@ -401,7 +401,7 @@ the CLAUDE.md rule says:
 - `ladder.py`: `SchemaFacts.privacy: PrivacyRightsFacts`, `collect_facts` calls
   `privacy_rights.probe` **last** (oldest era first), `LADDER = privacy_rights.ARMS +
   data_safety.ARMS + ...`.
-- `tests/unit/test_schema_detection_ladder.py`: add both steps to `_MODERN_CHAIN`; the fake
+- `tests/unit/tooling/test_schema_detection_ladder.py`: add both steps to `_MODERN_CHAIN`; the fake
   catalog answers the two constraints. Check `test_schema_detection_traps.py` (L566 touched it)
   for an era list.
 - `backend/app/db/CLAUDE.md`: list the new era module and both revisions in the version context.
@@ -874,7 +874,7 @@ of the whole package incl. the modules L2-L4 will add, as planned here),
 `test_consent_record_guard.py`, `backend/tests/api/test_admin_privacy_policy_settings.py`.
 
 Edits: `backend/app/models/speaker.py`, `backend/app/models/__init__.py`,
-`backend/app/db/schema_detect/ladder.py`, `backend/tests/unit/test_schema_detection_ladder.py`
+`backend/app/db/schema_detect/ladder.py`, `backend/tests/unit/tooling/test_schema_detection_ladder.py`
 (+ `test_schema_detection_traps.py` if it lists eras), `backend/app/db/audit_protection.py`,
 `backend/app/services/erasure_receipt/stores_pg.py`, `backend/app/services/erasure_receipt/inventory.py`
 (`INVENTORY_VERSION`), `backend/app/core/constants.py`, `backend/app/auth/audit_events.py`,
@@ -883,7 +883,7 @@ Edits: `backend/app/models/speaker.py`, `backend/app/models/__init__.py`,
 `backend/openapi.json`, `frontend/src/lib/api/generated/openapi.d.ts`,
 `docs/design/v080_downstream_changes.md`, `backend/app/db/CLAUDE.md`, `backend/alembic/CLAUDE.md`.
 
-Verify: `backend/venv/bin/pytest -q -m unit backend/tests/unit/test_schema_detection_ladder.py
+Verify: `backend/venv/bin/pytest -q -m unit backend/tests/unit/tooling/test_schema_detection_ladder.py
 backend/tests/unit/test_privacy_settings_registry.py backend/tests/unit/test_privacy_presets.py
 backend/tests/unit/test_privacy_settings_bounds_seam.py backend/tests/unit/test_audit_protection_registry.py`
 (the registry test may need DB: then list it as wave), `scripts/dev/lane-check.sh`,
@@ -943,7 +943,7 @@ Edits: `backend/app/services/privacy/policy.py`, `consent.py` (docstring), `file
 
 Verify: unit tests above, `tests/unit/test_privacy_voiceprint_decisions_batched.py`,
 `tests/unit/test_pipeline_plan_privacy.py`, `tests/unit/test_privacy_file_consent.py`,
-`tests/unit/test_voiceprint_change_publishers.py`, lane-check, precommit on files. Pending wave:
+`tests/unit/tooling/test_voiceprint_change_publishers.py`, lane-check, precommit on files. Pending wave:
 API and integration files above, live e2e.
 
 **L4 - Data subject requests and JSON export (closes #796 too)**

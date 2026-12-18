@@ -7,7 +7,7 @@ for the full write-up):
   rate limit into one global bucket) is **already fixed on master**. Every proxy-fronting
   compose overlay (`deploy/compose/docker-compose.nginx.yml`, `.prod.yml`, `.pki.yml`, `.pki-dev.yml`)
   ships a coded `${RATE_LIMIT_TRUSTED_PROXIES:-127.0.0.1/32,172.16.0.0/12}` default
-  (`backend/tests/unit/test_proxy_trust_overlays.py` pins this), and
+  (`backend/tests/unit/tooling/test_proxy_trust_overlays.py` pins this), and
   `app/utils/client_ip.resolve_client_ip` fails closed with no trusted proxy configured
   (`backend/tests/unit/test_client_ip_resolution.py`). This file adds the one thing that
   was still missing: an *empirical* test that two distinct client IPs behind a trusted

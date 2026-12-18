@@ -132,7 +132,7 @@ inspect_raw() {
 #
 # --- BEGIN push-built-legs ---
 # (extracted verbatim and driven against a fake docker by
-#  backend/tests/unit/test_publish_pushes_built_legs.py -- keep the markers)
+#  backend/tests/unit/tooling/test_publish_pushes_built_legs.py -- keep the markers)
 LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
 if [[ ! -s "$LEGS_FILE" ]]; then
     record built-legs-match-ledger not-measured "no build ledger at ${LEGS_FILE}" \
@@ -386,7 +386,7 @@ report_check() {
 #
 # It deliberately RETURNS the verdict rather than calling `record` itself. A helper that did
 # `record "$criterion" ...` would hide the criterion id behind a variable, and the static
-# guard in backend/tests/unit/test_release_criteria_wiring.py — which is the only check on
+# guard in backend/tests/unit/tooling/test_release_criteria_wiring.py — which is the only check on
 # this wiring that runs without Docker Hub credentials — matches a literal `record <id>`. So
 # the shared precedence logic lives here and the three literal `record` calls stay at the call
 # sites, visible to both the guard and a reader.

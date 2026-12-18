@@ -67,7 +67,7 @@ for _git_var in _git_local_env_vars():
     os.environ.pop(_git_var, None)
 
 # Shell tests run opentr.sh from the checkout root; without this it links the main checkout's
-# .env into a worktree and leaves the link behind (see tests/unit/test_opentr_dry_run_and_identity.py).
+# .env into a worktree and leaves the link behind (see tests/unit/tooling/test_opentr_dry_run_and_identity.py).
 os.environ.setdefault("OPENTR_NO_ENV_LINK", "1")
 
 # Add backend directory to Python path for imports
@@ -509,7 +509,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 # `fixtures.dir_collector_memo` contributes no fixtures at all: it is the
 # workaround for the pytest 9.1 regression that makes every subdirectory
 # conftest's fixtures vanish from a mixed file selection (issue #454). Read its
-# docstring before touching it; `unit/test_conftest_fixture_visibility.py` pins
+# docstring before touching it; `unit/tooling/test_conftest_fixture_visibility.py` pins
 # both the workaround and the fact that pytest still needs it.
 pytest_plugins = [
     "fixtures.mock_llm",
@@ -601,7 +601,7 @@ pytest_plugins = [
     # the long files at t=0. A no-op without the durations file. Contributes no fixtures.
     "fixtures.heaviest_first",
     # pytest's own bundled plugin, enabling the `pytester` fixture — used by
-    # unit/test_e2e_base_url_precedence.py to run a real, isolated pytest subprocess
+    # unit/tooling/test_e2e_base_url_precedence.py to run a real, isolated pytest subprocess
     # against a copy of tests/e2e/pytest.ini (issue #965). It contributes no fixtures
     # of its own beyond `pytester`/`pytester_static_path`, so nothing else changes.
     "pytester",

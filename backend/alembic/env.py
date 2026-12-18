@@ -63,7 +63,7 @@ if config.config_file_name is not None:
 #     constraint, i.e. a schema change). So "empty autogenerate diff" is not a usable
 #     acceptance criterion; "adds zero NEW operations versus the baseline" is.
 #   * Model-vs-schema drift is gated by `scripts/guards/check-schema-drift.py` (see
-#     `tests/unit/test_schema_drift.py`), not by autogenerate. This import makes autogenerate
+#     `tests/unit/tooling/test_schema_drift.py`), not by autogenerate. This import makes autogenerate
 #     usable for authoring a revision; it does not replace that gate.
 importlib.import_module("app.models")  # registers every table on Base
 

@@ -14,7 +14,7 @@ What the docs say that matters here, and what this module does about it:
 * Gauges need an explicit ``multiprocess_mode``. Per-process quantities (requests in flight,
   the database pool) are ``livesum``; values any process refreshes for the whole deployment at
   scrape time (queue depths, backup and outbox state) are ``mostrecent``, which supports only
-  ``set``. ``tests/unit/test_gauge_multiprocess_modes.py`` fails on a Gauge without one.
+  ``set``. ``tests/unit/tooling/test_gauge_multiprocess_modes.py`` fails on a Gauge without one.
 * Counters and histograms keep a dead process's totals by design (rates stay correct).
 * ``live*`` gauge files of a dead process must be removed with ``mark_process_dead(pid)``.
   gunicorn calls it from ``child_exit``; uvicorn's supervisor has no such hook, so a worker

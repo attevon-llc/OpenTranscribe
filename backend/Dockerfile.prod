@@ -250,7 +250,7 @@ ENV APP_VERSION=${APP_VERSION}
 # Issue #661 E2: this used to be THREE separate mount points/volumes
 # (pipeline_scratch, transcription-temp and a sidecar scratch volume) — consolidated onto one
 # volume, pipeline_scratch, with two namespaces (<file_uuid>/, engine/). Kept as two RUN
-# blocks, mount point first: backend/tests/unit/test_chown_script_targets.py's
+# blocks, mount point first: backend/tests/unit/tooling/test_chown_script_targets.py's
 # ``_RESERVED_PATHS_RE`` greps the FIRST ``RUN mkdir -p ... &&`` line for the volume's own
 # mount point (what fix-shared-volume-perms.sh chowns) and ``_compose_volumes_for`` maps it
 # to a compose mount line; the namespace subdirs below are not compose mounts, so folding

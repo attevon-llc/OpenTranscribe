@@ -305,7 +305,7 @@ updates:
 
   # ─── Ecosystems that carried a lockfile or Dockerfile with NO entry above (SEC-1) ────────────
   # Dependabot only watches a directory it is told about, so each of these lockfiles drifted until a
-  # human ran a scanner: backend/tests/unit/test_dependabot_yml_validity.py now fails when a tracked
+  # human ran a scanner: backend/tests/unit/tooling/test_dependabot_yml_validity.py now fails when a tracked
   # package-lock.json, Cargo.lock, Dockerfile* or requirements*.txt has no entry for its directory.
   # Every entry carries both `applies-to` groups for the reason in the header.
 

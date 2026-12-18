@@ -18,7 +18,7 @@ from app.core import local_asr_catalog as catalog
 from app.services.local_models import local_asr_precision
 from tests.unit.support._shell_extract import DOWNLOADER
 from tests.unit.support._shell_extract import extract_function
-from tests.unit.test_download_engine_models import _stub_docker
+from tests.unit.tooling.test_download_engine_models import _stub_docker
 
 TURBO = "whisper-large-v3-turbo"
 

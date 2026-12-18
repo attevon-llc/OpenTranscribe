@@ -21,13 +21,13 @@ import yaml
 from starlette.requests import Request
 
 from app.utils import client_ip
-from tests.unit.test_compose_file_selection import DEMO
-from tests.unit.test_compose_file_selection import DEMO_CLOUDFLARE
-from tests.unit.test_compose_file_selection import NGINX
-from tests.unit.test_compose_file_selection import _files
-from tests.unit.test_compose_file_selection import _resolve
 from tests.unit.test_nginx_forwarded_for_overwrite import _forwarded_for_values
 from tests.unit.test_nginx_forwarded_for_overwrite import _nginx_sets
+from tests.unit.tooling.test_compose_file_selection import DEMO
+from tests.unit.tooling.test_compose_file_selection import DEMO_CLOUDFLARE
+from tests.unit.tooling.test_compose_file_selection import NGINX
+from tests.unit.tooling.test_compose_file_selection import _files
+from tests.unit.tooling.test_compose_file_selection import _resolve
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONF = REPO_ROOT / "nginx" / "cloudflare-real-ip.conf"

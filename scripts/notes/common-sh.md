@@ -44,9 +44,9 @@ Moved intact from `scripts/CLAUDE.md`. Read before editing `common.sh`, `opentr.
   on an unknown revision. Echoes `restart` / `hold:no-restart` / `hold:schema-mismatch`; takes no
   docker/psql/globals, only the two heads plus the `--migrate-forward`/`--no-restart` flags, so
   it is unit-testable without Postgres
-  (`backend/tests/unit/test_restore_restart_decision.py`).
+  (`backend/tests/unit/tooling/test_restore_restart_decision.py`).
 - ⚠️ **Every `$VAR` in `opentr.sh` + `common.sh` must be defaulted — enforced by
-  `backend/tests/unit/test_shell_expansion_guards.py`** (static, fast unit suite, no execution).
+  `backend/tests/unit/tooling/test_shell_expansion_guards.py`** (static, fast unit suite, no execution).
   Both run under `set -uo pipefail`, so an unguarded optional `.env` variable is a hard abort,
   not a style nit: `common.sh` read a bare `[ -n "$GPU_DEVICE_ID" ]` while `opentr.sh` defaulted
   five *other* optional variables and not that one, so `./opentr.sh` died with

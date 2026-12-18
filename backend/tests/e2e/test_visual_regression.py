@@ -80,7 +80,7 @@ import requests
 # there, so the dotted form raises `ModuleNotFoundError: No module named 'tests'`
 # and the ENTIRE visual suite fails to collect. It shipped that way briefly and
 # was invisible because the eight baselines were already failing for unrelated
-# reasons, so nobody ran the module. `tests/unit/test_visual_diff_fraction.py`
+# reasons, so nobody ran the module. `tests/unit/tooling/test_visual_diff_fraction.py`
 # keeps the dotted form, which is correct under the repo-root rootdir it runs in.
 from _visual_capture import login
 from _visual_capture import make_context as _make_context
@@ -580,7 +580,7 @@ _VOLATILE_SELECTORS: dict[str, tuple[str, ...]] = {
 #: — before adding an entry here.
 #:
 #: Membership suppresses only the RUNTIME match requirement, never the static
-#: existence check in `tests/unit/test_visual_regression_selectors.py`, which
+#: existence check in `tests/unit/tooling/test_visual_regression_selectors.py`, which
 #: does not depend on what the app happened to render during one capture.
 _CONDITIONAL_SELECTORS: frozenset[str] = frozenset()
 

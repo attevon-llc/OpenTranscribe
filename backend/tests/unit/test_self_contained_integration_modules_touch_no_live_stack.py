@@ -15,8 +15,8 @@ import ast
 
 import pytest
 
-from tests.unit.test_integration_split_is_a_partition import _BACKEND
-from tests.unit.test_integration_split_is_a_partition import self_contained_modules
+from tests.unit.tooling.test_integration_split_is_a_partition import _BACKEND
+from tests.unit.tooling.test_integration_split_is_a_partition import self_contained_modules
 
 pytestmark = pytest.mark.unit
 

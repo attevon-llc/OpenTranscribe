@@ -29,7 +29,7 @@ from app.api import cookies
 from app.auth.header_trust import parse_trusted_proxies
 from app.auth.pki_auth import _extract_user_info_from_request
 from app.utils import client_ip
-from tests.unit.test_api_entrypoint import _run_script
+from tests.unit.tooling.test_api_entrypoint import _run_script
 
 #: The compose overlays' RATE_LIMIT_TRUSTED_PROXIES default; PKI_TRUSTED_PROXIES uses the same.
 TRUSTED = "127.0.0.1/32,172.16.0.0/12"

@@ -17,7 +17,7 @@ that authenticates as it. Observed: both gated ``TestLDAPLogin`` tests failing a
 
 So this module is the single source, imported by both e2e modules and read by
 ``seed_ldap_fixture_users`` (through ``VENV_PY``) so the pre-pytest seeding and the tests cannot
-diverge again. ``tests/unit/test_ldap_fixture_credentials_single_source.py`` fails if a second
+diverge again. ``tests/unit/tooling/test_ldap_fixture_credentials_single_source.py`` fails if a second
 spelling reappears.
 
 ⚠️ These are fixture credentials for a throwaway IdP container that only ever runs on a

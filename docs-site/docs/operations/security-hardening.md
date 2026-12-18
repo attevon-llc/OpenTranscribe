@@ -359,7 +359,7 @@ Apply it to your own scan the same way:
 grype --vex security/vex/ffmpeg.openvex.json davidamacey/opentranscribe-backend:latest
 ```
 
-A statement covers one FFmpeg version only: `backend/tests/unit/test_grype_vex.py` fails when the
+A statement covers one FFmpeg version only: `backend/tests/unit/tooling/test_grype_vex.py` fails when the
 pinned version changes, so each statement is reviewed again before a new FFmpeg ships.
 
 ## Audit and Compliance

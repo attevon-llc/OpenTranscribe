@@ -96,9 +96,9 @@ rg 'gate_enabled\(' backend/tests
 ```
 
 Currently that finds `RUN_SEARCH_QUALITY_TESTS` (`test_search_quality.py`, self-seeding),
-`RUN_SCHEMA_DRIFT_TESTS` (`unit/test_schema_drift.py`), `RUN_AUTH_E2E`, `RUN_PKI_E2E` (e2e), plus
+`RUN_SCHEMA_DRIFT_TESTS` (`unit/tooling/test_schema_drift.py`), `RUN_AUTH_E2E`, `RUN_PKI_E2E` (e2e), plus
 the opt-in `RUN_INDEX_AUDIT` and `RUN_PIPELINE_SMOKE`. The gate
-script exports the ones it owns; `backend/tests/unit/test_gate_run_env_vars_are_live.py` fails if
+script exports the ones it owns; `backend/tests/unit/tooling/test_gate_run_env_vars_are_live.py` fails if
 a gate script sets a `RUN_*` that no test reads.
 
 ## Coverage

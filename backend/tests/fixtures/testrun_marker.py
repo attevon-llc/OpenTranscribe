@@ -16,7 +16,7 @@ The registry directory is shared by every git worktree of the checkout (it resol
 ``git rev-parse --git-common-dir``), because two worktrees can target one stack; a marker in a
 per-worktree directory would be invisible to a sweep started from another one.
 ``scripts/test/testrun-registry.sh`` and ``scripts/dev/cleanup-test-data.py`` resolve the same path,
-and ``unit/test_testrun_registry_location.py`` fails if the three ever disagree.
+and ``unit/tooling/test_testrun_registry_location.py`` fails if the three ever disagree.
 """
 
 from __future__ import annotations

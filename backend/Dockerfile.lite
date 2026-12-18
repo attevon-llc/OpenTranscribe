@@ -228,7 +228,7 @@ RUN mkdir -p /scratch/opentranscribe/engine && \
 # the GDPR erasure journal and the audit fallback log. A new named volume takes its ownership
 # from the image's directory at the mount point (Docker docs, "Volumes"), so without this lite
 # installs got root-owned volumes and the non-root appuser failed with EACCES. See
-# Dockerfile.prod; tests/unit/test_backend_named_volume_ownership.py derives the list. This reaches
+# Dockerfile.prod; tests/unit/tooling/test_backend_named_volume_ownership.py derives the list. This reaches
 # NEW volumes only: ones an older image already created are repaired by
 # fix_state_volume_permissions (scripts/lib/common.sh) on `./opentr.sh` start and by
 # preflight_fix_state_volume_permissions in `./opentranscribe.sh update`.

@@ -15,7 +15,7 @@ While a file's voiceprints are off none of that may be (re)written; a switch cha
   call `privacy.gates.voiceprints_allowed(file_id, db)` ONCE and pass `voiceprint_names=` to every
   label call (`resolve_chunk_speaker_name`, `_resolve_reindex_speaker_name`, `get_speaker_name`,
   `compute_speaker_stats`, `speaker_namer`). An unreadable policy is "off". The `profile_id` written
-  to a chunk goes through `visible_profile_id`. `tests/unit/test_speaker_label_call_site_discipline.py`
+  to a chunk goes through `visible_profile_id`. `tests/unit/tooling/test_speaker_label_call_site_discipline.py`
   fails on a label call that carries neither the decision nor a session/`PrivacyView`, and on a query that
   reads `Speaker.display_name` without `Speaker.identity_source`.
 - **`build_full_transcript` / `build_speaker_segments` need no decision**: they print the raw diarizer

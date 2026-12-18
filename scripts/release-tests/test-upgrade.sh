@@ -333,7 +333,7 @@ if [[ -z "$FROM_VERSION" ]]; then
 
     if (( ${#_ot_sources[@]} == 0 )); then
         # A derive-command subshell failure reads as EOF here, same hazard
-        # backend/tests/unit/test_release_derive_loops_fail_closed.py guards for
+        # backend/tests/unit/tooling/test_release_derive_loops_fail_closed.py guards for
         # scripts/release/*.sh's list-repos/list-platforms loops. Falling through
         # is safe (not silent): the single-source resolution just below
         # independently re-derives the previous release via ver_previous_version

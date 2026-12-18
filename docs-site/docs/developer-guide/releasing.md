@@ -677,7 +677,7 @@ How it fits the stages:
 3. Update the version and four SHA-256 values in `scripts/lib/cosign.pin`, re-run
    `scripts/ops/install-cosign.sh`, and run a signing rehearsal against a scratch registry before the
    next release. Flags changed between cosign majors (v3 made a signing config the default), so a
-   bump is a reviewed change; the flag list in `backend/tests/unit/_cosign_v3_1_6_flags.json` is
+   bump is a reviewed change; the flag list in `backend/tests/unit/tooling/_cosign_v3_1_6_flags.json` is
    regenerated from `cosign <command> --help` of the new version.
 
 ## Release signing key

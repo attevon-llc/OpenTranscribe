@@ -13,10 +13,10 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
 - **Playback load test (L-1)** — `playback-load-test.py --sessions N --video X --transcribe-file Y`
   (header and `--help` say how): N HLS viewers at 1x pace with seeks while one transcription runs; fails
   when the transcription slows over 10 % or p95 segment wait passes 6 s. A wave run on GPU 1 under the
-  host lock; the gate arithmetic is unit-tested (`tests/unit/test_playback_load_test.py`).
-- **AMI-dev ASR rows through an engine (M5)** — `engine-asr-runs.py run|score` (header and `--help` say how; backend venv): per-job `asr.model`, `allow_reroute` False, bounded busy retries, WER with the Whisper normaliser via `score_asr_parity.py`, words-timed count, RTF and engine VRAM peak, one run directory per model. A wave run on GPU 1; the retry and scoring glue is unit-tested (`tests/unit/test_engine_asr_runs.py`).
-- **Reading a benchmark run** — `run_report.py --run LABEL=DIR [--run ...] --ref REF_DIR --out DIR` (backend venv): one `report.md`/`report.html`/`report.json` with WER, cpWER, DER (collars 0.25 and 0), JER beside RTFx, stage times and VRAM, per recording and per run, deltas between runs, method notes, `n/m` for anything not measured. It calls the scorer CLIs with the paper's options and reads the `ot-parity-score/v1` files the paper pipeline also reads; no metric of its own. Details: `docs/whitepaper/RUNBOOK.md` ("Reading a benchmark run"); tests: `tests/unit/test_run_report.py`. **Model ladder** (every ASR model with diarization on AMI/ICSI: WER, DER, RTFx, peak VRAM, best model per 4/6/8/12/24+ GB card): `paper_benchmark.py ladder plan|run|report`, a GPU-1 wave run under the host lock; recipe, `--with-fast-diarization`, INT8 exports in `scripts/notes/model-ladder.md`.
-- **Stack drivers (REALAPP, T15)** — `stack-app-runs.py upload|idle|healthz|t15|batch-timing|soak-monitor|soak-report` (soak via a watch source: `scripts/notes/soak-watch-source.md`; header and `--help` say how; backend venv; package `stack_app/`): uploads AMI meetings through a RUNNING stack's API with an optional per-file model, records transcripts, stage timings, RTFx, card memory and resident models; `t15` runs live sessions (`ot-live-sim`) beside a batch background; the stack is named with `--fresh`/`--project` (resolved by `lib/stack_target.py`) or four overrides. A wave run on GPU 1 under the host lock; the pure logic is unit-tested (`tests/unit/test_stack_app_runs.py`).
+  host lock; the gate arithmetic is unit-tested (`tests/unit/tooling/test_playback_load_test.py`).
+- **AMI-dev ASR rows through an engine (M5)** — `engine-asr-runs.py run|score` (header and `--help` say how; backend venv): per-job `asr.model`, `allow_reroute` False, bounded busy retries, WER with the Whisper normaliser via `score_asr_parity.py`, words-timed count, RTF and engine VRAM peak, one run directory per model. A wave run on GPU 1; the retry and scoring glue is unit-tested (`tests/unit/tooling/test_engine_asr_runs.py`).
+- **Reading a benchmark run** — `run_report.py --run LABEL=DIR [--run ...] --ref REF_DIR --out DIR` (backend venv): one `report.md`/`report.html`/`report.json` with WER, cpWER, DER (collars 0.25 and 0), JER beside RTFx, stage times and VRAM, per recording and per run, deltas between runs, method notes, `n/m` for anything not measured. It calls the scorer CLIs with the paper's options and reads the `ot-parity-score/v1` files the paper pipeline also reads; no metric of its own. Details: `docs/whitepaper/RUNBOOK.md` ("Reading a benchmark run"); tests: `tests/unit/tooling/test_run_report.py`. **Model ladder** (every ASR model with diarization on AMI/ICSI: WER, DER, RTFx, peak VRAM, best model per 4/6/8/12/24+ GB card): `paper_benchmark.py ladder plan|run|report`, a GPU-1 wave run under the host lock; recipe, `--with-fast-diarization`, INT8 exports in `scripts/notes/model-ladder.md`.
+- **Stack drivers (REALAPP, T15)** — `stack-app-runs.py upload|idle|healthz|t15|batch-timing|soak-monitor|soak-report` (soak via a watch source: `scripts/notes/soak-watch-source.md`; header and `--help` say how; backend venv; package `stack_app/`): uploads AMI meetings through a RUNNING stack's API with an optional per-file model, records transcripts, stage timings, RTFx, card memory and resident models; `t15` runs live sessions (`ot-live-sim`) beside a batch background; the stack is named with `--fresh`/`--project` (resolved by `lib/stack_target.py`) or four overrides. A wave run on GPU 1 under the host lock; the pure logic is unit-tested (`tests/unit/tooling/test_stack_app_runs.py`).
 - **OpenAPI schema snapshot** (issue #798 step 1) — `generate-openapi.py --write` regenerates
   `backend/openapi.json`; `--check` (no default — the flag is mutually-exclusive-required)
   verifies it is current, which is what CI's `backend-tests` job runs as its
@@ -47,7 +47,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
 - **Pre-merge gate** — `run-integration-tests.sh` (`--coverage --e2e-smoke --search-quality --cleanup`).
   Runs the Unit/API suite, then the security suites **once** under `FIPS_MODE=true`, then
   `-m integration`, then `-m gpu`, then **model-vs-schema drift**
-  (`RUN_SCHEMA_DRIFT_TESTS=true tests/unit/test_schema_drift.py`), then the dependency-parity,
+  (`RUN_SCHEMA_DRIFT_TESTS=true tests/unit/tooling/test_schema_drift.py`), then the dependency-parity,
   session-lifetime, collection-determinism and mutation-ratchet phases. The drift phase's
   variable used to be set in exactly ONE place — the release pipeline's `schema-drift`
   criterion, at severity `warn` — so the check never ran pre-merge at all, and its warn
@@ -62,7 +62,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   for byte, tests phase 1 had just run. Measured on the 2026-09-07 gate's own junit artifacts:
   all **394** ids in `gated-fips-off.xml` also appear in `unit.xml`, **0 missing**. The
   `FIPS_MODE=true` pass stays — `app/core/config.py` reads that at import, so it is a real
-  claim. `backend/tests/unit/test_gate_run_env_vars_are_live.py` now fails on any `RUN_*` a
+  claim. `backend/tests/unit/tooling/test_gate_run_env_vars_are_live.py` now fails on any `RUN_*` a
   gate script sets that no test reads through a **live** expression; its predecessor
   `test_gated_files_all_have_gates.py` is **deleted**, because it substring-matched the
   variable name over the whole file and every one of those files still mentions its dead
@@ -106,7 +106,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   `docker buildx` for the FFmpeg.wasm core — measured 91.8 s of a 328 s whole-tree run), and
   `frontend-build` runs it in full at **pre-push**. On a PR that hook is the only `vite build`
   in CI at all, so `.github/workflows/pre-commit.yml` invokes both stages; see
-  `backend/tests/unit/test_precommit_stage_ci_parity.py`. It is also CI's only frontend suite run
+  `backend/tests/unit/tooling/test_precommit_stage_ci_parity.py`. It is also CI's only frontend suite run
   (the required "Frontend Unit Tests (Vitest)" job just reports that leg), and it passes
   `--no-eslint` because `guard-eslint-ratchet` lints the same tree in the same stage
   (`test_superseded_hook_skips.py`, `WIDENED`).
@@ -120,15 +120,15 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   or requests' own types); 2 = misuse. It never touches the checkout it runs from, so it is safe beside
   other writers. Red proof: `--ref <commit before the hook was aligned>` reports 0/3 and exits 1. CI runs it
   (`.github/workflows/pre-commit.yml`). The fixture has a `.txt` suffix so no hook or test collector sees it.
-  The static half is `backend/tests/unit/test_precommit_mypy_env_parity.py`.
+  The static half is `backend/tests/unit/tooling/test_precommit_mypy_env_parity.py`.
 - **NeMo parity references** — `nemo-parity-refs.sh fetch-data|setup|smoke|run --gpu N|env`
   (header and `--help` say how): LibriSpeech test-clean (OpenSLR SLR12, checksummed) and scriptrs'
   pinned NeMo uv lock in a digest-pinned uv container, then `dump_ref.py` (110M) and `stream_ref.py`
   (Nemotron EN and 3.5) on one explicit card; `env` prints the variables the parity tests read.
-  Work dir `<main checkout>/.claude/tmp/nemo-refs`. Tests: `unit/test_nemo_parity_refs_script.py`.
+  Work dir `<main checkout>/.claude/tmp/nemo-refs`. Tests: `unit/tooling/test_nemo_parity_refs_script.py`.
 - **Publish images** — `docker-build-push.sh`; prefer the skill at `.claude/skills/docker-build-push/SKILL.md`.
 - **Model provisioning** — `download-models.sh [cache-dir]` is engine-only (v0.8.0 has no Python ML pipeline, so there is no WhisperX, PyAnnote, wav2vec2, sentence-transformers, redaction or diar-native download left). It runs (1) `download_engine_models`: one-shot containers of the engine image run `models list`, then `models pull` for every set, `models convert` for every set (a no-op unless the manifest lists `[[sets.<n>.converted]]`: GLiNER-PII's pickle becomes the pinned safetensors, in Rust, no torch), `models export-whisper` for each `<model>-native` set, and `models verify`, which writes the marker the engine reads at start; a set that does not verify fails the run. `resolve_engine_image` picks the image like the compose files (`OT_ENGINE_IMAGE`, else `davidamacey/opentranscribe-engine:<OT_IMAGE_TAG>`, else the local `opentranscribe-engine:dev`); `OT_ENGINE_MODELS=false` skips the engine step. (2) `download_nltk_corpora`: the backend image runs `download-models.py`, which fetches the one NLTK data package left, `punkt_tab` (plain data the engine's Punkt port reads; pinned by sha256; no NLTK package is installed). It never prompts and needs no Hugging Face token (every set is ungated); a re-run resumes because `pull` keeps files already on disk with the pinned hash. The model library's **Install** runs the same library steps for one set inside the serving engine (`AdminService.InstallModelSet`, `engine/crates/ot-engine-server/src/models/install.rs`: pull, convert, `export_provisioned`, verify), so the CLI and the UI share one implementation. `download-models.py` keeps its historical name and writes `punkt_tab` into `$NLTK_DATA`. Its logic lives in `scripts/ops/model_download/` (`nltk`, `ui`); every container that runs it must mount the package beside the script (`-v scripts/ops/model_download:/app/model_download`), and every file must be in `release-manifest.txt` (`test_release_manifest.py` globs it). `cleanup-test-data.py` is likewise an entry over `scripts/dev/cleanup_test_data/`; `.gitignore` has a negation for it because `*_data/` would otherwise hide the package from git and from the ruff guards.
-- **Model backup** — `models-backup.py --dest DIR [--sets a,b] [--dry-run]` (header and `--help` say how): rsync (nice/ionice, incremental, never deletes) of the engine cache's verified sets to `<dest>/<set>/<revision>/`, sha256-verified against `engine/models/manifest.toml` (exit 1 on any mismatch), one `MODEL_CARD.md` per set and a `README.md` table; secrets (`token`, `*.key`, `*.pem`, `.env*`) are never copied and `models/huggingface` is never read. Re-run it to add later precision exports (`*-i8`). Tests: `tests/unit/test_models_backup.py`.
+- **Model backup** — `models-backup.py --dest DIR [--sets a,b] [--dry-run]` (header and `--help` say how): rsync (nice/ionice, incremental, never deletes) of the engine cache's verified sets to `<dest>/<set>/<revision>/`, sha256-verified against `engine/models/manifest.toml` (exit 1 on any mismatch), one `MODEL_CARD.md` per set and a `README.md` table; secrets (`token`, `*.key`, `*.pem`, `.env*`) are never copied and `models/huggingface` is never read. Re-run it to add later precision exports (`*-i8`). Tests: `tests/unit/tooling/test_models_backup.py`.
 - **Models** — `fix-model-permissions.sh` chowns the cache to **`$CONTAINER_UID_GID`** (`scripts/lib/common.sh`,
   default **1000:999**) — `appuser` is `useradd -u 1000` but `groupadd -r`, so its GID is 999,
   not 1000 (issue #580). Never hardcode `1000:1000` in a new chown. `1000:999` has no static
@@ -160,7 +160,7 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   it, removes only the container it created, never pulls or removes images) and matches the
   `--list-patterns` denylist at any depth under the image's payload roots: `/app` (backend, lite), `/usr/share/nginx/html` (frontend, docs), and for every engine image (repositories read from `security-scan.sh list-repos`, components `engine*`) `/opt`, `/usr/local/bin`, `/var/lib/ot-engine`, `/scratch`. An image none of whose roots exist is exit 2, never clean. The release
   `scan` stage runs it per leg tag (`images-carry-no-dev-artifacts`). Its denylist is also what
-  `backend/.dockerignore` must exclude with `**/` rules: `unit/test_image_hygiene.py` checks every
+  `backend/.dockerignore` must exclude with `**/` rules: `unit/tooling/test_image_hygiene.py` checks every
   depth and fails on a redundant rule, and `integration/test_image_hygiene_real_docker.py`
   cross-checks the ignore file against a real BuildKit context.
 - **Live docs check** — `check-docs-live.py` (stdlib only; exit 0 ok / 1 a check failed / 3 site unreachable).
@@ -170,12 +170,12 @@ benchmarks, one-off SQL) and has **zero destructive-operation warnings**; that i
   successful deploy run with `--use-gh`) against the last commit touching `docs-site/` or `VERSION`.
   Inside `--grace-minutes` (90) a stale site is `PENDING`, not a failure. `--wait-seconds` retries for Pages
   cache lag. Run by `.github/workflows/docs-live-check.yml`; tests drive it against a local `http.server`
-  (`unit/test_check_docs_live.py`). It is a release closing step (`.claude/skills/release/SKILL.md`).
+  (`unit/tooling/test_check_docs_live.py`). It is a release closing step (`.claude/skills/release/SKILL.md`).
 - **Release gates** — `check-schema-drift.py` (model-vs-schema, report-first),
   `validate-deployments.sh` (~20 compose permutations in ~15 s),
   `release/check-version-consistency.py` (the six version sources + Alembic single head), `dependency-audit.py` (npm/pip/cargo advisories in the locked tree; PR workflow, weekly scan and release `verify`; exceptions only in `security/dependency-audit-allowlist.yaml` with expiry; exit 3 = could not run).
 - **PKI** — `pki/`: `setup-test-pki.sh`, `generate-test-env.sh`, `run-pki-e2e-leg.sh`; the gitignored `test-certs/` holds private keys. Details: `scripts/ops/pki/CLAUDE.md`.
-- **`common.sh`** is sourced by both front ends (`opentr.sh`, `opentranscribe.sh`) and owns `backup_database` / `restore_database` (`opentr.sh backup|restore [--fresh <name>]` go through `backup_restore_run`, which reuses `restart_resolve_target` and exports `COMPOSE_PROJECT_NAME`; unknown flags error). `logs`/`shell` take `--fresh` via `service_cmd_run`; `remove`, `purge`, `health`, `healthcheck-all`, `build` refuse every argument via `reject_args` (`remove --fresh x` used to wipe the live volumes); every `$VAR` in `opentr.sh` + `common.sh` must be defaulted. It also owns `compose_run_migrate`: any path that starts the API without `up`'s `depends_on` (`up --no-deps`; never `compose start`, which fails once the tidy-up removed `migrate`) must call it first, because the prod API does not migrate itself (`docs/design/migrate_job_plan.md`). `verify_stack_health` treats an exited-0 container with restart policy `no` (the `migrate` one-shot) as done, not broken. Once a start is healthy, both managers call `ot_remove_finished_oneshots`: each one-shot (resolved config `restart: "no"`) that exited 0 has its log appended to `logs/<service>.log` (opentr.sh: `logs/<project>/`) and is `compose rm`-ed; a failed or running one is kept; `OT_KEEP_ONESHOT_CONTAINERS=true` keeps all (`unit/test_oneshot_container_cleanup.py`). Details, restore primitives (#599/#600) and the guard's false-positive cases: `scripts/notes/common-sh.md`.
+- **`common.sh`** is sourced by both front ends (`opentr.sh`, `opentranscribe.sh`) and owns `backup_database` / `restore_database` (`opentr.sh backup|restore [--fresh <name>]` go through `backup_restore_run`, which reuses `restart_resolve_target` and exports `COMPOSE_PROJECT_NAME`; unknown flags error). `logs`/`shell` take `--fresh` via `service_cmd_run`; `remove`, `purge`, `health`, `healthcheck-all`, `build` refuse every argument via `reject_args` (`remove --fresh x` used to wipe the live volumes); every `$VAR` in `opentr.sh` + `common.sh` must be defaulted. It also owns `compose_run_migrate`: any path that starts the API without `up`'s `depends_on` (`up --no-deps`; never `compose start`, which fails once the tidy-up removed `migrate`) must call it first, because the prod API does not migrate itself (`docs/design/migrate_job_plan.md`). `verify_stack_health` treats an exited-0 container with restart policy `no` (the `migrate` one-shot) as done, not broken. Once a start is healthy, both managers call `ot_remove_finished_oneshots`: each one-shot (resolved config `restart: "no"`) that exited 0 has its log appended to `logs/<service>.log` (opentr.sh: `logs/<project>/`) and is `compose rm`-ed; a failed or running one is kept; `OT_KEEP_ONESHOT_CONTAINERS=true` keeps all (`unit/tooling/test_oneshot_container_cleanup.py`). Details, restore primitives (#599/#600) and the guard's false-positive cases: `scripts/notes/common-sh.md`.
 ## Fresh deployments (`opentr.sh --fresh`, state in `.fresh/`)
 
 The mechanics (state files, port offset, aux overlay isolation under `--fresh`, issue #347) are in `scripts/notes/fresh-deployments.md`. Root `CLAUDE.md` carries the rule. Resolving and asserting a stack (labels, observed ports, exit codes 20-28, `prepare`): `scripts/notes/stack-target.md`; never resolve by name or port arithmetic.
@@ -204,7 +204,7 @@ PG=<fresh postgres container> scripts/bench/perf/query-review/explain.sh <run-id
   (the fast-built multi-user dataset; `scripts/bench/perf/load/README.md`, "The fast-built dataset"); identities `perf-1@loadtest.invalid` (admin), `perf-2@...` (heavy), `perf-3@...`, password `loadtest-password`.
 - `scripts/bench/perf/query-review/queries/<id>.sql` are the replayable statements (`<id>.after.sql` is the
   rewrite, `C1`-`C3` are controls that must not move more than 15% between runs, `queries/setup/<id>.sql`
-  runs first inside the same rolled-back transaction). `backend/tests/unit/test_query_review_sql_files.py`
+  runs first inside the same rolled-back transaction). `backend/tests/unit/tooling/test_query_review_sql_files.py`
   plans every one against the current schema.
 - Enable `pg_stat_statements`/`auto_explain` with an UNQUOTED
   `ALTER SYSTEM SET shared_preload_libraries = pg_stat_statements, auto_explain;` (quoted, Postgres will not start).
@@ -335,7 +335,7 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   (`tds_own_end_sweep_for_children` exports `OT_TEST_DATA_SWEEP_AT_EXIT=parent`, which the
   wrapped scripts honour) and owns the single EXIT trap that also stops a `--with-llm-test`
   vLLM it started and the overlays. ⚠️ A second top-level `trap ... EXIT` in any of these
-  scripts silently replaces the sweep — `unit/test_test_data_sweep_at_exit.py` fails on one.
+  scripts silently replaces the sweep — `unit/tooling/test_test_data_sweep_at_exit.py` fails on one.
 - `testrun-registry.sh` — not itself destructive (it only ever creates a lock file under
   `.testruns/`), but is the liveness mechanism `cleanup-test-data.py`'s safety argument
   depends on. `testrun_begin` opens a marker file, takes `flock -n` on it, and holds the fd
@@ -346,11 +346,11 @@ The tag grammar (capability in the repository, restated in the tag, issue #680),
   The directory is the MAIN checkout's `.testruns/` (resolved through `git rev-parse
   --git-common-dir`), shared by every worktree; `backend/tests/fixtures/testrun_marker.py` (every
   pytest controller) and `cleanup-test-data.py` resolve the same path
-  (`unit/test_testrun_registry_location.py`). `testrun_end` releases and removes a run's own
+  (`unit/tooling/test_testrun_registry_location.py`). `testrun_end` releases and removes a run's own
   marker; stale markers are pruned by the sweep's tmp plane (issue #1195).
 - `pki/run-pki-e2e-leg.sh` (matrix leg `3-pki`, issue #1222) — starts a PROD+nginx+PKI stack under the
   stock names and stops it from one EXIT trap armed BEFORE `opentr.sh start` (INT/TERM exit 130/143 so
-  the trap runs; `--keep-stack` skips the stop). `unit/test_pki_leg_teardown.py` proves the trap logic
+  the trap runs; `--keep-stack` skips the stop). `unit/tooling/test_pki_leg_teardown.py` proves the trap logic
   with stubs; a real PKI run is the only proof that `./opentr.sh stop` removes the PKI overlay's
   containers, and none has been done for this change.
 - `uninstall-offline-package.sh` — `docker compose down -v`, `docker rmi`, `rm -rf /opt/opentranscribe`.

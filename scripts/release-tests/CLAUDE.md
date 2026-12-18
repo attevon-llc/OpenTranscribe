@@ -22,7 +22,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   `OT_COLD_CACHE_SEED` and Scenario A seeds from it. Needs no token; with `DOWNLOADER_IMAGE=`,
   `OT_ENGINE_IMAGE=`, `DOWNLOADER_SH=` or `OT_RELEASE_TEST_ALLOW_STALE_IMAGE=` it can fail but
   never pass. It replaced `scripts/test-model-download.sh` (`:latest`, `--gpus all`, wired into
-  nothing), which was deleted. Tests: `backend/tests/unit/test_release_cold_model_download.py`.
+  nothing), which was deleted. Tests: `backend/tests/unit/tooling/test_release_cold_model_download.py`.
   Do not "speed it up" by seeding the cache: an empty cache is the whole measurement. It
   refuses a non-empty root, bounds the run (`OT_COLD_CACHE_PROVISION_TIMEOUT_S`,
   `OT_COLD_CACHE_DEADLINE_S`; a deadline is rc 124 or missing, never a pass), and `--purge-cache` removes the cache with the
@@ -72,7 +72,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   that **never expired**, so a cached "no" for a tag published five minutes later stayed "no"
   forever — which makes a real published release invisible to the tooling that decides what to
   rehearse against. Entries are `<image> <yes|no> <epoch>`; a stampless (pre-TTL) entry is
-  treated as expired, not fresh. `backend/tests/unit/test_hub_tag_cache_ttl.py` sources the real
+  treated as expired, not fresh. `backend/tests/unit/tooling/test_hub_tag_cache_ttl.py` sources the real
   function against a fake `docker` and counts probes — a grep for the TTL variable would pass
   against a version that defines it and never reads it.
 
@@ -132,7 +132,7 @@ Moved intact from `scripts/CLAUDE.md`. The staged release orchestrator is `scrip
   up. Later preflights, `--cleanup` and `reap-abandoned-stacks.sh` reap a recorded project whose
   lock is free (marker-probed, labelled only). No record or a live owner still refuses;
   `otfresh-*`, `transcribe-app` and `*homepage*` are never reaped. Tests:
-  `unit/test_release_stack_ownership.py`, selftest case 11.
+  `unit/tooling/test_release_stack_ownership.py`, selftest case 11.
 
 - **Harness self-test** — `release-tests/selftest-cleanup.sh` (29 checks). Run it
   after ANY change to `lib/guardrails.sh`: it exercises the code that deletes

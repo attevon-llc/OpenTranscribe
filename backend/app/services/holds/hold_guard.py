@@ -6,7 +6,7 @@ without a takedown) or by an organization (an active ``content_hold`` with ``aut
 'organization'``, set by an organization administrator). Every code path that would destroy a file or restart its clock asks THIS module,
 so a new hold source is one change here and not eleven guards to find. The read of
 ``MediaFile.legal_hold`` outside this module, the takedown services and the schemas is a bug:
-``tests/unit/test_hold_guard_single_source.py`` fails on it.
+``tests/unit/tooling/test_hold_guard_single_source.py`` fails on it.
 
 Two forms, for the two shapes of caller:
 

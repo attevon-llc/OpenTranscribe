@@ -1,6 +1,6 @@
 """Real-tree execution coverage for the two chown scripts (issue #602).
 
-``backend/tests/unit/test_chown_script_targets.py`` is entirely static — it reads the
+``backend/tests/unit/tooling/test_chown_script_targets.py`` is entirely static — it reads the
 scripts as text and never runs them. This file is the other half: it actually executes
 ``scripts/ops/fix-model-permissions.sh`` against a throwaway directory tree and
 ``scripts/ops/fix-shared-volume-perms.sh`` against a deliberately empty compose project, plus
@@ -38,7 +38,7 @@ import pytest
 from tests.fixtures.compose_tree import compose_files
 from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 from tests.fixtures.docker_ops import no_compose_identity
-from tests.unit.test_chown_script_targets import EXPECTED_OWNER
+from tests.unit.tooling.test_chown_script_targets import EXPECTED_OWNER
 
 pytestmark = [
     pytest.mark.integration,

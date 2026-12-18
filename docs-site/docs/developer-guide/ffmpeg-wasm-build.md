@@ -118,7 +118,7 @@ emsdk release; check the built files for current numbers.
 - **Production images**: `frontend/Dockerfile.prod` compiles the same FFmpeg configuration as its own
   early build stage (kept in sync by hand with `ffmpeg-wasm-build/Dockerfile` — see the comment
   at the top of each file). Both pin the same emsdk base image (`emscripten/emsdk:6.0.13`);
-  `backend/tests/unit/test_ffmpeg_wasm_emsdk_pin.py` fails if they drift. The prod build `COPY`s the output into the image before `npm run build` runs.
+  `backend/tests/unit/tooling/test_ffmpeg_wasm_emsdk_pin.py` fails if they drift. The prod build `COPY`s the output into the image before `npm run build` runs.
   **No CDN fetch happens anywhere in the production build.**
 
 ## Rebuilding after a configure-flag change

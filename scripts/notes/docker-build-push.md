@@ -112,7 +112,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   Fix: `[ "$(<producer> | grep -c ...)" -gt 0 ]` (`grep -c` reads to EOF), or capture the
   producer into a variable / a `while read` loop and match on that. Two scanners enforce this
   and they have **different reaches** — do not add a third:
-  `backend/tests/unit/test_pipefail_grep_q_inversion.py` scans all of `scripts/` for the
+  `backend/tests/unit/tooling/test_pipefail_grep_q_inversion.py` scans all of `scripts/` for the
   `| grep -q` half, and `test_opentr_docker_probe_sigpipe.py` covers the assignment/abort half
   and the wider reader set over an owned-script list.
 - **The scannable component list has exactly one home**: the `SCAN_COMPONENT_*` tables in
@@ -148,7 +148,7 @@ Moved intact from `scripts/CLAUDE.md`. Skill: `.claude/skills/docker-build-push/
   `generate_sbom()`. The label is the single source of truth; the promoter never invents an
   identifier, and an image with no label WARNS rather than failing the scan (turning the SBOM
   step into a licence gate would add a release-blocking surface;
-  `backend/tests/unit/test_first_party_license_declarations.py` already fails the unit suite on
+  `backend/tests/unit/tooling/test_first_party_license_declarations.py` already fails the unit suite on
   any production Dockerfile that drops the label, and derives the expected SPDX id from the
   repo's own `LICENSE` rather than restating it). **Use the SPDX `-only`/`-or-later` form**:
   four Dockerfiles carried the deprecated bare `AGPL-3.0` against manifests declaring

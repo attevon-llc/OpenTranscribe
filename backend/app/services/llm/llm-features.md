@@ -82,7 +82,7 @@ tinfoil · custom (`claude` is a deprecated alias for `anthropic`).
   **Egress has ONE classifier**: `redaction.llm_guard.egress_of(config)` (anything with `provider`
   and `base_url`, so a stored row works) -> `"local"|"remote"`; the connection card, the task
   assignment rule and the masking floor all read it, and
-  `tests/unit/test_one_egress_classifier.py` fails on a second definition.
+  `tests/unit/tooling/test_one_egress_classifier.py` fails on a second definition.
 - **"Test connection" names the class of a failure**: `LLMService.diagnose_connection()` returns a
   `ConnectionCheck(success, message, reason)` and `validate_connection()` is its `(success, message)`
   view. `reason` is a member of the closed `LLMTestReason` set (`core/enums.py`), returned as

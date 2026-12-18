@@ -2,11 +2,11 @@
 
 Moved intact from `backend/tests/CLAUDE.md`. Fixtures, markers and the `RUN_*` gates stay in `backend/tests/CLAUDE.md`.
 
-## Safety rules (non-negotiable) — enforced by `unit/test_e2e_data_hygiene.py`
+## Safety rules (non-negotiable) — enforced by `unit/tooling/test_e2e_data_hygiene.py`
 
 These three rules used to be prose only, and had already been broken: a registration test
 with a hard-coded `test@example.com` created a real account on the live stack that had to be
-deleted by hand. `unit/test_e2e_data_hygiene.py` now enforces all three by AST over
+deleted by hand. `unit/tooling/test_e2e_data_hygiene.py` now enforces all three by AST over
 `tests/e2e/*.py`, in the **fast unit suite** — before any browser touches the stack. Each
 check has an allow-list requiring a **written reason** (the `test_ddl_marker_discipline.py`
 pattern), and six "guard the guard" tests so a scanner that silently matches nothing cannot
@@ -16,7 +16,7 @@ was finding nothing at all.
 
 - **A test that executes real infrastructure tooling must be scoped to a namespace no real
   object can occupy — and the scoping must be asserted, not intended** (issue #693).
-  `unit/test_opentr_stop_container_scoping.py` extracts `opentr.sh`'s straggler-cleanup loop
+  `unit/tooling/test_opentr_stop_container_scoping.py` extracts `opentr.sh`'s straggler-cleanup loop
   and *runs* it, which is the whole value of the test — and, unscoped, ran
   `docker stop && docker rm` over the live dev stack: **17 containers destroyed by a routine
   `pytest tests/`**, from a file in `tests/unit/` with no marker. It now drives the loop through
@@ -42,7 +42,7 @@ was finding nothing at all.
   NOT a user email — uploaded media filenames, collection/tag/watch-source/speaker-profile
   names, chat conversation titles — the equivalent backstop is
   `scripts/dev/cleanup-test-data.py` (issue #629), registered in
-  `backend/tests/unit/test_cleanup_test_data_safety.py`'s prefix-registration gate: a new
+  `backend/tests/unit/tooling/test_cleanup_test_data_safety.py`'s prefix-registration gate: a new
   `..._PREFIX = "foo-"` constant anywhere under `backend/tests` that isn't in that script's
   `MEDIA_FILENAME_SPECS`/`NAME_PREFIXES` fails the fast unit suite, not silently leaked
   forever. Chat conversation titles use `e2e/conftest.py`'s `unique_conversation_title()`
@@ -83,7 +83,7 @@ the `browser` fixture override in `conftest.py`) wraps `browser.new_context`, so
 context records a trace. It is kept only if the test's setup, call or teardown failed, at
 `<--output>/<slugified node id>/custom-trace-<N>.zip` (the per-phase `--output` dir from
 `run-e2e.sh`); `--tracing off|on` is honoured. Open one with `playwright show-trace <zip>`.
-Pinned by `unit/test_e2e_trace_capture.py`. Don't launch your own browser in a test: contexts
+Pinned by `unit/tooling/test_e2e_trace_capture.py`. Don't launch your own browser in a test: contexts
 from it would bypass the wrapper.
 
 ## Cleaning up after tests (issue #1195)
@@ -96,7 +96,7 @@ status: `docs/design/v060_test_hygiene_audit.md`.
 
 Three layers, each needed:
 
-1. **Teardown on every failure path** — enforced by `unit/test_test_artifact_teardown_discipline.py`
+1. **Teardown on every failure path** — enforced by `unit/tooling/test_test_artifact_teardown_discipline.py`
    (AST). A creation (`indices.create`, `put_pipeline`, `make_bucket`, `CREATE DATABASE`,
    `docker run -d` / `network create`, `mkdtemp`/`mkstemp`/`NamedTemporaryFile(delete=False)`)
    must sit inside a `try` whose `finally` removes it, or be the statement IMMEDIATELY before
@@ -105,9 +105,9 @@ Three layers, each needed:
    that creates and returns hands the obligation to its caller. Its `_ALLOWED` dict needs a
    reason per entry and is empty.
 2. **A registered shape for everything a killed run can leave** — enforced by
-   `unit/test_test_artifact_sweep.py` (every index/pipeline/bucket/tmp-prefix name a test mints
+   `unit/tooling/test_test_artifact_sweep.py` (every index/pipeline/bucket/tmp-prefix name a test mints
    must match a shape in `scripts/lib/test_artifact_sweep.py`) and
-   `unit/test_cleanup_test_data_safety.py` (every uniquified name an e2e test mints — f-strings
+   `unit/tooling/test_cleanup_test_data_safety.py` (every uniquified name an e2e test mints — f-strings
    included, not just `_PREFIX` constants — must start with a registered prefix; the leaked
    profile `E2E Propagated <hex8>` was an inline f-string no constant scan could see). Use a
    lowercase registered prefix plus `uuid4().hex[:N]`, never a title-case literal.
@@ -123,17 +123,17 @@ Four more rules from issue #1222:
   orphan the OpenSearch chunks and speaker embeddings). Mint the seed as `pytest-<hex>`,
   `pytest-synth-<hex10>`, `pytest-searchqual-<hex10>` or `e2e-owned-<hex10>`:
   `INJECTED_TEST_SEED_SHAPE` in `cleanup-test-data.py` is how a killed run's files are found, and
-  `unit/test_cleanup_test_data_injected_and_bench.py` fails on an unregistered `seed = f"..."`.
+  `unit/tooling/test_cleanup_test_data_injected_and_bench.py` fails on an unregistered `seed = f"..."`.
 - **An IdP overlay is started by the stack, never by a test** (`e2e/idp_overlay.py`): a fixture
   that needs LLDAP/Keycloak calls `require_overlay`, which fails with the exact
   `./opentr.sh start dev [--fresh NAME] --with-<flag>` line when nothing listens. A bare
   `docker compose` in a test exits 1 on a `--fresh` stack and skips the other overlays
-  (`unit/test_idp_overlay_required.py`).
+  (`unit/tooling/test_idp_overlay_required.py`).
 - **A docker build in a test labels its image** (`ot-test-artifact=1` plus a per-test
   `ot-test-build=<hex>`) and removes images by that label in a `finally`: never by bare name,
   never a prune.
 - **Test a bash cleanup trap by running the real script in a throwaway layout** with stub
-  `docker`/`opentr.sh` on PATH (`unit/test_pki_leg_teardown.py`); a trap you only read is not a
+  `docker`/`opentr.sh` on PATH (`unit/tooling/test_pki_leg_teardown.py`); a trap you only read is not a
   trap you have seen fire.
 
 **The sweep** — `scripts/dev/cleanup-test-data.py` (dry run by default; `--execute-unambiguous`

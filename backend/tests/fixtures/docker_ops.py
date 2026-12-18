@@ -7,7 +7,7 @@
 
 It was being broken. ``docker run alpine`` at 60 s had already been raised to
 ``_DOCKER_OP_TIMEOUT = 120`` **plus one retry** in
-``tests/unit/test_opentr_stop_container_scoping.py`` — but that constant was private to
+``tests/unit/tooling/test_opentr_stop_container_scoping.py`` — but that constant was private to
 that module, so the two throwaway-Redis fixtures each carried their own hardcoded
 ``timeout=30``, less than half the value the same host had already been measured to need.
 

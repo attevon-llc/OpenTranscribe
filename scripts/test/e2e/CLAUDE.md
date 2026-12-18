@@ -15,7 +15,7 @@ Moved intact from `scripts/CLAUDE.md`. Fixtures, markers and `RUN_*` gates: `bac
 
 - `e2e/run-e2e-release.sh` — the v0.6.0 browser journeys; `scripts/release/60-test.sh` runs it on its own
   fresh stack and records the `release-e2e-journeys` criterion (#1282). Add a journey to its file list and to
-  `backend/tests/unit/test_release_e2e_selection.py`.
+  `backend/tests/unit/tooling/test_release_e2e_selection.py`.
 - `e2e/run-e2e-first-run.sh` — the first-run wizard terms step (#1366, marker `first_run`). It consumes the
   wizard's one-time state, so it runs FIRST on a throwaway `--fresh` stack and `run-e2e.sh` excludes the marker.
   `scripts/release/60-test.sh` runs it (criterion `first-run-wizard-e2e`): it sets
@@ -24,4 +24,4 @@ Moved intact from `scripts/CLAUDE.md`. Fixtures, markers and `RUN_*` gates: `bac
 
 ## styling-ab.sh and dependency changes
 
-`styling-ab.sh` compares a BEFORE and an AFTER frontend tree. Each tree whose `package-lock.json` is byte-identical to the checkout's symlinks the checkout's `node_modules` (fast path). A tree whose lock differs (any merge that bumps or adds a package) gets its own `npm ci` from its own lockfile, logged to `<run dir>/npm-ci-<tree>.log`, and the script prints which tree got it and why. The decision lives in `styling-ab-deps.sh`; `backend/tests/unit/test_styling_ab_node_modules_provisioning.py` covers it with a stub `npm`. Do not hand-patch the script to skip the lock check.
+`styling-ab.sh` compares a BEFORE and an AFTER frontend tree. Each tree whose `package-lock.json` is byte-identical to the checkout's symlinks the checkout's `node_modules` (fast path). A tree whose lock differs (any merge that bumps or adds a package) gets its own `npm ci` from its own lockfile, logged to `<run dir>/npm-ci-<tree>.log`, and the script prints which tree got it and why. The decision lives in `styling-ab-deps.sh`; `backend/tests/unit/tooling/test_styling_ab_node_modules_provisioning.py` covers it with a stub `npm`. Do not hand-patch the script to skip the lock check.

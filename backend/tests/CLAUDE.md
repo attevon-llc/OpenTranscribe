@@ -14,7 +14,7 @@ live stack
 same-path mounts, worker model caches, GPU only on GPU phases, never GPU 0), so the gate
 exercises the Python, packages and ffmpeg that ship. `--host-venv` runs them on `backend/venv`
 instead, a quick loop that is not evidence. Wiring, mounts, what stays on the host:
-`scripts/notes/dev-test-gate.md`; guard: `unit/test_gate_container_runtime.py`. GitHub Actions `backend-tests` is a safety net
+`scripts/notes/dev-test-gate.md`; guard: `unit/tooling/test_gate_container_runtime.py`. GitHub Actions `backend-tests` is a safety net
 only — fresh Postgres, `backend/requirements.txt` plus `backend/requirements-test.txt` (**never
 `requirements-dev` in CI**), `SKIP_S3`/`SKIP_OPENSEARCH` forced `True`. E2E is local-only: `./scripts/test/e2e/run-e2e.sh`
 (3 xdist workers `--dist loadfile`, then `-m visual` serially) and `run-e2e-smoke.sh`.
@@ -51,7 +51,7 @@ what it appears to. A green one from the wrong schema is worse.
   **lazily inside `client` and the user fixtures**, so a process that requests none of them never pays
   the ~12 s app import (single-file collect 16 s to <1 s; whole-tree collect 110 s to 78 s serial, same
   31,451 ids). Module-level repo scans in test files must be `functools.cache`d and called from the test
-  body: `unit/test_no_repo_scan_at_import.py` fails on a module-level `rglob`/`os.walk`. `db_session` = savepoint
+  body: `unit/tooling/test_no_repo_scan_at_import.py` fails on a module-level `rglob`/`os.walk`. `db_session` = savepoint
   isolation surviving `commit()`;
   `client` overrides `get_db`; an autouse session fixture patches `Task.apply_async` so
   `.delay()` never reaches a real broker.
@@ -86,7 +86,7 @@ what it appears to. A green one from the wrong schema is worse.
     package INSIDE the test (an autouse fixture is fine), never with a module-level
     `pytest.importorskip`: that fires at collection, before `-m` deselects anything, and is how
     `test_rag_eval_harness`, `test_eval_metrics` and `test_eval_answer_text` put three skips into
-    the integration phase's ceiling of 0 (`unit/test_gate_host_venv_only_selection.py`).
+    the integration phase's ceiling of 0 (`unit/tooling/test_gate_host_venv_only_selection.py`).
 
     **Integration phase lanes (I1).** `run-integration-tests.sh` runs `INTEGRATION_SELF_CONTAINED`
     (throwaway-container modules, `-n 4 --dist loadfile`) concurrently with the serial live-stack lane,
@@ -162,12 +162,12 @@ what it appears to. A green one from the wrong schema is worse.
   available" — a skip there would look like a pass. Escape hatch: `OT_TEST_CUDA_VISIBLE_DEVICES`
   (`=1` sets it and bypasses the marker check, `=all` leaves the ambient value alone, `=""` is an
   explicit blind). An ambient `CUDA_VISIBLE_DEVICES` in the shell does **not** release the guard —
-  the block deliberately does not use `os.environ.setdefault`. Tests: `unit/test_cuda_device_guard.py`.
+  the block deliberately does not use `os.environ.setdefault`. Tests: `unit/tooling/test_cuda_device_guard.py`.
 - **CUDA order is not nvidia-smi order on this host.** CUDA defaults to `FASTEST_FIRST`, so
   `CUDA_VISIBLE_DEVICES=1` without `CUDA_DEVICE_ORDER=PCI_BUS_ID` is the A6000 at 84:00
   (nvidia-smi 2), not the 3080 Ti (incident 2026-12-05). `conftest.py` forces `PCI_BUS_ID` on
   every path, the escape hatch's included; every host-side script that sets
-  `CUDA_VISIBLE_DEVICES` must set it too (`unit/test_cuda_device_order_guard.py`). The engine's
+  `CUDA_VISIBLE_DEVICES` must set it too (`unit/tooling/test_cuda_device_order_guard.py`). The engine's
   own guard rests on the card's PCI bus id and UUID, not on the index: `engine/README.md`.
 - `@pytest.mark.models` = needs real model weights in this process (embedding/diarization
   suites). The redaction detectors are no longer among them: they run in the engine, the unit
@@ -179,7 +179,7 @@ what it appears to. A green one from the wrong schema is worse.
   All eight files run by DEFAULT now, and each still *mentions* its dead variable in a header
   comment — which is exactly what let a substring-matching guard pass over a mechanism that no
   longer existed. **Grep for `gate_enabled("<VAR>")`, never for the bare name**, and see
-  `unit/test_gate_run_env_vars_are_live.py`. Verified 2026-09-07: those seven have **zero**
+  `unit/tooling/test_gate_run_env_vars_are_live.py`. Verified 2026-09-07: those seven have **zero**
   `gate_enabled` call sites in `backend/tests`. What remains live:
   `RUN_SEARCH_QUALITY_TESTS`→`test_search_quality` (plus two tests in `e2e/test_search.py`; self-seeding — injects
   its own 6-meeting corpus via `app/scripts/corpus_injection` through a throwaway `searchqual-`
@@ -234,7 +234,7 @@ What matters when you are writing a test here:
   finding is gone — **fails the run**: fix a test, delete its line. Never widen an assertion to
   clear a finding.
 - **Run `python3 scripts/guards/audit-tests.py --selftest` after touching a detector**, and give any
-  new one a must-fire *and* a must-stay-clean fixture. `unit/test_audit_tests_selftest.py` runs
+  new one a must-fire *and* a must-stay-clean fixture. `unit/tooling/test_audit_tests_selftest.py` runs
   the `--selftest` cases under pytest (the count is printed by `--selftest`) for the same reason: a detector that matches nothing reports zero
   findings, which is indistinguishable from a clean suite.
 
@@ -270,7 +270,7 @@ the widening function must still mention, so dropping the tenant predicate fails
 
 ## Safety rules (non-negotiable) and cleaning up after tests (issue #1195)
 
-E2E and integration tests must never persist changes to dev data; the rules are enforced by `unit/test_e2e_data_hygiene.py`, and leftovers are swept by `./opentr.sh test-cleanup`. The rules, the cleanup planes and the registered shapes: `backend/tests/e2e/CLAUDE.md`.
+E2E and integration tests must never persist changes to dev data; the rules are enforced by `unit/tooling/test_e2e_data_hygiene.py`, and leftovers are swept by `./opentr.sh test-cleanup`. The rules, the cleanup planes and the registered shapes: `backend/tests/e2e/CLAUDE.md`.
 ## Before you debug a "flaky" E2E test, rule out the STACK (issue #431)
 
 A flapping backend and similar stack faults mimic a flaky test (the runner only checked that ports were open); the session preflight and what it catches: `backend/tests/e2e/CLAUDE.md`.
@@ -282,9 +282,9 @@ A flapping backend and similar stack faults mimic a flaky test (the runner only 
   app/api`); `client` shares `db_session`, so held ORM rows detach. Capture ids before the
   request, or re-read with `db_session.get(Model, id, populate_existing=True)`.
 - **The shared `unit/_fake_liveness_redis.FakeRedis` must answer every command** the app sends
-  via `get_redis()`/`get_request_redis()`: `unit/test_fake_redis_covers_app_calls.py`.
+  via `get_redis()`/`get_request_redis()`: `unit/tooling/test_fake_redis_covers_app_calls.py`.
 - **Patch a name where it is looked up**, not on a package re-export the route never reads
-  (`unit/test_patch_targets_reach_their_lookup.py`).
+  (`unit/tooling/test_patch_targets_reach_their_lookup.py`).
 - **`tests/integration/` is a directory name, not a marker.** Its contents split three ways:
   `integration`-marked (need the live stack), `gpu`-marked (boundary/diarization regression,
   lifecycle, perf gates), and three deliberately service-free tests in

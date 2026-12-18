@@ -157,7 +157,7 @@ def test_every_pending_emitter_reason_names_an_issue():
     evidence is a `for` over a dict that may legitimately be empty is exactly
     what `audit-tests.py`'s `loop-only` detector exists to flag — this shape
     is checked structurally by `--selftest`
-    (`tests/unit/test_audit_tests_selftest.py`), not merely by convention.
+    (`tests/unit/tooling/test_audit_tests_selftest.py`), not merely by convention.
     """
     reasons = list(KINDS_PENDING_AN_EMITTER.items())
     assert all(

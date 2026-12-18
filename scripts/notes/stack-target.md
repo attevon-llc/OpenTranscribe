@@ -26,6 +26,6 @@ Release stages keep their own contract: `st_require ... || exit 3`. There is no 
 `--allow CHECK=REASON` (or `ST_ALLOW='check=reason;...'`) prints `OVERRIDDEN` and is recorded.
 `prepare --fresh NAME --pg-stat-statements` is the one home of the `ALTER SYSTEM` block (the load
 test docs point at it); it refuses the live, stock and `ot-reltest-*` projects and restarts through
-`./opentr.sh restart-db --fresh NAME`. The guard `backend/tests/unit/test_stack_targeting_guard.py`
+`./opentr.sh restart-db --fresh NAME`. The guard `backend/tests/unit/tooling/test_stack_targeting_guard.py`
 fails on a name-substring filter, a hardcoded stock container, a live-port default or a
 project-less `docker compose -f`; `PENDING` is empty; new findings fail; exemptions need a reason (`EXEMPT`, written next to the site's key). Python scripts use `stack_target.observed_port(VAR)` / `observed_container(SERVICE)` / `refuse_split()`; pytest modules use `tests.stack_preflight.stack_port(VAR)`.

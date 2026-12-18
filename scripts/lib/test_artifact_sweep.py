@@ -18,7 +18,7 @@ Safety model, in the order it is applied to every name:
    candidate, and every shape here ends in the random uniquifier its fixture generates, so a
    human-made ``test_summary_api_notes`` index is not one. There is no "looks like a test"
    heuristic: an unregistered leftover is reported by nobody, and the fix is to register it
-   (``unit/test_test_artifact_sweep.py`` fails when a fixture mints an unregistered name).
+   (``unit/tooling/test_test_artifact_sweep.py`` fails when a fixture mints an unregistered name).
 3. **Not possibly live.** Anything created at or after the liveness cutoff (the start of the
    oldest live test run, see ``scripts/test/testrun-registry.sh``) minus a grace window is left
    alone; a database with any open connection is left alone.
@@ -354,13 +354,13 @@ TEST_TMP_SPECS: list[ArtifactSpec] = [
         'docker-stub',
         rf'ot-test-docker-stub-{_MKDTEMP}',
         TIER_A,
-        'unit/test_release_test_fresh_stack.py',
+        'unit/tooling/test_release_test_fresh_stack.py',
     ),
     _spec(
         'compose-project-stub',
         rf'ot-compose-project-stub-{_MKDTEMP}',
         TIER_A,
-        'unit/test_compose_project_container_lookup_sigpipe.py',
+        'unit/tooling/test_compose_project_container_lookup_sigpipe.py',
     ),
     # Playwright storage state: holds a session cookie, so a leftover is worth removing.
     _spec('e2e-storage-state', rf'ot-e2e-storage-{_MKDTEMP}\.json', TIER_A, 'tests/e2e/*.py'),
@@ -427,7 +427,7 @@ TEST_NETWORK_SPECS: list[ArtifactSpec] = [
     _spec('throwaway-network', rf'ot-(restore600|vp658)-net-{_H12}', TIER_B, 'roundtrip suites'),
 ]
 #: Compose projects a test brings up under its own ``*-pytest-<uuid4>`` namespace
-#: (unit/test_opentr_stop_container_scoping.py). Selected by the compose PROJECT LABEL, the
+#: (unit/tooling/test_opentr_stop_container_scoping.py). Selected by the compose PROJECT LABEL, the
 #: same scoping every stack script here uses, never by container name.
 TEST_COMPOSE_PROJECT_SHAPE = re.compile(r'(opentranscribe|transcribe-app)-pytest-[0-9a-f]{32}')
 

@@ -63,7 +63,7 @@ The real fix is **done**: `kc.sh build` runs once in a small custom image and th
 `--optimized` (~19 s to "Listening on", ~25 s to healthy), so `deploy/compose/dev/docker-compose.keycloak.yml`'s
 `start_period` is `120s`, not the old `900s` — do not raise it without re-measuring. The image is
 **pinned** (`26.7.3` in both the Dockerfile `FROM` and the compose tag, whose suffix is a hash of
-the build context and is policed by `backend/tests/unit/test_keycloak_image_tag_tracks_dockerfile.py`),
+the build context and is policed by `backend/tests/unit/tooling/test_keycloak_image_tag_tracks_dockerfile.py`),
 not `:latest` as it once was. `smallstep/step-ca` is still `:latest` and wants the same treatment.
 
 Combine flags as needed. PKI client certs: `scripts/ops/pki/test-certs/clients/*.p12`.

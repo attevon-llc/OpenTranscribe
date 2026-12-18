@@ -311,7 +311,7 @@ provenance sidecar per image, and stops the stack again. `--keep` leaves it runn
   capture port owned by another project, and a stack with no bind mount of this checkout at `/app`
   (prod overlays serve pre-built images, so a capture there photographs the published UI). The
   port and surface constants are read out of `test_visual_regression.py` and `opentr.sh` at run
-  time, and `backend/tests/unit/test_visual_baseline_update_tool.py` asserts every check is
+  time, and `backend/tests/unit/tooling/test_visual_baseline_update_tool.py` asserts every check is
   actually invoked.
 - **Provenance per surface.** Each accepted baseline gets a JSON sidecar at
   `backend/tests/e2e/screenshot-provenance/<surface>-<theme>.json` with the reason, the commit,
@@ -408,7 +408,7 @@ Both cost a debugging cycle, and both make an auditor over-report by a third:
 
 ### The shell scripts are tested too
 
-`backend/tests/unit/test_shell_expansion_guards.py` asserts that every `$VAR` expansion in
+`backend/tests/unit/tooling/test_shell_expansion_guards.py` asserts that every `$VAR` expansion in
 `opentr.sh` and `scripts/lib/common.sh` is **defaulted** — `${VAR:-x}`, or `: "${VAR:=}"` in the
 `opentr.sh` prologue. Both scripts run under `set -uo pipefail`, so an unguarded optional
 `.env` variable is not a style nit: it is a hard abort. `common.sh` read a bare
@@ -552,7 +552,7 @@ test and every hook still runs; only the wall clock changes.
   collects the whole suite once, each leg records the node ids it selected
   (`backend/tests/shard_manifest.py`), and `scripts/guards/check_shard_coverage.py` fails
   unless the legs are disjoint and their union is exactly the full collection.
-  `backend/tests/unit/test_ci_sharding.py` pins the same property over a synthetic suite with
+  `backend/tests/unit/tooling/test_ci_sharding.py` pins the same property over a synthetic suite with
   the real library, and that the matrix lists every group.
 - **The required checks keep their names.** `Backend Tests (pytest)` and `Run Pre-commit
   Hooks` are now aggregate jobs that are green only when every leg passed (plus, for the
@@ -690,7 +690,7 @@ Two frontend conventions are enforced by tests rather than by a linter:
 
 The typed lint is split from `npm run lint` because building the TypeScript program takes
 minutes; editors and the commit stage keep the fast config. The coverage floors only go up:
-raise them when coverage rises, with `FLOOR_TABLE` in `backend/tests/unit/test_frontend_coverage_gate.py`.
+raise them when coverage rises, with `FLOOR_TABLE` in `backend/tests/unit/tooling/test_frontend_coverage_gate.py`.
 
 ## Debugging Tips
 

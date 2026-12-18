@@ -125,7 +125,7 @@ imports must be a direct pin in `requirements.txt` (not only transitive, not onl
 (`.pre-commit-config.yaml`: `rev` plus exact-pinned `additional_dependencies`). The hook runs in an
 isolated environment, so a `py.typed` package missing from it is `Any` there and the hook passes code
 this venv's mypy rejects (#1271). Change a pin in `requirements*.txt` and in the hook in the same
-commit; `tests/unit/test_precommit_mypy_env_parity.py` fails when they disagree, and when a newly
+commit; `tests/unit/tooling/test_precommit_mypy_env_parity.py` fails when they disagree, and when a newly
 imported typed package is neither a hook dependency nor in its `EXEMPT` table. Do not add a
 `types-X` stub for a package that ships inline types (it wins under PEP 561): the test rejects that
 too. `requirements-dev.txt` also pins a few packages backend code imports directly that would

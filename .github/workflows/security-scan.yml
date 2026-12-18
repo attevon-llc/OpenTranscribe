@@ -34,7 +34,7 @@ name: Security Scanning
 # scheduled run: GitHub-hosted runners cannot build the 13.8 GB backend image. What runs weekly is
 # the cheap, repo-level set: Dockerfile lint, `dependency-scan` (trivy fs + config) and
 # `dependency-audit` (pip-audit, npm audit; blocking at high/critical). Image scanning stays manual and is gated at release by
-# scripts/release/50-scan.sh. backend/tests/unit/test_security_scan_schedule.py evaluates these
+# scripts/release/50-scan.sh. backend/tests/unit/tooling/test_security_scan_schedule.py evaluates these
 # conditions per event, because `gh workflow run` cannot fake a schedule event.
 #
 # REPORT-ONLY AT ADOPTION. On a scheduled run the Trivy gate steps run with continue-on-error, so a

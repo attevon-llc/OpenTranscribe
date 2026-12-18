@@ -421,7 +421,7 @@ class MediaFile(OwnerSinceMixin, Base):
     source_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     # Trash state (issue #1101, v463). NULL ``deleted_at`` = live. Read only through
-    # ``app.services.files.file_availability`` (``tests/unit/test_file_availability_single_source.py``):
+    # ``app.services.files.file_availability`` (``tests/unit/tooling/test_file_availability_single_source.py``):
     # a trashed file is unavailable on every normal read surface, for everyone.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_by_user_id: Mapped[int | None] = mapped_column(

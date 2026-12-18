@@ -74,6 +74,7 @@ ALLOWED: dict[str, str] = {
         "allowed to load; the decision to load it was the read rule's."
     ),
     "services/privacy/purge_file_guard.py": _DESTROY,
+    "services/privacy/purge_file_guard_queries.py": _DESTROY,
     "tasks/files/cleanup.py::retention_guard_pred": (
         "The retention sweep's (and its preview's) never-take guard: held, quarantined and "
         "trashed rows are outside retention, so it must see them to exclude them."

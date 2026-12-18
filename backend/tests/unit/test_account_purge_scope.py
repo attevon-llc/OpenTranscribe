@@ -100,7 +100,7 @@ def stores(monkeypatch):
     monkeypatch.setattr(account_purge, "_erase_speaker_docs", eraser("speakers"))
     monkeypatch.setattr(account_purge, "_erase_profile_docs", eraser("profiles"))
     monkeypatch.setattr(account_purge, "_erase_cluster_docs", eraser("clusters"))
-    monkeypatch.setattr("app.services.storage.minio_service.delete_file", rec["avatars"].append)
+    monkeypatch.setattr("app.services.storage.objects.delete_file", rec["avatars"].append)
     monkeypatch.setattr(redis_cache, "invalidate_all_for_user", rec["caches"].append)
     return rec
 
@@ -137,7 +137,7 @@ def test_a_failed_avatar_delete_is_reported_and_does_not_stop_the_rest(stores, m
             raise RuntimeError("object storage unreachable")
         deleted.append(path)
 
-    monkeypatch.setattr("app.services.storage.minio_service.delete_file", delete_file)
+    monkeypatch.setattr("app.services.storage.objects.delete_file", delete_file)
 
     residual = account_purge.purge_account_external_copies(_plan())
 

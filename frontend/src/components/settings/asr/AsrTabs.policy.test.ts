@@ -21,6 +21,9 @@ vi.mock('$lib/api/asrProviderPolicy', async (importOriginal) => ({
 vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 const provider = (id: string, extra: Record<string, unknown> = {}) => ({

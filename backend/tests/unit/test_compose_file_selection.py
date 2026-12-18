@@ -27,6 +27,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MANAGER = REPO_ROOT / "opentranscribe.sh"
 MANIFEST = REPO_ROOT / "release-manifest.txt"
@@ -342,9 +344,7 @@ def _rehearsal_source(name: str) -> str:
     """A release-test script's code with comment lines stripped (prose is not logic)."""
     path = RELEASE_TESTS / name
     return "\n".join(
-        line
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if not line.lstrip().startswith("#")
+        line for line in script_text(path).splitlines() if not line.lstrip().startswith("#")
     )
 
 

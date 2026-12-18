@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _RELEASE_TESTS = _REPO_ROOT / "scripts" / "release-tests"
 _VERSIONS = _RELEASE_TESTS / "lib" / "versions.sh"
@@ -58,5 +60,5 @@ def test_this_tree_has_the_endpoint_where_the_probe_looks() -> None:
 
 
 def test_the_upgrade_scenario_uses_the_probe() -> None:
-    text = (_RELEASE_TESTS / "test-upgrade.sh").read_text()
+    text = script_text(_RELEASE_TESTS / "test-upgrade.sh")
     assert 'ver_tree_has_version_endpoint "$from_worktree"' in text

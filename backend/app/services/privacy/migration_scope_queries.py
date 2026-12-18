@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func
 from sqlalchemy import select
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 
 if TYPE_CHECKING:

@@ -18,12 +18,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 
+import app.services.storage.errors as errors_minio_service
+import app.services.storage.objects as objects_minio_service
 from app.engine_client.embed import EmbedFingerprint
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
 from app.services.privacy.policy import declined_file_ids
 from app.services.privacy.policy import voiceprints_allowed_for_file
-from app.services.storage import minio_service
 from app.services.voiceprint_upgrade import _db
 from app.services.voiceprint_upgrade import fingerprint as fp_check
 from app.services.voiceprint_upgrade import repository as repo
@@ -303,8 +304,8 @@ def run_embed_phase(run: RunRow) -> StepResult:
 
 def _embed_allowed(out: Outcome, read: FileRead, allowed: list[SpeakerRow]):
     try:
-        present = minio_service.object_exists_and_size(read.file.storage_path)
-    except minio_service.STORAGE_UNAVAILABLE_ERRORS as exc:
+        present = objects_minio_service.object_exists_and_size(read.file.storage_path)
+    except errors_minio_service.STORAGE_UNAVAILABLE_ERRORS as exc:
         # A storage error's text names the object key: log its class only.
         logger.warning(
             "Voiceprint upgrade %s: storage check failed (%s)", out.run.uuid, type(exc).__name__

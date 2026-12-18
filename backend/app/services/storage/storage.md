@@ -1,10 +1,10 @@
 # services — object storage
 
-Moved intact from `backend/app/services/CLAUDE.md`. Read before touching `storage_backend.py`, `minio_service.py` or the storage recovery/version modules.
+Moved intact from `backend/app/services/CLAUDE.md`. Read before touching `storage_backend.py`, the client/errors/objects/presigned/object_controls/temp_audio modules or the storage recovery/version modules.
 
-## Object storage: `storage_backend.py` + `minio_service.py`
+## Object storage: `storage_backend.py` + `client.py` and its parts
 
-`minio_service` is the API (upload/download/presign/lifecycle; the `MinIOService` class wrapper lives in `minio_bucket_admin.py` and reads `minio_service.minio_client` as a module attribute so patches of `minio_client` reach it, ~60 call sites plus the
+`objects`, `presigned`, `object_controls` and `temp_audio` are the API (upload/download/presign/lifecycle; the `MinIOService` class wrapper lives in `minio_bucket_admin.py` and reads `client.minio_client` as a module attribute (as every part does) so patches of `minio_client` reach it, ~60 call sites plus the
 `minio_client` singleton). `storage_backend` is the *policy* layer underneath it and owns
 every difference between the two backends (issue #284 A1.11/A1.12):
 

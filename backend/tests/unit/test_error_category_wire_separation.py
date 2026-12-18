@@ -17,7 +17,7 @@ from __future__ import annotations
 import datetime
 import uuid
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile as MediaFileModel
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema

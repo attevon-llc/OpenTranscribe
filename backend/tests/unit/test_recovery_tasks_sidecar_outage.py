@@ -56,13 +56,13 @@ def _outage() -> Exception:
 def test_fetch_does_not_overwrite_the_stored_sidecar_when_the_load_hits_an_outage(monkeypatch):
     """Outage at load time used to give ``cache == {}``: every id was re-fetched from
     YouTube and the stored sidecar was then replaced by the partial set from this run."""
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.client as client_minio_service
 
     stored = b'{"vid1": {"title": "Kept", "duration": 10}}'
     fake = _InMemoryMinio(stored, _outage())
     monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: fake)
     monkeypatch.setattr(recovery_tasks, "_YT_METADATA_DELAY_SECONDS", 0.0)
-    monkeypatch.setattr(minio_service, "minio_client", object(), raising=False)
+    monkeypatch.setattr(client_minio_service, "minio_client", object(), raising=False)
     monkeypatch.setattr(
         recovery_tasks.recovery, "discover_youtube_ids", lambda *_a: ["vid1", "vid2"]
     )
@@ -98,10 +98,10 @@ def test_backfill_raises_on_a_sidecar_outage_instead_of_reporting_an_empty_succe
 
 def test_fetch_requests_a_celery_retry_on_a_sidecar_outage(monkeypatch):
     """Through the task's own retry hook, not by swallowing the error."""
-    import app.services.storage.minio_service as minio_service
+    import app.services.storage.client as client_minio_service
 
     monkeypatch.setattr("app.services.storage.minio_bucket_admin.MinIOService", lambda: object())
-    monkeypatch.setattr(minio_service, "minio_client", object(), raising=False)
+    monkeypatch.setattr(client_minio_service, "minio_client", object(), raising=False)
     monkeypatch.setattr(recovery_tasks.recovery, "discover_youtube_ids", lambda *_a: ["v"])
 
     def _load(_svc):

@@ -87,7 +87,7 @@ def test_no_presigned_url_is_minted_for_a_quarantined_file(
     file = _mk_file(db_session, owner=owner)
 
     get_file_url = MagicMock()
-    monkeypatch.setattr("app.services.storage.minio_service.get_file_url", get_file_url)
+    monkeypatch.setattr("app.services.storage.presigned.get_file_url", get_file_url)
     # The quarantine check itself is covered by test_notification_quarantine.py; here we only
     # need it to report "suppressed" so the task's behaviour around that verdict is what's
     # under test.

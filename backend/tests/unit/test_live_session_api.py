@@ -21,10 +21,10 @@ import app.core.constants.live as live_constants
 import app.core.constants.privacy as privacy_constants
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
+from app.core.enums import FileStatus
 from app.engine_client import http_auth
 from app.engine_client._gen import engine_pb2 as pb
 from app.models.live_session import LiveSession
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.live import engine_pick
 from app.services.live import tokens
@@ -526,11 +526,11 @@ class _Backup:
 
 @pytest.fixture
 def backup(monkeypatch) -> _Backup:
+    import app.services.storage.object_controls as object_controls_minio_service
     from app.api.endpoints.files import upload as upload_module
     from app.api.endpoints.live import live as live_endpoint
     from app.services.live import archive_recovery
     from app.services.live import finalise
-    from app.services.storage import minio_service
 
     fake = _Backup()
 
@@ -540,7 +540,7 @@ def backup(monkeypatch) -> _Backup:
 
     monkeypatch.setattr(upload_module, "upload_file_to_storage", store)
     monkeypatch.setattr(
-        minio_service,
+        object_controls_minio_service,
         "remove_object_reported",
         lambda bucket, key: fake.removed.append(key),
     )

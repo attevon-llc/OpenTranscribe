@@ -23,10 +23,10 @@ from fastapi import status
 from fixtures.api_responses import ok_json
 
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
 from app.models.prompt import UserSetting
+from app.models.task import Task
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 
 
 class _NxRedis:

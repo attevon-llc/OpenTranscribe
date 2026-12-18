@@ -17,7 +17,7 @@ from app_plan import assert_no_seq_scan
 from app_plan import explain_last
 from sqlalchemy.exc import IntegrityError
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.search_embedding_space import SearchTenantSpace

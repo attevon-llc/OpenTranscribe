@@ -38,7 +38,7 @@ from app.core.config import settings
 from app.core.constants.storage import STORAGE_QUARANTINE_TAG_KEY
 from app.services.storage import storage_backend
 from app.services.storage import storage_presign_identity
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
 
 if TYPE_CHECKING:
     from minio import Minio
@@ -193,7 +193,7 @@ def report_native_s3_tagging_posture(client: Minio | None = None) -> TaggingProb
         )
         return None
     if client is None:
-        from app.services.storage.minio_service import get_probe_client
+        from app.services.storage.client import get_probe_client
 
         client = get_probe_client()
     probe = probe_takedown_permissions(

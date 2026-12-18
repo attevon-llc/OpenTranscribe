@@ -36,8 +36,8 @@ from sqlalchemy import select
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+from app.models.comment import Comment
 from app.models.erasure import ErasureLedgerEntry
-from app.models.media import Comment
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.user import User

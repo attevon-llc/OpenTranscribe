@@ -868,11 +868,11 @@ _SERVICE_RETURN_ALLOWLIST: dict[str, tuple[int, str]] = {
         "same EmbeddingProviderError.reason label as embeddings/parity.py::check_parity, in "
         "ProviderHealth.detail, which feeds that verdict's detail",
     ),
-    "services/storage/minio_service.py::write_object_quarantine_tag": (
+    "services/storage/object_controls.py::write_object_quarantine_tag": (
         1,
         "the S3 error CODE only (S3Error.code, e.g. AccessDenied / NoSuchKey), never its message: a short identifier from the storage API's fixed vocabulary, falling back to type(e).__name__. It reaches the platform-admin quarantine response (media_revocation.objects[].error_code) and the server log; the organization route's OrgMediaRevocation and the org-visible audit event drop it (test_org_takedown_endpoints::test_the_org_audit_read_and_export_carry_no_storage_detail)",
     ),
-    "services/storage/minio_service.py::remove_object_reported": (
+    "services/storage/object_controls.py::remove_object_reported": (
         1,
         "the S3 error CODE only (S3Error.code, e.g. AccessDenied / NoSuchKey), never its message: a short identifier from the storage API's fixed vocabulary, falling back to type(e).__name__. It reaches the platform-admin quarantine response (media_revocation.objects[].error_code) and the server log; the organization route's OrgMediaRevocation and the org-visible audit event drop it (test_org_takedown_endpoints::test_the_org_audit_read_and_export_carry_no_storage_detail)",
     ),

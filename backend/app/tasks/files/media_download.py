@@ -229,7 +229,7 @@ def prepare_bulk_subtitles_task(
     from app.services.captions.subtitle_service import SubtitleService
     from app.services.files.download_events import publish_bulk_event
     from app.services.redaction.config import resolve_effective_config
-    from app.services.storage.minio_service import get_presigned_download_url
+    from app.services.storage.presigned import get_presigned_download_url
 
     if user_id is None:
         # FAIL CLOSED. No subject means no resolvable policy, and an export is

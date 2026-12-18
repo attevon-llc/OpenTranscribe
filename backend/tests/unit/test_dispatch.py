@@ -36,13 +36,13 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import OperationalError as SAOperationalError
 
 from app.core.config import settings
+from app.core.enums import FileStatus
 from app.core.exceptions import ASRConfigurationError
 from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.core.queues import CeleryQueues
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
 from app.models.prompt import UserSetting
+from app.models.task import Task
 from app.models.user_asr_settings import UserASRSettings
 from app.tasks.transcription.pipeline_error import PIPELINE_FAILED_MESSAGE
 
@@ -54,7 +54,7 @@ _SESSION_SCOPE = f"{_DISPATCH}.session_scope"
 _GROUP = f"{_DISPATCH}.group"
 
 # Lazy imports inside on_pipeline_error / dispatch_batch_transcription — patch at source.
-_CLEANUP_TEMP = "app.services.storage.minio_service.cleanup_temp_audio"
+_CLEANUP_TEMP = "app.services.storage.temp_audio.cleanup_temp_audio"
 _SEND_ERROR = "app.services.notifications.transcription_notifications.send_error_notification"
 _GET_REDIS = "app.core.redis.get_redis"
 

@@ -286,7 +286,7 @@ def test_task_reports_skipped_with_a_real_completed_task_row_on_empty_population
     Task row with completed_at set — not just the returned dict.
     """
     from app.core.security import get_password_hash
-    from app.models.media import Task
+    from app.models.task import Task
     from app.models.user import User
     from app.tasks.search import search_reembed_task as task_mod
 

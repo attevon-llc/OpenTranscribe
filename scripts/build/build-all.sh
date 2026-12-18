@@ -22,6 +22,8 @@ set -euo pipefail
 
 # shellcheck source=scripts/lib/log.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
+# shellcheck source=scripts/lib/host.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/host.sh"
 MAGENTA='\033[0;35m' # banner colour, used only by this script
 
 # Parse command line arguments
@@ -75,12 +77,6 @@ print_banner() {
     echo -e "${MAGENTA}╚══════════════════════════════════════════════════════════════╝${NC}\n"
 }
 
-print_header() {
-    echo -e "\n${CYAN}================================================================${NC}"
-    echo -e "${CYAN}  $1${NC}"
-    echo -e "${CYAN}================================================================${NC}\n"
-}
-
 # Version used when none is given: the repo VERSION file (what docker-build-push.sh would
 # use), else a dev-<sha> tag, the only non-semver form docker-build-push.sh accepts.
 default_version() {
@@ -100,11 +96,6 @@ get_elapsed_time() {
     local minutes=$(((elapsed % 3600) / 60))
     local seconds=$((elapsed % 60))
     printf "%02d:%02d:%02d" $hours $minutes $seconds
-}
-
-# Check if command exists
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
 }
 
 #######################

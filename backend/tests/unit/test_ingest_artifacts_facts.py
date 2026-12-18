@@ -10,8 +10,8 @@ import datetime
 
 import pytest
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.ingest_artifacts import textrank
 from app.services.ingest_artifacts.facts import build_facts
 from app.services.ingest_artifacts.keyphrases import extract_keyphrases

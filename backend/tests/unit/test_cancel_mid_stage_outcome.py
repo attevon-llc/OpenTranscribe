@@ -26,10 +26,10 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.task_cancellation import request_cancel
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.transcription.cancelled_run_queries import CANCELLED_BY_USER
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.utils.error_classification import ErrorCategory

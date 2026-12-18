@@ -18,7 +18,7 @@ from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
 from app.services.media import media_task_queries as media_queries
-from app.services.storage.minio_service import get_internal_presigned_url
+from app.services.storage.presigned import get_internal_presigned_url
 from app.tasks.transcription.waveform_peaks import draw_waveform
 from app.utils import benchmark_timing
 

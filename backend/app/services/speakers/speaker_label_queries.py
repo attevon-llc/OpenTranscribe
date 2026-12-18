@@ -15,11 +15,11 @@ from sqlalchemy import select
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
+from app.core.enums import FileStatus
 from app.core.tenancy import OrgScope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_service import file_ids_in_scope
 from app.services.holds.hold_guard import unheld_file_ids
 from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD

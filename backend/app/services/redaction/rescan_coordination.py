@@ -32,11 +32,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core import redaction_defaults
 from app.models.media import MediaFile
+from app.services.redaction.redaction_queries import write_scan_result
 
 logger = logging.getLogger(__name__)
 
@@ -62,14 +62,6 @@ def finish_scan(db: Session, file_id: int, values: dict[str, Any]) -> bool:
     Returns:
         True when the terminal status was written, False when the scan was superseded.
     """
-    result = db.execute(
-        update(MediaFile)
-        .where(
-            MediaFile.id == file_id,
-            MediaFile.redaction_status == redaction_defaults.REDACTION_STATUS_PROCESSING,
-        )
-        .values(**values)
-        .execution_options(synchronize_session=False)
-    )
+    written = write_scan_result(db, file_id, redaction_defaults.REDACTION_STATUS_PROCESSING, values)
     db.commit()
-    return bool(getattr(result, "rowcount", 0))
+    return written

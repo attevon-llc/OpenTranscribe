@@ -32,7 +32,9 @@ from starlette.types import Message
 from starlette.websockets import WebSocket
 from starlette.websockets import WebSocketState
 
-from app.api import websockets as ws_module
+import app.api.websockets.connection_manager as connection_manager_websockets
+import app.api.websockets.endpoint as endpoint_websockets
+import app.api.websockets.handshake as handshake_websockets
 from app.models.user import User
 from tests.fixtures.ws_handshake import access_token
 from tests.fixtures.ws_handshake import authenticate_frame
@@ -58,20 +60,20 @@ def owner(db_session) -> User:
 def threads(monkeypatch) -> dict[str, int]:
     """Record which thread authenticated the socket and which one registered it."""
     seen: dict[str, int] = {}
-    authenticate = ws_module._try_authenticate_token
+    authenticate = handshake_websockets._try_authenticate_token
 
     def _recording_authenticate(*args: Any, **kwargs: Any) -> Any:
         seen["authenticate"] = threading.get_ident()
         return authenticate(*args, **kwargs)
 
-    connect = ws_module.manager.connect
+    connect = connection_manager_websockets.manager.connect
 
     def _recording_connect(*args: Any, **kwargs: Any) -> None:
         seen["event_loop"] = threading.get_ident()
         connect(*args, **kwargs)
 
-    monkeypatch.setattr(ws_module, "_try_authenticate_token", _recording_authenticate)
-    monkeypatch.setattr(ws_module.manager, "connect", _recording_connect)
+    monkeypatch.setattr(handshake_websockets, "_try_authenticate_token", _recording_authenticate)
+    monkeypatch.setattr(connection_manager_websockets.manager, "connect", _recording_connect)
     return seen
 
 
@@ -86,7 +88,7 @@ def test_the_mounted_ws_route_is_still_the_endpoint():
     from app.main import app
 
     routes = [r for r in app.routes if isinstance(r, WebSocketRoute) and r.path == "/api/ws"]
-    assert [r.endpoint for r in routes] == [ws_module.websocket_endpoint]
+    assert [r.endpoint for r in routes] == [endpoint_websockets.websocket_endpoint]
 
 
 def test_cookie_handshake_authenticates_off_the_event_loop(client, owner, threads):
@@ -130,7 +132,9 @@ class _Peer:
 _EVENT = {"type": "cache_invalidate", "data": {}}
 
 
-def _deliver(manager: ws_module.ConnectionManager, fan_out: Callable[[], Any]) -> None:
+def _deliver(
+    manager: connection_manager_websockets.ConnectionManager, fan_out: Callable[[], Any]
+) -> None:
     """Run one fan-out and wait for its queued frames to be written (M7: it only enqueues)."""
 
     async def _main() -> None:
@@ -141,7 +145,7 @@ def _deliver(manager: ws_module.ConnectionManager, fan_out: Callable[[], Any]) -
 
 
 def test_a_broadcast_survives_sockets_joining_and_leaving_mid_fan_out():
-    manager = ws_module.ConnectionManager()
+    manager = connection_manager_websockets.ConnectionManager()
     first, leaver, newcomer = _Peer(), _Peer(), _Peer()
 
     def _churn() -> None:
@@ -165,7 +169,7 @@ def test_a_broadcast_survives_sockets_joining_and_leaving_mid_fan_out():
 
 def test_a_broadcast_survives_a_user_connecting_mid_fan_out():
     """The dict growing under the iterator raised and killed the whole fan-out."""
-    manager = ws_module.ConnectionManager()
+    manager = connection_manager_websockets.ConnectionManager()
     first, second, newcomer = _Peer(), _Peer(), _Peer()
     first.on_send = lambda: manager.connect(newcomer.socket, 3)
     manager.connect(first.socket, 1)
@@ -178,7 +182,7 @@ def test_a_broadcast_survives_a_user_connecting_mid_fan_out():
 
 
 def test_a_personal_message_reaches_every_tab_when_one_closes_mid_send():
-    manager = ws_module.ConnectionManager()
+    manager = connection_manager_websockets.ConnectionManager()
     closing, second, third = _Peer(), _Peer(), _Peer()
     closing.on_send = lambda: manager.disconnect(closing.socket, 7)  # the tab goes away
     for peer in (closing, second, third):
@@ -227,7 +231,7 @@ class _TimedPeer(_Peer):
 
 
 def _timed(
-    manager: ws_module.ConnectionManager, coro_factory: Callable[[], Any]
+    manager: connection_manager_websockets.ConnectionManager, coro_factory: Callable[[], Any]
 ) -> tuple[float, float]:
     """Run one fan-out until its frames are written; return ``(start, elapsed)``.
 
@@ -251,11 +255,13 @@ def _timed(
 
 @pytest.fixture
 def short_send_timeout(monkeypatch) -> None:
-    monkeypatch.setattr(ws_module, "WS_SEND_TIMEOUT_S", _SEND_TIMEOUT_S, raising=False)
+    monkeypatch.setattr(
+        connection_manager_websockets, "WS_SEND_TIMEOUT_S", _SEND_TIMEOUT_S, raising=False
+    )
 
 
 def test_a_stalled_client_does_not_delay_a_broadcast_to_the_others(short_send_timeout):
-    manager = ws_module.ConnectionManager()
+    manager = connection_manager_websockets.ConnectionManager()
     stalled, fast = _StalledPeer(), _TimedPeer()
     # The stalled socket comes FIRST, so a sequential fan-out reaches it before the other.
     manager.connect(stalled.socket, 1)
@@ -274,7 +280,7 @@ def test_a_stalled_client_does_not_delay_a_broadcast_to_the_others(short_send_ti
 
 
 def test_a_stalled_tab_does_not_delay_the_same_users_other_tab(short_send_timeout):
-    manager = ws_module.ConnectionManager()
+    manager = connection_manager_websockets.ConnectionManager()
     stalled, fast = _StalledPeer(), _TimedPeer()
     manager.connect(stalled.socket, 7)
     manager.connect(fast.socket, 7)
@@ -288,7 +294,7 @@ def test_a_stalled_tab_does_not_delay_the_same_users_other_tab(short_send_timeou
 
 def test_a_dropped_socket_is_not_written_to_again(short_send_timeout):
     """After the drop, the next event goes only to the live socket and does not wait."""
-    manager = ws_module.ConnectionManager()
+    manager = connection_manager_websockets.ConnectionManager()
     stalled, fast = _StalledPeer(), _TimedPeer()
     manager.connect(stalled.socket, 1)
     manager.connect(fast.socket, 2)
@@ -304,7 +310,7 @@ def test_a_dropped_socket_is_not_written_to_again(short_send_timeout):
 
 def test_the_socket_can_still_disconnect_itself_after_a_drop():
     """The socket's own coroutine runs disconnect() after the fan-out already dropped it."""
-    manager = ws_module.ConnectionManager()
+    manager = connection_manager_websockets.ConnectionManager()
     peer = _Peer()
     manager.connect(peer.socket, 4)
     manager.disconnect(peer.socket, 4)

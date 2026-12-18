@@ -98,7 +98,7 @@ def recorded(monkeypatch):
         return bucket.under(prefix, exact=exact)
 
     monkeypatch.setattr("app.services.storage.storage_versions.remove_completely", remove)
-    monkeypatch.setattr("app.services.storage.minio_service.minio_client", bucket)
+    monkeypatch.setattr("app.services.storage.client.minio_client", bucket)
     monkeypatch.setattr(stores_external, "_count_versions", count)
     return calls
 

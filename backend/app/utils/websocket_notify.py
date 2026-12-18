@@ -13,7 +13,7 @@ excerpt): it consults the same quarantine-suppression predicates the read
 surfaces (``exclude_unavailable``/``is_unavailable``) already enforce, so a live WS
 push cannot disclose what a taken-down file's 404 already hides (issue #908).
 
-The Redis subscriber in ``app.api.websockets`` picks up the published message and
+The Redis subscriber in ``app.api.websockets.redis_bridge`` picks up the published message and
 forwards it to the user's active WebSocket connections.
 """
 

@@ -14,9 +14,9 @@ from typing import Any
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import joinedload
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
+from app.models.transcript_segment import TranscriptSegment
 from app.services.access.permission_service import org_scope_pred
 
 

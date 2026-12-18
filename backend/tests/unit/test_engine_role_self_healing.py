@@ -23,8 +23,8 @@ import pytest
 
 from app.core.config import settings
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.media import TranscriptSegment
+from app.models.task import Task
+from app.models.transcript_segment import TranscriptSegment
 from app.services.embeddings.types import EmbeddingProviderError
 from app.services.search.file_index_metadata import FileIndexMetadata
 from tests.unit._fake_liveness_redis import install_fake_redis
@@ -335,7 +335,7 @@ def voiceprint_world(db_session, normal_user, monkeypatch):
         patch("app.services.jobs.task_status.create_task_record", side_effect=create_or_reuse),
         patch.object(mod, "voiceprints_allowed", return_value=True),
         patch.object(mod, "_extract_aggregated_embeddings", side_effect=unavailable),
-        patch("app.services.storage.minio_service.cleanup_temp_audio"),
+        patch("app.services.storage.temp_audio.cleanup_temp_audio"),
     ):
         yield mod.extract_speaker_embeddings_task, media, pipeline_id, calls, db_session
 

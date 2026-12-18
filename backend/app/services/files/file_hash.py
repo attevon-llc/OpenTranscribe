@@ -93,7 +93,7 @@ def _only_live_files(query: Query[MediaFile]) -> Query[MediaFile]:
     from sqlalchemy import and_
     from sqlalchemy import or_
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.services.files.file_availability import available_pred
 
@@ -265,7 +265,7 @@ def cleanup_failed_duplicates(
     from sqlalchemy import and_
     from sqlalchemy import or_
 
-    from app.models.media import FileStatus
+    from app.core.enums import FileStatus
     from app.models.media import MediaFile
     from app.services.files.file_cleanup_service import purge_media_file
 

@@ -31,7 +31,7 @@ import uuid
 import pytest
 from fastapi import HTTPException
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.files import file_cleanup_service
 from app.tasks.files import cleanup

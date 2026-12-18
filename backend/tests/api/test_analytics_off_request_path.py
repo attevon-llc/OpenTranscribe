@@ -13,8 +13,8 @@ import pytest
 from fastapi import status
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 from tests.query_budget import count_statements
 
 ANALYTICS_WRITE = r"^\s*(INSERT INTO|UPDATE|DELETE FROM)\s+analytics\b"

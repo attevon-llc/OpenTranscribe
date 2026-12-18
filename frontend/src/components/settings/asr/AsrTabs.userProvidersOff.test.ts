@@ -37,6 +37,9 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 beforeEach(() => {

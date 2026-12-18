@@ -32,9 +32,9 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.models.media import Analytics
+from app.models.analytics import Analytics
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.schemas.media import InterruptionStats
 from app.schemas.media import OverallAnalytics
 from app.schemas.media import QuestionStats

@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 pytestmark = pytest.mark.xdist_group("privacy_system_settings")
 
@@ -254,9 +254,7 @@ def voiceprint_task(monkeypatch):
     )
     for quiet in ("_set_task_progress", "_close_pipeline_task"):
         monkeypatch.setattr(mod, quiet, lambda *a, **k: None)
-    monkeypatch.setattr(
-        "app.services.storage.minio_service.cleanup_temp_audio", lambda *a, **k: None
-    )
+    monkeypatch.setattr("app.services.storage.temp_audio.cleanup_temp_audio", lambda *a, **k: None)
     return record
 
 

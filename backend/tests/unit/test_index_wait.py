@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from tests.fixtures import index_wait
 from tests.fixtures.index_wait import NO_TASK_YET
 from tests.fixtures.index_wait import IndexingError

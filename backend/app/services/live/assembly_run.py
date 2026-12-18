@@ -27,7 +27,7 @@ from app.services.live import archive_assembly as assembly
 from app.services.live import archive_recovery
 from app.services.live import assembly_queries as aq
 from app.services.live.archive_keys import archive_key
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
 from app.services.transcription.error_categorization_service import LIVE_RECORDING_FAILED_MESSAGE
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 

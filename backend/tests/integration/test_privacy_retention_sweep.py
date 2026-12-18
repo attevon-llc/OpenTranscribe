@@ -27,7 +27,7 @@ from app.services.privacy import dsr_queries
 from app.services.privacy import export_queries
 from app.services.privacy import profile_privacy_queries
 from app.services.privacy import retention_steps
-from app.services.storage.minio_service import minio_client
+from app.services.storage.client import minio_client
 from tests.fixtures.privacy_purge import capture_purges
 from tests.integration import privacy_lifecycle_world as pl
 

@@ -31,8 +31,8 @@ from app.models.chat import ROLE_ASSISTANT
 from app.models.chat import ROLE_USER
 from app.models.chat import ChatConversation
 from app.models.chat import ChatMessage
-from app.models.media import TranscriptSegment
 from app.models.topic import TopicSuggestion
+from app.models.transcript_segment import TranscriptSegment
 from app.services.audit import audit_outbox
 from app.services.audit import content_audit
 from app.services.system.system_settings_service import set_setting
@@ -105,7 +105,7 @@ def redis(monkeypatch) -> _Redis:
 def presign(monkeypatch):
     # Presigning issues a bucket-region lookup over the network; the URL is never asserted.
     monkeypatch.setattr(
-        "app.services.storage.minio_service.get_presigned_download_url",
+        "app.services.storage.presigned.get_presigned_download_url",
         lambda *args, **kwargs: "https://storage.test/presigned/clip.mp3",
     )
 

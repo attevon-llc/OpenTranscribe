@@ -210,12 +210,12 @@ class TestOrdering:
         assert [a for a, _ in store.calls].count("s3:PutObjectTagging") == 1
 
     def test_storage_calls_use_the_bounded_takedown_client(self, monkeypatch):
-        from app.services.storage import minio_service
+        import app.services.storage.client as client_minio_service
 
         file = _file()
         bounded = _store(monkeypatch, file)
-        monkeypatch.setattr(minio_service, "minio_client", FakeTaggingStore(deny=[PUT_TAGS]))
-        monkeypatch.setattr(minio_service, "get_takedown_client", lambda: bounded)
+        monkeypatch.setattr(client_minio_service, "minio_client", FakeTaggingStore(deny=[PUT_TAGS]))
+        monkeypatch.setattr(client_minio_service, "get_takedown_client", lambda: bounded)
 
         report = media_revocation.revoke_media(file)
 
@@ -223,7 +223,7 @@ class TestOrdering:
         assert bounded.quarantined(file.storage_path) is True
 
     def test_a_concurrent_writer_that_undoes_the_tag_is_caught_by_the_read_back(self, monkeypatch):
-        from app.services.storage.minio_service import write_object_quarantine_tag
+        from app.services.storage.object_controls import write_object_quarantine_tag
 
         store = install(monkeypatch, FakeTaggingStore(objects=["k"]), native_s3=False)
         real_set = store.set_object_tags

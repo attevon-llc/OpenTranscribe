@@ -97,19 +97,16 @@ def _hit(file_uuid: str, content: str, *, index: int = 0, digest: bool = False) 
     )
 
 
-class _LangQuery:
-    def filter(self, *_args, **_kwargs):
-        return self
-
+class _LangRows:
     def all(self):
-        return [("es",), ("en",)]
+        return ["es", "en"]
 
 
 class _LangDb:
     """The one real Postgres read left unstubbed: ``describe_context_languages``."""
 
-    def query(self, *_args, **_kwargs):
-        return _LangQuery()
+    def scalars(self, *_args, **_kwargs):
+        return _LangRows()
 
 
 @contextmanager

@@ -29,7 +29,7 @@ from app.auth.audit_events import AuditEventType
 from app.core.exceptions import DomainError
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.db.base import get_db
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass

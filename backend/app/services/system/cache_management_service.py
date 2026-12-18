@@ -24,8 +24,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.services.media.video_processing_service import VideoProcessingService
+from app.services.storage.errors import STORAGE_UNAVAILABLE_ERRORS
 from app.services.storage.minio_bucket_admin import MinIOService
-from app.services.storage.minio_service import STORAGE_UNAVAILABLE_ERRORS
 from app.services.system import system_settings_service
 
 if TYPE_CHECKING:

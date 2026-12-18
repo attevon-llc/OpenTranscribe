@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from fixtures.speaker_cleanup_seams import make_file
 from sqlalchemy import select
 
-from app.models.media import Task
+from app.models.task import Task
 from app.scripts.demo_seed import processing
 from app.services.files.file_provenance_view import build_processing_steps
 

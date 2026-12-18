@@ -18,8 +18,8 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 #: A gap shorter than this joins two segments of one speaker into one turn.
 TURN_MERGE_GAP_S = 0.5

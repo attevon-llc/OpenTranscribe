@@ -26,6 +26,8 @@ from app.core.env import parse_bool
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.organizations.tenant_limits import RedactionFloor as TenantRedactionFloor
 from app.services.organizations.tenant_limits import resolve_redaction_floor
+from app.services.redaction.redaction_queries import distinct_user_setting_values
+from app.services.redaction.redaction_queries import user_setting_values
 
 # Re-imported, NOT redefined (issue #545). The copy that used to live here returned "en" for
 # every sentinel and echoed everything else verbatim, which is what made `detector_language_
@@ -102,17 +104,7 @@ def _parse_float(raw: str | None, default: float) -> float:
 
 
 def _load_user_prefs(db: Session, user_id: int) -> dict[str, str]:
-    from app import models
-
-    rows = (
-        db.query(models.UserSetting)
-        .filter(
-            models.UserSetting.user_id == user_id,
-            models.UserSetting.setting_key.in_(_USER_KEYS),
-        )
-        .all()
-    )
-    return {str(r.setting_key): str(r.setting_value) for r in rows}
+    return user_setting_values(db, user_id, _USER_KEYS)
 
 
 _ADMIN_POLICY_KEYS = (
@@ -553,21 +545,14 @@ def redaction_is_in_use(db: Session) -> bool:
     Returns:
         True if some user's or the admin's policy can activate masking.
     """
-    from app import models
-
     if _load_admin_policy(db)["forced_categories"]:
         return True
 
     # DISTINCT over the values, not a row per user: the answer is a property of
     # the deployment, and the parse stays the one in this module rather than a
     # second truthiness rule written in SQL.
-    values = (
-        db.query(models.UserSetting.setting_value)
-        .filter(models.UserSetting.setting_key == "redaction_enabled")
-        .distinct()
-        .all()
-    )
-    return any(parse_bool(row[0], False) for row in values)
+    values = distinct_user_setting_values(db, "redaction_enabled")
+    return any(parse_bool(value, False) for value in values)
 
 
 def blocking_detector_failures(

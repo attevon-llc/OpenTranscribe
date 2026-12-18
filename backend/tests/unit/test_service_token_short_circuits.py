@@ -14,7 +14,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.security import SecurityScopes
 
-from app.api import websockets
+import app.api.websockets.handshake as handshake_websockets
 from app.api.endpoints.auth import dependencies
 from app.api.endpoints.auth import lifecycle_gates
 from app.auth import provider_registry
@@ -101,7 +101,7 @@ def test_optional_auth_treats_a_service_token_as_anonymous(seams):
 
 
 def test_the_websocket_handshake_refuses_a_service_token(seams):
-    assert websockets._try_authenticate_token(_TOKEN, _NO_DB, _request()) is None
+    assert handshake_websockets._try_authenticate_token(_TOKEN, _NO_DB, _request()) is None
     assert seams["verify_external"] == []
 
 

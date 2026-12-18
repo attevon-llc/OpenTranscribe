@@ -17,10 +17,10 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.constants.speakers import SPEAKER_SHORT_SEGMENT_MIN_DURATION
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
+from app.models.transcript_segment import TranscriptSegment
 
 
 def speakers_of_file(db: Session, file_id: int) -> list[Speaker]:

@@ -61,12 +61,12 @@ class SummaryPlaneMixin(BulkIndexMixin, OrphanProbeMixin):
         """
         try:
             from app.db.session_utils import session_scope
-            from app.models.media import MediaFile
             from app.services.ingest_artifacts import generate_file_artifacts
             from app.services.ingest_artifacts.service import hidden_speaker_names
+            from app.services.search.reindex_queries import get_media_file
 
             with session_scope() as db:
-                media_file = db.query(MediaFile).filter(MediaFile.id == file_id).one_or_none()
+                media_file = get_media_file(db, file_id)
                 if media_file is None:
                     return 0
                 # `reindex_task._load_reindex_page` defers `summary_data` on the

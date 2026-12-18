@@ -145,9 +145,9 @@ def test_the_opt_out_makes_no_storage_call(monkeypatch):
 
 def test_without_an_override_it_uses_the_bounded_probe_client(monkeypatch):
     store = FakeTaggingStore()
-    monkeypatch.setattr("app.services.storage.minio_service.get_probe_client", lambda: store)
+    monkeypatch.setattr("app.services.storage.client.get_probe_client", lambda: store)
     monkeypatch.setattr(
-        "app.services.storage.minio_service.minio_client", FakeTaggingStore(deny=["s3:PutObject"])
+        "app.services.storage.client.minio_client", FakeTaggingStore(deny=["s3:PutObject"])
     )
 
     probe = probe_mod.report_native_s3_tagging_posture()

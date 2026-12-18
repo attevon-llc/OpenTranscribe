@@ -332,8 +332,7 @@ def _scope_db(rows):
     regardless of what it passed in.
     """
     db = MagicMock()
-    query = db.query.return_value.outerjoin.return_value.filter.return_value
-    query.filter.return_value.all.return_value = rows
+    db.execute.return_value.all.return_value = rows
     return db
 
 
@@ -382,14 +381,14 @@ def test_an_empty_scope_maps_to_nothing_without_touching_the_database():
 
     db = MagicMock()
     assert scope_digest_hits(db, []) == []
-    assert db.query.called is False
+    assert db.execute.called is False
 
 
 def test_a_failed_scope_read_degrades_rather_than_breaking_the_turn():
     from app.services.chat.mapreduce import scope_digest_hits
 
     db = MagicMock()
-    db.query.side_effect = RuntimeError("postgres is down")
+    db.execute.side_effect = RuntimeError("postgres is down")
     assert scope_digest_hits(db, ["uuid-1"]) == []
 
 

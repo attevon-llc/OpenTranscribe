@@ -103,3 +103,28 @@ def test_the_pre_render_page_walks_the_primary_key(seed_session):
 
     assert_no_seq_scan(plan, "media_file")
     assert_index_used(plan, "media_file_pkey")
+
+
+_BY_PRIMARY_KEY = {
+    "file_uuid_of": lambda db: queries.file_uuid_of(db, 1),
+    "set_pre_render_path": lambda db: queries.set_pre_render_path(db, 1, "p.m4a", {"k": 1}),
+    "retire_stored_render": lambda db: queries.retire_stored_render(db, 1, "p.m4a"),
+    "store_profile": lambda db: queries.store_profile(db, 1, {"k": 1}),
+    "store_profile_if_missing": lambda db: queries.store_profile_if_missing(db, 1, {"k": 1}),
+    "clear_legacy_rendition": lambda db: queries.clear_legacy_rendition(db, 1, "p.m4a", {"k": 1}),
+}
+
+
+#: These two also match on the stored path, which has its own unique index
+#: (``uq_media_file_playback_path``); the planner takes it over the primary key.
+_BY_PLAYBACK_PATH = {"retire_stored_render", "clear_legacy_rendition"}
+
+
+@pytest.mark.parametrize("name", sorted(_BY_PRIMARY_KEY))
+def test_a_playback_write_or_key_read_is_one_index_lookup(seed_session, name):
+    plan = explain_last(seed_session, lambda: _BY_PRIMARY_KEY[name](seed_session), forced=True)
+
+    assert_no_seq_scan(plan, "media_file")
+    assert_index_used(
+        plan, "uq_media_file_playback_path" if name in _BY_PLAYBACK_PATH else "media_file_pkey"
+    )

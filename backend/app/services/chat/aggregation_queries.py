@@ -411,7 +411,7 @@ def _occurrence_count(
     from sqlalchemy import select
 
     from app.models.media import MediaFile
-    from app.models.media import TranscriptSegment
+    from app.models.transcript_segment import TranscriptSegment
 
     scoped_predicate = _accessible_scoped_files(
         db, user_id, organization_id, file_uuids, exclude_file_uuids
@@ -439,3 +439,21 @@ def _occurrence_count(
 def _posix_escape(value: str) -> str:
     """Escape a literal for a POSIX ERE, which is not Python's regex dialect."""
     return re.sub(r"([\\.^$*+?()\[\]{}|])", r"\\\1", value)
+
+
+def speaker_facts_rows(db: Session, scoped_predicate: ColumnElement[bool]) -> list[Any]:
+    """``(uuid, facts)`` of every file the predicate admits; ``facts`` is NULL without a row."""
+    from sqlalchemy import select
+
+    from app.models.file_facts import FileFacts
+    from app.models.media import MediaFile
+
+    return list(
+        db.execute(
+            select(MediaFile.uuid, FileFacts.facts)
+            .select_from(MediaFile)
+            .outerjoin(FileFacts, FileFacts.media_file_id == MediaFile.id)
+            .where(scoped_predicate)
+            .order_by(MediaFile.id)
+        ).all()
+    )

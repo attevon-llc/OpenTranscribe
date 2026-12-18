@@ -72,7 +72,7 @@ def _drift(file_uuid: str) -> dict:
 def _thumbnail(file_uuid: str) -> dict:
     from app.db.base import SessionLocal
     from app.models.media import MediaFile
-    from app.services.storage.minio_service import object_exists_and_size, range_read
+    from app.services.storage.objects import object_exists_and_size, range_read
 
     db = SessionLocal()
     try:

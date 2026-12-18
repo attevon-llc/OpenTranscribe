@@ -14,12 +14,12 @@ from typing import Any
 
 from redis.exceptions import RedisError
 from sqlalchemy import ColumnElement
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.services.chat import citation_scrub
+from app.services.files import file_cleanup_queries
 from app.services.holds.hold_guard import LEGAL_HOLD_REFUSAL
 from app.services.holds.hold_guard import hold_state
 from app.services.playback.purge_service import queue_purge as queue_playback_purge
@@ -71,7 +71,7 @@ def delete_file_storage_artifacts(
         original was deleted" it used to. The per-artifact detail is logged.
     """
     from app.services.playback.pre_render_storage import delete_playback_artifact
-    from app.services.storage.minio_service import delete_file
+    from app.services.storage.objects import delete_file
 
     all_deleted = True
     for path_key in ("storage_path", "thumbnail_path", "playback_path"):
@@ -217,12 +217,9 @@ def _speaker_impact_of_file(db: Session, file: MediaFile) -> "SpeakerImpact":
     averaged them in. Read by ``speaker_cleanup.capture_speaker_impact``, the same capture
     every per-speaker removal path uses; column-only, so no ORM instance escapes the plan.
     """
-    from app.models.speaker import Speaker
     from app.services.speakers.speaker_cleanup import capture_speaker_impact
 
-    speaker_ids = [
-        int(row[0]) for row in db.query(Speaker.id).filter(Speaker.media_file_id == file.id)
-    ]
+    speaker_ids = file_cleanup_queries.speaker_ids_of_file(db, file.id)
     return capture_speaker_impact(db, speaker_ids, removed=False, reindex=False)
 
 
@@ -346,17 +343,12 @@ def _lock_and_recheck(
     inserts a ``content_hold_file`` row, whose foreign key check needs ``FOR KEY SHARE`` on
     this row, and both conflict with ``FOR UPDATE``.
     """
-    locked = db.execute(
-        select(MediaFile.id).where(MediaFile.id == file_id).with_for_update(of=MediaFile)
-    ).first()
-    if locked is None:
+    if not file_cleanup_queries.lock_file_row(db, file_id):
         return "gone", None
     hold = hold_state(db, file_id)
     if hold.held:
         return "held", hold
-    if eligible is not None and (
-        db.execute(select(MediaFile.id).where(MediaFile.id == file_id, eligible)).first() is None
-    ):
+    if eligible is not None and not file_cleanup_queries.file_is_eligible(db, file_id, eligible):
         return "ineligible", None
     return None
 

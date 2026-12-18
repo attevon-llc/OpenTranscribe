@@ -32,12 +32,12 @@ def client(db_session, monkeypatch) -> Iterator[TestClient]:
 @pytest.fixture
 def exhausted_pool(monkeypatch):
     """Every session checkout times out, as with a saturated pool."""
-    from app.api import websockets as ws_module
+    import app.api.websockets.handshake as handshake_websockets
 
     def _raise(*_a, **_k):
         raise PoolTimeoutError("QueuePool limit of size 5 overflow 10 reached", None, None)
 
-    monkeypatch.setattr(ws_module, "session_scope", _raise)
+    monkeypatch.setattr(handshake_websockets, "session_scope", _raise)
 
 
 def _close_code(exc: pytest.ExceptionInfo[WebSocketDisconnect]) -> int:

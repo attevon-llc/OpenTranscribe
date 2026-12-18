@@ -388,7 +388,7 @@ class TestWebSocketAuthExternalBranch:
     via the registered verifier; the community path stays local-JWT only."""
 
     def test_external_token_authenticates_socket(self, db_session):
-        from app.api.websockets import _try_authenticate_token
+        from app.api.websockets.handshake import _try_authenticate_token
 
         ident = _identity()
         register_verifier(EXTERNAL_PROVIDER, FakeVerifier("ws-ext-token", ident))
@@ -399,7 +399,7 @@ class TestWebSocketAuthExternalBranch:
         assert user.external_id == ident.external_id
 
     def test_non_matching_token_returns_none(self, db_session):
-        from app.api.websockets import _try_authenticate_token
+        from app.api.websockets.handshake import _try_authenticate_token
 
         register_verifier(EXTERNAL_PROVIDER, FakeVerifier("only-this", _identity()))
 
@@ -409,7 +409,7 @@ class TestWebSocketAuthExternalBranch:
         )
 
     def test_inactive_external_user_returns_none(self, db_session):
-        from app.api.websockets import _try_authenticate_token
+        from app.api.websockets.handshake import _try_authenticate_token
 
         ident = _identity()
         user = sync_external_user_to_db(db_session, ident)
@@ -420,7 +420,7 @@ class TestWebSocketAuthExternalBranch:
         assert _try_authenticate_token("tok", db_session, websocket=fake_websocket()) is None
 
     def test_community_path_no_verifier_local_only(self, db_session):
-        from app.api.websockets import _try_authenticate_token
+        from app.api.websockets.handshake import _try_authenticate_token
 
         # No verifier registered (community edition): an external-looking token
         # that isn't a valid local JWT yields None.

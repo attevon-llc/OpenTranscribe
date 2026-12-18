@@ -13,11 +13,11 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.exceptions import StorageError
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.storage import storage_recovery_service as recovery
-from app.services.storage.minio_service import storage_failure
+from app.services.storage.errors import storage_failure
 
 
 class _FakeObj:

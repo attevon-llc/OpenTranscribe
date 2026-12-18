@@ -35,6 +35,7 @@ from urllib3.exceptions import HTTPError
 
 from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
+from app.core.enums import FileStatus
 from app.core.exceptions import DomainError
 from app.core.exceptions import StorageError
 from app.core.locked_settings import effective_whisper_model
@@ -42,7 +43,6 @@ from app.db.base import get_db
 from app.legal.processing_gate import check_processing_allowed_for_file
 from app.legal.processing_gate import mark_file_refused
 from app.legal.processing_gate import refusal_error
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
 from app.services.files.file_route_queries import get_owned_file_by_uuid
@@ -193,7 +193,7 @@ def _read_header_or_503(file_id: str, storage_path: str) -> bytes:
     The row survives so the documented idempotent retry of /complete can validate it.
     """
     from app.api.overload_response import retry_after_headers
-    from app.services.storage.minio_service import range_read
+    from app.services.storage.objects import range_read
     from app.utils.file_validation import HEADER_READ_SIZE
 
     try:
@@ -218,7 +218,7 @@ def _verify_object_landed(
     """
     from urllib3.exceptions import MaxRetryError
 
-    from app.services.storage.minio_service import object_exists_and_size
+    from app.services.storage.objects import object_exists_and_size
 
     # Verify the object actually landed in MinIO — trust but verify. A confirmed
     # NoSuchKey (None) means the presigned PUT never completed; anything else
@@ -346,7 +346,7 @@ def complete_upload(
             request.file_id,
             minio_size,
         )
-        from app.services.storage.minio_service import delete_file
+        from app.services.storage.objects import delete_file
 
         with contextlib.suppress(Exception):
             delete_file(storage_path)
@@ -369,7 +369,7 @@ def complete_upload(
         )
         benchmark_timing.mark(request.task_id, "http_validation_end")
         if not is_valid:
-            from app.services.storage.minio_service import delete_file
+            from app.services.storage.objects import delete_file
 
             logger.warning(f"Rejecting presigned upload {request.file_id}: {validation_detail}")
             try:

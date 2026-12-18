@@ -112,8 +112,8 @@ class TestSpeakerAttributeTaskWiring:
     def test_detect_speaker_attributes_speaker_updated_uses_file_uuid(
         self, bridge_session, monkeypatch
     ):
-        from app.models.media import TranscriptSegment
         from app.models.speaker import Speaker
+        from app.models.transcript_segment import TranscriptSegment
         from app.tasks.speakers import speaker_attribute_task as sat
 
         db = bridge_session

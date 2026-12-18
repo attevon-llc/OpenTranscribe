@@ -7204,5 +7204,12 @@
   "orgAudit.event.requestReceived": "データ主体リクエストを受領しました",
   "orgAudit.event.requestStatusChanged": "データ主体リクエストのステータスを変更しました",
   "orgAudit.event.profileDeleted": "話者プロフィールを削除しました",
-  "orgAudit.event.profileViewed": "話者プロフィールを閲覧しました"
+  "orgAudit.event.profileViewed": "話者プロフィールを閲覧しました",
+  "settings.registry.envSuppliedNote": ".env で設定済みで、まだここには保存されていません: {{names}}。ここで保存した値は .env の値より優先されます。",
+  "settings.registry.saved": "保存しました。",
+  "settings.registry.saveFailed": "設定を保存できませんでした。",
+  "settings.registry.useDefault": ".env または既定値を使う",
+  "settings.registry.source.database": "ここに保存済み",
+  "settings.registry.source.env": ".env で設定",
+  "settings.registry.source.default": "コードの既定値"
 }

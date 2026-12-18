@@ -25,11 +25,11 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.enums import FileStatus
 from app.core.task_cancellation import CANCEL_KEY
 from app.core.task_config import TaskRecoveryConfig
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task
+from app.models.task import Task
 from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.jobs.task_recovery_service import TaskRecoveryService
 from tests.unit._fake_liveness_redis import BrokenRedis

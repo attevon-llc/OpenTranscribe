@@ -24,15 +24,9 @@
 
 set -e
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
-info() { echo -e "${BLUE}[watch-test]${NC} $1"; }
-success() { echo -e "${GREEN}[watch-test]${NC} $1"; }
-warn() { echo -e "${YELLOW}[watch-test]${NC} $1"; }
-err() { echo -e "${RED}[watch-test]${NC} $1"; }
+# shellcheck source=scripts/lib/log.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
+OT_LOG_TAG=watch-test
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -43,7 +37,7 @@ TARGET_DIR="${1:-${WATCH_HOST_PATH:-$REPO_ROOT/watch}}"
 PREFIX="${OT_CONTAINER_PREFIX:-opentranscribe}"
 
 if ! command -v ffmpeg >/dev/null 2>&1; then
-    err "ffmpeg not found on the host. Install ffmpeg or run inside the backend container."
+    print_error "ffmpeg not found on the host. Install ffmpeg or run inside the backend container."
     exit 1
 fi
 
@@ -62,7 +56,7 @@ gen_audio() { # name duration freq
         -f lavfi -i "sine=frequency=$3:duration=$2" -c:a libmp3lame "$WORK/$1" </dev/null
 }
 
-info "Generating test media with ffmpeg..."
+print_info "Generating test media with ffmpeg..."
 gen_video "meeting_2026_P001.mp4" 3 440
 gen_video "meeting_2026_P002.mp4" 3 494
 gen_video "meeting_2026_P003.mp4" 3 523
@@ -71,27 +65,27 @@ cp "$WORK/standalone_talk.mp4" "$WORK/duplicate_of_talk.mp4"
 gen_video "old_recording.mp4" 2 330
 gen_audio "podcast.mp3" 3 392
 echo "These are reviewer notes, not media." >"$WORK/notes.txt"
-success "Generated $(find "$WORK" -type f | wc -l) test files"
+print_success "Generated $(find "$WORK" -type f | wc -l) test files"
 
 # ---- local folder ----
-info "Seeding local watch folder: $TARGET_DIR"
+print_info "Seeding local watch folder: $TARGET_DIR"
 mkdir -p "$TARGET_DIR"
 cp "$WORK"/* "$TARGET_DIR"/
 # Backdate the old file ~90 days so skip_files_older_than_days catches it.
 if touch -d "90 days ago" "$TARGET_DIR/old_recording.mp4" 2>/dev/null; then
-    success "Backdated old_recording.mp4 (~90 days) for age-skip testing"
+    print_success "Backdated old_recording.mp4 (~90 days) for age-skip testing"
 else
-    warn "Could not backdate old_recording.mp4 (touch -d unsupported)"
+    print_warning "Could not backdate old_recording.mp4 (touch -d unsupported)"
 fi
 # appuser in the backend image is uid 1000 / gid 999, not 1000:1000 (issue #580).
 chown -R "${CONTAINER_UID_GID:-1000:999}" "$TARGET_DIR" 2>/dev/null || true
-success "Local folder seeded"
+print_success "Local folder seeded"
 
 # ---- MinIO S3 bucket (optional) ----
 # Seed via the backend container's boto3 (always present) rather than mc, which
 # isn't reliably available in the MinIO image.
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${PREFIX}-backend"; then
-    info "Seeding MinIO bucket 'watch-source-test' via backend boto3 (${PREFIX}-backend)..."
+    print_info "Seeding MinIO bucket 'watch-source-test' via backend boto3 (${PREFIX}-backend)..."
     for f in standalone_talk.mp4 podcast.mp3 meeting_2026_P001.mp4 meeting_2026_P002.mp4; do
         docker cp "$WORK/$f" "${PREFIX}-backend:/tmp/$f" 2>/dev/null || true
     done
@@ -110,22 +104,22 @@ for f in ("standalone_talk.mp4", "podcast.mp3", "meeting_2026_P001.mp4", "meetin
     if os.path.exists(p):
         c.upload_file(p, "watch-source-test", f)
 print("ok")
-PY' >/dev/null 2>&1 && success "MinIO bucket 'watch-source-test' seeded (endpoint: http://minio:9000)" ||
-        warn "Could not seed S3 bucket via backend"
+PY' >/dev/null 2>&1 && print_success "MinIO bucket 'watch-source-test' seeded (endpoint: http://minio:9000)" ||
+        print_warning "Could not seed S3 bucket via backend"
 else
-    warn "Backend container not running; skipped S3 seed"
+    print_warning "Backend container not running; skipped S3 seed"
 fi
 
 # ---- SMB test share (optional) ----
 if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${PREFIX}-smb-test"; then
-    info "Seeding SMB test share (${PREFIX}-smb-test)..."
+    print_info "Seeding SMB test share (${PREFIX}-smb-test)..."
     for f in standalone_talk.mp4 podcast.mp3 meeting_2026_P001.mp4 meeting_2026_P002.mp4 meeting_2026_P003.mp4; do
         docker cp "$WORK/$f" "${PREFIX}-smb-test:/share/$f" 2>/dev/null || true
     done
-    success "SMB share seeded (smb://smb-test/media — testuser/testpass)"
+    print_success "SMB share seeded (smb://smb-test/media — testuser/testpass)"
 else
-    warn "SMB test container not running; start with --with-smb-test to seed it"
+    print_warning "SMB test container not running; start with --with-smb-test to seed it"
 fi
 
 echo ""
-success "Done. Configure watch sources in Settings → Watch Sources, then 'Scan Now'."
+print_success "Done. Configure watch sources in Settings → Watch Sources, then 'Scan Now'."

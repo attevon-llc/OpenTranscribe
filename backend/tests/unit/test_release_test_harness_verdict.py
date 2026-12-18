@@ -48,6 +48,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _TEST_UPGRADE = _REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
 _TEST_FRESH_INSTALL = _REPO_ROOT / "scripts" / "release-tests" / "test-fresh-install.sh"
@@ -62,7 +64,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _read(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
+    return script_text(path)
 
 
 # ---------------------------------------------------------------------------------------------

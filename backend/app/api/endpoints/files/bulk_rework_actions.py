@@ -11,10 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.files.bulk_action_handlers import BulkActionResult
 from app.api.endpoints.files.media_less_guard import media_less_refusal
+from app.core.enums import FileStatus
 from app.core.env import env_bool
 from app.core.pipeline_stages import MEDIA_REQUIRING_STAGES
 from app.core.pipeline_stages import ReprocessStage
-from app.models.media import FileStatus
 from app.services.files.file_route_queries import get_file_by_id
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.file_retry import transcript_is_regenerable

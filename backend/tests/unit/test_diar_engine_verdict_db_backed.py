@@ -47,6 +47,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import script_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 API_CLIENT = REPO_ROOT / "scripts" / "release-tests" / "lib" / "api-client.sh"
 
@@ -252,7 +254,11 @@ def test_served_by_the_engine_reads_as_engine_db(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("script", ["test-fresh-install.sh", "test-upgrade.sh"])
 def test_callers_pass_an_engine_db_verdict(script: str) -> None:
-    lines = (REPO_ROOT / "scripts" / "release-tests" / script).read_text().splitlines()
-    arms = [i for i, line in enumerate(lines) if line.strip().startswith("native:db|engine:db)")]
+    lines = script_text(REPO_ROOT / "scripts" / "release-tests" / script).splitlines()
+    arms = [
+        i
+        for i, line in enumerate(lines)
+        if line.strip().startswith(("native:db|engine:db)", "native:db | engine:db)"))
+    ]
     assert len(arms) == 1, f"{script} has no case arm for engine:db"
     assert "as_record PASS" in lines[arms[0] + 1], lines[arms[0] + 1]

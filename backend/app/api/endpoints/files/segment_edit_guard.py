@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.tenancy import OrgScope
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
+from app.models.transcript_segment import TranscriptSegment
 from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.redaction import read_mask

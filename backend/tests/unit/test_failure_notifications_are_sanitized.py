@@ -21,7 +21,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.models.media import FileStatus
+from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.services.notifications import transcription_notifications as transcription_notifications
 from app.services.transcription.error_categorization_service import ErrorCategorizationService

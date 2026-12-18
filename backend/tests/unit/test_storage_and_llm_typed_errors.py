@@ -16,6 +16,9 @@ import urllib3
 from minio.error import S3Error
 from minio.error import ServerError
 
+import app.services.storage.client as client_minio_service
+import app.services.storage.objects as objects_minio_service
+import app.services.storage.presigned as presigned_minio_service
 from app.core.exceptions import LLMResponseError
 from app.core.exceptions import LLMServiceError
 from app.core.exceptions import LLMUnavailableError
@@ -25,7 +28,6 @@ from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMConfig
 from app.services.llm.llm_types import LLMProvider
 from app.services.llm.llm_usage import CallUsage
-from app.services.storage import minio_service
 from app.services.storage.minio_bucket_admin import MinIOService
 
 _POOL = urllib3.HTTPConnectionPool("minio", 9000)
@@ -45,7 +47,7 @@ def _client_raising(exc: BaseException) -> MagicMock:
 @pytest.fixture
 def wrapper(monkeypatch):
     def _make(exc: BaseException) -> MinIOService:
-        monkeypatch.setattr(minio_service, "minio_client", _client_raising(exc))
+        monkeypatch.setattr(client_minio_service, "minio_client", _client_raising(exc))
         return MinIOService()
 
     return _make
@@ -89,7 +91,7 @@ def test_module_delete_file_maps_client_failure(monkeypatch):
 
     monkeypatch.setattr("app.services.storage.storage_versions.remove_completely", refuse)
     with pytest.raises(StorageUnavailableError):
-        minio_service.delete_file("obj")
+        objects_minio_service.delete_file("obj")
 
 
 def test_module_delete_file_lets_a_bug_propagate(monkeypatch):
@@ -98,36 +100,44 @@ def test_module_delete_file_lets_a_bug_propagate(monkeypatch):
 
     monkeypatch.setattr("app.services.storage.storage_versions.remove_completely", bug)
     with pytest.raises(TypeError):
-        minio_service.delete_file("obj")
+        objects_minio_service.delete_file("obj")
 
 
 def test_module_download_file_keeps_missing_object_distinct(monkeypatch):
-    monkeypatch.setattr(minio_service, "minio_client", _client_raising(_s3_error("NoSuchKey")))
+    monkeypatch.setattr(
+        client_minio_service, "minio_client", _client_raising(_s3_error("NoSuchKey"))
+    )
     with pytest.raises(FileNotFoundError):
-        minio_service.download_file("obj")
+        objects_minio_service.download_file("obj")
 
 
 def test_module_download_file_outage_is_typed(monkeypatch):
-    monkeypatch.setattr(minio_service, "minio_client", _client_raising(ConnectionResetError("x")))
+    monkeypatch.setattr(
+        client_minio_service, "minio_client", _client_raising(ConnectionResetError("x"))
+    )
     with pytest.raises(StorageUnavailableError):
-        minio_service.download_file("obj")
+        objects_minio_service.download_file("obj")
 
 
 def test_get_file_url_outage_is_typed(monkeypatch):
     presigner = MagicMock()
     presigner.presigned_get_object.side_effect = urllib3.exceptions.MaxRetryError(_POOL, "u")
     presigner.get_presigned_url.side_effect = urllib3.exceptions.MaxRetryError(_POOL, "u")
-    monkeypatch.setattr(minio_service.storage_presign_identity, "presign_client", lambda: presigner)
+    monkeypatch.setattr(
+        presigned_minio_service.storage_presign_identity, "presign_client", lambda: presigner
+    )
     with pytest.raises(StorageUnavailableError):
-        minio_service.get_file_url("obj", expires=60)
+        presigned_minio_service.get_file_url("obj", expires=60)
 
 
 def test_get_file_url_does_not_hide_a_bug(monkeypatch):
     presigner = MagicMock()
     presigner.presigned_get_object.side_effect = KeyError("bug")
-    monkeypatch.setattr(minio_service.storage_presign_identity, "presign_client", lambda: presigner)
+    monkeypatch.setattr(
+        presigned_minio_service.storage_presign_identity, "presign_client", lambda: presigner
+    )
     with pytest.raises(KeyError):
-        minio_service.get_file_url("obj", expires=60)
+        presigned_minio_service.get_file_url("obj", expires=60)
 
 
 # --------------------------------------------------------------------------- LLM

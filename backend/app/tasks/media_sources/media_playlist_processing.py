@@ -18,10 +18,10 @@ from kombu.exceptions import KombuError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.enums import FileStatus
 from app.core.queues import DownloadPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
-from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.accounts.user_queries import get_user_by_id
 from app.services.media_sources.download_claim_queries import claim_playlist_dispatch

@@ -25,10 +25,10 @@ from app.utils.uuid7 import uuid7
 
 if TYPE_CHECKING:
     from app.models.collection import Collection
+    from app.models.comment import Comment
     from app.models.custom_vocabulary import CustomVocabulary
     from app.models.group import UserGroup
     from app.models.group import UserGroupMember
-    from app.models.media import Comment
     from app.models.media import MediaFile
     from app.models.organization import OrganizationMembership
     from app.models.password_history import PasswordHistory

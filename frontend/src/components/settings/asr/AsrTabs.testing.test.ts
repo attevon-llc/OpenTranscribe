@@ -16,6 +16,9 @@ vi.mock('$lib/api/transcriptionSettings', () => ({
 vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 import { toastStore } from '$stores/toast';
 

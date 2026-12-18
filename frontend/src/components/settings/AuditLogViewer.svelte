@@ -12,6 +12,7 @@
   import { AdminApi, type AuditLogEntry } from '$lib/api/admin';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
+  import RegistryFields from '$components/settings/RegistryFields.svelte';
 
   let auditLogs: AuditLogEntry[] = [];
   let loading = false;
@@ -110,6 +111,7 @@
       toastStore.error($t('settings.auditLog.exportError'));
     }
   }
+  const REGISTRY_NAMES = ['AUDIT_LOG_RETENTION_DAYS'];
 </script>
 
 <div class="audit-log-viewer">
@@ -124,6 +126,7 @@
       </p>
     </div>
   {:else}
+    <RegistryFields names={REGISTRY_NAMES} />
     <AuditContentAccessToggle />
     <AuditIntegrityStatus />
     <AuditLogFilters

@@ -35,7 +35,7 @@ from fixtures.erasure_cluster import ErasureCluster
 from app.api.deps_context import require_org_admin
 from app.auth.audit_events import AuditOutcome
 from app.models.collection import Collection
-from app.models.media import Comment
+from app.models.comment import Comment
 from app.models.media import MediaFile
 from app.models.organization import Organization
 from app.models.organization import OrganizationMembership
@@ -114,7 +114,7 @@ def _no_receipt_measurement():
         # purge_media_file reaches the real MinIO client through here; with no store reachable
         # each file spent ~12 s in urllib3 retry backoff (#1368). Tests that assert on storage
         # outcomes patch this themselves, which takes precedence.
-        patch("app.services.storage.minio_service.delete_file", return_value=True),
+        patch("app.services.storage.objects.delete_file", return_value=True),
         patch(
             "app.services.media.video_processing_service.VideoProcessingService."
             "_ensure_cache_bucket_exists",
@@ -307,9 +307,7 @@ class TestOrgAuditScope:
                 start_date=None,
                 end_date=None,
                 event_type=None,
-                user_id=None,
                 user_uuid=None,
-                target_user_id=None,
                 target_user_uuid=None,
                 outcome=None,
                 resource_type=None,
@@ -327,7 +325,7 @@ class TestOrgAuditScope:
         assert two_orgs.admin_b.id not in captured["scope_user_ids"]
 
     def test_user_id_filter_outside_org_is_403(self, two_orgs):
-        """Filtering by a user_id outside the org is rejected (can't probe out)."""
+        """Filtering by a user_uuid outside the org is rejected (can't probe out)."""
         from app.api.endpoints.organizations.org_admin import get_org_audit_logs
 
         ctx = RequestContext(user=two_orgs.admin_a, org_id=two_orgs.org_a.id, org_role="org:admin")
@@ -336,9 +334,7 @@ class TestOrgAuditScope:
                 start_date=None,
                 end_date=None,
                 event_type=None,
-                user_id=two_orgs.admin_b.id,
-                user_uuid=None,
-                target_user_id=None,
+                user_uuid=two_orgs.admin_b.uuid,
                 target_user_uuid=None,
                 outcome=None,
                 resource_type=None,
@@ -477,9 +473,7 @@ class TestAuditOrgAttribution:
                 start_date=None,
                 end_date=None,
                 event_type=None,
-                user_id=None,
                 user_uuid=None,
-                target_user_id=None,
                 target_user_uuid=None,
                 outcome=None,
                 resource_type=None,
@@ -1332,7 +1326,7 @@ class TestPartialErasureIsReportedAsPartial:
             raise RuntimeError("MinIO: connection refused")
 
         with (
-            patch("app.services.storage.minio_service.delete_file", _boom),
+            patch("app.services.storage.objects.delete_file", _boom),
             patch(
                 "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
                 return_value=None,
@@ -1368,7 +1362,7 @@ class TestPartialErasureIsReportedAsPartial:
         _mk_file_with_speaker(db_session, user)
 
         with (
-            patch("app.services.storage.minio_service.delete_file", lambda _object_name: None),
+            patch("app.services.storage.objects.delete_file", lambda _object_name: None),
             patch(
                 "app.services.media.video_processing_service.VideoProcessingService.clear_derived_cache",
                 return_value=None,

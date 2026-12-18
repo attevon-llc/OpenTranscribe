@@ -55,7 +55,7 @@ def split_shared_storage_paths(*, apply: bool) -> dict[str, int]:
     from app.core.config import settings
     from app.db import object_key_indexes
     from app.db.session_utils import session_scope
-    from app.services.storage.minio_service import minio_client
+    from app.services.storage.client import minio_client
     from app.utils.filename import get_safe_storage_filename
 
     report = {"groups": 0, "rows_to_split": 0, "split": 0, "failed": 0, "skipped_protected": 0}

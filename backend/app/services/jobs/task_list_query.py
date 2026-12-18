@@ -31,11 +31,11 @@ from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.enums import FileStatus
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import Task as TaskModel
+from app.models.task import Task as TaskModel
 from app.services.files.file_availability import exclude_unavailable
 
 logger = logging.getLogger(__name__)

@@ -92,7 +92,6 @@ backend/tests/unit/tooling/test_opentr_minio_kms_first_run.py	1	pre-existing dup
 backend/tests/unit/privacy/test_profile_centroid_excludes_declined.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/speaker_matching/test_profile_embedding_count_drift.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/models/test_profile_gender_is_readable.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/asr/test_pyannote_provider.py	4	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/diarization/test_rediarize_pandas_diarize_result.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/tooling/test_release_manifest.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/diarization/test_segment_postprocess.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

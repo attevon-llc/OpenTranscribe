@@ -7877,6 +7877,34 @@
         "title": "EmailConfigOption",
         "type": "object"
       },
+      "EmailConfigOptionPage": {
+        "description": "A keyset page of linkable configs in name order; ``next_cursor`` continues it.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EmailConfigOption"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EmailConfigOptionPage",
+        "type": "object"
+      },
       "EmailConfigResponse": {
         "description": "Email config as returned by the API — never includes secrets.",
         "properties": {
@@ -8287,15 +8315,26 @@
         "type": "object"
       },
       "EmailConfigsList": {
-        "description": "List of email notification configs.",
+        "description": "A keyset page of email notification configs in name order; ``next_cursor`` continues it.",
         "properties": {
-          "configs": {
+          "items": {
             "default": [],
             "items": {
               "$ref": "#/components/schemas/EmailConfigResponse"
             },
-            "title": "Configs",
+            "title": "Items",
             "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "title": "EmailConfigsList",
@@ -22449,6 +22488,34 @@
           "token"
         ],
         "title": "SCIMTokenCreatedResponse",
+        "type": "object"
+      },
+      "SCIMTokenPage": {
+        "description": "A keyset page of tokens, newest first; pass ``next_cursor`` back as ``cursor``.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SCIMTokenResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SCIMTokenPage",
         "type": "object"
       },
       "SCIMTokenResponse": {
@@ -38725,22 +38792,62 @@
     },
     "/api/admin/scim-tokens": {
       "get": {
-        "description": "List every SCIM token, including revoked ones (they explain past events).",
+        "description": "One keyset page of SCIM tokens, newest first; a foreign cursor answers 422.\n\nRevoked tokens are included: they explain past events.",
         "operationId": "list_scim_tokens_api_admin_scim_tokens_get",
+        "parameters": [
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SCIMTokenResponse"
-                  },
-                  "title": "Response List Scim Tokens Api Admin Scim Tokens Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/SCIMTokenPage"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -59989,7 +60096,7 @@
     },
     "/api/speaker-profiles/profiles": {
       "get": {
-        "description": "List the caller's speaker profiles in the active tenant, including shared ones.",
+        "description": "One keyset page of the caller's speaker profiles in the active tenant, shared ones included.\n\n``{\"items\": [...], \"next_cursor\": ...}``, newest profile first; pass ``next_cursor`` back as\n``cursor`` for the next page (``None``: the last). A foreign cursor answers 422.",
         "operationId": "list_speaker_profiles_api_speaker_profiles_profiles_get",
         "parameters": [
           {
@@ -60009,6 +60116,38 @@
               "description": "Filter by collection UUID",
               "title": "Collection Uuid"
             }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -60016,12 +60155,9 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
+                  "additionalProperties": true,
                   "title": "Response List Speaker Profiles Api Speaker Profiles Profiles Get",
-                  "type": "array"
+                  "type": "object"
                 }
               }
             },
@@ -65790,8 +65926,42 @@
     },
     "/api/watch-sources/email-configs": {
       "get": {
-        "description": "List every email-notification config, name-ordered (super_admin only).\n\nConsumed by the admin Settings UI and by ops scripts auditing which mailers a\ndeployment has. The configs are deployment-wide, not per-user, which is why\nthis is the super_admin tier and why there is no owner filter. Secrets are\nnever returned — ``_email_to_response`` emits ``has_*`` booleans instead.",
+        "description": "One keyset page of email-notification configs in name order (super_admin only).\n\nConsumed by the admin Settings UI and by ops scripts auditing which mailers a\ndeployment has. The configs are deployment-wide, not per-user, which is why\nthis is the super_admin tier and why there is no owner filter. Secrets are\nnever returned — ``_email_to_response`` emits ``has_*`` booleans instead.",
         "operationId": "list_email_configs_api_watch_sources_email_configs_get",
+        "parameters": [
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -65802,6 +65972,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -66414,6 +66594,38 @@
               "title": "Source Uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Page size",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page; omit for the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page; omit for the first",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -66421,11 +66633,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/EmailConfigOption"
-                  },
-                  "title": "Response List Available Email Configs Api Watch Sources  Source Uuid  Emails Available Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/EmailConfigOptionPage"
                 }
               }
             },

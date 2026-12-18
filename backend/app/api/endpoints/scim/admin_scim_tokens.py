@@ -21,6 +21,7 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from fastapi import Query
 from fastapi import Request
 from fastapi import status
 from pydantic import BaseModel
@@ -33,6 +34,8 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.db.base import get_db
+from app.db.keyset import PAGE_LIMIT_DEFAULT
+from app.db.keyset import PAGE_LIMIT_MAX
 from app.models.scim_token import SCIMToken
 from app.models.user import User
 from app.services.scim import scim_token_service
@@ -61,6 +64,13 @@ class SCIMTokenResponse(BaseModel):
     revoked_at: datetime | None = None
 
 
+class SCIMTokenPage(BaseModel):
+    """A keyset page of tokens, newest first; pass ``next_cursor`` back as ``cursor``."""
+
+    items: list[SCIMTokenResponse]
+    next_cursor: str | None = None
+
+
 class SCIMTokenCreatedResponse(SCIMTokenResponse):
     """The one response that carries the plaintext, immediately after issue."""
 
@@ -78,13 +88,21 @@ def _as_response(row: SCIMToken) -> SCIMTokenResponse:
     )
 
 
-@router.get("", response_model=list[SCIMTokenResponse])
+@router.get("", response_model=SCIMTokenPage)
 def list_scim_tokens(
+    limit: int = Query(PAGE_LIMIT_DEFAULT, ge=1, le=PAGE_LIMIT_MAX, description="Page size"),
+    cursor: str | None = Query(
+        None, description="`next_cursor` of the previous page; omit for the first"
+    ),
     db: Session = Depends(get_db),
     _admin: User = Depends(get_current_active_superuser),
 ) -> Any:
-    """List every SCIM token, including revoked ones (they explain past events)."""
-    return [_as_response(row) for row in scim_token_service.list_tokens(db)]
+    """One keyset page of SCIM tokens, newest first; a foreign cursor answers 422.
+
+    Revoked tokens are included: they explain past events.
+    """
+    rows, next_cursor = scim_token_service.list_tokens(db, limit=limit, cursor=cursor)
+    return SCIMTokenPage(items=[_as_response(row) for row in rows], next_cursor=next_cursor)
 
 
 @router.post("", response_model=SCIMTokenCreatedResponse, status_code=status.HTTP_201_CREATED)

@@ -28,6 +28,9 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.auth.bearer_secret import sha256_hex
+from app.db.keyset import PAGE_LIMIT_DEFAULT
+from app.db.keyset import Keyset
+from app.db.keyset import split_page
 from app.models.scim_token import SCIMToken
 
 logger = logging.getLogger(__name__)
@@ -135,6 +138,24 @@ def revoke_token(db: Session, token_uuid: str) -> SCIMToken | None:
     return row
 
 
-def list_tokens(db: Session) -> list[SCIMToken]:
-    """Every token, newest first. Revoked rows are included — see the model."""
-    return db.query(SCIMToken).order_by(SCIMToken.id.desc()).all()
+#: Newest token first; ``id`` is the primary key, so the order is total and the page is a
+#: backward range scan of the primary key index.
+TOKEN_KEYSET = Keyset([SCIMToken.id], ["desc"])
+
+
+def list_tokens(
+    db: Session, *, limit: int = PAGE_LIMIT_DEFAULT, cursor: str | None = None
+) -> tuple[list[SCIMToken], str | None]:
+    """A keyset page of tokens, newest first, and the cursor after it (``None``: the last page).
+
+    Revoked rows are included (see the model).
+
+    Raises:
+        InvalidCursorError: ``cursor`` is not a token-list cursor (the API answers 422).
+    """
+    query = db.query(SCIMToken)
+    parsed = TOKEN_KEYSET.parse(cursor)
+    if parsed is not None:
+        query = query.filter(TOKEN_KEYSET.predicate(parsed))
+    rows = query.order_by(*TOKEN_KEYSET.order_by()).limit(limit + 1).all()
+    return split_page(rows, limit, TOKEN_KEYSET)

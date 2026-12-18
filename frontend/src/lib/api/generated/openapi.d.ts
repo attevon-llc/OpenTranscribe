@@ -2000,7 +2000,9 @@ export interface paths {
         };
         /**
          * List Scim Tokens
-         * @description List every SCIM token, including revoked ones (they explain past events).
+         * @description One keyset page of SCIM tokens, newest first; a foreign cursor answers 422.
+         *
+         *     Revoked tokens are included: they explain past events.
          */
         get: operations["list_scim_tokens_api_admin_scim_tokens_get"];
         put?: never;
@@ -10362,7 +10364,10 @@ export interface paths {
         };
         /**
          * List Speaker Profiles
-         * @description List the caller's speaker profiles in the active tenant, including shared ones.
+         * @description One keyset page of the caller's speaker profiles in the active tenant, shared ones included.
+         *
+         *     ``{"items": [...], "next_cursor": ...}``, newest profile first; pass ``next_cursor`` back as
+         *     ``cursor`` for the next page (``None``: the last). A foreign cursor answers 422.
          */
         get: operations["list_speaker_profiles_api_speaker_profiles_profiles_get"];
         put?: never;
@@ -12632,7 +12637,7 @@ export interface paths {
         };
         /**
          * List Email Configs
-         * @description List every email-notification config, name-ordered (super_admin only).
+         * @description One keyset page of email-notification configs in name order (super_admin only).
          *
          *     Consumed by the admin Settings UI and by ops scripts auditing which mailers a
          *     deployment has. The configs are deployment-wide, not per-user, which is why
@@ -16763,6 +16768,16 @@ export interface components {
             uuid: string;
         };
         /**
+         * EmailConfigOptionPage
+         * @description A keyset page of linkable configs in name order; ``next_cursor`` continues it.
+         */
+        EmailConfigOptionPage: {
+            /** Items */
+            items: components["schemas"]["EmailConfigOption"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
          * EmailConfigResponse
          * @description Email config as returned by the API — never includes secrets.
          */
@@ -16874,14 +16889,16 @@ export interface components {
         };
         /**
          * EmailConfigsList
-         * @description List of email notification configs.
+         * @description A keyset page of email notification configs in name order; ``next_cursor`` continues it.
          */
         EmailConfigsList: {
             /**
-             * Configs
+             * Items
              * @default []
              */
-            configs: components["schemas"]["EmailConfigResponse"][];
+            items: components["schemas"]["EmailConfigResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * EmailLinkCreate
@@ -22865,6 +22882,16 @@ export interface components {
             token: string;
             /** Uuid */
             uuid: string;
+        };
+        /**
+         * SCIMTokenPage
+         * @description A keyset page of tokens, newest first; pass ``next_cursor`` back as ``cursor``.
+         */
+        SCIMTokenPage: {
+            /** Items */
+            items: components["schemas"]["SCIMTokenResponse"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * SCIMTokenResponse
@@ -30749,7 +30776,12 @@ export interface operations {
     };
     list_scim_tokens_api_admin_scim_tokens_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -30762,7 +30794,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SCIMTokenResponse"][];
+                    "application/json": components["schemas"]["SCIMTokenPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -42987,6 +43028,10 @@ export interface operations {
             query?: {
                 /** @description Filter by collection UUID */
                 collection_uuid?: string | null;
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -43002,7 +43047,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
-                    }[];
+                    };
                 };
             };
             /** @description Validation Error */
@@ -46526,7 +46571,12 @@ export interface operations {
     };
     list_email_configs_api_watch_sources_email_configs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -46540,6 +46590,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailConfigsList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -46937,7 +46996,12 @@ export interface operations {
     };
     list_available_email_configs_api_watch_sources__source_uuid__emails_available_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size */
+                limit?: number;
+                /** @description `next_cursor` of the previous page; omit for the first */
+                cursor?: string | null;
+            };
             header?: never;
             path: {
                 source_uuid: string;
@@ -46952,7 +47016,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EmailConfigOption"][];
+                    "application/json": components["schemas"]["EmailConfigOptionPage"];
                 };
             };
             /** @description Validation Error */

@@ -35,5 +35,5 @@ backend/app/services/voiceprint_upgrade/repository/items.py	4	uncovered at guard
 backend/app/services/voiceprint_upgrade/repository/review_display.py	4	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/voiceprint_upgrade/repository/reviews.py	7	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/voiceprint_upgrade/repository/runs.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/watch_sources/watch_email_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
+backend/app/services/watch_sources/watch_email_queries.py	3	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/watch_sources/watch_source_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

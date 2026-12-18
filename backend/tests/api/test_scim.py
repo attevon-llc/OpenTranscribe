@@ -107,7 +107,8 @@ class TestAuthentication:
         _row, plaintext = scim_token_service.issue_token(
             db_session, name="hash-check", created_by=int(admin_user.id)
         )
-        stored = {r.token_hash for r in scim_token_service.list_tokens(db_session)}
+        rows, _cursor = scim_token_service.list_tokens(db_session)
+        stored = {r.token_hash for r in rows}
         assert plaintext not in stored
         assert scim_token_service.hash_token(plaintext) in stored
 
@@ -754,5 +755,5 @@ class TestTokenAdminSurface:
 
         listed = client.get("/api/admin/scim-tokens", headers=super_admin_token_headers)
         assert listed.status_code == 200
-        row = next(r for r in listed.json() if r["uuid"] == created.json()["uuid"])
+        row = next(r for r in listed.json()["items"] if r["uuid"] == created.json()["uuid"])
         assert "token" not in row, "the secret must never be listed"

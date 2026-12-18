@@ -63,5 +63,8 @@ def test_statements_do_not_grow_with_shared_owners(as_owner):
     with count_statements(as_owner.db.connection()) as large:
         r12 = as_owner.get("/api/speaker-profiles/profiles")
 
-    assert (len(r2.json()), len(r12.json())) == (2, 12)  # control: the rows came back
+    assert (len(r2.json()["items"]), len(r12.json()["items"])) == (
+        2,
+        12,
+    )  # control: the rows came back
     assert large.count == small.count, large.describe()

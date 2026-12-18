@@ -135,7 +135,7 @@ def test_the_speaker_filter_matches_a_voiceprint_name_only_while_voiceprints_are
 def _counts(client, headers, world) -> dict[str, tuple[int, int]]:
     response = client.get("/api/speaker-profiles/profiles", headers=headers)
     assert response.status_code == status.HTTP_200_OK, response.text
-    by_uuid = {p["uuid"]: (p["instance_count"], p["media_count"]) for p in response.json()}
+    by_uuid = {p["uuid"]: (p["instance_count"], p["media_count"]) for p in response.json()["items"]}
     return {key: by_uuid[str(profile.uuid)] for key, profile in world.profiles.items()}
 
 

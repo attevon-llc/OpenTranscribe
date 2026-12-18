@@ -15,12 +15,16 @@ from datetime import datetime
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from fastapi import Query
 from sqlalchemy.orm import Session
+
+from app.api.endpoints.auth import get_current_active_superuser
+from app.db.base import get_db
 
 # Deployment configuration is the super_admin tier: this router
 # holds the SMTP / M365 / Exchange credentials for scan notifications.
-from app.api.endpoints.auth import get_current_active_superuser
-from app.db.base import get_db
+from app.db.keyset import PAGE_LIMIT_DEFAULT
+from app.db.keyset import PAGE_LIMIT_MAX
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.user import User
 from app.schemas.email_notification import EmailConfigCreate
@@ -82,18 +86,22 @@ def _email_to_response(cfg: EmailNotificationConfig) -> dict:
 
 @router.get("/email-configs", response_model=EmailConfigsList)
 def list_email_configs(
+    limit: int = Query(PAGE_LIMIT_DEFAULT, ge=1, le=PAGE_LIMIT_MAX, description="Page size"),
+    cursor: str | None = Query(
+        None, description="`next_cursor` of the previous page; omit for the first"
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ) -> dict:
-    """List every email-notification config, name-ordered (super_admin only).
+    """One keyset page of email-notification configs in name order (super_admin only).
 
     Consumed by the admin Settings UI and by ops scripts auditing which mailers a
     deployment has. The configs are deployment-wide, not per-user, which is why
     this is the super_admin tier and why there is no owner filter. Secrets are
     never returned — ``_email_to_response`` emits ``has_*`` booleans instead.
     """
-    configs = list_email_configs_with_links(db)
-    return {"configs": [_email_to_response(c) for c in configs]}
+    configs, next_cursor = list_email_configs_with_links(db, limit=limit, cursor=cursor)
+    return {"items": [_email_to_response(c) for c in configs], "next_cursor": next_cursor}
 
 
 @router.post("/email-configs", response_model=EmailConfigResponse)

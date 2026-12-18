@@ -91,7 +91,7 @@ def _listed(client, uuid: str) -> dict[str, Any]:
     """The API's view of one profile."""
     response = client.get("/api/speaker-profiles/profiles")
     assert response.status_code == 200, response.text
-    payload: list[dict[str, Any]] = response.json()
+    payload: list[dict[str, Any]] = response.json()["items"]
     match = [p for p in payload if p["uuid"] == uuid]
     assert match, f"profile {uuid} missing from the listing"
     return match[0]

@@ -243,3 +243,17 @@ The rest of the post.
 - [Architecture](./architecture.md)
 - [Testing Guide](./testing.md)
 - [GitHub Repository](https://github.com/attevon-llc/OpenTranscribe)
+
+## Docs site DNS records
+
+After setup, your DNS should look like this:
+
+```text
+Domain: opentranscribe.io (Squarespace)
+├── @ (root)          → Squarespace (A records)
+├── www               → Squarespace (CNAME)
+└── docs              → GitHub Pages (CNAME to davidamacey.github.io)
+```
+
+**Main site:** https://opentranscribe.io → Squarespace
+**Documentation:** https://docs.opentranscribe.io → GitHub Pages

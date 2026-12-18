@@ -20,7 +20,6 @@ Each check also runs on a fixture copy with one planted difference.
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -95,23 +94,6 @@ def _logical_lines(text: str) -> list[str]:
     return re.sub(r"\\\n\s*", " ", text).splitlines()
 
 
-def _scanned(root: Path) -> list[str]:
-    """Tracked scripts and docs that may run ``docker exec`` on a named container."""
-    if (root / ".git").exists():
-        listing = subprocess.run(
-            ["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True
-        ).stdout.splitlines()
-    else:
-        listing = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
-    return [
-        rel
-        for rel in listing
-        if rel.endswith(EXEC_SUFFIXES)
-        and not rel.startswith(SKIP_PREFIXES)
-        and (root / rel).is_file()
-    ]
-
-
 def hand_lists(root: Path, rel: str, known: set[str]) -> list[set[str]]:
     """Each logical line of ``rel`` that spells out six or more service names, as a set."""
     found = []
@@ -173,7 +155,7 @@ def findings(root: Path) -> dict[str, str]:
         for svc in services.values()
         for found in re.findall(r"opentranscribe-[a-z0-9-]+", str(svc.get("container_name", "")))
     }
-    for rel in _scanned(root):
+    for rel in drift.tracked_files(root, EXEC_SUFFIXES, SKIP_PREFIXES):
         for name in EXEC.findall(drift.read(root, rel)):
             if name not in containers:
                 out[f"container:{rel}:{name}"] = f"{name} is no container_name"

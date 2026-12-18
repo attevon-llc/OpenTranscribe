@@ -15,6 +15,7 @@ from __future__ import annotations
 import csv
 import re
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -110,3 +111,21 @@ def assert_known_drift(found: dict[str, str], known: dict[str, str]) -> None:
     stale = sorted(key for key in known if key not in found)
     assert not new, 'new drift: ' + '; '.join(f'{k}: {m}' for k, m in new.items())
     assert not stale, f'fixed, remove from KNOWN_DRIFT: {stale}'
+
+
+def tracked_files(root: Path, suffixes: tuple[str, ...], skip: tuple[str, ...] = ()) -> list[str]:
+    """Tracked files under ``root`` with a suffix of ``suffixes`` and no prefix of ``skip``.
+
+    A copy of the tree made for a planted difference has no ``.git``; its files are walked.
+    """
+    if (root / '.git').exists():
+        listing = subprocess.run(
+            ['git', 'ls-files'], cwd=root, capture_output=True, text=True, check=True
+        ).stdout.splitlines()
+    else:
+        listing = [str(p.relative_to(root)) for p in root.rglob('*') if p.is_file()]
+    return [
+        rel
+        for rel in listing
+        if rel.endswith(suffixes) and not rel.startswith(skip) and (root / rel).is_file()
+    ]

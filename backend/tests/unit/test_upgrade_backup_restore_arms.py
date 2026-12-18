@@ -14,6 +14,7 @@ from tests.unit._shell_extract import MANAGER
 from tests.unit._shell_extract import extract_function
 from tests.unit._shell_extract import requires_install_scripts
 from tests.unit._shell_extract import run_shell
+from tests.unit._shell_extract import stage_common
 
 pytestmark = requires_install_scripts
 
@@ -110,8 +111,7 @@ def test_local_fix_model_cache_permissions_still_wins(tmp_path: Path):
     (common.sh's sibling loops over every subdirectory and calls the equivalent variable
     `owner`, not `current_owner`).
     """
-    (tmp_path / "scripts" / "lib").mkdir(parents=True)
-    (tmp_path / "scripts" / "lib" / "common.sh").write_text(COMMON.read_text())
+    stage_common(tmp_path / "scripts" / "lib")
     # Sourcing the whole manager also runs its trailing `case "${1:-help}" in ... esac` with
     # no args, which just prints help text — harmless, and proves nothing in the dispatch
     # itself interferes with the sourcing order under test.
@@ -138,8 +138,7 @@ def test_backup_and_restore_succeed_with_common_sh_present_no_remedy_message(tmp
     """Must-stay-clean companion: with common.sh present, the remedy must NOT appear."""
     (tmp_path / ".env").write_text("")
     (tmp_path / "docker-compose.yml").write_text("")
-    (tmp_path / "scripts" / "lib").mkdir(parents=True)
-    (tmp_path / "scripts" / "lib" / "common.sh").write_text(COMMON.read_text())
+    stage_common(tmp_path / "scripts" / "lib")
     out = run_shell(f"cd {tmp_path} && bash {MANAGER} backup --bogus-flag 2>&1")
     assert "scripts/lib/common.sh is missing or too old" not in out, out
 

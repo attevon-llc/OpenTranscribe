@@ -24,6 +24,7 @@
 #   ...
 #   criteria_assert_all_checked                # the second half of the contract
 #   criteria_json                              # criteria[] fragment for --json
+#   criteria_fail_out <rc> <next-json>         # early exit with the --json verdict so far
 #
 # EXIT CODES — deliberately inside the shared 0/1/2/3/4 vocabulary, and chosen so that
 # adding criteria to a stage does NOT disturb that stage's existing contract:
@@ -158,4 +159,19 @@ criteria_assert_all_checked() {
 criteria_json() {
     local IFS=,
     echo "${RESULTS[*]}"
+}
+
+# criteria_fail_out RC NEXT_JSON_ITEMS: the early exit of a stage whose later gates must not run
+# (build, tag, publish, finish). Emits the criteria recorded SO FAR as the --json verdict and
+# exits the ORIGINAL code. It must NOT call criteria_assert_all_checked: on an early exit the
+# later criteria are genuinely unchecked and the library exits 2 for that, which would turn a
+# gate failure (1/3) into a pipeline-misuse code. NEXT_JSON_ITEMS is the inside of the "next"
+# array, already JSON-quoted.
+criteria_fail_out() {
+    local rc="$1" next="$2"
+    if [[ "${JSON_OUT:-false}" == "true" ]]; then
+        printf '{"stage":"%s","version":"%s","status":"fail","criteria":[%s],"next":[%s]}\n' \
+            "$STAGE_ID" "$VERSION" "$(criteria_json)" "$next"
+    fi
+    exit "$rc"
 }

@@ -12,13 +12,17 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.unit.tooling._backend_targets import TARGETS
+from tests.unit.tooling._backend_targets import target_text
+
 ROOT = Path(__file__).resolve().parents[3]
-DOCKERFILES = [ROOT / "backend" / "Dockerfile.prod", ROOT / "backend" / "Dockerfile.lite"]
+#: The backend images: the cuda and lite targets of backend/Dockerfile.prod.
+DOCKERFILES = list(TARGETS)
 
 
-def _code(path: Path) -> str:
-    """Dockerfile text with comments removed and line continuations joined."""
-    text = path.read_text(encoding="utf-8")
+def _code(target: str) -> str:
+    """Dockerfile text of a target with comments removed and line continuations joined."""
+    text = target_text(target)
     text = re.sub(r"\\\n", " ", text)
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
@@ -27,8 +31,8 @@ def _runtime(code: str) -> str:
     return code[code.rindex("\nFROM ") :]
 
 
-@pytest.mark.parametrize("path", DOCKERFILES, ids=lambda p: p.name)
-def test_every_pip_install_uses_a_cache_mount(path: Path) -> None:
+@pytest.mark.parametrize("path", DOCKERFILES)
+def test_every_pip_install_uses_a_cache_mount(path: str) -> None:
     pip_runs = [ln for ln in _code(path).splitlines() if re.match(r"RUN .*pip install", ln)]
     assert pip_runs
     for ln in pip_runs:
@@ -36,21 +40,21 @@ def test_every_pip_install_uses_a_cache_mount(path: Path) -> None:
         assert "--no-cache-dir" not in ln, ln
 
 
-@pytest.mark.parametrize("path", DOCKERFILES, ids=lambda p: p.name)
-def test_pip_upgrade_precedes_the_requirements_copy(path: Path) -> None:
+@pytest.mark.parametrize("path", DOCKERFILES)
+def test_pip_upgrade_precedes_the_requirements_copy(path: str) -> None:
     code = _code(path)
-    assert code.index("--upgrade pip") < code.index("COPY requirements")
+    assert code.index("--upgrade pip") < code.index("COPY ${REQUIREMENTS}")
 
 
-@pytest.mark.parametrize("path", DOCKERFILES, ids=lambda p: p.name)
-def test_build_identity_args_sit_below_the_last_run(path: Path) -> None:
+@pytest.mark.parametrize("path", DOCKERFILES)
+def test_build_identity_args_sit_below_the_last_run(path: str) -> None:
     rt = _runtime(_code(path))
     assert rt.rindex("\nRUN ") < rt.index("ARG GIT_SHA")
     assert rt.rindex("\nRUN ") < rt.index("ARG BUILD_TIME")
 
 
-@pytest.mark.parametrize("path", DOCKERFILES, ids=lambda p: p.name)
-def test_apt_security_refresh_sits_below_the_builder_copy(path: Path) -> None:
+@pytest.mark.parametrize("path", DOCKERFILES)
+def test_apt_security_refresh_sits_below_the_builder_copy(path: str) -> None:
     rt = _runtime(_code(path))
     assert rt.index("COPY --from=builder") < rt.index("ARG APT_SECURITY_REFRESH")
 

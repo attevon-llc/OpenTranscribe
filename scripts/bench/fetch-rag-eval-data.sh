@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # ml_fetch_one is run by `export -f` and `bash -c`, which ShellCheck cannot follow
 # OpenTranscribe — Tier 2 corpus fetcher for the RAG evaluation harness (issue #403)
 #
 # Downloads the PUBLIC meeting/speech corpora the harness scores retrieval against:

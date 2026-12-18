@@ -304,7 +304,6 @@ backend/tests/unit/test_rttm_io.py	1	conditional skips, xfails and ignored tests
 backend/tests/unit/test_run_auth_e2e_idp_cleanup.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_run_backend_tests_log_isolation.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_run_report.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
-backend/tests/unit/test_runtime_images_ship_no_pip.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_runtime_role_least_privilege.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_s3_iam_docs_cover_code.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall
 backend/tests/unit/test_scan_stage_image_hygiene.py	1	conditional skips, xfails and ignored tests counted when the guard landed (TST-7); unconditional skips and xfail must reach zero, the rest only fall

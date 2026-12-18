@@ -108,9 +108,12 @@ def test_only_a_non_empty_token_counts(tmp_path: Path) -> None:
 
 
 def _scenario_fn(name: str) -> str:
-    # fresh-install and lite-mode share lib/scenario.sh; test-upgrade.sh still carries its own.
-    source = TESTS_DIR / name if name == "test-upgrade.sh" else TESTS_DIR / "lib" / "scenario.sh"
-    return extract_function(source, "ensure_secrets_file")
+    # All three scenarios share lib/scenario.sh; test-upgrade.sh sets the flag that makes the token required.
+    fn = extract_function(TESTS_DIR / "lib" / "scenario.sh", "ensure_secrets_file")
+    if name != "test-upgrade.sh":
+        return fn
+    assert "SCENARIO_REQUIRES_HF_TOKEN=1" in (TESTS_DIR / name).read_text(encoding="utf-8")
+    return f"SCENARIO_REQUIRES_HF_TOKEN=1\n{fn}"
 
 
 def test_fresh_install_and_lite_need_no_secrets_file_and_create_none(tmp_path: Path) -> None:

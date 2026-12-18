@@ -33,9 +33,16 @@ run_dockle() {
         --timeout 300s
         --exit-code 1
         --exit-level WARN
+        # CIS-DI-0010 (credentials in files or environment variables) false positives, each accepted
+        # by name: settings.py is a scipy configuration file, not a credential; KEY_SHA512 is the
+        # NGINX package signing key's public fingerprint, not a secret.
         --accept-file settings.py
         --accept-key KEY_SHA512
+        # CIS-DI-0005 (enable Docker Content Trust) is a property of how an operator pulls an image,
+        # not of the image, and does not apply to every deployment; dockle reports it at INFO level.
         --ignore CIS-DI-0005
+        # DKL-DI-0006 (avoid the latest tag) is ignored because the scan runs against the :latest
+        # tag of a local build on purpose; production deployments pin a version tag.
         --ignore DKL-DI-0006
         # DKL-DI-0005 ("clear apt-get caches") fails on the python:3.13-slim-trixie base
         # layer, which clears the lists with apt 3's `apt-get dist-clean`; dockle v0.4.15

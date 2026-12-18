@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6)
 # Fail-closed check that a built image carries no developer-machine artifacts.
 #
 # v0.6.0 published backend and lite images containing /app/mutants (mutmut's mutated

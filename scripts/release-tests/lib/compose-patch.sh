@@ -143,6 +143,10 @@ cp_overlay_path() {
 # a staged copy keeps each file where that release has it.
 CP_MANAGER_HELPERS=(
     scripts/lib/common.sh
+    scripts/lib/pg-restore.sh
+    scripts/lib/stack-health.sh
+    scripts/lib/voiceprint-backup.sh
+    scripts/lib/backup.sh
     scripts/ops/voiceprint-backup.py
     scripts/common.sh            # move-map: keep (the 0.6.x path)
     scripts/voiceprint-backup.py # move-map: keep (the 0.6.x path)

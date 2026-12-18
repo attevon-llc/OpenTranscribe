@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the functions replace sourced ones on purpose as test stubs, and the helpers only they call
 # Regression test for issue #681 — "a component that was never scanned must never
 # read as a component that was scanned and found clean".
 #
@@ -395,7 +396,7 @@ case_resolver_refuses_unfetchable() {
 rc=0
 (
     set +e
-    # shellcheck disable=SC1091
+    # shellcheck disable=SC1091 # the real script under test; its main() is guarded by BASH_SOURCE
     . "$REPO_ROOT/scripts/security/security-scan.sh" >/dev/null 2>&1
     set +e
     case_resolver_refuses_unfetchable

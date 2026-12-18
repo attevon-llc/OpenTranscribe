@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2329 # the cleanup function is installed with `trap` and ShellCheck 0.12 reports a trap handler as never invoked when the script also calls `exit` (inventory/shell.md F6); the helpers it calls are reached only from it
 # shellcheck disable=SC2034 # RESULT_* and COUNT_* variables are used via indirect expansion in print_summary()
 #
 # Master Auth E2E Test Runner
@@ -192,10 +193,8 @@ log_ok() { echo -e "${GREEN}  ✓ $1${NC}"; }
 log_warn() { echo -e "${YELLOW}  ⚠ $1${NC}"; }
 log_err() { echo -e "${RED}  ✗ $1${NC}"; }
 
-port_open() {
-    local host="${2:-localhost}"
-    timeout 2 bash -c "cat < /dev/null > /dev/tcp/$host/$1" 2>/dev/null
-}
+# shellcheck source=scripts/lib/port.sh
+source "$SCRIPT_DIR/../lib/port.sh"
 
 wait_for_port() {
     local port=$1 max_wait=$2 label=$3

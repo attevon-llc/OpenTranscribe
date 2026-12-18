@@ -14,6 +14,7 @@ from fastapi import Response
 from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Session
 
+from app.api.audit_paging import audit_cursor_param
 from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth import get_current_admin_user
 from app.auth.password_aging import password_expiry_cutoff
@@ -80,7 +81,7 @@ def get_audit_logs(
     ),
     outcome: str | None = Query(None, description="Filter by outcome"),
     limit: int = Query(default=100, le=1000, description="Maximum results"),
-    offset: int = Query(default=0, ge=0, description="Offset for pagination"),
+    cursor: str | None = Depends(audit_cursor_param),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_superuser),
 ) -> dict[str, Any]:
@@ -106,7 +107,7 @@ def get_audit_logs(
     if (user_uuid is not None and actor is None) or (
         target_user_uuid is not None and target is None
     ):
-        return {"logs": [], "total": 0, "offset": offset, "limit": limit}
+        return {"logs": [], "total": 0, "next_cursor": None, "limit": limit}
     result = query_audit_logs(
         start_date=start_date,
         end_date=end_date,
@@ -115,7 +116,7 @@ def get_audit_logs(
         target_user_id=int(target.id) if target is not None else None,
         outcome=outcome,
         limit=limit,
-        offset=offset,
+        cursor=cursor,
     )
     if result.get("logs"):
         result = {**result, "logs": with_public_ids(db, result["logs"])}
@@ -156,9 +157,7 @@ def export_audit_logs(
             detail="Audit log export requires AUDIT_LOG_TO_OPENSEARCH=true",
         )
 
-    result = query_audit_logs(
-        start_date=start_date, end_date=end_date, limit=AUDIT_EXPORT_MAX_ROWS, offset=0
-    )
+    result = query_audit_logs(start_date=start_date, end_date=end_date, limit=AUDIT_EXPORT_MAX_ROWS)
     if "error" in result:
         logger.error("Error exporting audit logs: %s", result["error"])
         raise HTTPException(
@@ -167,7 +166,7 @@ def export_audit_logs(
         )
 
     logs = with_public_ids(db, result["logs"])
-    truncated = int(result["total"]) > len(logs)
+    truncated = result["next_cursor"] is not None
     ctx_info = get_request_context(request)
     audit_logger.log(
         event_type=AuditEventType.AUDIT_EXPORT,

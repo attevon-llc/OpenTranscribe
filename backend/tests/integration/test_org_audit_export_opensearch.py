@@ -79,7 +79,7 @@ def _read(gov, index: str, **filters) -> set[str]:
         **filters,
     }
     result = query_audit_logs(
-        **org_audit_query(gov.db, ctx, **args), limit=10_000, offset=0, index_pattern=index
+        **org_audit_query(gov.db, ctx, **args), limit=10_000, index_pattern=index
     )
     assert "error" not in result, result
     return {row["details"]["label"] for row in result["logs"]}

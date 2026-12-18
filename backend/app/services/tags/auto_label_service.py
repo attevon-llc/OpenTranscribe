@@ -26,13 +26,17 @@ from app.models.collection import CollectionMember
 from app.models.media import MediaFile
 from app.models.tag import Tag
 from app.models.topic import TopicSuggestion
-from app.services.access.permission_service import PermissionService
 from app.services.audit import audit_outbox
 from app.services.audit.content_audit import AuditedResource
 from app.services.audit.content_audit import stage_content_event
 from app.services.holds.hold_guard import frozen_states
 from app.services.holds.hold_guard import is_frozen
 from app.services.media_collections.collection_visibility import usable_collections
+from app.services.tags.auto_label_queries import batch_files
+from app.services.tags.auto_label_queries import collection_member
+from app.services.tags.auto_label_queries import suggestions_for_files
+from app.services.tags.auto_label_queries import tenant_collection_names
+from app.services.tags.auto_label_queries import upload_batch
 from app.services.tags.tag_files import attach
 from app.services.tags.tag_scope import TagScope
 from app.services.tags.tag_service import InvalidTagNameError
@@ -89,11 +93,7 @@ class AutoLabelService:
         automatic path never reveals or touches a restricted collection.
         """
         usable_ids = {c.id for c in self._get_user_collections_cached(user_id, organization_id)}
-        rows = (
-            self.db.query(Collection.id, Collection.name)
-            .filter(PermissionService.collection_tenant_pred(user_id, organization_id))
-            .all()
-        )
+        rows = tenant_collection_names(self.db, user_id, organization_id)
         return any(cid not in usable_ids and names_are_similar(name, cname) for cid, cname in rows)
 
     def _invalidate_collection_cache(
@@ -406,14 +406,7 @@ class AutoLabelService:
         self, media_file: MediaFile, collection: Collection, confidence: float
     ) -> bool:
         """Add a file to a collection if not already a member; True when a row was written."""
-        existing = (
-            self.db.query(CollectionMember)
-            .filter(
-                CollectionMember.collection_id == collection.id,
-                CollectionMember.media_file_id == media_file.id,
-            )
-            .first()
-        )
+        existing = collection_member(self.db, collection.id, media_file.id)
         if existing:
             return False
 
@@ -467,22 +460,14 @@ class AutoLabelService:
         2. Normalize and cluster by similarity
         3. For tags appearing in 2+ files, create a shared collection
         """
-        from app.models.upload_batch import UploadBatch as UploadBatchModel
-
-        batch = self.db.query(UploadBatchModel).filter(UploadBatchModel.id == batch_id).first()
+        batch = upload_batch(self.db, batch_id)
         if not batch:
             return {"collections_created": 0, "files_grouped": 0}
 
         # Get all files in batch with their suggestions (batch-fetch, no N+1)
-        batch_files = self.db.query(MediaFile).filter(MediaFile.upload_batch_id == batch_id).all()
-        batch_file_ids = [mf.id for mf in batch_files]
-        suggestions_batch = (
-            self.db.query(TopicSuggestion)
-            .filter(TopicSuggestion.media_file_id.in_(batch_file_ids))
-            .all()
-            if batch_file_ids
-            else []
-        )
+        files_in_batch = batch_files(self.db, batch_id)
+        batch_file_ids = [mf.id for mf in files_in_batch]
+        suggestions_batch = suggestions_for_files(self.db, batch_file_ids)
         suggestion_by_file = {s.media_file_id: s for s in suggestions_batch}
 
         # Collect (tenant, tag)->files mapping. Grouped per tenant (issue #1051):
@@ -491,7 +476,7 @@ class AutoLabelService:
         # A held file joins no new collection (legal-hold freeze).
         frozen = frozen_states(self.db, batch_file_ids)
         tag_files = self._files_by_suggested_tag(
-            [mf for mf in batch_files if int(mf.id) not in frozen], suggestion_by_file
+            [mf for mf in files_in_batch if int(mf.id) not in frozen], suggestion_by_file
         )
 
         # Create collections for shared topics (2+ files)

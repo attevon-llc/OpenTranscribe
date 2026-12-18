@@ -14,7 +14,7 @@ Audits (all read lockfiles / pins; nothing is installed and no stack is needed):
   the advisory they inherit is already reported, and an allowlisted root cause must not be
   re-raised through its parents.
 * pip: ``pip-audit --no-deps --disable-pip`` for each shipped ``backend/requirements*.txt``
-  (requirements, -lite, -ci, -test, -dev, -eval-judge). pip-audit reports no severity, so every
+  (requirements, -lite, -test, -dev, -eval-judge). pip-audit reports no severity, so every
   known vulnerability blocks. ``requirements-eval.txt`` carries unpinned research dependencies
   that are never installed in an image and cannot be audited by pin.
 * cargo: ``cargo deny check advisories`` for every Rust workspace (engine, its fuzz and kernel
@@ -57,7 +57,6 @@ NPM_DIRS = ('frontend', 'docs-site', '.')
 PIP_FILES = (
     'backend/requirements.txt',
     'backend/requirements-lite.txt',
-    'backend/requirements-ci.txt',
     'backend/requirements-test.txt',
     'backend/requirements-dev.txt',
     'backend/requirements-eval-judge.txt',

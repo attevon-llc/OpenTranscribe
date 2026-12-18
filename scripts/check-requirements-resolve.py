@@ -3,7 +3,7 @@
 
 Why this exists: ``backend/requirements.txt`` once pinned ``typer==0.27.3`` while its own
 ``huggingface-hub==1.17.0`` declares ``typer<0.26``. Nothing in CI ever resolved the file
-(the CI job installs ``requirements-ci.txt`` and security-scan runs a non-blocking
+(the CI job installed a hand copy of it and security-scan runs a non-blocking
 ``pip-audit``), so a file that could not be installed stayed green until an image build.
 
 What it does, with ``pip install --dry-run`` (resolves and fetches metadata, installs
@@ -12,12 +12,11 @@ nothing, so it needs no venv of its own and no GPU):
 1. ``requirements.txt``                      must resolve (the prod / dev-venv step 1)
 2. ``requirements-dev.txt``                  must resolve (includes requirements.txt)
 3. ``requirements-lite.txt``                 must resolve (CPU image)
-4. ``requirements-ci.txt``                   must resolve (GitHub Actions)
 
-Then it compares what lite and CI would install against what prod would install and fails
+Then it compares what lite and the dev venv would install against what prod would install and fails
 on any package resolved at a DIFFERENT version (a ``+cpu``/``+cu128`` local tag is not a
-different version). That is the check that catches "CI tests starlette 1.10.0 while the
-image ships 1.9.0".
+different version). That is the check that catches "a variant runs starlette 1.10.0 while the
+image ships 1.9.0" (lite and dev today; CI installs requirements.txt itself).
 
 Usage::
 
@@ -48,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
 from requirements_resolve import BACKEND, STEPS, Outcome, base_version, resolve
 
 #: Files whose resolved set must agree with requirements.txt wherever both resolve a package.
-PARITY_FILES = ('requirements-lite.txt', 'requirements-ci.txt', 'requirements-dev.txt')
+PARITY_FILES = ('requirements-lite.txt', 'requirements-dev.txt')
 
 #: Packages allowed to differ from prod, each with the reason. A decision, not a backlog.
 PARITY_EXEMPT: dict[str, str] = {
@@ -91,7 +90,7 @@ def select_steps(only: list[str] | None) -> list[tuple[str, tuple[str, ...]]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Resolve each requirements file, then check lite/CI/dev against prod."""
+    """Resolve each requirements file, then check lite/dev against prod."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--only', action='append', metavar='FILE', help='limit to these files')
     parser.add_argument(
@@ -103,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         '--no-drift-check',
         action='store_true',
-        help='only prove each file resolves; skip the lite/CI/dev comparison with requirements.txt',
+        help='only prove each file resolves; skip the lite/dev comparison with requirements.txt',
     )
     args = parser.parse_args(argv)
 

@@ -648,7 +648,7 @@ def test_file_without_a_report_at_both_refs_is_named_as_not_compared(
 def test_real_repo_manifests_all_parse_and_cover_the_expected_files() -> None:
     inventory = inv.collect(model.WorktreeSource(ROOT))
     paths = set(inventory.manifests)
-    assert len([p for p in paths if p.startswith("backend/requirements")]) == 7
+    assert len([p for p in paths if p.startswith("backend/requirements")]) == 6
     for lock in ("package-lock.json", "frontend/package-lock.json", "docs-site/package-lock.json"):
         assert lock in paths
         assert lock.replace("package-lock", "package") in paths

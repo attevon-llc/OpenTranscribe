@@ -35,6 +35,6 @@ jobs:
       scan-args: |-
         --lockfile=requirements.txt:./backend/requirements.txt
         --lockfile=requirements.txt:./backend/requirements-lite.txt
-        --lockfile=requirements.txt:./backend/requirements-ci.txt
+        --lockfile=requirements.txt:./backend/requirements-test.txt
         --recursive
         ./

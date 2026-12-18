@@ -3,6 +3,7 @@ from datetime import UTC
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import func as sa_func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -387,6 +388,20 @@ def update_media_file_status(db: Session, file_id: int, status: FileStatus) -> M
     return media_file
 
 
+def _task_status_counts(db: Session, file_id: int, *, with_progress: bool = False) -> Any:
+    """One row of per-status Task counts for a media file (plus the mean progress on request)."""
+    columns = [
+        sa_func.count().label("total"),
+        sa_func.count().filter(Task.status == TASK_STATUS_PENDING).label("pending"),
+        sa_func.count().filter(Task.status == TASK_STATUS_IN_PROGRESS).label("in_progress"),
+        sa_func.count().filter(Task.status == TASK_STATUS_COMPLETED).label("completed"),
+        sa_func.count().filter(Task.status == TASK_STATUS_FAILED).label("failed"),
+    ]
+    if with_progress:
+        columns.append(sa_func.coalesce(sa_func.avg(Task.progress), 0.0).label("avg_progress"))
+    return db.query(*columns).filter(Task.media_file_id == file_id).first()
+
+
 def update_media_file_from_task_status(db: Session, file_id: int) -> MediaFile | None:
     """Check task statuses and update media file status accordingly.
 
@@ -400,8 +415,6 @@ def update_media_file_from_task_status(db: Session, file_id: int) -> MediaFile |
     Returns:
         Updated MediaFile object or None if not found
     """
-    from sqlalchemy import func as sa_func
-
     media_file: MediaFile | None = get_refreshed_object(db, MediaFile, file_id)
     if not media_file:
         logger.warning(f"Media file {file_id} not found")
@@ -412,17 +425,7 @@ def update_media_file_from_task_status(db: Session, file_id: int) -> MediaFile |
         return media_file
 
     # Single SQL query: conditional counts per status
-    row = (
-        db.query(
-            sa_func.count().label("total"),
-            sa_func.count().filter(Task.status == TASK_STATUS_PENDING).label("pending"),
-            sa_func.count().filter(Task.status == TASK_STATUS_IN_PROGRESS).label("in_progress"),
-            sa_func.count().filter(Task.status == TASK_STATUS_COMPLETED).label("completed"),
-            sa_func.count().filter(Task.status == TASK_STATUS_FAILED).label("failed"),
-        )
-        .filter(Task.media_file_id == file_id)
-        .first()
-    )
+    row = _task_status_counts(db, file_id)
 
     if not row or row.total == 0:
         logger.warning(f"No tasks found for media file {file_id}")
@@ -456,20 +459,7 @@ def get_task_summary_for_media_file(db: Session, file_id: int) -> dict[str, Any]
     Returns:
         Dictionary with task status counts and overall progress
     """
-    from sqlalchemy import func as sa_func
-
-    row = (
-        db.query(
-            sa_func.count().label("total"),
-            sa_func.count().filter(Task.status == TASK_STATUS_PENDING).label("pending"),
-            sa_func.count().filter(Task.status == TASK_STATUS_IN_PROGRESS).label("in_progress"),
-            sa_func.count().filter(Task.status == TASK_STATUS_COMPLETED).label("completed"),
-            sa_func.count().filter(Task.status == TASK_STATUS_FAILED).label("failed"),
-            sa_func.coalesce(sa_func.avg(Task.progress), 0.0).label("avg_progress"),
-        )
-        .filter(Task.media_file_id == file_id)
-        .first()
-    )
+    row = _task_status_counts(db, file_id, with_progress=True)
 
     if not row or row.total == 0:
         return {

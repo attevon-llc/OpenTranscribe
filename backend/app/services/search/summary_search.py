@@ -46,12 +46,14 @@ import logging
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
+from typing import Unpack
 
 from sqlalchemy.orm import Session
 
 from app.core.redaction_config import EffectiveRedactionConfig
 from app.services.redaction.summary_redaction import _UNMASKED_TOP_LEVEL_KEYS
 from app.services.redaction.summary_redaction import mask_summary_leaf
+from app.services.search.filters import SearchFilterKwargs
 
 logger = logging.getLogger(__name__)
 
@@ -144,20 +146,7 @@ def search_summaries(
     redaction_cfg: EffectiveRedactionConfig | None = None,
     db: Session | None = None,
     include_quarantined: bool = False,
-    speakers: list[str] | None = None,
-    tags: list[str] | None = None,
-    date_from: str | None = None,
-    date_to: str | None = None,
-    file_type: list[str] | None = None,
-    collection_id: int | None = None,
-    min_duration: float | None = None,
-    max_duration: float | None = None,
-    min_file_size: int | None = None,
-    max_file_size: int | None = None,
-    language: str | None = None,
-    title_filter: str | None = None,
-    file_uuid: str | None = None,
-    exclude_file_uuids: list[str] | None = None,
+    **selection: Unpack[SearchFilterKwargs],
 ) -> SummarySearchResult:
     """Hybrid (BM25 + kNN) search over the OpenSearch summary plane (issue #963).
 
@@ -205,21 +194,8 @@ def search_summaries(
         organization_id=organization_id,
         page=page,
         page_size=page_size,
-        speakers=speakers,
-        tags=tags,
-        date_from=date_from,
-        date_to=date_to,
-        file_type=file_type,
-        collection_id=collection_id,
-        min_duration=min_duration,
-        max_duration=max_duration,
-        min_file_size=min_file_size,
-        max_file_size=max_file_size,
-        language=language,
-        title_filter=title_filter,
-        file_uuid=file_uuid,
         include_quarantined=include_quarantined,
-        exclude_file_uuids=exclude_file_uuids,
+        **selection,
         db=db,
     )
 

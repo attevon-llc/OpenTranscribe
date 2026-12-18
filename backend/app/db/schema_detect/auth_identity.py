@@ -13,6 +13,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from app.db.schema_detect._chain import Step
+from app.db.schema_detect._chain import chain_arms
+from app.db.schema_detect._chain import chain_matcher
 from app.db.schema_detect.cloud_seams import matches_v376
 
 if TYPE_CHECKING:
@@ -158,246 +161,64 @@ def probe(cat: Catalog, tables: list[str], has_auth_config: bool) -> AuthIdentit
 # renumbering master's, since master's chain had already reached production.
 # Every revision id, detection arm, test file and doc reference below reflects
 # the NEW numbers; nothing about the schema DDL itself changed.
-ARMS: tuple[Arm, ...] = (
-    # v388: same as v387 plus the group tenancy stamp.
+#
+# Each arm is v376's fingerprint plus every step up to its own, so a step lists only what
+# its revision adds. v385 only subtracts and v386 only adds, so each also excludes its
+# successor's objects (the ladder returns the FIRST match, and an arm that matches a newer
+# database shadows it); v387 only ALTERS objects v386 created, v388 only adds a column.
+_STEPS: tuple[Step, ...] = (
     (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-            and f.auth.has_scim_token
-            and f.auth.has_proxy_group_source
-            and f.auth.has_saml_subject
-            and f.auth.has_saml_auth_type_check
-            and f.auth.has_chat_reasoning_content
-            and not f.auth.has_orphan_tables
-            and f.auth.has_tag_share
-            and f.auth.has_actor_fk_set_null
-            and f.auth.has_tag_share_type_check
-            and not f.auth.has_legacy_role_check
-            and f.auth.has_user_group_org
-        ),
-        "v388_add_user_group_organization_id",
-    ),
-    # v387: the actor FKs are SET NULL and tag_share.target_type is constrained.
-    # Everything v386 requires must also hold — this revision only alters existing
-    # objects, so it is v386's fingerprint plus the two new rules.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-            and f.auth.has_scim_token
-            and f.auth.has_proxy_group_source
-            and f.auth.has_saml_subject
-            and f.auth.has_saml_auth_type_check
-            and f.auth.has_chat_reasoning_content
-            and not f.auth.has_orphan_tables
-            and f.auth.has_tag_share
-            and f.auth.has_actor_fk_set_null
-            and f.auth.has_tag_share_type_check
-            and not f.auth.has_legacy_role_check
-        ),
-        "v387_actor_fks_and_tag_share_check",
-    ),
-    # v386: tag_share exists. Everything v385 requires must also hold — this
-    # revision only adds, so it is v385's fingerprint plus the new table.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-            and f.auth.has_scim_token
-            and f.auth.has_proxy_group_source
-            and f.auth.has_saml_subject
-            and f.auth.has_saml_auth_type_check
-            and f.auth.has_chat_reasoning_content
-            and not f.auth.has_orphan_tables
-            and f.auth.has_tag_share
-            # Mutual exclusion with the arm above, the same way v385 excludes v386: v387
-            # only ALTERS objects v386 created, so without this both arms describe the
-            # same database and the pair reads as ambiguous even though ordering saves it.
-            and not (
-                f.auth.has_actor_fk_set_null
-                and f.auth.has_tag_share_type_check
-                and not f.auth.has_legacy_role_check
-            )
-        ),
-        "v386_add_tag_share",
-    ),
-    # v385: the three orphan tables are gone. Everything v384 requires must also
-    # hold — this revision only subtracts, so it shares v384's fingerprint plus
-    # the absence.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-            and f.auth.has_scim_token
-            and f.auth.has_proxy_group_source
-            and f.auth.has_saml_subject
-            and f.auth.has_saml_auth_type_check
-            and f.auth.has_chat_reasoning_content
-            and not f.auth.has_orphan_tables
-            # Without this, v385's arm matches a v386 database too and shadows it —
-            # the ladder returns the FIRST match, and v386 only adds a table.
-            and not f.auth.has_tag_share
-        ),
-        "v385_drop_orphan_tables",
-    ),
-    # v384: the chat_message.reasoning_content column (collapsible reasoning display).
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-            and f.auth.has_scim_token
-            and f.auth.has_proxy_group_source
-            and f.auth.has_saml_subject
-            and f.auth.has_saml_auth_type_check
-            and f.auth.has_chat_reasoning_content
-        ),
-        "v384_add_chat_reasoning_content",
-    ),
-    # v383: SAML auth-type CHECK widening + user.saml_subject.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-            and f.auth.has_scim_token
-            and f.auth.has_proxy_group_source
-            and f.auth.has_saml_subject
-            and f.auth.has_saml_auth_type_check
-        ),
-        "v383_saml_auth_type",
-    ),
-    # v382: SCIM provisioning tokens + 'proxy'/'scim' group sources.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-            and f.auth.has_scim_token
-            and f.auth.has_proxy_group_source
-        ),
-        "v382_scim_tokens",
-    ),
-    # v381: administrator approval state on user.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-            and f.auth.has_user_approval_status
-            and f.auth.has_approval_status_check
-        ),
-        "v381_approval_state",
-    ),
-    # v380: OIDC identity columns and the auth_type value rename.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-            and f.auth.has_oidc_subject
-            and f.auth.has_oidc_user_refresh_token
-            and f.auth.has_session_id_token
-        ),
-        "v380_oidc_identity_columns",
-    ),
-    # v379: auth_config / auth_config_audit keys renamed to the oidc_ prefix.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-            and not f.auth.has_legacy_oidc_config_keys
-        ),
-        "v379_rename_keycloak_config_to_oidc",
-    ),
-    # v378: directory groups drive in-app groups and privileges.
-    (
-        lambda f: (
-            matches_v376(f)
-            and f.auth.has_auth_type_check
-            and f.auth.has_user_invitation
-            and f.auth.has_group_mapping
-            and f.auth.has_membership_source
-        ),
-        "v378_idp_group_mapping",
-    ),
-    # v377: user auth invariants (role NOT NULL + auth_type CHECK) and the
-    # invitation / email-verification schema.
-    (
-        lambda f: matches_v376(f) and f.auth.has_auth_type_check and f.auth.has_user_invitation,
         "v377_harden_user_auth_invariants",
+        (lambda f: f.auth.has_auth_type_check, lambda f: f.auth.has_user_invitation),
     ),
+    (
+        "v378_idp_group_mapping",
+        (lambda f: f.auth.has_group_mapping, lambda f: f.auth.has_membership_source),
+    ),
+    (
+        "v379_rename_keycloak_config_to_oidc",
+        (lambda f: not f.auth.has_legacy_oidc_config_keys,),
+    ),
+    (
+        "v380_oidc_identity_columns",
+        (
+            lambda f: f.auth.has_oidc_subject,
+            lambda f: f.auth.has_oidc_user_refresh_token,
+            lambda f: f.auth.has_session_id_token,
+        ),
+    ),
+    (
+        "v381_approval_state",
+        (lambda f: f.auth.has_user_approval_status, lambda f: f.auth.has_approval_status_check),
+    ),
+    (
+        "v382_scim_tokens",
+        (lambda f: f.auth.has_scim_token, lambda f: f.auth.has_proxy_group_source),
+    ),
+    (
+        "v383_saml_auth_type",
+        (lambda f: f.auth.has_saml_subject, lambda f: f.auth.has_saml_auth_type_check),
+    ),
+    ("v384_add_chat_reasoning_content", (lambda f: f.auth.has_chat_reasoning_content,)),
+    ("v385_drop_orphan_tables", (lambda f: not f.auth.has_orphan_tables,)),
+    ("v386_add_tag_share", (lambda f: f.auth.has_tag_share,)),
+    (
+        "v387_actor_fks_and_tag_share_check",
+        (
+            lambda f: f.auth.has_actor_fk_set_null,
+            lambda f: f.auth.has_tag_share_type_check,
+            lambda f: not f.auth.has_legacy_role_check,
+        ),
+    ),
+    ("v388_add_user_group_organization_id", (lambda f: f.auth.has_user_group_org,)),
 )
+
+ARMS: tuple[Arm, ...] = chain_arms(
+    matches_v376,
+    _STEPS,
+    exclude_successor=frozenset({"v385_drop_orphan_tables", "v386_add_tag_share"}),
+)
+
+
+#: The newest auth-era fingerprint, the base every later era builds on.
+matches_v388 = chain_matcher(matches_v376, _STEPS)

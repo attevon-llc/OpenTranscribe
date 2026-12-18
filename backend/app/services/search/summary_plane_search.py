@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Unpack
 
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.orm import Session
@@ -11,6 +12,7 @@ from app.core.config import settings
 from app.core.constants.search import SEARCH_MAX_SNIPPETS_PER_FILE
 from app.services.ingest_artifacts.index_mapping import summary_plane_clause
 from app.services.search.chunk_index_topology import retried_across_swap
+from app.services.search.filters import SearchFilterKwargs
 from app.services.search.semantic_clause import semantic_clause
 from app.services.search.space_routing import resolve
 from app.services.search.space_routing import retried_across_flip
@@ -38,22 +40,9 @@ def search_summary_plane(
     organization_id: int | None = None,
     page: int = 1,
     page_size: int = 20,
-    speakers: list[str] | None = None,
-    tags: list[str] | None = None,
-    date_from: str | None = None,
-    date_to: str | None = None,
-    file_type: list[str] | None = None,
-    collection_id: int | None = None,
-    min_duration: float | None = None,
-    max_duration: float | None = None,
-    min_file_size: int | None = None,
-    max_file_size: int | None = None,
-    language: str | None = None,
-    title_filter: str | None = None,
-    file_uuid: str | None = None,
     include_quarantined: bool = False,
-    exclude_file_uuids: list[str] | None = None,
     db: Session | None = None,
+    **selection: Unpack[SearchFilterKwargs],
 ) -> tuple[list[dict[str, Any]], int]:
     """Search the summary plane of ``transcript_chunks`` (issue #963).
 
@@ -95,21 +84,8 @@ def search_summary_plane(
 
     filters = service._build_filters(
         user_id,
-        speakers,
-        tags,
-        date_from,
-        date_to,
-        file_type=file_type,
-        collection_id=collection_id,
-        min_duration=min_duration,
-        max_duration=max_duration,
-        min_file_size=min_file_size,
-        max_file_size=max_file_size,
-        language=language,
-        title_filter=title_filter,
+        **selection,
         organization_id=organization_id,
-        file_uuid=file_uuid,
-        exclude_file_uuids=exclude_file_uuids,
         plane_clause=summary_plane_clause(),
         speaker_field="speakers",
         include_quarantined=include_quarantined,

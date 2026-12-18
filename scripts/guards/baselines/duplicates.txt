@@ -1,24 +1,6 @@
 .github/workflows/pre-commit.yml	6	YAML clone present when the guard started reading YAML, merged by CMP-1
 backend/Dockerfile.lite	3	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
 backend/Dockerfile.prod	3	Dockerfile clone present when the guard started reading Dockerfiles, merged by CTR-3
-backend/app/auth/audit.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/db/schema_detect/auth_identity.py	10	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/db/schema_detect/ingest_tenancy.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/models/chat.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/models/invitation.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/models/password_reset.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/models/user_asr_settings.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/models/user_diarization_settings.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/models/user_media_source.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/privacy/gdpr_erasure_steps.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/llm/llm_reasoning.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/search/chunking_service.py	8	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/search/hybrid_search_service.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/search/indexing_service.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/search/summary_plane_search.py	2	the filter-kwarg signature repeated in search_summaries and HybridSearchService; removing the third copy (search_helpers._summary_search_payload, baseline 3 deleted) turned one three-way group into two pairs, so this file counts 2 for a net lower total
-backend/app/services/search/summary_search.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/services/accounts/user_deletion_service.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/app/utils/task_utils.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/endpoints/test_admin_auth_config_audit_routes.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/endpoints/test_admin_auth_config_routes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/api/endpoints/test_admin_backup_mirror_ops_routes.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
@@ -106,7 +88,6 @@ backend/tests/unit/test_guard_ruff_ratchet.py	1	pre-existing duplicated blocks o
 backend/tests/unit/test_guard_vulture.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_handler_and_ws_hardening.py	2	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_hold_guard_single_source.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
-backend/tests/unit/test_llm_reasoning_capability.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_lockout_atomicity.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_lockout_survivor_mutants.py	3	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced
 backend/tests/unit/test_migration_progress_service.py	1	pre-existing duplicated blocks of 100+ tokens, present when the duplicate-code guard was introduced

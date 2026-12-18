@@ -1472,6 +1472,10 @@
    "annotation": "<class 'int'>",
    "default": "1"
   },
+  "TRACING_ENABLED": {
+   "annotation": "<class 'bool'>",
+   "default": "False"
+  },
   "TRANSCRIPT_IMPORT_MAX_BYTES": {
    "annotation": "<class 'int'>",
    "default": "8388608"

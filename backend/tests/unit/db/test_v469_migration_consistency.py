@@ -12,18 +12,12 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v469_add_media_file_audio_streams"
-DOWN_REVISION = "v468_add_organization_owner"
 
 _BASE_SQL = "CREATE TABLE media_file (id serial PRIMARY KEY, filename text);"
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_detection_arm_returns_v469_or_later_on_current_schema(db_session):

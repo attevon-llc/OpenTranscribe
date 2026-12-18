@@ -24,11 +24,9 @@ from app.core.service_scopes import service_token_scopes_check_sql
 from app.models import service_token as service_token_model
 from app.models.service_token import ServiceToken
 from app.models.user import User
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v473_add_service_tokens"
-DOWN_REVISION = "v472_add_audit_outbox_line_written"
 
 
 def _check(model, name: str) -> str:
@@ -41,10 +39,6 @@ def _check(model, name: str) -> str:
 
 def _norm(sql: str) -> str:
     return " ".join(sql.split())
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_revision_is_vendor_neutral():

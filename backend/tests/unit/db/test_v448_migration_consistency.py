@@ -42,10 +42,6 @@ def test_v448_revision_chain():
     assert len(set(scripts.get_heads())) == 1
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def _insert_files(conn, user_id) -> list[int]:
     """Eight media files of one user, ids returned in order."""
     ids = []

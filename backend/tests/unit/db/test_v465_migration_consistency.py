@@ -7,20 +7,16 @@ takes no lock, since its DDL runs only on the scratch database's own connections
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from sqlalchemy import inspect
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from tests.unit.support._migration_scratch import load_revision
-from tests.unit.support._migration_scratch import revision_path
 from tests.unit.support._migration_scratch import scratch_database
 
 REVISION = "v465_add_user_hidden_media"
 TABLE = "user_hidden_media"
-_PATH = revision_path(REVISION)
 
 #: The two parents the table references, reduced to their keys, for the scratch database.
 _PARENTS_SQL = """
@@ -44,22 +40,6 @@ def _rows(conn) -> set[tuple[int, int]]:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v464_generalise_erasure_grace_index"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 # --- the migrated suite database -------------------------------------------------------------

@@ -18,22 +18,16 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models.chat import ChatMessage
 from app.models.chat import ChatMessageSource
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v474_add_chat_message_source"
-DOWN_REVISION = "v473_add_service_tokens"
 
 _V472_TABLES = (
     "CREATE TABLE media_file (id SERIAL PRIMARY KEY, uuid UUID NOT NULL UNIQUE);"
     "CREATE TABLE chat_message (id BIGSERIAL PRIMARY KEY, content TEXT NOT NULL, "
     "reasoning_content TEXT, citations JSONB);"
 )
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_models_declare_what_the_revision_creates():

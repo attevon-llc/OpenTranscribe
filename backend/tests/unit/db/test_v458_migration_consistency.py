@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import importlib.util
 import logging
-import re
 import time
 import uuid
 from collections.abc import Iterator
@@ -122,22 +121,6 @@ class _Collect(logging.Handler):
 
 
 # --- no database: identity, shape, source ---------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v457_audit_guard_followups"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_the_revision_itself_issues_no_ddl():

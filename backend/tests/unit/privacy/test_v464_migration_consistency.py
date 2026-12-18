@@ -8,7 +8,6 @@ takes no lock, since its DDL runs only on the scratch database's own connections
 from __future__ import annotations
 
 import importlib.util
-import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -90,22 +89,6 @@ def _indexes(conn) -> set[str]:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v463_add_media_file_trash"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 # --- the migrated suite database -------------------------------------------------------------

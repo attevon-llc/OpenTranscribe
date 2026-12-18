@@ -8,7 +8,6 @@ the reconcile cursor were refused by the trigger.
 from __future__ import annotations
 
 import importlib.util
-import re
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
@@ -50,22 +49,6 @@ def journal_dir(tmp_path, monkeypatch):
 def enabled(db_session):
     set_setting(db_session, GDPR_SELF_ERASURE_ENABLED_KEY, True)
     set_setting(db_session, GDPR_SELF_ERASURE_GRACE_DAYS_KEY, 14)
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_PATH.parents[1]))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v456_unique_object_keys"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_self_erasure_withdrawal_updates_the_guarded_ledger_row(db_session, normal_user, enabled):

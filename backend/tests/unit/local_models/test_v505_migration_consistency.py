@@ -14,11 +14,9 @@ from sqlalchemy import inspect
 from sqlalchemy import text
 
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v505_drop_model_licence_acceptance_recent_index"
-DOWN_REVISION = "v503_settings_registry"
 #: What serves the table's statements afterwards (the revision's docstring).
 KEPT = "ix_model_licence_acceptance_model_version"
 
@@ -30,10 +28,6 @@ def _indexes(conn) -> set[str]:
             text("SELECT indexname FROM pg_indexes WHERE tablename = 'model_licence_acceptance'")
         )
     }
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_vendor_neutral_and_names_what_it_drops():

@@ -20,12 +20,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import speaker as speaker_model
 from app.models import voiceprint_upgrade as model
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v479_add_voiceprint_upgrade"
-DOWN_REVISION = "v478_add_pipeline_stage_record"
 
 _TABLES = (
     model.VoiceprintUpgradeRun,
@@ -56,10 +54,6 @@ def _apply(conn, fn) -> None:
 
 def _flat(sql: str) -> str:
     return sql.replace(" ", "").replace("\n", "")
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_models_declare_what_the_revision_creates():

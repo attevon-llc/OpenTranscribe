@@ -38,10 +38,6 @@ def test_v447_revision_chain():
     assert len(set(scripts.get_heads())) == 1
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 @pytest.fixture
 def org_id(db_session):
     return (

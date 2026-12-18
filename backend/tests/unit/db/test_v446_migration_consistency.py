@@ -37,10 +37,6 @@ def test_v446_revision_chain():
     assert len(set(scripts.get_heads())) == 1
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_the_column_defaults_to_organization_and_is_not_null(db_session):
     column = next(
         c

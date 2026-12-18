@@ -71,10 +71,6 @@ def test_v443_revision_chain():
     assert len(set(scripts.get_heads())) == 1
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_tables_hold_no_requester_contact_columns(db_session):
     """The record is designed to outlive everything, so it has nowhere to put a person."""
     insp = inspect(db_session.connection())

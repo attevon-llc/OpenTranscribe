@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import re
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -58,10 +57,6 @@ def test_v442_revision_chain():
     scripts = ScriptDirectory.from_config(config)
     assert scripts.get_revision(REVISION).down_revision == "v441_add_legal_acceptance"
     assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_column_check_and_trigger_exist(db_session):

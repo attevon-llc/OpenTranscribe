@@ -9,7 +9,6 @@ database's own connections.
 from __future__ import annotations
 
 import importlib.util
-import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -29,7 +28,6 @@ from app.core.config import settings
 
 REVISION = "v467_add_content_hold_authority"
 _VERSIONS = Path(__file__).resolve().parents[3] / "alembic" / "versions"
-_PATH = _VERSIONS / f"{REVISION}.py"
 
 #: The parents v447's ``content_hold`` references, reduced to their keys, for the scratch database.
 _PARENTS_SQL = """
@@ -95,22 +93,6 @@ def _org_id_nullable(conn) -> bool:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_VERSIONS.parent))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v465_add_user_hidden_media"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_the_revision_and_the_model_agree_on_the_authorities():

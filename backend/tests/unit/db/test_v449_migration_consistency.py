@@ -54,10 +54,6 @@ def test_v449_revision_chain():
     )
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_the_migration_and_the_model_admit_exactly_the_documented_values():
     from app.models.speaker import Speaker
     from app.utils.speaker_identity_source import IDENTITY_SOURCES

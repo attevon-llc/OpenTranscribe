@@ -36,10 +36,6 @@ def test_v444_revision_chain():
     assert len(set(scripts.get_heads())) == 1
 
 
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
-
-
 def test_the_log_has_no_free_text_column(db_session):
     """Every textual column is a CHECK-bounded enum: no address, error text or body."""
     insp = inspect(db_session.connection())

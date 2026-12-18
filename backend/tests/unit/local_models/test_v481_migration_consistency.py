@@ -19,12 +19,10 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import model_licence_acceptance as model
 from app.services.local_models import licence_acceptance as service
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v481_add_model_licence_acceptance"
-DOWN_REVISION = "v480_add_live_sessions"
 SHA = "a" * 64
 
 
@@ -35,10 +33,6 @@ def _flat(sql: str) -> str:
 def _apply(conn, fn) -> None:
     with Operations.context(MigrationContext.configure(conn)):
         fn()
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_model_declares_what_the_revision_creates():

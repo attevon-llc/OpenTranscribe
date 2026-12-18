@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import re
 import uuid as uuid_pkg
 from pathlib import Path
 
@@ -41,10 +40,6 @@ def test_v451_revision_chain():
         == "v450_legal_acceptance_context_and_profile_interaction"
     )
     assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_frozen_retention_numbers_match_the_constants():

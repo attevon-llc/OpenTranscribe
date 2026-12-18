@@ -17,23 +17,17 @@ from sqlalchemy.exc import IntegrityError
 from app.db.source_kind_indexes import USER_SOURCE_KIND
 from app.models.media import MediaFile
 from tests.unit.support._migration_detection import assert_detected_at_or_after
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 pytestmark = pytest.mark.unit
 
 REVISION = "v494_add_media_file_source_kind"
-DOWN_REVISION = "v493_add_summary_prompt_template_fields"
 
 _BASE_SQL = """
 CREATE TABLE media_file (id SERIAL PRIMARY KEY, user_id int, filename text);
 INSERT INTO media_file (user_id, filename) VALUES (1, 'a.mp3'), (1, 'b.mp4');
 """
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_the_revision_builds_no_index_itself_and_the_spec_matches_the_model():

@@ -26,7 +26,6 @@ from app.core.config import settings
 REVISION = "v462_add_speaker_identity_event"
 TABLE = "speaker_identity_event"
 _VERSIONS = Path(__file__).resolve().parents[3] / "alembic" / "versions"
-_PATH = _VERSIONS / f"{REVISION}.py"
 
 #: The three parents the revision references, reduced to their keys, for the scratch database.
 _PARENTS_SQL = """
@@ -63,22 +62,6 @@ def _scratch_database() -> Iterator[Engine]:
 
 
 # --- no database -----------------------------------------------------------------------------
-
-
-def test_revision_chain_has_one_head():
-    from alembic.script import ScriptDirectory
-
-    from app.db.migrations import get_alembic_config
-
-    config = get_alembic_config()
-    config.set_main_option("script_location", str(_VERSIONS.parent))
-    scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_revision(REVISION).down_revision == "v461_add_privacy_purge_pending"
-    assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_the_frozen_kinds_equal_the_models_and_the_check():

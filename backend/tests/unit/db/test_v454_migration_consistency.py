@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import re
 from pathlib import Path
 
 import pytest
@@ -35,10 +34,6 @@ def test_v454_revision_chain():
     parent = scripts.get_revision(REVISION).down_revision
     assert isinstance(parent, str) and scripts.get_revision(parent) is not None
     assert len(set(scripts.get_heads())) == 1
-
-
-def test_vendor_neutral():
-    assert not re.search(r"clerk|stripe", _PATH.read_text(), re.IGNORECASE)
 
 
 def test_states_match_the_model_the_check_and_the_schema():

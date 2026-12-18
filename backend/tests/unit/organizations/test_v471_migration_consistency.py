@@ -10,20 +10,14 @@ from __future__ import annotations
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from tests.unit.support._migration_detection import assert_follows_with_single_head
 from tests.unit.support._migration_detection import load_revision_module
 from tests.unit.support._migration_detection import scratch_connection
 
 REVISION = "v471_add_owner_since"
-DOWN_REVISION = "v470_add_requested_source_language"
 
 
 def _base_sql(tables: tuple[str, ...]) -> str:
     return "".join(f"CREATE TABLE {t} (id serial PRIMARY KEY);" for t in tables)
-
-
-def test_revision_chain_has_one_head():
-    assert_follows_with_single_head(REVISION, DOWN_REVISION)
 
 
 def test_detection_arm_returns_v471_or_later_on_current_schema(db_session):

@@ -69,9 +69,13 @@ def describe(path: Path) -> str:
             continue
         if not stripped.startswith('#'):
             break
-        block.append(stripped.lstrip('#').strip())
-        if block[-1] == '':
-            break
+        comment = stripped.lstrip('#').strip()
+        if not comment:
+            # A bare `#` before the first sentence is spacing; one after it ends the paragraph.
+            if block:
+                break
+            continue
+        block.append(comment)
     block = [b for b in block if b]
     return _first_sentence(' '.join(block)) if block else NO_HEADER
 

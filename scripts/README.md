@@ -83,7 +83,7 @@ fails when it is stale.
 | `scripts/bench/stack-app-runs.py` | Drive a RUNNING OpenTranscribe stack the way a user does, and record what it did. |
 | `scripts/bench/stage_timing_report.py` | Per-stage timing summary over a set of files, from the persisted stage records (#1171). |
 | `scripts/bench/verify-eval-corpus-settled.py` | Block until an injected eval corpus has actually settled in OpenSearch. |
-| `scripts/bench/voiceprint-short-clip-eval.sh` | (no header comment: add one) |
+| `scripts/bench/voiceprint-short-clip-eval.sh` | FU-25 match-quality measurement: short clips cut from licence-cleared AMI meetings, diarized by speakrs from crates.io (`before`) and by speakrs with the U16 patch (`after`), each clip's voiceprint scored against the speaker's voiceprint from the whole meeting. |
 | `scripts/bench/voiceprint-upgrade-rehearsal.sh` | The Wave E (v3/v4 -> community-1) upgrade rehearsal harness: gate GE as commands. |
 
 ### `scripts/build/`
@@ -127,7 +127,7 @@ fails when it is stale.
 | `scripts/dev/orphan_check.py` | Report (never kill) orphaned or stuck processes and throwaway containers of this repo. |
 | `scripts/dev/safe-precommit-selftest.sh` | Self-test for safe-precommit.sh (issue #434). |
 | `scripts/dev/safe-precommit.sh` | Concurrency guard for pre-commit (issue #434). |
-| `scripts/dev/seed-fresh-deployment.sh` | (no header comment: add one) |
+| `scripts/dev/seed-fresh-deployment.sh` | seed-fresh-deployment.sh — upload a handful of SMALL media files into a freshly-started OpenTranscribe deployment via the REST API, so a brand-new isolated stack has something to look at. |
 | `scripts/dev/split-module-imports.py` | Re-point every importer of a module whose names were split over several modules. |
 | `scripts/dev/update-a11y-baseline.py` | Generate paste-ready lines for the a11y allowlist (backend/tests/e2e/a11y-allowlist.txt). |
 
@@ -137,14 +137,14 @@ fails when it is stale.
 |---|---|
 | `scripts/engine/engine-cargo-hook.sh` | Rust gates for the engine workspace (engine/): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-image-build.sh` | Build the engine image (engine/Dockerfile.prod). |
-| `scripts/engine/engine-smoke.sh` | (no header comment: add one) |
+| `scripts/engine/engine-smoke.sh` | Smoke check for the Rust engine (`ot-engine`) of an already-running stack (full-test-matrix.md, Stage 2, Cycle 2C). |
 | `scripts/engine/engine-spikes-gate.sh` | Rust gates for the engine spike workspace (tools/engine-spikes/): fmt, clippy, test, doc, deny, shear. |
 | `scripts/engine/engine-test-ffmpeg.sh` | Builds (once) and prints the path of the pinned FFmpeg the engine's tests run against. |
 | `scripts/engine/engine_probe_rss.py` | Host memory per in-flight engine job, sampled from ``/proc`` of the engine's container. |
 | `scripts/engine/engine_probes.py` | Probes of a running ot-engine: cancel latency, reattach, host memory per job, shadow diff. |
 | `scripts/engine/gpu-device-order-probe.py` | Print the CUDA ordinal -> physical card mapping, WITHOUT touching any GPU. |
 | `scripts/engine/kernel-builder.sh` | Runs `cargo xtask kernels ...` in the pinned kernel builder image with no network. |
-| `scripts/engine/nemo-parity-refs.sh` | (no header comment: add one) |
+| `scripts/engine/nemo-parity-refs.sh` | NeMo reference dumps for the engine's GPU parity tests, made inside a container. |
 
 ### `scripts/guards/`
 
@@ -156,7 +156,7 @@ fails when it is stale.
 | `scripts/guards/audit-tests.py` | Find tests that pass whether the code works or not. |
 | `scripts/guards/buf-breaking.sh` | buf breaking: the ot-engine contract (engine/proto) against the merge base of this branch. |
 | `scripts/guards/check-architecture-diagram-drift.py` | Fail when a rendered architecture diagram no longer matches its spec (issue #1230). |
-| `scripts/guards/check-dependency-parity.sh` | (no header comment: add one) |
+| `scripts/guards/check-dependency-parity.sh` | The venv and the container must install the same versions (issue #492). |
 | `scripts/guards/check-docs-live.py` | Prove the LIVE docs site is current and working (stdlib only). |
 | `scripts/guards/check-image-hygiene.sh` | Fail-closed check that a built image carries no developer-machine artifacts. |
 | `scripts/guards/check-prometheus-rules.sh` | Validate the monitoring configuration with the same pinned images the overlay runs (issue #791). |
@@ -271,7 +271,7 @@ fails when it is stale.
 
 | Script | What it does |
 |---|---|
-| `scripts/release-tests/isolated-prod-env.sh` | (no header comment: add one) |
+| `scripts/release-tests/isolated-prod-env.sh` | scripts/release-tests/isolated-prod-env.sh — run the prod+PKI check and the prod lite demo check against a GENERATED, production-grade config, never the operator's .env. |
 | `scripts/release-tests/provision-test-media.sh` | Provision the small real-speech clips both release scenarios upload. |
 | `scripts/release-tests/reap-abandoned-stacks.sh` | Tear down every release-test compose project whose recorded owner is no longer alive. |
 | `scripts/release-tests/selftest-cleanup.sh` | Self-test for the release harness's own cleanup logic (issue #408). |
@@ -302,17 +302,17 @@ fails when it is stale.
 |---|---|
 | `scripts/test/analyze-test-timing.py` | Analyse a pytest JUnit XML and surface what is actually costing wall clock. |
 | `scripts/test/dev-test-auth-config.py` | Read/write a single boolean `auth_config` row, for scripts/test/run-dev-tests.sh (issue #630). |
-| `scripts/test/gate-container-python.sh` | (no header comment: add one) |
-| `scripts/test/gpu-scale-smoke.sh` | (no header comment: add one) |
-| `scripts/test/lite-smoke.sh` | (no header comment: add one) |
+| `scripts/test/gate-container-python.sh` | Drop-in for backend/venv/bin/python that runs the given python argv INSIDE the gate's test image, so a gate phase written as `"$PYTEST_PY" -m pytest ...` runs on the Python, packages, ffmpeg and model caches that ship instead of on the host venv. |
+| `scripts/test/gpu-scale-smoke.sh` | Smoke check for --gpu-scale dev deployments (full-test-matrix.md, Stage 2, Cycle 2B). |
+| `scripts/test/lite-smoke.sh` | Smoke check for --lite / --cpu dev deployments (full-test-matrix.md, Stage 2, Cycle 2D). |
 | `scripts/test/mock-asr-server.py` | A fake Gladia (cloud ASR) API v2 endpoint, for exercising cloud ASR without a vendor. |
 | `scripts/test/mock-llm-server.py` | A fake OpenAI-compatible LLM, for exercising chat and the JSON-shaped LLM tasks without a model. |
 | `scripts/test/mutation-verify-apply.py` | Apply one mutmut diff (read from stdin, `mutmut show <id>` format) to live source. |
 | `scripts/test/rerun-failed.sh` | Re-run ONLY the failed tests of a gate run, for the fix loop. |
-| `scripts/test/run-auth-e2e.sh` | (no header comment: add one) |
+| `scripts/test/run-auth-e2e.sh` | Master Auth E2E Test Runner |
 | `scripts/test/run-backend-tests.sh` | Run the backend suite ONCE and keep everything it produced. |
-| `scripts/test/run-dev-tests.sh` | (no header comment: add one) |
-| `scripts/test/run-diarization-gpu-tests.sh` | (no header comment: add one) |
+| `scripts/test/run-dev-tests.sh` | scripts/test/run-dev-tests.sh — chained local dev-cycle test runner, one command, one report. |
+| `scripts/test/run-diarization-gpu-tests.sh` | The engine's ignored tests, one command: every `#[ignore]`d test of the `engine-gpu` and `engine-models` tiers (scripts/guards/tiers.toml; the list is inventory/engine.md 9b). |
 | `scripts/test/run-integration-tests.sh` | OpenTranscribe — canonical local test gate (issue #21) |
 | `scripts/test/run-mutation-tests.sh` | Mutation-test the security-critical modules — OPT-IN, never part of any gate. |
 | `scripts/test/setup-watch-source-test-data.sh` | Seed Watch Source test data (issue #26). |
@@ -322,7 +322,7 @@ fails when it is stale.
 | `scripts/test/test-fedramp.sh` | FedRAMP Compliance Testing Script Tests all authentication and security features |
 | `scripts/test/test-lan-install.sh` | test-lan-install.sh - check an OpenTranscribe LAN install FROM A CLIENT DEVICE (issue #1264). |
 | `scripts/test/test-ldap-auth.sh` | LDAP Authentication Testing Script for PR #119 |
-| `scripts/test/test-matrix.sh` | (no header comment: add one) |
+| `scripts/test/test-matrix.sh` | Dispatcher for the local full-application test matrix documented in docs-site/docs/developer-guide/full-test-matrix.md. |
 | `scripts/test/test-watch-e2e.sh` | Repeatable end-to-end test for Watch Sources (issue #26). |
 | `scripts/test/testrun-registry.sh` | OpenTranscribe — test-run liveness registry (issue #629) |
 | `scripts/test/triage-mutants.py` | Split surviving mutants into what a caller can observe and what it cannot. |

@@ -18,7 +18,6 @@ backend/app/services/privacy/gdpr_erasure_service.py (query_in_loop)	1	pre-exist
 backend/app/services/privacy/gdpr_erasure_steps.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/live/assembly_redispatch.py (query_in_loop)	2	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/live/sweeper.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
-backend/app/services/local_models/licence_acceptance.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/media_sources/media_download_playlist.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes
 backend/app/services/opensearch_service/client.py (unordered_page)	1	a CAP+1 probe: more rows than the cap fails closed and fewer are all returned, so order is irrelevant; an ORDER BY would sort every match of a large owner
 backend/app/services/privacy/policy.py (query_in_loop)	1	pre-existing unordered page, unbounded read or per-row query, 2026-12 inventory; burns down via DB-B lanes

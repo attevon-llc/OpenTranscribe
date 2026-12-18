@@ -10,7 +10,7 @@
   import { t } from '$stores/app/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import MetadataChips from '$components/ui/MetadataChips.svelte';
   import ShareCollectionModal from '$components/sharing/ShareCollectionModal.svelte';
   import { SharingApi } from '$lib/api/sharing';

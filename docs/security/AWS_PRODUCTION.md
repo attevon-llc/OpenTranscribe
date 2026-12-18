@@ -73,7 +73,7 @@ are AWS-infra recommendations (outside this repo) are marked ☁️.
   `report-uri` → a collector; the frontend error boundary (`src/routes/+error.svelte`) is
   always on, plus **optional Sentry error reporting** gated on `VITE_SENTRY_DSN`.
   - **Off by default** (the home-label default): with `VITE_SENTRY_DSN` unset, the monitoring
-    hook (`frontend/src/lib/monitoring.ts`) is a no-op and the Sentry SDK is **not bundled** —
+    hook (`frontend/src/lib/app/monitoring.ts`) is a no-op and the Sentry SDK is **not bundled** —
     zero impact on the default build.
   - **To enable:** install the SDK in `frontend/` (`npm i @sentry/svelte`), uncomment the lazy
     `import('@sentry/svelte')` in `monitoring.ts` (kept dynamic so it lands in its own chunk,

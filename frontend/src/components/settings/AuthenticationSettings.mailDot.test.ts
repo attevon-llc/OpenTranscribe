@@ -24,7 +24,7 @@ vi.mock('$lib/api/watchSourcesApi', () => ({
   getEmailConfigs: vi.fn(),
 }));
 
-vi.mock('$lib/passwordPolicy', () => ({
+vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
 

@@ -52,7 +52,7 @@ vi.mock('$lib/api/privacy', () => ({ PrivacyApi: privacyApi }));
 
 import Page from './+page.svelte';
 import { setPage } from '$testMocks/app-state.svelte';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 import { loadEffectivePrivacy, resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
 
 const catalogue = (await import('$lib/i18n/locales/en.json')).default as Record<string, string>;

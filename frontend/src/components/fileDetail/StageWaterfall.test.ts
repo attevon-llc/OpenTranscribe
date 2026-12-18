@@ -12,7 +12,7 @@ const { fetchStageTimings } = vi.hoisted(() => ({ fetchStageTimings: vi.fn() }))
 vi.mock('$lib/api/stageTimings', () => ({ fetchStageTimings }));
 
 import StageWaterfall from './StageWaterfall.svelte';
-import { buildWaterfall, formatStageMs } from '$lib/stageWaterfall';
+import { buildWaterfall, formatStageMs } from '$lib/fileDetail/stageWaterfall';
 
 function rec(
   stage: string,

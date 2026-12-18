@@ -1,14 +1,14 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { onMount, onDestroy, createEventDispatcher, tick } from 'svelte';
-  import { cachedThumbnail } from '$lib/thumbnailCache';
+  import { cachedThumbnail } from '$lib/gallery/thumbnailCache';
   import { locale, t } from '$stores/app/locale';
   import {
     activateFileRow,
     prefetchOnMouseDown,
     uploadDate,
   } from '$lib/gallery/fileRowActions';
-  import { prefetchFileDetails, cancelPrefetch } from '$lib/prefetch';
+  import { prefetchFileDetails, cancelPrefetch } from '$lib/gallery/prefetch';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
   import HiddenBadge from './HiddenBadge.svelte';

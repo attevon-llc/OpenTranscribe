@@ -8,7 +8,7 @@
  */
 import { websocketStore } from '$stores/websocket/websocket';
 import { uploadsStore } from '$stores/upload/uploads';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 import { markHeld } from '$lib/legalHold/summary';
 import type { MediaFile } from '$lib/types/media';
 

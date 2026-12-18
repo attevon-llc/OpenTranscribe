@@ -6,7 +6,7 @@
   import { supportSession } from '$stores/supportAccess/supportSession';
   import StatusChip from './StatusChip.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { SupportAccessApi } from '$lib/api/supportAccess';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatClock, formatTimeOfDay } from '$lib/utils/formatting';

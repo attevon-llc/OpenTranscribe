@@ -1,9 +1,9 @@
 /**
  * `search/+page.svelte` issues `GET /search` from `performSearch`, called
  * automatically from `onMount` when the URL carries a `q` param. Before issue
- * #904 unit 6, it ALSO called `prefetchNextSearchPage` (`$lib/prefetch`),
+ * #904 unit 6, it ALSO called `prefetchNextSearchPage` (`$lib/gallery/prefetch`),
  * which set a 1-second `setTimeout` to silently issue a second `GET /search`
- * for the next page — a request nothing ever read (`$lib/apiCache`'s
+ * for the next page — a request nothing ever read (`$lib/api/apiCache`'s
  * `search:...:page:N` key had no reader), so every result page cost two
  * backend hits. That function and its call site are now deleted; this test
  * pins the fix by asserting exactly one `/search` call, using fake timers to

@@ -14,7 +14,7 @@
     buildPasswordRequirements,
     FALLBACK_PASSWORD_POLICY,
     type PasswordPolicy,
-  } from '$lib/passwordPolicy';
+  } from '$lib/auth/passwordPolicy';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LanguageSettings from '$components/settings/LanguageSettings.svelte';
   import SecuritySettings from '$components/settings/SecuritySettings.svelte';

@@ -2,7 +2,7 @@
   import type { Collection } from '$lib/types/collection';
   import { onMount } from 'svelte';
   import { CollectionsApi } from '$lib/api/collections';
-  import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+  import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
   import { latestOnly } from '$lib/utils/latestOnly';
   import { t } from '$stores/app/locale';
   import EmptyState from '$components/ui/EmptyState.svelte';

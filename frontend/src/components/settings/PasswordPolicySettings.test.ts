@@ -13,9 +13,9 @@ vi.mock('$stores/app/locale', () => ({
   },
 }));
 
-vi.mock('$lib/passwordPolicy', () => ({ fetchPasswordPolicy: vi.fn() }));
+vi.mock('$lib/auth/passwordPolicy', () => ({ fetchPasswordPolicy: vi.fn() }));
 
-import { fetchPasswordPolicy } from '$lib/passwordPolicy';
+import { fetchPasswordPolicy } from '$lib/auth/passwordPolicy';
 import PasswordPolicySettings from './PasswordPolicySettings.svelte';
 
 const mockedFetch = vi.mocked(fetchPasswordPolicy);

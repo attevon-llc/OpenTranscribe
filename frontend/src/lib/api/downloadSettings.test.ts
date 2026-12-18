@@ -10,7 +10,7 @@ const mockInstance = vi.hoisted(() => ({
   delete: vi.fn(),
 }));
 
-vi.mock('../axios', () => ({ default: mockInstance }));
+vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import {
   getDownloadSettings,

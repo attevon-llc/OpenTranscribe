@@ -31,7 +31,7 @@ vi.mock('./AboutModal.svelte', () => {
   throw new Error('chunk load failed');
 });
 vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
-vi.mock('$lib/prefetch', () => ({
+vi.mock('$lib/gallery/prefetch', () => ({
   prefetchSpeakersData: vi.fn(),
 }));
 vi.mock('$lib/edition', () => ({ isCloudEdition: true }));

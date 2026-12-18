@@ -31,11 +31,11 @@
   import { locale, localeReady, t } from "$stores/app/locale";
   import { llmStatusStore } from "$stores/app/llmStatus";
   import { networkStore } from "$stores/app/network";
-  import { unregisterServiceWorkers } from "$lib/serviceWorkerCleanup";
-  import { resetScrollLock } from '$lib/scrollLock';
-  import { initMonitoring } from '$lib/monitoring';
+  import { unregisterServiceWorkers } from "$lib/app/serviceWorkerCleanup";
+  import { resetScrollLock } from '$lib/ui/scrollLock';
+  import { initMonitoring } from '$lib/app/monitoring';
   import { initDownloadNotifications } from '$lib/services/downloadNotifications';
-  import { runStartup } from '$lib/startup';
+  import { runStartup } from '$lib/app/startup';
   import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import {
     loadSettingsModal,

@@ -6,7 +6,7 @@
  */
 
 import axiosInstance from '$lib/axios';
-import { apiCache, CacheTTL, cacheKey } from '$lib/apiCache';
+import { apiCache, CacheTTL, cacheKey } from '$lib/api/apiCache';
 import { getMediaStreamUrl } from '$lib/api/mediaUrl';
 
 /** Track in-flight prefetch UUIDs to avoid duplicate requests */

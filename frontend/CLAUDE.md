@@ -175,7 +175,7 @@ second client-side exporter believing this exception still applies.
   buys nothing and risks plenty: a cache-first worker would cache the app shell _and_ same-origin
   `/s3/` media, and Cache Storage is not cleared by `$lib/session/clearUserState`. Chrome dropped
   the service-worker requirement for installability (M108/M112), so the manifest alone keeps the
-  PWA installable. `$lib/serviceWorkerCleanup` unregisters strays on boot — don't re-add one.
+  PWA installable. `$lib/app/serviceWorkerCleanup` unregisters strays on boot — don't re-add one.
 - **Anything in `static/` is unhashed** and nginx caches `*.js`/`*.css`/images for a year. `app.html`
   busts `/theme.js` with a `?v=` content digest (`%sveltekit.env.PUBLIC_THEME_VERSION%`, computed in
   `vite.config.ts`); a new unhashed asset needs the same treatment. `static/fonts/` and

@@ -2,7 +2,7 @@
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher, onMount } from 'svelte';
   import { t } from '$stores/app/locale';
-  import { fetchPasswordPolicy, type PasswordPolicy } from '$lib/passwordPolicy';
+  import { fetchPasswordPolicy, type PasswordPolicy } from '$lib/auth/passwordPolicy';
   import {
     PASSWORD_TIERS,
     effectiveRules,
@@ -11,7 +11,7 @@
     type PasswordTier,
     type PasswordPolicyFormData,
     type PolicyValues,
-  } from '$lib/passwordPolicyTiers';
+  } from '$lib/auth/passwordPolicyTiers';
 
   /** The form object owned by LocalAuthSettings; this panel edits the password_* keys. */
   export let data: PasswordPolicyFormData;

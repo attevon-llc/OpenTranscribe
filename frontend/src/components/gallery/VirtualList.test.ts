@@ -24,7 +24,7 @@ const mockPrefetch = vi.hoisted(() => ({
   prefetchFileDetails: vi.fn(),
   cancelPrefetch: vi.fn(),
 }));
-vi.mock('$lib/prefetch', () => mockPrefetch);
+vi.mock('$lib/gallery/prefetch', () => mockPrefetch);
 
 import VirtualList from './VirtualList.svelte';
 import { gotoCalls } from '$testMocks/app-navigation';

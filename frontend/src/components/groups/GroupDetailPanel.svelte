@@ -10,7 +10,7 @@
   import GroupMemberList from './GroupMemberList.svelte';
   import GroupMemberSearch from './GroupMemberSearch.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
 
   export let group: GroupDetail;
 

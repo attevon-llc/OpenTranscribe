@@ -8,7 +8,7 @@
   import { onMount } from 'svelte';
   import { t, locale } from '$stores/app/locale';
   import { TakedownNoticesApi, type TakedownNotice } from '$lib/api/takedownNotices';
-  import { BASIS_MAX_LENGTH, type TakedownBasis } from '$lib/takedownBasis';
+  import { BASIS_MAX_LENGTH, type TakedownBasis } from '$lib/takedown/takedownBasis';
   import TakedownNoticeFields from './TakedownNoticeFields.svelte';
   import { TAKEDOWN_NOTICE_TYPE_KEYS, labelFor } from '$lib/i18n/keyMaps';
 

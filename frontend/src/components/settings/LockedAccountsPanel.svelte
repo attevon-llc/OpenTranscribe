@@ -16,7 +16,7 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import Spinner from '$components/ui/Spinner.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { AdminApi, type LockedAccount } from '$lib/api/admin';
 
   let accounts: LockedAccount[] = [];

@@ -9,7 +9,7 @@
   import { formatDate, getInitials } from '$lib/utils/formatting';
   import GroupRoleBadge from './GroupRoleBadge.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
 
   export let members: GroupMember[] = [];

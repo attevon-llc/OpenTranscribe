@@ -14,7 +14,7 @@
     formatStageMs,
     stageLabelKey,
     type WaterfallRow
-  } from '$lib/stageWaterfall';
+  } from '$lib/fileDetail/stageWaterfall';
 
   export let fileUuid: string;
 

@@ -26,9 +26,9 @@ const mockPrefetch = vi.hoisted(() => ({
   prefetchFileDetails: vi.fn(),
   cancelPrefetch: vi.fn(),
 }));
-vi.mock('$lib/prefetch', () => mockPrefetch);
+vi.mock('$lib/gallery/prefetch', () => mockPrefetch);
 
-vi.mock('$lib/thumbnailCache', () => ({ cachedThumbnail: () => ({ destroy() {} }) }));
+vi.mock('$lib/gallery/thumbnailCache', () => ({ cachedThumbnail: () => ({ destroy() {} }) }));
 
 import VirtualGrid from './VirtualGrid.svelte';
 import { gotoCalls } from '$testMocks/app-navigation';

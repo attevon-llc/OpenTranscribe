@@ -9,7 +9,7 @@
    * "Open full screen": one canonical view, no second copy of it.
    */
   import { onMount, onDestroy } from 'svelte';
-  import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+  import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
   import {
     fetchFileStatusSummary,
     loadSectionData,

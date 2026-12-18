@@ -18,7 +18,7 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import CursorPager from '$components/ui/CursorPager.svelte';
   import TrashTable from '$components/trash/TrashTable.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import {
     emptyTrash,
     listTrash,

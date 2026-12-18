@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
   import { t } from '$stores/app/locale';
 

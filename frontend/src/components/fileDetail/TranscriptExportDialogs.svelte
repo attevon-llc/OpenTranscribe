@@ -10,7 +10,7 @@
    * `documentBusy` / `copyStatus` back through `bind:`.
    */
   import { onDestroy } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { loadTxtPrefs, saveTxtPrefs } from '$lib/export/txtExportPrefs';
   import { requestTranscriptExport } from '$lib/export/requestTranscriptExport';
   import { exportErrorKey } from '$lib/export/exportErrors';

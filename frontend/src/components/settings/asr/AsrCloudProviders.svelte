@@ -19,8 +19,8 @@
   import { changeMessages } from '$lib/settings/asrOutcome';
   import { announceChanges, failureText } from '$lib/settings/asrChangeToasts';
   import type { AsrSettingsStore } from '$lib/settings/asrSettingsState';
-  import { createConfirmDialog } from '$lib/confirmDialog';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { toastStore } from '$stores/app/toast';
   import { t } from '$stores/app/locale';

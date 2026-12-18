@@ -11,7 +11,7 @@ vi.mock('$lib/axios', async (importOriginal) => ({
 }));
 vi.mock('$lib/api/tags', () => ({ listTags: vi.fn() }));
 vi.mock('$lib/api/metadataFilters', () => ({ fetchMetadataFilters: h.fetchMetadataFilters }));
-vi.mock('$lib/apiCache', () => ({
+vi.mock('$lib/api/apiCache', () => ({
   apiCache: { getOrFetch: h.getOrFetch },
   cacheKey: {
     tags: () => 'tags',

@@ -33,7 +33,7 @@ vi.mock('$stores/app/toast', async () =>
   (await import('$testMocks/serviceMocks')).toastStoreMock()
 );
 vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
-vi.mock('$lib/prefetch', () => ({
+vi.mock('$lib/gallery/prefetch', () => ({
   prefetchSpeakersData: vi.fn(),
 }));
 vi.mock('$lib/edition', () => ({ isCloudEdition: false }));

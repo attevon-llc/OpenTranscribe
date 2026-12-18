@@ -39,7 +39,7 @@
   import Spinner from '$components/ui/Spinner.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import { AdminApi } from '$lib/api/admin';
-  import { mediaRevocationIncomplete } from '$lib/takedownRevocation';
+  import { mediaRevocationIncomplete } from '$lib/takedown/takedownRevocation';
   import { OrgAdminApi } from '$lib/api/orgAdmin';
   import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import TakedownStatusChip from '$components/takedown/TakedownStatusChip.svelte';

@@ -97,7 +97,7 @@ vi.mock('$components/ui/Spinner.svelte', () => ({ default: noopComponent() }));
 import Page from './+page.svelte';
 import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';
 import type { MediaFileDetail } from '$lib/types/media';
-import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
 
 function completeFileResponse(overrides: Record<string, unknown> = {}) {
   return {

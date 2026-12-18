@@ -13,7 +13,7 @@
     REFERENCE_MAX_LENGTH,
     todayLocal,
     type NoticeDraft,
-  } from '$lib/takedownBasis';
+  } from '$lib/takedown/takedownBasis';
 
   export let draft: NoticeDraft;
   export let disabled = false;

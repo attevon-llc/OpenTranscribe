@@ -7,7 +7,7 @@
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatDateTime } from '$lib/utils/formatting';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { describeUserAgent } from '$lib/settings/userAgent';

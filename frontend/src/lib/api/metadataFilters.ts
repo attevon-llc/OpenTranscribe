@@ -1,5 +1,5 @@
 import axiosInstance from '$lib/axios';
-import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
 
 /**
  * `GET /files/metadata-filters` over everything the caller can see (`ownership=all`): the

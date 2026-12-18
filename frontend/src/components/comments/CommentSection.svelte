@@ -14,7 +14,7 @@
     postFileComment,
     withUser
   } from '$components/comments/commentRequests';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';

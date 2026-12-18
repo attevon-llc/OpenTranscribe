@@ -9,7 +9,7 @@
   import { PromptsApi, type SummaryPrompt } from '$lib/api/prompts';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import Spinner from '$components/ui/Spinner.svelte';
   import TagInput from '$components/ui/TagInput.svelte';
   import PromptCopyButton from './PromptCopyButton.svelte';

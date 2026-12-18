@@ -5,7 +5,7 @@
   import { t } from '$stores/app/locale';
   import PasswordPolicySettings from './PasswordPolicySettings.svelte';
   import type { AuthConfigValues } from '$lib/api/authConfig';
-  import { normalizeTier } from '$lib/passwordPolicyTiers';
+  import { normalizeTier } from '$lib/auth/passwordPolicyTiers';
 
   // All fields come from a single config object (saved under "local" category)
   export let config: AuthConfigValues = {};

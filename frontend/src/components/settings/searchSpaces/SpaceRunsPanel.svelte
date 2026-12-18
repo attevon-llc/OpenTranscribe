@@ -14,7 +14,7 @@
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import { SearchSpacesApi, type SpaceRun } from '$lib/api/searchSpaces';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import {
     isOpenRun,
     moveErrorMessage,

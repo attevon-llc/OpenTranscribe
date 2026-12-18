@@ -22,7 +22,7 @@
   import { t } from '$stores/app/locale';
   import { getErrorCode } from '$lib/utils/apiError';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { trashConfirmMessage, trashSelection } from '$lib/trash/galleryTrash';
   import SelectiveReprocessModal from '$components/reprocess/SelectiveReprocessModal.svelte';
   import GalleryFilterPanel from '$components/gallery/GalleryFilterPanel.svelte';

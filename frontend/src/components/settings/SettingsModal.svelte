@@ -2,7 +2,7 @@
   import FormField from '$components/ui/FormField.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { onMount, onDestroy, tick } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import InfoTip from '$components/settings/transcription/InfoTip.svelte';
   import { page } from '$app/state';
   import { afterNavigate } from '$app/navigation';
@@ -30,7 +30,7 @@
   import { TakedownNoticesApi } from '$lib/api/takedownNotices';
   import { SUPPORT_ACCESS_EVENT } from '$lib/supportAccess/events';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import ProcessingDetailsModal from '$components/settings/ProcessingDetailsModal.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
 

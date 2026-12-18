@@ -30,7 +30,7 @@
   import { quarantineFiles } from '$lib/gallery/quarantineBatch';
   import { TakedownNoticesApi } from '$lib/api/takedownNotices';
   import TakedownBasisPicker from '$components/takedown/TakedownBasisPicker.svelte';
-  import { emptyBasis, isBasisValid, toNewNotice } from '$lib/takedownBasis';
+  import { emptyBasis, isBasisValid, toNewNotice } from '$lib/takedown/takedownBasis';
   import { toastStore } from '$stores/app/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import type { MediaFile } from '$lib/types/media';

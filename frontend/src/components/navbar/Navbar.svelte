@@ -30,7 +30,7 @@
   // Import i18n
   import { t } from '$stores/app/locale';
   import { liveAvailable, loadLiveAvailability } from '$stores/live/liveAvailability';
-  import { prefetchSpeakersData } from '$lib/prefetch';
+  import { prefetchSpeakersData } from '$lib/gallery/prefetch';
 
   // Capability gating (chat surface)
   import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';

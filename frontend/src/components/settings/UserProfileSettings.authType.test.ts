@@ -11,8 +11,8 @@ vi.mock('$lib/axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
   isRequestCancelled: () => false,
 }));
-vi.mock('$lib/passwordPolicy', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/passwordPolicy')>();
+vi.mock('$lib/auth/passwordPolicy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('$lib/auth/passwordPolicy')>();
   return { ...actual, loadPasswordPolicy: () => Promise.resolve(actual.FALLBACK_PASSWORD_POLICY) };
 });
 

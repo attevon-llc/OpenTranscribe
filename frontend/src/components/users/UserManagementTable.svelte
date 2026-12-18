@@ -11,7 +11,7 @@
   import { user } from '$stores/auth/auth';
   import { toastStore } from '$stores/app/toast';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import LinkIdentityModal from './LinkIdentityModal.svelte';
   import PasswordResetModal from '$components/users/PasswordResetModal.svelte';
   import { t, locale } from '$stores/app/locale';

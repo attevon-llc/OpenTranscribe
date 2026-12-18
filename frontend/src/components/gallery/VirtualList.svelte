@@ -11,7 +11,7 @@
     prefetchOnMouseDown,
     uploadDate,
   } from '$lib/gallery/fileRowActions';
-  import { prefetchFileDetails, cancelPrefetch } from '$lib/prefetch';
+  import { prefetchFileDetails, cancelPrefetch } from '$lib/gallery/prefetch';
   import FileSelectCheckbox from './FileSelectCheckbox.svelte';
   import FileRowStatus from './FileRowStatus.svelte';
   import HiddenBadge from './HiddenBadge.svelte';

@@ -78,7 +78,7 @@ vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
 vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 vi.mock('$lib/api/invitations', () => ({ resendEmailVerification: vi.fn() }));
-vi.mock('$lib/passwordPolicy', async () =>
+vi.mock('$lib/auth/passwordPolicy', async () =>
   (await import('$testMocks/passwordPolicyMocks')).passwordPolicyMock()
 );
 

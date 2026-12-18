@@ -10,7 +10,7 @@ import type { Collection } from '$lib/types/collection';
 import type { FileDetailState, MediaFileDetail } from '$lib/types/media';
 import { get } from 'svelte/store';
 import axiosInstance from '$lib/axios';
-import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
 import {
   getAISuggestions,
   type CollectionSuggestion,

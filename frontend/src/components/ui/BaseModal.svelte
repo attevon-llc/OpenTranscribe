@@ -32,7 +32,7 @@
 <script lang="ts">
   import { t } from '$stores/app/locale';
   import { onDestroy } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { focusTrap } from '$lib/actions/focusTrap';
 
   export let isOpen = false;

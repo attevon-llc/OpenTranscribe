@@ -11,7 +11,7 @@
   import EmptyState from '$components/ui/EmptyState.svelte';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import WatchSourceModal from './WatchSourceModal.svelte';
   import EmailConfigModal from './EmailConfigModal.svelte';
   import WatchSourceCard from './watchSources/WatchSourceCard.svelte';

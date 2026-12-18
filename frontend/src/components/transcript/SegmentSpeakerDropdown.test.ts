@@ -14,7 +14,7 @@ import type { Speaker } from '$lib/types/speaker';
 import type { TranscriptSegment } from '$lib/types/media';
 
 const mockScrollLock = vi.hoisted(() => ({ lockScroll: vi.fn(), unlockScroll: vi.fn() }));
-vi.mock('$lib/scrollLock', () => mockScrollLock);
+vi.mock('$lib/ui/scrollLock', () => mockScrollLock);
 
 vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
@@ -35,7 +35,7 @@ const mockListProfiles = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/speakerClusters', () => ({ listProfiles: mockListProfiles }));
 
 import SegmentSpeakerDropdown from './SegmentSpeakerDropdown.svelte';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 
 function speaker(overrides: Partial<Speaker> = {}): Speaker {
   return { uuid: 'spk-1', name: 'SPEAKER_00', ...overrides };

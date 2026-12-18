@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { settingsModalStore } from '$stores/settings/settingsModalStore';
   import { t } from '$stores/app/locale';
   import SkeletonLoader from '$components/ui/SkeletonLoader.svelte';

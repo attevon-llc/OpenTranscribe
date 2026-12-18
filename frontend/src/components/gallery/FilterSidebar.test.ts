@@ -58,7 +58,7 @@ vi.mock('$lib/axios', async (importOriginal) => ({
 
 // Bypass the real cache (a module-level singleton that would otherwise leak
 // state across tests) — just call straight through to the fetcher.
-vi.mock('$lib/apiCache', () => ({
+vi.mock('$lib/api/apiCache', () => ({
   apiCache: { getOrFetch: (_key: string, fetchFn: () => unknown) => fetchFn() },
   cacheKey: {
     tags: () => 'tags',

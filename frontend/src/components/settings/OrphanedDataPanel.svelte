@@ -13,7 +13,7 @@
   } from '$lib/api/dataIntegrity';
   import { formatFileSize } from '$lib/utils/formatting';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import Spinner from '$components/ui/Spinner.svelte';
 
   const LISTED_FILE_IDS = 8;

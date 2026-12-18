@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
   import { buildSpeakerMenu, renderProfileMatches } from '$lib/speakers/speakerMenuDom';
@@ -9,7 +9,7 @@
   import { t } from '$stores/app/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { listProfiles } from '$lib/api/speakerClusters';
-  import { apiCache, CacheTTL } from '$lib/apiCache';
+  import { apiCache, CacheTTL } from '$lib/api/apiCache';
   import SegmentNewSpeakerModal from '$components/transcript/SegmentNewSpeakerModal.svelte';
   import { nextPlaceholderSpeakerName } from '$lib/utils/speakerNames';
   import {

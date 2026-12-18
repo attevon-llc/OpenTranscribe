@@ -78,7 +78,7 @@ of that page. They render the file grid/list, header, filters, sort, and bulk-ac
 ## How it connects
 
 - Parent/coordinator: `src/routes/+page.svelte`. Stores: `$stores/gallery/gallery`. Thumbnails:
-  `$lib/thumbnailCache`; detail prefetch: `$lib/prefetch`.
+  `$lib/gallery/thumbnailCache`; detail prefetch: `$lib/gallery/prefetch`.
 
 ## Gotchas
 

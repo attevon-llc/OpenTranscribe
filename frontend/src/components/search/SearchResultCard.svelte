@@ -13,7 +13,7 @@
   import { createEventDispatcher } from 'svelte';
   import type { SearchHit, SearchOccurrence as SearchOccurrenceType } from '$stores/search/search';
   import { t, locale } from '$stores/app/locale';
-  import { prefetchFileDetails, cancelPrefetch } from '$lib/prefetch';
+  import { prefetchFileDetails, cancelPrefetch } from '$lib/gallery/prefetch';
   import { formatClock, formatDate } from '$lib/utils/formatting';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import SearchOccurrence from './SearchOccurrence.svelte';

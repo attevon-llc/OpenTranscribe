@@ -3,7 +3,7 @@
   import { createEventDispatcher } from 'svelte';
   import axiosInstance from '$lib/axios';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import DemoAttribution from '$components/demo/DemoAttribution.svelte';
   import HeldFileBanner from '$components/legalHold/HeldFileBanner.svelte';

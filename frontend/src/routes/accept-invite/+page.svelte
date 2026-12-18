@@ -18,7 +18,7 @@
   import { goto } from '$app/navigation';
   import { pageStore } from '$stores/app/pageStore';
   import { t } from '$stores/app/locale';
-  import { loadPasswordPolicy, buildPasswordRequirements, FALLBACK_PASSWORD_POLICY, type PasswordPolicy } from '$lib/passwordPolicy';
+  import { loadPasswordPolicy, buildPasswordRequirements, FALLBACK_PASSWORD_POLICY, type PasswordPolicy } from '$lib/auth/passwordPolicy';
   import { loginWithOIDC, loginWithPKI } from '$stores/auth/auth';
   import { toastStore } from '$stores/app/toast';
   import Spinner from '$components/ui/Spinner.svelte';

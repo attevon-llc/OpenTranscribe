@@ -8,7 +8,7 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Banner from '$components/ui/Banner.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { toastStore } from '$stores/app/toast';
   import { llmStatusStore } from '$stores/app/llmStatus';
   import { t, locale } from '$stores/app/locale';

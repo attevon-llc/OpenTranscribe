@@ -76,7 +76,7 @@ const mockListCollections = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/collections', () => ({ CollectionsApi: { list: mockListCollections } }));
 
 import FileUploader from './FileUploader.svelte';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 import { listTags } from '$lib/api/tags';
 import { selectFile, selectFiles, sizedFile } from '$testMocks/fileUploaderMocks';
 import { loadProtectedMediaAuthConfig } from '$lib/services/configService';

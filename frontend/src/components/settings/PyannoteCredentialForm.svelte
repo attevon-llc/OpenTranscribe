@@ -11,7 +11,7 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from 'svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import Spinner from '$components/ui/Spinner.svelte';
   import { t } from '$stores/app/locale';
   import { toastStore } from '$stores/app/toast';

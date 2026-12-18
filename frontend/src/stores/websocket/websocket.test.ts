@@ -48,7 +48,7 @@ vi.mock('$lib/auth/sessionRecheck', async (importOriginal) => ({
 import { FakeWebSocket, installFakeWebSocket, restoreWebSocket } from '$testMocks/fakeWebSocket';
 import { websocketStore, unreadCount, connectionStatus } from './websocket';
 import { authStore, lifecycleHoldCleared } from '$stores/auth/auth';
-import { apiCache, CacheTTL } from '$lib/apiCache';
+import { apiCache, CacheTTL } from '$lib/api/apiCache';
 import axiosInstance from '$lib/axios';
 
 function openSocket(): FakeWebSocket {

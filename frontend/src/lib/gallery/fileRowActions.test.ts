@@ -12,7 +12,7 @@ vi.mock('$app/paths', () => ({ resolve: (_p: string, a: { id: string }) => `/fil
 vi.mock('$stores/gallery/gallery', () => ({
   galleryStore: { handleMultiSelect, toggleFileSelection },
 }));
-vi.mock('$lib/prefetch', () => ({ prefetchFileDetails }));
+vi.mock('$lib/gallery/prefetch', () => ({ prefetchFileDetails }));
 
 import {
   activateFileRow,

@@ -21,7 +21,7 @@ vi.mock('$lib/axios', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/axios')>()),
   default: mockAxios,
 }));
-vi.mock('$lib/apiCache', () => ({
+vi.mock('$lib/api/apiCache', () => ({
   apiCache: { getOrFetch: (_key: string, fetchFn: () => unknown) => fetchFn() },
   cacheKey: { collections: () => 'collections' },
   CacheTTL: { COLLECTIONS: 0 },

@@ -66,7 +66,7 @@ const EXEMPT: Record<string, string> = {
     'sessionAbortController / isRefreshing / refreshQueue are reset by abortAllRequests(), ' +
     'which logout() calls before clearUserState() precisely so in-flight responses cannot ' +
     'repopulate a store afterwards.',
-  'lib/passwordPolicy':
+  'lib/auth/passwordPolicy':
     'Caches the deployment-wide password policy (GET /auth/password-policy, served to ' +
     'unauthenticated visitors on the register page). It is identical for every user, so ' +
     'the previous user cannot leak anything through it.',
@@ -74,7 +74,7 @@ const EXEMPT: Record<string, string> = {
     'The only module-level state is `wake`, the resolver of the pending retry-backoff timer ' +
     'for the session probe, and the `unreachable` flag. Neither holds a user or a response: ' +
     'the probe runs before any session exists and the flag is cleared by the next answer.',
-  'lib/prefetch':
+  'lib/gallery/prefetch':
     'inflight / failedCache only hold file UUIDs and timestamps, and every prefetch request ' +
     'goes through axiosInstance without its own signal, so abortAllRequests() cancels them ' +
     'before clearUserState() runs. No response body is retained here.',
@@ -192,7 +192,7 @@ const EXEMPT: Record<string, string> = {
   'lib/i18n/index':
     'loadedLanguages / inFlightLoads hold locale CHUNKS. Locale is a preserved preference, and ' +
     'a translation bundle contains no user data.',
-  'lib/monitoring':
+  'lib/app/monitoring':
     'initialized is a one-shot bootstrap flag; re-running init on logout would double-register ' +
     'error handlers.',
   'lib/utils/chatMarkdown':
@@ -200,7 +200,8 @@ const EXEMPT: Record<string, string> = {
     'the next session sanitising with a weaker profile.',
 
   // ── Pure UI state with no user data ──
-  'lib/scrollLock': 'A nesting counter for overflow:hidden. Reset per navigation by afterNavigate.',
+  'lib/ui/scrollLock':
+    'A nesting counter for overflow:hidden. Reset per navigation by afterNavigate.',
   'stores/notifications/notificationRetention':
     'The retention choice is a browser UI preference (like theme/locale) and is kept on ' +
     'purpose: it holds no user data. The only per-session value, the cleared-notice count, ' +
@@ -323,7 +324,7 @@ describe('clearUserState completeness', () => {
 
   it('registers the two stores whose omission caused the known leaks', () => {
     // apiCache: User B saw User A's file list/tags/collections for the 5 min TTL.
-    expect(registered.has('lib/apiCache')).toBe(true);
+    expect(registered.has('lib/api/apiCache')).toBe(true);
     // capabilities: cloud User B inherited User A's tier-scoped surface map.
     expect(registered.has('stores/app/capabilities')).toBe(true);
   });

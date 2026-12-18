@@ -37,7 +37,7 @@ const toast = vi.hoisted(() => ({
 vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
 
 import ClustersSection from './ClustersSection.svelte';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 
 beforeEach(() => {
   vi.clearAllMocks();

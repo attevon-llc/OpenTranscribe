@@ -6,7 +6,7 @@
   import { sharingStore } from '$stores/sharing/sharing';
   import PermissionLevelSelect from './PermissionLevelSelect.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import Spinner from '$components/ui/Spinner.svelte';
   import type { Share, PermissionLevel } from '$lib/types/groups';
 

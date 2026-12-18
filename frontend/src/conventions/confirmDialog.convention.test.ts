@@ -3,7 +3,7 @@
  *
  * Five screens each hand-rolled a title/message/callback trio plus a `handleConfirmModalConfirm`
  * and `handleConfirmModalCancel`. They drifted (callback-then-close vs close-then-callback, one
- * clearing the cancel callback and one not). `$lib/confirmDialog.ts` owns that now.
+ * clearing the cancel callback and one not). `$lib/ui/confirmDialog.ts` owns that now.
  *
  * This fails when any non-test source file other than the helper mentions
  * `handleConfirmModalConfirm`.
@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, resolve } from 'path';
 
 const SRC = resolve(__dirname, '..');
-const OWNER = 'lib/confirmDialog.ts';
+const OWNER = 'lib/ui/confirmDialog.ts';
 const HAND_ROLLED = /\bhandleConfirmModalConfirm\b/;
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -51,6 +51,6 @@ describe('confirm dialog convention', () => {
     const bad = files
       .filter((f) => f.rel !== OWNER && HAND_ROLLED.test(readFileSync(f.full, 'utf8')))
       .map((f) => f.rel);
-    expect(bad, 'Use createConfirmDialog() from $lib/confirmDialog').toEqual([]);
+    expect(bad, 'Use createConfirmDialog() from $lib/ui/confirmDialog').toEqual([]);
   });
 });

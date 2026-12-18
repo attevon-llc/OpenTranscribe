@@ -11,7 +11,7 @@ vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
 
 vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
-import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
 import {
   fetchAISuggestions,
   fetchFileAnalytics,

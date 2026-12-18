@@ -108,7 +108,7 @@ min max step disabled hint decimals unit format valueText defaultValue class`; e
 - `DateRangePicker.svelte` — the ONE date-range control (gallery filter sidebar and File Status
   filters). A field-styled trigger opens a **popover**: a `position: fixed` layer portaled to
   `<body>` (so it never grows the card it sits in and a scrolling sidebar cannot clip it), placed by
-  `$lib/popoverPosition.ts` (below the trigger, flips above when it does not fit, clamps to the
+  `$lib/actions/popoverPosition.ts` (below the trigger, flips above when it does not fit, clamps to the
   viewport, aligns to the trigger's end edge in RTL, becomes a bottom sheet under 560px). It holds
   the typed From/To `type="date"` fields (the keyboard path) and the calendar; Escape, an outside
   click or completing a range closes it and focus returns to the trigger. Wraps
@@ -149,7 +149,7 @@ min max step disabled hint decimals unit format valueText defaultValue class`; e
 ## Floating panels flip and clamp: use the `anchoredPanel` action
 
 Every dropdown, menu, popover and suggestion list is placed by `$lib/actions/anchoredPanel`
-(geometry: `$lib/popoverPosition.ts`). A hand-rolled `position: absolute; top: 100%` panel opens
+(geometry: `$lib/actions/popoverPosition.ts`). A hand-rolled `position: absolute; top: 100%` panel opens
 downward whatever the room, leaves the viewport (the owner filter in the scrolling sidebar did) and is
 clipped by any `overflow: auto` ancestor.
 

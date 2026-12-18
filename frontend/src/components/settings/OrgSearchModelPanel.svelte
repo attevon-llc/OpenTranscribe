@@ -22,7 +22,7 @@
     type LanguageMix,
     type TenantSearchModel,
   } from '$lib/api/searchSpaces';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { embeddingModelText } from '$lib/i18n/backendLabels';
   import { moveErrorMessage, runStateLabel } from '$lib/settings/searchSpaces';
   import { getErrorStatus } from '$lib/utils/apiError';

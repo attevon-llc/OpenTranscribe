@@ -2,7 +2,7 @@
   import InfoIcon from '$components/ui/InfoIcon.svelte';
   import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
   import { onMount, onDestroy } from 'svelte';
-  import { lockScroll, unlockScroll } from '$lib/scrollLock';
+  import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import type { DetailedFileStatus, UserFileStatusSummary, UserTask } from '$lib/types/fileStatus';
   import axiosInstance from '$lib/axios';
   import {
@@ -14,7 +14,7 @@
     previousPage,
     type CursorPages,
   } from '$lib/paging/cursorPages';
-  import { apiCache, cacheKey, CacheTTL } from '$lib/apiCache';
+  import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
   import { user } from '$stores/auth/auth';
   import { websocketStore } from '$stores/websocket/websocket';
   import { toastStore } from '$stores/app/toast';

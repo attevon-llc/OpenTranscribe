@@ -19,7 +19,7 @@ vi.mock('$lib/axios', () => ({ default: { get: getMock } }));
 import FileDetailModal from './FileDetailModal.svelte';
 import FileStatusSettings from '$components/settings/FileStatusSettings.svelte';
 import { clearSectionData } from '$lib/settings/sectionData';
-import { apiCache } from '$lib/apiCache';
+import { apiCache } from '$lib/api/apiCache';
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 

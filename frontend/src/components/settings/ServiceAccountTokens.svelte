@@ -6,7 +6,7 @@
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import ServiceTokenCreateModal from '$components/settings/ServiceTokenCreateModal.svelte';
   import ServiceTokenRotateModal from '$components/settings/ServiceTokenRotateModal.svelte';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { formatDateTime } from '$lib/utils/formatting';
   import { getErrorMessage } from '$lib/utils/apiError';
   import {

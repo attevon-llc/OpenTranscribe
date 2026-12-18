@@ -12,7 +12,7 @@ const mockInstance = vi.hoisted(() => ({
   post: vi.fn(),
   put: vi.fn(),
 }));
-vi.mock('../axios', () => ({ default: mockInstance }));
+vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import { PromptsApi } from './prompts';
 

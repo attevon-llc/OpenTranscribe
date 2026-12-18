@@ -6,7 +6,7 @@
   import { portal } from '$lib/actions/portal';
   import { clickOutside } from '$lib/actions/clickOutside';
   import { escapeKey } from '$lib/actions/escapeKey';
-  import { computePopoverPlacement, type PopoverPlacement } from '$lib/popoverPosition';
+  import { computePopoverPlacement, type PopoverPlacement } from '$lib/actions/popoverPosition';
 
   /**
    * The app's date-range control, used by the gallery filter sidebar AND the File

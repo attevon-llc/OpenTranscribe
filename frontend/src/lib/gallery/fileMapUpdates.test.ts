@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { writable } from 'svelte/store';
 
 const h = vi.hoisted(() => ({ invalidate: vi.fn() }));
-vi.mock('$lib/apiCache', () => ({ apiCache: { invalidate: h.invalidate } }));
+vi.mock('$lib/api/apiCache', () => ({ apiCache: { invalidate: h.invalidate } }));
 vi.mock('$stores/websocket/websocket', async () => {
   const { writable } = await import('svelte/store');
   return { websocketStore: writable({ notifications: [] }) };

@@ -11,7 +11,7 @@
   import FormField from '$components/ui/FormField.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import { SearchSpacesApi, type SearchSpacesOverview } from '$lib/api/searchSpaces';
-  import { createConfirmDialog } from '$lib/confirmDialog';
+  import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { embeddingModelText } from '$lib/i18n/backendLabels';
   import { moveErrorMessage } from '$lib/settings/searchSpaces';
   import { t } from '$stores/app/locale';

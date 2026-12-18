@@ -27,7 +27,7 @@
     type ExportFormat,
     type TakedownNotice,
   } from '$lib/api/takedownNotices';
-  import { emptyDraft, isDraftValid, toNewNotice } from '$lib/takedownBasis';
+  import { emptyDraft, isDraftValid, toNewNotice } from '$lib/takedown/takedownBasis';
   import TakedownNoticeFields from '$components/takedown/TakedownNoticeFields.svelte';
   import TakedownNoticeDetail from '$components/takedown/TakedownNoticeDetail.svelte';
   import TakedownStatusChip from '$components/takedown/TakedownStatusChip.svelte';

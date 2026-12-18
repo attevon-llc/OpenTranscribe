@@ -185,11 +185,6 @@ impl FakeBackend {
         }
     }
 
-    /// Makes the next `infer` of this file id fail once.
-    pub fn fail_once(&mut self, file_id: &str) {
-        self.queued_failures.push_back(file_id.to_owned());
-    }
-
     fn infer_one(&mut self, input: &DiarInput<'_>) -> Result<FakeInference, DiarError> {
         if self.script.device_fault {
             return Err(DiarError::DeviceFault("scripted device fault".into()));

@@ -67,7 +67,7 @@ impl CpuModel {
 
     /// The model's dimensions.
     #[must_use]
-    pub fn dims(&self) -> &Dims {
+    pub(crate) fn dims(&self) -> &Dims {
         self.model.dims()
     }
 

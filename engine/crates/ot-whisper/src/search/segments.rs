@@ -6,9 +6,9 @@
 //! operations in Python's order, so they agree to the bit.
 
 /// Seconds per timestamp token (`transcribe.py:721`).
-pub const TIME_PRECISION: f64 = 0.02;
+pub(crate) const TIME_PRECISION: f64 = 0.02;
 /// Mel frames per timestamp token (`transcribe.py:711`).
-pub const INPUT_STRIDE: i64 = 2;
+pub(crate) const INPUT_STRIDE: i64 = 2;
 /// Mel frames per second (`transcribe.py:715-720`: 16 000 / 160).
 pub const FRAMES_PER_SECOND: i64 = 100;
 
@@ -51,8 +51,9 @@ pub struct WindowSpan {
 impl WindowSpan {
     /// A window of the batched pipeline: `seek = 0` and
     /// `segment_size = ceil(duration) * frames_per_second` (`transcribe.py:127-128`).
+    #[cfg(test)]
     #[must_use]
-    pub fn batched(offset: f64, duration: f64) -> Self {
+    pub(crate) fn batched(offset: f64, duration: f64) -> Self {
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a window lasts at most 30 s; ceil() is integral, as Python's int"

@@ -25,7 +25,7 @@ pub struct ModelInfo {
 }
 
 /// Every label's score for one text, after the model's own activation.
-pub type LabelScores = BTreeMap<String, f64>;
+pub(crate) type LabelScores = BTreeMap<String, f64>;
 
 /// One span of one text. `start..end` are code point offsets into that text.
 #[derive(Debug, Clone, PartialEq)]

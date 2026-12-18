@@ -26,7 +26,7 @@ impl Installer {
     /// at `native.weights`, the installer's `weights`) and the lane native Whisper runs on, which
     /// decides the precisions this engine serves.
     #[must_use]
-    pub fn with_precision(mut self, slot_model: &str, lane: Lane) -> Self {
+    pub(crate) fn with_precision(mut self, slot_model: &str, lane: Lane) -> Self {
         self.slot_started = precision::chosen(&self.root, slot_model).unwrap_or(self.weights);
         self.slot_model = slot_model.to_owned();
         self.lane = lane;
@@ -36,13 +36,13 @@ impl Installer {
     /// The installer that reports the storage the loaders actually started each model at
     /// (`served`), where it differs from the record (a fallback).
     #[must_use]
-    pub fn with_served(mut self, served: StartedAt) -> Self {
+    pub(crate) fn with_served(mut self, served: StartedAt) -> Self {
         self.served = served;
         self
     }
 
     /// The precisions this engine can serve `set` at, the default first: none for a set that is
-    /// not a native Whisper set, else the lane's ([`Lane::precisions`]).
+    /// not a native Whisper set, else the lane's (`Lane::precisions`).
     #[must_use]
     pub fn precisions(&self, set: &str) -> Vec<Precision> {
         if set.ends_with(NATIVE_SUFFIX) {

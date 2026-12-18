@@ -74,13 +74,13 @@ pub struct DevicePlacement {
 impl DevicePlacement {
     /// Whether an index of `profiles` should open a copy.
     #[must_use]
-    pub const fn wants(&self, profiles: usize) -> bool {
+    pub(crate) const fn wants(&self, profiles: usize) -> bool {
         profiles > self.above_profiles
     }
 
     /// Whether an index of `profiles` that holds a copy should give it back.
     #[must_use]
-    pub const fn releases(&self, profiles: usize) -> bool {
+    pub(crate) const fn releases(&self, profiles: usize) -> bool {
         profiles.saturating_mul(2) <= self.above_profiles
     }
 }
@@ -184,6 +184,7 @@ impl DeviceCopy {
     }
 
     /// Whether a copy is held now.
+    #[cfg(test)]
     pub(super) fn held(&self) -> bool {
         matches!(*lock(&self.state), State::Held { .. })
     }

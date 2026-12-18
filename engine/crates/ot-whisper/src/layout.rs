@@ -22,45 +22,45 @@ use crate::manifest::{Dims, WeightDtype};
 /// Names of the per-layer tensors under `enc.<i>.` (encoder) or `dec.<i>.` (decoder).
 pub mod part {
     /// Pre-attention layer norm weight.
-    pub const ATTN_LN_W: &str = "attn_ln.w";
+    pub(crate) const ATTN_LN_W: &str = "attn_ln.w";
     /// Pre-attention layer norm bias.
-    pub const ATTN_LN_B: &str = "attn_ln.b";
+    pub(crate) const ATTN_LN_B: &str = "attn_ln.b";
     /// Fused self-attention projection, `[3d, d]`.
     pub const QKV_W: &str = "qkv.w";
     /// Fused self-attention bias, `[3d]`, zero in the K third.
-    pub const QKV_B: &str = "qkv.b";
+    pub(crate) const QKV_B: &str = "qkv.b";
     /// Self-attention output projection weight.
     pub const OUT_W: &str = "out.w";
     /// Self-attention output projection bias.
-    pub const OUT_B: &str = "out.b";
+    pub(crate) const OUT_B: &str = "out.b";
     /// Pre-cross-attention layer norm weight (decoder).
-    pub const XATTN_LN_W: &str = "xattn_ln.w";
+    pub(crate) const XATTN_LN_W: &str = "xattn_ln.w";
     /// Pre-cross-attention layer norm bias (decoder).
-    pub const XATTN_LN_B: &str = "xattn_ln.b";
+    pub(crate) const XATTN_LN_B: &str = "xattn_ln.b";
     /// Cross-attention query projection weight (decoder).
-    pub const XQ_W: &str = "xq.w";
+    pub(crate) const XQ_W: &str = "xq.w";
     /// Cross-attention query projection bias (decoder).
-    pub const XQ_B: &str = "xq.b";
+    pub(crate) const XQ_B: &str = "xq.b";
     /// Fused cross-attention K and V projection, `[2d, d]` (decoder).
     pub const XKV_W: &str = "xkv.w";
     /// Fused cross-attention bias, `[2d]`, zero in the K half (decoder).
     pub const XKV_B: &str = "xkv.b";
     /// Cross-attention output projection weight (decoder).
-    pub const XOUT_W: &str = "xout.w";
+    pub(crate) const XOUT_W: &str = "xout.w";
     /// Cross-attention output projection bias (decoder).
-    pub const XOUT_B: &str = "xout.b";
+    pub(crate) const XOUT_B: &str = "xout.b";
     /// Pre-MLP layer norm weight.
-    pub const MLP_LN_W: &str = "mlp_ln.w";
+    pub(crate) const MLP_LN_W: &str = "mlp_ln.w";
     /// Pre-MLP layer norm bias.
-    pub const MLP_LN_B: &str = "mlp_ln.b";
+    pub(crate) const MLP_LN_B: &str = "mlp_ln.b";
     /// First MLP projection weight, `[ffn, d]`.
     pub const FC1_W: &str = "fc1.w";
     /// First MLP projection bias.
-    pub const FC1_B: &str = "fc1.b";
+    pub(crate) const FC1_B: &str = "fc1.b";
     /// Second MLP projection weight, `[d, ffn]`.
     pub const FC2_W: &str = "fc2.w";
     /// Second MLP projection bias.
-    pub const FC2_B: &str = "fc2.b";
+    pub(crate) const FC2_B: &str = "fc2.b";
 }
 
 /// conv1 weight, `[d, 3 * n_mels]` tap-major.
@@ -72,7 +72,7 @@ pub const CONV2_W: &str = "enc.conv2.w";
 /// conv2 bias.
 pub const CONV2_B: &str = "enc.conv2.b";
 /// Encoder positions, `[max_source_positions, d]`.
-pub const ENC_POS: &str = "enc.pos";
+pub(crate) const ENC_POS: &str = "enc.pos";
 /// Final encoder layer norm weight.
 pub const ENC_LN_W: &str = "enc.ln.w";
 /// Final encoder layer norm bias.
@@ -80,11 +80,11 @@ pub const ENC_LN_B: &str = "enc.ln.b";
 /// Token embedding, `[vocab, d]`, also the output projection (tied).
 pub const DEC_EMBED: &str = "dec.embed";
 /// Decoder positions, `[max_target_positions, d]`.
-pub const DEC_POS: &str = "dec.pos";
+pub(crate) const DEC_POS: &str = "dec.pos";
 /// Final decoder layer norm weight.
-pub const DEC_LN_W: &str = "dec.ln.w";
+pub(crate) const DEC_LN_W: &str = "dec.ln.w";
 /// Final decoder layer norm bias.
-pub const DEC_LN_B: &str = "dec.ln.b";
+pub(crate) const DEC_LN_B: &str = "dec.ln.b";
 
 /// The name of a per-layer encoder tensor.
 #[must_use]
@@ -94,7 +94,7 @@ pub fn enc(layer: usize, part: &str) -> String {
 
 /// The name of a per-layer decoder tensor.
 #[must_use]
-pub fn dec(layer: usize, part: &str) -> String {
+pub(crate) fn dec(layer: usize, part: &str) -> String {
     format!("dec.{layer}.{part}")
 }
 
@@ -164,7 +164,7 @@ pub fn tensor_shapes(dims: &Dims) -> Vec<(String, Vec<usize>)> {
 /// projection, fc1 and fc2. The convolutions, the decoder and
 /// the cross K/V projection stay FP16.
 #[must_use]
-pub fn int8_products(dims: &Dims) -> Vec<String> {
+pub(crate) fn int8_products(dims: &Dims) -> Vec<String> {
     (0..dims.encoder_layers)
         .flat_map(|layer| {
             [part::QKV_W, part::OUT_W, part::FC1_W, part::FC2_W].map(|p| enc(layer, p))
@@ -175,13 +175,13 @@ pub fn int8_products(dims: &Dims) -> Vec<String> {
 /// The per-output-row FP32 scale stored beside the INT8 weight `weight` (`enc.0.fc1.w` →
 /// `enc.0.fc1.qscale`).
 #[must_use]
-pub fn qscale(weight: &str) -> String {
+pub(crate) fn qscale(weight: &str) -> String {
     format!("{}.qscale", weight.strip_suffix(".w").unwrap_or(weight))
 }
 
 /// Every tensor an export of storage type `dtype` holds, with its shape and stored type: the
 /// [`tensor_shapes`] in that type, except in an INT8 export, where each of the
-/// [`int8_products`] is `I8` and is followed by its [`qscale`], `F32` `[outputs]`.
+/// `int8_products` is `I8` and is followed by its `qscale`, `F32` `[outputs]`.
 #[must_use]
 pub fn stored_tensors(dims: &Dims, dtype: WeightDtype) -> Vec<(String, Vec<usize>, Dtype)> {
     let int8 = int8_products(dims);

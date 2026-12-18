@@ -72,8 +72,10 @@ use ot_whisper::weights::ModelWeights;
 
 pub use device::{Budget, LaneSizes, NativeDevice, SlotLease, slot_lease};
 pub use engine::{Covered, CoveredLeases, EngineObserver};
-pub use exec::{Featurize, JobPlan, Kind, OnFault, WindowAudio, Work, read_spans};
-pub use text::{Prompt, WhisperText};
+pub use exec::OnFault;
+pub(crate) use exec::{JobPlan, Kind, WindowAudio, Work, read_spans};
+pub(crate) use text::Prompt;
+pub use text::WhisperText;
 
 #[cfg(feature = "test-fakes")]
 pub use probe::DeviceProbe;
@@ -635,7 +637,7 @@ impl NativeWhisper {
             fairness: ctx.fairness,
             backlog: Mutex::new(VecDeque::new()),
             source,
-            work: self.work()?,
+            _work: self.work()?,
         }))
     }
 }
@@ -657,7 +659,7 @@ impl NativeWhisper {
     /// # Errors
     ///
     /// As [`LanguageIdentifier::detect`].
-    pub fn detect_language(
+    pub(crate) fn detect_language(
         &self,
         ctx: &JobCtx,
         pcm: PcmSource<'_>,
@@ -688,7 +690,7 @@ impl NativeWhisper {
             pcm: audio,
             reply,
             cancel: ctx.cancel.clone(),
-            work: self.work()?,
+            _work: self.work()?,
         };
         self.queue(ctx, 30.0, Kind::Detect, detect)?;
         let wait = ctx

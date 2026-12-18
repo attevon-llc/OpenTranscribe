@@ -14,14 +14,14 @@ use ot_engine_proto::v1 as pb;
 use crate::ingest::invalid;
 
 /// Longest span accepted, seconds: a segment is seconds; this bounds the samples held.
-pub const MAX_SPAN_S: f64 = 300.0;
+pub(crate) const MAX_SPAN_S: f64 = 300.0;
 /// Longest text accepted, bytes.
-pub const MAX_TEXT_BYTES: usize = 64 * 1024;
+pub(crate) const MAX_TEXT_BYTES: usize = 64 * 1024;
 /// The decoded PCM's sampling rate, Hz.
 const SAMPLE_RATE: f64 = 16_000.0;
 
 /// What the handler needs of an aligner, so its logic is tested without a model.
-pub trait SegmentAligner {
+pub(crate) trait SegmentAligner {
     /// Re-times the words of `segments` over `pcm`, as [`Aligner::align`].
     ///
     /// # Errors
@@ -38,7 +38,7 @@ impl SegmentAligner for Aligner {
 
 /// A request that passed the checks that need no audio.
 #[derive(Debug, PartialEq)]
-pub struct Span {
+pub(crate) struct Span {
     /// Start, seconds on the recording.
     pub start_s: f64,
     /// End, seconds on the recording.
@@ -53,7 +53,7 @@ pub struct Span {
 ///
 /// `InvalidArgument` for a missing, non-finite, negative, empty or over-long span, or a text
 /// with no token or over `MAX_TEXT_BYTES`.
-pub fn check(span: Option<&pb::TimeSpan>, text: &str) -> Result<Span, EngineError> {
+pub(crate) fn check(span: Option<&pb::TimeSpan>, text: &str) -> Result<Span, EngineError> {
     let span = span.ok_or_else(|| invalid("span is required"))?;
     let (start_s, end_s) = (span.start_s, span.end_s);
     if !(start_s.is_finite() && end_s.is_finite() && start_s >= 0.0 && end_s > start_s) {
@@ -116,7 +116,7 @@ fn round_ms(s: f64) -> f64 {
 /// `Unavailable` when the device fails, `InvalidArgument` when `pcm` is empty or the audio
 /// cannot be aligned to this text (too short, too long for the model, or too many characters),
 /// `Internal` when the model or its words break the word contract.
-pub fn align_span(
+pub(crate) fn align_span(
     aligner: &dyn SegmentAligner,
     pcm: &[f32],
     span: &Span,

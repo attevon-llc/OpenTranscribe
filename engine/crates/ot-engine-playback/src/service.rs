@@ -202,7 +202,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// The rendition key: `hex(sha256(file, route, audio, height, pipeline, PLAYBACK_RECIPE_VERSION))[:16]`.
 #[must_use]
-pub fn rendition_key(file: &FileKey, r: &Rendition) -> String {
+pub(crate) fn rendition_key(file: &FileKey, r: &Rendition) -> String {
     let mut h = Sha256::new();
     let text = format!(
         "{}\0{}\0{}\0{}\0{}\0{PLAYBACK_RECIPE_VERSION}",

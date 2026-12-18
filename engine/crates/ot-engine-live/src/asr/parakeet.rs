@@ -4,7 +4,7 @@
 //! backend the batch path already loaded (`ot_engine_asr::AsrBackend::submit_shared`), so live
 //! shares the weights, the calibration and the word assembly with batch transcription, and the
 //! model runner orders live windows above every batch class. A batch of windows (one per
-//! session, formed by [`super::oldest::OldestFormer`]) is submitted together, and the backend's
+//! session, formed by `super::oldest::OldestFormer`) is submitted together, and the backend's
 //! own scheduler packs them.
 //!
 //! Parakeet takes no prompt, so [`DecodeRequest::prompt`] is ignored. Its segment ends are the

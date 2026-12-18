@@ -16,7 +16,7 @@ use crate::protocol::{ServerEvent, Word};
 
 /// The utterance state of one session's stream.
 #[derive(Debug, Default)]
-pub struct StreamWords {
+pub(crate) struct StreamWords {
     utt: u64,
     rev: u64,
     /// Words of the utterance already sent as `final`.
@@ -32,15 +32,16 @@ pub struct StreamWords {
 
 impl StreamWords {
     /// The first utterance, on a stream that starts at session second 0.
+    #[cfg(test)]
     #[must_use]
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
     /// [`Self::new`], with every word time shifted by `offset_ms` (clamped at the stream's start,
     /// a word keeping [`MIN_WORD_S`]), as a batch backend applies its descriptor's offset.
     #[must_use]
-    pub fn with_offset_ms(offset_ms: i32) -> Self {
+    pub(crate) fn with_offset_ms(offset_ms: i32) -> Self {
         Self {
             offset_s: f64::from(offset_ms) / 1000.0,
             ..Self::default()
@@ -48,13 +49,17 @@ impl StreamWords {
     }
 
     /// A new stream (after an end) starts at session second `origin_s`.
-    pub const fn restart(&mut self, origin_s: f64) {
+    pub(crate) const fn restart(&mut self, origin_s: f64) {
         self.origin_s = origin_s;
     }
 
     /// The stream holds `tokens` (seconds from its start) with audio up to `at`: the newly
     /// complete words as one `final`, then the tail as a `partial` when it changed.
-    pub fn update(&mut self, tokens: &[Token], at: SessionTime) -> Vec<(ServerEvent, SessionTime)> {
+    pub(crate) fn update(
+        &mut self,
+        tokens: &[Token],
+        at: SessionTime,
+    ) -> Vec<(ServerEvent, SessionTime)> {
         let words = words_from_tokens(tokens);
         let complete = words.len().saturating_sub(1).max(self.sent);
         let mut events = Vec::new();
@@ -87,7 +92,7 @@ impl StreamWords {
 
     /// The stream ended with `tokens`: every word not yet sent is `final` with `eou`, and the
     /// next stream is a new utterance. An utterance with no word ends silently.
-    pub fn end(&mut self, tokens: &[Token]) -> Vec<(ServerEvent, SessionTime)> {
+    pub(crate) fn end(&mut self, tokens: &[Token]) -> Vec<(ServerEvent, SessionTime)> {
         let words = words_from_tokens(tokens);
         let mut events = Vec::new();
         self.finals(&words[self.sent.min(words.len())..], true, &mut events);

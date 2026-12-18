@@ -5,7 +5,7 @@
 //!   activation arena ([`crate::arena`]), behind an `Arc` that every model on that GPU holds.
 //! - [`weights`]: a model's tensors on the device, FP16 except the few the heads keep in FP32
 //!   (every tensor in the FP32 mode, [`crate::program::Precision::Fp32`]).
-//! - [`exec`]: the [`Executor`](crate::program::Executor) that launches a program's operations
+//! - [`exec`]: the `Executor` that launches a program's operations
 //!   and records each pass shape as one CUDA graph; `exec32` holds its FP32-mode operations.
 //! - [`backend`]: [`CudaEncoder`], the backend `ot-engine-text` holds per loaded model.
 //! - [`span`]: [`CudaSpan`], GLiNER's span model: a [`CudaEncoder`] backbone and the span head
@@ -102,7 +102,7 @@ pub(crate) fn addmm_f16(
 
 /// Every kernel a token-family pass launches.
 #[derive(Debug)]
-pub struct Kernels {
+pub(crate) struct Kernels {
     pub(crate) glue: EncoderGlue,
     pub(crate) gelu: Gelu,
     pub(crate) embed: EmbedNorm,
@@ -201,18 +201,5 @@ impl EncoderDevice {
     /// [`EncoderError::Device`] when the file cannot be written.
     pub fn save_tuning(&self) -> Result<bool, EncoderError> {
         self.plans.save().map_err(device_error)
-    }
-
-    /// Bytes of the shared arena.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::reserve`].
-    pub fn arena_bytes(&self) -> Result<usize, EncoderError> {
-        Ok(self
-            .arena
-            .lock()
-            .map_err(|_| EncoderError::Device("a pass panicked holding the arena".into()))?
-            .bytes())
     }
 }

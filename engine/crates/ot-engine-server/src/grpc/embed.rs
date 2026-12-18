@@ -24,7 +24,7 @@ use crate::state::Features;
 const SERVED: [&str; 2] = ["embed.windows", "embed.quality"];
 
 /// The service over an [`Embedder`].
-pub struct EmbedService {
+pub(crate) struct EmbedService {
     embedder: Arc<Embedder>,
     features: Features,
     cluster: ClusterService,
@@ -38,7 +38,7 @@ impl std::fmt::Debug for EmbedService {
 
 /// The tonic server for `embedder`, with message sizes set from `server.max_message_bytes`.
 #[must_use]
-pub fn service(
+pub(crate) fn service(
     embedder: Arc<Embedder>,
     max_message_bytes: usize,
 ) -> pb::embed_service_server::EmbedServiceServer<EmbedService> {

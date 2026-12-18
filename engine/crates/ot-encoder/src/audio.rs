@@ -59,15 +59,9 @@ pub struct AudioDims {
 pub const MAX_CLIP_SECONDS: usize = 20;
 
 /// `zero_mean_unit_var_norm`'s epsilon (`feature_extraction_wav2vec2.py`).
-pub const NORMALIZE_EPS: f64 = 1e-7;
+pub(crate) const NORMALIZE_EPS: f64 = 1e-7;
 
 impl AudioDims {
-    /// Channels out of the last convolution, the feature projection's input width.
-    #[must_use]
-    pub fn feature_width(&self) -> usize {
-        self.conv.last().map_or(0, |c| c.channels)
-    }
-
     /// Frames out of the feature encoder for a clip of `samples`; 0 when it is too short for a
     /// frame (`nn.Conv1d` without padding: `floor((n - k) / s) + 1` per layer).
     #[must_use]
@@ -95,7 +89,7 @@ impl AudioDims {
     /// # Errors
     ///
     /// A message naming the first inconsistency.
-    pub fn validate(&self, d: usize) -> Result<(), String> {
+    pub(crate) fn validate(&self, d: usize) -> Result<(), String> {
         if self.conv.is_empty() {
             return Err("a feature encoder without convolutions".into());
         }
@@ -151,7 +145,7 @@ impl AudioBatch {
 
     /// Clip `row`; empty for a row outside the batch.
     #[must_use]
-    pub fn clip(&self, row: usize) -> &[f32] {
+    pub(crate) fn clip(&self, row: usize) -> &[f32] {
         match (self.starts.get(row), self.starts.get(row + 1)) {
             (Some(&a), Some(&b)) => &self.samples[a..b],
             _ => &[],
@@ -165,7 +159,7 @@ impl AudioBatch {
     ///
     /// [`EncoderError::Shape`] for a text model, an empty batch, a short or non-finite clip;
     /// [`EncoderError::TooLong`] for a clip past the limit.
-    pub fn check(&self, manifest: &Manifest) -> Result<(), EncoderError> {
+    pub(crate) fn check(&self, manifest: &Manifest) -> Result<(), EncoderError> {
         let audio = manifest
             .audio
             .as_ref()
@@ -201,7 +195,7 @@ impl AudioBatch {
 /// `zero_mean_unit_var_norm` of one clip: `(x - mean) / sqrt(var + 1e-7)`, biased variance,
 /// statistics in `f64`, values rounded to `f32`.
 #[must_use]
-pub fn normalize(clip: &[f32]) -> Vec<f32> {
+pub(crate) fn normalize(clip: &[f32]) -> Vec<f32> {
     let n = clip.len().max(1) as f64;
     let mean = clip.iter().map(|v| f64::from(*v)).sum::<f64>() / n;
     let var = clip

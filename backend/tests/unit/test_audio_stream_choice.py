@@ -2,7 +2,7 @@
 
 Every audio decode, render and track choice runs in the engine's sandboxed media child, which
 decodes a track by the index it is sent (``ot-engine-audio`` tests ``ffmpeg_decode.rs`` and
-``ffmpeg_media.rs``). A Python path that built its own ffmpeg arguments is how speakers were once
+``ffmpeg_rendition.rs``). A Python path that built its own ffmpeg arguments is how speakers were once
 matched on a different track than the one transcribed (ffmpeg with no ``-map`` picks the stream
 with the most channels), so the structural guard below keeps that path from coming back.
 """

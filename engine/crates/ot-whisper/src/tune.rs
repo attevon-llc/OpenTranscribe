@@ -4,7 +4,7 @@
 //! one per process, and a near-tie can flip between processes, so run-to-run token identity
 //! needs the chosen algorithm stored and reused. An entry is named by a string: a whole product
 //! spec for a model whose products may differ with the row count
-//! ([`crate::cuda::tune::TunedPlans`], the encoders), a [`crate::cuda::invariant::ProductKey`]
+//! ([`crate::cuda::tune::TunedPlans`], the encoders), a `crate::cuda::invariant::ProductKey`
 //! for one that must not ([`crate::cuda::invariant::InvariantPlans`], Whisper). cuBLASLt documents `cublasLtMatmulAlgo_t` as
 //! plain data valid **for the library version that produced it**, so a tune file is keyed on the
 //! card, the engine build, the cuBLASLt version and the model, and a file whose key differs is
@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// v2 names an entry by a string. A v1 file, whose entries are whole product specs, is ignored
 /// and replaced on the next save: its algorithms were chosen per row count.
-pub const SCHEMA: &str = "ot-whisper-tune/v2";
+pub(crate) const SCHEMA: &str = "ot-whisper-tune/v2";
 
 /// What a tune file is valid for.
 ///
@@ -48,7 +48,7 @@ pub struct TuneKey {
     pub capability: String,
     /// `cublasLtGetVersion` of the library that chose the algorithms.
     pub cublaslt_version: usize,
-    /// The engine build that wrote the file ([`TuneKey::BUILD`]): the products it runs, and so
+    /// The engine build that wrote the file (`TuneKey::BUILD`): the products it runs, and so
     /// the entries that make sense, change with the build.
     pub build: String,
     /// The model's weights digest (`ModelWeights::digest`). The weights' precision is part of
@@ -58,7 +58,7 @@ pub struct TuneKey {
 
 impl TuneKey {
     /// The engine build: the workspace version every engine crate carries.
-    pub const BUILD: &'static str = env!("CARGO_PKG_VERSION");
+    pub(crate) const BUILD: &'static str = env!("CARGO_PKG_VERSION");
 
     /// The key of `model` on `gpu`, for this build.
     ///
@@ -81,7 +81,7 @@ impl TuneKey {
 
     /// A key for this build.
     #[must_use]
-    pub fn new(
+    pub(crate) fn new(
         device: String,
         card: String,
         capability: String,
@@ -101,7 +101,7 @@ impl TuneKey {
     /// The file name: the device name made path-safe, the capability, the first 8 hex digits of
     /// the card, the version and the first 16 hex digits of the model digest.
     #[must_use]
-    pub fn file_name(&self) -> String {
+    pub(crate) fn file_name(&self) -> String {
         let device: String = self
             .device
             .chars()
@@ -128,7 +128,7 @@ impl TuneKey {
 
     /// The file under a models volume: `<models>/engine/tune/<file name>`.
     #[must_use]
-    pub fn path(&self, models: &Path) -> PathBuf {
+    pub(crate) fn path(&self, models: &Path) -> PathBuf {
         models.join("engine").join("tune").join(self.file_name())
     }
 }
@@ -226,24 +226,18 @@ impl TuneTable {
 
     /// How the file was found.
     #[must_use]
-    pub fn origin(&self) -> &Origin {
+    pub(crate) fn origin(&self) -> &Origin {
         &self.origin
-    }
-
-    /// The key.
-    #[must_use]
-    pub fn key(&self) -> &TuneKey {
-        &self.key
     }
 
     /// The stored algorithm of the product named `key`.
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<MatmulAlgo> {
+    pub(crate) fn get(&self, key: &str) -> Option<MatmulAlgo> {
         self.entries.get(key).copied()
     }
 
     /// Records the algorithm chosen for the product named `key`.
-    pub fn record(&mut self, key: String, algo: MatmulAlgo) {
+    pub(crate) fn record(&mut self, key: String, algo: MatmulAlgo) {
         if self.entries.get(&key) != Some(&algo) {
             self.entries.insert(key, algo);
             self.dirty = true;
@@ -251,14 +245,16 @@ impl TuneTable {
     }
 
     /// Products stored.
+    #[cfg(test)]
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether no product is stored.
+    #[cfg(test)]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -269,7 +265,7 @@ impl TuneTable {
     /// # Errors
     ///
     /// [`TuneError::Io`] when the directory or the file cannot be written.
-    pub fn save(&mut self) -> Result<bool, TuneError> {
+    pub(crate) fn save(&mut self) -> Result<bool, TuneError> {
         if !self.dirty {
             return Ok(false);
         }

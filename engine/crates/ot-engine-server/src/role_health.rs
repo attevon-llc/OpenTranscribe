@@ -52,7 +52,7 @@ impl RoleSet {
     }
 
     /// `role` is served, by the registry model `model` among others.
-    pub fn served_by(&mut self, role: RoleLabel, model: &str) {
+    pub(crate) fn served_by(&mut self, role: RoleLabel, model: &str) {
         let id = ModelId::new(model);
         let entry = self.entry(role);
         if !entry.models.contains(&id) {
@@ -61,19 +61,19 @@ impl RoleSet {
     }
 
     /// `role` is served without a registry model (a host splitter, a CPU pipeline).
-    pub fn served(&mut self, role: RoleLabel) {
+    pub(crate) fn served(&mut self, role: RoleLabel) {
         self.entry(role);
     }
 
     /// A configured part of `role` is not served, for `reason`.
-    pub fn missing(&mut self, role: RoleLabel, reason: impl Into<String>) {
+    pub(crate) fn missing(&mut self, role: RoleLabel, reason: impl Into<String>) {
         self.entry(role).missing.push(reason.into());
     }
 }
 
 /// One role's state.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RoleReport {
+pub(crate) struct RoleReport {
     /// The role.
     pub role: RoleLabel,
     /// Ready, degraded or unavailable.
@@ -97,13 +97,13 @@ impl RoleHealth {
     /// The health of `set`, reading model failures from `registry` (the card's, when there is
     /// one).
     #[must_use]
-    pub fn new(set: RoleSet, registry: Option<ModelRegistry>) -> Self {
+    pub(crate) fn new(set: RoleSet, registry: Option<ModelRegistry>) -> Self {
         Self { set, registry }
     }
 
     /// Every configured role's state, in registration order.
     #[must_use]
-    pub fn report(&self) -> Vec<RoleReport> {
+    pub(crate) fn report(&self) -> Vec<RoleReport> {
         let health = self
             .registry
             .as_ref()
@@ -148,7 +148,7 @@ impl RoleHealth {
 
     /// `/healthz`'s `roles` object.
     #[must_use]
-    pub fn json(reports: &[RoleReport]) -> Value {
+    pub(crate) fn json(reports: &[RoleReport]) -> Value {
         let roles: Map<String, Value> = reports
             .iter()
             .map(|r| {
@@ -168,7 +168,7 @@ impl RoleHealth {
 
     /// The roles that are not ready, for `/readyz`'s body; `None` when every role is.
     #[must_use]
-    pub fn summary(reports: &[RoleReport]) -> Option<String> {
+    pub(crate) fn summary(reports: &[RoleReport]) -> Option<String> {
         let not_ready: Vec<String> = reports
             .iter()
             .filter(|r| r.state != RoleStateLabel::Ready)
@@ -179,7 +179,7 @@ impl RoleHealth {
 
     /// `/readyz?verbose`: one line per role.
     #[must_use]
-    pub fn verbose(reports: &[RoleReport]) -> String {
+    pub(crate) fn verbose(reports: &[RoleReport]) -> String {
         let mut out = String::new();
         for r in reports {
             let _ = match (&r.state, &r.reason) {
@@ -195,7 +195,7 @@ impl RoleHealth {
     }
 
     /// Sets `ot_engine_role_state{role,state}` from `reports`.
-    pub fn export(reports: &[RoleReport], metrics: &EngineMetrics) {
+    pub(crate) fn export(reports: &[RoleReport], metrics: &EngineMetrics) {
         for r in reports {
             for &state in RoleStateLabel::ALL {
                 metrics

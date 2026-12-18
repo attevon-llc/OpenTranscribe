@@ -2135,7 +2135,6 @@ backend/tests/unit/test_guard_process_ids.py	backend/tests/unit/tooling/test_gua
 backend/tests/unit/test_guard_query_bounds.py	backend/tests/unit/tooling/test_guard_query_bounds.py	move	TST-8	-	no	proposed	rule: imports nothing from app
 backend/tests/unit/test_guard_raw_env.py	backend/tests/unit/tooling/test_guard_raw_env.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_guard_ruff_ratchet.py	backend/tests/unit/tooling/test_guard_ruff_ratchet.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_guard_rust_lint_ratchet.py	backend/tests/unit/tooling/test_guard_rust_lint_ratchet.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_guard_scripts_mypy.py	backend/tests/unit/tooling/test_guard_scripts_mypy.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_guard_size_report.py	backend/tests/unit/tooling/test_guard_size_report.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_guard_sql_layer.py	backend/tests/unit/tooling/test_guard_sql_layer.py	move	TST-8	-	no	proposed	rule: imports nothing from app

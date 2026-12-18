@@ -20,7 +20,7 @@ const EDGES_MS: [f64; 16] = [
 
 /// One histogram.
 #[derive(Debug, Clone)]
-pub struct LatencyHist {
+pub(crate) struct LatencyHist {
     inner: Histogram<u64>,
 }
 
@@ -71,14 +71,14 @@ impl LatencyHist {
         clippy::expect_used,
         reason = "1 us to 1 h at 3 digits is a valid, constant configuration"
     )]
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             inner: Histogram::new_with_bounds(1, MAX_US, 3).expect("constant bounds are valid"),
         }
     }
 
     /// Records one observation.
-    pub fn record(&mut self, value: Duration) {
+    pub(crate) fn record(&mut self, value: Duration) {
         let us = u64::try_from(value.as_micros())
             .unwrap_or(MAX_US)
             .clamp(1, MAX_US);
@@ -87,20 +87,21 @@ impl LatencyHist {
     }
 
     /// Observations so far.
+    #[cfg(test)]
     #[must_use]
-    pub fn count(&self) -> u64 {
+    pub(crate) fn count(&self) -> u64 {
         self.inner.len()
     }
 
     /// Adds every observation of `other`.
-    pub fn merge(&mut self, other: &Self) {
+    pub(crate) fn merge(&mut self, other: &Self) {
         // Same bounds on both sides, so `add` cannot fail.
         let _ = self.inner.add(&other.inner);
     }
 
     /// The summary of what was recorded; `None` when nothing was.
     #[must_use]
-    pub fn summary(&self) -> Option<HistSummary> {
+    pub(crate) fn summary(&self) -> Option<HistSummary> {
         if self.inner.is_empty() {
             return None;
         }

@@ -21,7 +21,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 /// The Redis channel Python publishes on.
-pub const CHANNEL: &str = "live_control";
+pub(crate) const CHANNEL: &str = "live_control";
 
 #[derive(Debug)]
 struct Entry {
@@ -37,7 +37,7 @@ pub struct Revocations {
 
 /// Keeps a session registered; dropping it unregisters.
 #[derive(Debug)]
-pub struct Registration {
+pub(crate) struct Registration {
     table: Revocations,
     sid: String,
     cancel: CancellationToken,
@@ -45,7 +45,7 @@ pub struct Registration {
 
 impl Registration {
     /// Cancelled when the session is revoked.
-    pub fn cancelled(&self) -> tokio_util::sync::WaitForCancellationFuture<'_> {
+    pub(crate) fn cancelled(&self) -> tokio_util::sync::WaitForCancellationFuture<'_> {
         self.cancel.cancelled()
     }
 }
@@ -70,7 +70,7 @@ struct Message {
 impl Revocations {
     /// Registers session `sid` of user `sub`.
     #[must_use]
-    pub fn register(&self, sid: &str, sub: &str) -> Registration {
+    pub(crate) fn register(&self, sid: &str, sub: &str) -> Registration {
         let cancel = CancellationToken::new();
         self.lock().insert(
             sid.to_owned(),
@@ -121,7 +121,7 @@ impl Revocations {
     }
 }
 
-/// Subscribes to [`CHANNEL`] and applies every message until `shutdown`, reconnecting with a
+/// Subscribes to `CHANNEL` and applies every message until `shutdown`, reconnecting with a
 /// capped backoff (1 s doubling to 30 s).
 pub async fn listen(client: redis::Client, table: Revocations, shutdown: CancellationToken) {
     let mut backoff = Duration::from_secs(1);

@@ -39,7 +39,7 @@ pub fn masked(qkv: &[f32], lens: &[u32], shape: LenAttention) -> Vec<f32> {
 /// scores are `f32(dot · scale + bias)` (`modeling_mpnet.py`, `MPNetSelfAttention`: the scaled
 /// scores plus the position bias, then the mask).
 #[must_use]
-pub fn masked_with_bias(
+pub(crate) fn masked_with_bias(
     qkv: &[f32],
     lens: &[u32],
     shape: LenAttention,

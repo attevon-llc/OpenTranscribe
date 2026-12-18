@@ -3,7 +3,7 @@
 Against the fake ``MediaService`` (``fixtures/fake_media_engine.py``): the reply mapping, the
 size-and-digest check of a chunked file (``chunked.write_chunks``, shared by ``Render`` and
 ``Redact``), and the refusal when no engine serves the feature. The real
-child is proven by the engine's own tests (``ot-engine-audio/tests/ffmpeg_media.rs``).
+child is proven by the engine's own tests (``ot-engine-audio/tests/ffmpeg_*.rs``).
 """
 
 from __future__ import annotations

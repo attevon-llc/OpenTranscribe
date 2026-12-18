@@ -27,7 +27,7 @@ pub enum FailureReason {
 
 impl FailureReason {
     /// The label value.
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Exit => "exit",
             Self::CpuLimit => "cpu_limit",

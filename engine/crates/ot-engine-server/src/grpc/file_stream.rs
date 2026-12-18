@@ -12,7 +12,7 @@ use tokio::io::AsyncReadExt as _;
 use tonic::Status;
 
 /// A response type's two shapes: a chunk of data and the closing totals.
-pub trait Chunked {
+pub(crate) trait Chunked {
     /// The next bytes of the file.
     fn data(bytes: Vec<u8>) -> Self;
     /// The last element: the whole file's size and hex SHA-256.
@@ -74,7 +74,7 @@ impl Chunked for pb::StitchResponse {
 }
 
 /// The stream a streaming RPC returns.
-pub type FileStream<R> = Pin<Box<dyn Stream<Item = Result<R, Status>> + Send>>;
+pub(crate) type FileStream<R> = Pin<Box<dyn Stream<Item = Result<R, Status>> + Send>>;
 
 struct State<P> {
     path: P,
@@ -85,7 +85,7 @@ struct State<P> {
 }
 
 /// Streams the file at `path` (`what` names it in an error).
-pub fn file_stream<P, R>(path: P, chunk_bytes: usize, what: &'static str) -> FileStream<R>
+pub(crate) fn file_stream<P, R>(path: P, chunk_bytes: usize, what: &'static str) -> FileStream<R>
 where
     P: AsRef<std::path::Path> + Send + Sync + 'static,
     R: Chunked + Send + 'static,

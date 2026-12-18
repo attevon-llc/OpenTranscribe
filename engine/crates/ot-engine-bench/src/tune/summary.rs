@@ -10,11 +10,11 @@ use super::outcome::{Fate, Measured, Outcome, StopReason, TraceRow};
 use super::proposal::Change;
 
 /// `schema` of `tuning.json`.
-pub const TUNING_SCHEMA: &str = "ot-tuning/v1";
+pub(crate) const TUNING_SCHEMA: &str = "ot-tuning/v1";
 
 /// What the reports describe besides the outcome.
 #[derive(Debug, Clone, Serialize)]
-pub struct Run<'a> {
+pub(crate) struct Run<'a> {
     /// The starting profile.
     pub profile: &'a str,
     /// The proposed profile's name.
@@ -56,7 +56,7 @@ struct ChangeJson {
 /// # Errors
 ///
 /// A serialisation failure, which only a non-finite number could cause.
-pub fn json(
+pub(crate) fn json(
     run: &Run<'_>,
     outcome: &Outcome,
     changes: &[Change],
@@ -83,7 +83,7 @@ pub fn json(
 
 /// `tuning.md`.
 #[must_use]
-pub fn markdown(run: &Run<'_>, outcome: &Outcome, changes: &[Change]) -> String {
+pub(crate) fn markdown(run: &Run<'_>, outcome: &Outcome, changes: &[Change]) -> String {
     let mut out = String::new();
     let best = &outcome.best.confirmed;
     let gain = (best.throughput / outcome.base.throughput - 1.0) * 100.0;

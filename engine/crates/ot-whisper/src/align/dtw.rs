@@ -8,7 +8,7 @@
 //! first row left and the first column up (`src/dtw.cc:9-36`); on a finite matrix the path never
 //! reaches either before `(0, 0)`, so those moves are not needed here.
 //!
-//! [`negative_dtw_without_vertical`] is the CrisperWhisper authors' variant, the DTW of their
+//! `negative_dtw_without_vertical` is the CrisperWhisper authors' variant, the DTW of their
 //! transformers fork (`generation_whisper.py`, `_dynamic_time_warping2(matrix,
 //! allow_vertical_moves=False)`): no move up a row without a frame, so every row takes a frame of
 //! its own, and ties go to the diagonal (`c0 <= c2`).
@@ -107,7 +107,7 @@ pub fn negative_dtw(x: &[f32], rows: usize, frames: usize) -> Result<Vec<(u32, u
 /// # Errors
 ///
 /// As [`negative_dtw`].
-pub fn negative_dtw_without_vertical(
+pub(crate) fn negative_dtw_without_vertical(
     x: &[f32],
     rows: usize,
     frames: usize,

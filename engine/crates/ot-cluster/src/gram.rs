@@ -7,7 +7,7 @@
 //! - `s >= cos + EPS`: joined outright;
 //! - `s < cos - EPS`: never joined;
 //! - otherwise the pair is recomputed as an f64 dot of the original rows and decided by
-//!   [`Cut::joins`].
+//!   `Cut::joins`.
 //!
 //! A 256-term f32 dot of unit vectors errs by about 1.5e-5 at worst (each product and each
 //! partial sum rounds to 2^-24 relative), so `EPS = 1e-4` leaves the outright decisions beyond
@@ -20,10 +20,10 @@ use crate::components::{Cut, PairSink, PairSource, PairStats};
 use crate::normalise::Normalised;
 
 /// Half-width of the guard band for an f32 block pass.
-pub const BAND_F32: f64 = 1e-4;
+pub(crate) const BAND_F32: f64 = 1e-4;
 
 /// Rows per block when the caller does not choose: a 1,024 x 1,024 f32 tile is 4 MB.
-pub const DEFAULT_BLOCK: usize = 1024;
+pub(crate) const DEFAULT_BLOCK: usize = 1024;
 
 /// Blocked f32 Gram products on the CPU.
 #[derive(Debug, Clone, Copy)]

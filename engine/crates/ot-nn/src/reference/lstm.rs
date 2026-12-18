@@ -47,7 +47,7 @@ impl Direction {
 
     /// The position of step `s` of an item of length `len` (`s < len`).
     #[must_use]
-    pub fn position(self, s: usize, len: usize) -> usize {
+    pub(crate) fn position(self, s: usize, len: usize) -> usize {
         match self {
             Self::Forward => s,
             Self::Reverse => len - 1 - s,

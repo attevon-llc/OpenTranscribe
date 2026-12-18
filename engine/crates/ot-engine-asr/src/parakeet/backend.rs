@@ -229,12 +229,6 @@ impl ParakeetBackend {
         })
     }
 
-    /// Hard cuts made by every job's planner so far (`ot_engine_parakeet_hard_seams_total`).
-    #[must_use]
-    pub fn hard_seams(&self) -> u64 {
-        self.seams.load(std::sync::atomic::Ordering::Relaxed)
-    }
-
     /// Stops the runner after it has run what is queued, then the waiters, waiting at most
     /// `timeout` for the runner.
     ///

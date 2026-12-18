@@ -31,15 +31,6 @@ pub enum Site {
 }
 
 impl Site {
-    /// Every site.
-    pub const ALL: [Self; 5] = [
-        Self::Mel,
-        Self::Encoder,
-        Self::Decoder,
-        Self::Logits,
-        Self::Attention,
-    ];
-
     /// The name in tune files and reports.
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -100,7 +91,7 @@ impl RowSets {
     /// 16 windows. Timing uses a batch of 8 windows and the full default decode lane of 40 rows
     /// (beam 5 over 8 groups).
     #[must_use]
-    pub fn bounded(dims: &Dims) -> Self {
+    pub(crate) fn bounded(dims: &Dims) -> Self {
         let encoder_batches = 1..=BATCH_CLASSES[BATCH_CLASSES.len() - 1];
         let encoder = encoder_batches
             .flat_map(|w| [w * dims.max_source_positions, w * dims.input_frames()])
@@ -132,7 +123,7 @@ impl RowSets {
 
     /// Only the mel's batches, for a log-mel that runs without a model.
     #[must_use]
-    pub fn mel() -> Self {
+    pub(crate) fn mel() -> Self {
         let mut sets = Self::default();
         sets.check[index(Site::Mel)] = Self::mel_batches();
         sets.timing[index(Site::Mel)] = vec![TIMED_WINDOWS * ROWS_PER_WINDOW];
@@ -145,13 +136,13 @@ impl RowSets {
 
     /// The row counts the algorithm of a `site` product must be accepted at.
     #[must_use]
-    pub fn check(&self, site: Site) -> &[usize] {
+    pub(crate) fn check(&self, site: Site) -> &[usize] {
         &self.check[index(site)]
     }
 
     /// The row counts a `site` product's candidates are timed at.
     #[must_use]
-    pub fn timing(&self, site: Site) -> &[usize] {
+    pub(crate) fn timing(&self, site: Site) -> &[usize] {
         &self.timing[index(site)]
     }
 }

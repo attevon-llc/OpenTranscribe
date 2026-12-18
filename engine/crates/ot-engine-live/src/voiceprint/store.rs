@@ -104,7 +104,7 @@ impl IndexEntry {
 
     /// A receiver that wakes on every status change.
     #[must_use]
-    pub fn subscribe(&self) -> watch::Receiver<IndexStatus> {
+    pub(crate) fn subscribe(&self) -> watch::Receiver<IndexStatus> {
         self.status.subscribe()
     }
 
@@ -150,13 +150,13 @@ impl IndexEntry {
 
 /// The owner part of a `scope_key` (`<owner>:<org>`).
 #[must_use]
-pub fn owner_of(scope_key: &str) -> &str {
+pub(crate) fn owner_of(scope_key: &str) -> &str {
     scope_key.split_once(':').map_or(scope_key, |(o, _)| o)
 }
 
 /// The organisation part of a `scope_key`; `None` for a personal scope (`-`).
 #[must_use]
-pub fn org_of(scope_key: &str) -> Option<&str> {
+pub(crate) fn org_of(scope_key: &str) -> Option<&str> {
     scope_key
         .split_once(':')
         .map(|(_, o)| o)
@@ -316,7 +316,7 @@ impl IndexStore {
 
     /// The tokens of the sessions using `key`'s index, at most `limit`.
     #[must_use]
-    pub fn tokens_of(&self, key: &str, limit: usize) -> Vec<Arc<str>> {
+    pub(crate) fn tokens_of(&self, key: &str, limit: usize) -> Vec<Arc<str>> {
         self.lock().slots.get(key).map_or_else(Vec::new, |slot| {
             slot.tokens.values().take(limit).cloned().collect()
         })
@@ -324,7 +324,7 @@ impl IndexStore {
 
     /// Takes a hold on the index of `key` for a session with `token`.
     #[must_use]
-    pub fn lease(self: &Arc<Self>, key: &str, token: &str) -> Option<Lease> {
+    pub(crate) fn lease(self: &Arc<Self>, key: &str, token: &str) -> Option<Lease> {
         let mut inner = self.lock();
         inner.clock += 1;
         inner.next_lease += 1;
@@ -364,7 +364,11 @@ impl IndexStore {
     /// # Errors
     ///
     /// [`StoreError::DeletesLost`].
-    pub fn reload(self: &Arc<Self>, index: VoiceprintIndex, seq: u64) -> Result<(), StoreError> {
+    pub(crate) fn reload(
+        self: &Arc<Self>,
+        index: VoiceprintIndex,
+        seq: u64,
+    ) -> Result<(), StoreError> {
         if self.lock().slots.contains_key(index.scope_key()) {
             self.install(index, seq).map(drop)
         } else {
@@ -453,7 +457,7 @@ impl IndexStore {
     }
 
     /// Removes an index: its sessions are told it is gone.
-    pub fn drop_index(&self, key: &str) {
+    pub(crate) fn drop_index(&self, key: &str) {
         let mut inner = self.lock();
         if let Some(slot) = inner.slots.remove(key) {
             slot.entry.set_state(VoiceprintState::Off);
@@ -462,7 +466,7 @@ impl IndexStore {
     }
 
     /// Refreshes the gauges after rows were applied outside the store.
-    pub fn refresh(&self) {
+    pub(crate) fn refresh(&self) {
         self.refresh_gauges(&self.lock());
     }
 

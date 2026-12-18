@@ -352,7 +352,7 @@ export interface LiveWire {
         sample_rate: number;
         type: "start";
         /**
-         * Protocol version; must be [`VERSION`].
+         * Protocol version; must be `VERSION`.
          */
         v: number;
       }

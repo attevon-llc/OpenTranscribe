@@ -1,4 +1,4 @@
-//! The encoder roles: `Classify`, `Rerank` and `EmbedText` over one [`EncoderModel`] each.
+//! The encoder roles: `Classify`, `Rerank` and `EmbedText` over one `EncoderModel` each.
 //!
 //! Each call is tokenized on the caller's thread (the blocking pool) the way the Python app
 //! calls `transformers` ([`crate::tokenize`]: truncation to the model's row limit, the pair
@@ -45,7 +45,7 @@ fn internal(e: impl std::fmt::Display) -> EngineError {
 }
 
 /// One encoder with its tokenizer: the shared part of the three roles.
-pub struct EncoderRole {
+pub(crate) struct EncoderRole {
     model: EncoderModel,
     tokenizer: TextTokenizer,
     embedder: EmbedderInfo,
@@ -66,7 +66,7 @@ impl EncoderRole {
     /// # Errors
     ///
     /// [`TokenizeError`] when `tokenizer.json` cannot be loaded.
-    pub fn new(model: EncoderModel, dir: &Path, dtype: &str) -> Result<Self, TokenizeError> {
+    pub(crate) fn new(model: EncoderModel, dir: &Path, dtype: &str) -> Result<Self, TokenizeError> {
         let tokenizer = tokenizer(dir, &model)?;
         let m = model.manifest();
         let embedder = EmbedderInfo {

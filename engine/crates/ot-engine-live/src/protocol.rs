@@ -10,17 +10,17 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// The subprotocol the engine answers with.
-pub const PROTOCOL: &str = "ot-live.v1";
+pub(crate) const PROTOCOL: &str = "ot-live.v1";
 /// Prefix of the second offered subprotocol, which carries the live token.
-pub const TOKEN_PROTOCOL_PREFIX: &str = "ot-live.token.";
+pub(crate) const TOKEN_PROTOCOL_PREFIX: &str = "ot-live.token.";
 /// The only protocol version (`start.v`).
-pub const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 1;
 /// The only sample rate the engine accepts.
 pub const SAMPLE_RATE: u32 = 16_000;
 /// Smallest audio payload: 20 ms of PCM16 mono at 16 kHz.
-pub const MIN_PAYLOAD_BYTES: usize = 640;
+pub(crate) const MIN_PAYLOAD_BYTES: usize = 640;
 /// Largest audio payload: 200 ms of PCM16 mono at 16 kHz.
-pub const MAX_PAYLOAD_BYTES: usize = 6_400;
+pub(crate) const MAX_PAYLOAD_BYTES: usize = 6_400;
 
 /// Encoder frames of lookahead (80 ms each) a session may ask the NVIDIA streaming engine for:
 /// every value a streaming model set was trained with (scriptrs `StreamingConfig::lookahead`),
@@ -76,7 +76,7 @@ pub enum EngineChoice {
 impl EngineChoice {
     /// The kind asked for, or `None` for `auto`.
     #[must_use]
-    pub const fn kind(self) -> Option<LiveEngineKind> {
+    pub(crate) const fn kind(self) -> Option<LiveEngineKind> {
         match self {
             Self::Auto => None,
             Self::NvidiaStreaming => Some(LiveEngineKind::NvidiaStreaming),
@@ -100,7 +100,7 @@ pub enum AudioFormat {
 pub enum ClientMsg {
     /// Opens the session; must arrive within 5 s of the upgrade.
     Start {
-        /// Protocol version; must be [`VERSION`].
+        /// Protocol version; must be `VERSION`.
         v: u32,
         /// BCP-47 language or `auto`.
         language: String,
@@ -297,7 +297,7 @@ pub enum BusyReason {
 impl BusyReason {
     /// The wire name, also the `reason` metric label.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::LiveSlots => "live_slots",
             Self::Vram => "vram",
@@ -519,7 +519,7 @@ pub enum ServerEvent {
 impl ServerEvent {
     /// A `partial` may be dropped when the outbound channel is full; nothing else may.
     #[must_use]
-    pub const fn droppable(&self) -> bool {
+    pub(crate) const fn droppable(&self) -> bool {
         matches!(self, Self::Partial { .. })
     }
 }
@@ -572,7 +572,7 @@ pub enum CloseCode {
 impl CloseCode {
     /// The numeric code.
     #[must_use]
-    pub const fn code(self) -> u16 {
+    pub(crate) const fn code(self) -> u16 {
         match self {
             Self::Normal => 1000,
             Self::Busy => 1013,
@@ -621,7 +621,7 @@ impl FrameError {
 
 impl AudioHeader {
     /// Header length in bytes.
-    pub const LEN: usize = 20;
+    pub(crate) const LEN: usize = 20;
 
     /// Splits a binary frame into its header and PCM payload.
     ///

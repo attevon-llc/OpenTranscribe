@@ -25,7 +25,7 @@ use ot_encoder::{EncoderBackend, EncoderError};
 use ot_engine_gpu::{Governor, Lease, ModelId};
 
 /// The governor's name for the shared encoder arena's lease.
-pub const ARENA_MODEL: &str = "encoder-arena";
+pub(crate) const ARENA_MODEL: &str = "encoder-arena";
 
 /// The precision GLiNER's DeBERTa backbone runs in on a card: FP32, which keeps every span
 /// probability of the five parity sets within 2e-3 of gliner's FP32 model; at FP16 a few spans in

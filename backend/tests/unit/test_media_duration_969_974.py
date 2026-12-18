@@ -12,7 +12,7 @@ report the transcript's speech extent instead of the recording's length:
 
 The probe's answer is built here from the reply message (``engine_client.media.probed_media``
 is the real mapping); that the engine reads real containers (a pipe that hides an MP3's length
-is read again over a seekable copy) is proven by ``ot-engine-audio/tests/ffmpeg_media.rs``.
+is read again over a seekable copy) is proven by ``ot-engine-audio/tests/ffmpeg_probe.rs``.
 """
 
 from __future__ import annotations

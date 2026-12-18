@@ -31,7 +31,7 @@ impl<T> Default for HotList<T> {
 impl<T> HotList<T> {
     /// A list holding `items`, in order.
     #[must_use]
-    pub fn new(items: Vec<T>) -> Self {
+    pub(crate) fn new(items: Vec<T>) -> Self {
         Self(RwLock::new(
             items
                 .into_iter()
@@ -54,13 +54,13 @@ impl<T> HotList<T> {
     /// Every entry ever added, withdrawn ones included, in order: index `i` of the snapshot is
     /// index `i` of [`Self::get`].
     #[must_use]
-    pub fn snapshot(&self) -> Vec<Arc<T>> {
+    pub(crate) fn snapshot(&self) -> Vec<Arc<T>> {
         self.read().iter().map(|s| Arc::clone(&s.item)).collect()
     }
 
     /// The entries not withdrawn, in order.
     #[must_use]
-    pub fn live(&self) -> Vec<Arc<T>> {
+    pub(crate) fn live(&self) -> Vec<Arc<T>> {
         self.read()
             .iter()
             .filter(|s| !s.withdrawn)
@@ -70,7 +70,7 @@ impl<T> HotList<T> {
 
     /// The entry at `index`; `None` past the end or once withdrawn.
     #[must_use]
-    pub fn get(&self, index: usize) -> Option<Arc<T>> {
+    pub(crate) fn get(&self, index: usize) -> Option<Arc<T>> {
         self.read()
             .get(index)
             .filter(|s| !s.withdrawn)
@@ -79,19 +79,19 @@ impl<T> HotList<T> {
 
     /// The first entry (a family's default), unless withdrawn.
     #[must_use]
-    pub fn first(&self) -> Option<Arc<T>> {
+    pub(crate) fn first(&self) -> Option<Arc<T>> {
         self.get(0)
     }
 
     /// The index of the first entry not withdrawn that `matches` accepts.
-    pub fn position(&self, matches: impl Fn(&T) -> bool) -> Option<usize> {
+    pub(crate) fn position(&self, matches: impl Fn(&T) -> bool) -> Option<usize> {
         self.read()
             .iter()
             .position(|s| !s.withdrawn && matches(&s.item))
     }
 
     /// Whether `matches` accepts a withdrawn entry and no live one.
-    pub fn is_withdrawn(&self, matches: impl Fn(&T) -> bool) -> bool {
+    pub(crate) fn is_withdrawn(&self, matches: impl Fn(&T) -> bool) -> bool {
         let slots = self.read();
         slots.iter().any(|s| s.withdrawn && matches(&s.item))
             && !slots.iter().any(|s| !s.withdrawn && matches(&s.item))
@@ -99,13 +99,14 @@ impl<T> HotList<T> {
 
     /// How many entries were ever added.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.read().len()
     }
 
     /// Whether nothing was ever added.
+    #[cfg(test)]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.len() == 0
     }
 

@@ -2,7 +2,7 @@
 //! write, allocated once so a captured graph keeps its addresses, and the copies a check and an
 //! admission make.
 //!
-//! Admission writes a group through the host image of [`crate::lane::host::LaneArrays`], the
+//! Admission writes a group through the host image of `crate::lane::host::LaneArrays`, the
 //! same code the host reference lane admits with, then uploads that group's rows alone: no step
 //! runs between a check and an admission, so the other rows on the device are what they were
 //! (scriptrs `DecodeLane::admit`, `src/cuda/decoder.rs:1040-1110` at `fdc42fd`).
@@ -29,7 +29,7 @@ use crate::lane::state::{LaneShape, ctl, gstate};
 /// Every lane buffer on the device (the capture buffer `align` and the alignment passes'
 /// buffers belong to [`super::align::DeviceAligner`] and are not allocated here).
 #[derive(Debug)]
-pub struct LaneBuffers {
+pub(crate) struct LaneBuffers {
     /// The geometry.
     pub shape: LaneShape,
     /// `[R][T]`.
@@ -78,7 +78,7 @@ pub struct LaneBuffers {
 
 /// Words of the device scratch a packed record passes through: the largest of the three.
 #[must_use]
-pub fn pack_words(shape: &LaneShape) -> usize {
+pub(crate) fn pack_words(shape: &LaneShape) -> usize {
     StateRecord::of(shape)
         .len()
         .max(GroupRecord::of(shape).len())
@@ -127,7 +127,7 @@ impl LaneBuffers {
     /// # Errors
     ///
     /// cudakit's `DimensionOverflow` for a size that overflows; the driver's allocation error.
-    pub fn new(stream: &Arc<CudaStream>, shape: LaneShape) -> Result<Self, DeviceError> {
+    pub(crate) fn new(stream: &Arc<CudaStream>, shape: LaneShape) -> Result<Self, DeviceError> {
         let (r, g, t, f) = (
             shape.rows(),
             shape.groups,
@@ -170,19 +170,19 @@ impl LaneBuffers {
     /// Bytes [`Self::upload_group`] copies to the device: the group's token and history rows,
     /// its per-row words, slot, finished lengths and records.
     #[must_use]
-    pub fn upload_group_bytes(&self) -> u64 {
+    pub(crate) fn upload_group_bytes(&self) -> u64 {
         (UploadRecord::of(&self.shape).len() * 4) as u64
     }
 
     /// Bytes [`Self::read_state`] copies to the host.
     #[must_use]
-    pub fn read_state_bytes(&self) -> u64 {
+    pub(crate) fn read_state_bytes(&self) -> u64 {
         (StateRecord::of(&self.shape).len() * 4) as u64
     }
 
     /// Bytes [`Self::read_group`] copies to the host.
     #[must_use]
-    pub fn read_group_bytes(&self) -> u64 {
+    pub(crate) fn read_group_bytes(&self) -> u64 {
         (GroupRecord::of(&self.shape).len() * 4) as u64
     }
 
@@ -192,7 +192,7 @@ impl LaneBuffers {
     /// # Errors
     ///
     /// The driver's error when a copy fails.
-    pub fn upload_group(
+    pub(crate) fn upload_group(
         &mut self,
         stream: &Arc<CudaStream>,
         a: &LaneArrays,
@@ -244,7 +244,7 @@ impl LaneBuffers {
     /// # Errors
     ///
     /// The driver's error when a copy fails.
-    pub fn read_state(
+    pub(crate) fn read_state(
         &mut self,
         stream: &Arc<CudaStream>,
         mirror: &mut LaneMirror,
@@ -271,7 +271,7 @@ impl LaneBuffers {
     /// # Errors
     ///
     /// [`DeviceError::Shape`] for a group outside the lane; the driver's error when a copy fails.
-    pub fn read_group(
+    pub(crate) fn read_group(
         &mut self,
         stream: &Arc<CudaStream>,
         g: usize,

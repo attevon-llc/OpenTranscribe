@@ -36,10 +36,10 @@
 use super::search::Arithmetic;
 
 /// The filter width Whisper aligns with (`median_filter_width=7`).
-pub const MEDIAN_WIDTH: usize = 7;
+pub(crate) const MEDIAN_WIDTH: usize = 7;
 
 /// The median filter widths the `walign_post` kernel runs.
-pub const MEDIAN_WIDTHS: [usize; 2] = [3, MEDIAN_WIDTH];
+pub(crate) const MEDIAN_WIDTHS: [usize; 2] = [3, MEDIAN_WIDTH];
 
 /// The per-model steps of the post-processing; the default is CTranslate2's, which every model
 /// but a fine-tune with word-timing settings of its own aligns with
@@ -48,7 +48,7 @@ pub const MEDIAN_WIDTHS: [usize; 2] = [3, MEDIAN_WIDTH];
 pub struct AlignPost {
     /// Step 2, the z-normalisation over the tokens.
     pub normalise: bool,
-    /// Step 3's filter width, one of [`MEDIAN_WIDTHS`].
+    /// Step 3's filter width, one of `MEDIAN_WIDTHS`.
     pub median_width: usize,
 }
 

@@ -90,7 +90,7 @@ impl Cache {
 
     /// The spooled source of one file.
     #[must_use]
-    pub fn source_path(&self, file: &FileKey) -> PathBuf {
+    pub(crate) fn source_path(&self, file: &FileKey) -> PathBuf {
         self.file_dir(file).join("source")
     }
 
@@ -127,7 +127,7 @@ impl Cache {
     }
 
     /// Counts `bytes` written for `file`.
-    pub fn add_bytes(&self, file: &FileKey, bytes: u64) {
+    pub(crate) fn add_bytes(&self, file: &FileKey, bytes: u64) {
         self.touch(file);
         if let Some(e) = lock(&self.files).get_mut(file) {
             e.bytes = e.bytes.saturating_add(bytes);
@@ -142,7 +142,7 @@ impl Cache {
 
     /// The cap, bytes.
     #[must_use]
-    pub fn max_bytes(&self) -> u64 {
+    pub(crate) fn max_bytes(&self) -> u64 {
         self.max_bytes
     }
 
@@ -176,7 +176,7 @@ impl Cache {
     ///
     /// # Errors
     /// The I/O error of the removal.
-    pub async fn remove_rendition(&self, file: &FileKey, dir: &Path) -> io::Result<()> {
+    pub(crate) async fn remove_rendition(&self, file: &FileKey, dir: &Path) -> io::Result<()> {
         let mut freed = 0u64;
         match tokio::fs::read_dir(dir).await {
             Ok(mut entries) => {

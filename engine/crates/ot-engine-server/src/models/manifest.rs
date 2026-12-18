@@ -12,7 +12,7 @@ use super::{ModelsError, hex};
 pub const EMBEDDED: &str = include_str!("../../../../models/manifest.toml");
 
 /// The schema version this binary reads.
-pub const SCHEMA: u32 = 1;
+pub(crate) const SCHEMA: u32 = 1;
 
 /// The whole manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,7 +81,7 @@ pub struct ConvertedFile {
     pub name: String,
     /// The pulled files it is made from.
     pub from: Vec<String>,
-    /// The conversion ([`PICKLE_TO_SAFETENSORS`], [`ZIP_MEMBER`], or one of [`super::nemo`]'s).
+    /// The conversion (`PICKLE_TO_SAFETENSORS`, `ZIP_MEMBER`, or one of [`super::nemo`]'s).
     pub kind: String,
     /// Size in bytes.
     pub size: u64,
@@ -90,15 +90,15 @@ pub struct ConvertedFile {
 }
 
 /// A PyTorch pickle of tensors to safetensors.
-pub const PICKLE_TO_SAFETENSORS: &str = "pickle-to-safetensors";
+pub(crate) const PICKLE_TO_SAFETENSORS: &str = "pickle-to-safetensors";
 
 /// The member of the same name inside the one zip it is made from, written out as stored (NLTK
 /// publishes its Punkt models only as `punkt_tab.zip`).
-pub const ZIP_MEMBER: &str = "zip-member";
+pub(crate) const ZIP_MEMBER: &str = "zip-member";
 
 /// The command that writes a set's converted files.
 #[must_use]
-pub fn convert_command(set: &str) -> String {
+pub(crate) fn convert_command(set: &str) -> String {
     format!("ot-engine models convert --set {set}")
 }
 

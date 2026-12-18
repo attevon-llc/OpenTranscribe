@@ -31,7 +31,7 @@ use crate::service::LiveService;
 use crate::sink::EventSink;
 
 /// The route path.
-pub const PATH: &str = "/v1/live";
+pub(crate) const PATH: &str = "/v1/live";
 /// Largest WebSocket message read: above the largest audio frame, so an oversized frame is
 /// refused by the session with 4413 rather than by the transport.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;

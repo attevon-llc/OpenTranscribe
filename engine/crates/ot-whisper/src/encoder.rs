@@ -2,7 +2,7 @@
 //!
 //! The device encoder captures one CUDA graph per batch class and builds one cuBLASLt
 //! `MatmulPlan` per distinct GEMM shape through a `MatmulCache` (cudakit guide sections 5 and
-//! 6: run once eagerly so every shape is planned, then capture). [`gemms`] lists those shapes
+//! 6: run once eagerly so every shape is planned, then capture). `gemms` lists those shapes
 //! for a class, so the plans a model needs are known before anything is captured, and the
 //! cost model is computed from the same list.
 
@@ -10,18 +10,19 @@ use crate::manifest::Dims;
 
 /// Window counts the encoder captures a graph for. A batch is padded up to the next class,
 /// and the preferred batch sizes of the scheduler equal these.
-pub const BATCH_CLASSES: [usize; 5] = [1, 2, 4, 8, 16];
+pub(crate) const BATCH_CLASSES: [usize; 5] = [1, 2, 4, 8, 16];
 
 /// The smallest class that holds `windows`, or `None` above the largest (split the batch).
+#[cfg(test)]
 #[must_use]
-pub fn batch_class(windows: usize) -> Option<usize> {
+pub(crate) fn batch_class(windows: usize) -> Option<usize> {
     BATCH_CLASSES.iter().copied().find(|c| *c >= windows.max(1))
 }
 
 /// One GEMM of the encoder: `rows × outputs` from `inputs`, as `Matmul::linear(rows, outputs,
 /// inputs, Operands::F16)`, run `count` times per pass with the same shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Gemm {
+pub(crate) struct Gemm {
     /// What it computes; the weight it reads is [`crate::layout`]'s name for it.
     pub name: &'static str,
     /// Output rows (frames across the batch).
@@ -37,7 +38,7 @@ pub struct Gemm {
 impl Gemm {
     /// Floating-point operations of every run of it.
     #[must_use]
-    pub fn flops(&self) -> u64 {
+    pub(crate) fn flops(&self) -> u64 {
         2 * (self.rows * self.outputs * self.inputs * self.count) as u64
     }
 }
@@ -45,7 +46,7 @@ impl Gemm {
 /// The encoder GEMMs of one pass over `batch` windows, plus the cross K/V projections of every
 /// decoder layer (they run on the encoder output before the window is admitted).
 #[must_use]
-pub fn gemms(dims: &Dims, batch: usize) -> Vec<Gemm> {
+pub(crate) fn gemms(dims: &Dims, batch: usize) -> Vec<Gemm> {
     let (d, frames, positions) = (dims.d_model, dims.input_frames(), dims.max_source_positions);
     let layers = dims.encoder_layers;
     let rows = batch * positions;
@@ -104,7 +105,7 @@ pub fn gemms(dims: &Dims, batch: usize) -> Vec<Gemm> {
 
 /// Attention FLOPs of one encoder pass (scores and probabilities times values, every head).
 #[must_use]
-pub fn attention_flops(dims: &Dims, batch: usize) -> u64 {
+pub(crate) fn attention_flops(dims: &Dims, batch: usize) -> u64 {
     let p = dims.max_source_positions as u64;
     2 * 2 * p * p * (dims.d_model * dims.encoder_layers * batch) as u64
 }

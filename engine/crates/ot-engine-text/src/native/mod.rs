@@ -36,13 +36,14 @@ pub mod span;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-pub use encoder::{EncoderModel, EncoderPool, EncoderSpec, NativeError, PoolSettings};
+pub use encoder::{EncoderPool, EncoderSpec, NativeError, PoolSettings};
 pub use lexical::NltkLexical;
 pub use pii::PresidioPii;
 pub use placement::{CpuPlacement, CudaPlacement, HostPlacement, Placement};
 pub use punkt::PunktSentences;
-pub use roles::EncoderRole;
-pub use spacy::{CpuPool, SpacyNer, SpacyNlp};
+pub(crate) use roles::EncoderRole;
+pub(crate) use spacy::SpacyNer;
+pub use spacy::{CpuPool, SpacyNlp};
 pub use span::SpanModel;
 
 use crate::backend::{Backends, ModelInfo};

@@ -2,7 +2,7 @@
 //! runs as rows of one decode, row `p` feeding position `p` and attending to positions
 //! `0..=p`, instead of one lane step per position.
 //!
-//! No kernel is new. The pass gives each kernel family of [`DeviceDecoder`] the geometry
+//! No kernel is new. The pass gives each kernel family of `DeviceDecoder` the geometry
 //! that makes its rows one causal pass (the launchers take any rows, positions and cache rows the
 //! buffers hold):
 //!
@@ -20,7 +20,7 @@
 //! every kernel is computed alone: the matrix and the probabilities are the stepwise run's,
 //! bit for bit, given BI-1's row-count invariance of the products ([`super::invariant`]).
 //!
-//! A pass runs in chunks of the decoder scratch's rows ([`live_chunks`]); a row's earlier
+//! A pass runs in chunks of the decoder scratch's rows (`live_chunks`); a row's earlier
 //! positions are in its chunk or an earlier one, and the caches hold every chunk's keys.
 
 use std::ops::Range;
@@ -126,7 +126,7 @@ impl PassLens {
 
 /// The device buffers of a lane's alignment passes.
 #[derive(Debug)]
-pub struct PassBuffers {
+pub(crate) struct PassBuffers {
     capacity: usize,
     positions: usize,
     /// The row state of a pass ([`Arena`]).
@@ -152,7 +152,7 @@ impl PassBuffers {
     /// # Errors
     ///
     /// [`DeviceError::Shape`] for a size that overflows; the driver's allocation error.
-    pub fn new(
+    pub(crate) fn new(
         stream: &Arc<CudaStream>,
         shape: &LaneShape,
         heads: usize,
@@ -177,14 +177,14 @@ impl PassBuffers {
     /// # Errors
     ///
     /// [`DeviceError::Shape`] for a size that overflows.
-    pub fn bytes(shape: &LaneShape, heads: usize, pitch: usize) -> Result<u64, DeviceError> {
+    pub(crate) fn bytes(shape: &LaneShape, heads: usize, pitch: usize) -> Result<u64, DeviceError> {
         let l = PassLens::of(shape, heads, pitch)?;
         Ok(((l.arena + l.tprob) * 4 + (2 * l.cache + l.capture) * 2) as u64)
     }
 
     /// Rows one pass lays out.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub(crate) fn capacity(&self) -> usize {
         self.capacity
     }
 }
@@ -205,7 +205,7 @@ impl DeviceAligner {
     ///
     /// [`DeviceError::Shape`] for a window that does not fit a pass or a slot outside the lane;
     /// cudakit's or the driver's error when a launch or a copy fails.
-    pub fn align(
+    pub(crate) fn align(
         &mut self,
         model: &DeviceModel<'_>,
         decoder: &mut DeviceDecoder,

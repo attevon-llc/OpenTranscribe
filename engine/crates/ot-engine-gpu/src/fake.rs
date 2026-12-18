@@ -232,7 +232,7 @@ impl Default for FakeDevice {
 
 impl FakeDevice {
     /// A device reporting `free` of `total` bytes.
-    pub fn new(free: u64, total: u64) -> Self {
+    pub(crate) fn new(free: u64, total: u64) -> Self {
         Self {
             free,
             total,
@@ -465,7 +465,7 @@ impl ManualClock {
     }
 
     /// Time since the clock was made.
-    pub fn elapsed(&self) -> Duration {
+    pub(crate) fn elapsed(&self) -> Duration {
         *self.elapsed.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

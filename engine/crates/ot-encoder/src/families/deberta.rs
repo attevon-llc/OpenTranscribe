@@ -11,10 +11,10 @@
 //!   `make_log_bucket_position`'s indices, `1 / sqrt(3 · head_dim)`, the outer-product mask, the
 //!   row softmax) and the `P · V` GEMM. The c2p and p2c operands are layer `k`'s
 //!   `query_proj` / `key_proj` of the normalised relative embeddings, constants of the model
-//!   computed at load ([`crate::reference::relative::derived`]).
+//!   computed at load (`crate::reference::relative::derived`).
 //!
 //! The score scratch grows with `items · heads · seq²`, so a pass runs its attention in chunks
-//! of rows ([`chunk_items`]) through one scratch sized for the largest chunk; the chunks are
+//! of rows (`chunk_items`) through one scratch sized for the largest chunk; the chunks are
 //! part of the program, so the host emulation checks their offsets.
 
 use ot_nn::kernels::deberta::{DebertaScratch, MAX_SEQ};
@@ -31,12 +31,13 @@ use crate::reference::relative::positions;
 /// The disentangled scratch budget of one chunk, in bytes (scores and c2p/p2c in FP32,
 /// probabilities in FP16, or FP32 in [`Precision::Fp32`]): 128 MiB, three rows of 512 tokens at 12 heads and 512 relative rows
 /// (deberta-v3-small), 17 of 128.
-pub const SCRATCH_BYTES: usize = 128 << 20;
+pub(crate) const SCRATCH_BYTES: usize = 128 << 20;
 
 /// Rows per attention chunk at `key` in `precision`: as many as [`SCRATCH_BYTES`] holds, at
 /// least one, at most the pass's.
+#[cfg(test)]
 #[must_use]
-pub fn chunk_items(
+pub(crate) fn chunk_items(
     manifest: &Manifest,
     key: PassKey,
     rel: RelPositions,
@@ -73,7 +74,7 @@ fn chunk_items_within(
 /// A message naming the first limit: the shared widths, a head width that is not a multiple of
 /// 8 (the GEMM operands' 16-byte rows), relative rows not a multiple of 4 or rows longer than
 /// the kernel's [`MAX_SEQ`], or the head's.
-pub fn support(manifest: &Manifest) -> Result<(), String> {
+pub(crate) fn support(manifest: &Manifest) -> Result<(), String> {
     block::support_widths(manifest)?;
     let head_dim = manifest.dims.head_dim();
     if head_dim == 0 || !head_dim.is_multiple_of(8) {
@@ -109,7 +110,11 @@ fn rel_positions(manifest: &Manifest) -> Result<RelPositions, String> {
 /// # Errors
 ///
 /// A model that is not a DeBERTa-v2 with disentangled attention.
-pub fn encoder(manifest: &Manifest, key: PassKey, precision: Precision) -> Result<Vec<Op>, String> {
+pub(crate) fn encoder(
+    manifest: &Manifest,
+    key: PassKey,
+    precision: Precision,
+) -> Result<Vec<Op>, String> {
     encoder_within(manifest, key, precision, SCRATCH_BYTES)
 }
 

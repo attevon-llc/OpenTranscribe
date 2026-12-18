@@ -130,7 +130,7 @@
               "const": "start"
             },
             "v": {
-              "description": "Protocol version; must be [`VERSION`].",
+              "description": "Protocol version; must be `VERSION`.",
               "type": "integer",
               "format": "uint32",
               "minimum": 0

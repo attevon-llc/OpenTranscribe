@@ -29,7 +29,7 @@ impl<T: HostPcm + PcmRead> JobPcm for T {}
 /// What an ingest calls with the job's spool the moment the decoder starts filling it, so a
 /// consumer that follows the writer (the VAD scan) can start before the decode ends. It reads
 /// below the watermark and ends when the writer finishes or is dropped.
-pub type PcmTap = Box<dyn FnOnce(Arc<dyn PcmRead>) + Send + Sync>;
+pub(crate) type PcmTap = Box<dyn FnOnce(Arc<dyn PcmRead>) + Send + Sync>;
 
 /// What a job asks of its decode beyond the source.
 #[derive(Default)]
@@ -85,7 +85,7 @@ pub trait Ingest: Send + Sync + 'static {
 
 /// The refusal for a request that needs media decoding when no ingest is registered.
 #[must_use]
-pub fn unavailable() -> EngineError {
+pub(crate) fn unavailable() -> EngineError {
     EngineError::FailedPrecondition(
         "this engine build has no media ingest: decoding is not available".into(),
     )
@@ -96,7 +96,7 @@ pub fn unavailable() -> EngineError {
 /// # Errors
 ///
 /// `InvalidArgument` when the length is not a multiple of four or a sample is not finite.
-pub fn f32le_samples(bytes: &[u8]) -> Result<Vec<f32>, EngineError> {
+pub(crate) fn f32le_samples(bytes: &[u8]) -> Result<Vec<f32>, EngineError> {
     let chunks = bytes.chunks_exact(4);
     if !chunks.remainder().is_empty() {
         return Err(invalid("the samples are not a whole number of f32 values"));
@@ -112,7 +112,7 @@ pub fn f32le_samples(bytes: &[u8]) -> Result<Vec<f32>, EngineError> {
 
 /// An `InvalidArgument` with a message safe to show.
 #[must_use]
-pub fn invalid(message: &str) -> EngineError {
+pub(crate) fn invalid(message: &str) -> EngineError {
     EngineError::InvalidArgument(UserMessage(message.to_owned()))
 }
 

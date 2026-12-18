@@ -5,10 +5,10 @@
 //! Every call carries the session's live token; Python checks it and answers `refused` once the
 //! session row is no longer `minted`, `open` or `ending`, which ends the session `revoked`.
 //!
-//! [`with_retry`] is the one timeout-and-retry policy every call goes through: a timeout per
+//! `with_retry` is the one timeout-and-retry policy every call goes through: a timeout per
 //! attempt (2 s by default, 10 s for the centroid stream) and a bounded number of
 //! attempts with doubling backoff, retrying only what may succeed on a second try. Any error type
-//! that is [`Retryable`] can use it; the voiceprint calls do.
+//! that is `Retryable` can use it; the voiceprint calls do.
 
 use std::future::Future;
 use std::time::Duration;
@@ -127,7 +127,7 @@ impl Default for RetryPolicy {
 }
 
 /// What [`with_retry`] needs to know of an error type.
-pub trait Retryable: Sized {
+pub(crate) trait Retryable: Sized {
     /// The error of an attempt that did not answer in time.
     fn timed_out() -> Self;
     /// Whether a second attempt may succeed.
@@ -150,7 +150,7 @@ impl Retryable for ControlError {
 /// # Errors
 ///
 /// The last attempt's error.
-pub async fn with_retry<T, E, F, Fut>(policy: RetryPolicy, mut call: F) -> Result<T, E>
+pub(crate) async fn with_retry<T, E, F, Fut>(policy: RetryPolicy, mut call: F) -> Result<T, E>
 where
     E: Retryable,
     F: FnMut() -> Fut,

@@ -3,7 +3,7 @@
 Pure mapping over ``engine_media.ProbedMedia`` (what ``Media.Probe`` answers, built here from the
 reply message so the real ``probed_media`` mapping is in the path), plus ``probe_source``'s rule
 that a failing engine never fails the pipeline. The engine's own tests prove the probe reads real
-containers (``ot-engine-audio/tests/ffmpeg_media.rs``).
+containers (``ot-engine-audio/tests/ffmpeg_probe.rs``).
 """
 
 from __future__ import annotations

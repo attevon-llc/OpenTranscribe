@@ -29,7 +29,7 @@ pub enum Rounding {
 impl Rounding {
     /// `x` as the kernels store it.
     #[must_use]
-    pub fn apply(self, x: f32) -> f32 {
+    pub(crate) fn apply(self, x: f32) -> f32 {
         match self {
             Self::Fp16 => round_f16(x),
             Self::Fp32 => x,
@@ -89,7 +89,7 @@ pub fn live(rows: &RowState<'_>, shape: &StepShape, row: usize) -> Option<usize>
 }
 
 /// One kernel call's context: the row state, the shape, the rounding and the decoder layer
-/// (ignored by [`embed`]).
+/// (ignored by `embed`).
 #[derive(Debug, Clone, Copy)]
 pub struct StepCall<'a> {
     /// The row state.
@@ -104,7 +104,7 @@ pub struct StepCall<'a> {
 
 /// `wdec_embed`: `x[r] = round(emb[tok[r][p]] + pos_emb[p])` for live rows, zero for the others;
 /// a token outside `emb` (`[vocab][d]`) gives NaNs. `x` is `[rows][d]`.
-pub fn embed(call: &StepCall<'_>, emb: &[f32], pos_emb: &[f32], x: &mut [f32]) {
+pub(crate) fn embed(call: &StepCall<'_>, emb: &[f32], pos_emb: &[f32], x: &mut [f32]) {
     let StepCall {
         rows,
         shape,

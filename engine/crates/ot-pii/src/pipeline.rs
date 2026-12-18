@@ -18,7 +18,7 @@ use crate::ner::NerEntity;
 use crate::{Analyzer, Error, RecognizerResult};
 
 /// `pii_presidio._MAX_CHARS`: the app analyses a segment in pieces of this many code points.
-pub const MAX_CHARS: usize = 2000;
+pub(crate) const MAX_CHARS: usize = 2000;
 
 /// `text[base : base + MAX_CHARS]` for `base` in `range(0, len(text), MAX_CHARS)`: each piece
 /// with its code-point offset in `text`, as `detect_pii` cuts a segment.
@@ -50,7 +50,7 @@ pub fn lemma_is_stop_or_punct(vocab: &Vocab, lemma: &str) -> bool {
 impl NlpArtifacts {
     /// Presidio's artifacts of a document `ot-spacy` processed, with `vocab` answering the
     /// keyword question about each lemma.
-    pub fn from_document(doc: &Document, vocab: &Vocab) -> Self {
+    pub(crate) fn from_document(doc: &Document, vocab: &Vocab) -> Self {
         let tokens = doc
             .doc
             .tokens
@@ -84,7 +84,7 @@ pub struct Pipeline {
 
 impl Pipeline {
     /// Both parts, already loaded.
-    pub fn new(language: Language, analyzer: Analyzer) -> Self {
+    pub(crate) fn new(language: Language, analyzer: Analyzer) -> Self {
         Self { language, analyzer }
     }
 

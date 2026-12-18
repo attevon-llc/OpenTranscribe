@@ -10,7 +10,8 @@
 
 pub mod dtw;
 
-pub use dtw::{DtwError, negative_dtw, negative_dtw_without_vertical};
+pub(crate) use dtw::negative_dtw_without_vertical;
+pub use dtw::{DtwError, negative_dtw};
 
 use crate::manifest::WordTiming;
 use dtw::index;
@@ -41,7 +42,7 @@ pub struct AlignMatrix {
 
 impl AlignMatrix {
     /// Bytes this window's alignment moves off the device: the FP16 matrix and the FP32 text
-    /// token probabilities, what [`crate::cuda::align::DeviceAligner::align`] copies.
+    /// token probabilities, what `crate::cuda::align::DeviceAligner::align` copies.
     #[must_use]
     pub fn d2h_bytes(&self) -> usize {
         self.rows * self.frames * 2 + self.text_token_probs.len() * 4
@@ -176,7 +177,7 @@ pub struct HeadAttention {
 impl HeadAttention {
     /// The probabilities head `head` gave the frames when position `position` was fed.
     #[must_use]
-    pub fn row(&self, position: usize, head: usize) -> &[f32] {
+    pub(crate) fn row(&self, position: usize, head: usize) -> &[f32] {
         let at = (position * self.heads + head) * self.frames;
         &self.values[at..at + self.frames]
     }

@@ -23,7 +23,7 @@ use super::errors::Failure;
 
 /// What the routes list.
 #[derive(Debug, Clone)]
-pub struct Listed {
+pub(crate) struct Listed {
     /// Model ids, in the order the registrations served them.
     pub ids: Vec<String>,
     /// When the engine started serving them, Unix seconds.
@@ -31,7 +31,7 @@ pub struct Listed {
 }
 
 /// The two routes; mounted only when the engine serves an OpenAI-compatible model.
-pub fn router(listed: Listed) -> Router {
+pub(crate) fn router(listed: Listed) -> Router {
     if listed.ids.is_empty() {
         return Router::new();
     }

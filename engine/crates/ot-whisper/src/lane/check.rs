@@ -11,14 +11,14 @@ use crate::search::finalize;
 
 /// Steps until a group can next finish: the rest of its prompt plus one decision, or one.
 #[must_use]
-pub fn soonest_finish(pos: i32, prompt_len: usize) -> usize {
+pub(crate) fn soonest_finish(pos: i32, prompt_len: usize) -> usize {
     let pos = usize::try_from(pos).unwrap_or(0);
     prompt_len.saturating_sub(pos).max(1)
 }
 
 /// Steps a window may take in all: its prompt but the last token, then `step_limit` decisions.
 #[must_use]
-pub fn step_bound(prompt_len: usize, step_limit: usize) -> usize {
+pub(crate) fn step_bound(prompt_len: usize, step_limit: usize) -> usize {
     prompt_len.saturating_sub(1) + step_limit
 }
 
@@ -27,7 +27,7 @@ pub fn step_bound(prompt_len: usize, step_limit: usize) -> usize {
 /// # Errors
 ///
 /// [`LaneError::Device`] when the history names a row outside the group.
-pub fn group_result(
+pub(crate) fn group_result(
     back: &GroupReadback,
     c: &GroupCtl,
     base: usize,

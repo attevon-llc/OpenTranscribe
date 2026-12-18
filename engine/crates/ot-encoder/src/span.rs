@@ -115,13 +115,13 @@ impl SpanBatch {
 
     /// Word starts per row.
     #[must_use]
-    pub fn words(&self) -> &[Vec<Option<usize>>] {
+    pub(crate) fn words(&self) -> &[Vec<Option<usize>>] {
         &self.words
     }
 
     /// The positions of `class_token` in row `r`'s valid tokens, in order: its labels.
     #[must_use]
-    pub fn label_tokens(&self, r: usize, class_token: u32) -> Vec<usize> {
+    pub(crate) fn label_tokens(&self, r: usize, class_token: u32) -> Vec<usize> {
         let len = self.tokens.lengths().get(r).copied().unwrap_or(0);
         self.tokens
             .row_ids(r)

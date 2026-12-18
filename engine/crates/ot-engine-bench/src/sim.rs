@@ -72,7 +72,7 @@ impl Minter {
     /// # Errors
     ///
     /// The API's refusal, or why it cannot be reached.
-    pub async fn mint(&self, s: &SessionPlan) -> Result<(String, String), mint::MintError> {
+    pub(crate) async fn mint(&self, s: &SessionPlan) -> Result<(String, String), mint::MintError> {
         match &self.source {
             Source::Local {
                 key,
@@ -155,7 +155,7 @@ impl RunLog<std::io::BufWriter<std::fs::File>> {
 
 impl<W: std::io::Write + Send> RunLog<W> {
     /// A log over `recorder`, its header already written.
-    pub fn over(recorder: Recorder<W>) -> Self {
+    pub(crate) fn over(recorder: Recorder<W>) -> Self {
         Self {
             recorder,
             lateness: LatencyHist::new(),
@@ -164,7 +164,7 @@ impl<W: std::io::Write + Send> RunLog<W> {
 
     /// How late the frames so far were sent; `None` before the first.
     #[must_use]
-    pub fn lateness(&self) -> Option<Lateness> {
+    pub(crate) fn lateness(&self) -> Option<Lateness> {
         self.lateness.summary().map(|h| Lateness {
             frames: h.count,
             p50_ms: h.p50_ms,

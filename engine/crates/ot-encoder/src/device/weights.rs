@@ -8,7 +8,7 @@
 //! Each tensor is its own allocation, so each starts on cuBLASLt's 16-byte boundary.
 //!
 //! A DeBERTa-v2 model also gets what its passes read and the file does not store: each layer's
-//! projections of the relative embeddings ([`crate::reference::relative::derived`], FP16) and
+//! projections of the relative embeddings (`crate::reference::relative::derived`, FP16) and
 //! `nattn_deberta_rel`'s index table per length bucket
 //! (`RelPositions::index_table`, `u32`).
 
@@ -28,7 +28,7 @@ use crate::weights::TensorSource;
 
 /// A model's tensors on the device, by [`layout`] name.
 #[derive(Debug)]
-pub struct DeviceWeights {
+pub(crate) struct DeviceWeights {
     half: HashMap<String, CudaSlice<u16>>,
     float: HashMap<String, CudaSlice<f32>>,
     /// `nattn_deberta_rel`'s index table by length bucket.
@@ -43,7 +43,7 @@ impl DeviceWeights {
     ///
     /// [`EncoderError::Weights`] for a tensor that cannot be read; [`EncoderError::Device`] when
     /// an allocation or copy fails.
-    pub fn upload(
+    pub(crate) fn upload(
         stream: &Arc<CudaStream>,
         src: &dyn TensorSource,
         keep_f32: &[String],
@@ -80,7 +80,7 @@ impl DeviceWeights {
     /// # Errors
     ///
     /// [`EncoderError::Device`] for a bucket the model has no table for.
-    pub fn index(&self, bucket: usize) -> Result<CudaView<'_, u32>, EncoderError> {
+    pub(crate) fn index(&self, bucket: usize) -> Result<CudaView<'_, u32>, EncoderError> {
         self.index
             .get(&bucket)
             .map(CudaSlice::as_view)
@@ -92,7 +92,7 @@ impl DeviceWeights {
     /// # Errors
     ///
     /// [`EncoderError::Device`] for a name the model has no FP16 tensor of.
-    pub fn half(&self, name: &str) -> Result<CudaView<'_, u16>, EncoderError> {
+    pub(crate) fn half(&self, name: &str) -> Result<CudaView<'_, u16>, EncoderError> {
         self.half
             .get(name)
             .map(CudaSlice::as_view)
@@ -104,18 +104,10 @@ impl DeviceWeights {
     /// # Errors
     ///
     /// [`EncoderError::Device`] for a name the model has no FP32 tensor of.
-    pub fn float(&self, name: &str) -> Result<CudaView<'_, f32>, EncoderError> {
+    pub(crate) fn float(&self, name: &str) -> Result<CudaView<'_, f32>, EncoderError> {
         self.float
             .get(name)
             .map(CudaSlice::as_view)
             .ok_or_else(|| EncoderError::Device(format!("no FP32 tensor `{name}`")))
-    }
-
-    /// Device bytes the weights take.
-    #[must_use]
-    pub fn bytes(&self) -> usize {
-        self.half.values().map(|t| 2 * t.len()).sum::<usize>()
-            + self.float.values().map(|t| 4 * t.len()).sum::<usize>()
-            + self.index.values().map(|t| 4 * t.len()).sum::<usize>()
     }
 }

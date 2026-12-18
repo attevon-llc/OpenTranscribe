@@ -171,7 +171,6 @@ nosec::scripts/guards/check_file_size.py	1	suppression-reasons: sites that preda
 nosec::scripts/guards/check_markdown_lint.py	3	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::scripts/guards/check_process_ids.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::scripts/guards/check_ruff_ratchet.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-nosec::scripts/guards/check_rust_lint_ratchet.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::scripts/guards/check_vulture.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::scripts/lib/junit_failed.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 nosec::scripts/lib/stack_core.py	3	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

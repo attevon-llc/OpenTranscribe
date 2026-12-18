@@ -27,7 +27,7 @@ const READ_CHUNK: usize = 1 << 20;
 /// What `verify` wrote for the sets it checked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Marker {
+pub(crate) struct Marker {
     /// Marker schema.
     pub schema: u32,
     /// Verified sets by name.
@@ -95,7 +95,7 @@ fn status(state: State, reason: impl Into<String>) -> Status {
 /// # Errors
 ///
 /// The I/O error of opening or reading it.
-pub fn file_digest(path: &Path) -> std::io::Result<(u64, String)> {
+pub(crate) fn file_digest(path: &Path) -> std::io::Result<(u64, String)> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0_u8; READ_CHUNK];
@@ -116,7 +116,7 @@ pub fn file_digest(path: &Path) -> std::io::Result<(u64, String)> {
 /// # Errors
 ///
 /// [`ModelsError::Io`] for an unreadable or malformed marker; a missing marker is `Ok(None)`.
-pub fn read_marker(root: &Path) -> Result<Option<Marker>, ModelsError> {
+pub(crate) fn read_marker(root: &Path) -> Result<Option<Marker>, ModelsError> {
     let path = root.join(MARKER);
     match std::fs::read_to_string(&path) {
         Ok(text) => serde_json::from_str(&text).map(Some).map_err(|e| {
@@ -306,7 +306,7 @@ pub fn verify(root: &Path, manifest: &Manifest, set_name: &str) -> Result<Verifi
 /// # Errors
 ///
 /// An unreadable marker, or an I/O error writing it.
-pub fn forget(root: &Path, set_name: &str) -> Result<(), ModelsError> {
+pub(crate) fn forget(root: &Path, set_name: &str) -> Result<(), ModelsError> {
     let Some(mut marker) = read_marker(root)? else {
         return Ok(());
     };
@@ -368,13 +368,13 @@ pub fn lock(root: &Path, manifest_text: &str, set_name: &str) -> Result<String, 
 
 /// Whether a set is present: for `pull`, which skips a file that already matches.
 #[must_use]
-pub fn file_matches(path: &Path, expected_size: u64, expected_sha: &str) -> bool {
+pub(crate) fn file_matches(path: &Path, expected_size: u64, expected_sha: &str) -> bool {
     !expected_sha.is_empty()
         && file_digest(path).is_ok_and(|(s, h)| s == expected_size && h == expected_sha)
 }
 
 /// The model set the engine's `models.speakrs-community1.dir` points at.
-pub const SERVED_SET: &str = "diar";
+pub(crate) const SERVED_SET: &str = "diar";
 /// The model set the engine's `models.gender.dir` points at.
 pub const GENDER_SET: &str = "gender";
 
@@ -386,7 +386,7 @@ pub const GENDER_SET: &str = "gender";
 /// `failed` with the reason, instead of loading files nobody verified. The cheap check
 /// [`evaluate`] does then runs against the models root above it.
 #[must_use]
-pub fn serve_status(set_name: &str, key: &str, dir: &Path) -> Status {
+pub(crate) fn serve_status(set_name: &str, key: &str, dir: &Path) -> Status {
     let manifest = match Manifest::embedded() {
         Ok(m) => m,
         Err(e) => return status(State::Failed, e.to_string()),

@@ -1,7 +1,7 @@
 //! Where the bytes of a recording come from.
 //!
-//! Three sources, one trait: an object in a store ([`ObjectRangeSource`]), a presigned URL
-//! ([`PresignedUrlSource`]) and a file under the scratch root ([`ScratchFileSource`]). All of them
+//! Three sources, one trait: an object in a store (`ObjectRangeSource`), a presigned URL
+//! ([`PresignedUrlSource`]) and a file under the scratch root (`ScratchFileSource`). All of them
 //! serve ranged reads and none of them reads a whole object into memory.
 
 mod object;
@@ -12,9 +12,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use bytes::Bytes;
 
-pub use object::{ObjectRangeSource, S3Config, s3_store};
+pub(crate) use object::ObjectRangeSource;
+pub use object::{S3Config, s3_store};
 pub use presigned::{HttpTimeouts, PresignedUrlSource};
-pub use scratch::ScratchFileSource;
+pub(crate) use scratch::ScratchFileSource;
 
 use crate::ssrf::SsrfError;
 
@@ -78,12 +79,12 @@ pub struct ByteCounter(AtomicU64);
 
 impl ByteCounter {
     /// Adds `n` bytes.
-    pub fn add(&self, n: usize) {
+    pub(crate) fn add(&self, n: usize) {
         self.0.fetch_add(n as u64, Ordering::Relaxed);
     }
 
     /// The total so far.
-    pub fn total(&self) -> u64 {
+    pub(crate) fn total(&self) -> u64 {
         self.0.load(Ordering::Relaxed)
     }
 }

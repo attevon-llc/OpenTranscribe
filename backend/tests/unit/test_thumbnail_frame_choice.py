@@ -3,7 +3,7 @@
 The filter chain itself (sample, drop black frames, most representative frame, scale down, WebP)
 runs in the engine's sandboxed ffmpeg child; its behaviour on a black slate, on a small video and
 on audio is proven against the pinned ffmpeg by ``engine/crates/ot-engine-audio/tests/
-ffmpeg_media.rs``.
+ffmpeg_thumbnail.rs``.
 """
 
 import pytest

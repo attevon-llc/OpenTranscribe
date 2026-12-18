@@ -38,7 +38,7 @@ pub use on_demand::WhisperModel;
 /// `[lid]`: how sure the language identification must be, and how many probes spread over the
 /// recording check a route to Parakeet.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LidSettings {
+pub(crate) struct LidSettings {
     /// A language is taken as identified when its probability is at least this.
     pub min_confidence: f32,
     /// Probes spread over the recording that can overturn a route to Parakeet; 0 for none.
@@ -80,7 +80,7 @@ impl std::fmt::Debug for ParakeetModel {
 impl ParakeetModel {
     /// The model's engine id.
     #[must_use]
-    pub fn engine_id(&self) -> &str {
+    pub(crate) fn engine_id(&self) -> &str {
         &self.backend.descriptor().engine_id
     }
 
@@ -105,19 +105,19 @@ struct Run {
 /// The job's diarization waits for it, so a job whose recognition model is refused spends no GPU
 /// time on diarization first. Fired at most once; a job that fails before it never fires it.
 #[derive(Debug, Clone, Default)]
-pub struct Decoding(Arc<std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>>);
+pub(crate) struct Decoding(Arc<std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>>);
 
 impl Decoding {
     /// A signal and the receiver that resolves when it fires (and errs when it is dropped
     /// unfired).
     #[must_use]
-    pub fn channel() -> (Self, tokio::sync::oneshot::Receiver<()>) {
+    pub(crate) fn channel() -> (Self, tokio::sync::oneshot::Receiver<()>) {
         let (tx, rx) = tokio::sync::oneshot::channel();
         (Self(Arc::new(std::sync::Mutex::new(Some(tx)))), rx)
     }
 
     /// Fires the signal, once.
-    pub fn fire(&self) {
+    pub(crate) fn fire(&self) {
         let sender = self
             .0
             .lock()
@@ -141,7 +141,7 @@ struct Verdict {
 
 /// A request, read and routed as far as the request alone allows.
 #[derive(Debug)]
-pub struct Accepted {
+pub(crate) struct Accepted {
     opts: AsrOptions,
     want: Want,
     first: First,
@@ -154,13 +154,13 @@ pub struct Accepted {
 impl Accepted {
     /// The languages the request lists for forced alignment.
     #[must_use]
-    pub fn align_languages(&self) -> &[String] {
+    pub(crate) fn align_languages(&self) -> &[String] {
         &self.align_languages
     }
 
     /// Carries the scan the ingest started, which `run` follows instead of scanning.
     #[must_use]
-    pub fn with_scan(mut self, scan: Option<PlannedScan>) -> Self {
+    pub(crate) fn with_scan(mut self, scan: Option<PlannedScan>) -> Self {
         self.scan = scan;
         self
     }
@@ -168,7 +168,7 @@ impl Accepted {
 
 /// What recognition produced.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Transcript {
+pub(crate) struct Transcript {
     /// The language decoded in (asked for or detected).
     pub language: String,
     /// Every window's segments, in order.
@@ -265,7 +265,11 @@ impl Recogniser {
 
     /// Adds Parakeet models, the default first, and the language-ID settings that route to them.
     #[must_use]
-    pub fn with_parakeet(mut self, models: Vec<ParakeetModel>, settings: LidSettings) -> Self {
+    pub(crate) fn with_parakeet(
+        mut self,
+        models: Vec<ParakeetModel>,
+        settings: LidSettings,
+    ) -> Self {
         self.parakeet = Arc::new(HotList::new(models));
         self.settings = settings;
         self
@@ -283,7 +287,7 @@ impl Recogniser {
     /// never a model). Each carries the Whisper language identification and the VAD pool the
     /// sessions' endpointers lease models from.
     #[must_use]
-    pub fn live_sources(&self) -> Vec<crate::live_asr::LiveAsrSource> {
+    pub(crate) fn live_sources(&self) -> Vec<crate::live_asr::LiveAsrSource> {
         let parakeet = self.parakeet.first().map(|m| Arc::clone(&m.backend));
         std::iter::once(Arc::clone(&self.backend))
             .chain(parakeet)
@@ -297,19 +301,8 @@ impl Recogniser {
 
     /// The Whisper model.
     #[must_use]
-    pub fn descriptor(&self) -> &ModelDescriptor {
+    pub(crate) fn descriptor(&self) -> &ModelDescriptor {
         self.backend.descriptor()
-    }
-
-    /// The Parakeet models loaded, the default first; a model removed while the engine runs keeps
-    /// its place, so an index into this list names the same model (`accept` refuses it by name).
-    #[must_use]
-    pub fn parakeet_descriptors(&self) -> Vec<ModelDescriptor> {
-        self.parakeet
-            .snapshot()
-            .iter()
-            .map(|m| m.backend.descriptor().clone())
-            .collect()
     }
 
     /// Whether the model a route settled on biases decoding with hotwords.
@@ -357,7 +350,7 @@ impl Recogniser {
     /// Whisper model could not be placed under the VRAM budget whatever else is evicted, which is
     /// told before the job decodes or diarizes anything. A request that names an on-demand Whisper model is admitted
     /// against that model instead.
-    pub fn accept(&self, req: &pb::AsrOptions) -> Result<Accepted, EngineError> {
+    pub(crate) fn accept(&self, req: &pb::AsrOptions) -> Result<Accepted, EngineError> {
         let Ask { opts, want } = route::ask(req)?;
         let first = match self.on_demand_index(&want.model) {
             Some(index) => {
@@ -396,7 +389,11 @@ impl Recogniser {
     /// the Whisper windows as it goes, and what hands the running scan on
     /// (`Accepted::with_scan`).
     #[must_use]
-    pub fn early_scan(&self, cancel: CancellationToken, job: &Accepted) -> (PcmTap, EarlyScan) {
+    pub(crate) fn early_scan(
+        &self,
+        cancel: CancellationToken,
+        job: &Accepted,
+    ) -> (PcmTap, EarlyScan) {
         self.vad.early(cancel, self.backend.planner(&job.opts))
     }
 
@@ -410,7 +407,7 @@ impl Recogniser {
     /// fails, as when recognition waited for the scan (`stream`).
     ///
     /// `decoding` is fired once the first window is answered ([`Decoding`]).
-    pub async fn run(
+    pub(crate) async fn run(
         &self,
         ctx: &JobCtx,
         pcm: Arc<dyn JobPcm>,

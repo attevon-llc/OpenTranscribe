@@ -81,13 +81,13 @@ impl Embeddings {
 
     /// Local speakers (rows).
     #[must_use]
-    pub fn speakers(&self) -> usize {
+    pub(crate) fn speakers(&self) -> usize {
         self.speakers
     }
 
     /// Embedding size.
     #[must_use]
-    pub fn dim(&self) -> usize {
+    pub(crate) fn dim(&self) -> usize {
         self.dim
     }
 
@@ -141,7 +141,7 @@ impl Scores {
 
     /// Speakers (columns).
     #[must_use]
-    pub fn speakers(&self) -> usize {
+    pub(crate) fn speakers(&self) -> usize {
         self.speakers
     }
 

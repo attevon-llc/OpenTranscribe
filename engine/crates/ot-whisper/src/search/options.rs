@@ -21,7 +21,7 @@ use crate::vocab::SpecialTokens;
 pub const MAX_BEAM_SIZE: u32 = 8;
 
 /// Whisper's decoder context, `max_target_positions`.
-pub const MAX_TARGET_POSITIONS: u32 = 448;
+pub(crate) const MAX_TARGET_POSITIONS: u32 = 448;
 
 /// When a window is decoded again at a higher temperature (faster-whisper
 /// `generate_with_fallback`, `transcribe.py:1402-1530`).

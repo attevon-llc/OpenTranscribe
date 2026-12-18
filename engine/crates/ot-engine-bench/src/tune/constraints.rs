@@ -15,12 +15,12 @@ use serde::{Deserialize, Serialize};
 use super::measure::Measurement;
 
 /// Fraction of `gpu.vram_budget_mb` that must stay free at the NVML peak.
-pub const MIN_HEADROOM: f64 = 0.08;
+pub(crate) const MIN_HEADROOM: f64 = 0.08;
 
 /// The live rows tuning moves: batch sizes and queue delays change when a chunk, a word or a
 /// speaker label reaches the browser. Rows about the voiceprint index and transport do not depend
 /// on a batcher.
-pub const DEFAULT_LIVE_KEYS: [&str; 4] = [
+pub(crate) const DEFAULT_LIVE_KEYS: [&str; 4] = [
     "live.streaming.chunk_ms",
     "live.streaming.first_word_ms",
     "live.streaming.eou_final_ms",
@@ -29,7 +29,7 @@ pub const DEFAULT_LIVE_KEYS: [&str; 4] = [
 
 /// What a candidate is judged against.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Constraints {
+pub(crate) struct Constraints {
     /// Bound on the p95 of each gate key, milliseconds.
     pub live_p95_ms: BTreeMap<String, f64>,
     /// [`MIN_HEADROOM`].
@@ -38,7 +38,7 @@ pub struct Constraints {
 
 /// Why the thresholds could not be read.
 #[derive(Debug, thiserror::Error)]
-pub enum ThresholdsError {
+pub(crate) enum ThresholdsError {
     /// Not JSON.
     #[error("thresholds file: {0}")]
     Parse(#[from] serde_json::Error),
@@ -65,7 +65,10 @@ impl Constraints {
     ///
     /// [`ThresholdsError`] for malformed JSON or a key with no p95 bound: a row the tuner was
     /// asked to hold and cannot find would otherwise pass silently.
-    pub fn from_thresholds<S: AsRef<str>>(text: &str, keys: &[S]) -> Result<Self, ThresholdsError> {
+    pub(crate) fn from_thresholds<S: AsRef<str>>(
+        text: &str,
+        keys: &[S],
+    ) -> Result<Self, ThresholdsError> {
         let file: ThresholdsFile = serde_json::from_str(text)?;
         let mut live_p95_ms = BTreeMap::new();
         for key in keys {
@@ -85,7 +88,7 @@ impl Constraints {
 
     /// Every way `m` breaks the constraints, given the budget of the configuration it ran under.
     #[must_use]
-    pub fn check(&self, m: &Measurement, vram_budget_mb: u64) -> Vec<Violation> {
+    pub(crate) fn check(&self, m: &Measurement, vram_budget_mb: u64) -> Vec<Violation> {
         let mut found = Vec::new();
         if m.live_sessions > 0 {
             for (key, bound) in &self.live_p95_ms {
@@ -127,7 +130,7 @@ impl Constraints {
 /// One broken constraint.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Violation {
+pub(crate) enum Violation {
     /// A live p95 above its bound.
     LiveP95 {
         /// Gate key.

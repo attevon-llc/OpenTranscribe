@@ -99,7 +99,7 @@ impl std::fmt::Debug for SpoolWriter {
 
 impl SpoolWriter {
     /// Samples written so far.
-    pub fn len_samples(&self) -> u64 {
+    pub(crate) fn len_samples(&self) -> u64 {
         self.shared.len()
     }
 

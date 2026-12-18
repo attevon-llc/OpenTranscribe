@@ -36,7 +36,7 @@ const PAGE_SAMPLES: usize = 100_003;
 /// # Errors
 ///
 /// [`LegError::Oracle`] when a clip is missing; a device error.
-pub fn rows(
+pub(crate) fn rows(
     runtime: &WhisperRuntime,
     tolerances: &ToleranceFile,
     fixtures: &Path,

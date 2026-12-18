@@ -19,7 +19,10 @@ use crate::reference::attn::{EncAttention, plain};
 /// # Errors
 ///
 /// A device error, including an sm_75 device, where the area does not load.
-pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &WhisperRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let cases = [
         (
@@ -97,7 +100,7 @@ pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<
 /// # Errors
 ///
 /// A device error.
-pub fn unfused_rows(
+pub(crate) fn unfused_rows(
     runtime: &WhisperRuntime,
     tolerances: &ToleranceFile,
 ) -> Result<Vec<LegRow>, LegError> {

@@ -175,7 +175,7 @@ impl LogitRules {
     /// position, read at `<|nospeech|>` (`src/models/whisper.cc:129-143, 268-280`). No rule has been
     /// applied to these logits.
     #[must_use]
-    pub fn no_speech_prob(&self, raw_logits_at_sot: &[f32]) -> f32 {
+    pub(crate) fn no_speech_prob(&self, raw_logits_at_sot: &[f32]) -> f32 {
         let a = self.arithmetic;
         let rounded: Vec<f32> = raw_logits_at_sot.iter().map(|x| a.round(*x)).collect();
         let max = rounded.iter().copied().fold(f32::NEG_INFINITY, f32::max);

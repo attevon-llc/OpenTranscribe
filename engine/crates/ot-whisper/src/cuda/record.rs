@@ -4,9 +4,9 @@
 //!
 //! | Record | Words, in order | When |
 //! |---|---|---|
-//! | [`StateRecord`] | `flags[R]`, `pos[R]`, `gstate[G][8]` | every check |
-//! | [`GroupRecord`] | `tok[W][T]`, `hist[W][T]`, `score[W]`, `len[W]`, `nsp[1]`, `fin_score[F]`, `fin_len[F]`, `fin_hist[F][T]` of one group | a finished window |
-//! | [`UploadRecord`] | `tok[W][T]`, `hist[W][T]`, `pos[W]`, `plen[W]`, `flags[W]`, `score[W]`, `len[W]`, `nsp[W]`, `xslot[1]`, `fin_len[F]`, `ctl[16]`, `gstate[8]` of one group | an admission write |
+//! | `StateRecord` | `flags[R]`, `pos[R]`, `gstate[G][8]` | every check |
+//! | `GroupRecord` | `tok[W][T]`, `hist[W][T]`, `score[W]`, `len[W]`, `nsp[1]`, `fin_score[F]`, `fin_len[F]`, `fin_hist[F][T]` of one group | a finished window |
+//! | `UploadRecord` | `tok[W][T]`, `hist[W][T]`, `pos[W]`, `plen[W]`, `flags[W]`, `score[W]`, `len[W]`, `nsp[W]`, `xslot[1]`, `fin_len[F]`, `ctl[16]`, `gstate[8]` of one group | an admission write |
 //!
 //! The device side copies each buffer's range into (or out of) the record's place in a device
 //! scratch buffer, device to device, and the record crosses once. This module is the layout and
@@ -42,7 +42,7 @@ fn pack<T: Word>(values: &[T], out: &mut [u32]) {
 
 /// `flags`, `pos`, `gstate` of the whole lane.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StateRecord {
+pub(crate) struct StateRecord {
     /// Where each buffer sits in the record.
     pub flags: Range<usize>,
     /// As `flags`.
@@ -54,7 +54,7 @@ pub struct StateRecord {
 impl StateRecord {
     /// The record of a lane of `shape`.
     #[must_use]
-    pub fn of(shape: &LaneShape) -> Self {
+    pub(crate) fn of(shape: &LaneShape) -> Self {
         let [flags, pos, gstate] =
             ranges([shape.rows(), shape.rows(), shape.groups * gstate::WORDS]);
         Self { flags, pos, gstate }
@@ -62,18 +62,12 @@ impl StateRecord {
 
     /// Words of the record.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.gstate.end
     }
 
-    /// Whether the record is empty (a lane without rows).
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
     /// The lane state the record holds, into `mirror`.
-    pub fn unpack(&self, words: &[u32], mirror: &mut LaneMirror) {
+    pub(crate) fn unpack(&self, words: &[u32], mirror: &mut LaneMirror) {
         unpack(&words[self.flags.clone()], &mut mirror.flags);
         unpack(&words[self.pos.clone()], &mut mirror.pos);
         mirror.gstate = words[self.gstate.clone()]
@@ -89,7 +83,7 @@ impl StateRecord {
 
 /// One finished group's rows and finished candidates.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GroupRecord {
+pub(crate) struct GroupRecord {
     /// Where each buffer's group range sits in the record.
     pub tok: Range<usize>,
     /// As `tok`.
@@ -111,7 +105,7 @@ pub struct GroupRecord {
 impl GroupRecord {
     /// The record of a group of a lane of `shape`.
     #[must_use]
-    pub fn of(shape: &LaneShape) -> Self {
+    pub(crate) fn of(shape: &LaneShape) -> Self {
         let (w, t, f) = (shape.width, shape.positions, shape.finished_slots());
         let [tok, hist, score, len, nsp, fin_score, fin_len, fin_hist] =
             ranges([w * t, w * t, w, w, 1, f, f, f * t]);
@@ -129,18 +123,12 @@ impl GroupRecord {
 
     /// Words of the record.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.fin_hist.end
     }
 
-    /// Whether the record is empty (never for a lane with rows).
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
     /// The group the record holds, into `out`.
-    pub fn unpack(&self, words: &[u32], out: &mut GroupReadback) {
+    pub(crate) fn unpack(&self, words: &[u32], out: &mut GroupReadback) {
         unpack(&words[self.tok.clone()], &mut out.tok);
         unpack(&words[self.hist.clone()], &mut out.hist);
         unpack(&words[self.score.clone()], &mut out.score);
@@ -154,7 +142,7 @@ impl GroupRecord {
 
 /// One group's admission: its rows, counters and records.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UploadRecord {
+pub(crate) struct UploadRecord {
     /// Where each buffer's group range sits in the record.
     pub tok: Range<usize>,
     /// As `tok`.
@@ -184,7 +172,7 @@ pub struct UploadRecord {
 impl UploadRecord {
     /// The record of a group of a lane of `shape`.
     #[must_use]
-    pub fn of(shape: &LaneShape) -> Self {
+    pub(crate) fn of(shape: &LaneShape) -> Self {
         let (w, t, f) = (shape.width, shape.positions, shape.finished_slots());
         let [
             tok,
@@ -231,18 +219,12 @@ impl UploadRecord {
 
     /// Words of the record.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.gstate.end
     }
 
-    /// Whether the record is empty (never for a lane with rows).
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
     /// Packs group `g` of the host image `a` into `out` (at least [`Self::len`] words).
-    pub fn pack(&self, a: &LaneArrays, g: usize, out: &mut [u32]) {
+    pub(crate) fn pack(&self, a: &LaneArrays, g: usize, out: &mut [u32]) {
         let (w, t, f) = (a.shape.width, a.shape.positions, a.shape.finished_slots());
         let rows = g * w..(g + 1) * w;
         let cells = rows.start * t..rows.end * t;

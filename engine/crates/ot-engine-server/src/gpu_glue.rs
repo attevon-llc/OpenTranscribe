@@ -54,7 +54,7 @@ impl CardLedger {
     ///
     /// The card rules refuse the card, it cannot be opened, or a budget value is pending or
     /// unusable.
-    pub fn open(cfg: &EngineConfig, metrics: &Arc<EngineMetrics>) -> Result<Self, String> {
+    pub(crate) fn open(cfg: &EngineConfig, metrics: &Arc<EngineMetrics>) -> Result<Self, String> {
         let selected = CardRules::from_config(&cfg.gpu)
             .map_err(|e| e.to_string())?
             .resolve_system(0)
@@ -116,7 +116,7 @@ impl CardLedger {
     /// # Errors
     ///
     /// NVML is present but fails, or does not know the card.
-    pub fn sampler(
+    pub(crate) fn sampler(
         &self,
         cfg: &EngineConfig,
         metrics: &Arc<EngineMetrics>,
@@ -159,7 +159,7 @@ fn register_lease_table(
 
 /// The card a sampler reads: its NVML UUID and what its CUDA context took when it was opened.
 #[derive(Debug, Clone, Copy)]
-pub struct SampledCard<'a> {
+pub(crate) struct SampledCard<'a> {
     /// The card's `GPU-...` UUID.
     pub uuid: &'a str,
     /// [`CardLedger::context_bytes`].
@@ -172,7 +172,7 @@ pub struct SampledCard<'a> {
 /// # Errors
 ///
 /// NVML fails, or does not know the card.
-pub fn sampler_over(
+pub(crate) fn sampler_over(
     nvml: Arc<dyn NvmlSource>,
     card: SampledCard<'_>,
     governor: Arc<dyn Governor>,
@@ -201,7 +201,7 @@ fn gauge_value(bytes: u64) -> i64 {
 /// NVML samples into `ot_engine_vram_bytes{kind}`, `ot_engine_gpu_utilization_ratio` and
 /// `ot_engine_gpu_memory_used_bytes`.
 #[derive(Debug, Clone)]
-pub struct MetricsSink(pub Arc<EngineMetrics>);
+pub(crate) struct MetricsSink(pub Arc<EngineMetrics>);
 
 impl GpuMetricsSink for MetricsSink {
     fn record(&self, s: &GpuSample) {

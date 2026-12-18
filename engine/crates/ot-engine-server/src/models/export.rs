@@ -33,7 +33,7 @@ pub const TOKENIZER: &str = ot_whisper::export::TOKENIZER_FILE;
 /// The manifest set holding the checkpoint the native runtime of `model` (an engine id) exports
 /// from: `<model>-native`.
 #[must_use]
-pub fn native_set(model: &str) -> String {
+pub(crate) fn native_set(model: &str) -> String {
     format!("{model}-native")
 }
 
@@ -111,9 +111,9 @@ fn failed(what: impl std::fmt::Display) -> ModelsError {
 
 /// How far an export is: `(steps done, steps in all)`, a step per tensor stored and one for the
 /// files written (`ot_whisper::export::export_whisper_with_progress`).
-pub type Progress<'a> = &'a (dyn Fn(u64, u64) + Sync);
+pub(crate) type Progress<'a> = &'a (dyn Fn(u64, u64) + Sync);
 
-/// Exports the pulled checkpoint of `model` (its set [`native_set`]) under `root`, stored as
+/// Exports the pulled checkpoint of `model` (its set `native_set`) under `root`, stored as
 /// `dtype`, reporting each step to `progress`, and returns the directory written ([`native_dir`]).
 ///
 /// # Errors
@@ -226,7 +226,7 @@ impl<'a> Sequence<'a> {
 /// Whether the FP16 export of `model` at `revision` is in place under `root` (its manifest is
 /// written last, by the move into place), which every native Whisper model is served from.
 #[must_use]
-pub fn is_exported(root: &Path, model: &str, revision: &str) -> bool {
+pub(crate) fn is_exported(root: &Path, model: &str, revision: &str) -> bool {
     native_dir(root, model, revision, WeightDtype::F16)
         .join("manifest.json")
         .is_file()

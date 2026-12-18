@@ -1,10 +1,10 @@
 //! Launchers of the `wsearch` and `walign` areas: logit rules, the greedy, sampled and beam
 //! choices, token probabilities and alignment post-processing (rows 19-25).
 //!
-//! - [`step`]: [`SearchKernels`], the search of one decode step over the lane's device state
-//!   (the lane captures [`SearchKernels::step`] after the decoder step in each span's graph) and the
+//! - [`step`]: `SearchKernels`, the search of one decode step over the lane's device state
+//!   (the lane captures `SearchKernels::step` after the decoder step in each span's graph) and the
 //!   token probabilities of an alignment pass.
-//! - [`align`]: [`AlignKernels`], the alignment matrix of each aligned window.
+//! - [`align`]: `AlignKernels`, the alignment matrix of each aligned window.
 //!
 //! Host references: [`crate::reference::search`] for every `wsearch` kernel, whose
 //! decisions the kernels share as plain functions (`tests/wsearch_logic.rs`), and
@@ -12,7 +12,7 @@
 //!
 //! The lane buffers are the lane's table as the search extends it: the kernels read the
 //! `flag`, `ctl` and `gstate` words of [`crate::lane::state`] (`tests/wsearch_contract.rs` keeps
-//! the kernel source equal to it), and a lane checks its buffers against [`SearchGeometry`] once,
+//! the kernel source equal to it), and a lane checks its buffers against `SearchGeometry` once,
 //! so a captured step cannot index outside them.
 
 pub mod align;
@@ -23,14 +23,14 @@ use cudakit::{Error, check_len, element_count};
 
 use crate::lane::state::{ctl, gstate};
 
-pub use align::{AlignBatch, AlignGeometry, AlignKernels, PlacedItem};
-pub use step::{ForcedGeometry, ForcedRows, SearchKernels};
+pub(crate) use align::{AlignBatch, AlignGeometry, AlignKernels};
+pub(crate) use step::{ForcedGeometry, ForcedRows, SearchKernels};
 
 /// The `wsearch` entry points the host looks up.
-pub const SEARCH_ENTRIES: &[&str] = step::ENTRIES;
+pub(crate) const SEARCH_ENTRIES: &[&str] = step::ENTRIES;
 
 /// The `walign` entry points the host looks up.
-pub const ALIGN_ENTRIES: &[&str] = align::ENTRIES;
+pub(crate) const ALIGN_ENTRIES: &[&str] = align::ENTRIES;
 
 /// Candidates kept per row for a beam step: `2W` for the widest beam (kernel `MAX_K`).
 pub const MAX_CANDIDATES: usize = 16;
@@ -43,7 +43,7 @@ pub const MAX_POSITIONS: usize = 448;
 
 /// The lane's geometry as the search kernels see it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SearchGeometry {
+pub(crate) struct SearchGeometry {
     /// Groups `G`.
     pub groups: usize,
     /// Rows per group `W`.
@@ -63,7 +63,7 @@ pub struct SearchGeometry {
 impl SearchGeometry {
     /// Rows `R = G × W`.
     #[must_use]
-    pub fn rows(&self) -> usize {
+    pub(crate) fn rows(&self) -> usize {
         self.groups * self.width
     }
 
@@ -72,7 +72,7 @@ impl SearchGeometry {
     /// # Errors
     ///
     /// [`Error::Unsupported`] naming the first value out of range.
-    pub fn check(&self) -> Result<(), Error> {
+    pub(crate) fn check(&self) -> Result<(), Error> {
         let refuse = |reason: &str| {
             Err(Error::Unsupported {
                 context: "search geometry",
@@ -97,7 +97,7 @@ impl SearchGeometry {
 
 /// What is fixed for a lane: its geometry and its rules.
 #[derive(Debug, Clone, Copy)]
-pub struct SearchLane<'a> {
+pub(crate) struct SearchLane<'a> {
     /// The geometry.
     pub geo: SearchGeometry,
     /// The lane-wide rules.
@@ -106,7 +106,7 @@ pub struct SearchLane<'a> {
 
 /// The lane-wide rules: what every group of a lane shares (the lane's `LaneRules`).
 #[derive(Debug, Clone, Copy)]
-pub struct SearchRules<'a> {
+pub(crate) struct SearchRules<'a> {
     /// Ids banned at every step.
     pub suppress: &'a CudaView<'a, u32>,
     /// Ids banned at the first step (empty when `suppress_blank` is off).
@@ -126,7 +126,7 @@ pub struct SearchRules<'a> {
 /// The lane state buffers the search kernels read and write, and the beam
 /// step's candidate workspace.
 #[derive(Debug)]
-pub struct SearchBuffers<'a> {
+pub(crate) struct SearchBuffers<'a> {
     /// `[R][T]` token ids.
     pub tok: CudaViewMut<'a, i32>,
     /// `[R][T]` history table.
@@ -165,7 +165,7 @@ impl SearchBuffers<'_> {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for the first buffer of the wrong length.
-    pub fn check(&self, geo: &SearchGeometry) -> Result<(), Error> {
+    pub(crate) fn check(&self, geo: &SearchGeometry) -> Result<(), Error> {
         let (r, g, t) = (geo.rows(), geo.groups, geo.positions);
         let f = geo.finished_slots;
         check_len("search tok", element_count("tok", &[r, t])?, self.tok.len())?;

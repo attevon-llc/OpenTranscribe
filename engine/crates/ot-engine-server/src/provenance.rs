@@ -32,7 +32,7 @@ fn listed(text: Option<&str>) -> Vec<String> {
 
 /// What one layer (the profile, or the applied classes together) derived, in key order.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub struct Derived<'a> {
+pub(crate) struct Derived<'a> {
     /// Keys whose derived value is in force.
     pub provisional: Vec<&'a str>,
     /// Keys the layer derives whose value the operator set instead, by the layer that set it.
@@ -67,7 +67,7 @@ impl<'a> Derived<'a> {
 /// off both; one that sets the key's value moves it to `operator` (`operator_values`, the
 /// [`ot_engine_config::Loaded`] field).
 #[must_use]
-pub fn derived<'a>(
+pub(crate) fn derived<'a>(
     config: &'a EngineConfig,
     operator_values: &'a BTreeMap<String, String>,
 ) -> (Derived<'a>, Derived<'a>) {
@@ -95,7 +95,10 @@ pub fn derived<'a>(
 /// The WARNs the provisional layers earn: the classes' and the profile's, each only when it has a
 /// provisional key.
 #[must_use]
-pub fn warnings(config: &EngineConfig, operator_values: &BTreeMap<String, String>) -> Vec<String> {
+pub(crate) fn warnings(
+    config: &EngineConfig,
+    operator_values: &BTreeMap<String, String>,
+) -> Vec<String> {
     let (classes, profile) = derived(config, operator_values);
     let (classes, profile) = (classes.provisional, profile.provisional);
     let mut out = Vec::new();
@@ -120,7 +123,7 @@ pub fn warnings(config: &EngineConfig, operator_values: &BTreeMap<String, String
 }
 
 /// [`report`] for the engine's settings.
-pub fn announce(settings: &Settings, health: &mut Map<String, Value>) {
+pub(crate) fn announce(settings: &Settings, health: &mut Map<String, Value>) {
     report(&settings.config, &settings.operator_values, health);
 }
 
@@ -167,7 +170,7 @@ fn profile_verdict(
 /// Logs the WARNs and adds to the `/healthz` fields `health` the `profile_values` object (always)
 /// and the `classes` object (only when a class is applied). `profile_values.operator` names every
 /// key an operator layer sets, with the layer.
-pub fn report(
+pub(crate) fn report(
     config: &EngineConfig,
     operator_values: &BTreeMap<String, String>,
     health: &mut Map<String, Value>,

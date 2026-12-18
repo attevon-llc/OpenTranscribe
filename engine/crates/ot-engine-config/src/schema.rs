@@ -374,16 +374,7 @@ pub enum ValueSource {
     Provisional,
 }
 
-impl ValueSource {
-    /// The name `/healthz` and the configuration use.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Measured => "measured",
-            Self::Provisional => "provisional",
-        }
-    }
-}
+impl ValueSource {}
 
 /// Which kernel artifact crate serves the card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -408,7 +399,7 @@ pub enum KernelTier {
 
 impl KernelTier {
     /// Every GPU tier, lowest first.
-    pub const GPU: [Self; 6] = [
+    pub(crate) const GPU: [Self; 6] = [
         Self::Sm75,
         Self::Sm80,
         Self::Sm86,

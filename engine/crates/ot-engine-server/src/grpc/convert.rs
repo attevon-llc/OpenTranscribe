@@ -15,7 +15,7 @@ use super::status::to_job_error;
 
 /// Deadline of a job that asks for none (`deadline_s = 0`): the Celery visibility timeout,
 /// which every job finishes well inside at engine speeds.
-pub const DEFAULT_DEADLINE: Duration = Duration::from_secs(6 * 3600);
+pub(crate) const DEFAULT_DEADLINE: Duration = Duration::from_secs(6 * 3600);
 
 fn invalid(msg: impl Into<String>) -> EngineError {
     EngineError::InvalidArgument(UserMessage(msg.into()))
@@ -26,7 +26,7 @@ fn invalid(msg: impl Into<String>) -> EngineError {
 /// # Errors
 ///
 /// `InvalidArgument` when `value` is not a UUID.
-pub fn uuid_field(field: &str, value: &str) -> Result<uuid::Uuid, EngineError> {
+pub(crate) fn uuid_field(field: &str, value: &str) -> Result<uuid::Uuid, EngineError> {
     uuid::Uuid::parse_str(value).map_err(|_| invalid(format!("{field} is not a UUID")))
 }
 
@@ -35,7 +35,7 @@ pub fn uuid_field(field: &str, value: &str) -> Result<uuid::Uuid, EngineError> {
 /// # Errors
 ///
 /// `InvalidArgument` for `PRIORITY_UNSPECIFIED` (the contract makes callers choose).
-pub fn class(priority: pb::Priority) -> Result<Class, EngineError> {
+pub(crate) fn class(priority: pb::Priority) -> Result<Class, EngineError> {
     match priority {
         pb::Priority::Interactive => Ok(Class::Interactive),
         pb::Priority::Bulk => Ok(Class::Bulk),
@@ -46,7 +46,7 @@ pub fn class(priority: pb::Priority) -> Result<Class, EngineError> {
 
 /// A request's `deadline_s`: 0 is the engine's default.
 #[must_use]
-pub fn deadline(deadline_s: u32) -> Duration {
+pub(crate) fn deadline(deadline_s: u32) -> Duration {
     match deadline_s {
         0 => DEFAULT_DEADLINE,
         s => Duration::from_secs(u64::from(s)),
@@ -58,7 +58,7 @@ pub fn deadline(deadline_s: u32) -> Duration {
 /// # Errors
 ///
 /// `InvalidArgument` for a malformed id, file reference, priority or fairness key.
-pub fn job_spec(req: &pb::SubmitRequest) -> Result<JobSpec, EngineError> {
+pub(crate) fn job_spec(req: &pb::SubmitRequest) -> Result<JobSpec, EngineError> {
     let file_ref = if req.file_ref.is_empty() {
         uuid::Uuid::nil()
     } else {
@@ -91,7 +91,7 @@ pub const fn progress_stage(stage: StageName) -> pb::ProgressStage {
 /// A job's measurements as `JobResult.stage_timings`. The pipeline's last stage calls this with
 /// `ctx.meter.snapshot()` when it builds the result.
 #[must_use]
-pub fn stage_timings(t: &StageTimings) -> pb::StageTimings {
+pub(crate) fn stage_timings(t: &StageTimings) -> pb::StageTimings {
     pb::StageTimings {
         seconds: t
             .seconds
@@ -169,7 +169,7 @@ pub fn wire_events(
 
 /// A gender verdict as the wire's `Gender`.
 #[must_use]
-pub fn wire_gender(g: &ot_engine_diar::types::Gender) -> pb::Gender {
+pub(crate) fn wire_gender(g: &ot_engine_diar::types::Gender) -> pb::Gender {
     pb::Gender {
         label: g.label.clone(),
         confidence: g.confidence,

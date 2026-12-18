@@ -26,7 +26,7 @@ use ot_engine_audio::child::{OsSupervisor, ReapOutcome, Supervisor};
 use ot_engine_audio::decoder::{DecodeLimits, DecodeRequest, DecodeSession, PcmBlock};
 use ot_engine_audio::errors::DecodeError;
 use ot_engine_audio::ffmpeg::decode::FfmpegDecoder;
-use ot_engine_audio::ffmpeg::runner::{Runner, RunnerSettings};
+use ot_engine_audio::ffmpeg::runner::{Limits, Runner, RunnerSettings};
 use ot_engine_audio::ffmpeg::verify::PINNED_VERSION;
 use ot_engine_audio::source::{FetchError, MediaSource};
 use ot_engine_audio::spool::PcmFormat;
@@ -183,4 +183,35 @@ pub(crate) async fn drain(session: &mut DecodeSession) -> (Vec<PcmBlock>, Option
         }
     }
     (blocks, None)
+}
+
+/// The limits of a media child in these tests.
+pub(crate) const LIMITS: Limits = Limits {
+    cpu_seconds: 120,
+    address_space_mib: 2048,
+    wall_clock: Duration::from_secs(120),
+    nice: 0,
+};
+
+/// Runs the pinned ffmpeg or ffprobe from the same prefix (test setup, outside the sandbox).
+pub(crate) fn pinned(tool: &str, args: &[&str]) -> Vec<u8> {
+    let ffmpeg = ffmpeg();
+    let prefix = ffmpeg.parent().unwrap().parent().unwrap();
+    let out = std::process::Command::new(prefix.join("bin").join(tool))
+        .args(args)
+        .env("LD_LIBRARY_PATH", prefix.join("lib"))
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{tool} {args:?}: {out:?}");
+    out.stdout
+}
+
+/// What the probe reports of `bytes`.
+pub(crate) async fn info_of(
+    runner: &Runner,
+    bytes: Vec<u8>,
+) -> ot_engine_audio::ffmpeg::media::MediaInfo {
+    ot_engine_audio::ffmpeg::media::probe(runner, Arc::new(MemorySource(bytes)), LIMITS)
+        .await
+        .unwrap()
 }

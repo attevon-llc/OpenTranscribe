@@ -72,7 +72,7 @@ mod embedded;
 /// The build policy: the tiers the `kernels-*` features embed, the tiers with shipped kernels,
 /// and the feature to name when a tier is missing. The encoders' GEMMs are cuBLASLt
 /// `MatmulPlan`s, so the numerical libraries may load.
-pub static PROFILE: Profile = Profile {
+pub(crate) static PROFILE: Profile = Profile {
     consumer: "ot-nn",
     compiled: TierSet::EMPTY
         .with_if(PtxTier::Sm75, cfg!(feature = "kernels-sm75"))

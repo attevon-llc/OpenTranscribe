@@ -10,17 +10,17 @@
 //! Every step is one IEEE single-precision operation rounded to nearest (no fused multiply-add,
 //! which Rust never contracts on the host), so the same bytes come out on every machine, and
 //! the device kernels, written with libdevice's `_rn` intrinsics in the same order, give the
-//! same bits: the kernel leg compares them for equality, [`dequantize`] likewise.
+//! same bits: the kernel leg compares them for equality, `dequantize` likewise.
 
 /// The largest INT8 magnitude used; -128 is never produced, so the range is symmetric.
-pub const Q_MAX: f32 = 127.0;
+pub(crate) const Q_MAX: f32 = 127.0;
 
 /// Quantizes `row` into `q` (same length) and returns its scale.
 ///
 /// # Panics
 ///
 /// When `q` is not as long as `row` (a caller's bug).
-pub fn quantize_row(row: &[f32], q: &mut [i8]) -> f32 {
+pub(crate) fn quantize_row(row: &[f32], q: &mut [i8]) -> f32 {
     assert_eq!(
         row.len(),
         q.len(),
@@ -45,7 +45,7 @@ pub fn quantize_row(row: &[f32], q: &mut [i8]) -> f32 {
 ///
 /// When `cols` is zero or does not divide `values.len()` (a caller's bug).
 #[must_use]
-pub fn quantize_rows(values: &[f32], cols: usize) -> (Vec<i8>, Vec<f32>) {
+pub(crate) fn quantize_rows(values: &[f32], cols: usize) -> (Vec<i8>, Vec<f32>) {
     assert!(cols > 0 && values.len().is_multiple_of(cols), "whole rows");
     let mut q = vec![0i8; values.len()];
     let scales = values
@@ -59,7 +59,7 @@ pub fn quantize_rows(values: &[f32], cols: usize) -> (Vec<i8>, Vec<f32>) {
 /// One output of an INT8 product back to FP16 bits: `f16(f32(acc) · sx · sw + bias)`, each
 /// step rounded to nearest even, in the order of the device's `wenc_q8_dequant`.
 #[must_use]
-pub fn dequantize(acc: i32, sx: f32, sw: f32, bias: f32) -> u16 {
+pub(crate) fn dequantize(acc: i32, sx: f32, sw: f32, bias: f32) -> u16 {
     #[expect(
         clippy::cast_precision_loss,
         reason = "round to nearest, as the device's __int2float_rn"
@@ -69,8 +69,8 @@ pub fn dequantize(acc: i32, sx: f32, sw: f32, bias: f32) -> u16 {
 }
 
 /// The W8A8 product the device runs, on the host: each row of `x` (`rows × inputs` FP16 bits)
-/// quantized by [`quantize_row`], an exact INT32 dot product with each row of `wq`
-/// (`outputs × inputs`), and [`dequantize`] with the weight scales `sw` and the FP16 bias `b`.
+/// quantized by `quantize_row`, an exact INT32 dot product with each row of `wq`
+/// (`outputs × inputs`), and `dequantize` with the weight scales `sw` and the FP16 bias `b`.
 /// Integer sums are exact, so the device's result is equal to this one bit for bit whatever
 /// its tiling.
 ///

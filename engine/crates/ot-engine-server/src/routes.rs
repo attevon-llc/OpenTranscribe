@@ -70,7 +70,7 @@ pub struct Components {
     /// answers 200, and `/readyz` stays 503 with this reason until the process is restarted.
     pub not_ready: Option<String>,
     /// The diarizer's and recogniser's parts of the job pipeline, which `serve::bind` builds
-    /// after every registration ([`crate::jobs::install`]).
+    /// after every registration (`crate::jobs::install`).
     pub jobs: crate::jobs::JobParts,
     /// The speech recognition models `POST /v1/audio/transcriptions` serves; the first is the
     /// default (`whisper-1`).

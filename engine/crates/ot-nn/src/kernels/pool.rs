@@ -10,14 +10,14 @@ use ot_whisper::kernels::launch::{elements, u32_of, words};
 use super::{NnKernels, NnRuntime};
 
 /// The `npool` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[MEAN, CLS_TANH, L2NORM];
+pub(crate) const ENTRIES: &[&str] = &[MEAN, CLS_TANH, L2NORM];
 
 const MEAN: &str = "npool_mean";
 const CLS_TANH: &str = "npool_cls_tanh";
 const L2NORM: &str = "npool_l2norm";
 
 /// Threads per block of the mean (one per FP16 pair of a row) and the L2 norm (per row).
-pub const POOL_THREADS: u32 = 128;
+pub(crate) const POOL_THREADS: u32 = 128;
 
 /// The `npool` kernels.
 #[derive(Debug)]

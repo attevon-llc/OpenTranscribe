@@ -19,7 +19,7 @@
 //! `round16(1.0 * acc + 1.0 * c)` in FP32. The epilogue is meant to compute
 //! `round16(1.0 * acc + bias)` from the same FP16 bias value, but cuBLASLt does not promise the
 //! same order or precision of the add, and one of turbo's products measurably differs under the
-//! same algorithm. [`super::invariant::ProductKey`] carries the epilogue, a product's pinned
+//! same algorithm. `super::invariant::ProductKey` carries the epilogue, a product's pinned
 //! algorithm carries over from its entry without one, and on top of that each biased key's
 //! form is measured on the device the first time it is met ([`super::bias_form`]): a key whose
 //! epilogue is not bit for bit the fill form keeps the fill form. The device test is
@@ -50,8 +50,9 @@ pub fn f16_product(rows: usize, outputs: usize, inputs: usize, bias: bool) -> Ma
 /// `epilogue` with the bias added to it: the epilogue of an FP16 linear layer that has a bias
 /// and, for the encoders' ReLU layers, the activation after it. `None` for an epilogue the
 /// engine has no bias form for.
+#[cfg(test)]
 #[must_use]
-pub fn with_bias(epilogue: Epilogue) -> Option<Epilogue> {
+pub(crate) fn with_bias(epilogue: Epilogue) -> Option<Epilogue> {
     match epilogue {
         Epilogue::None | Epilogue::Bias => Some(Epilogue::Bias),
         Epilogue::Relu | Epilogue::ReluBias => Some(Epilogue::ReluBias),
@@ -63,7 +64,7 @@ pub fn with_bias(epilogue: Epilogue) -> Option<Epilogue> {
 /// `epilogue` without its bias, the epilogue a product had when its bias was written into `y`
 /// beforehand; `None` when `epilogue` adds no bias.
 #[must_use]
-pub fn without_bias(epilogue: Epilogue) -> Option<Epilogue> {
+pub(crate) fn without_bias(epilogue: Epilogue) -> Option<Epilogue> {
     match epilogue {
         Epilogue::Bias => Some(Epilogue::None),
         Epilogue::ReluBias => Some(Epilogue::Relu),
@@ -82,12 +83,6 @@ pub struct Layer<'a> {
 }
 
 impl DeviceModel<'_> {
-    /// Plans built so far.
-    #[must_use]
-    pub fn plans(&self) -> usize {
-        self.plans.len()
-    }
-
     /// `y = round(x · wᵀ + b)` over `rows` rows at `site` (`(site, rows)`): `x` `[rows][inputs]`, `y`
     /// `[rows][outputs]`, FP16.
     ///
@@ -236,7 +231,7 @@ impl Int8Scratch {
 
     /// Rows one call takes at most.
     #[must_use]
-    pub fn rows(&self) -> usize {
+    pub(crate) fn rows(&self) -> usize {
         self.sx.len()
     }
 }

@@ -8,7 +8,7 @@
 //! computes what that row's step computed, so the two give the same bits, and the tests hold
 //! the pass to that.
 //!
-//! [`assemble`] turns the per-position outputs of either into the window's [`AlignMatrix`]: the
+//! `assemble` turns the per-position outputs of either into the window's [`AlignMatrix`]: the
 //! alignment heads' attention, post-processed ([`super::align::post`]), and each text token's
 //! probability ([`super::align::token_prob`]).
 
@@ -36,7 +36,7 @@ pub struct AlignHeads<'a> {
 /// Position `p` of `sequence` as a row of stepper row `row`, its earlier positions held by the
 /// same row: `hist` is `row` at every position (`hist.len() >= p + 1`).
 #[must_use]
-pub fn row_step<'a, W>(
+pub(crate) fn row_step<'a, W>(
     window: &'a W,
     row: usize,
     sequence: &[u32],
@@ -57,7 +57,7 @@ pub fn row_step<'a, W>(
 /// # Errors
 ///
 /// [`LaneError::Device`] for a row past `i32::MAX`.
-pub fn replay_hist(row: usize, positions: usize) -> Result<Vec<i32>, LaneError> {
+pub(crate) fn replay_hist(row: usize, positions: usize) -> Result<Vec<i32>, LaneError> {
     let row = i32::try_from(row).map_err(|_| LaneError::Device(format!("row {row}")))?;
     Ok(vec![row; positions])
 }
@@ -67,7 +67,7 @@ pub fn replay_hist(row: usize, positions: usize) -> Result<Vec<i32>, LaneError> 
 ///
 /// # Errors
 ///
-/// The stepper's errors, and [`assemble`]'s.
+/// The stepper's errors, and `assemble`'s.
 pub fn stepwise<S: RowStepper>(
     stepper: &mut S,
     (window, row): (&S::Window, usize),
@@ -90,7 +90,7 @@ pub fn stepwise<S: RowStepper>(
 ///
 /// [`LaneError::Device`] for outputs that do not cover the sequence or lack a captured head, or
 /// an item [`post`] refuses.
-pub fn assemble(
+pub(crate) fn assemble(
     outs: &[RowOut],
     sequence: &[u32],
     item: AlignItem,

@@ -15,14 +15,14 @@ use crate::reference::attn::LenAttention;
 use crate::reference::relbias::BUCKETS;
 
 /// The `nattn` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[FLASH_H64, FLASH_H32, RELBIAS_H64, super::deberta::REL];
+pub(crate) const ENTRIES: &[&str] = &[FLASH_H64, FLASH_H32, RELBIAS_H64, super::deberta::REL];
 
 const FLASH_H64: &str = "nattn_flash_lens_h64";
 const FLASH_H32: &str = "nattn_flash_lens_h32";
 const RELBIAS_H64: &str = "nattn_flash_relbias_h64";
 
 /// Most warps per block the launcher accepts (128 query rows per block).
-pub const MAX_WARPS: usize = 8;
+pub(crate) const MAX_WARPS: usize = 8;
 
 /// Keys per tile; the kernel's `KEY_TILE`.
 const KEY_TILE: usize = 64;
@@ -31,7 +31,7 @@ const KEY_TILE: usize = 64;
 /// `shared_bytes`, `16 · warps` query rows and two double-buffered 64-key tiles of K and V,
 /// rows of `head_dim + 8` halves.
 #[must_use]
-pub const fn shared_bytes(warps: usize, head_dim: usize) -> usize {
+pub(crate) const fn shared_bytes(warps: usize, head_dim: usize) -> usize {
     (16 * warps + 4 * KEY_TILE) * (head_dim + 8) * 2
 }
 
@@ -65,7 +65,7 @@ fn opt_in(function: &CudaFunction, warps: usize, head_dim: usize) -> Result<(), 
 }
 
 impl LenFlashAttention {
-    /// Loads the `nattn` area for blocks of `warps` warps (1 to [`MAX_WARPS`]).
+    /// Loads the `nattn` area for blocks of `warps` warps (1 to `MAX_WARPS`).
     ///
     /// # Errors
     ///

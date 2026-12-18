@@ -39,7 +39,7 @@ use super::{READY_LEAD_SAMPLES, StreamingSettings, chunk_samples};
 /// The registry id of the streaming model of `set` at `lookahead` encoder frames: each lookahead a
 /// session runs at is its own model on the card.
 #[must_use]
-pub fn model_id(set: &str, lookahead: usize) -> ModelId {
+pub(crate) fn model_id(set: &str, lookahead: usize) -> ModelId {
     ModelId::new(&format!("{set}-lookahead-{lookahead}"))
 }
 

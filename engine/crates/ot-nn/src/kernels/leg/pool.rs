@@ -14,7 +14,10 @@ use crate::reference::pool::{cls_tanh, l2norm, mean};
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &NnRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &NnRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let stream = runtime.stream();
     let kernels = PoolKernels::load(runtime)?;
     let mut rows = Vec::new();

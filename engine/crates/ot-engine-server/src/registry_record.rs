@@ -53,7 +53,7 @@ pub trait RecordStore: Send + Sync {
 }
 
 /// The Redis store.
-pub struct RedisRecordStore {
+pub(crate) struct RedisRecordStore {
     client: redis::Client,
     conn: tokio::sync::OnceCell<redis::aio::ConnectionManager>,
 }
@@ -70,7 +70,7 @@ impl std::fmt::Debug for RedisRecordStore {
 impl RedisRecordStore {
     /// A store over `client`; the connection opens at the first write.
     #[must_use]
-    pub fn new(client: redis::Client) -> Self {
+    pub(crate) fn new(client: redis::Client) -> Self {
         Self {
             client,
             conn: tokio::sync::OnceCell::new(),
@@ -228,12 +228,6 @@ impl Advertiser {
             key,
             draining: AtomicBool::new(false),
         }
-    }
-
-    /// The registry key.
-    #[must_use]
-    pub fn key(&self) -> &str {
-        &self.key
     }
 
     /// How often the record is refreshed: a third of its TTL.

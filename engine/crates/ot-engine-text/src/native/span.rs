@@ -8,7 +8,7 @@
 //! - **Lazy load, class-ordered and idle eviction** come from the registry, as for the
 //!   encoders: nothing loads before the first call; the set's admission class orders its
 //!   eviction; `text.idle_evict_s` unloads it.
-//! - **Dynamic batching.** One runner thread per model over a [`BatcherCore`]: calls (each a
+//! - **Dynamic batching.** One runner thread per model over a `BatcherCore`: calls (each a
 //!   [`SpanBatch`] of one `predict_entities` call's texts) wait at most
 //!   `text.max_queue_delay_us` for others with the same length bucket (the longest row), and
 //!   run as one span batch; each call gets its own rows back.
@@ -113,7 +113,7 @@ impl EncoderPool {
     ///
     /// # Errors
     ///
-    /// As [`EncoderPool::add`]; a set without a span head is a [`NativeError::Model`].
+    /// As `EncoderPool::add`; a set without a span head is a [`NativeError::Model`].
     pub fn add_span(&self, spec: &EncoderSpec) -> Result<SpanModel, NativeError> {
         let model_err = |reason: String| NativeError::Model {
             set: spec.set.clone(),

@@ -18,7 +18,7 @@ fn fmix64(mut k: u64) -> u64 {
 
 /// thinc's `MurmurHash3_x86_128_uint64(val, seed)`: four 32-bit keys for one 64-bit id.
 #[must_use]
-pub fn murmurhash3_x86_128_uint64(val: u64, seed: u32) -> [u32; 4] {
+pub(crate) fn murmurhash3_x86_128_uint64(val: u64, seed: u32) -> [u32; 4] {
     let mut h1 = val.wrapping_mul(C1);
     h1 = h1.rotate_left(31);
     h1 = h1.wrapping_mul(C2);

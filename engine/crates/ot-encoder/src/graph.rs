@@ -4,15 +4,15 @@
 //! A device pass runs `class` rows of `bucket` tokens. Rows are padded up to the bucket and the
 //! batch up to the class, so a model needs at most one CUDA graph per [`PassKey`], captured on
 //! first use (cudakit guide section 6: run eagerly once so every product is planned, then
-//! capture). The scheme is `ot-whisper`'s batch classes ([`ot_whisper::encoder::BATCH_CLASSES`])
+//! capture). The scheme is `ot-whisper`'s batch classes (`ot_whisper::encoder::BATCH_CLASSES`)
 //! with a second axis, the row length, because text rows are not all 30 s windows.
 //!
-//! [`MAX_PASS_TOKENS`] bounds `class · bucket`, so the activation arena (`crate::arena`) has one
+//! `MAX_PASS_TOKENS` bounds `class · bucket`, so the activation arena (`crate::arena`) has one
 //! size per model whatever the mix: 8 rows of 1024, 16 of 512, 32 of 256 or 64 of 128 or 64.
 //! Only a model whose `max_seq_length` passes 512 gets the 1024 bucket (GLiNER, whose DeBERTa-v3
 //! has no position table; every BERT-family model here stops at its table's 512).
 //!
-//! [`GraphSlots`] is the cache, generic over what is cached so its bookkeeping is tested on the
+//! `GraphSlots` is the cache, generic over what is cached so its bookkeeping is tested on the
 //! CPU: an entry belongs to one arena generation, and a grown arena (new buffer addresses)
 //! invalidates every graph recorded against the old one.
 
@@ -22,15 +22,15 @@ use std::ops::Range;
 pub const LENGTH_BUCKETS: [usize; 5] = [64, 128, 256, 512, 1024];
 
 /// Rows a pass runs at.
-pub const BATCH_CLASSES: [usize; 7] = [1, 2, 4, 8, 16, 32, 64];
+pub(crate) const BATCH_CLASSES: [usize; 7] = [1, 2, 4, 8, 16, 32, 64];
 
 /// Most tokens (`class · bucket`) one pass holds.
-pub const MAX_PASS_TOKENS: usize = 8192;
+pub(crate) const MAX_PASS_TOKENS: usize = 8192;
 
 /// The shape of one device pass: `class` rows of `bucket` tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PassKey {
-    /// Rows, one of [`BATCH_CLASSES`].
+    /// Rows, one of `BATCH_CLASSES`.
     pub class: usize,
     /// Tokens per row, one of [`LENGTH_BUCKETS`].
     pub bucket: usize,
@@ -39,7 +39,7 @@ pub struct PassKey {
 impl PassKey {
     /// Tokens in the pass.
     #[must_use]
-    pub fn tokens(self) -> usize {
+    pub(crate) fn tokens(self) -> usize {
         self.class * self.bucket
     }
 }
@@ -52,7 +52,7 @@ pub fn length_bucket(len: usize) -> Option<usize> {
 
 /// The largest class a pass of `bucket`-token rows may have.
 #[must_use]
-pub fn max_class(bucket: usize) -> usize {
+pub(crate) fn max_class(bucket: usize) -> usize {
     BATCH_CLASSES
         .iter()
         .copied()
@@ -63,7 +63,7 @@ pub fn max_class(bucket: usize) -> usize {
 
 /// The smallest class that holds `rows` rows of `bucket` tokens, if one does.
 #[must_use]
-pub fn batch_class(rows: usize, bucket: usize) -> Option<usize> {
+pub(crate) fn batch_class(rows: usize, bucket: usize) -> Option<usize> {
     BATCH_CLASSES
         .iter()
         .copied()
@@ -72,7 +72,7 @@ pub fn batch_class(rows: usize, bucket: usize) -> Option<usize> {
 
 /// Every key a model whose rows are at most `max_len` tokens may run.
 #[must_use]
-pub fn keys(max_len: usize) -> Vec<PassKey> {
+pub(crate) fn keys(max_len: usize) -> Vec<PassKey> {
     let top = length_bucket(max_len).unwrap_or(0);
     LENGTH_BUCKETS
         .iter()
@@ -88,7 +88,7 @@ pub fn keys(max_len: usize) -> Vec<PassKey> {
 
 /// One pass of a batch: its key and the batch rows it carries (`rows.len() <= key.class`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pass {
+pub(crate) struct Pass {
     /// The pass shape.
     pub key: PassKey,
     /// The batch rows, in order.
@@ -99,7 +99,7 @@ pub struct Pass {
 /// of the batch and the rows are cut into runs of the largest class that bucket allows. `None`
 /// when a row is longer than the largest bucket.
 #[must_use]
-pub fn passes(lengths: &[usize]) -> Option<Vec<Pass>> {
+pub(crate) fn passes(lengths: &[usize]) -> Option<Vec<Pass>> {
     let longest = lengths.iter().copied().max()?;
     let bucket = length_bucket(longest)?;
     let step = max_class(bucket);
@@ -120,7 +120,7 @@ pub fn passes(lengths: &[usize]) -> Option<Vec<Pass>> {
 /// Captured graphs (or anything else per pass shape), each tied to the arena generation it was
 /// recorded against.
 #[derive(Debug)]
-pub struct GraphSlots<G> {
+pub(crate) struct GraphSlots<G> {
     // A Vec, not a map: at most 22 keys, and drop order is the insertion order.
     slots: Vec<(PassKey, u64, G)>,
 }
@@ -134,7 +134,7 @@ impl<G> Default for GraphSlots<G> {
 impl<G> GraphSlots<G> {
     /// The entry for `key` recorded against arena `generation`. Entries of any other generation
     /// are dropped first: their buffers may be gone.
-    pub fn get(&mut self, key: PassKey, generation: u64) -> Option<&G> {
+    pub(crate) fn get(&mut self, key: PassKey, generation: u64) -> Option<&G> {
         self.slots.retain(|(_, g, _)| *g == generation);
         self.slots
             .iter()
@@ -143,20 +143,21 @@ impl<G> GraphSlots<G> {
     }
 
     /// Stores `graph` for `key` at `generation`, replacing an older entry.
-    pub fn insert(&mut self, key: PassKey, generation: u64, graph: G) {
+    pub(crate) fn insert(&mut self, key: PassKey, generation: u64, graph: G) {
         self.slots.retain(|(k, g, _)| *k != key && *g == generation);
         self.slots.push((key, generation, graph));
     }
 
     /// Entries held.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.slots.len()
     }
 
     /// Whether no entry is held.
+    #[cfg(test)]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.slots.is_empty()
     }
 }

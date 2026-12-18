@@ -28,7 +28,7 @@ pub enum PunktError {
 
 /// The learned parameters of a Punkt model (`PunktParameters`).
 #[derive(Debug, Clone, Default)]
-pub struct PunktParams {
+pub(crate) struct PunktParams {
     /// Word types known to be abbreviations (no trailing period).
     pub abbrev_types: HashSet<String>,
     /// Pairs (word before the period, word after) that are common collocations.
@@ -46,7 +46,7 @@ impl PunktParams {
     /// # Errors
     ///
     /// A file is missing, unreadable or malformed.
-    pub fn from_dir(dir: &Path) -> Result<Self, PunktError> {
+    pub(crate) fn from_dir(dir: &Path) -> Result<Self, PunktError> {
         let lines = |name: &str| -> Result<(PathBuf, Vec<String>), PunktError> {
             let path = dir.join(name);
             let text = std::fs::read_to_string(&path).map_err(|source| PunktError::Read {

@@ -19,8 +19,6 @@ pub use gliner::MAX_TOKENS as GLINER_MAX_TOKENS;
 mod hf;
 mod wav2vec2;
 
-pub use wav2vec2::fold_weight_norm;
-
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

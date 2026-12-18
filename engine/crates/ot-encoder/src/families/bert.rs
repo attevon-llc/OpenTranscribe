@@ -18,7 +18,7 @@ use crate::manifest::Manifest;
 use crate::program::Op;
 
 /// Head widths the length-masked attention kernels exist for.
-pub const HEAD_DIMS: [usize; 2] = [64, 32];
+pub(crate) const HEAD_DIMS: [usize; 2] = [64, 32];
 
 /// Why `manifest` cannot run on the device, if it cannot: the kernels' limits (even width of at
 /// most `MAX_D`, heads of 64 or 32) and the head's ([`head::support`]).
@@ -26,7 +26,7 @@ pub const HEAD_DIMS: [usize; 2] = [64, 32];
 /// # Errors
 ///
 /// A message naming the first limit the model exceeds.
-pub fn support(manifest: &Manifest) -> Result<(), String> {
+pub(crate) fn support(manifest: &Manifest) -> Result<(), String> {
     block::support_widths(manifest)?;
     let head_dim = manifest.dims.head_dim();
     if !HEAD_DIMS.contains(&head_dim) {
@@ -41,7 +41,7 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
 /// # Errors
 ///
 /// A family that is not a BERT-family one.
-pub fn encoder(manifest: &Manifest, key: PassKey) -> Result<Vec<Op>, String> {
+pub(crate) fn encoder(manifest: &Manifest, key: PassKey) -> Result<Vec<Op>, String> {
     let dims = &manifest.dims;
     let embedding = match manifest.family {
         Family::Roberta => {

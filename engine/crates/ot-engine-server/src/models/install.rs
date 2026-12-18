@@ -68,7 +68,7 @@ pub enum Phase {
 impl Phase {
     /// Whether the install has ended.
     #[must_use]
-    pub const fn ended(self) -> bool {
+    pub(crate) const fn ended(self) -> bool {
         matches!(self, Self::Installed | Self::Failed | Self::Cancelled)
     }
 }
@@ -95,7 +95,7 @@ pub enum Failure {
 impl Failure {
     /// The kind of `error`.
     #[must_use]
-    pub fn of(error: &ModelsError) -> Self {
+    pub(crate) fn of(error: &ModelsError) -> Self {
         match error {
             ModelsError::Download { .. } => Self::Download,
             ModelsError::Mismatch { .. } | ModelsError::Missing { .. } => Self::Mismatch,
@@ -296,7 +296,7 @@ impl Installer {
     /// # Errors
     ///
     /// The embedded manifest does not parse.
-    pub fn from_env(root: PathBuf, weights: NativeWeights) -> Result<Self, ModelsError> {
+    pub(crate) fn from_env(root: PathBuf, weights: NativeWeights) -> Result<Self, ModelsError> {
         Ok(Self::new(
             root,
             Manifest::embedded()?,

@@ -26,17 +26,17 @@ use crate::types::{Segment, Word};
 use crate::whisper::py_strip;
 
 /// `MAX_WORD_DURATION`: the longest a word may last, seconds.
-pub const MAX_WORD_DURATION_S: f64 = 5.0;
+pub(crate) const MAX_WORD_DURATION_S: f64 = 5.0;
 
 /// `_LOW_CONFIDENCE_THRESHOLD`: words below this probability are re-timed.
-pub const LOW_CONFIDENCE: f64 = 0.3;
+pub(crate) const LOW_CONFIDENCE: f64 = 0.3;
 
 /// The shortest word v0.7.0 makes, seconds.
 const MIN_V070_WORD_S: f64 = 0.01;
 
 /// `_collect_segments` over segments already on the file's timeline.
 #[must_use]
-pub fn collect_segments(segments: Vec<Segment>, audio_duration_s: f64) -> Vec<Segment> {
+pub(crate) fn collect_segments(segments: Vec<Segment>, audio_duration_s: f64) -> Vec<Segment> {
     segments
         .into_iter()
         .filter_map(|seg| {
@@ -88,7 +88,7 @@ fn keep_in_order(words: &mut [Word], seg_end: f64) {
 
 /// `_validate_word_timestamps`: durations capped at 5 s, then each word starts at or after the
 /// previous word's end.
-pub fn validate_word_timestamps(words: &mut [Word], seg_end: f64) {
+pub(crate) fn validate_word_timestamps(words: &mut [Word], seg_end: f64) {
     for i in 0..words.len() {
         if words[i].end_s - words[i].start_s > MAX_WORD_DURATION_S {
             words[i].end_s = (words[i].start_s + MAX_WORD_DURATION_S).min(seg_end);
@@ -109,7 +109,7 @@ pub fn validate_word_timestamps(words: &mut [Word], seg_end: f64) {
     clippy::cast_precision_loss,
     reason = "a run is a handful of words in one segment"
 )]
-pub fn interpolate_low_confidence_words(words: &mut [Word], seg_start: f64, seg_end: f64) {
+pub(crate) fn interpolate_low_confidence_words(words: &mut [Word], seg_start: f64, seg_end: f64) {
     let n = words.len();
     let low = |w: &Word| f64::from(w.probability) < LOW_CONFIDENCE;
     let mut i = 0;

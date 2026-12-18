@@ -4,7 +4,7 @@
 //! Every deterministic case of `ct2_search.json` is admitted as a group of a lane (many groups
 //! at once, as the decode lane runs them); each step the host feeds every fed row the logits that
 //! follow its fed token (the fixture's model is a table of them) and runs
-//! [`SearchKernels::step`]. The finished groups' hypotheses are read back through the history
+//! `SearchKernels::step`. The finished groups' hypotheses are read back through the history
 //! table. Rows (kernel, what is judged):
 //!
 //! - `wsearch_argmax`: greedy cases, sequences and scores against CTranslate2;
@@ -53,7 +53,7 @@ struct Job<'g> {
 /// # Errors
 ///
 /// [`LegError::Oracle`] for a missing or malformed fixture; a device error.
-pub fn rows(
+pub(crate) fn rows(
     runtime: &WhisperRuntime,
     tolerances: &ToleranceFile,
     goldens: &Path,

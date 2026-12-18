@@ -21,7 +21,7 @@ use crate::reference::relbias::{self, BUCKETS};
 /// # Errors
 ///
 /// A device error, including an sm_75 device, where the area does not load.
-pub fn relbias_rows(
+pub(crate) fn relbias_rows(
     runtime: &NnRuntime,
     tolerances: &ToleranceFile,
 ) -> Result<Vec<LegRow>, LegError> {
@@ -98,7 +98,7 @@ pub(super) fn unpadded<T: Copy>(values: &[T], width: usize, ld: usize) -> Vec<T>
 /// # Errors
 ///
 /// A device error.
-pub fn deberta_rel_rows(
+pub(crate) fn deberta_rel_rows(
     runtime: &NnRuntime,
     tolerances: &ToleranceFile,
 ) -> Result<Vec<LegRow>, LegError> {
@@ -162,7 +162,7 @@ pub fn deberta_rel_rows(
 /// # Errors
 ///
 /// A device error, including cudakit's matmul error.
-pub fn deberta_unfused_rows(
+pub(crate) fn deberta_unfused_rows(
     runtime: &NnRuntime,
     tolerances: &ToleranceFile,
 ) -> Result<Vec<LegRow>, LegError> {

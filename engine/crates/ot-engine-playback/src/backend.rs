@@ -35,7 +35,7 @@ pub enum VideoCodec {
 impl VideoCodec {
     /// The codec of an ffmpeg codec name (`h264`, `hevc`, ...).
     #[must_use]
-    pub fn from_name(name: &str) -> Self {
+    pub(crate) fn from_name(name: &str) -> Self {
         match name {
             "h264" => Self::H264,
             "hevc" => Self::Hevc,
@@ -51,7 +51,7 @@ impl VideoCodec {
 
     /// The ffmpeg decoder name, `None` for [`VideoCodec::Other`].
     #[must_use]
-    pub fn ffmpeg_name(self) -> Option<&'static str> {
+    pub(crate) fn ffmpeg_name(self) -> Option<&'static str> {
         Some(match self {
             Self::H264 => "h264",
             Self::Hevc => "hevc",
@@ -67,13 +67,13 @@ impl VideoCodec {
 
     /// Whether browsers play this codec from fragmented MP4, so its packets can be copied.
     #[must_use]
-    pub fn copyable(self) -> bool {
+    pub(crate) fn copyable(self) -> bool {
         matches!(self, Self::H264 | Self::Hevc | Self::Vp9 | Self::Av1)
     }
 
     /// The `-tag:v` the MP4 muxer needs, when the default sample entry does not play everywhere.
     #[must_use]
-    pub fn mp4_tag(self) -> Option<&'static str> {
+    pub(crate) fn mp4_tag(self) -> Option<&'static str> {
         (self == Self::Hevc).then_some("hvc1")
     }
 }
@@ -92,7 +92,7 @@ pub enum PixelFormat {
 impl PixelFormat {
     /// The layout of an ffmpeg pixel-format name.
     #[must_use]
-    pub fn from_name(name: &str) -> Self {
+    pub(crate) fn from_name(name: &str) -> Self {
         match name {
             "yuv420p" | "yuvj420p" | "nv12" => Self::Yuv420p8,
             "yuv420p10le" | "p010le" => Self::Yuv420p10,

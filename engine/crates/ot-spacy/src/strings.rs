@@ -12,7 +12,7 @@ use crate::Error;
 use crate::unicode::tables::{SYMBOL_NAMES, SYMBOLS_BY_NAME};
 
 /// The seed spaCy passes to MurmurHash64A for every string (`hash_utf8`).
-pub const HASH_SEED: u64 = 1;
+pub(crate) const HASH_SEED: u64 = 1;
 
 /// `spacy.strings.hash_string`: MurmurHash64A of the UTF-8 bytes, seed 1, no symbol lookup.
 /// The tokenizer keys its special cases and cache with this.
@@ -21,7 +21,7 @@ pub fn hash_string(s: &str) -> u64 {
 }
 
 /// The reserved symbol id of `s`, if it is one of `spacy.symbols.NAMES`.
-pub fn symbol_id(s: &str) -> Option<u64> {
+pub(crate) fn symbol_id(s: &str) -> Option<u64> {
     SYMBOLS_BY_NAME
         .binary_search_by(|&(name, _)| name.cmp(s))
         .ok()
@@ -46,11 +46,6 @@ pub fn symbol_name(id: u64) -> Option<&'static str> {
         .copied()
 }
 
-/// The number of reserved symbols (`len(spacy.symbols.NAMES)`).
-pub fn symbol_count() -> usize {
-    SYMBOL_NAMES.len()
-}
-
 /// A `StringStore`: id to string for every string added, symbols answered from the table.
 #[derive(Debug, Default, Clone)]
 pub struct StringStore {
@@ -64,7 +59,7 @@ impl StringStore {
     /// # Errors
     ///
     /// [`Error::Json`] when the bytes are not a JSON list of strings.
-    pub fn from_json(path: &str, bytes: &[u8]) -> Result<Self, Error> {
+    pub(crate) fn from_json(path: &str, bytes: &[u8]) -> Result<Self, Error> {
         let strings: Vec<String> = serde_json::from_slice(bytes).map_err(|source| Error::Json {
             path: path.to_owned(),
             source,
@@ -77,7 +72,7 @@ impl StringStore {
     }
 
     /// `StringStore.add`: returns the id and remembers the string unless it is a symbol or empty.
-    pub fn add(&mut self, s: &str) -> u64 {
+    pub(crate) fn add(&mut self, s: &str) -> u64 {
         if s.is_empty() {
             return 0;
         }
@@ -100,7 +95,8 @@ impl StringStore {
     }
 
     /// `StringStore[id]`: "" for 0, the symbol name below the symbol count, else a stored string.
-    pub fn get(&self, id: u64) -> Option<&str> {
+    #[cfg(test)]
+    pub(crate) fn get(&self, id: u64) -> Option<&str> {
         if id == 0 {
             return Some("");
         }

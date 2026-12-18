@@ -128,7 +128,10 @@ impl RoleSelection {
     /// # Errors
     ///
     /// [`MissingRoles`] when a role listed by name has no backend.
-    pub fn resolve(&self, available: &BTreeSet<Role>) -> Result<BTreeSet<Role>, MissingRoles> {
+    pub(crate) fn resolve(
+        &self,
+        available: &BTreeSet<Role>,
+    ) -> Result<BTreeSet<Role>, MissingRoles> {
         match self {
             Self::All => Ok(available.clone()),
             Self::Only(roles) => {

@@ -1,7 +1,7 @@
 //! Cuts the child's fragmented-MP4 stream into the init segment and HLS media segments (plan
 //! section 3.4).
 //!
-//! Top-level boxes are read one at a time ([`crate::boxes::BoxStream`]). Everything before the
+//! Top-level boxes are read one at a time (`crate::boxes::BoxStream`). Everything before the
 //! first `moof` is the init segment and must hold `ftyp` and `moov`. Each `moof` starts at
 //! `tfdt.baseMediaDecodeTime / mdhd.timescale` of the primary track (the first `trak`: the video
 //! when there is one); it and the boxes after it (its `mdat`) go to the segment that time falls
@@ -11,7 +11,7 @@
 //! Where that time is measured from depends on the route:
 //! - an encoded rendition writes `ORIGIN + position` itself (`-output_ts_offset`,
 //!   [`ot_engine_audio::ffmpeg::args::PLAYBACK_TIMELINE_ORIGIN_S`]), so the splitter only subtracts the origin;
-//! - a copy rendition ([`crate::playlist::SegmentPlan::is_copy`]) writes the source's own times
+//! - a copy rendition (`crate::playlist::SegmentPlan::is_copy`) writes the source's own times
 //!   (`-copyts`). The splitter moves every fragment onto the plan's timeline, `ORIGIN + (t -
 //!   shift)`, and drops the fragments before the job's first segment: the job seeks a little
 //!   early because demuxers disagree on where a seek lands.
@@ -96,7 +96,7 @@ impl Splitter {
 
     /// The segment the next fragment goes to, once one has been seen.
     #[must_use]
-    pub fn current_segment(&self) -> Option<u32> {
+    pub(crate) fn current_segment(&self) -> Option<u32> {
         self.current.as_ref().map(|(n, _)| *n)
     }
 

@@ -86,7 +86,7 @@ impl DeviceError {
     /// Whether the driver ran out of device memory (`CUDA_ERROR_OUT_OF_MEMORY`), the one
     /// failure a smaller lane can avoid.
     #[must_use]
-    pub fn is_out_of_memory(&self) -> bool {
+    pub(crate) fn is_out_of_memory(&self) -> bool {
         use cudakit::cudarc::driver::DriverError;
         use cudakit::cudarc::driver::sys::CUresult;
         let oom = |e: &DriverError| e.0 == CUresult::CUDA_ERROR_OUT_OF_MEMORY;

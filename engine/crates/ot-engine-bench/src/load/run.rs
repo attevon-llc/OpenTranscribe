@@ -2,7 +2,7 @@
 //! time, for a window.
 //!
 //! The live sessions are `ot-live-sim`'s ([`crate::sim`]): the same plan, pacer and client, with a
-//! [`LagSink`] on the log. Each session plays at most `window - stagger` seconds, so all of them
+//! `LagSink` on the log. Each session plays at most `window - stagger` seconds, so all of them
 //! end inside the window.
 
 use std::path::Path;
@@ -38,7 +38,7 @@ pub struct LiveEndpoint {
 
 /// Every corpus of a mix, read.
 #[derive(Debug, Default)]
-pub struct Corpora {
+pub(crate) struct Corpora {
     /// The batch side's recordings, every corpus together.
     pub batch: Vec<Recording>,
     /// The recordings of each live spec, in spec order.
@@ -52,7 +52,7 @@ pub struct Corpora {
 /// # Errors
 ///
 /// A message naming a corpus that cannot be read.
-pub fn recordings(mix: &LoadMix, base: &Path) -> Result<Corpora, String> {
+pub(crate) fn recordings(mix: &LoadMix, base: &Path) -> Result<Corpora, String> {
     let (mut batch, mut skipped) = (Vec::new(), Vec::new());
     if let Some(spec) = &mix.batch {
         for corpus in &spec.corpora {
@@ -87,7 +87,7 @@ pub fn recordings(mix: &LoadMix, base: &Path) -> Result<Corpora, String> {
 ///
 /// A message when a corpus has no lengths (a live stream needs WAV audio) or a spec cannot be
 /// planned.
-pub fn live_plan(mix: &LoadMix, corpora: &[Vec<Recording>]) -> Result<LivePlan, String> {
+pub(crate) fn live_plan(mix: &LoadMix, corpora: &[Vec<Recording>]) -> Result<LivePlan, String> {
     let mut sessions: Vec<SessionPlan> = Vec::new();
     for (i, (spec, recordings)) in mix.live.iter().zip(corpora).enumerate() {
         let meetings = meetings(spec, recordings)?;

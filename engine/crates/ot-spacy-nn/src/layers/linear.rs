@@ -10,7 +10,7 @@ use crate::{Error, Result};
 
 /// `Y = X · Wᵀ + b`.
 #[derive(Clone, Debug)]
-pub struct Linear {
+pub(crate) struct Linear {
     w: Array2<f32>,
     b: Array1<f32>,
 }
@@ -20,7 +20,7 @@ impl Linear {
     ///
     /// # Errors
     /// [`Error::Structure`] when `W` or `b` is missing or misshapen.
-    pub fn from_node(node: &Node) -> Result<Self> {
+    pub(crate) fn from_node(node: &Node) -> Result<Self> {
         let n_o = node.dim("nO")?;
         let n_i = node.dim("nI")?;
         let w = node.param("W", &[n_o, n_i])?;
@@ -34,19 +34,19 @@ impl Linear {
 
     /// Output width.
     #[must_use]
-    pub fn n_out(&self) -> usize {
+    pub(crate) fn n_out(&self) -> usize {
         self.w.nrows()
     }
 
     /// Input width.
     #[must_use]
-    pub fn n_in(&self) -> usize {
+    pub(crate) fn n_in(&self) -> usize {
         self.w.ncols()
     }
 
     /// Applies the layer to every row.
     #[must_use]
-    pub fn forward(&self, x: ArrayView2<'_, f32>) -> Array2<f32> {
+    pub(crate) fn forward(&self, x: ArrayView2<'_, f32>) -> Array2<f32> {
         affine(x, self.w.view(), self.b.view())
     }
 }

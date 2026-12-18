@@ -37,7 +37,7 @@ pub enum Family {
 impl Family {
     /// The family of a `config.json` `model_type`.
     #[must_use]
-    pub fn from_model_type(model_type: &str) -> Option<Self> {
+    pub(crate) fn from_model_type(model_type: &str) -> Option<Self> {
         match model_type {
             "bert" => Some(Self::Bert),
             "roberta" | "xlm-roberta" => Some(Self::Roberta),
@@ -58,19 +58,19 @@ impl Family {
     /// Whether the embedding layer adds an absolute position row (DeBERTa-v3 has none: its
     /// positions are relative, inside attention).
     #[must_use]
-    pub fn has_position_table(self) -> bool {
+    pub(crate) fn has_position_table(self) -> bool {
         !matches!(self, Self::DebertaV2 | Self::Wav2vec2)
     }
 
     /// Whether a model's own attention is relative: the family has a [`Relative`] setting.
     #[must_use]
-    pub fn is_relative(self) -> bool {
+    pub(crate) fn is_relative(self) -> bool {
         matches!(self, Self::Mpnet | Self::DebertaV2)
     }
 
     /// Whether the model takes PCM rather than token ids.
     #[must_use]
-    pub fn is_audio(self) -> bool {
+    pub(crate) fn is_audio(self) -> bool {
         self == Self::Wav2vec2
     }
 }
@@ -101,7 +101,7 @@ pub struct Dims {
 impl Dims {
     /// Width of one attention head.
     #[must_use]
-    pub fn head_dim(&self) -> usize {
+    pub(crate) fn head_dim(&self) -> usize {
         self.hidden_size / self.num_heads.max(1)
     }
 
@@ -109,7 +109,7 @@ impl Dims {
     /// for RoBERTa, whose first position is `pad_token_id + 1`; no limit for wav2vec2, whose
     /// limit is the manifest's `max_seq_length` in samples.
     #[must_use]
-    pub fn max_tokens(&self, family: Family) -> usize {
+    pub(crate) fn max_tokens(&self, family: Family) -> usize {
         match family {
             Family::Roberta | Family::Mpnet => self
                 .max_position_embeddings
@@ -126,7 +126,7 @@ impl Dims {
     /// # Errors
     ///
     /// A message naming the first inconsistency.
-    pub fn validate(&self, family: Family) -> Result<(), String> {
+    pub(crate) fn validate(&self, family: Family) -> Result<(), String> {
         let positive = [
             self.hidden_size,
             self.num_layers,
@@ -207,7 +207,7 @@ impl Relative {
 
     /// The relative embedding rows of a disentangled model (`2 · span`), 0 for buckets.
     #[must_use]
-    pub fn rel_rows(self) -> usize {
+    pub(crate) fn rel_rows(self) -> usize {
         match self {
             Self::Buckets { .. } => 0,
             Self::Disentangled {
@@ -228,7 +228,7 @@ impl Relative {
     /// # Errors
     ///
     /// A message naming the mismatch.
-    pub fn validate(relative: Option<Self>, family: Family) -> Result<(), String> {
+    pub(crate) fn validate(relative: Option<Self>, family: Family) -> Result<(), String> {
         match (family, relative) {
             (Family::Mpnet, Some(Self::Buckets { buckets, .. })) if buckets > 0 => Ok(()),
             (
@@ -252,7 +252,7 @@ impl Relative {
 /// of non-pad ids starting at `pad + 1`, and `pad` itself at pad ids
 /// (`create_position_ids_from_input_ids`, `modeling_xlm_roberta.py`).
 #[must_use]
-pub fn position_ids(family: Family, ids: &[u32], pad: u32) -> Vec<usize> {
+pub(crate) fn position_ids(family: Family, ids: &[u32], pad: u32) -> Vec<usize> {
     match family {
         Family::Bert | Family::Distilbert | Family::Wav2vec2 | Family::DebertaV2 => {
             (0..ids.len()).collect()

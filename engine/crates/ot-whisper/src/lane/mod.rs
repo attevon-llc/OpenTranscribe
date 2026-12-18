@@ -28,7 +28,7 @@ pub mod history;
 pub mod host;
 pub mod state;
 
-pub use admit::{AlignRequest, GroupCtl, LaneRules, LaneWindow};
+pub use admit::{AlignRequest, LaneRules, LaneWindow};
 pub use device::{
     AlignWindow, GroupReadback, GroupStart, GroupWrite, LaneDevice, LaneMirror, Launch,
 };

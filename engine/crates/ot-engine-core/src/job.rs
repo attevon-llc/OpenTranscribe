@@ -53,9 +53,9 @@ pub struct Progress {
 }
 
 /// The least time between two progress events of one job.
-pub const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
+pub(crate) const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Reports progress: rate-limited to one event per [`PROGRESS_INTERVAL`] and lossy (a report
+/// Reports progress: rate-limited to one event per `PROGRESS_INTERVAL` and lossy (a report
 /// inside the interval is dropped; the next one after it carries the newer value).
 #[derive(Debug, Clone)]
 pub struct ProgressTx {
@@ -66,7 +66,7 @@ pub struct ProgressTx {
 impl ProgressTx {
     /// A sender and the receiver the job's subscribers read.
     #[must_use]
-    pub fn channel() -> (Self, watch::Receiver<Option<Progress>>) {
+    pub(crate) fn channel() -> (Self, watch::Receiver<Option<Progress>>) {
         let (tx, rx) = watch::channel(None);
         (
             Self {

@@ -9,7 +9,7 @@ test fixture only; production code has no fake path.
 
 That the real child draws the frame v0.7.0 drew and refuses a broken file with the same
 sentence is proven by the engine's own tests against the pinned ffmpeg
-(``engine/crates/ot-engine-audio/tests/ffmpeg_media.rs``).
+(``engine/crates/ot-engine-audio/tests/ffmpeg_thumbnail.rs`` and ``ffmpeg_probe.rs``).
 """
 
 from __future__ import annotations

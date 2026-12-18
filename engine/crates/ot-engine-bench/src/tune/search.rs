@@ -25,7 +25,7 @@ use super::space::{Knob, Setting};
 
 /// How the search is run.
 #[derive(Debug, Clone)]
-pub struct Settings {
+pub(crate) struct Settings {
     /// Length of each run, seconds.
     pub seconds: u64,
     /// Wall-clock cap on the descent; the confirmation always runs.
@@ -40,7 +40,7 @@ pub struct Settings {
 
 /// Why a run produced no profile.
 #[derive(Debug, thiserror::Error)]
-pub enum TuneError {
+pub(crate) enum TuneError {
     /// A cell could not be measured or stored.
     #[error(transparent)]
     Cell(#[from] CellError),
@@ -79,7 +79,7 @@ struct Tried {
 }
 
 /// The tuner: an evaluator, a cache, the constraints and the settings.
-pub struct Tuner<'a> {
+pub(crate) struct Tuner<'a> {
     evaluator: &'a mut dyn CellEvaluator,
     cache: CellCache,
     ctx: CellContext,
@@ -105,7 +105,7 @@ impl std::fmt::Debug for Tuner<'_> {
 
 impl<'a> Tuner<'a> {
     /// A tuner over `evaluator`.
-    pub fn new(
+    pub(crate) fn new(
         evaluator: &'a mut dyn CellEvaluator,
         cache: CellCache,
         ctx: CellContext,
@@ -138,7 +138,7 @@ impl<'a> Tuner<'a> {
     ///
     /// [`TuneError`] when a cell cannot be measured, the budget is pending, or nothing is
     /// feasible.
-    pub fn run(mut self, base: &EngineConfig) -> Result<Outcome, TuneError> {
+    pub(crate) fn run(mut self, base: &EngineConfig) -> Result<Outcome, TuneError> {
         let started = Instant::now();
         self.budget_mb = *base
             .gpu

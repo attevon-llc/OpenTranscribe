@@ -63,7 +63,7 @@ pub enum WhisperLeaseSource {
 impl WhisperLeaseSource {
     /// The lease, when it came from the dimensions.
     #[must_use]
-    pub const fn lease(&self) -> Option<&WhisperLease> {
+    pub(crate) const fn lease(&self) -> Option<&WhisperLease> {
         match self {
             Self::Dimensions(lease) => Some(lease),
             Self::Rows | Self::Unsized(_) => None,

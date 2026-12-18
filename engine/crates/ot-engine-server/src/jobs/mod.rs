@@ -6,7 +6,7 @@
 //! transcript is a diarization-only job (feature `jobs.diarize`), any other family needs a
 //! recogniser (`jobs.asr`), and `diarization.enabled` needs the diarizer.
 //!
-//! Registrations put their parts into [`JobParts`]; [`install`] (called by `serve::bind` after
+//! Registrations put their parts into [`JobParts`]; `install` (called by `serve::bind` after
 //! every registration) builds the pipeline from them. Assembly is `RAW` (recognition and
 //! diarization returned side by side, the client assigns speakers; feature `jobs.assembly`) or
 //! `ASSIGNED` (the engine returns the transcript with speakers assigned, [`assigned`]; feature
@@ -33,7 +33,7 @@ use crate::ingest::Ingest;
 use crate::routes::{Components, RouteCtx, RouteError};
 
 /// The features a recogniser adds: speech recognition and `RAW` and `ASSIGNED` assembly.
-pub const ASR_FEATURES: [&str; 3] = ["jobs.asr", "jobs.assembly", "jobs.assembly.assigned"];
+pub(crate) const ASR_FEATURES: [&str; 3] = ["jobs.asr", "jobs.assembly", "jobs.assembly.assigned"];
 
 /// The diarizer's part: its runner and the provenance of its models.
 pub struct DiarPart {
@@ -133,7 +133,7 @@ fn load_punkt(ctx: &RouteCtx<'_>) -> Result<Option<Arc<PunktTokenizer>>, RouteEr
 /// # Errors
 ///
 /// A registration set its own job pipeline beside the parts, or the parts lack their sizes.
-pub fn install(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+pub(crate) fn install(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     let parts = std::mem::take(&mut components.jobs);
     if parts.diar.is_none() && parts.asr.is_none() {
         return Ok(());

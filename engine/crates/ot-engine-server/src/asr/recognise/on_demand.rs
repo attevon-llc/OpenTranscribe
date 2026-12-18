@@ -45,7 +45,7 @@ impl WhisperModel {
 
     /// The model's engine id.
     #[must_use]
-    pub fn engine_id(&self) -> &str {
+    pub(crate) fn engine_id(&self) -> &str {
         &self.backend.descriptor().engine_id
     }
 }
@@ -67,7 +67,7 @@ impl Recogniser {
 
     /// The engine ids of the on-demand Whisper models served.
     #[must_use]
-    pub fn on_demand_ids(&self) -> Vec<String> {
+    pub(crate) fn on_demand_ids(&self) -> Vec<String> {
         self.on_demand
             .live()
             .iter()

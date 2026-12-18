@@ -1,9 +1,9 @@
 //! The log-mel on the device: s16 PCM pages in, FP16 features `[B][n_mels][3000]` out.
 //!
-//! Per batch of windows: [`MelKernels::frames`] cuts each window's frames out of the PCM pages,
+//! Per batch of windows: `MelKernels::frames` cuts each window's frames out of the PCM pages,
 //! one FP32 cuBLASLt product with the windowed DFT basis gives every bin's real and imaginary
-//! part, [`MelKernels::power_mel_log`] the `log10` mel energies and each frame's maximum, and
-//! [`MelKernels::range`] the clamp, the scaling and the padding. The features never cross PCIe;
+//! part, `MelKernels::power_mel_log` the `log10` mel energies and each frame's maximum, and
+//! `MelKernels::range` the clamp, the scaling and the padding. The features never cross PCIe;
 //! what does is the window list and page table, a few bytes per window.
 //!
 //! Why a GEMM and not cuFFT: cudakit 0.3.0 wraps no FFT (its cudarc has a `cufft` feature it does
@@ -94,7 +94,7 @@ impl DeviceMel {
     /// # Errors
     ///
     /// As [`Self::new`].
-    pub fn with_plans(
+    pub(crate) fn with_plans(
         runtime: &WhisperRuntime,
         n_mels: usize,
         plans: Arc<InvariantPlans>,
@@ -145,7 +145,7 @@ impl DeviceMel {
     /// Device bytes [`Self::scratch`] allocates for `windows` windows over as many pages, for
     /// the VRAM lease.
     #[must_use]
-    pub fn scratch_bytes(windows: usize, n_mels: usize) -> u64 {
+    pub(crate) fn scratch_bytes(windows: usize, n_mels: usize) -> u64 {
         let windows = windows.max(1);
         let rows = windows * ROWS_PER_WINDOW;
         let f32s = rows * (N_FFT + BASIS_ROWS + n_mels + 1);
@@ -253,14 +253,14 @@ impl MelScratch {
     /// The frames of the last batch, `[windows · 3001][400]` (rows past a window's frames are
     /// 0.0); for the kernel leg.
     #[must_use]
-    pub fn frames(&self) -> CudaView<'_, f32> {
+    pub(crate) fn frames(&self) -> CudaView<'_, f32> {
         self.frames.as_view()
     }
 
     /// The `log10` mel energies of the last batch, `[windows][n_mels][3001]`, defined for each
     /// window's first `max_frames` frames; for the kernel leg.
     #[must_use]
-    pub fn log_mel(&self) -> CudaView<'_, f32> {
+    pub(crate) fn log_mel(&self) -> CudaView<'_, f32> {
         self.logmel.as_view()
     }
 }

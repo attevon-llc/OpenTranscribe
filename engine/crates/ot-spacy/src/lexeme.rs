@@ -69,7 +69,7 @@ pub struct Vocab {
 
 impl Vocab {
     /// A vocabulary whose NORM getter consults the package's `lexeme_norm` table first.
-    pub fn new(lexeme_norm: HashMap<u64, String>) -> Self {
+    pub(crate) fn new(lexeme_norm: HashMap<u64, String>) -> Self {
         Self { lexeme_norm }
     }
 
@@ -79,7 +79,7 @@ impl Vocab {
     }
 
     /// The NORM getter chain for `text`.
-    pub fn norm(&self, text: &str) -> String {
+    pub(crate) fn norm(&self, text: &str) -> String {
         if let Some(norm) = self.lexeme_norm.get(&string_id(text)) {
             return norm.clone();
         }
@@ -121,7 +121,7 @@ fn last_chars(text: &str, n: usize) -> &str {
 }
 
 /// `spacy.lang.lex_attrs.word_shape`.
-pub fn word_shape(text: &str) -> String {
+pub(crate) fn word_shape(text: &str) -> String {
     if text.chars().count() >= 100 {
         return "LONG".to_owned();
     }
@@ -150,7 +150,7 @@ pub fn word_shape(text: &str) -> String {
 }
 
 /// English `like_num` (`spacy/lang/en/lex_attrs.py`).
-pub fn like_num(text: &str) -> bool {
+pub(crate) fn like_num(text: &str) -> bool {
     let text = ['+', '-', '±', '~']
         .iter()
         .find_map(|p| text.strip_prefix(*p))

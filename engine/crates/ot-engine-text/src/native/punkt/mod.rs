@@ -22,7 +22,7 @@ use super::spacy::span_u32;
 use crate::backend::{CodePointRange, SentenceSplitter};
 
 /// The splitter's revision: the port, the model family and the language rule.
-pub const PUNKT_REVISION: &str = "ot-engine-assemble-punkt+nltk-punkt_tab+language-rule-1";
+pub(crate) const PUNKT_REVISION: &str = "ot-engine-assemble-punkt+nltk-punkt_tab+language-rule-1";
 
 /// Punkt with the parameters of every language installed.
 #[derive(Debug, Clone)]

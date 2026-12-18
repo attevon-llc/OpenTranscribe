@@ -30,7 +30,7 @@ use crate::unicode::tables::{RE_DIGIT, RE_SPACE, RE_WORD};
 
 /// How a compiled pattern is applied, mirroring the bound method spaCy stores.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
+pub(crate) enum Mode {
     /// `re.compile(p).search` / `.finditer`: anywhere in the text.
     Search,
     /// `re.compile(p).match`: anchored at the start of the text.
@@ -48,14 +48,14 @@ const BACKTRACK_LIMIT: usize = 100_000_000;
 
 /// A Python `re` pattern compiled for `fancy-regex`.
 #[derive(Debug)]
-pub struct PyRegex {
+pub(crate) struct PyRegex {
     source: String,
     plain: Regex,
     before_newline: Option<Regex>,
 }
 
 /// One match: byte offsets `start..end`.
-pub type Span = (usize, usize);
+pub(crate) type Span = (usize, usize);
 
 impl PyRegex {
     /// Translate and compile a Python pattern.
@@ -64,7 +64,7 @@ impl PyRegex {
     ///
     /// [`Error::Regex`] when the pattern uses a construct this translator rejects or the
     /// translation does not compile.
-    pub fn compile(source: &str, mode: Mode) -> Result<Self, Error> {
+    pub(crate) fn compile(source: &str, mode: Mode) -> Result<Self, Error> {
         let build = |dollar| -> Result<Regex, Error> {
             let body = translate(source, dollar)?;
             let full = match mode {
@@ -89,11 +89,6 @@ impl PyRegex {
         })
     }
 
-    /// The Python source of the pattern.
-    pub fn source(&self) -> &str {
-        &self.source
-    }
-
     fn for_text(&self, text: &str) -> &Regex {
         match &self.before_newline {
             Some(re) if text.contains('\n') => re,
@@ -106,7 +101,7 @@ impl PyRegex {
     /// # Errors
     ///
     /// [`Error::Regex`] when the backtracking limit is hit.
-    pub fn find(&self, text: &str) -> Result<Option<Span>, Error> {
+    pub(crate) fn find(&self, text: &str) -> Result<Option<Span>, Error> {
         self.find_from(text, 0)
     }
 
@@ -124,7 +119,7 @@ impl PyRegex {
     /// # Errors
     ///
     /// [`Error::Regex`] when the backtracking limit is hit.
-    pub fn find_all(&self, text: &str) -> Result<Vec<Span>, Error> {
+    pub(crate) fn find_all(&self, text: &str) -> Result<Vec<Span>, Error> {
         let mut out = Vec::new();
         let mut pos = 0;
         while pos <= text.len() {

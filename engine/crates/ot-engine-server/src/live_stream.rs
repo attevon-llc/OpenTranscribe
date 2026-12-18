@@ -4,8 +4,8 @@
 //!
 //! The engine exists only when `live.max_streams` gives it slots **and** a streaming model set is
 //! provisioned: the set's licence accepted, the set pulled, converted and verified
-//! ([`provision::serve_status`] reads the acceptance first). The set `live.streaming.set` names is
-//! preferred; when only the other one is provisioned, that one is served ([`served`]), so
+//! (`provision::serve_status` reads the acceptance first). The set `live.streaming.set` names is
+//! preferred; when only the other one is provisioned, that one is served (`served`), so
 //! installing either model is enough. Otherwise it is left out with the reason in the log, and
 //! `auto` falls through to the re-decode engines; nothing advertises a streaming slot that cannot
 //! be served.
@@ -33,7 +33,8 @@ mod languages;
 mod registry;
 
 pub use languages::languages;
-pub use registry::{Claim, Held, RegistryStreaming, model_id, register};
+pub(crate) use registry::model_id;
+pub use registry::{Claim, Held, RegistryStreaming, register};
 
 const MIB: u64 = 1024 * 1024;
 
@@ -61,7 +62,7 @@ pub struct StreamingSettings {
 
 /// The settings `[live.streaming]` gives, a stream per `live.max_streams` slot.
 #[must_use]
-pub fn settings(cfg: &EngineConfig) -> StreamingSettings {
+pub(crate) fn settings(cfg: &EngineConfig) -> StreamingSettings {
     let s = &cfg.live.streaming;
     let max_streams = usize::try_from(cfg.live.max_streams).unwrap_or(usize::MAX);
     let max_batch = usize::try_from(s.max_batch).unwrap_or(usize::MAX);
@@ -116,7 +117,7 @@ pub const READY_LEAD_SAMPLES: usize = 1_080 - 160;
 /// # Errors
 ///
 /// The reason it may not, naming the command that fixes it.
-pub fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
+pub(crate) fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
     let status = provision::serve_status(set.name(), "the streaming model directory", dir);
     match status.state {
         State::Verified => Ok(()),
@@ -133,7 +134,7 @@ pub fn provisioned(set: LiveStreamingSet, dir: &Path) -> Result<(), String> {
 /// # Errors
 ///
 /// The configured set's reason when no streaming set may be served.
-pub fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
+pub(crate) fn served(cfg: &EngineConfig) -> Result<StreamingSettings, String> {
     let configured = settings(cfg);
     let Err(reason) = provisioned(configured.set, &configured.dir) else {
         return Ok(configured);

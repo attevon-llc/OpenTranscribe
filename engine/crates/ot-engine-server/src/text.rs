@@ -36,7 +36,7 @@ use crate::routes::{Components, RouteCtx, RouteError};
 /// Audio work in flight is any audio-second admission still holds for a running job (not
 /// only for an uninterruptible unit of a job that has ended).
 #[derive(Debug, Clone)]
-pub struct AdmittedAudio(pub Admission);
+pub(crate) struct AdmittedAudio(pub Admission);
 
 impl AudioBacklog for AdmittedAudio {
     fn audio_busy(&self) -> bool {
@@ -113,7 +113,7 @@ pub fn install(
 /// # Errors
 ///
 /// As [`install`].
-pub fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
+pub(crate) fn register(ctx: &RouteCtx<'_>, components: &mut Components) -> Result<(), RouteError> {
     let backends = native_backends(ctx, &mut components.card, &mut components.roles);
     install(ctx, components, backends)
 }
@@ -304,7 +304,7 @@ pub(crate) fn cpu_placement(pool: &Arc<Compute>) -> CpuPlacement {
 /// (the ledger an earlier registration opened, or one opened here and left in it). Nothing is
 /// loaded on the card yet: every encoder loads on its first call.
 #[must_use]
-pub fn native_backends(
+pub(crate) fn native_backends(
     ctx: &RouteCtx<'_>,
     card: &mut Option<CardLedger>,
     roles: &mut RoleSet,

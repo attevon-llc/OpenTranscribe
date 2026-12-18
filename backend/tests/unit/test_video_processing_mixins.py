@@ -6,7 +6,7 @@ the pieces that no other test drove end to end, against the fake engine ``Media`
 path) and a recording stand-in for object storage, so a method that fell out of the composition
 (or a helper that lost its caller's module) fails here rather than at the first user download.
 That the real child writes these files is proven by the engine's own tests
-(``ot-engine-audio/tests/ffmpeg_media.rs``).
+(``ot-engine-audio/tests/ffmpeg_export.rs``).
 """
 
 from pathlib import Path

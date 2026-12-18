@@ -10,7 +10,7 @@
 //!   so no word is split and no merge across slices is needed. The ties go to the pause nearest
 //!   `slice_target_s`. With no such pause the slice is cut hard at `slice_max_s`, at the frame
 //!   of the last 5 s that the VAD rates least likely to be speech, and the cut is counted
-//!   ([`SlicePlanner::hard_seams`]).
+//!   (`SlicePlanner::hard_seams`).
 //! - **Silence is not submitted.** With the VAD on, a pause longer than `skip_silence_s` ends
 //!   its slice (half a second past the last speech) and the next slice starts half a second
 //!   before the next speech. The VAD never makes short windows: upstream measured that hurting
@@ -89,8 +89,9 @@ impl SliceRules {
     }
 
     /// The most host memory one slice may take as `f32`, bytes.
+    #[cfg(test)]
     #[must_use]
-    pub fn max_slice_bytes(&self) -> u64 {
+    pub(crate) fn max_slice_bytes(&self) -> u64 {
         u64::from(self.max_s) * RATE * F32_BYTES
     }
 
@@ -195,12 +196,6 @@ impl SlicePlanner {
             seams,
             finished: false,
         }
-    }
-
-    /// Hard cuts made so far by every planner sharing this counter.
-    #[must_use]
-    pub fn hard_seams(&self) -> u64 {
-        self.seams.load(Ordering::Relaxed)
     }
 
     fn emit(&mut self, start: u64, end: u64, out: &mut Vec<WindowSpec>) {

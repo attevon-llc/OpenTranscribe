@@ -8,20 +8,21 @@ use crate::normalise::Normalised;
 
 /// Entries of the condensed matrix of `n` observations, or `None` when the count overflows.
 #[must_use]
-pub fn condensed_len(n: usize) -> Option<usize> {
+pub(crate) fn condensed_len(n: usize) -> Option<usize> {
     n.checked_mul(n.saturating_sub(1)).map(|v| v / 2)
 }
 
 /// Index of the pair `(i, j)`, `i < j < n`, in the condensed matrix of `n` observations.
+#[cfg(test)]
 #[must_use]
-pub fn condensed_index(n: usize, i: usize, j: usize) -> usize {
+pub(crate) fn condensed_index(n: usize, i: usize, j: usize) -> usize {
     n * i - i * (i + 1) / 2 + (j - i - 1)
 }
 
 /// v0.7.0's distance of two vectors whose cosine is `dot`: the similarity is an f32, the
 /// distance is `1 - sim` in f32 clipped to [0, 2] (`np.clip(1.0 - sim, 0.0, 2.0)`).
 #[must_use]
-pub fn distance_f32(dot: f64) -> f32 {
+pub(crate) fn distance_f32(dot: f64) -> f32 {
     (1.0_f32 - dot as f32).clamp(0.0, 2.0)
 }
 

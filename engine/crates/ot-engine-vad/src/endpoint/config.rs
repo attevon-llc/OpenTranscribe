@@ -54,7 +54,7 @@ impl EndpointConfig {
     ///
     /// [`EndpointError::Invalid`] naming the first setting that is not finite, not in range, or
     /// (for the negative threshold) above the speech threshold.
-    pub fn validate(&self) -> Result<(), EndpointError> {
+    pub(crate) fn validate(&self) -> Result<(), EndpointError> {
         let unit = |v: f64| v.is_finite() && v > 0.0 && v <= 1.0;
         if !unit(self.vad.threshold) {
             return invalid("vad.threshold", "must be in (0, 1]");

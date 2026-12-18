@@ -14,7 +14,7 @@ pub use ot_whisper::reference::ops::{
 
 /// `LN(x + residual)` in place: the post-LN residual form of every BERT-family block
 /// (`BertSelfOutput`, `BertOutput`, DistilBERT's `sa_layer_norm` / `output_layer_norm`).
-pub fn add_layer_norm(
+pub(crate) fn add_layer_norm(
     x: &mut Vec<f32>,
     residual: &[f32],
     d: usize,
@@ -29,7 +29,13 @@ pub fn add_layer_norm(
 /// at positions `>= len` masked. Every query position is computed, padding included, as
 /// `transformers` does; the result is `[seq][d]` with the heads concatenated.
 #[must_use]
-pub fn self_attention(qkv: &[f32], seq: usize, len: usize, d: usize, heads: usize) -> Vec<f32> {
+pub(crate) fn self_attention(
+    qkv: &[f32],
+    seq: usize,
+    len: usize,
+    d: usize,
+    heads: usize,
+) -> Vec<f32> {
     let hd = d / heads.max(1);
     let scale = (hd as f32).powf(-0.5);
     let len = len.min(seq);
@@ -61,7 +67,7 @@ pub fn self_attention(qkv: &[f32], seq: usize, len: usize, d: usize, heads: usiz
 
 /// `tanh`, rounded once from `f64`.
 #[must_use]
-pub fn tanh(x: f32) -> f32 {
+pub(crate) fn tanh(x: f32) -> f32 {
     f64::from(x).tanh() as f32
 }
 

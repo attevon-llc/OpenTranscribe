@@ -1,5 +1,5 @@
 //! DeBERTa-v2's unfused disentangled attention on the device: the `nattn_deberta_rel` launcher
-//! ([`DebertaRel`]) and the launch order around it ([`DebertaUnfused`]). Host reference:
+//! (`DebertaRel`) and the launch order around it ([`DebertaUnfused`]). Host reference:
 //! [`crate::reference::deberta`].
 //!
 //! Per item `g` and head `h` (`transformers` 5.10.4 `DisentangledSelfAttention` with shared
@@ -17,7 +17,7 @@
 //! 3. `P · V`: the same batching with FP16 output, each head writing its columns of the
 //!    context `[batch · seq, d]` (row stride `d`).
 //!
-//! The score and probability rows are [`row_stride`] apart so every `(item, head)` matrix starts
+//! The score and probability rows are `row_stride` apart so every `(item, head)` matrix starts
 //! on a 16-byte boundary.
 
 mod strided;
@@ -35,10 +35,10 @@ use crate::reference::deberta::RelScores;
 pub use unfused::{DebertaInputs, DebertaScratch, DebertaUnfused};
 
 /// The entry point, FP16 probabilities.
-pub const REL: &str = "nattn_deberta_rel";
+pub(crate) const REL: &str = "nattn_deberta_rel";
 
 /// The entry point, FP32 probabilities (the FP32 mode).
-pub const REL_F32: &str = "nattn_deberta_rel_f32";
+pub(crate) const REL_F32: &str = "nattn_deberta_rel_f32";
 
 /// Most positions per item: the kernel's shared row (`MAX_SEQ`).
 pub const MAX_SEQ: usize = 1024;
@@ -49,21 +49,21 @@ const THREADS: u32 = 128;
 /// Elements between rows of the content scores and the probabilities: `seq` rounded up to 8,
 /// so a matrix of `seq` such rows starts 16-byte aligned in FP32 and FP16 alike.
 #[must_use]
-pub const fn row_stride(seq: usize) -> usize {
+pub(crate) const fn row_stride(seq: usize) -> usize {
     seq.next_multiple_of(8)
 }
 
 /// `nattn_deberta_rel` and `nattn_deberta_rel_f32`, loaded. sm_80 and newer, as the rest of
 /// its area.
 #[derive(Debug)]
-pub struct DebertaRel {
+pub(crate) struct DebertaRel {
     function: CudaFunction,
     function_f32: CudaFunction,
 }
 
 /// The FP32 inputs of `nattn_deberta_rel`: content scores `[batch][heads][seq][row_stride]`,
 /// `c2p` and `p2c` `[batch][heads][seq][span2]`.
-pub type RelTerms<'a, 'b> = (
+pub(crate) type RelTerms<'a, 'b> = (
     &'a CudaView<'b, f32>,
     &'a CudaView<'b, f32>,
     &'a CudaView<'b, f32>,
@@ -75,7 +75,7 @@ impl DebertaRel {
     /// # Errors
     ///
     /// cudakit's error when the area is not compiled in or the device is older than sm_80.
-    pub fn load(runtime: &NnRuntime) -> Result<Self, Error> {
+    pub(crate) fn load(runtime: &NnRuntime) -> Result<Self, Error> {
         let kernels = runtime.load_embedded(NnKernels::Attn)?;
         Ok(Self {
             function: kernels.function(REL)?,
@@ -93,7 +93,7 @@ impl DebertaRel {
     ///
     /// [`Error::BufferLength`] for `seq` above [`MAX_SEQ`], a `span2` that is not a positive
     /// multiple of 4, or a buffer that does not match the shape; a launch error.
-    pub fn launch<T: Act>(
+    pub(crate) fn launch<T: Act>(
         &self,
         stream: &CudaStream,
         ((scores, c2p, p2c), index, lens): (

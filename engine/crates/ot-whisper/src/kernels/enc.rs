@@ -11,7 +11,7 @@ use super::{WhisperArea, WhisperKernels};
 use crate::xkv::XkvLayout;
 
 /// The `wenc` entry points the host looks up.
-pub const ENC_ENTRIES: &[&str] = &[
+pub(crate) const ENC_ENTRIES: &[&str] = &[
     IM2COL1,
     IM2COL2,
     ADD_POS,
@@ -34,15 +34,15 @@ const XKV_PACK: &str = "wenc_xkv_pack";
 const SOFTMAX_ROWS: &str = "wenc_softmax_rows";
 
 /// Threads per block of the layer-norm kernels (mimizuku's 128): one block per row.
-pub const ROW_THREADS: u32 = 128;
+pub(crate) const ROW_THREADS: u32 = 128;
 
 /// The layer-norm epsilon of every Whisper `nn.LayerNorm`; other models pass their own
 /// ([`Norm::eps`]).
-pub const LN_EPS: f32 = 1e-5;
+pub(crate) const LN_EPS: f32 = 1e-5;
 
 /// A convolution's im2col: `batch` windows of `channels` input channels over `frames` frames.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Im2col {
+pub(crate) struct Im2col {
     /// Windows in the batch.
     pub batch: usize,
     /// Input channels: `n_mels` for conv1, `d` for conv2.
@@ -58,14 +58,14 @@ pub struct Norm<'a> {
     pub w: &'a CudaView<'a, u16>,
     /// The bias.
     pub b: &'a CudaView<'a, u16>,
-    /// The epsilon added to the variance: [`LN_EPS`] for Whisper, the model config's
+    /// The epsilon added to the variance: `LN_EPS` for Whisper, the model config's
     /// `layer_norm_eps` otherwise (1e-12 for BERT, 1e-7 for DeBERTa-v2).
     pub eps: f32,
 }
 
 /// One `wenc_xkv_pack` call: which decoder layer goes to which slots.
 #[derive(Debug, Clone, Copy)]
-pub struct XkvPack<'a> {
+pub(crate) struct XkvPack<'a> {
     /// The slot of each window, on the device (the lane's `xslot`).
     pub slots: &'a CudaView<'a, i32>,
     /// The slot buffer's geometry.
@@ -76,7 +76,7 @@ pub struct XkvPack<'a> {
 
 /// The sinusoidal position table `wenc_add_pos` adds, `[period, d]` or longer.
 #[derive(Debug, Clone, Copy)]
-pub struct Positions<'a> {
+pub(crate) struct Positions<'a> {
     /// The table.
     pub table: &'a CudaView<'a, u16>,
     /// Model width, even.
@@ -131,7 +131,7 @@ impl EncoderGlue {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for mismatched buffers; a launch error.
-    pub fn softmax_rows(
+    pub(crate) fn softmax_rows(
         &self,
         stream: &CudaStream,
         scores: &CudaView<'_, f32>,
@@ -163,7 +163,7 @@ impl EncoderGlue {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `shape`; a launch error.
-    pub fn im2col1(
+    pub(crate) fn im2col1(
         &self,
         stream: &CudaStream,
         mel: &CudaView<'_, u16>,
@@ -209,7 +209,7 @@ impl EncoderGlue {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `shape`; a launch error.
-    pub fn im2col2(
+    pub(crate) fn im2col2(
         &self,
         stream: &CudaStream,
         h1: &CudaView<'_, u16>,
@@ -259,7 +259,7 @@ impl EncoderGlue {
     /// # Errors
     ///
     /// [`Error::BufferLength`] when `x` is not whole rows or `pos` too short; a launch error.
-    pub fn add_pos(
+    pub(crate) fn add_pos(
         &self,
         stream: &CudaStream,
         x: &mut CudaViewMut<'_, u16>,
@@ -435,7 +435,7 @@ impl EncoderGlue {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for mismatched buffers; a launch error.
-    pub fn xkv_pack(
+    pub(crate) fn xkv_pack(
         &self,
         stream: &CudaStream,
         src: &CudaView<'_, u16>,
@@ -519,7 +519,7 @@ fn row_grid(rows: usize) -> Result<LaunchConfig, Error> {
 }
 
 /// The `wgelu` entry points the host looks up.
-pub const GELU_ENTRIES: &[&str] = &[GELU_ERF];
+pub(crate) const GELU_ENTRIES: &[&str] = &[GELU_ERF];
 
 /// Exact-erf GELU in place over FP16 pairs.
 const GELU_ERF: &str = "wgelu_erf";

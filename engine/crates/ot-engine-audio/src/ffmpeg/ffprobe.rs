@@ -121,7 +121,7 @@ impl MediaInfo {
 
 /// Why the output is not a probe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum ParseError {
+pub(crate) enum ParseError {
     /// Not JSON.
     #[error("ffprobe printed no JSON")]
     NotJson,
@@ -276,7 +276,7 @@ fn stream(value: &Value) -> StreamInfo {
 ///
 /// # Errors
 /// [`ParseError`] when the bytes are not JSON or hold no `format` object.
-pub fn parse(bytes: &[u8]) -> Result<MediaInfo, ParseError> {
+pub(crate) fn parse(bytes: &[u8]) -> Result<MediaInfo, ParseError> {
     let root: Value = serde_json::from_slice(bytes).map_err(|_| ParseError::NotJson)?;
     let format = root.get("format").ok_or(ParseError::NoFormat)?;
     Ok(MediaInfo {

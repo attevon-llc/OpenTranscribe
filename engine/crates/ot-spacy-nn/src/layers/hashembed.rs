@@ -1,7 +1,7 @@
 //! thinc's `HashEmbed` (`thinc/layers/hashembed.py`).
 //!
 //! Each 64-bit key is hashed with the layer's seed into four 32-bit keys
-//! ([`crate::hash::murmurhash3_x86_128_uint64`]), each taken modulo the table rows, and the four
+//! (`crate::hash::murmurhash3_x86_128_uint64`), each taken modulo the table rows, and the four
 //! rows are summed into a zeroed output in key order (`NumpyOps.gather_add`,
 //! `cpu_kernels.hh:469-479`: one `saxpy` with alpha 1 per key).
 
@@ -13,7 +13,7 @@ use crate::{Error, Result};
 
 /// One hashed embedding table.
 #[derive(Clone, Debug)]
-pub struct HashEmbed {
+pub(crate) struct HashEmbed {
     table: Array2<f32>,
     seed: u32,
     column: usize,
@@ -24,7 +24,7 @@ impl HashEmbed {
     ///
     /// # Errors
     /// [`Error::Structure`] when the node lacks its table, seed or column.
-    pub fn from_node(node: &Node) -> Result<Self> {
+    pub(crate) fn from_node(node: &Node) -> Result<Self> {
         let rows = node.dim("nV")?;
         let width = node.dim("nO")?;
         let table = node.param("E", &[rows, width])?;
@@ -43,19 +43,19 @@ impl HashEmbed {
 
     /// The feature column this table reads.
     #[must_use]
-    pub fn column(&self) -> usize {
+    pub(crate) fn column(&self) -> usize {
         self.column
     }
 
     /// The output width.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub(crate) fn width(&self) -> usize {
         self.table.ncols()
     }
 
     /// Embeds one key per row.
     #[must_use]
-    pub fn forward(&self, ids: &[u64]) -> Array2<f32> {
+    pub(crate) fn forward(&self, ids: &[u64]) -> Array2<f32> {
         let rows = self.table.nrows() as u64;
         let mut out = Array2::<f32>::zeros((ids.len(), self.width()));
         for (id, mut row) in ids.iter().zip(out.rows_mut()) {

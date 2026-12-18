@@ -1,4 +1,4 @@
-//! The `nlstm` area on the device: the `nlstm_recurrence` launcher ([`LstmRecurrence`]), its
+//! The `nlstm` area on the device: the `nlstm_recurrence` launcher (`LstmRecurrence`), its
 //! tile [`Schedule`], and the bidirectional layer around it ([`BiLstm`]). Host reference:
 //! [`crate::reference::lstm`].
 //!
@@ -32,24 +32,24 @@ use super::{NnKernels, NnRuntime};
 use crate::reference::lstm::{Direction, GATES, LstmShape};
 
 pub use bilstm::{BiLstm, BiLstmInputs, BiLstmScratch, BiLstmWeights};
-pub use head::{HeadRecurrence, HeadRun, HeadWeights, head_shared_bytes};
-pub use schedule::{Schedule, TILE_HEIGHTS, WeightsIn, shared_bytes};
+pub use head::{HeadRecurrence, HeadRun, HeadWeights};
+pub use schedule::{Schedule, WeightsIn};
 
 /// The `nlstm` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[RECURRENCE, head::RECURRENCE_HEAD];
+pub(crate) const ENTRIES: &[&str] = &[RECURRENCE, head::RECURRENCE_HEAD];
 
 const RECURRENCE: &str = "nlstm_recurrence";
 
 /// Threads per block, the kernel's `THREADS`.
-pub const THREADS: u32 = 128;
+pub(crate) const THREADS: u32 = 128;
 /// Hidden units per block, the kernel's `UNITS`: a launch has `hidden / UNITS` blocks per tile.
-pub const UNITS: usize = 4;
+pub(crate) const UNITS: usize = 4;
 /// Most items per batch tile, the kernel's `TILE_ROWS`.
-pub const TILE_ROWS: usize = 32;
+pub(crate) const TILE_ROWS: usize = 32;
 
 /// `nlstm_recurrence`, loaded, with the device's shared-memory limit.
 #[derive(Debug)]
-pub struct LstmRecurrence {
+pub(crate) struct LstmRecurrence {
     function: CudaFunction,
     max_shared: usize,
 }
@@ -84,7 +84,7 @@ impl LstmRecurrence {
     ///
     /// cudakit's error when the area is not compiled in or not built for this device; the
     /// driver's when the attribute cannot be read or set.
-    pub fn load(runtime: &NnRuntime) -> Result<Self, Error> {
+    pub(crate) fn load(runtime: &NnRuntime) -> Result<Self, Error> {
         let kernels = runtime.load_embedded(NnKernels::Lstm)?;
         let function = kernels.function(RECURRENCE)?;
         let optin = runtime.gpu().context().attribute(
@@ -111,7 +111,7 @@ impl LstmRecurrence {
     ///
     /// [`Error::Unsupported`] for a width that is not a positive multiple of [`UNITS`] or whose
     /// grid the device cannot hold; the driver's error from the occupancy query.
-    pub fn schedule(
+    pub(crate) fn schedule(
         &self,
         runtime: &NnRuntime,
         (batch, hidden): (usize, usize),

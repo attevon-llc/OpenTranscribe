@@ -771,7 +771,7 @@ impl ModelRegistry {
     /// ([`EvictingGovernor::release_unused`]); returns the bytes given back. Every unload does
     /// this; the idle reaper also calls it on each tick, for blocks whose frees the device had
     /// not reached when their model's unload trimmed.
-    pub fn release_unused(&self) -> u64 {
+    pub(crate) fn release_unused(&self) -> u64 {
         self.0.gov.release_unused()
     }
 

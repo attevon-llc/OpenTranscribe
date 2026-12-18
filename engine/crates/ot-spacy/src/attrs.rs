@@ -49,7 +49,8 @@ impl Attr {
     ];
 
     /// spaCy's attribute id (its symbol id).
-    pub const fn id(self) -> u64 {
+    #[cfg(test)]
+    pub(crate) const fn id(self) -> u64 {
         match self {
             Self::IsPunct => 5,
             Self::IsSpace => 6,

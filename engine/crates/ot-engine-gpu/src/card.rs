@@ -159,7 +159,7 @@ pub struct VerifiedCard {
 impl VerifiedCard {
     /// Whether this is the card `card` names; `None` when that cannot be decided (a host index
     /// without the host's NVML numbering).
-    pub fn is(&self, card: &CardRef) -> Option<bool> {
+    pub(crate) fn is(&self, card: &CardRef) -> Option<bool> {
         match card {
             CardRef::HostIndex(i) => self.host_index.map(|h| h == *i),
             CardRef::Pci(p) => Some(self.pci == *p),

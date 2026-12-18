@@ -50,7 +50,6 @@ cargo) are run by their hooks.
 | buf format, buf lint ratchet | `buf-format`, `buf-lint-ratchet` | commit |
 | buf breaking | `buf-breaking` | push (needs history; CI checks out all of it) |
 | cargo-shear | `engine-shear`, `engine-spikes-shear`, `whisper-native-shear` | commit |
-| Rust lint ratchet | `engine-lint-ratchet` | push |
 | docstring ratchet | `guard-docstrings` | commit |
 | Markdown ratchet | `guard-markdown` | commit |
 | eslint ratchet (now includes `frontend/scripts/`) | `guard-eslint-ratchet` | push |
@@ -73,8 +72,8 @@ cargo) are run by their hooks.
   only tests use. Exceptions are `[package.metadata.cargo-shear] ignored` entries with a comment
   saying why the tool cannot see the use (generated code `include!`d from `OUT_DIR`, macro expansions,
   zlib backend selection).
-- `engine-lint-ratchet` counts `missing_debug_implementations` per crate (69 public types today) in
-  `baselines/rust_lints.txt`.
+- `missing_debug_implementations` is `deny` in `engine/Cargo.toml`: every public type implements
+  `Debug`, and `engine-clippy` fails on one that does not.
 
 Evaluated and not adopted: `clippy::pedantic` and `clippy::nursery` as groups (about 2,900 findings,
 mostly `missing_const_for_fn`, `doc_markdown`, `must_use_candidate` and numeric `cast_*` lints that need a
@@ -142,7 +141,7 @@ code, never in a baseline (a baseline freezes what existed when the gate arrived
     `f64`: remove `Eq` from the parent, the lint does not fire when a field cannot be `Eq`.
   - A type holding a trait object cannot derive `Debug`; write `impl fmt::Debug` with
     `debug_struct(..).finish_non_exhaustive()` and the fields worth printing (see
-    `ot-engine-core/src/admission.rs`). `engine-lint-ratchet` fails when a crate's count grows.
+    `ot-engine-core/src/admission.rs`). `engine-clippy` fails on a public type without `Debug`.
   - A new `ignored` entry for cargo-shear needs a reason in a comment, and `cargo shear` reports an
     entry that is no longer needed: delete it. A dependency only `[features]` name is such a case.
   - Generated prost code is `include!`d under a `#![expect(.., reason)]` in `ot-engine-proto`; a new

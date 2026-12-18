@@ -39,13 +39,13 @@ pub enum DiarError {
 impl DiarError {
     /// True when the CUDA context can no longer be trusted: the caller trips the fault latch.
     #[must_use]
-    pub const fn is_device_fault(&self) -> bool {
+    pub(crate) const fn is_device_fault(&self) -> bool {
         matches!(self, Self::DeviceFault(_))
     }
 
     /// The engine-wide error a stage returns for this failure.
     #[must_use]
-    pub fn into_engine(self) -> EngineError {
+    pub(crate) fn into_engine(self) -> EngineError {
         match self {
             Self::InvalidInput(m) => EngineError::InvalidArgument(UserMessage(m)),
             Self::OutOfMemory(m) => EngineError::Unavailable(format!("device out of memory: {m}")),

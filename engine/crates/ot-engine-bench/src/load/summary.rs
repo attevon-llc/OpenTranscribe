@@ -11,12 +11,12 @@ use super::lag::LagSummary;
 use super::mix::{Arrival, LoadMix};
 
 /// `schema` of a report.
-pub const REPORT_SCHEMA: &str = "ot-load-report/v1";
+pub(crate) const REPORT_SCHEMA: &str = "ot-load-report/v1";
 
 /// What one run measured.
 #[derive(Debug, Serialize)]
 pub struct LoadReport {
-    /// [`REPORT_SCHEMA`].
+    /// `REPORT_SCHEMA`.
     pub schema: &'static str,
     /// The mix's name.
     pub mix: String,
@@ -79,7 +79,7 @@ pub struct LiveReport {
 impl BatchReport {
     /// The report of `stats` over `timing`.
     #[must_use]
-    pub fn new(arrival: Arrival, timing: Timing, stats: &BatchStats) -> Self {
+    pub(crate) fn new(arrival: Arrival, timing: Timing, stats: &BatchStats) -> Self {
         let window = timing.window.as_secs_f64();
         Self {
             arrival,
@@ -105,7 +105,7 @@ impl BatchReport {
 impl LiveReport {
     /// The report of `sessions` sessions that `lag` was collected over.
     #[must_use]
-    pub fn new(sessions: u32, failed_sessions: Vec<String>, lag: LagSummary) -> Self {
+    pub(crate) fn new(sessions: u32, failed_sessions: Vec<String>, lag: LagSummary) -> Self {
         Self {
             sessions,
             failed_sessions,
@@ -119,7 +119,7 @@ impl LiveReport {
 impl LoadReport {
     /// A report with no side filled in yet.
     #[must_use]
-    pub fn new(mix: &LoadMix, window_s: f64) -> Self {
+    pub(crate) fn new(mix: &LoadMix, window_s: f64) -> Self {
         Self {
             schema: REPORT_SCHEMA,
             mix: mix.name.clone(),

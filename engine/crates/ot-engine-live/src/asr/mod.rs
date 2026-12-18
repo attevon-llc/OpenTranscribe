@@ -114,7 +114,7 @@ pub trait AsrSession: Send {
 }
 
 /// The wait [`AsrSession::stopped`] returns.
-pub type StopFlush = Pin<Box<dyn Future<Output = ()> + Send>>;
+pub(crate) type StopFlush = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The languages an engine transcribes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,7 +159,7 @@ impl LanguageCover {
 
 /// Why no engine could be resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum ResolveError {
+pub(crate) enum ResolveError {
     /// The token does not allow the engine asked for.
     #[error("the token does not allow the engine")]
     NotAllowed,
@@ -187,7 +187,7 @@ pub enum ResolveError {
 ///
 /// `None` when no engine serves the language: the session is diarization only.
 #[must_use]
-pub fn resolve_auto(
+pub(crate) fn resolve_auto(
     language: &str,
     serves: impl Fn(LiveEngineKind) -> bool,
 ) -> Option<(LiveEngineKind, &'static str)> {
@@ -214,7 +214,7 @@ pub fn resolve_auto(
 ///
 /// [`ResolveError`]: the token refuses the engine, the engine cannot serve the language, no
 /// engine serves it, or the engine that would serve it is full.
-pub fn resolve(
+pub(crate) fn resolve(
     asked: Option<LiveEngineKind>,
     language: &str,
     allowed: &[LiveEngineKind],

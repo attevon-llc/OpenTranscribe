@@ -2,7 +2,7 @@
 //!
 //! A child is spawned from one long-lived thread ([`spawn_child`]), with its standard streams as
 //! pipes, an empty environment, every inherited descriptor closed on exec, and the sandbox entered
-//! between fork and exec ([`crate::sandbox::Prepared::enter`]). A pidfd is opened for it at once,
+//! between fork and exec (`crate::sandbox::Prepared::enter`). A pidfd is opened for it at once,
 //! so a later signal can never reach a recycled pid.
 //!
 //! Ending a child ([`reap`]): close its input and wait a grace; SIGTERM and wait again; then
@@ -52,7 +52,7 @@ pub enum ExitKind {
 
 impl ExitKind {
     /// The failure label for a child that ended without finishing its job.
-    pub fn failure_reason(self) -> FailureReason {
+    pub(crate) fn failure_reason(self) -> FailureReason {
         match self {
             Self::Signal(s) if s == Signal::SYS.as_raw() => FailureReason::Seccomp,
             // SIGXCPU at the soft limit. A bare SIGKILL is not claimed as a CPU limit: the soft
@@ -122,7 +122,7 @@ pub struct Spawned {
     unsafe_code,
     reason = "pre_exec is unsafe; the closure only makes system calls (Prepared::enter)"
 )]
-pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
+pub(crate) fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
     close_inherited_on_exec()?;
     let prepared =
         Arc::new(Prepared::new(&command.sandbox).map_err(|e| io::Error::other(e.to_string()))?);
@@ -163,7 +163,7 @@ pub fn spawn(command: &ChildCommand) -> io::Result<Spawned> {
     unsafe_code,
     reason = "a descriptor known only by its number in /proc/self/fd is borrowed to set its flag"
 )]
-pub fn close_inherited_on_exec() -> io::Result<()> {
+pub(crate) fn close_inherited_on_exec() -> io::Result<()> {
     let dir = rustix::fs::openat(
         rustix::fs::CWD,
         "/proc/self/fd",
@@ -201,7 +201,7 @@ pub fn close_inherited_on_exec() -> io::Result<()> {
     Ok(())
 }
 
-/// Starts `command` from the dedicated spawner thread (see [`spawn`] for what the child gets).
+/// Starts `command` from the dedicated spawner thread (see `spawn` for what the child gets).
 ///
 /// # Errors
 /// I/O errors from the sandbox or the spawn.
@@ -288,7 +288,7 @@ pub async fn reap(
 }
 
 /// How a finished child ended.
-pub fn exit_kind(status: std::process::ExitStatus) -> ExitKind {
+pub(crate) fn exit_kind(status: std::process::ExitStatus) -> ExitKind {
     status.signal().map_or_else(
         || ExitKind::Code(status.code().unwrap_or(-1)),
         ExitKind::Signal,

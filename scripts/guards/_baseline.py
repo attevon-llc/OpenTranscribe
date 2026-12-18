@@ -329,10 +329,12 @@ def finish_ratchet(
     unit: str,
     heading: str,
     ok_message: str,
+    allowlist: dict[str, Entry] | None = None,
 ) -> int:
     """Shared tail of a per-key ratchet guard: optional ``--tighten``, compare, print, exit code.
 
-    Under ``--empty`` the ``baseline`` passed in is ignored and nothing is written.
+    Under ``--empty`` the ``baseline`` passed in is ignored and nothing is written; an
+    ``allowlist`` still applies.
     """
     empty = getattr(args, 'empty', False)
     if empty:
@@ -341,7 +343,7 @@ def finish_ratchet(
         changed = tighten(path, findings, baseline) if path.exists() else 0
         print(f'tightened {changed} baseline lines in {path}')
         baseline = load(path)
-    errors = compare(findings, baseline, unit=unit)
+    errors = compare(findings, baseline, unit=unit, allowlist=allowlist)
     if not (args.tighten or empty) and self_tighten(path, errors, findings, baseline):
         return 1
     if errors:
@@ -365,13 +367,16 @@ def run_scan_guard(
     heading: str,
     ok_message: Callable[[dict[str, int]], str],
     catch: tuple[type[BaseException], ...] = (),
+    allowlist_name: str | None = None,
+    allowlist_classes: tuple[str, ...] = ALLOWLIST_CLASSES,
 ) -> int:
     """Shared ``main`` of a guard that counts findings per key and ratchets them.
 
     Parses the common flags (``--root``, ``--baseline``, ``--tighten``, ``--write-baseline``,
     ``--empty``), finds the repo root from ``marker`` (a path that exists only at the root), runs
     ``scan(root)`` and hands the counts to :func:`finish_ratchet`. ``ScanError`` and ``ValueError`` (plus ``catch``)
-    exit 2: an unusable scan is never a pass.
+    exit 2: an unusable scan is never a pass. With ``allowlist_name`` the guard also reads
+    ``allowlists/<allowlist_name>`` (reasons start with one of ``allowlist_classes``).
     """
     parser = argparse.ArgumentParser(description=doc.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=None, help='repository root (default: found)')
@@ -384,8 +389,14 @@ def run_scan_guard(
         root = args.root or find_root(here, (marker,))
         baseline_path = args.baseline or (root / 'scripts' / 'guards' / 'baselines' / baseline_name)
         findings = scan(root)
+        allowlist = None
+        if allowlist_name is not None:
+            allowlist = load_allowlist(
+                root / 'scripts' / 'guards' / 'allowlists' / allowlist_name, allowlist_classes
+            )
         if args.write_baseline:
-            return run_write_baseline(args, baseline_path, findings)
+            debt = {k: v for k, v in findings.items() if k not in (allowlist or {})}
+            return run_write_baseline(args, baseline_path, debt)
         baseline = load_baseline(args, baseline_path)
     except handled as exc:
         print(f'error: {exc}', file=sys.stderr)
@@ -398,4 +409,5 @@ def run_scan_guard(
         unit=unit,
         heading=heading,
         ok_message=ok_message(findings),
+        allowlist=allowlist,
     )

@@ -8,7 +8,7 @@ use std::ops::Range;
 
 /// One chunk: its time span on the file timeline and the words it holds.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Chunk {
+pub(crate) struct Chunk {
     /// Start, seconds.
     pub start_s: f64,
     /// End, seconds.
@@ -20,7 +20,7 @@ pub struct Chunk {
 /// The chunks of a segment `[start_s, end_s)` whose words carry Whisper times `(start, end)`,
 /// each at most `max_s` long unless a single word is longer.
 #[must_use]
-pub fn chunks(start_s: f64, end_s: f64, words: &[(f64, f64)], max_s: f64) -> Vec<Chunk> {
+pub(crate) fn chunks(start_s: f64, end_s: f64, words: &[(f64, f64)], max_s: f64) -> Vec<Chunk> {
     let mut out = Vec::new();
     if words.is_empty() {
         return out;

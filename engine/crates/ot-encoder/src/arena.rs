@@ -8,8 +8,8 @@
 //! ([`crate::runner::Programs::arena_sizes`]), so a pass never outgrows it.
 //!
 //! Loading a model whose passes need more grows the arena: new buffers, a new
-//! [`DeviceArena::generation`], and every graph recorded against the old buffers is dropped
-//! before its next launch ([`crate::graph::GraphSlots`]).
+//! `DeviceArena::generation`, and every graph recorded against the old buffers is dropped
+//! before its next launch (`crate::graph::GraphSlots`).
 
 use std::sync::Arc;
 
@@ -20,11 +20,12 @@ use ot_nn::reference::deberta::{DebertaAttention, RelPositions};
 use crate::program::{ArenaSizes, Buf};
 
 /// The arena budget for every encoder on one GPU, in bytes.
-pub const BUDGET_BYTES: usize = 512 << 20;
+#[cfg(test)]
+pub(crate) const BUDGET_BYTES: usize = 512 << 20;
 
 /// The arena's device buffers.
 #[derive(Debug)]
-pub struct DeviceArena {
+pub(crate) struct DeviceArena {
     sizes: ArenaSizes,
     generation: u64,
     pub(crate) half: [CudaSlice<u16>; 4],
@@ -65,7 +66,7 @@ impl DeviceArena {
     /// # Errors
     ///
     /// cudakit's error when an allocation or copy fails.
-    pub fn new(stream: &Arc<CudaStream>, sizes: ArenaSizes) -> Result<Self, cudakit::Error> {
+    pub(crate) fn new(stream: &Arc<CudaStream>, sizes: ArenaSizes) -> Result<Self, cudakit::Error> {
         let [x, dx, mid, wide] = sizes.half;
         let [x32, dx32, mid32, wide32] = sizes.single;
         let [f0, f1] = sizes.float;
@@ -110,7 +111,7 @@ impl DeviceArena {
     /// # Errors
     ///
     /// cudakit's error when an allocation fails; the old buffers are kept then.
-    pub fn reserve(
+    pub(crate) fn reserve(
         &mut self,
         stream: &Arc<CudaStream>,
         need: ArenaSizes,
@@ -126,20 +127,8 @@ impl DeviceArena {
 
     /// The current buffers' generation.
     #[must_use]
-    pub fn generation(&self) -> u64 {
+    pub(crate) fn generation(&self) -> u64 {
         self.generation
-    }
-
-    /// The buffer sizes.
-    #[must_use]
-    pub fn sizes(&self) -> ArenaSizes {
-        self.sizes
-    }
-
-    /// Device bytes held.
-    #[must_use]
-    pub fn bytes(&self) -> usize {
-        self.sizes.bytes()
     }
 }
 

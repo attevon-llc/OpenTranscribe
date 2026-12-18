@@ -58,7 +58,7 @@ impl PlaybackSettings {
     /// Sessions the table holds (active or idle) before it evicts the least recently used idle
     /// one: eight per job slot.
     #[must_use]
-    pub fn max_registered(&self) -> usize {
+    pub(crate) fn max_registered(&self) -> usize {
         self.max_sessions.saturating_mul(8).max(1)
     }
 }

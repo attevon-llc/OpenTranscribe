@@ -59,7 +59,7 @@ pub enum DecodeError {
 
 /// The engine's coarse error class for a decode failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ErrorClass {
+pub(crate) enum ErrorClass {
     /// The user's file is at fault (maps to `INVALID_ARGUMENT`, the file goes to ERROR).
     InvalidMedia,
     /// The decode ran and failed (`audio_decode`).
@@ -73,23 +73,23 @@ pub enum ErrorClass {
 /// The user-facing sentences. One table; `backend/tests/unit/test_engine_audio_error_texts.py` pins it.
 pub mod text {
     /// A zero-length file.
-    pub const EMPTY: &str = "This file is empty and contains no content to process.";
+    pub(crate) const EMPTY: &str = "This file is empty and contains no content to process.";
     /// No audio stream in a container.
     pub const NO_AUDIO: &str = "This video file does not contain any audio tracks. Please upload a video with audio or an audio file directly.";
     /// A damaged or non-media file.
-    pub const CORRUPT: &str = "This file appears to be corrupted or is not a valid audio/video file. Please check the file and try uploading again.";
+    pub(crate) const CORRUPT: &str = "This file appears to be corrupted or is not a valid audio/video file. Please check the file and try uploading again.";
     /// A format nothing can decode.
-    pub const UNSUPPORTED: &str = "This file format is not supported. Please convert to a common format like MP3, WAV, or MP4 and try again.";
+    pub(crate) const UNSUPPORTED: &str = "This file format is not supported. Please convert to a common format like MP3, WAV, or MP4 and try again.";
     /// Encrypted media.
-    pub const DRM: &str =
+    pub(crate) const DRM: &str =
         "This file appears to be DRM-protected or encrypted and cannot be processed.";
     /// Nothing came out of the decoder.
-    pub const NO_OUTPUT: &str =
+    pub(crate) const NO_OUTPUT: &str =
         "Audio conversion produced no output - file may be corrupted or not contain valid audio";
     /// Anything else.
-    pub const GENERIC: &str = "Unable to process this file as audio/video content. The file may be corrupted, password-protected, or in an unsupported format.";
+    pub(crate) const GENERIC: &str = "Unable to process this file as audio/video content. The file may be corrupted, password-protected, or in an unsupported format.";
     /// The start of the missing-track sentence; the track number follows.
-    pub const NO_TRACK_PREFIX: &str = "This file has no audio track ";
+    pub(crate) const NO_TRACK_PREFIX: &str = "This file has no audio track ";
 }
 
 impl DecodeError {
@@ -122,7 +122,7 @@ impl DecodeError {
     }
 
     /// The coarse class.
-    pub fn class(&self) -> ErrorClass {
+    pub(crate) fn class(&self) -> ErrorClass {
         match self {
             Self::EmptyInput
             | Self::NoAudioStream

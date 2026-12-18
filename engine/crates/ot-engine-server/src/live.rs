@@ -189,6 +189,7 @@ fn build(
         admission,
         sources,
         metrics,
+        #[cfg(feature = "parakeet")]
         registry: card.map(|c| &c.registry),
         control: aimd.as_ref(),
     };

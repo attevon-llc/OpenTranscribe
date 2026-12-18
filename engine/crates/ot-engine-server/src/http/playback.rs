@@ -46,7 +46,7 @@ use tower_http::timeout::TimeoutLayer;
 use crate::secret::Secret;
 
 /// How often idle sessions and the cache are swept.
-pub const SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+pub(crate) const SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 
 /// The service's bounds from `[playback]`.
 #[must_use]

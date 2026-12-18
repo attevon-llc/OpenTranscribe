@@ -69,12 +69,6 @@ impl ArcEager {
         })
     }
 
-    /// Label strings, by label index.
-    #[must_use]
-    pub fn labels(&self) -> &[String] {
-        &self.labels
-    }
-
     /// The move classes, in model output order.
     #[must_use]
     pub fn moves(&self) -> &[MoveClass] {

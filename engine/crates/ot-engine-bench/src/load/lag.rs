@@ -20,7 +20,7 @@ use crate::sim::LineSink;
 
 /// What the lag sink collected.
 #[derive(Debug, Default)]
-pub struct Lag {
+pub(crate) struct Lag {
     frames: BTreeMap<usize, Vec<(u64, u64)>>,
     by_type: BTreeMap<String, LatencyHist>,
     events: u64,
@@ -29,7 +29,7 @@ pub struct Lag {
 
 /// What a report keeps of [`Lag`].
 #[derive(Debug, Clone, PartialEq)]
-pub struct LagSummary {
+pub(crate) struct LagSummary {
     /// Events received over every session.
     pub events: u64,
     /// `error` events and harness-level connection problems.
@@ -76,7 +76,7 @@ impl Lag {
 
     /// The summary so far.
     #[must_use]
-    pub fn summary(&self) -> LagSummary {
+    pub(crate) fn summary(&self) -> LagSummary {
         LagSummary {
             events: self.events,
             errors: self.errors,
@@ -91,19 +91,19 @@ impl Lag {
 
 /// A [`LineSink`] feeding a [`Lag`] that the caller keeps a handle to.
 #[derive(Debug, Clone, Default)]
-pub struct LagSink {
+pub(crate) struct LagSink {
     lag: Arc<Mutex<Lag>>,
 }
 
 impl LagSink {
     /// An empty sink.
     #[must_use]
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
     /// The collected lag.
-    pub fn lag(&self) -> MutexGuard<'_, Lag> {
+    pub(crate) fn lag(&self) -> MutexGuard<'_, Lag> {
         self.lag.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

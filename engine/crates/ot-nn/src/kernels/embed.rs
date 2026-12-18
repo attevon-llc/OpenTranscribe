@@ -11,7 +11,7 @@ use super::{Act, NnKernels, NnRuntime};
 use crate::reference::embed::EmbedShape;
 
 /// The `nembed` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[EMBED_LN, EMBED_LN_F32];
+pub(crate) const ENTRIES: &[&str] = &[EMBED_LN, EMBED_LN_F32];
 
 const EMBED_LN: &str = "nembed_ln";
 const EMBED_LN_F32: &str = "nembed_ln_f32";
@@ -20,7 +20,7 @@ const EMBED_LN_F32: &str = "nembed_ln_f32";
 pub const MAX_D: usize = 1024;
 
 /// Threads per block, one block per token row.
-pub const ROW_THREADS: u32 = 128;
+pub(crate) const ROW_THREADS: u32 = 128;
 
 /// The device tables of one model's embedding block: FP16 bits, or FP32 in the FP32 mode.
 #[derive(Debug, Clone, Copy)]

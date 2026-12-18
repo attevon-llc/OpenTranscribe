@@ -78,7 +78,7 @@ pub struct MatMut<'a> {
 impl<'a> MatMut<'a> {
     /// `rows × cols` over `data` with leading dimension `ld`.
     #[must_use]
-    pub fn new(data: &'a mut [f32], rows: usize, cols: usize, ld: usize) -> Self {
+    pub(crate) fn new(data: &'a mut [f32], rows: usize, cols: usize, ld: usize) -> Self {
         Self {
             data,
             rows,

@@ -1,5 +1,6 @@
 ---
 ---
+{/*shot: settings-model-library*/}
 
 import ModelLicences from '../installation/_generated/model-licences.md';
 

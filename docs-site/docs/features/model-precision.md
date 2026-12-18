@@ -1,6 +1,7 @@
 ---
 sidebar_label: Model precision (FP16, INT8)
 ---
+{/*shot: settings-model-precision*/}
 
 # Model precision: FP16 and INT8
 

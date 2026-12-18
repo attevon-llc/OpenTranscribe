@@ -167,7 +167,7 @@ def find_matching_clusters(
         for hit in response["hits"]["hits"]:
             score = hit["_score"]
             # OpenSearch Lucene engine with cosinesimil space returns:
-            #   score = (1 + cosine_similarity) / 2
+            # a score of (1 + cosine_similarity) / 2.
             # Convert back to raw cosine similarity for threshold comparison.
             cosine_sim = raw_cosine_from_opensearch_score(score)
             if cosine_sim < threshold:

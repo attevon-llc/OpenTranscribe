@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from functools import cache
 from pathlib import Path
 
@@ -102,3 +103,52 @@ def test_security_scan_reads_the_vex_from_this_directory() -> None:
     text = GRYPE_LIB.read_text(encoding="utf-8")
     assert 'VEX_DIR="${SCRIPT_DIR}/../security/vex"' in text
     assert '"${VEX_DIR}"/*.openvex.json' in text
+
+
+def _vex_doc(tmp_path: Path, **statement: object) -> Path:
+    body = {
+        "vulnerability": {"name": "CVE-2026-100001"},
+        "products": [{"@id": "pkg:generic/ffmpeg@9.1"}],
+        "status": "not_affected",
+        **statement,
+    }
+    doc = {
+        "@context": "https://openvex.dev/ns/v0.2.0",
+        "@id": "https://example.invalid/vex",
+        "author": "t",
+        "timestamp": "2026-12-18T00:00:00Z",
+        "version": 1,
+        "statements": [body],
+    }
+    path = tmp_path / "x.openvex.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
+
+def _documents_accepted(vex_dir: Path) -> int:
+    """Exit status of the grype leg's own document check, pointed at ``vex_dir``."""
+    script = (
+        f'SCRIPT_DIR="{REPO / "scripts"}"; . "{GRYPE_LIB}"; VEX_DIR="{vex_dir}"; '
+        "grype_vex_documents >/dev/null"
+    )
+    return subprocess.run(["bash", "-c", script], capture_output=True, check=False).returncode
+
+
+def test_a_statement_with_no_justification_is_rejected(tmp_path: Path) -> None:
+    """OpenVEX: a not_affected statement says why. One with no label must stop the scan."""
+    _vex_doc(tmp_path, impact_statement="not compiled in")
+    assert _documents_accepted(tmp_path) != 0
+
+
+def test_a_statement_with_no_written_reason_is_rejected(tmp_path: Path) -> None:
+    _vex_doc(tmp_path, justification="vulnerable_code_not_present")
+    assert _documents_accepted(tmp_path) != 0
+
+
+def test_a_justified_statement_is_accepted(tmp_path: Path) -> None:
+    _vex_doc(tmp_path, justification="vulnerable_code_not_present", impact_statement="off")
+    assert _documents_accepted(tmp_path) == 0
+
+
+def test_the_committed_documents_pass_the_check() -> None:
+    assert _documents_accepted(VEX_DIR) == 0

@@ -81,9 +81,32 @@ WHISPER_LANGUAGE_COUNT = 99
 
 # The 25 languages of NVIDIA's model card for Parakeet TDT 0.6B v3.
 PARAKEET_V3_LANGUAGES: tuple[str, ...] = (
-    "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it",
-    "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk",
-)  # fmt: skip
+    "bg",
+    "cs",
+    "da",
+    "de",
+    "el",
+    "en",
+    "es",
+    "et",
+    "fi",
+    "fr",
+    "hr",
+    "hu",
+    "it",
+    "lt",
+    "lv",
+    "mt",
+    "nl",
+    "pl",
+    "pt",
+    "ro",
+    "ru",
+    "sk",
+    "sl",
+    "sv",
+    "uk",
+)
 
 # The spike-measured bias of Parakeet word times; to be replaced by the benchmark value.
 PARAKEET_TIMING_OFFSET_MS = -40

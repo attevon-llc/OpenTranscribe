@@ -65,6 +65,7 @@ def _phase2_lookup(
     Args:
         phase2_resp: OpenSearch collapse query response.
         query: Original query string (for inner-hit processing).
+        sources: Match sources enabled for this search (``None`` means all).
 
     Returns:
         Dict mapping file_uuid to occurrence/highlight details.
@@ -133,6 +134,7 @@ def _build_search_hit_from_bucket(
         bucket: Phase 1 aggregation bucket for one file.
         p2: Phase 2 lookup entry for the same file (may be None).
         query_lower: Lower-cased query for speaker-match detection.
+        sources: Match sources enabled for this search (``None`` means all).
 
     Returns:
         SearchHit, or None if the file has no usable occurrences.
@@ -241,6 +243,8 @@ def _search_with_two_phase(
             (#363). Passed down rather than re-read from settings so an A/B
             arm cannot lose its strategy on the way to the wire.
         space: The tenant's space; both phases read its alias and embed with its model.
+        service: The search service the query runs on.
+        sources: Match sources enabled for this search (``None`` means all).
 
     Returns:
         SearchResponse with correctly sorted and paginated results.

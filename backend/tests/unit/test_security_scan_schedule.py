@@ -19,7 +19,7 @@ import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
 
-IMAGE_JOBS = ("build-and-scan-backend", "build-and-scan-frontend")
+IMAGE_JOBS = ("plan", "build-and-scan")
 SCHEDULED_JOBS = ("dockerfile-lint", "dependency-scan", "dependency-audit")
 
 _TOKEN_RE = re.compile(r"\s*(?:(==|!=|&&|\|\||\(|\))|'([^']*)'|([A-Za-z_][\w.]*))")
@@ -167,16 +167,28 @@ def test_image_jobs_skip_on_schedule_and_pr(job: str) -> None:
     )
 
 
-@pytest.mark.parametrize(
-    ("job", "component"),
-    [("build-and-scan-backend", "backend"), ("build-and-scan-frontend", "frontend")],
-)
-def test_image_jobs_run_on_dispatch(job: str, component: str) -> None:
+@pytest.mark.parametrize("job", IMAGE_JOBS)
+def test_image_jobs_run_on_dispatch(job: str) -> None:
     j = _jobs()[job]
     assert _job_runs(j, _ctx("workflow_dispatch", "all"))
-    assert _job_runs(j, _ctx("workflow_dispatch", component))
-    other = "frontend" if component == "backend" else "backend"
-    assert not _job_runs(j, _ctx("workflow_dispatch", other))
+    assert _job_runs(j, _ctx("workflow_dispatch", "engine-lite"))
+
+
+def test_the_image_matrix_comes_from_list_platforms_not_a_hand_list() -> None:
+    jobs = _jobs()
+    steps = jobs["plan"]["steps"]
+    assert isinstance(steps, list)
+    assert any("docker-build-push.sh list-platforms" in str(s.get("run", "")) for s in steps)
+    strategy = jobs["build-and-scan"]["strategy"]
+    assert isinstance(strategy, dict)
+    assert "needs.plan.outputs.components" in str(strategy["matrix"])
+
+
+def test_no_pip_audit_step_only_warns() -> None:
+    text = (WORKFLOWS / "security-scan.yml").read_text()
+    assert "pip-audit" not in "\n".join(
+        line for line in text.splitlines() if "||" in line and "echo" in line
+    )
 
 
 @pytest.mark.parametrize("job", SCHEDULED_JOBS)
@@ -199,7 +211,7 @@ def test_summary_job_always_runs_and_covers_every_job() -> None:
     assert summary["if"] == "always()"
     needs = summary["needs"]
     assert isinstance(needs, list)
-    assert set(needs) == set(jobs) - {"summary"}
+    assert set(needs) == set(jobs) - {"summary", "plan"}  # plan only feeds build-and-scan
 
 
 def test_schedule_trigger_and_dispatch_kept() -> None:
@@ -226,7 +238,7 @@ def _upload_steps(job: dict[str, object]) -> list[dict[str, object]]:
     ]
 
 
-@pytest.mark.parametrize("job", ["dependency-scan", "dependency-audit", *IMAGE_JOBS])
+@pytest.mark.parametrize("job", ["dependency-scan", "dependency-audit", "build-and-scan"])
 def test_scan_jobs_upload_an_artifact_with_retention_and_hard_missing_file(job: str) -> None:
     uploads = _upload_steps(_jobs()[job])
     assert uploads, f"{job} uploads no artifact"
@@ -272,7 +284,7 @@ def test_security_events_write_is_job_level_only() -> None:
             assert grants.get("contents") in (None, "read")
             if grants.get("security-events") == "write":
                 writers.add(job_name)
-        assert writers <= {"build-and-scan-backend", "build-and-scan-frontend", "osv-scan"}
+        assert writers <= {"build-and-scan", "osv-scan"}
 
 
 # --- osv-scanner.yml ---
@@ -338,30 +350,10 @@ def _run_step(
     )
 
 
-_PIP_OK = (
-    'out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done\n'
-    'echo \'{"dependencies":[{"name":"requests","version":"2.19.0","vulns":'
-    '[{"id":"PYSEC-1","fix_versions":["2.20.0"]}]}],"fixes":[]}\' > "$out"; exit 1'
-)
-_PIP_CRASH = "echo boom >&2; exit 2"
 _NPM_OK = (
     '[ "$1" = ci ] && exit 0\necho \'{"metadata":{"vulnerabilities":{"low":1,"high":2}}}\'; exit 1'
 )
 _NPM_CRASH = '[ "$1" = ci ] && exit 0\nexit 1'  # leaves the redirect target empty
-
-
-def test_pip_audit_step_passes_with_findings_and_renders_them(tmp_path: Path) -> None:
-    res = _run_step(_step_run("dependency-audit", "pip-audit"), tmp_path, {"pip-audit": _PIP_OK})
-    assert res.returncode == 0, res.stderr
-    summary = (tmp_path / "summary.md").read_text()
-    assert "requests" in summary
-    assert "PYSEC-1" in summary
-
-
-def test_pip_audit_step_fails_when_the_tool_writes_no_report(tmp_path: Path) -> None:
-    res = _run_step(_step_run("dependency-audit", "pip-audit"), tmp_path, {"pip-audit": _PIP_CRASH})
-    assert res.returncode != 0
-    assert "::error::" in res.stdout
 
 
 def test_npm_audit_step_passes_with_findings(tmp_path: Path) -> None:
@@ -394,19 +386,15 @@ def test_every_security_scan_job_has_a_timeout() -> None:
     assert missing == []
 
 
-def test_pip_installs_are_pinned_to_exact_versions() -> None:
-    run = _step_run("dependency-audit", "Install")
-    assert re.search(r"pip==\d+(\.\d+)+", run)
-    assert re.search(r"pip-audit==\d+(\.\d+)+", run)
-    assert "--upgrade" not in run
-
-
-def test_pip_audit_resolves_requirements_once() -> None:
-    steps = _jobs()["dependency-audit"]["steps"]
-    assert isinstance(steps, list)
-    runs = " ".join(str(s.get("run", "")) for s in steps if isinstance(s, dict))
-    assert runs.count("pip-audit -r") == 1
-
-
 def test_trivy_summary_counts_secrets_as_well() -> None:
     assert ".Secrets[]?" in _step_run("dependency-scan", "Summarize Trivy")
+
+
+def test_dependency_audit_has_one_blocking_python_check_and_no_warn_only_step() -> None:
+    """pip is audited by dependency-audit.py (with its allowlist); no step may echo past a failure."""
+    text = (WORKFLOWS / "security-scan.yml").read_text()
+    assert "pip-audit ==" not in text and "pip-audit -r" not in text
+    steps = _jobs()["dependency-audit"]["steps"]
+    assert isinstance(steps, list)
+    last = str(steps[-1].get("run", ""))
+    assert "scripts/security/dependency-audit.py --only npm,pip" in last

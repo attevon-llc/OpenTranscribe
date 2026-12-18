@@ -75,6 +75,7 @@ class TagMutations:
     """
 
     def __init__(self, db: Session, rights: TagWriteRights) -> None:
+        """Bind the mutations to ``db`` and the caller's write ``rights`` (which carry the scope)."""
         self.db = db
         self.rights = rights
         self.scope = rights.scope

@@ -1,5 +1,4 @@
-"""
-Task recovery and monitoring configuration.
+"""Task recovery and monitoring configuration.
 
 This module centralizes all configuration related to task recovery,
 monitoring thresholds, and recovery policies.
@@ -160,6 +159,7 @@ class TaskRecoveryConfig:
     OOM_BACKOFF_BASE_MINUTES: int = 10  # Base delay for exponential backoff (2^n * this value)
 
     def __post_init__(self) -> None:
+        """Fill in the default task durations when none were given."""
         if self.MAX_TASK_DURATIONS is None:
             self.MAX_TASK_DURATIONS = _default_max_task_durations()
         if self.TRANSCRIPTION_HEARTBEAT_TTL <= self.TRANSCRIPTION_HEARTBEAT_INTERVAL:

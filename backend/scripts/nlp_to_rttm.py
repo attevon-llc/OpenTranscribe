@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=Path("."),
+        default=Path(),
         help="Directory for reference.rttm + reference.words.json (default: cwd)",
     )
     parser.add_argument("--uri", default="file", help="RTTM uri/recording id (default: file)")

@@ -94,6 +94,7 @@ class TelemetryRefusedError(Exception):
     """Turning the report on was refused; ``reasons`` are :func:`off_reasons` codes."""
 
     def __init__(self, reasons: list[TelemetryOffReason]) -> None:
+        """Name the ``reasons`` telemetry is switched off."""
         super().__init__(", ".join(reasons))
         self.reasons = reasons
 

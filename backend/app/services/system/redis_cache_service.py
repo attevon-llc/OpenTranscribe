@@ -1,5 +1,4 @@
-"""
-Redis cache service for API response caching with push-based invalidation.
+"""Redis cache service for API response caching with push-based invalidation.
 
 Provides a cache-aside pattern where backend endpoints check Redis before
 querying PostgreSQL. Cache invalidation is triggered on writes and pushed
@@ -75,6 +74,7 @@ class RedisCacheService:
     """
 
     def __init__(self) -> None:
+        """Start without a connection; one is made on first use."""
         self._redis: Any = None
         #: Monotonic deadline before which no further connection is attempted.
         self._unavailable_until: float | None = None
@@ -223,8 +223,9 @@ class RedisCacheService:
     # ------------------------------------------------------------------
 
     def _push_invalidation(self, user_id: int, scope: str) -> None:
-        """Push a cache invalidation notification through the existing
-        Redis pub/sub channel so the frontend can refresh stale data.
+        """Push a cache invalidation notification so the frontend can refresh stale data.
+
+        It goes through the existing Redis pub/sub channel.
 
         Uses the same ``websocket_notifications`` channel that the
         WebSocket subscriber in ``app.api.websockets.redis_bridge`` listens on.

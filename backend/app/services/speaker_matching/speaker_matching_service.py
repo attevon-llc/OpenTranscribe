@@ -1,3 +1,5 @@
+"""The speaker-matching service: one entry point over the matching, storage and profile mixins."""
+
 from __future__ import annotations
 
 import logging
@@ -43,6 +45,7 @@ class SpeakerMatchingService:
     """
 
     def __init__(self, db: Session):
+        """Bind the service to ``db``; no model revision is declared until the caller sets one."""
         self.db = db
         #: The model that produced the vectors this service stores, when its caller knows it
         #: (the engine voiceprint stage); every voiceprint write is refused for any other
@@ -107,8 +110,7 @@ class SpeakerMatchingService:
         return self._voiceprints_allowed(user_id, organization_id), organization_id
 
     def get_confidence_level(self, confidence: float) -> str:
-        """
-        Determine the confidence level for UI display.
+        """Determine the confidence level for UI display.
 
         Args:
             confidence: Confidence score (0-1)

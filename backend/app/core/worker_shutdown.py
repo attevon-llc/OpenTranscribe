@@ -23,8 +23,10 @@ _SHUTDOWN = threading.Event()
 
 
 def mark_shutting_down() -> None:
-    """Arm the shutdown flag. Wired to ``worker_shutting_down`` — fires **before** the
-    task pool has drained, while a task may still be running.
+    """Arm the shutdown flag.
+
+    Wired to ``worker_shutting_down`` — fires **before** the task pool has drained, while a task
+    may still be running.
 
     Must do NOTHING else: the stages themselves stand down at their next checkpoint.
     """

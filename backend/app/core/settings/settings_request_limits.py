@@ -11,6 +11,8 @@ from pydantic_settings import BaseSettings
 
 
 class RequestLimitSettings(BaseSettings):
+    """Limits on request size and duration."""
+
     # Global server-side upload ceiling, in bytes (issue #284 A0.12). Matches the 15 GB
     # the UI advertises and the yt-dlp `max_filesize`. Before this there was NO
     # server-side ceiling in community: the only limit lived in the browser, so a client

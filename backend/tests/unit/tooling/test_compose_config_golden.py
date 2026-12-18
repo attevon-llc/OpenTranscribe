@@ -113,6 +113,12 @@ CHAINS: dict[str, tuple[str, ...]] = {
         "demo",
         "demo-cloudflare",
     ),
+    # The home layout of the tiny and small footprints (FP-2): the overlay is last in a chain.
+    "dev-home": (*DEV, "home"),
+    "prod-home": (*PROD, "home"),
+    "prod-lite-home": (*PROD, "lite", "home"),
+    "prod-gpu-home": (*PROD, "gpu", "engine-gpu", "home"),
+    "prod-backup-home": (*PROD, "backup", "home"),
 }
 
 _REQUIRED_VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):?\?")

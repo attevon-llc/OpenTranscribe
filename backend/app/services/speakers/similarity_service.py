@@ -58,8 +58,7 @@ class SimilarityService:
         exclude_ids: list[int] | None = None,
         organization_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        """
-        High-performance OpenSearch kNN similarity search with advanced features.
+        """High-performance OpenSearch kNN similarity search with advanced features.
 
         Leverages OpenSearch's native HNSW algorithm with cosine similarity for
         optimal performance at scale.

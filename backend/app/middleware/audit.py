@@ -1,5 +1,4 @@
-"""
-Audit Middleware for Request ID Tracking.
+"""Audit Middleware for Request ID Tracking.
 
 Assigns a unique request ID to each incoming request and makes it available
 throughout the request lifecycle for audit logging correlation.
@@ -35,8 +34,7 @@ __all__ = [
 
 
 class AuditMiddleware:
-    """
-    Pure ASGI middleware that assigns unique request IDs for audit log correlation.
+    """Pure ASGI middleware that assigns unique request IDs for audit log correlation.
 
     The request ID is:
     - Generated as a UUID4 if not provided
@@ -48,9 +46,11 @@ class AuditMiddleware:
     REQUEST_ID_HEADER = "X-Request-ID"
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Stamp the request id (taken from the header or generated) for the duration of the request."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -75,8 +75,7 @@ class AuditMiddleware:
         await self.app(scope, receive, send_with_request_id)
 
     def _get_client_ip(self, request: HTTPConnection) -> str:
-        """
-        Extract the client IP address from the request.
+        """Extract the client IP address from the request.
 
         Delegates to the shared trusted-proxy resolver. This method previously trusted
         ``X-Forwarded-For`` and ``X-Real-IP`` **unconditionally**, so any client could
@@ -95,8 +94,7 @@ class AuditMiddleware:
 
 
 def get_request_context(request: RequestScope) -> dict:
-    """
-    Get audit context from a request.
+    """Get audit context from a request.
 
     Args:
         request: The FastAPI/Starlette request

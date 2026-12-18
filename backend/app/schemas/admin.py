@@ -1,6 +1,4 @@
-"""
-Pydantic schemas for admin settings
-"""
+"""Pydantic schemas for admin settings."""
 
 import re
 import uuid as uuid_pkg
@@ -20,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class RetryConfig(BaseModel):
-    """Response schema for retry configuration"""
+    """Response schema for retry configuration."""
 
     max_retries: int
     retry_limit_enabled: bool
@@ -30,7 +28,7 @@ class RetryConfig(BaseModel):
 
 
 class RetryConfigUpdate(BaseModel):
-    """Schema for updating retry configuration"""
+    """Schema for updating retry configuration."""
 
     max_retries: int | None = None
     retry_limit_enabled: bool | None = None
@@ -39,6 +37,7 @@ class RetryConfigUpdate(BaseModel):
     @field_validator("fair_share_threshold")
     @classmethod
     def validate_fair_share_threshold(cls, v: int | None) -> int | None:
+        """Reject a fair-share threshold outside 0 to 1000."""
         if v is not None and (v < 0 or v > 1000):
             raise ValueError("fair_share_threshold must be between 0 and 1000 (0 = off)")
         return v
@@ -46,20 +45,21 @@ class RetryConfigUpdate(BaseModel):
     @field_validator("max_retries")
     @classmethod
     def validate_max_retries(cls, v: int | None) -> int | None:
+        """Reject a retry limit outside 0 to 99."""
         if v is not None and (v < 0 or v > 99):
             raise ValueError("max_retries must be between 0 and 99 (0 = unlimited)")
         return v
 
 
 class GarbageCleanupConfig(BaseModel):
-    """Response schema for garbage cleanup configuration"""
+    """Response schema for garbage cleanup configuration."""
 
     garbage_cleanup_enabled: bool
     max_word_length: int
 
 
 class GarbageCleanupConfigUpdate(BaseModel):
-    """Schema for updating garbage cleanup configuration"""
+    """Schema for updating garbage cleanup configuration."""
 
     garbage_cleanup_enabled: bool | None = None
     max_word_length: int | None = None
@@ -67,13 +67,14 @@ class GarbageCleanupConfigUpdate(BaseModel):
     @field_validator("max_word_length")
     @classmethod
     def validate_max_word_length(cls, v: int | None) -> int | None:
+        """Reject a maximum word length outside 20 to 200."""
         if v is not None and (v < 20 or v > 200):
             raise ValueError("max_word_length must be between 20 and 200")
         return v
 
 
 class RetentionConfig(BaseModel):
-    """Response schema for file retention configuration"""
+    """Response schema for file retention configuration."""
 
     retention_enabled: bool
     retention_days: int
@@ -88,7 +89,7 @@ class RetentionConfig(BaseModel):
 
 
 class RetentionConfigUpdate(BaseModel):
-    """Schema for updating file retention configuration"""
+    """Schema for updating file retention configuration."""
 
     retention_enabled: bool | None = None
     retention_days: int | None = Field(None, ge=1, le=3650)
@@ -100,6 +101,7 @@ class RetentionConfigUpdate(BaseModel):
     @field_validator("run_time")
     @classmethod
     def validate_run_time(cls, v: str | None) -> str | None:
+        """Reject a run time that is not a valid ``HH:MM`` time."""
         if v is not None:
             if not re.match(r"^\d{2}:\d{2}$", v):
                 raise ValueError("run_time must be in HH:MM format")
@@ -111,6 +113,7 @@ class RetentionConfigUpdate(BaseModel):
     @field_validator("timezone")
     @classmethod
     def validate_timezone(cls, v: str | None) -> str | None:
+        """Reject a time zone name the system does not know."""
         if v is not None:
             try:
                 import zoneinfo
@@ -122,7 +125,7 @@ class RetentionConfigUpdate(BaseModel):
 
 
 class RetentionPreviewFile(BaseModel):
-    """A single file entry in the retention preview response"""
+    """A single file entry in the retention preview response."""
 
     uuid: str
     title: str
@@ -134,7 +137,7 @@ class RetentionPreviewFile(BaseModel):
 
 
 class RetentionPreviewResponse(BaseModel):
-    """Response schema for retention preview (dry-run)"""
+    """Response schema for retention preview (dry-run)."""
 
     file_count: int
     total_size_bytes: int
@@ -142,7 +145,7 @@ class RetentionPreviewResponse(BaseModel):
 
 
 class RetentionRunResponse(BaseModel):
-    """Response schema for a manual retention run trigger"""
+    """Response schema for a manual retention run trigger."""
 
     task_id: str
     status: str

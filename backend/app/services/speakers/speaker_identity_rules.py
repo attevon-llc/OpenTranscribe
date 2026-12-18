@@ -50,7 +50,6 @@ REASON_REJECTED = "rejected_by_user"
 
 def blacklisted_profile_ids(db: Session, speaker_ids: Iterable[int]) -> dict[int, set[int]]:
     """For each speaker, the profiles it was unassigned from (``speaker_profile_blacklist``)."""
-
     ids = sorted({int(i) for i in speaker_ids})
     out: dict[int, set[int]] = {i: set() for i in ids}
     if not ids:

@@ -1,5 +1,6 @@
-"""Report / re-apply tenant stamps on legacy speaker profiles, speaker collections and
-custom-vocabulary terms (issue #1110). The rules and the report are described in
+"""Report / re-apply tenant stamps on legacy speaker profiles, speaker collections and custom-vocabulary terms (issue #1110).
+
+The rules and the report are described in
 :mod:`app.services.organizations.tenant_stamp_backfill`.
 
 Usage (inside a backend container, so it reaches the configured Postgres + OpenSearch)::
@@ -30,6 +31,7 @@ def _timestamp(value: str) -> datetime:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the tenant-stamp backfill command; return the exit code."""
     parser = argparse.ArgumentParser(prog="backfill_tenant_stamps", description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Write the stamps (default: dry run).")
     parser.add_argument(

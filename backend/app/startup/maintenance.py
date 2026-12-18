@@ -8,6 +8,7 @@ Object-storage bootstrap, stale-Redis-state sweep and the delayed Celery dispatc
 import asyncio
 import logging
 
+from minio import Minio
 from minio.error import MinioException
 from minio.error import S3Error
 from sqlalchemy.exc import SQLAlchemyError
@@ -124,7 +125,7 @@ def _setup_minio() -> None:
         logger.error(f"Error setting up media bucket: {e}", exc_info=True)
 
 
-def _setup_media_bucket(minio_client, bucket_name: str, native_s3: bool) -> None:
+def _setup_media_bucket(minio_client: Minio, bucket_name: str, native_s3: bool) -> None:
     """Create (MinIO only) and configure the shared media bucket. Raises on storage errors."""
     from app.services.storage import storage_backend
 
@@ -155,7 +156,7 @@ def _setup_media_bucket(minio_client, bucket_name: str, native_s3: bool) -> None
     ensure_abort_incomplete_lifecycle(bucket_name)
 
 
-def _ensure_presign_identity(minio_client, native_s3: bool) -> None:
+def _ensure_presign_identity(minio_client: Minio, native_s3: bool) -> None:
     """Provision this process's restricted presign identity (issue #907). Never raises.
 
     Done now, at process startup, rather than lazily on the first presigned URL request —
@@ -181,7 +182,7 @@ def _ensure_presign_identity(minio_client, native_s3: bool) -> None:
         )
 
 
-def _remove_public_bucket_policy(minio_client, bucket_name: str) -> None:
+def _remove_public_bucket_policy(minio_client: Minio, bucket_name: str) -> None:
     """Delete a legacy public-read bucket policy (MinIO only).
 
     Previous versions set a public read policy ("Principal": {"AWS": "*"}) which allowed

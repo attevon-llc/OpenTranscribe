@@ -29,6 +29,7 @@ logger = logging.getLogger("corpus_injection")
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser."""
     parser = argparse.ArgumentParser(
         prog="python -m app.scripts.corpus_injection",
         description="Inject reference meeting transcripts into OpenTranscribe without ASR, "
@@ -140,6 +141,7 @@ def _run_purge(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
+    """Run the corpus injection command; return the exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format="%(levelname)s %(message)s"

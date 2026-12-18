@@ -22,8 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def get_speaker_document(speaker_uuid: str, *, strict: bool = False) -> dict[str, Any] | None:
-    """
-    Get full speaker document (embedding + segment_count) from OpenSearch.
+    """Get full speaker document (embedding + segment_count) from OpenSearch.
 
     Args:
         speaker_uuid: UUID of the speaker

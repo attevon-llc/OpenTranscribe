@@ -54,7 +54,9 @@ def resolve_retention_days(db: Session) -> int:
 
 
 def _push_lifecycle_rule(days: int) -> None:
-    """Push the retention window to object storage. **Takes no DB session.**
+    """Push the retention window to object storage.
+
+    **Takes no DB session.**
 
     Deliberately separate from the two callers below: constructing the service
     contacts the bucket and applying the rule is a second round trip, and both

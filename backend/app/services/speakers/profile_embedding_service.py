@@ -1,5 +1,4 @@
-"""
-Profile Embedding Service for managing speaker profile embeddings.
+"""Profile Embedding Service for managing speaker profile embeddings.
 
 This service handles the consolidation and management of speaker embeddings
 at the profile level to improve cross-file speaker recognition accuracy.
@@ -258,9 +257,9 @@ class ProfileEmbeddingService:
 
     @staticmethod
     def update_profile_embedding(db: Session, profile_id: int, *, strict: bool = False) -> bool:
-        """
-        Update the consolidated embedding for a speaker profile by averaging
-        all embeddings from speakers assigned to this profile.
+        """Update the consolidated embedding for a speaker profile.
+
+        Averages all embeddings from speakers assigned to this profile.
 
         Args:
             db: Database session
@@ -367,8 +366,7 @@ class ProfileEmbeddingService:
 
     @staticmethod
     def get_profile_embedding(db: Session, profile_id: int) -> list[float] | None:
-        """
-        Get the consolidated embedding for a speaker profile.
+        """Get the consolidated embedding for a speaker profile.
 
         Args:
             db: Database session

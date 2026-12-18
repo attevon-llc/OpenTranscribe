@@ -4,7 +4,7 @@
 //! The job reads stdout only while the segment it is filling is fewer than `ahead_segments`
 //! past the last one requested. When it stops reading, the pipe fills, ffmpeg blocks in `write`
 //! and uses no CPU: Jellyfin's `TranscodingThrottler` without pause keys or signals. Dropping the
-//! [`Job`] aborts its task, which drops the child's stdout, which ends the child.
+//! `Job` aborts its task, which drops the child's stdout, which ends the child.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -25,7 +25,7 @@ const READ_CHUNK: usize = 64 * 1024;
 
 /// How a job ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum JobEnd {
+pub(crate) enum JobEnd {
     /// The child wrote its whole stream and every segment is in the cache.
     Complete,
     /// The stream could not be cut, or did not match the stored init.
@@ -34,7 +34,7 @@ pub enum JobEnd {
 
 /// What waiters see of a job.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Progress {
+pub(crate) struct Progress {
     /// The segment being filled (the next one to complete).
     pub next: u32,
     /// Set once the job has ended.
@@ -43,7 +43,7 @@ pub struct Progress {
 
 /// Where one rendition's files go, and the init its jobs must match.
 #[derive(Debug)]
-pub struct RenditionFiles {
+pub(crate) struct RenditionFiles {
     /// The file the rendition belongs to.
     pub file: FileKey,
     /// `<cache>/<file>/<rkey>`.
@@ -57,7 +57,7 @@ pub struct RenditionFiles {
 impl RenditionFiles {
     /// The rendition's files under `dir`.
     #[must_use]
-    pub fn new(file: FileKey, dir: PathBuf) -> Self {
+    pub(crate) fn new(file: FileKey, dir: PathBuf) -> Self {
         Self {
             file,
             dir,
@@ -68,20 +68,20 @@ impl RenditionFiles {
 
     /// `init.mp4`.
     #[must_use]
-    pub fn init_path(&self) -> PathBuf {
+    pub(crate) fn init_path(&self) -> PathBuf {
         self.dir.join("init.mp4")
     }
 
     /// `seg-<n>.m4s`.
     #[must_use]
-    pub fn segment_path(&self, n: u32) -> PathBuf {
+    pub(crate) fn segment_path(&self, n: u32) -> PathBuf {
         self.dir.join(format!("seg-{n}.m4s"))
     }
 }
 
 /// What a job needs besides the child.
 #[derive(Debug, Clone)]
-pub struct JobContext {
+pub(crate) struct JobContext {
     /// The cache.
     pub cache: Arc<Cache>,
     /// The rendition it fills.
@@ -98,8 +98,7 @@ pub struct JobContext {
 
 /// A running job. Dropping it ends the child.
 #[derive(Debug)]
-pub struct Job {
-    start: u32,
+pub(crate) struct Job {
     progress: watch::Receiver<Progress>,
     demand: watch::Sender<u32>,
     task: JoinHandle<()>,
@@ -114,7 +113,7 @@ impl Drop for Job {
 impl Job {
     /// Starts reading `output`, the stream of a child started at segment `start`.
     #[must_use]
-    pub fn spawn(ctx: JobContext, output: ChildOutput, start: u32) -> Self {
+    pub(crate) fn spawn(ctx: JobContext, output: ChildOutput, start: u32) -> Self {
         let (progress_tx, progress) = watch::channel(Progress {
             next: start,
             ended: None,
@@ -133,33 +132,20 @@ impl Job {
             ctx.files.written.send_modify(|g| *g += 1);
         });
         Self {
-            start,
             progress,
             demand,
             task,
         }
     }
 
-    /// The segment it started at.
-    #[must_use]
-    pub fn start(&self) -> u32 {
-        self.start
-    }
-
     /// Its progress.
     #[must_use]
-    pub fn progress(&self) -> Progress {
+    pub(crate) fn progress(&self) -> Progress {
         self.progress.borrow().clone()
     }
 
-    /// A receiver of its progress.
-    #[must_use]
-    pub fn watch(&self) -> watch::Receiver<Progress> {
-        self.progress.clone()
-    }
-
     /// Records a request for segment `n`: the job may read up to `n + ahead_segments`.
-    pub fn demand(&self, n: u32) {
+    pub(crate) fn demand(&self, n: u32) {
         self.demand.send_if_modified(|d| {
             let changed = *d != n;
             *d = n;

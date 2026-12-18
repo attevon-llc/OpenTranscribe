@@ -40,7 +40,7 @@ pub trait PlaybackMetrics: Send + Sync + std::fmt::Debug {
 
 /// Discards everything. For tests and for callers that have no registry.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct NoMetrics;
+pub(crate) struct NoMetrics;
 
 impl PlaybackMetrics for NoMetrics {
     fn session(&self, _: SessionPath) {}

@@ -1,9 +1,9 @@
 //! Top-level boxes of a fragmented-MP4 stream, read one at a time, and what the splitter and the
 //! keyframe scan read from them.
 //!
-//! [`BoxStream`] buffers pushed bytes and hands out whole boxes, header first
-//! ([`mp4_atom::Header`]), so a box is never held beyond `max_box_bytes`. [`parse_init`] reads the
-//! `moov` of an init segment, and [`fragment_start_s`] the `tfdt` of the primary track of a
+//! `BoxStream` buffers pushed bytes and hands out whole boxes, header first
+//! ([`mp4_atom::Header`]), so a box is never held beyond `max_box_bytes`. `parse_init` reads the
+//! `moov` of an init segment, and `fragment_start_s` the `tfdt` of the primary track of a
 //! `moof`.
 //!
 //! Docs: <https://docs.rs/mp4-atom/0.17.1/mp4_atom/> (`Header`, `DecodeMaybe`, `Moov`, `Moof`),
@@ -31,13 +31,13 @@ pub enum SplitError {
 }
 
 /// `moof`.
-pub const MOOF: FourCC = FourCC::new(b"moof");
+pub(crate) const MOOF: FourCC = FourCC::new(b"moof");
 const MOOV: FourCC = FourCC::new(b"moov");
 const FTYP: FourCC = FourCC::new(b"ftyp");
 
 /// A push parser that returns whole top-level boxes.
 #[derive(Debug)]
-pub struct BoxStream {
+pub(crate) struct BoxStream {
     pending: Vec<u8>,
     max_box_bytes: u64,
 }
@@ -45,7 +45,7 @@ pub struct BoxStream {
 impl BoxStream {
     /// A reader that refuses a box larger than `max_box_bytes`.
     #[must_use]
-    pub fn new(max_box_bytes: u64) -> Self {
+    pub(crate) fn new(max_box_bytes: u64) -> Self {
         Self {
             pending: Vec::new(),
             max_box_bytes,
@@ -53,13 +53,13 @@ impl BoxStream {
     }
 
     /// Buffers `data`.
-    pub fn push(&mut self, data: &[u8]) {
+    pub(crate) fn push(&mut self, data: &[u8]) {
         self.pending.extend_from_slice(data);
     }
 
     /// Bytes buffered of a box that is not complete.
     #[must_use]
-    pub fn leftover(&self) -> usize {
+    pub(crate) fn leftover(&self) -> usize {
         self.pending.len()
     }
 
@@ -67,7 +67,7 @@ impl BoxStream {
     ///
     /// # Errors
     /// [`SplitError`] for a header that does not parse or a box over the limit.
-    pub fn next_box(&mut self) -> Result<Option<(FourCC, Vec<u8>)>, SplitError> {
+    pub(crate) fn next_box(&mut self) -> Result<Option<(FourCC, Vec<u8>)>, SplitError> {
         let mut view: &[u8] = &self.pending;
         let before = view.remaining();
         let header = Header::decode_maybe(&mut view)
@@ -96,7 +96,7 @@ impl BoxStream {
 
 /// What an init segment says about the stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InitInfo {
+pub(crate) struct InitInfo {
     /// The first track's id and timescale: fragments are placed by it.
     pub primary: (u32, u32),
     /// Every track's id and timescale.
@@ -109,7 +109,7 @@ pub struct InitInfo {
 ///
 /// # Errors
 /// [`SplitError::Protocol`] when `ftyp` or `moov` is missing or `moov` has no track.
-pub fn parse_init(init: &[u8]) -> Result<InitInfo, SplitError> {
+pub(crate) fn parse_init(init: &[u8]) -> Result<InitInfo, SplitError> {
     let mut view: &[u8] = init;
     let (mut ftyp, mut moov) = (false, None);
     while view.has_remaining() {
@@ -159,7 +159,7 @@ pub fn parse_init(init: &[u8]) -> Result<InitInfo, SplitError> {
 ///
 /// # Errors
 /// [`SplitError::Protocol`] for a `moof` that does not parse or has no `tfdt` for the track.
-pub fn fragment_start_s(moof: &[u8], primary: (u32, u32)) -> Result<f64, SplitError> {
+pub(crate) fn fragment_start_s(moof: &[u8], primary: (u32, u32)) -> Result<f64, SplitError> {
     let moof = Moof::decode_maybe(&mut &moof[..])
         .map_err(|e| SplitError::Protocol(format!("moof: {e}")))?
         .ok_or_else(|| SplitError::Protocol("short moof".into()))?;
@@ -187,7 +187,7 @@ pub fn fragment_start_s(moof: &[u8], primary: (u32, u32)) -> Result<f64, SplitEr
 /// # Errors
 /// [`SplitError::Protocol`] for a `moof` that does not parse, has a track the init does not know,
 /// or does not encode back to the same length.
-pub fn shift_fragment(
+pub(crate) fn shift_fragment(
     moof: &[u8],
     shift_s: f64,
     timescales: &[(u32, u32)],

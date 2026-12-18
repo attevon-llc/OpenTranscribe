@@ -25,6 +25,9 @@ ot-engine-core::registry::DrainReport	1	public-signature: named by the signature
 ot-engine-core::registry::ForgetReport	1	public-signature: named by the signature of `JobRegistry::<In, R>::forget`; rustc private_interfaces rejects pub(crate)
 ot-engine-core::registry::HoldingsReport	1	public-signature: named by the signature of `JobRegistry::<In, R>::holdings`; rustc private_interfaces rejects pub(crate)
 ot-engine-core::transfer::Direction	1	public-signature: named by the signature of `metric_labels::CopyLabels::direction`; rustc private_interfaces rejects pub(crate)
+ot-engine-playback::pipeline::Choice	1	public-signature: named by the signature of `choose`; rustc private_interfaces rejects pub(crate)
+ot-engine-playback::playlist::BadDuration	1	public-signature: named by the signature of `SegmentPlan::new` and `SegmentPlan::from_keyframes`; rustc private_interfaces rejects pub(crate)
+ot-engine-playback::service::Status	1	public-signature: named by the signature of `Playback::status`; rustc private_interfaces rejects pub(crate)
 ot-engine-vad::endpoint::endpointer::Tick	1	public-signature: named by the signature of `Endpointer::push`; rustc private_interfaces rejects pub(crate)
 ot-engine-vad::frames::VadFrames::is_empty	1	lint-required: clippy::len_without_is_empty requires a pub is_empty beside the pub len other crates call
 ot-engine-vad::silero::device::SileroGpu	1	public-signature: named by the signature of `SileroCuda::model`; rustc private_interfaces rejects pub(crate)

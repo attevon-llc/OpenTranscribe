@@ -14,6 +14,8 @@ show_help() {
     echo "  status [--fresh [name]]                - Show container status (or a fresh deployment)"
     echo "  logs [service]                         - View logs (all services by default)"
     echo "  data-paths                             - Print resolved live data locations (check before deleting!)"
+    echo "  footprint [set <name>]                 - Show the footprint (OT_FOOTPRINT: tiny, small, standard) or switch it"
+    echo "  doctor                                 - Read-only checks: Docker, GPU, disk, ports, models, health, files"
     echo "  test-cleanup (--project P|--fresh N) [--once|--background|--status|--stop] [--dry-run]"
     echo "               [--interval-minutes N] [--min-age-minutes N]"
     echo "                                         - Sweep test leftovers (Tier A only) from ONE stack"

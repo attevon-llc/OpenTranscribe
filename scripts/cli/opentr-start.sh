@@ -363,6 +363,9 @@ start_app() {
         fi
     fi
 
+    # The footprint's overlay follows every other overlay; a refused combination stops here.
+    opentr_footprint_chain || exit 2
+
     # Fresh-mode overlay goes LAST so its container_name re-pinning wins. Ports are
     # NOT overlaid — they come from the exported *_PORT vars (see FRESH_PORT_VARS).
     if [ -n "$FRESH_FLAG" ] && [ -n "$FRESH_OVERLAY" ]; then

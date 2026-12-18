@@ -6,119 +6,75 @@ SCIM- or directory-driven membership change can dispatch the same
 trigger, instead of a stale ``accessible_user_ids`` surviving indefinitely on every
 file shared with a group whose membership changed outside the groups UI.
 
-No real database: both queries this module issues (``CollectionShare`` by
-``target_group_id``, ``CollectionMember`` by ``collection_id``) are single filtered
-selects, and the fake session below answers both exactly like the fakes already used
-for ``idp_group_mapping_service`` (same file's docstring explains why a structural
-stand-in is preferred over ~30 casts here).
+No real database: the file-set query is a repository function
+(``group_queries.shared_file_ids``, tested against Postgres in
+``tests/unit/access/test_access_query_plans.py``); here it is replaced to test the dispatch.
 """
 
 # mypy: disable-error-code="arg-type"
 from __future__ import annotations
 
-from app.models.collection import CollectionMember
+import uuid
+
+import pytest
+
+from app.models.group import UserGroup
 from app.models.sharing import CollectionShare
 from app.services.access import group_file_index_service as svc
 
 
-class _Result:
-    """Applies ``Column == value`` / ``Column.in_(...)`` criteria over a row list."""
-
-    def __init__(self, rows):
-        self._rows = rows
-
-    def filter(self, *criteria):
-        rows = self._rows
-        for criterion in criteria:
-            attr = getattr(getattr(criterion, "left", None), "key", None)
-            if attr is None:
-                continue
-            op = getattr(criterion, "operator", None)
-            op_name = getattr(op, "__name__", "")
-            if op_name == "in_op":
-                values = set(criterion.right.value)
-                rows = [r for r in rows if getattr(r, attr, None) in values]
-            else:
-                value = getattr(getattr(criterion, "right", None), "value", None)
-                rows = [r for r in rows if getattr(r, attr, None) == value]
-        return _Result(rows)
-
-    def distinct(self):
-        # The real query selects a single column (``media_file_id``) and DISTINCTs
-        # on it; dedupe on that same attribute here rather than by row identity.
-        seen: set = set()
-        deduped = []
-        for row in self._rows:
-            key = getattr(row, "media_file_id", row)
-            if key not in seen:
-                seen.add(key)
-                deduped.append(row)
-        return _Result(deduped)
-
-    def all(self):
-        return list(self._rows)
+def _group(gov) -> UserGroup:
+    group = UserGroup(name=f"g-{uuid.uuid4().hex}", owner_id=gov.admin.id)
+    gov.db.add(group)
+    gov.db.flush()
+    return group
 
 
-class FakeShare:
-    def __init__(self, collection_id, target_group_id):
-        self.collection_id = collection_id
-        self.target_group_id = target_group_id
+def _share(gov, collection, group) -> None:
+    gov.db.add(
+        CollectionShare(
+            collection_id=collection.id,
+            shared_by_id=gov.alice.id,
+            target_type="group",
+            target_group_id=group.id,
+            permission="viewer",
+        )
+    )
+    gov.db.flush()
 
 
-class FakeMember:
-    def __init__(self, collection_id, media_file_id):
-        self.collection_id = collection_id
-        self.media_file_id = media_file_id
-
-
-class FakeSession:
-    def __init__(self, shares=(), members=()):
-        self.shares = list(shares)
-        self.members = list(members)
-
-    def query(self, *entities):
-        # Both callers query a single column (``CollectionShare.collection_id`` /
-        # ``CollectionMember.media_file_id``), so `entities[0]` alone identifies
-        # which table is being read.
-        model = getattr(entities[0], "class_", None)
-        if model is CollectionShare:
-            return _Result(self.shares)
-        if model is CollectionMember:
-            return _Result(self.members)
-        return _Result([])
-
-
+@pytest.mark.unit
 class TestGetGroupSharedFileIds:
-    def test_no_shared_collections_yields_no_files(self):
-        assert svc.get_group_shared_file_ids(FakeSession(), group_id=7) == []
+    """Against Postgres: the file set is one joined statement (``group_queries``)."""
 
-    def test_files_in_a_shared_collection_are_returned(self):
-        db = FakeSession(
-            shares=[FakeShare(collection_id=1, target_group_id=7)],
-            members=[FakeMember(collection_id=1, media_file_id=101)],
-        )
-        assert svc.get_group_shared_file_ids(db, group_id=7) == [101]
+    def test_no_shared_collections_yields_no_files(self, gov):
+        assert svc.get_group_shared_file_ids(gov.db, _group(gov).id) == []
 
-    def test_a_collection_shared_with_a_different_group_is_excluded(self):
-        db = FakeSession(
-            shares=[FakeShare(collection_id=1, target_group_id=99)],
-            members=[FakeMember(collection_id=1, media_file_id=101)],
-        )
-        assert svc.get_group_shared_file_ids(db, group_id=7) == []
+    def test_files_in_a_shared_collection_are_returned(self, gov):
+        group, file = _group(gov), gov.file(gov.alice)
+        collection = gov.collection(gov.alice)
+        gov.put(collection, file)
+        _share(gov, collection, group)
+        assert svc.get_group_shared_file_ids(gov.db, group.id) == [file.id]
 
-    def test_files_are_deduplicated_across_several_shared_collections(self):
-        db = FakeSession(
-            shares=[
-                FakeShare(collection_id=1, target_group_id=7),
-                FakeShare(collection_id=2, target_group_id=7),
-            ],
-            members=[
-                FakeMember(collection_id=1, media_file_id=101),
-                FakeMember(collection_id=2, media_file_id=101),
-                FakeMember(collection_id=2, media_file_id=102),
-            ],
+    def test_a_collection_shared_with_a_different_group_is_excluded(self, gov):
+        group, other, file = _group(gov), _group(gov), gov.file(gov.alice)
+        collection = gov.collection(gov.alice)
+        gov.put(collection, file)
+        _share(gov, collection, other)
+        assert svc.get_group_shared_file_ids(gov.db, group.id) == []
+
+    def test_files_are_deduplicated_across_several_shared_collections(self, gov):
+        group = _group(gov)
+        first, second = gov.file(gov.alice), gov.file(gov.alice)
+        one, two = gov.collection(gov.alice), gov.collection(gov.alice)
+        gov.put(one, first)
+        gov.put(two, first, second)
+        _share(gov, one, group)
+        _share(gov, two, group)
+        assert sorted(svc.get_group_shared_file_ids(gov.db, group.id)) == sorted(
+            [first.id, second.id]
         )
-        assert sorted(svc.get_group_shared_file_ids(db, group_id=7)) == [101, 102]
 
 
 class TestReindexGroupSharedFiles:
@@ -131,12 +87,9 @@ class TestReindexGroupSharedFiles:
                 dispatched.append(args[0]) if name == svc.UPDATE_FILE_ACCESS_INDEX_TASK else None
             ),
         )
-        db = FakeSession(
-            shares=[FakeShare(collection_id=1, target_group_id=7)],
-            members=[FakeMember(collection_id=1, media_file_id=101)],
-        )
+        monkeypatch.setattr(svc.queries, "shared_file_ids", lambda _db, _group_id: [101])
 
-        svc.reindex_group_shared_files(db, group_id=7)
+        svc.reindex_group_shared_files(object(), group_id=7)
 
         assert dispatched == [[101]]
 
@@ -152,6 +105,7 @@ class TestReindexGroupSharedFiles:
             ),
         )
 
-        svc.reindex_group_shared_files(FakeSession(), group_id=7)
+        monkeypatch.setattr(svc.queries, "shared_file_ids", lambda _db, _group_id: [])
+        svc.reindex_group_shared_files(object(), group_id=7)
 
         assert dispatched == []

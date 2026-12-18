@@ -41,9 +41,6 @@ from dataclasses import field
 from typing import Any
 
 from kombu.exceptions import OperationalError
-from sqlalchemy import func
-from sqlalchemy import select
-from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -55,8 +52,6 @@ from app.models.custom_vocabulary import CustomVocabulary
 from app.models.group import UserGroup
 from app.models.media import MediaFile
 from app.models.media import Task
-from app.models.organization import Organization
-from app.models.organization import OrganizationMembership
 from app.models.prompt import SummaryPrompt
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
@@ -67,8 +62,8 @@ from app.models.topic import TopicSuggestion
 from app.models.user import User
 from app.models.watch_source import WatchSource
 from app.services.audit import audit_outbox
-from app.services.holds.hold_guard import held_pred
-from app.services.holds.hold_guard import not_held_pred
+from app.services.organizations import org_content_transfer_queries as queries
+from app.services.organizations import organization_queries as org_queries
 from app.services.voiceprint_upgrade import repository as upgrade_repo
 
 logger = logging.getLogger(__name__)
@@ -129,27 +124,11 @@ class TransferResult:
         return sum(self.counts.values())
 
 
-def _active_admin_ids(db: Session, organization_id: int, *, excluding: int) -> list[int]:
-    """Active ``org:admin`` user ids, longest-standing membership first."""
-    rows = db.execute(
-        select(OrganizationMembership.user_id)
-        .join(User, User.id == OrganizationMembership.user_id)
-        .where(
-            OrganizationMembership.organization_id == organization_id,
-            OrganizationMembership.role == "org:admin",
-            OrganizationMembership.user_id != excluding,
-            User.is_active.is_(True),
-        )
-        .order_by(OrganizationMembership.created_at, OrganizationMembership.id)
-    )
-    return [int(row[0]) for row in rows]
-
-
 def default_target(db: Session, organization_id: int, *, from_user_id: int) -> int | None:
     """The organization's owner when that is another active admin, else the longest-standing
     active admin who is not ``from_user_id``; None when there is nobody."""
-    admins = _active_admin_ids(db, organization_id, excluding=from_user_id)
-    owner = db.query(Organization.owner_user_id).filter(Organization.id == organization_id).scalar()
+    admins = queries.active_admin_ids(db, organization_id, excluding=from_user_id)
+    owner = org_queries.owner_user_id(db, organization_id)
     if owner is not None and int(owner) in admins:
         return int(owner)
     return admins[0] if admins else None
@@ -157,36 +136,14 @@ def default_target(db: Session, organization_id: int, *, from_user_id: int) -> i
 
 def has_org_content(db: Session, organization_id: int, user_id: int) -> bool:
     """Whether ``user_id`` owns anything organization-stamped that a transfer would move."""
-    if (
-        db.query(MediaFile.id)
-        .filter(MediaFile.organization_id == organization_id, MediaFile.user_id == user_id)
-        .first()
-    ):
-        return True
-    for _key, model, column in _TABLES:
-        if (
-            db.query(model.id)
-            .filter(model.organization_id == organization_id, getattr(model, column) == user_id)
-            .first()
-        ):
-            return True
-    return False
+    return queries.has_org_content(db, organization_id, user_id, _TABLES)
 
 
 def _validate_target(db: Session, organization_id: int, from_user_id: int, to_user_id: int) -> None:
     if to_user_id == from_user_id:
         raise TransferError("same_user", "The target must be a different person.")
-    if to_user_id not in _active_admin_ids(db, organization_id, excluding=from_user_id):
-        is_admin = (
-            db.query(OrganizationMembership.id)
-            .filter(
-                OrganizationMembership.organization_id == organization_id,
-                OrganizationMembership.user_id == to_user_id,
-                OrganizationMembership.role == "org:admin",
-            )
-            .first()
-        )
-        if is_admin:
+    if to_user_id not in queries.active_admin_ids(db, organization_id, excluding=from_user_id):
+        if org_queries.is_org_admin(db, organization_id, to_user_id):
             raise TransferError("target_not_active", "The target's account is not active.")
         raise TransferError(
             "not_an_org_admin", "The target must be an administrator of this organization."
@@ -199,60 +156,33 @@ def _move(
     """Re-own ``ids``; returns (moved, skipped_conflict).
 
     One bulk UPDATE in a savepoint. A unique name index (a profile, collection, vocabulary term
-    or group the target already has) makes it fail whole; then each row gets its own savepoint
-    and only the colliding ones stay behind, reported, never renamed.
+    or group the target already has) makes it fail whole; the ids are then halved and each half
+    retried, so only the colliding rows stay behind, reported, never renamed. Bisection costs
+    O(k log n) statements for k collisions instead of one per row.
     """
     if not ids:
         return 0, 0
     savepoint = db.begin_nested()
     try:
-        for start in range(0, len(ids), _TERMS_CHUNK):
-            db.execute(
-                _reown(model, column, model.id.in_(ids[start : start + _TERMS_CHUNK]), to_user_id)
-            )
+        queries.reown_rows(db, model, column, ids, to_user_id)
         savepoint.commit()
         return len(ids), 0
     except IntegrityError:
         savepoint.rollback()
-    moved = 0
-    for row_id in ids:
-        savepoint = db.begin_nested()
-        try:
-            db.execute(_reown(model, column, model.id == row_id, to_user_id))
-            savepoint.commit()
-            moved += 1
-        except IntegrityError:
-            savepoint.rollback()
-            logger.info("Transfer left %s %s with its owner (name conflict)", model, row_id)
-    return moved, len(ids) - moved
-
-
-def _reown(model: Any, column: str, where: Any, to_user_id: int) -> Any:
-    # The wall clock, not the transaction's now(): owner_since must read after an erasure that
-    # completed while this transaction was open (models/ownership).
-    return (
-        update(model)
-        .where(where)
-        .values({column: to_user_id, "owner_since": func.clock_timestamp()})
-        .execution_options(synchronize_session=False)
-    )
+    if len(ids) == 1:
+        logger.info("Transfer left %s %s with its owner (name conflict)", model, ids[0])
+        return 0, 1
+    middle = len(ids) // 2
+    moved_a, skipped_a = _move(db, model, column, ids[:middle], to_user_id)
+    moved_b, skipped_b = _move(db, model, column, ids[middle:], to_user_id)
+    return moved_a + moved_b, skipped_a + skipped_b
 
 
 def _move_file_rows(db: Session, result: TransferResult) -> None:
     """Re-own the departing member's rows on the files that moved (``_FILE_TABLES``)."""
-    for key, model, file_column in _FILE_TABLES:
-        ids: list[int | str] = []  # task ids are Celery ids (str)
-        for chunk in _chunks(result.file_ids):
-            ids.extend(
-                row[0]
-                for row in db.execute(
-                    select(model.id).where(
-                        getattr(model, file_column).in_(chunk),
-                        model.user_id == result.from_user_id,
-                    )
-                )
-            )
-        moved, skipped = _move(db, model, "user_id", ids, result.to_user_id)
+    ids_by_key = queries.file_row_ids(db, _FILE_TABLES, result.file_ids, result.from_user_id)
+    for key, model, _file_column in _FILE_TABLES:
+        moved, skipped = _move(db, model, "user_id", ids_by_key[key], result.to_user_id)
         result.counts[key] = moved
         if skipped:
             result.skipped_conflict[key] = skipped
@@ -283,7 +213,7 @@ def transfer_org_content(
     Raises:
         TransferError: nothing is written on a refusal.
     """
-    org = db.query(Organization).filter(Organization.id == organization_id).first()
+    org = org_queries.get_organization(db, organization_id)
     if org is None:
         raise TransferError("organization_not_found", "Organization not found.")
     if to_user_id is None:
@@ -296,19 +226,8 @@ def transfer_org_content(
         _validate_target(db, organization_id, from_user_id, to_user_id)
 
     result = TransferResult(organization_id, from_user_id, to_user_id)
-    owned_files = select(MediaFile.id).where(
-        MediaFile.organization_id == organization_id, MediaFile.user_id == from_user_id
-    )
-    result.file_ids = [int(r[0]) for r in db.execute(owned_files.where(not_held_pred()))]
-    result.skipped_held = int(
-        db.query(MediaFile.id)
-        .filter(
-            MediaFile.organization_id == organization_id,
-            MediaFile.user_id == from_user_id,
-            held_pred(),
-        )
-        .count()
-    )
+    result.file_ids = queries.movable_file_ids(db, organization_id, from_user_id)
+    result.skipped_held = queries.count_held_files(db, organization_id, from_user_id)
     moved, _ = _move(db, MediaFile, "user_id", result.file_ids, to_user_id)
     result.counts["files"] = moved
     _move_file_rows(db, result)
@@ -317,38 +236,16 @@ def transfer_org_content(
         db, result.file_ids, from_user_id=from_user_id, to_user_id=to_user_id
     )
 
+    owned = queries.org_row_ids(db, _TABLES, organization_id, from_user_id)
     for key, model, column in _TABLES:
-        ids = [
-            int(r[0])
-            for r in db.execute(
-                select(model.id).where(
-                    model.organization_id == organization_id,
-                    getattr(model, column) == from_user_id,
-                )
-            )
-        ]
-        moved, skipped = _move(db, model, column, ids, to_user_id)
+        moved, skipped = _move(db, model, column, owned[key], to_user_id)
         result.counts[key] = moved
         if skipped:
             result.skipped_conflict[key] = skipped
-        if key == "speaker_profiles" and ids:
-            result.profile_ids = [
-                int(r[0])
-                for r in db.execute(
-                    select(SpeakerProfile.id).where(
-                        SpeakerProfile.id.in_(ids), SpeakerProfile.user_id == to_user_id
-                    )
-                )
-            ]
-        elif key == "speaker_clusters" and ids:
-            result.cluster_uuids = [
-                str(r[0])
-                for r in db.execute(
-                    select(SpeakerCluster.uuid).where(
-                        SpeakerCluster.id.in_(ids), SpeakerCluster.user_id == to_user_id
-                    )
-                )
-            ]
+    if owned["speaker_profiles"]:
+        result.profile_ids = queries.profile_ids_of(db, owned["speaker_profiles"], to_user_id)
+    if owned["speaker_clusters"]:
+        result.cluster_uuids = queries.cluster_uuids_of(db, owned["speaker_clusters"], to_user_id)
 
     ctx = client or {}
     audit_outbox.stage(

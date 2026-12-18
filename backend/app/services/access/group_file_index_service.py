@@ -22,8 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
-from app.models.collection import CollectionMember
-from app.models.sharing import CollectionShare
+from app.services.access import group_queries as queries
 
 #: Registered name of ``tasks.search.search_file_field_tasks.update_file_access_index``.
 UPDATE_FILE_ACCESS_INDEX_TASK = "update_file_access_index"
@@ -31,21 +30,7 @@ UPDATE_FILE_ACCESS_INDEX_TASK = "update_file_access_index"
 
 def get_group_shared_file_ids(db: Session, group_id: int) -> list[int]:
     """Media file ids reachable via a collection shared with *group_id*."""
-    shared_collection_ids = [
-        cs.collection_id
-        for cs in db.query(CollectionShare.collection_id)
-        .filter(CollectionShare.target_group_id == group_id)
-        .all()
-    ]
-    if not shared_collection_ids:
-        return []
-    return [
-        cm.media_file_id
-        for cm in db.query(CollectionMember.media_file_id)
-        .filter(CollectionMember.collection_id.in_(shared_collection_ids))
-        .distinct()
-        .all()
-    ]
+    return queries.shared_file_ids(db, group_id)
 
 
 def reindex_group_shared_files(db: Session, group_id: int) -> None:

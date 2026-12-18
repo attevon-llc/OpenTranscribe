@@ -131,7 +131,8 @@ def import_file(db: Session, path: Path | None = None) -> ImportResult:
         text = target.read_text(encoding="utf-8")
     except FileNotFoundError:
         return ImportResult(0, 0)
-    inserted = skipped = 0
+    skipped = 0
+    rows: list[dict[str, object]] = []
     for line in (ln for ln in text.splitlines() if ln.strip()):
         row = _parse(line)
         if row is None:
@@ -139,7 +140,12 @@ def import_file(db: Session, path: Path | None = None) -> ImportResult:
             logger.warning("Skipped a malformed line in the model licence record")
             continue
         row["line_sha256"] = hashlib.sha256(line.encode()).hexdigest()
-        if queries.insert_if_new(db, row):
+        rows.append(row)
+    new_lines = queries.insert_new(db, rows)
+    inserted = 0
+    for row in rows:
+        if row["line_sha256"] in new_lines:
+            new_lines.discard(row["line_sha256"])  # a repeated line is one insert, one audit
             inserted += 1
             _audit(row)
     return ImportResult(inserted, skipped)

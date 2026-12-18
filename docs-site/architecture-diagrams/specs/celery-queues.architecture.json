@@ -4,6 +4,7 @@
   "meta": {
     "title": "OpenTranscribe — Celery Queues (inside \"Celery Workers\")",
     "quality_profile": "showcase",
+    "output": "celery-queues.html",
     "repository": { "url": "https://github.com/attevon-llc/OpenTranscribe", "revision": "d2586b493458490684744045a24ebeed9277349d" },
     "views": [
       { "id": "gpu-work", "label": "Transcription + speakers", "focus": ["dispatch", "gpu", "cloud_asr", "cpu"], "note": "The pipeline plan picks the queue per run: gpu for local work, cloud-asr for any vendor, cpu-transcribe for tiny/base." },
@@ -40,6 +41,6 @@
   "cards": [
     { "dot": "cyan", "title": "The plan picks the pipeline queues", "items": ["task_create_missing_queues=False: an unknown queue raises at dispatch instead of creating a phantom queue", "pipeline_plan._queues: gpu (or gpu-transcribe/gpu-diarize when split), cpu-transcribe, cloud-asr; the speaker post stage goes to cloud-asr for a vendor, gpu for this server"] },
     { "dot": "rose", "title": "Voiceprints run on cpu", "items": ["The voiceprint stage (extract_speaker_embeddings) only embeds known speaker turns, so it needs no GPU", "It runs after every cloud or post-stage detector, on full and lite alike"] },
-    { "dot": "emerald", "title": "Lite has no gpu consumers", "items": ["docker-compose.lite.yml sets DEPLOYMENT_MODE=lite and scales both gpu workers to 0; gpu_preferred_queue() then resolves to cpu", "The plan never routes local transcription or local speaker detection on lite: it refuses them before dispatch"] }
+    { "dot": "emerald", "title": "Lite has no gpu consumers", "items": ["deploy/compose/docker-compose.lite.yml sets DEPLOYMENT_MODE=lite and scales both gpu workers to 0; gpu_preferred_queue() then resolves to cpu", "The plan never routes local transcription or local speaker detection on lite: it refuses them before dispatch"] }
   ]
 }

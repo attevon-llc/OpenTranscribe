@@ -1,7 +1,7 @@
 #!/bin/bash
 # Download + decode the reporter's acceptance clip (issue #193) to 16 kHz mono WAV.
 # Run INSIDE the backend container (yt-dlp + ffmpeg live there, not on the host):
-#   docker compose exec backend bash benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/download.sh
+#   docker compose exec backend bash backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/download.sh
 set -e
 
 URL="https://www.youtube.com/watch?v=kwSVtQ7dziU"

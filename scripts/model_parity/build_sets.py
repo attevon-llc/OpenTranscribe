@@ -57,7 +57,7 @@ NAS_E21 = (
 NAS_AMI = '/mnt/nas/datasets/speech/ami'
 NAS_AMI_ANNOTATIONS = '/mnt/nas/opentranscribe-benchmarks/ami/ami_public_manual_1.6.2'
 # The Karpathy fixture lives in the main checkout's git-ignored benchmark/ tree.
-KARPATHY_REL = 'benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU'
+KARPATHY_REL = 'backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU'
 KARPATHY = main_checkout() / KARPATHY_REL
 NAS_PARITY_DATA = '/mnt/nas/opentranscribe-benchmarks/model-parity'
 AMI_MEETINGS = ('ES2004a', 'IS1009a')

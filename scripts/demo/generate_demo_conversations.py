@@ -12,7 +12,7 @@ uses), reads the stored turns back, and writes ``conversations/<id>.json`` plus 
     python3 scripts/demo/generate_demo_conversations.py \\
         --bundle /path/to/bundle --base-url http://localhost:5174 \\
         --email demo@example.com --password-env DEMO_USER_PASSWORD \\
-        [--prompts demo/conversation-prompts.json]
+        [--prompts deploy/demo/conversation-prompts.json]
 
 Review every answer before shipping: a wrong or revealing answer is edited out by deleting
 the conversation and regenerating, never by hand-editing model text.
@@ -149,7 +149,7 @@ def main() -> int:
     ap.add_argument('--base-url', required=True)
     ap.add_argument('--email', required=True)
     ap.add_argument('--password-env', default='DEMO_USER_PASSWORD')
-    ap.add_argument('--prompts', type=Path, default=Path('demo/conversation-prompts.json'))
+    ap.add_argument('--prompts', type=Path, default=Path('deploy/demo/conversation-prompts.json'))
     ap.add_argument(
         '--strict',
         action='store_true',

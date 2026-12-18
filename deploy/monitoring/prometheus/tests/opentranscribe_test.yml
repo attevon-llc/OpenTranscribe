@@ -1,4 +1,4 @@
-# promtool test rules monitoring/prometheus/tests/opentranscribe_test.yml
+# promtool test rules deploy/monitoring/prometheus/tests/opentranscribe_test.yml
 # Every alert has one case that fires and one that must stay quiet.
 rule_files:
   - ../rules/opentranscribe.yml

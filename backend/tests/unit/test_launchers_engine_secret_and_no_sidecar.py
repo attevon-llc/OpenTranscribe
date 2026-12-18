@@ -27,7 +27,7 @@ SECRET_CREATORS = (
     "setup-opentranscribe.sh",
     "scripts/opentr-offline.sh",
     "scripts/install-offline-package.sh",
-    "windows-installer/run_opentranscribe.bat",
+    "deploy/windows-installer/run_opentranscribe.bat",
 )
 SIDECAR_FREE = (
     *SECRET_CREATORS,
@@ -35,7 +35,7 @@ SIDECAR_FREE = (
     "scripts/offline-common.sh",
     "scripts/build-windows-installer.sh",
     "release-manifest.txt",
-    "windows-installer/INSTALL-WINDOWS.md",
+    "deploy/windows-installer/INSTALL-WINDOWS.md",
 )
 SIDECAR_FILES = (
     "docker-compose.diar-native.yml",
@@ -102,7 +102,7 @@ def test_launcher_creates_the_secret_file(rel: str) -> None:
 
 
 def test_windows_launcher_creates_the_secret_before_compose_up() -> None:
-    text = _read("windows-installer/run_opentranscribe.bat")
+    text = _read("deploy/windows-installer/run_opentranscribe.bat")
     up_at = text.index("up -d")
     assert "ot_engine_internal_secret" in text[:up_at]
     assert "RandomNumberGenerator" in text[:up_at]

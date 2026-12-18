@@ -8,16 +8,16 @@
 # 95-finish.sh used to attach release assets with a bare existence glob:
 #
 #   for f in dist/opentranscribe-offline-*.tar.gz dist/opentranscribe-windows-*.zip \
-#            security-reports/*-sbom.json; do
+#            security/reports/*-sbom.json; do
 #       [[ -f "$f" ]] && assets+=("$f")
 #   done
 #
 # Two defects, and they compound rather than cancel:
 #
-#   * ABSENCE was silent. If security-reports/*-sbom.json produced nothing — a failed scan,
+#   * ABSENCE was silent. If security/reports/*-sbom.json produced nothing — a failed scan,
 #     a skipped stage, a relocated OT_SCAN_DIR — the loop simply appended nothing and
 #     `gh release create` succeeded anyway. A release could ship with zero SBOMs and pass.
-#   * PRESENCE was not evidence either. security-reports/ is git-tracked and, before this
+#   * PRESENCE was not evidence either. security/reports/ is git-tracked and, before this
 #     change, held three stale pre-#667 SBOMs (backend-sbom.json, frontend-sbom.json,
 #     docs-sbom.json — no arch qualifier, one per component, committed in fb3094ee). The glob
 #     would have attached all three to every future release, describing whatever version they
@@ -119,7 +119,7 @@ PY
 }
 
 # Checksum every given asset into a fresh mktemp -d scratch dir, cleaned up on the calling
-# script's EXIT — NEVER into git-tracked security-reports/, which would turn a release
+# script's EXIT — NEVER into git-tracked security/reports/, which would turn a release
 # artifact into a repo commit. One `<basename>.sha256` sidecar per asset, plus one combined
 # SHA256SUMS covering all of them (the format `sha256sum -c` verifies directly).
 #
@@ -174,7 +174,7 @@ release_assets_checksum_dir() {
 # 50-scan.sh writes .release/<version>/scan-dir unconditionally, as soon as it resolves its
 # own OUT_DIR — so a scan that ran against a relocated OT_SCAN_DIR leaves a breadcrumb this
 # stage can follow. Without this, a relocated scan followed by a bare
-# `./scripts/release.sh finish` would silently look in ./security-reports, find nothing, and
+# `./scripts/release.sh finish` would silently look in ./security/reports, find nothing, and
 # (before this file existed) ship no SBOM at all.
 #
 # Preference order: the marker 50-scan.sh actually wrote for THIS version, then the
@@ -192,12 +192,12 @@ release_assets_resolve_scan_dir() {
     printf '%s\n' "${OT_SCAN_DIR:-./.release/${version}/scan-reports}"
 }
 
-# The ONLY place scan output enters tracked security-reports/ (50-scan.sh stages it under
+# The ONLY place scan output enters tracked security/reports/ (50-scan.sh stages it under
 # .release/<version>/scan-reports so a scan never dirties the tree). Copies exactly the human-readable
 # set .gitignore tracks; the machine blobs (*-trivy.json, *-grype.json, *-sbom.json) stay staged.
-# Args: $1 = staging dir, $2 = destination (default ./security-reports)
+# Args: $1 = staging dir, $2 = destination (default ./security/reports)
 release_assets_publish_reports() {
-    local src="$1" dest="${2:-./security-reports}" f n=0
+    local src="$1" dest="${2:-./security/reports}" f n=0
     mkdir -p "$dest"
     for f in "$src"/*; do
         [[ -f "$f" ]] || continue

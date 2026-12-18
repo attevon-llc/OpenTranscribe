@@ -14,7 +14,7 @@ the container (`unhealthy`, `FATAL Failed to connect to KMS...`), and a generate
 `opentranscribe-key:$(openssl rand -base64 32)` boots it `healthy` immediately with no
 KMS-related log line at all.
 
-`scripts/install-offline-package.sh` and `windows-installer/generate-secrets.ps1` already
+`scripts/install-offline-package.sh` and `deploy/windows-installer/generate-secrets.ps1` already
 generate a value in this exact format for THEIR OWN first-run paths — this fix adds the same
 generation to `scripts/common.sh` (`ensure_minio_kms_secret`) and wires it into `opentr.sh`'s
 `start_app()` and `reset_and_init()`, the one first-run path neither of those covered.

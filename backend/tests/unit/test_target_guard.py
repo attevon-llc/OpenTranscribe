@@ -220,7 +220,7 @@ def test_zap_only_touches_a_fresh_subdirectory(
     assert f"{work[0]}:/zap/wrk" in run_line
     assert f"{parent}:/zap/wrk" not in run_line
     copied = work[0] / "rules.tsv"
-    assert copied.read_text() == (ROOT / ".zap" / "rules.tsv").read_text()
+    assert copied.read_text() == (ROOT / "security" / "zap" / "rules.tsv").read_text()
     assert not os.access(copied, os.W_OK) or os.geteuid() == 0
 
 

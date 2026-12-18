@@ -15,7 +15,7 @@ import yaml
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-PROM = REPO_ROOT / "monitoring" / "prometheus"
+PROM = REPO_ROOT / "deploy" / "monitoring" / "prometheus"
 
 
 def _yaml(path: Path):
@@ -88,7 +88,7 @@ def test_overlay_images_are_pinned_by_digest_and_alertmanager_is_wired():
 
 
 def test_alertmanager_webhook_sends_a_bearer_credential_to_the_internal_path():
-    cfg = _yaml(REPO_ROOT / "monitoring" / "alertmanager" / "alertmanager.yml")
+    cfg = _yaml(REPO_ROOT / "deploy" / "monitoring" / "alertmanager" / "alertmanager.yml")
     hook = cfg["receivers"][0]["webhook_configs"][0]
     assert hook["url"] == "http://backend:8080/internal/alertmanager/webhook"
     auth = hook["http_config"]["authorization"]

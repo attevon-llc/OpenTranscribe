@@ -5,13 +5,13 @@ Reads pre-generated tool output (trivy image license scans, npm license-checker 
 and classifies every package against a permissive-only commercial license policy.
 
 Inputs (paths are fixed, produced by the accompanying shell steps in
-security-reports/license-compliance/README.md):
+security/reports/license-compliance/README.md):
     /tmp/trivy-backend.json           trivy image --scanners license (backend prod image)
     /tmp/trivy-frontend.json          trivy image --scanners license (frontend prod image)
     /tmp/license-checker-frontend-prod.json   npm license-checker --json (prod deps only)
     /tmp/license-checker-frontend-all.json    npm license-checker --json (prod+dev deps)
 
-Outputs, under security-reports/license-compliance/:
+Outputs, under security/reports/license-compliance/:
     backend-python-licenses.csv/.md
     backend-os-packages.csv/.md
     frontend-npm-licenses.csv/.md
@@ -25,7 +25,7 @@ import json
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-OUT_DIR = REPO_ROOT / 'security-reports' / 'license-compliance'
+OUT_DIR = REPO_ROOT / 'security/reports' / 'license-compliance'
 # The scanned image tag is the release in VERSION; hardcoding it left the report naming v0.5.1.
 IMAGE_TAG = (REPO_ROOT / 'VERSION').read_text().strip()
 
@@ -380,7 +380,7 @@ def main() -> None:
         '',
         '## Regenerating this report',
         '',
-        'See `security-reports/license-compliance/README.md` for the exact commands. This report reflects a point-in-time',
+        'See `security/reports/license-compliance/README.md` for the exact commands. This report reflects a point-in-time',
         'scan of the images tagged above — re-run it whenever dependencies change or before each release.',
     ]
 

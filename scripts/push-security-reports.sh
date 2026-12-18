@@ -9,7 +9,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
 
 # Configuration
 MAX_RETRIES=3
-REPORTS_DIR="./security-reports"
+REPORTS_DIR="./security/reports"
 VERSION="${VERSION:-$(cat VERSION 2>/dev/null || echo 'unknown')}"
 
 # Check if security reports exist

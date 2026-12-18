@@ -11,7 +11,7 @@ can check both before you pull and run anything.
 
 A signature answers one question: **was this exact image published by the holder of the project's
 signing key?** It does not say the image is free of vulnerabilities; the
-[security reports](https://github.com/attevon-llc/OpenTranscribe/tree/master/security-reports) and
+[security reports](https://github.com/attevon-llc/OpenTranscribe/tree/master/security/reports) and
 the SBOM cover that.
 
 ## What is signed

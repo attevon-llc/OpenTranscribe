@@ -2,7 +2,7 @@
 
 Mounted at the application ROOT (like ``/metrics``), never under ``/api``. Alertmanager
 posts here over the compose network with a bearer token
-(``http_config.authorization`` in ``monitoring/alertmanager/alertmanager.yml``;
+(``http_config.authorization`` in ``deploy/monitoring/alertmanager/alertmanager.yml``;
 https://prometheus.io/docs/alerting/latest/configuration/#http_config).
 
 A POST here notifies **every admin**, so it is authenticated and nginx denies the

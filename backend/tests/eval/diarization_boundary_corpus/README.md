@@ -68,7 +68,7 @@ The backend/worker container mounts only `backend/` → `/app`, so this folder i
 inside the container. Stage the clips into the worker's `/tmp` before running a test:
 
 ```bash
-K=benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU
+K=backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU
 docker compose cp $K/karpathy_10m.wav celery-worker:/tmp/karpathy_10m.wav
 docker compose cp $K/clip30.wav       celery-worker:/tmp/clip30.wav
 docker compose cp $K/reference.rttm   celery-worker:/tmp/karpathy_ref.rttm

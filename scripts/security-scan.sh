@@ -16,7 +16,7 @@ REPO_FRONTEND="${DOCKERHUB_USERNAME}/opentranscribe-frontend"
 REPO_DOCS="${DOCKERHUB_USERNAME}/opentranscribe-docs"
 REPO_ENGINE="${DOCKERHUB_USERNAME}/opentranscribe-engine"
 SCAN_TARGET="${1:-all}"
-OUTPUT_DIR="${OUTPUT_DIR:-./security-reports}"
+OUTPUT_DIR="${OUTPUT_DIR:-./security/reports}"
 SEVERITY_THRESHOLD="${SEVERITY_THRESHOLD:-MEDIUM}"
 FAIL_ON_CRITICAL="${FAIL_ON_CRITICAL:-true}"
 
@@ -766,7 +766,7 @@ Exit codes:
     no caller may tolerate never having looked. Do not collapse them.
 
 Environment Variables:
-    OUTPUT_DIR              Report output directory (default: ./security-reports)
+    OUTPUT_DIR              Report output directory (default: ./security/reports)
     SEVERITY_THRESHOLD      Minimum severity to report (default: MEDIUM)
     FAIL_ON_CRITICAL        Fail if CRITICAL vulnerabilities found (default: true)
     DOCKERHUB_USERNAME      Docker Hub username (default: davidamacey)

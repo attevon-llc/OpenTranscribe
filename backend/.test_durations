@@ -19237,7 +19237,7 @@
  "tests/unit/test_no_stale_gated_model_docs.py::test_no_bad_gated_model_instruction[scripts/download-models.py]": 0.004,
  "tests/unit/test_no_stale_gated_model_docs.py::test_no_bad_gated_model_instruction[scripts/download-models.sh]": 0.003,
  "tests/unit/test_no_stale_gated_model_docs.py::test_no_bad_gated_model_instruction[setup-opentranscribe.sh]": 0.006,
- "tests/unit/test_no_stale_gated_model_docs.py::test_no_bad_gated_model_instruction[windows-installer/INSTALL-WINDOWS.md]": 0.004,
+ "tests/unit/test_no_stale_gated_model_docs.py::test_no_bad_gated_model_instruction[deploy/windows-installer/INSTALL-WINDOWS.md]": 0.004,
  "tests/unit/test_node_version_consistency.py::test_eol_table_must_fire_on_an_eol_major": 0.003,
  "tests/unit/test_node_version_consistency.py::test_eol_table_must_stay_clean_on_a_currently_supported_major": 0.003,
  "tests/unit/test_node_version_consistency.py::test_from_node_regex_must_fire_on_a_real_mismatch": 0.004,

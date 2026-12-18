@@ -74,7 +74,7 @@ Model weights are outside this audit.
 
 - Source: `https://www.youtube.com/watch?v=kwSVtQ7dziU` ("Skill Issue: Andrej Karpathy on Code
   Agents, AutoResearch, and the Loopy Era of AI", No Priors), downloaded 2026-05-29 with `yt-dlp`
-  (`benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/provenance.md`).
+  (`backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/provenance.md`).
 - The video page shows no Creative Commons licence, so the standard YouTube licence applies.
   [YouTube's Terms of Service][yt-tos] (accessed 2026-12-08), "Permissions and Restrictions": users may
   not "access, reproduce, download, distribute, transmit, broadcast, display, sell, license, alter,
@@ -99,11 +99,11 @@ Model weights are outside this audit.
 - **Replacement (proposed, not adopted).** A two-speaker, about one-hour, English interview episode
   from Hacker Public Radio whose own episode page states CC BY 4.0 (the default for shows since 2021,
   [HPR about page][hpr]), downloaded from hackerpublicradio.org (not YouTube), hand-labelled with the
-  workflow of `benchmark/diarization-boundary/README.md`. It fills the acceptance row and the T8 slot
+  workflow of `backend/tests/eval/diarization_boundary_corpus/README.md`. It fills the acceptance row and the T8 slot
   with the same role. Choosing the episode and labelling it is maintainer work; adding it is a
   pre-T-1 amendment with a manifest and sha256s like the other sets.
 - **Repository exposure found while auditing (outside the paper, for the owner):**
-  `benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/reference.rttm` is committed: 382
+  `backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/reference.rttm` is committed: 382
   speaker turns of the recording with the two speakers' real names, no words. It is a derived
   annotation of a recording we hold no licence to, and names two private individuals. Recommendation:
   move it out of git into the main checkout's git-ignored copy and keep only its sha256 (as

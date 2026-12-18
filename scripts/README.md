@@ -143,7 +143,7 @@ Start build pipeline? (y/N) y
 ### Output
 
 - Docker images on Docker Hub (`:latest` and `:vX.Y.Z` from the `VERSION` file/env, as capability legs plus an index; see below)
-- Security reports in `./security-reports/`
+- Security reports in `./security/reports/`
 - Offline package in `./offline-package-build/linux/`
 
 ### Documentation
@@ -785,7 +785,7 @@ Other variables (see `./scripts/docker-build-push.sh help` for the authoritative
 `BUILD_MODE=local` (host-arch only, `--load`, pushes nothing), `PUSH_LATEST=false`,
 `BUILD_CACHE_REGISTRY`, `DRY_RUN=true` (print the buildx invocations and exit),
 `REMOTE_BUILDER_NAME`, `FAIL_ON_SECURITY_ISSUES`, `FAIL_ON_CRITICAL`, `PUSH_SECURITY_REPORTS=true`
-(git-commits and pushes `security-reports/` to the current branch).
+(git-commits and pushes `security/reports/` to the current branch).
 
 ### Image Tagging Strategy
 
@@ -806,7 +806,7 @@ Ask the script for the platform set rather than copying it: `./scripts/docker-bu
 - Smart change detection (`auto`)
 - Automatic Docker Hub login check
 - Buildx builder management (reuses `opentranscribe-builder`, or `opentranscribe-multiarch` with `USE_REMOTE_BUILDER=true`)
-- Security scanning of every built leg (Hadolint, Dockle, Trivy, Grype, Syft) into `./security-reports/`
+- Security scanning of every built leg (Hadolint, Dockle, Trivy, Grype, Syft) into `./security/reports/`
 
 ### Build Times
 
@@ -891,7 +891,7 @@ detail, rationale and destructive-operation notes are in [scripts/CLAUDE.md](CLA
 | `uninstall-offline-package.sh` | `down -v`, `docker rmi`, `rm -rf /opt/opentranscribe` (prompted). |
 | `release-tests/*` | Release rehearsals; they delete Docker volumes and require the live stack stopped. Owned by `release-tests/README.md`. |
 | `frontend-check.sh` | On failure can invoke the `claude` CLI and `git add` modified frontend files; pass `--no-claude` to avoid that. |
-| `push-security-reports.sh` | Git-commits and pushes `security-reports/`. |
+| `push-security-reports.sh` | Git-commits and pushes `security/reports/`. |
 
 ### Tests, gates and quality tooling
 
@@ -963,7 +963,7 @@ link-local or this host's own addresses on the stack's ports (5173-5190, 80, 443
 |--------|---------|
 | `check-public-headers.py <url>` | Stdlib check of status codes, HSTS, CSP, frame/referrer/permissions headers, cookie flags, TLS floor (a TLS 1.1 handshake must fail) and certificate expiry. Exit 0 pass, 1 findings, 2 unreachable or unusable. Cookie flags are only verified when a response sets a cookie; it says so (`UNVERIFIED`). |
 | `public-smoke.sh <url>` | Runs the header check, then the anonymous session/401 probes, a login rate-limit probe with a NONEXISTENT account (leaves failed-login audit events and exhausts the limiter for this client address), and the API-docs exposure check. |
-| `zap-baseline.sh <url> <out-dir>` | OWASP ZAP baseline (passive) in the official Docker image on the host network, with `.zap/rules.tsv`. Reports go to a fresh `<out-dir>/zap.XXXXXX`. Needs the owner's yes for any run. |
+| `zap-baseline.sh <url> <out-dir>` | OWASP ZAP baseline (passive) in the official Docker image on the host network, with `security/zap/rules.tsv`. Reports go to a fresh `<out-dir>/zap.XXXXXX`. Needs the owner's yes for any run. |
 | `lib/target_guard.py`, `lib/refuse_live_stack.sh` | The shared live-stack refusal used by the two shell scripts above. |
 
 ### Benchmarks, probes and experiments

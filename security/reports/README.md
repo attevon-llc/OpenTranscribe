@@ -3,7 +3,7 @@
 This directory contains automated security scan reports for OpenTranscribe container images.
 
 Third-party dependency **license** compliance (a different concern from vulnerability
-scanning) is tracked separately in [`license-compliance/`](./license-compliance/) —
+scanning) is tracked separately in [`license-compliance/`](../../security/reports/license-compliance) —
 see its own README for scope and how to regenerate it.
 
 ## Purpose
@@ -123,8 +123,8 @@ See [SECURITY-ADVISORY.md](./SECURITY-ADVISORY.md) for detailed risk assessments
 Read the current numbers from the reports, not from this file:
 
 ```bash
-jq .summary security-reports/backend-amd64-dockle.json     # fatal / warn / info / pass counts
-head security-reports/backend-amd64-trivy.txt              # vulnerability table
+jq .summary security/reports/backend-amd64-dockle.json     # fatal / warn / info / pass counts
+head security/reports/backend-amd64-trivy.txt              # vulnerability table
 ```
 
 Known vulnerabilities and the risk assessment for each are in
@@ -150,7 +150,7 @@ For our security vulnerability response policy, see [SECURITY-ADVISORY.md](./SEC
 
 If you discover a security vulnerability:
 - **DO NOT** open a public GitHub issue
-- Use GitHub's private vulnerability reporting, as described in [SECURITY.md](../SECURITY.md)
+- Use GitHub's private vulnerability reporting, as described in [SECURITY.md](../../SECURITY.md)
 - See [SECURITY-ADVISORY.md](./SECURITY-ADVISORY.md) for known issues
 
 ## Generating Reports
@@ -161,11 +161,11 @@ IMAGE_TAG=<tag> ./scripts/security-scan.sh lite     # one component at a given i
 SCAN_PLATFORM=linux/arm64 ./scripts/security-scan.sh frontend   # one architecture leg
 ```
 
-Other knobs: `OUTPUT_DIR` (default `./security-reports`), `SEVERITY_THRESHOLD` (default
+Other knobs: `OUTPUT_DIR` (default `./security/reports`), `SEVERITY_THRESHOLD` (default
 `MEDIUM`), `FAIL_ON_CRITICAL` (default `true`). Exit codes: `0` clean, `1` scanned and found
 something, `2` could not scan (never a pass). Run `./scripts/security-scan.sh help` for the rest.
 Docker is required; the script tries to install any missing scanner (`install` does only that).
 
 For the full build-and-scan pipeline (`scripts/build-all.sh`), see
-[scripts/README.md](../scripts/README.md#complete-build-pipeline); the release pipeline's scan stage is in
-[Releasing](../docs-site/docs/developer-guide/releasing.md).
+[scripts/README.md](../../scripts/README.md#complete-build-pipeline); the release pipeline's scan stage is in
+[Releasing](../../docs-site/docs/developer-guide/releasing.md).

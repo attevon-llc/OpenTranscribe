@@ -108,7 +108,7 @@ decode() { # recording id, wav
 decode ES2004a /mnt/nas/datasets/speech/ami/audio/ES2004a.Mix-Headset.wav
 decode IS1009a /mnt/nas/datasets/speech/ami/audio/IS1009a.Mix-Headset.wav
 decode karpathy_full \
-    "$main/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/audio.wav"
+    "$main/backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/audio.wav"
 
 "${SCORE_PYTHON:?set SCORE_PYTHON}" "$repo/scripts/score_asr_parity.py" \
     --hyp "$out/hyp" --ref "$out/refs" --out "$out/scores/asr_b3_pooled.json"

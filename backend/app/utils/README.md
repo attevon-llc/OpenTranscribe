@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="200">
+  <img src="../../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="200">
 
   # Utilities Documentation
 </div>

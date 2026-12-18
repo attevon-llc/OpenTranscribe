@@ -25,9 +25,9 @@ NC='\033[0m'
 
 : "${VERSION:?50-scan.sh needs a version}"
 
-# Reports are staged in a gitignored dir under .release/, NEVER in tracked security-reports/: a scan
+# Reports are staged in a gitignored dir under .release/, NEVER in tracked security/reports/: a scan
 # that rewrote tracked files made every later build in this checkout `<sha>-dirty` and stack_target
-# refused it (STALE_CODE). Only 95-finish.sh copies the publishable reports into security-reports/.
+# refused it (STALE_CODE). Only 95-finish.sh copies the publishable reports into security/reports/.
 OUT_DIR="${OT_SCAN_DIR:-./.release/${VERSION}/scan-reports}"
 mkdir -p "$OUT_DIR"
 
@@ -38,7 +38,7 @@ GREEN='\033[0;32m'
 # Written unconditionally, as soon as OUT_DIR is resolved — before any scan runs, and
 # regardless of whether the scan later passes or fails — so 95-finish.sh's asset gate can
 # find the real reports even when OT_SCAN_DIR relocated them, instead of falling back to
-# ./security-reports and silently checking (or shipping) nothing.
+# ./security/reports and silently checking (or shipping) nothing.
 mkdir -p ".release/${VERSION}"
 printf '%s\n' "$OUT_DIR" >".release/${VERSION}/scan-dir"
 

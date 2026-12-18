@@ -81,12 +81,12 @@ preflight_checks() {
         missing_files+=(".env.example")
     fi
 
-    if [ ! -f "windows-installer/README-WINDOWS.md" ]; then
-        missing_files+=("windows-installer/README-WINDOWS.md")
+    if [ ! -f "deploy/windows-installer/README-WINDOWS.md" ]; then
+        missing_files+=("deploy/windows-installer/README-WINDOWS.md")
     fi
 
-    if [ ! -f "windows-installer/installer.iss" ]; then
-        missing_files+=("windows-installer/installer.iss")
+    if [ ! -f "deploy/windows-installer/installer.iss" ]; then
+        missing_files+=("deploy/windows-installer/installer.iss")
     fi
 
     # Required since the license placeholder branch was removed (issue #862): the
@@ -333,16 +333,16 @@ copy_configuration() {
 copy_windows_installer_files() {
     print_header "Copying Windows Installer Files"
 
-    # Copy existing installer files from windows-installer directory
+    # Copy existing installer files from deploy/windows-installer
     print_info "Copying Inno Setup script..."
-    cp windows-installer/installer.iss "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/installer.iss "${PACKAGE_DIR}/"
 
     print_info "Copying batch scripts..."
-    cp windows-installer/run_opentranscribe.bat "${PACKAGE_DIR}/"
-    cp windows-installer/uninstall_opentranscribe.bat "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/run_opentranscribe.bat "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/uninstall_opentranscribe.bat "${PACKAGE_DIR}/"
 
     print_info "Copying installer assets..."
-    cp windows-installer/ot-icon.ico "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/ot-icon.ico "${PACKAGE_DIR}/"
 
     # Legal files, verbatim from the repo root (issue #862).
     #
@@ -357,22 +357,22 @@ copy_windows_installer_files() {
     cp LICENSE "${PACKAGE_DIR}/LICENSE.txt"
     cp NOTICE "${PACKAGE_DIR}/NOTICE.txt"
 
-    cp windows-installer/preinstall.txt "${PACKAGE_DIR}/"
-    cp windows-installer/after-install.txt "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/preinstall.txt "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/after-install.txt "${PACKAGE_DIR}/"
 
     # Copy prerequisite checker script
-    if [ -f "windows-installer/check-prerequisites.ps1" ]; then
+    if [ -f "deploy/windows-installer/check-prerequisites.ps1" ]; then
         print_info "Copying prerequisite checker..."
-        cp windows-installer/check-prerequisites.ps1 "${PACKAGE_DIR}/"
+        cp deploy/windows-installer/check-prerequisites.ps1 "${PACKAGE_DIR}/"
     fi
 
     # Copy first-run secret generator (required - secrets are not baked into the package)
     print_info "Copying first-run secret generator..."
-    cp windows-installer/generate-secrets.ps1 "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/generate-secrets.ps1 "${PACKAGE_DIR}/"
 
     # Copy Windows-specific README
     print_info "Copying Windows README..."
-    cp windows-installer/README-WINDOWS.md "${PACKAGE_DIR}/"
+    cp deploy/windows-installer/README-WINDOWS.md "${PACKAGE_DIR}/"
 
     print_success "Windows installer files copied"
 }

@@ -102,6 +102,6 @@ Security Scanning:
     - Trivy: Vulnerability scanning
     - Grype: Additional vulnerability scanning
     - Syft: SBOM generation
-    Reports: ./security-reports/ (push-mode release semver only), else ./.security-reports-local/
+    Reports: ./security/reports/ (push-mode release semver only), else ./.security-reports-local/
 EOF
 }

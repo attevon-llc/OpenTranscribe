@@ -985,7 +985,7 @@ OpenSearch no longer slows requests. They appear in the audit viewer a moment af
 request. `AUDIT_LOG_ASYNC_INDEXING=false` in `.env` goes back to indexing on the request.
 
 **Action for monitoring:** load the new
-`AuditSpoolDegraded` alert (it ships in `monitoring/prometheus/rules/opentranscribe.yml`). It fires
+`AuditSpoolDegraded` alert (it ships in `deploy/monitoring/prometheus/rules/opentranscribe.yml`). It fires
 when an event could not be stored in the outbox and was indexed on the request instead, which
 points at PostgreSQL or its connection pool. See [Monitoring](./monitoring.md).
 

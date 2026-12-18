@@ -537,7 +537,7 @@ def verify_report_version(summary: Path, version_file: Path) -> list[str]:
     if stated != [current]:
         return [
             f'licence report states {", ".join("v" + v for v in stated)} but VERSION is '
-            f'v{current}: regenerate security-reports/license-compliance/ for this release'
+            f'v{current}: regenerate security/reports/license-compliance/ for this release'
         ]
     return []
 

@@ -1141,7 +1141,7 @@ main() {
             scan_only
 
             # Opt-in, same reasoning as the main path: this git-commits and
-            # pushes security-reports/ onto the current branch.
+            # pushes security/reports/ onto the current branch.
             if [ "${PUSH_SECURITY_REPORTS:-false}" = "true" ]; then
                 print_info ""
                 print_info "📋 Pushing security reports..."
@@ -1228,7 +1228,7 @@ main() {
     # Commit and push security reports — OPT-IN.
     #
     # push-security-reports.sh performs a `git commit` + `git push` of
-    # security-reports/ onto WHATEVER BRANCH IS CHECKED OUT. Running that
+    # security/reports/ onto WHATEVER BRANCH IS CHECKED OUT. Running that
     # automatically from a build is surprising in normal use and actively unsafe
     # during a release: it races the release commit, can land scan output on a
     # release tag's branch, and mutates the working tree in the middle of a

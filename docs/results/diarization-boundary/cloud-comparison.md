@@ -133,8 +133,8 @@ All cloud providers below were verified end-to-end against live APIs (catalog `s
 On a **v0.6.1** checkout and image (the harness and the Python engine it calls are not in v0.7.0).
 
 The test clips + how to stage them into the worker (and rebuild from MinIO if missing) are
-documented in **`benchmark/diarization-boundary/README.md` → "Cloud-provider testing"**. In
-short — the audio persists (gitignored) at `benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU/`
+documented in **`backend/tests/eval/diarization_boundary_corpus/README.md` → "Cloud-provider testing"**. In
+short — the audio persists (gitignored) at `backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/`
 (`audio.wav`, `karpathy_10m.wav`, `clip30.wav`; `reference.rttm` is committed); `docker compose cp`
 them into the worker's `/tmp`, then:
 

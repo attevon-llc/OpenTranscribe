@@ -14,7 +14,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-INVENTORY = ROOT / "security-reports" / "license-compliance" / "pinned-requirements-licenses.csv"
+INVENTORY = (
+    ROOT / "security" / "reports" / "license-compliance" / "pinned-requirements-licenses.csv"
+)
 DOC = ROOT / "docs-site" / "docs" / "legal" / "third-party-licenses.md"
 NOTICE = ROOT / "NOTICE"
 COVERED_CLASSES = {"REVIEW", "BLOCKER", "PROPRIETARY-REVIEW", "UNKNOWN"}

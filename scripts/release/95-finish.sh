@@ -341,10 +341,10 @@ mapfile -t signing_assets <<<"$sign_out"
 assets+=("${signing_assets[@]}")
 # --- END release-signing ---
 
-# The documented hand-off of scan reports into tracked security-reports/ (left uncommitted for
+# The documented hand-off of scan reports into tracked security/reports/ (left uncommitted for
 # scripts/push-security-reports.sh); nothing before this stage writes there.
 published_reports="$(release_assets_publish_reports "$scan_dir")"
-echo "  copied ${published_reports} scan report(s) into security-reports/ (uncommitted)" >&2
+echo "  copied ${published_reports} scan report(s) into security/reports/ (uncommitted)" >&2
 
 # ─────────────────────────────────── "Latest" is a POLICY decision, not a constant (G4) ──
 #

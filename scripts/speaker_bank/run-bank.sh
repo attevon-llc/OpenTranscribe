@@ -130,7 +130,7 @@ for p in "${plist[@]}"; do
                 -e CUDA_DEVICE_ORDER=PCI_BUS_ID -e OT_BANK_NATIVE_MODELS_DIR=/bank/native-models \
                 -v "$LEG_REPO/scripts:/bank/scripts:ro" -v "$LEG_REPO/docs:/bank/docs:ro" \
                 -v "$OT_SPEAKER_BANK_ROOT:/bank/root" -v /mnt/nas/datasets/speech:/mnt/nas/datasets/speech:ro \
-                -v "$main/benchmark/diarization-boundary:$main/benchmark/diarization-boundary:ro" \
+                -v "$main/backend/tests/eval/diarization_boundary_corpus:$main/backend/tests/eval/diarization_boundary_corpus:ro" \
                 ${native_models:+-v "$native_models:/bank/native-models:ro"} \
                 ${shared_dir:+-v "$shared_dir:/scratch/opentranscribe/diar"} \
                 "$image" python /bank/scripts/speaker_bank/bank.py \

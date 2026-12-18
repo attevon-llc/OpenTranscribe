@@ -24,13 +24,13 @@ repos:
       # package ships them, so any rewrite breaks them.
       # scripts/parity/data/whisper_normalizer/ holds upstream bytes whose sha256 a test pins.
       - id: trailing-whitespace
-        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
+        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
       - id: end-of-file-fixer
-        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
+        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
       - id: check-yaml
         args: [--unsafe]  # Allow custom YAML tags in docker-compose
       - id: check-json
-        exclude: ^security-reports/
+        exclude: ^security/reports/
       - id: check-added-large-files
         args: [--maxkb=10240]  # 10MB max file size
       - id: check-merge-conflict
@@ -38,7 +38,7 @@ repos:
       - id: check-toml
       - id: mixed-line-ending
         args: [--fix=lf]
-        exclude: ^(security-reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
+        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/)
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
       # test_saml_sp.py hands the SP config builder a placeholder PEM whose body is the word
@@ -296,7 +296,7 @@ repos:
     hooks:
       - id: gitleaks
         args: [--verbose, --no-banner]
-        exclude: ^security-reports/
+        exclude: ^security/reports/
       # The hook above scans the staged diff only, so a finding on a line nobody edits stays
       # latent (24 did before .gitleaks.toml). This one runs the SAME pinned gitleaks (the hook
       # environment puts it on PATH) over every tracked file, with the tracked .gitleaks.toml.
@@ -530,7 +530,7 @@ repos:
         entry: python3 scripts/check-licenses.py --pins-only
         language: system
         pass_filenames: false
-        files: ^(backend/requirements(-lite)?\.txt|security-reports/license-compliance/pinned-requirements-licenses\.csv|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
+        files: ^(backend/requirements(-lite)?\.txt|security/reports/license-compliance/pinned-requirements-licenses\.csv|docs-site/docs/legal/third-party-licenses\.md|scripts/(check-licenses\.py|licenses-allowlist\.txt|lib/license_.*\.py))$
       # --offline: the online audits need a token and make the hook depend on the network.
       - id: zizmor
         name: GitHub Actions workflows pass the zizmor security audit

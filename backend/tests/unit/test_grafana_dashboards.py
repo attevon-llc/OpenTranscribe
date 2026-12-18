@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-DASHBOARDS = sorted((ROOT / "monitoring" / "grafana" / "dashboards").glob("*.json"))
+DASHBOARDS = sorted((ROOT / "deploy" / "monitoring" / "grafana" / "dashboards").glob("*.json"))
 # Metrics the maintained exporters publish (postgres, redis, cAdvisor, node), not our code.
 EXPORTER_PREFIXES = ("pg_", "redis_", "container_", "node_")
 # A queried metric that is neither an exporter's nor named in the backend source needs an entry

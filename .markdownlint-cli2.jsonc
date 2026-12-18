@@ -26,7 +26,7 @@
     "engine/THIRD_PARTY_LICENSES.md",
     "engine/upstream/**",
     "engine/crates/ot-spacy/tests/fixtures/**",
-    "security-reports/**",
+    "security/reports/**",
     // Written by scripts/generate-pipeline-docs.py; their MDX comment header reads as emphasis.
     "docs-site/docs/installation/_generated/**"
   ]

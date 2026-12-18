@@ -21,7 +21,7 @@
 #
 # Usage: zap-baseline.sh <base-url> <out-dir> [--allow-live-dev] [--minutes N] [--fail-on-warn]
 # Reports: <out-dir>/zap.XXXXXX/zap.json and zap.html (a fresh child per run)
-# Rules:   .zap/rules.tsv (rule id, IGNORE|WARN|FAIL, reason in the name column)
+# Rules:   security/zap/rules.tsv (rule id, IGNORE|WARN|FAIL, reason in the name column)
 #
 # Exit codes: zap-baseline's own (0 pass, 1 FAIL alert, 2 WARN only, 3 error), except that
 # warnings do not fail unless --fail-on-warn; 64 is a usage error or refused target.
@@ -74,7 +74,7 @@ guard_rc=0
 refuse_live_stack "$URL" "$ALLOW_LIVE" || guard_rc=$?
 [ "$guard_rc" -eq 0 ] || exit 64
 
-RULES="$SCRIPT_DIR/../.zap/rules.tsv"
+RULES="$SCRIPT_DIR/../security/zap/rules.tsv"
 [ -f "$RULES" ] || {
     echo "missing $RULES" >&2; exit 64
 }

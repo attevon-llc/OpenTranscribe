@@ -120,7 +120,7 @@ py="${WN_PYTHON:-$main_checkout/backend/venv/bin/python}"
 
 corpus="$LEG_REPO/docs/results/benchmark-corpus"
 datasets="/mnt/nas/datasets/speech"
-karpathy="$main_checkout/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU"
+karpathy="$main_checkout/backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU"
 ladder="$main_checkout/benchmark/test_audio"
 # set -> files manifest, audio root, reference subdirectory ("-" = not scored)
 set_files() {

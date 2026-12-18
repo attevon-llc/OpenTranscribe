@@ -123,7 +123,7 @@ json.dump(doc, open(sys.argv[3], "w"), indent=1)
 
 audio_root() {
     case "$1" in
-        karpathy) echo "$main_checkout/benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU" ;;
+        karpathy) echo "$main_checkout/backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU" ;;
         datasets) echo "/mnt/nas/datasets/speech" ;;
         *) leg_die "unknown audio root '$1'" ;;
     esac

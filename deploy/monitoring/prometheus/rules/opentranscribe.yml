@@ -1,7 +1,7 @@
 # Alerting rules for OpenTranscribe (issue #791).
 # Format: https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/
 # Validated by `promtool check rules` and unit-tested by `promtool test rules`
-# (monitoring/prometheus/tests/opentranscribe_test.yml); see
+# (deploy/monitoring/prometheus/tests/opentranscribe_test.yml); see
 # https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/
 # Run both with scripts/check-prometheus-rules.sh.
 

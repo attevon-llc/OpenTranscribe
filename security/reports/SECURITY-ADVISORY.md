@@ -11,7 +11,7 @@ This document provides transparency about known security vulnerabilities in Open
 ## v0.6.0 — Dependency and Image Hardening
 
 Changes since v0.5.1 that affect the security posture of the images. Counts for the v0.6.0
-images are produced by the release `scan` stage and committed under `security-reports/`; the
+images are produced by the release `scan` stage and committed under `security/reports/`; the
 tables further down still show the v0.5.1 measurement until that run replaces them.
 
 - **`transformers` 4.57.6 to 5.10.4, `huggingface-hub` 1.17.0.** Takes the fix for the three
@@ -139,7 +139,7 @@ release build; will close automatically the moment a patched `libxml2` lands in 
 
 `backend-amd64` carries 54 distinct HIGH-severity CVE IDs. Cataloguing each individually (as this
 document did for the much smaller v0.4.0 baseline) doesn't scale at this count and would mostly
-duplicate what the raw reports already say. Full detail: `security-reports/backend-amd64-trivy.txt` (tracked in this repo) and the
+duplicate what the raw reports already say. Full detail: `security/reports/backend-amd64-trivy.txt` (tracked in this repo) and the
 equivalent `-grype.txt` output for the same leg.
 
 **Composition** (backend-amd64, the largest leg):
@@ -178,14 +178,14 @@ the raw reports.
 **Base (v0.6.0)**: `nginx:1.31.2-alpine3.23` + `apk upgrade --no-cache`. The Trivy counts below are the v0.5.1 measurement (same base).
 
 Trivy: **0 Critical** on both `amd64` and `arm64`. 11 High on `amd64`, 0 on `arm64` — see
-`security-reports/frontend-amd64-trivy.txt`.
+`security/reports/frontend-amd64-trivy.txt`.
 
 ## Docs Image
 
 **Base**: `nginx:1.31.2-alpine3.23` (counts below are the v0.5.1 measurement) + `apk upgrade --no-cache`
 
 Trivy: **0 Critical** on both `amd64` and `arm64`. 11 High on `amd64`, 0 on `arm64` — see
-`security-reports/docs-amd64-trivy.txt`.
+`security/reports/docs-amd64-trivy.txt`.
 
 ---
 
@@ -200,7 +200,7 @@ OpenTranscribe is scanned with the following tools on every release:
 - **Dockle** — Docker best-practices and image hardening linter
 - **Hadolint** — Dockerfile linter
 
-All scan outputs are committed to `security-reports/` in this repository for transparency and
+All scan outputs are committed to `security/reports/` in this repository for transparency and
 reproducibility. Re-run them yourself with:
 
 ```bash

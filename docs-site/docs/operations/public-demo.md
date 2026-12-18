@@ -274,7 +274,7 @@ Each item in `manifest.json` records its source, licence, licence page and attri
 these licences are accepted: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, the Public Domain Mark, and works
 of the US federal government. Every item must declare that it contains no private individual;
 any personal details used to show redaction must be invented and marked `synthetic_pii`.
-`demo/seed-catalog.json` lists the candidate sources. Check a bundle before copying it to the
+`deploy/demo/seed-catalog.json` lists the candidate sources. Check a bundle before copying it to the
 host:
 
 ```bash
@@ -298,7 +298,7 @@ writing a partial bundle.
 
 ### What goes in the bundle
 
-`demo/seed-catalog.json` lists the candidate sources by collection. Each item in a bundle names
+`deploy/demo/seed-catalog.json` lists the candidate sources by collection. Each item in a bundle names
 its `collection`, one of: News, Government meetings & public talks, Business & finance, Training & education,
 Science & briefings, Privacy demo. The seeder creates each collection for the demo user and files
 the item in it; `demo_seed validate` refuses an item whose collection is missing or unknown.
@@ -330,7 +330,7 @@ throwaway stack:
 
 1. Seed the bundle's recordings into a `--fresh` stack with `DEMO_MODE=false` and configure a
    real model for the demo user (for example a vLLM server).
-2. Write the questions in `demo/conversation-prompts.json` (conversation id, title, the bundle
+2. Write the questions in `deploy/demo/conversation-prompts.json` (conversation id, title, the bundle
    item ids it covers, the questions).
 3. Run the generator, which asks each question over the chat API and writes the answers, with
    their citations, into the bundle:

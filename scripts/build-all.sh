@@ -209,10 +209,10 @@ build_docker_images() {
     print_success "Phase 1 completed in ${phase_minutes}m ${phase_seconds}s"
 
     # Display security report summary if scans were run
-    if [ "$SKIP_SECURITY_SCAN" != "true" ] && [ -d "${PROJECT_ROOT}/security-reports" ]; then
+    if [ "$SKIP_SECURITY_SCAN" != "true" ] && [ -d "${PROJECT_ROOT}/security/reports" ]; then
         echo ""
         print_info "Security Reports Generated:"
-        find "${PROJECT_ROOT}/security-reports" -maxdepth 1 -type f -exec ls -lh {} \; | awk '{printf "  %-40s %8s\n", $9, $5}'
+        find "${PROJECT_ROOT}/security/reports" -maxdepth 1 -type f -exec ls -lh {} \; | awk '{printf "  %-40s %8s\n", $9, $5}'
         echo ""
     fi
 }
@@ -292,11 +292,11 @@ generate_final_summary() {
     echo "    - ${DOCKERHUB_USERNAME}/opentranscribe-frontend:${VERSION}"
 
     # Security reports
-    if [ "$SKIP_SECURITY_SCAN" != "true" ] && [ -d "${PROJECT_ROOT}/security-reports" ]; then
+    if [ "$SKIP_SECURITY_SCAN" != "true" ] && [ -d "${PROJECT_ROOT}/security/reports" ]; then
         echo -e "\n  ${YELLOW}Security Reports:${NC}"
-        echo "    📁 ${PROJECT_ROOT}/security-reports/"
+        echo "    📁 ${PROJECT_ROOT}/security/reports/"
         local report_count
-        report_count=$(find "${PROJECT_ROOT}/security-reports" -maxdepth 1 -type f 2>/dev/null | wc -l)
+        report_count=$(find "${PROJECT_ROOT}/security/reports" -maxdepth 1 -type f 2>/dev/null | wc -l)
         echo "    📊 ${report_count} report files generated"
     fi
 
@@ -330,7 +330,7 @@ generate_final_summary() {
     echo -e "     ${YELLOW}cd offline-package-build/linux && sha256sum -c *.tar.xz.sha256${NC}"
     echo ""
     echo "  2. Review security reports (if enabled):"
-    echo -e "     ${YELLOW}ls -lh security-reports/${NC}"
+    echo -e "     ${YELLOW}ls -lh security/reports/${NC}"
     echo ""
     echo "  3. Test Docker images:"
     echo -e "     ${YELLOW}docker pull ${DOCKERHUB_USERNAME}/opentranscribe-backend:${VERSION}${NC}"
@@ -428,7 +428,7 @@ interactive_setup() {
     echo ""
     echo "This will create:"
     echo "  - Docker images (pushed to Docker Hub)"
-    echo "  - Security reports (./security-reports/)"
+    echo "  - Security reports (./security/reports/)"
     echo "  - Offline package (./offline-package-build/linux/)"
     echo ""
     echo "=================================================="

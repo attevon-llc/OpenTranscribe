@@ -117,7 +117,7 @@ SURFACE_GLOBS = (
     "frontend/*.js",
     "frontend/src/**/*.ts",
     "frontend/src/**/*.svelte",
-    "monitoring/**/*",
+    "deploy/monitoring/**/*",
 )
 
 # Operationally significant keys that MUST stay documented. Curated on purpose.

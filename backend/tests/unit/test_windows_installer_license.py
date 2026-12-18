@@ -38,9 +38,9 @@ LICENSE = REPO_ROOT / "LICENSE"
 #: The attribution file the build script copies in as ``NOTICE.txt`` (issue #862). This
 #: is the repo ROOT ``NOTICE``, not the deleted ``windows-installer/license.txt`` summary.
 NOTICE_SOURCE = REPO_ROOT / "NOTICE"
-INSTALLER_ISS = REPO_ROOT / "windows-installer" / "installer.iss"
+INSTALLER_ISS = REPO_ROOT / "deploy" / "windows-installer" / "installer.iss"
 BUILD_SCRIPT = REPO_ROOT / "scripts" / "build-windows-installer.sh"
-AFTER_INSTALL = REPO_ROOT / "windows-installer" / "after-install.txt"
+AFTER_INSTALL = REPO_ROOT / "deploy" / "windows-installer" / "after-install.txt"
 
 #: Every repo file the installer's legal story depends on. Named so a missing one says
 #: which, instead of skipping the module (which is how this guard went dead once already).

@@ -37,7 +37,7 @@ Usage::
     scripts/check-licenses.py --verify-report-version          # committed report vs VERSION
 
 ``--pins-only`` (``scripts/lib/license_pins.py``) judges the committed inventory
-``security-reports/license-compliance/pinned-requirements-licenses.csv``: every ``==`` pin of the
+``security/reports/license-compliance/pinned-requirements-licenses.csv``: every ``==`` pin of the
 shipped requirements files has a row, and every Python row is classified again by this policy.
 ``--update-inventory`` is the only writer of that file: a full run (both ecosystems) that passes.
 
@@ -57,7 +57,7 @@ import license_pins as pins
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ALLOWLIST = REPO_ROOT / 'scripts' / 'licenses-allowlist.txt'
 DEFAULT_LICENSE_DOC = REPO_ROOT / 'docs-site' / 'docs' / 'legal' / 'third-party-licenses.md'
-REPORT_DIR = REPO_ROOT / 'security-reports' / 'license-compliance'
+REPORT_DIR = REPO_ROOT / 'security/reports' / 'license-compliance'
 REPORT_SUMMARY = REPORT_DIR / 'SBOM-SUMMARY.md'
 PINNED_INVENTORY = REPORT_DIR / 'pinned-requirements-licenses.csv'
 SHIPPED_REPORTS = ('requirements.txt', 'requirements-lite.txt')

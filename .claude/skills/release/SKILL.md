@@ -132,7 +132,7 @@ first and read the list; the steps below remain the reference for what it covers
    - `/tmp/ot-redcheck.*`; `.claude/tmp/` logs older than the release (keep what the notes cite);
      old roots under `/mnt/nvm/opentranscribe-test-runs` via the cache purge script (see `scripts/CLAUDE.md`).
    - `.fresh/<name>` leftovers (a seeded `diar-native-models` dir is root-owned: owner removes it).
-   - `git status` clean; `git checkout -- security-reports` (the scan rewrites tracked reports).
+   - `git status` clean; `git checkout -- security/reports` (the scan rewrites tracked reports).
 4. **records**
    - Leave `.release/<version>/` in place. Verify the GitHub release body and assets, record the Docker Hub
      digests (`docker buildx imagetools inspect davidamacey/opentranscribe-backend:vX.Y.Z`), send the cloud

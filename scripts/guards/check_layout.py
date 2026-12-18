@@ -183,9 +183,15 @@ FRONTEND_TOP_PATTERNS = (re.compile(r'Dockerfile\..+'),)
 
 #: L4 rules 1 and 2.
 # shard_manifest.py stays at the top because pytest loads it as `-p tests.shard_manifest` (L4 rule 2);
-# .env.test.example sits beside the conftest that reads it (ROOT-3's move-map row).
+# backend/tests/.env.test.example sits beside the conftest that reads it (ROOT-3's move-map row).
 TESTS_LOOSE_ALLOWED = frozenset(
-    {'conftest.py', '__init__.py', 'shard_manifest.py', '.env.test.example', *GUIDES}
+    {
+        'conftest.py',
+        '__init__.py',
+        'shard_manifest.py',
+        '.env.test.example',
+        *GUIDES,
+    }  # move-map: keep (a file name)
 )
 
 _KEBAB = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')

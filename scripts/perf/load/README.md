@@ -288,14 +288,14 @@ The `load-monitoring` profile of `deploy/compose/services/docker-compose.monitor
 [redis_exporter](https://github.com/oliver006/redis_exporter) v1.97.0 and
 [cAdvisor](https://github.com/google/cadvisor/blob/master/docs/running.md) v0.60.6. They publish
 no host port; the `--with-monitoring` Prometheus scrapes them by service name
-(`monitoring/prometheus/prometheus.yml`), and `--fresh` isolates them with the rest of the
+(`deploy/monitoring/prometheus/prometheus.yml`), and `--fresh` isolates them with the rest of the
 project. The samples in `samples.csv` stay the pass/fail source; the exporters are for
 looking around (Prometheus on the stack's `PROMETHEUS_PORT`). The sampler also reads the OpenSearch k-NN plugin's stats
 ([API](https://docs.opensearch.org/latest/vector-search/api/knn/#stats)) into the `knn` rows of the
 summary: graph memory, cache hits, misses and evictions, query and error counters, and the circuit
 breaker; these exist only in `samples.csv`, not in Prometheus.
 
-The **OpenTranscribe - Load Test** Grafana dashboard (`monitoring/grafana/dashboards/load.json`,
+The **OpenTranscribe - Load Test** Grafana dashboard (`deploy/monitoring/grafana/dashboards/load.json`,
 provisioned with the others) plots the same run live: requests, p95/p99, 5xx and 429, the API pool,
 Postgres connections and deadlocks, queue depth, Redis, per-service container CPU and memory, and
 host load.

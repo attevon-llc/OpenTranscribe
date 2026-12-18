@@ -1,7 +1,7 @@
 """A local or dev-tag build must not overwrite the TRACKED release scan evidence.
 
 `BUILD_MODE=local ./scripts/docker-build-push.sh backend` used to write its scan into
-`./security-reports`, replacing the committed `backend-amd64-*` files with a throwaway
+`./security/reports`, replacing the committed `backend-amd64-*` files with a throwaway
 build's result. The function that now owns the decision is driven directly by sourcing the
 script (it guards `main` behind a BASH_SOURCE check), so no docker or build is involved.
 """
@@ -44,7 +44,7 @@ def test_non_release_runs_never_target_tracked_evidence(mode, version):
 
 
 def test_push_mode_release_semver_writes_tracked_evidence():
-    assert _report_dir("push", "v0.7.0") == "./security-reports"
+    assert _report_dir("push", "v0.7.0") == "./security/reports"
 
 
 def test_explicit_override_wins():
@@ -62,4 +62,4 @@ def test_local_dir_is_gitignored():
 def test_run_security_scan_passes_the_resolved_dir():
     src = PUSH_SH.read_text(encoding="utf-8")
     assert 'OUTPUT_DIR="$(scan_report_dir)"' in src
-    assert 'OUTPUT_DIR="./security-reports"' not in src
+    assert 'OUTPUT_DIR="./security/reports"' not in src

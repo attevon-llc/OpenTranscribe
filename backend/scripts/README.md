@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
+  <img src="../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
 
   # Backend Utility Scripts
 </div>
@@ -58,7 +58,7 @@ Normally unnecessary: backend startup creates the bucket and indexes.
 ## Diarization-boundary tooling (issue #193)
 
 The diarization-boundary smoothing work and its benchmark live in
-[`benchmark/diarization-boundary/`](../../benchmark/diarization-boundary/README.md); these are its
+[`backend/tests/eval/diarization_boundary_corpus/`](../tests/eval/diarization_boundary_corpus/README.md); these are its
 backend-side harnesses. Most need the GPU worker; `PYTHONPATH=. python -m scripts.<name>` is the form several docstrings use.
 
 | Script | Purpose |

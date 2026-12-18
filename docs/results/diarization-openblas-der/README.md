@@ -189,7 +189,7 @@ runs. Do not treat a green boundary-regression run as coverage for this hazard.
 OpenBLAS out of `/proc/1/maps`, and includes the collapsed-speaker control.
 
 ```bash
-CLIP=benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU
+CLIP=backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU
 ./diar-openblas-der-ab.py \
     --audio "$CLIP/karpathy_10m.wav" --reference "$CLIP/reference.rttm" --seconds 600
 ```

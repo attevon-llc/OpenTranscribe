@@ -43,7 +43,7 @@ backend/venv/bin/python scripts/generate-sbom-report.py
 ```
 
 The script writes its `.csv`, `.md` and `SBOM-SUMMARY.md` files to this directory
-(`security-reports/license-compliance/`).
+(`security/reports/license-compliance/`).
 
 ## Pinned-requirements inventory (offline-regenerable)
 

@@ -8,7 +8,7 @@ OpenTranscribe's own code is licensed under the **GNU Affero General Public Lice
 This page covers the ones that are not: copyleft, vendor, or otherwise unusual terms. The
 copyright holder of the project's own code is "OpenTranscribe". Third-party attribution is in
 `NOTICE`, and the full machine-generated inventory is in
-`security-reports/license-compliance/` (`pinned-requirements-licenses.csv`).
+`security/reports/license-compliance/` (`pinned-requirements-licenses.csv`).
 
 :::note This page is checked, not trusted
 `backend/tests/unit/test_third_party_license_doc.py` reads the generated inventory and fails

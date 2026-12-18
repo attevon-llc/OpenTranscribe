@@ -774,7 +774,7 @@ Model selection affects:
 
 - **User Documentation**: [README-WINDOWS.md](README-WINDOWS.md) - Included in installer for end users
 - **This Guide**: Complete build and installation process
-- **Main Project**: [README.md](../README.md) - Full OpenTranscribe documentation
+- **Main Project**: [README.md](../../README.md) - Full OpenTranscribe documentation
 
 ### Getting Help
 

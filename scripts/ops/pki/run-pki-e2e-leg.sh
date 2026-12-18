@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# scripts/pki/run-pki-e2e-leg.sh — the PKI/mTLS leg of the full test matrix (leg `3-pki`),
+# scripts/ops/pki/run-pki-e2e-leg.sh — the PKI/mTLS leg of the full test matrix (leg `3-pki`),
 # executed end to end.
 #
 # It exists so scripts/test-matrix.sh can RUN that leg instead of printing it. The matrix
@@ -8,7 +8,7 @@
 # orchestration: three commands from full-test-matrix.md's "PKI/mTLS is prod+nginx ONLY"
 # section, around a stack that is neither the dev stack nor a release-test stack.
 #
-#   ./scripts/pki/setup-test-pki.sh
+#   ./scripts/ops/pki/setup-test-pki.sh
 #   ./opentr.sh start prod --with-pki --local-images <tag>    (or --build without a tag)
 #   RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py -v
 #
@@ -24,12 +24,12 @@
 # Exit codes — the STANDARD contract shared with scripts/release.sh and scripts/test-matrix.sh:
 #   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 4 operator abort
 #
-# Usage: scripts/pki/run-pki-e2e-leg.sh [--yes] [--keep-stack] [--local-images <tag>]
+# Usage: scripts/ops/pki/run-pki-e2e-leg.sh [--yes] [--keep-stack] [--local-images <tag>]
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 cd "$REPO_ROOT" || exit 2
 
 EXIT_GATE=1
@@ -144,7 +144,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 info "${BLUE}==>${NC} generating the test PKI (CA + client certs)"
-if ! ./scripts/pki/setup-test-pki.sh; then
+if ! ./scripts/ops/pki/setup-test-pki.sh; then
     err "setup-test-pki.sh failed — no CA/client certs to authenticate with"
     exit $EXIT_GATE
 fi

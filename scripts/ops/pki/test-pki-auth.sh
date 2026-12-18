@@ -11,9 +11,9 @@
 # from the docker gateway, which the backend never trusts to vouch for an identity
 # (backend/app/auth/header_trust.py), because anyone on the host could forge one.
 #
-# Usage: ./scripts/pki/test-pki-auth.sh [username]
-#        ./scripts/pki/test-pki-auth.sh testuser
-#        ./scripts/pki/test-pki-auth.sh admin
+# Usage: ./scripts/ops/pki/test-pki-auth.sh [username]
+#        ./scripts/ops/pki/test-pki-auth.sh testuser
+#        ./scripts/ops/pki/test-pki-auth.sh admin
 #
 
 set -e
@@ -21,7 +21,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKI_DIR="${SCRIPT_DIR}/test-certs"
 # shellcheck source=scripts/lib/stack-target.sh
-source "${SCRIPT_DIR}/../lib/stack-target.sh"
+source "${SCRIPT_DIR}/../../lib/stack-target.sh"
 if [[ -z "${API_URL:-}" ]]; then st_target || exit $?; fi
 API_URL="${API_URL:-http://localhost:${BACKEND_PORT}/api}"
 # The fragment generate-test-env.sh wrote for the running --with-pki stack knows its port.
@@ -40,7 +40,7 @@ NC='\033[0m'
 # Check if certificates exist
 if [ ! -d "${PKI_DIR}/clients" ]; then
     echo -e "${RED}Error: Test certificates not found.${NC}"
-    echo "Run ./scripts/pki/setup-test-pki.sh first"
+    echo "Run ./scripts/ops/pki/setup-test-pki.sh first"
     exit 1
 fi
 

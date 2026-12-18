@@ -332,8 +332,8 @@ def check_asset(stack: Stack, name: str) -> None:
             'scripts/generate-ssl-cert.sh',
         ),
         'pki-test-certs': (
-            sorted((root / 'scripts/pki/test-certs').glob('*')),
-            'scripts/pki/generate-test-env.sh',
+            sorted((root / 'scripts/ops/pki/test-certs').glob('*')),
+            'scripts/ops/pki/generate-test-env.sh',
         ),
         'env-file': ([p for p in (root / '.env',) if p.exists()], 'cp .env.example .env'),
     }

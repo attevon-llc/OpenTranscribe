@@ -35,7 +35,7 @@ NGINX_CONFS = (
     "nginx/site.conf.template",
     "frontend/nginx.conf",
     "frontend/nginx-pki.conf",
-    "scripts/pki/nginx-pki-dev.conf",
+    "scripts/ops/pki/nginx-pki-dev.conf",
 )
 
 #: Docker's bridge gateway: what nginx sees for a request from the host itself.

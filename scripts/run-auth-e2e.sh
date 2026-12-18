@@ -479,15 +479,15 @@ check_prerequisites() {
     # PKI certificates
     if [ "$SKIP_PKI" = false ]; then
         log_step "Checking PKI certificates..."
-        if [ ! -f "${PROJECT_ROOT}/scripts/pki/test-certs/ca/ca.crt" ]; then
+        if [ ! -f "${PROJECT_ROOT}/scripts/ops/pki/test-certs/ca/ca.crt" ]; then
             log_warn "Test CA not found, generating PKI certificates..."
-            "${PROJECT_ROOT}/scripts/pki/setup-test-pki.sh"
+            "${PROJECT_ROOT}/scripts/ops/pki/setup-test-pki.sh"
         fi
-        if [ ! -f "${PROJECT_ROOT}/scripts/pki/test-certs/nginx/server.key" ]; then
+        if [ ! -f "${PROJECT_ROOT}/scripts/ops/pki/test-certs/nginx/server.key" ]; then
             log_warn "Server cert not found, generating..."
             openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-                -keyout "${PROJECT_ROOT}/scripts/pki/test-certs/nginx/server.key" \
-                -out "${PROJECT_ROOT}/scripts/pki/test-certs/nginx/server.crt" \
+                -keyout "${PROJECT_ROOT}/scripts/ops/pki/test-certs/nginx/server.key" \
+                -out "${PROJECT_ROOT}/scripts/ops/pki/test-certs/nginx/server.crt" \
                 -subj "/CN=localhost" 2>/dev/null
         fi
         log_ok "PKI certificates ready"
@@ -671,9 +671,9 @@ phase_3_pki() {
         --name "${PKI_CONTAINER_NAME}" \
         --network ${ST_PROJECT}_default \
         -v "${PROJECT_ROOT}/frontend/nginx-pki.conf:/etc/nginx/conf.d/default.conf:ro" \
-        -v "${PROJECT_ROOT}/scripts/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro" \
-        -v "${PROJECT_ROOT}/scripts/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro" \
-        -v "${PROJECT_ROOT}/scripts/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro" \
+        -v "${PROJECT_ROOT}/scripts/ops/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro" \
+        -v "${PROJECT_ROOT}/scripts/ops/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro" \
+        -v "${PROJECT_ROOT}/scripts/ops/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro" \
         -p "${PKI_HTTPS_PORT}:8443" \
         -p "${PKI_HTTP_PORT:-5187}:8080" \
         "${PKI_IMAGE_TAG}"; then
@@ -702,7 +702,7 @@ phase_3_pki() {
     # account at the 'admin' role instead — no collision, and the real admin@example.com
     # super_admin account is never touched by this phase at all.
     local admin_dn
-    admin_dn=$(openssl x509 -in "${PROJECT_ROOT}/scripts/pki/test-certs/clients/pkiadmin.crt" -noout -subject -nameopt RFC2253 2>/dev/null | sed 's/^subject=//')
+    admin_dn=$(openssl x509 -in "${PROJECT_ROOT}/scripts/ops/pki/test-certs/clients/pkiadmin.crt" -noout -subject -nameopt RFC2253 2>/dev/null | sed 's/^subject=//')
 
     curl -sf -X PUT "${BACKEND_URL}/api/admin/auth-config/pki" \
         -H "Authorization: Bearer $token" \

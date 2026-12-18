@@ -217,9 +217,9 @@ resolve_chain() {
 #                                               `services` stub is enough for compose to
 #                                               resolve the chain (its content is covered
 #                                               by test_opentr_fresh_*).
-#   pki-test.compose.yml (scripts/pki/test-certs/)     written by scripts/pki/generate-test-env.sh,
+#   pki-test.compose.yml (scripts/ops/pki/test-certs/)     written by scripts/ops/pki/generate-test-env.sh,
 #                                               together with the pki-test.env it references.
-PKI_FRAGMENTS=(scripts/pki/test-certs/pki-test.compose.yml scripts/pki/test-certs/pki-test.env)
+PKI_FRAGMENTS=(scripts/ops/pki/test-certs/pki-test.compose.yml scripts/ops/pki/test-certs/pki-test.env)
 PKI_CREATED=()
 
 materialize_generated() {
@@ -228,12 +228,12 @@ materialize_generated() {
             mkdir -p .fresh
             printf 'services: {}\n' >"$1"
             ;;
-        scripts/pki/test-certs/pki-test.compose.yml)
+        scripts/ops/pki/test-certs/pki-test.compose.yml)
             local f
             for f in "${PKI_FRAGMENTS[@]}"; do
                 [[ -e "$f" ]] || PKI_CREATED+=("$f")
             done
-            ./scripts/pki/generate-test-env.sh --quiet >/dev/null 2>&1 || true
+            ./scripts/ops/pki/generate-test-env.sh --quiet >/dev/null 2>&1 || true
             ;;
     esac
     [[ -f "$1" ]]

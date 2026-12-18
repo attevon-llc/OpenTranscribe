@@ -66,5 +66,5 @@ The real fix is **done**: `kc.sh build` runs once in a small custom image and th
 the build context and is policed by `backend/tests/unit/test_keycloak_image_tag_tracks_dockerfile.py`),
 not `:latest` as it once was. `smallstep/step-ca` is still `:latest` and wants the same treatment.
 
-Combine flags as needed. PKI client certs: `scripts/pki/test-certs/clients/*.p12`.
+Combine flags as needed. PKI client certs: `scripts/ops/pki/test-certs/clients/*.p12`.
 Details: `backend/app/auth/CLAUDE.md`, `docs-site/docs/authentication/pki.md`, `ldap.md` and `oidc.md` beside it.

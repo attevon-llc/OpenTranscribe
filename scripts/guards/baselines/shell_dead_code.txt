@@ -2,7 +2,7 @@ scripts/check-image-hygiene.sh::SC2329	1	Shell functions that are never invoked 
 scripts/e2e/styling-ab.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/fetch-rag-eval-data.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/mypy-hook-negative-control.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
-scripts/pki/run-pki-e2e-leg.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
+scripts/ops/pki/run-pki-e2e-leg.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release-tests/isolated-prod-env.sh::SC2329	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release-tests/lib/test-runs-dir.sh::SC2317	1	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1
 scripts/release-tests/selftest-feature-checks.sh::SC2329	13	Shell functions that are never invoked or unreachable commands found by SC2329 and SC2317 once they were counted; deleted by SH-1

@@ -11,7 +11,7 @@ mTLS-terminating nginx entirely and POST a forged `X-Client-Cert-DN` straight to
 allowlist cannot help here whatever it contains, because docker preserves the external source
 address on a published port: narrowing it only moves the boundary, it does not remove the door.
 The fix binds that port to loopback for a `--with-pki` stack, driven by `BACKEND_BIND_HOST`,
-which `scripts/pki/generate-test-env.sh` writes into the fragment `opentr.sh` sources before it
+which `scripts/ops/pki/generate-test-env.sh` writes into the fragment `opentr.sh` sources before it
 assembles the compose chain.
 
 **2. The PKI nginx's own non-mTLS listeners.** nginx sits *inside* the trusted network by
@@ -41,10 +41,10 @@ from tests.fixtures.compose_tree import compose_files
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BASE_COMPOSE = REPO_ROOT / "docker-compose.yml"
-GENERATE_TEST_ENV = REPO_ROOT / "scripts" / "pki" / "generate-test-env.sh"
+GENERATE_TEST_ENV = REPO_ROOT / "scripts" / "ops" / "pki" / "generate-test-env.sh"
 PKI_NGINX_CONFS = (
     REPO_ROOT / "frontend" / "nginx-pki.conf",
-    REPO_ROOT / "scripts" / "pki" / "nginx-pki-dev.conf",
+    REPO_ROOT / "scripts" / "ops" / "pki" / "nginx-pki-dev.conf",
 )
 
 #: The headers `pki_auth` reads. `PKI_CERT_HEADER` / `PKI_CERT_DN_HEADER` are configurable, but

@@ -107,7 +107,7 @@ risk and dependencies.
 | FU-16 | Small backend/engine fixes: retry and recover paths release the pooled DB session before dispatch; k-NN stats in the load report (#1385); `content.export` audit carries `include_summary`; `openai.upload_dir` derives from `scratch.spool_dir` | Pool exhaustion seen in the release tests; last #1385 item; audit completeness; config that breaks when the spool moves | `backend/app/services/task_recovery_retry.py` and recover sweeps; no `_plugins/_knn/stats` reader; `engine/config/defaults.toml:485` | S–M | L |
 | FU-17 | Multiple engines: registry, dispatcher, drain, fleet metrics; one engine per card | Multi-GPU hosts use one card; `--gpu-scale` still scales Python workers that touch no GPU | `backend/app/engine_client/location.py` single `OT_ENGINE_URL` | L | H |
 | FU-18 | Forbidden-GPU policy from configuration everywhere in the tooling | Tools hard-code one host's rule | `scripts/perf/load/sampler.py` `FORBIDDEN_GPUS = frozenset({0})` | S | L |
-| FU-19 | Test harness: CI smoke of the FFmpeg.wasm core; PKI/mTLS leg ready to run; deterministic visual baselines | The wasm `INCOMING_MODULE_JS_API` regression returned once unseen; PKI e2e is always skipped; About-page visuals drift | CI only caches the core (`.github/workflows/pre-commit.yml:139-149`); `backend/tests/e2e/test_pki.py:30-33`; `scripts/pki/run-pki-e2e-leg.sh` | M | L |
+| FU-19 | Test harness: CI smoke of the FFmpeg.wasm core; PKI/mTLS leg ready to run; deterministic visual baselines | The wasm `INCOMING_MODULE_JS_API` regression returned once unseen; PKI e2e is always skipped; About-page visuals drift | CI only caches the core (`.github/workflows/pre-commit.yml:139-149`); `backend/tests/e2e/test_pki.py:30-33`; `scripts/ops/pki/run-pki-e2e-leg.sh` | M | L |
 | FU-20 | Engine speed: (a) INT8 Whisper host overhead and `ot-engine models export-whisper --dtype`; (b) Whisper decode loop (decoder attention, beam search, decode GEMMs); (c) VAD: CPU hot path, then Silero on the GPU | CPU Silero VAD is 80–90 % of a job's wall under load (`docs/results/benchmarks/v080/gpum/README.md:90-108`); the INT8 encoder is 11 % slower whole-file though its kernels are 16 % faster (the quantization design notes:441-452`) | VAD CPU-only (`engine/crates/ot-engine-vad/src/lib.rs:8-17`); export only in `ot-whisper-bench`, not in `ot-engine models` (`models_cli.rs:28-42`) | L | H |
 | FU-21 | #778 pytest collection time; mutation-test survivors of the six stale modules | Collection dominates short runs; the mutation phase reports NOT MEASURED | `scripts/notes/dev-test-gate.md:211-220` | M | L |
 | FU-22 | AlignAtt commit policy for live Whisper (conditional) | Whisper live finalisation has no latency margin (prior-art plan `:391`) | LocalAgreement-2 ships; no hook in the decode loop | L | H |
@@ -279,7 +279,7 @@ GPU 0.
   fixture; red by linking a core without `mainScriptUrlOrBlob` in `INCOMING_MODULE_JS_API`
   (https://emscripten.org/docs/tools_reference/settings_reference.html#incoming-module-js-api). It proves
   what no CI step proves today and reuses the cached core.
-- PKI: `scripts/pki/run-pki-e2e-leg.sh` checked against the current prod overlay set (engine image, nginx
+- PKI: `scripts/ops/pki/run-pki-e2e-leg.sh` checked against the current prod overlay set (engine image, nginx
   `/engine` allow-list, live socket through PKI).
 - Visual: the suite seeds its own data on a fresh stack and masks only truly dynamic regions (build
   identity already masked, `backend/tests/e2e/_visual_capture.py:553`); baselines are recaptured once, with

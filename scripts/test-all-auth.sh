@@ -244,7 +244,7 @@ test_pki() {
         skip "PKI is not enabled (PKI_ENABLED=false)"
         echo ""
         echo "To enable PKI testing:"
-        echo "  1. Generate test certificates: ./scripts/pki/setup-test-pki.sh"
+        echo "  1. Generate test certificates: ./scripts/ops/pki/setup-test-pki.sh"
         echo "  2. Configure in .env:"
         echo "     PKI_ENABLED=true"
         echo "     PKI_CA_CERT_PATH=/path/to/ca.crt"
@@ -274,7 +274,7 @@ test_pki() {
     print_subheader "Test PKI with simulated certificate"
 
     # Check if test certificates exist
-    local test_cert_dir="./scripts/pki/test-certs"
+    local test_cert_dir="./scripts/ops/pki/test-certs"
     if [ -d "$test_cert_dir" ]; then
         info "Test certificates found in $test_cert_dir"
 
@@ -296,11 +296,11 @@ test_pki() {
             fi
         fi
     else
-        info "No test certificates found. Generate with: ./scripts/pki/setup-test-pki.sh"
+        info "No test certificates found. Generate with: ./scripts/ops/pki/setup-test-pki.sh"
     fi
 
     print_subheader "Full PKI testing"
-    echo "  Run: ./scripts/pki/test-pki-auth.sh"
+    echo "  Run: ./scripts/ops/pki/test-pki-auth.sh"
     echo ""
     echo "  Test cases to verify:"
     echo "  - [ ] Valid certificate authenticates successfully"
@@ -762,7 +762,7 @@ main() {
     echo ""
     echo "  PKI/X.509 Certificates:"
     echo "    PKI_ENABLED=true"
-    echo "    ./scripts/pki/setup-test-pki.sh"
+    echo "    ./scripts/ops/pki/setup-test-pki.sh"
     echo ""
     echo "  MFA/TOTP:"
     echo "    MFA_ENABLED=true"

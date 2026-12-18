@@ -8,7 +8,7 @@ make the overlay usable again without ever turning verification off:
   a mounted certificate and publish the port on loopback only;
 * the CA is mounted read-only into exactly the services that open LDAP connections, in a file of
   its own, because ``deploy/compose/dev/docker-compose.ldap-test.yml`` is also started standalone;
-* ``scripts/pki/issue-test-server-cert.sh`` issues a leaf that passes OpenSSL strict
+* ``scripts/ops/pki/issue-test-server-cert.sh`` issues a leaf that passes OpenSSL strict
   verification (Python 3.13's ``ssl.create_default_context`` enables it) and a real TLS handshake
   with a verifying client, and refuses a wrong host name;
 * the e2e test configures LDAPS with the same container-side values and never ticks the
@@ -32,7 +32,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[3]
 LLDAP_COMPOSE = REPO / "deploy/compose/dev/docker-compose.ldap-test.yml"
 TRUST_COMPOSE = REPO / "deploy/compose/dev/docker-compose.ldap-test-trust.yml"
-CERT_SCRIPT = REPO / "scripts" / "pki" / "issue-test-server-cert.sh"
+CERT_SCRIPT = REPO / "scripts" / "ops" / "pki" / "issue-test-server-cert.sh"
 OPENTR = REPO / "opentr.sh"
 TRUST_LIB = REPO / "scripts" / "lib" / "ldap-test-overlay.sh"
 E2E_TEST = REPO / "backend" / "tests" / "e2e" / "test_ldap_oidc.py"
@@ -82,7 +82,7 @@ class TestComposeWiring:
             env["LLDAP_LDAPS_OPTIONS__KEY_FILE"],
         }
         assert all(
-            src.startswith("./scripts/pki/test-certs/servers/ldap-test/")
+            src.startswith("./scripts/ops/pki/test-certs/servers/ldap-test/")
             for src in mounted.values()
         )
 
@@ -105,7 +105,7 @@ class TestComposeWiring:
         for name, service in services.items():
             (mount,) = service["volumes"]
             source, target, mode = mount.split(":")
-            assert source == "./scripts/pki/test-certs/servers/ldap-test/ca.crt", name
+            assert source == "./scripts/ops/pki/test-certs/servers/ldap-test/ca.crt", name
             assert target == BACKEND_CA_PATH, name
             assert mode == "ro", name
 

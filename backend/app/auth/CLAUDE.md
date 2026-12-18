@@ -376,7 +376,7 @@ issue #1122). In single-tenant mode nothing changes. A grant never confers `org:
   baked into the image),
   `./opentr.sh start prod --build --with-pki`
   (mTLS at https://localhost:5182 — **prod-only, Vite can't do mTLS**). Client certs:
-  `scripts/pki/test-certs/clients/*.p12`.
+  `scripts/ops/pki/test-certs/clients/*.p12`.
   **No `--with-saml-test` container yet** — a local test IdP for SAML (SimpleSAMLphp or a
   Keycloak SAML client) is deferred scope, matching the other providers' real-login E2E
   verification round (task #20/#14) rather than shipped ahead of it.

@@ -347,7 +347,7 @@ GITHUB_OPTIMIZATION_TASKS.md
 # security/reports/ - intentionally tracked in repo
 
 # PKI test certificates (generated)
-scripts/pki/test-certs/
+scripts/ops/pki/test-certs/
 
 # Claude Code worktrees, private agent notes and throwaway scripts
 .claude/worktrees/

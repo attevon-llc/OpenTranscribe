@@ -1,7 +1,7 @@
 """validate-deployments.sh must not depend on operator state, and must still catch a broken chain.
 
 `opentr.sh --dry-run` writes nothing, so the chain it prints names two generated overlays
-(`.fresh/<name>.yml`, `scripts/pki/test-certs/pki-test.compose.yml`) that do not exist in a fresh
+(`.fresh/<name>.yml`, `scripts/ops/pki/test-certs/pki-test.compose.yml`) that do not exist in a fresh
 checkout, and a prod+nginx chain exits unless gitignored TLS files exist. The validator supplies
 those itself; any OTHER missing chain file must still fail.
 """

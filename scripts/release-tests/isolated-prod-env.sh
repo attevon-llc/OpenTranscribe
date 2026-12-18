@@ -15,7 +15,7 @@
 # generated secrets and the production credentials from
 # scripts/release-tests/lib/env-template.sh `et_service_credentials` (the same helper
 # test-upgrade.sh embeds), nginx certs come from scripts/generate-ssl-cert.sh and the PKI
-# certs from scripts/pki/setup-test-pki.sh. The stack starts as `--fresh NAME` (own
+# certs from scripts/ops/pki/setup-test-pki.sh. The stack starts as `--fresh NAME` (own
 # otfresh-NAME project, own volumes; the live data is unreachable), is asserted with
 # scripts/lib/stack_target.py via stack-target.sh, and is stopped with ./opentr.sh stop.
 # MODEL_CACHE_DIR points at the host's shared cache, resolved by scripts/lib/model-cache-dir.sh
@@ -193,7 +193,7 @@ prepare_tree() {
             err "generate-ssl-cert.sh failed"; return 1
         }
     if [[ "$MODE" == pki ]]; then
-        (cd "$tree" && ./scripts/pki/setup-test-pki.sh >/dev/null 2>&1) ||
+        (cd "$tree" && ./scripts/ops/pki/setup-test-pki.sh >/dev/null 2>&1) ||
             {
                 err "setup-test-pki.sh failed"; return 1
             }
@@ -268,17 +268,17 @@ st_require code=image healthy isolated || {
 }
 
 # A --with-pki start generates PKI_TRUSTED_PROXIES from the project's docker network
-# (scripts/pki/generate-test-env.sh), but on a fresh project that network only exists once `up`
+# (scripts/ops/pki/generate-test-env.sh), but on a fresh project that network only exists once `up`
 # has run, so the first start falls back to 172.16.0.0/12 and the backend then refuses every
 # header-sourced cert ("no configured trusted proxy can vouch"). docs-site/docs/authentication/pki.md's remedy is
 # "start once more so the network exists": do exactly that, only when the value differs.
 settle_pki_trust() {
     local want have
-    want="$(COMPOSE_PROJECT_NAME="otfresh-${SLUG}" ./scripts/pki/generate-test-env.sh \
+    want="$(COMPOSE_PROJECT_NAME="otfresh-${SLUG}" ./scripts/ops/pki/generate-test-env.sh \
         --print-trusted-proxies 2>/dev/null)" || {
             err "could not derive PKI trusted proxies"; return 1
         }
-    have="$(sed -n 's/^PKI_TRUSTED_PROXIES=//p' scripts/pki/test-certs/pki-test.env 2>/dev/null | tail -1)" || have=""
+    have="$(sed -n 's/^PKI_TRUSTED_PROXIES=//p' scripts/ops/pki/test-certs/pki-test.env 2>/dev/null | tail -1)" || have=""
     [[ -n "$want" ]] || {
         err "empty derived PKI trusted proxies"; return 1
     }

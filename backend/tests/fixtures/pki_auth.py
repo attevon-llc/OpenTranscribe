@@ -17,7 +17,7 @@ from cryptography.x509.oid import NameOID
 # do NOT use this marker and run unconditionally.
 # Runs by DEFAULT. This alias used to be `pytest.mark.skipif(RUN_PKI_TESTS != "true")`,
 # which kept 105 PKI tests out of every local run and out of CI. They all pass, and did so on
-# the first run once the gate was lifted — `scripts/pki/test-certs/{ca,clients,nginx}` is
+# the first run once the gate was lifted — `scripts/ops/pki/test-certs/{ca,clients,nginx}` is
 # present, so the fixtures the gate implied were missing have been there all along.
 # Kept as a no-op mark so the ~80 call sites stay valid and the intent stays greppable
 # (issue #431).

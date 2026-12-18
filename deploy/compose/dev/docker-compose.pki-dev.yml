@@ -7,10 +7,10 @@
 #
 # Usage:
 #   1. Generate certificates:
-#      ./scripts/pki/setup-test-pki.sh
+#      ./scripts/ops/pki/setup-test-pki.sh
 #
 #   2. Generate server cert (if not done):
-#      cd scripts/pki/test-certs && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+#      cd scripts/ops/pki/test-certs && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 #        -keyout nginx/server.key -out nginx/server.crt -subj "/CN=localhost"
 #
 #   3. Start dev with PKI (override.yml is required for the other services'
@@ -36,9 +36,9 @@ services:
       # Mount PKI nginx config
       - ./frontend/nginx-pki.conf:/etc/nginx/conf.d/default.conf:ro
       # Mount certificates
-      - ./scripts/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro
-      - ./scripts/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro
-      - ./scripts/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro
+      - ./scripts/ops/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./scripts/ops/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro
+      - ./scripts/ops/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro
     ports:
       # Distinct host port — dev override binds 5173 (Vite) and 5183 (docs). mTLS is on HTTPS below.
       - "${PKI_HTTP_PORT:-5187}:8080"

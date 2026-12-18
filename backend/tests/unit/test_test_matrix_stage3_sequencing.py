@@ -11,7 +11,7 @@ so once leg `3` passed and left its stack up, its sibling legs (`3-pki`, and `3-
 that leg still existed) were permanently
 BLOCKED on the very next check within the SAME `test-matrix.sh all`/`3` invocation — they
 never got a chance to even start, let alone reach their own preflight/teardown logic
-(`scripts/pki/run-pki-e2e-leg.sh` already has a teardown preamble for exactly this
+(`scripts/ops/pki/run-pki-e2e-leg.sh` already has a teardown preamble for exactly this
 collision; `test-lite-mode.sh` has none of its own).
 
 Fixed by making `check_stage3_precondition(id)` leg-aware: for leg `3` itself, a reachable
@@ -121,9 +121,9 @@ def _stage3_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
         f'touch "{marker_dir}/leg3lite.ran"\nexit 0\n',
     )
 
-    # Leg "3-pki": scripts/pki/run-pki-e2e-leg.sh --yes
+    # Leg "3-pki": scripts/ops/pki/run-pki-e2e-leg.sh --yes
     _write_stub(
-        fake_repo / "scripts" / "pki" / "run-pki-e2e-leg.sh",
+        fake_repo / "scripts" / "ops" / "pki" / "run-pki-e2e-leg.sh",
         f'touch "{marker_dir}/leg3pki.ran"\nexit 0\n',
     )
 

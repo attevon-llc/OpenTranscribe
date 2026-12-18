@@ -444,7 +444,7 @@ services:
       # network, so this published port only serves tools on this machine. A
       # wildcard binding let LAN clients skip the proxy and its trusted-proxy
       # allowlist; `--with-pki` already had to force loopback for that reason
-      # (issue #620, scripts/pki/generate-test-env.sh). Set BACKEND_BIND_HOST=0.0.0.0
+      # (issue #620, scripts/ops/pki/generate-test-env.sh). Set BACKEND_BIND_HOST=0.0.0.0
       # only to call the API directly from another machine. Set via env, never a
       # second `ports:` entry in an overlay — compose APPENDS port lists, so an
       # overlay would publish the wildcard binding as well (issue #343).

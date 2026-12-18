@@ -314,7 +314,7 @@ _OWNED_SCRIPTS = (
     REPO_ROOT / "scripts" / "lite-smoke.sh",
     REPO_ROOT / "scripts" / "run-auth-e2e.sh",
     REPO_ROOT / "scripts" / "test-watch-e2e.sh",
-    REPO_ROOT / "scripts" / "pki" / "run-pki-e2e-leg.sh",
+    REPO_ROOT / "scripts" / "ops" / "pki" / "run-pki-e2e-leg.sh",
     REPO_ROOT / "scripts" / "release" / "10-preflight.sh",
     REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh",
     REPO_ROOT / "scripts" / "release-tests" / "selftest-rollback-fault-injection.sh",

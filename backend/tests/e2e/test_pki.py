@@ -11,7 +11,7 @@ Tests verify PKI/X.509 certificate-based authentication through the browser:
 Requirements:
 - PKI overlay running (or PKI container started by run-auth-e2e.sh)
 - Frontend at https://localhost:5182 (PKI HTTPS port)
-- Test certs at scripts/pki/test-certs/clients/
+- Test certs at scripts/ops/pki/test-certs/clients/
 - Set RUN_PKI_E2E=true to enable these tests
 
 Run:
@@ -41,7 +41,7 @@ PKI_URL = os.environ.get("PKI_E2E_URL") or (f"https://localhost:{_pki_port}" if 
 
 # Test certificate paths
 _project_root = Path(__file__).resolve().parents[3]
-CERTS_DIR = _project_root / "scripts" / "pki" / "test-certs"
+CERTS_DIR = _project_root / "scripts" / "ops" / "pki" / "test-certs"
 CA_CERT = CERTS_DIR / "ca" / "ca.crt"
 # Deliberately NOT clients/admin.p12 (issue #593): that cert's email is
 # admin@example.com, which collides with the shared dev super_admin account.
@@ -229,7 +229,7 @@ class TestPKICertificateDisplay:
         _pki_login(page, pki_origin)
         _open_security_settings(page)
 
-        # pkiadmin.p12's subject is CN=PKI Admin User (scripts/pki/setup-test-pki.sh); the
+        # pkiadmin.p12's subject is CN=PKI Admin User (scripts/ops/pki/setup-test-pki.sh); the
         # rendered DN must be the one that was presented, not any text containing "admin".
         info = page.locator(".certificate-info")
         info.wait_for(state="visible", timeout=10000)

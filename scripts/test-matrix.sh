@@ -159,7 +159,7 @@ LEGS=(
     # `scripts/release.sh rehearse` runs — one engine, two callers. To run lite alone:
     #   ./scripts/release-tests/test-lite-mode.sh --yes
     "3|3|deployment mode rehearsal (fresh-install + upgrade + lite)|scripts/release/65-rehearse.sh \"\$(tr -d '[:space:]' < VERSION)\"|standard"
-    "3-pki|3|PKI/mTLS (prod+nginx only)|scripts/pki/run-pki-e2e-leg.sh --yes|standard"
+    "3-pki|3|PKI/mTLS (prod+nginx only)|scripts/ops/pki/run-pki-e2e-leg.sh --yes|standard"
     "4|4|image/release gates confirmation|scripts/release/50-scan.sh \"\$(tr -d '[:space:]' < VERSION)\"|standard"
 )
 
@@ -352,7 +352,7 @@ check_stage3_precondition() {
         # unless the field was clear) then permanently blocks every subsequent stage-3 leg from
         # binding the same stock 5173-5180 ports: leg "3-lite"/"3-pki" would see 5174 reachable
         # forever and report BLOCKED without ever reaching their own preflight. That is the exact
-        # collision scripts/pki/run-pki-e2e-leg.sh's own teardown preamble already exists to
+        # collision scripts/ops/pki/run-pki-e2e-leg.sh's own teardown preamble already exists to
         # handle for itself — generalized here so "3-lite" (which has no such preamble of its
         # own) gets the same chance, and so the precondition check clears the field BEFORE either
         # sibling leg starts rather than leaving it to a leg that might not have the guard.

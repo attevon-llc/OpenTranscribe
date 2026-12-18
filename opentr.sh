@@ -248,7 +248,7 @@ show_help() {
   echo "  --with-pki           - Enable PKI certificate authentication (mTLS). Works in dev (via"
   echo "                         deploy/compose/dev/docker-compose.pki-dev.yml, a built nginx in front of the"
   echo "                         bind-mounted dev backend) and prod. Generates its own test-env"
-  echo "                         fragment (scripts/pki/generate-test-env.sh) — never touches .env."
+  echo "                         fragment (scripts/ops/pki/generate-test-env.sh) — never touches .env."
   echo "  --with-ldap-test     - Start LDAP test container (dev or prod; LDAPS localhost:6360, UI :17170)"
   echo "  --with-mock-llm      - Start mock LLM provider (localhost:5199) so chat/AI features"
   echo "                         work without a GPU or API key. Models: mock-gpt, mock-echo,"
@@ -706,7 +706,7 @@ add_nginx_overlay() {
 # $COMPOSE_FILES — start_app()/reset() add PKI after that base chain.
 #
 # Certificate generation and the test-env fragment are delegated to
-# scripts/pki/generate-test-env.sh, which is the ONLY thing that decides
+# scripts/ops/pki/generate-test-env.sh, which is the ONLY thing that decides
 # whether certs need (re)issuing — see that script's header. This function
 # never opens .env; PKI_HTTPS_PORT/PKI_HTTP_PORT are read from whatever the
 # shell already has (a fresh deployment will have offset them beforehand).
@@ -729,21 +729,21 @@ add_pki_overlay() {
 
   # --dry-run writes nothing: skip generating; the overlay is still listed in the chain.
   if [ -z "$DRY_RUN_FLAG" ]; then
-    if ! ./scripts/pki/generate-test-env.sh --quiet \
+    if ! ./scripts/ops/pki/generate-test-env.sh --quiet \
       --https-port "${PKI_HTTPS_PORT:-5182}" --http-port "${PKI_HTTP_PORT:-5187}"; then
-      echo "❌ Failed to generate PKI test env (scripts/pki/generate-test-env.sh)"
+      echo "❌ Failed to generate PKI test env (scripts/ops/pki/generate-test-env.sh)"
       exit 1
     fi
     set -a
-    # shellcheck source=scripts/pki/test-certs/pki-test.env
-    source scripts/pki/test-certs/pki-test.env
+    # shellcheck source=scripts/ops/pki/test-certs/pki-test.env
+    source scripts/ops/pki/test-certs/pki-test.env
     set +a
   fi
 
-  COMPOSE_FILES="$COMPOSE_FILES -f $pki_compose_file -f scripts/pki/test-certs/pki-test.compose.yml"
+  COMPOSE_FILES="$COMPOSE_FILES -f $pki_compose_file -f scripts/ops/pki/test-certs/pki-test.compose.yml"
   echo "🔐 Adding PKI authentication overlay ($pki_compose_file + generated test-env fragment)"
   echo "   Access URL: ${PKI_E2E_URL:-https://localhost:${PKI_HTTPS_PORT:-5182}}"
-  echo "   Import client certificate from: scripts/pki/test-certs/clients/"
+  echo "   Import client certificate from: scripts/ops/pki/test-certs/clients/"
   if [ "$ENVIRONMENT" = "dev" ]; then
     echo "   ℹ️  Dev PKI frontend is a BUILT image — a *frontend* change still needs"
     echo "      ./opentr.sh rebuild-frontend. Only the backend hot-reloads."
@@ -1997,7 +1997,7 @@ start_app() {
     if [ -n "$WITH_PKI_FLAG" ]; then
       if [ "$ENVIRONMENT" = "dev" ]; then # prod's PKI overlay is recorded by fresh_prod_dispatch
         _port_vars+=("${FRESH_PKI_PORT_VARS[@]}")
-        _aux_files+=("deploy/compose/dev/docker-compose.pki-dev.yml" "scripts/pki/test-certs/pki-test.compose.yml")
+        _aux_files+=("deploy/compose/dev/docker-compose.pki-dev.yml" "scripts/ops/pki/test-certs/pki-test.compose.yml")
       fi
     fi
     fresh_prod_dispatch
@@ -2231,7 +2231,7 @@ start_app() {
 
   # Add PKI overlay if requested (dev routes to deploy/compose/dev/docker-compose.pki-dev.yml,
   # prod to deploy/compose/docker-compose.pki.yml; cert generation + the test-env fragment
-  # are handled inside add_pki_overlay -> scripts/pki/generate-test-env.sh)
+  # are handled inside add_pki_overlay -> scripts/ops/pki/generate-test-env.sh)
   add_pki_overlay
 
   add_flag_overlay WITH_MOCK_LLM_FLAG
@@ -2655,7 +2655,7 @@ reset_and_init() {
 
   # Add PKI overlay if requested (dev routes to deploy/compose/dev/docker-compose.pki-dev.yml,
   # prod to deploy/compose/docker-compose.pki.yml; cert generation + the test-env fragment
-  # are handled inside add_pki_overlay -> scripts/pki/generate-test-env.sh)
+  # are handled inside add_pki_overlay -> scripts/ops/pki/generate-test-env.sh)
   add_pki_overlay
 
   add_flag_overlay WITH_MOCK_LLM_FLAG

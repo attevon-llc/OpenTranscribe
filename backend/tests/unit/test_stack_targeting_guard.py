@@ -47,7 +47,7 @@ EXEMPT: dict[tuple[str, str], str] = {
         "live-port-default",
     ): "ships inside the offline install package to end users: the stock URL it prints is the installer's documented layout, not a developer stack guess",
     (
-        "scripts/pki/generate-test-env.sh",
+        "scripts/ops/pki/generate-test-env.sh",
         "live-port-default",
     ): "writes a pki-test.env FILE whose port flags default to the documented PKI ports; it connects to nothing and the stack that reads it is started with opentr.sh",
     (

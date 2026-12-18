@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Issue a TLS SERVER certificate from a test CA kept beside the repo's test PKI
-# (scripts/pki/test-certs/servers/ca), so a test container can serve TLS that the
+# (scripts/ops/pki/test-certs/servers/ca), so a test container can serve TLS that the
 # backend VERIFIES (not skips) once the CA file is mounted into it. Used by
 # `./opentr.sh start ... --with-ldap-test` (LLDAPS), and usable for any other test
 # service that needs a certificate the app can verify.
@@ -14,7 +14,7 @@
 # material a running --with-pki stack already trusts; a separate server CA does not.
 #
 # Usage:
-#   ./scripts/pki/issue-test-server-cert.sh <name> <SAN> [<SAN>...] [--force]
+#   ./scripts/ops/pki/issue-test-server-cert.sh <name> <SAN> [<SAN>...] [--force]
 #
 #   <name>  output directory name under test-certs/servers/
 #   <SAN>   subjectAltName entries, each "DNS:host" or "IP:address"

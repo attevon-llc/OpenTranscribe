@@ -5,7 +5,7 @@
 # Creates a Certificate Authority and client certificates for testing
 # PKI/X.509 authentication similar to government CAC/PIV systems.
 #
-# Usage: ./scripts/pki/setup-test-pki.sh
+# Usage: ./scripts/ops/pki/setup-test-pki.sh
 #
 
 set -e
@@ -200,7 +200,7 @@ done
 echo ""
 echo -e "${GREEN}Next Steps:${NC}"
 echo ""
-echo "0. Fastest path — no .env edit at all: ./scripts/pki/generate-test-env.sh"
+echo "0. Fastest path — no .env edit at all: ./scripts/ops/pki/generate-test-env.sh"
 echo "   then './opentr.sh start dev --with-pki' (or 'start prod --build --with-pki')."
 echo "   That generates the fragment steps 1-2 describe by hand and never touches .env."
 echo ""

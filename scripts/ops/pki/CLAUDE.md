@@ -1,4 +1,4 @@
-# scripts/pki — test PKI / mTLS tooling
+# scripts/ops/pki — test PKI / mTLS tooling
 
 Moved intact from `scripts/CLAUDE.md`.
 

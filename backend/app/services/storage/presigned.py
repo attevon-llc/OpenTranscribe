@@ -43,7 +43,6 @@ def get_file_url(object_name: str, expires: int = 0, content_type: str | None = 
         expires = clamp_presigned_expiry(expires)
 
         # Debug logging
-        logger = logging.getLogger(__name__)
         logger.info(f"Getting presigned URL for {object_name} with expires={expires} seconds")
 
         # Browser-facing presign: signed by the restricted presign identity (issue #907)

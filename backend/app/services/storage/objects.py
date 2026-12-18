@@ -78,7 +78,6 @@ def download_file(object_name: str) -> tuple[io.BytesIO, int, str]:
         - Content type (MIME type)
     """
     refuse_no_media_key(object_name)
-    logger = logging.getLogger(__name__)
     try:
         # Get the file from MinIO
         response = storage_client.minio_client.get_object(settings.MEDIA_BUCKET_NAME, object_name)
@@ -176,7 +175,6 @@ def object_exists_and_size(object_name: str) -> int | None:
     previously made a transient storage outage indistinguishable from a
     missing object and deleted the user's already-uploaded file.
     """
-    logger = logging.getLogger(__name__)
     try:
         stats = storage_client.minio_client.stat_object(settings.MEDIA_BUCKET_NAME, object_name)
         return int(stats.size) if stats.size is not None else None
@@ -230,7 +228,6 @@ def range_read(object_name: str, offset: int, length: int) -> bytes:
     without downloading the full file.
     """
     refuse_no_media_key(object_name)
-    _logger = logging.getLogger(__name__)
     response = None
     try:
         response = storage_client.minio_client.get_object(
@@ -246,7 +243,7 @@ def range_read(object_name: str, offset: int, length: int) -> bytes:
                 response.close()
                 response.release_conn()
             except (OSError, urllib3.exceptions.HTTPError) as e:
-                _logger.debug(f"range_read close failed for {object_name}: {e}", exc_info=True)
+                logger.debug(f"range_read close failed for {object_name}: {e}", exc_info=True)
 
 
 def upload_file_tuned(

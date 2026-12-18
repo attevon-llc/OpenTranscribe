@@ -54,6 +54,8 @@ def _load_relabel():
     """The seeder's relabel module (stdlib only), loaded by path: this script runs on the host."""
     path = Path(__file__).resolve().parents[3] / 'backend/app/scripts/demo_seed/relabel.py'
     spec = importlib.util.spec_from_file_location('demo_seed_relabel', path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f'cannot load {path}')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

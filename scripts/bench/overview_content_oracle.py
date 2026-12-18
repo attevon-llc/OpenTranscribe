@@ -47,7 +47,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger('overview_content_oracle')
 
@@ -326,7 +326,7 @@ def apply_rules(summary: dict[str, Any]) -> dict[str, Any]:
         return by_comp[code]['pooled_recall'] or 0.0
 
     def _items(code: str) -> int:
-        return by_comp[code]['items_recalled']
+        return cast(int, by_comp[code]['items_recalled'])
 
     slast_recall, slast_items = _recall('Slast'), _items('Slast')
     best_alt_code = max(('S0', 'Smid'), key=_recall)

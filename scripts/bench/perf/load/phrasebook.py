@@ -137,8 +137,8 @@ class Phrasebook:
     def term(self) -> str:
         """A search term: usually a phrase from a transcript, sometimes a name."""
         if self.names and (not self.phrases or self.rng.random() < 0.25):
-            return self.rng.choice(self.names)
-        return self.rng.choice(self.phrases or list(FALLBACK))
+            return str(self.rng.choice(self.names))
+        return str(self.rng.choice(self.phrases or list(FALLBACK)))
 
     def prefix(self) -> str:
         """What a person has typed when the suggestion box fires: the start of a term."""
@@ -147,4 +147,4 @@ class Phrasebook:
 
     def question(self) -> str:
         """A chat question around a phrase from the data."""
-        return self.rng.choice(QUESTIONS).format(self.term())
+        return str(self.rng.choice(QUESTIONS).format(self.term()))

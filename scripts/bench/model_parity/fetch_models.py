@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -33,7 +34,7 @@ NOT_ON_HUB = {'spacy-en-core-web-sm'}
 
 def hf_home() -> Path:
     """Return the Hugging Face home directory used for the parity model downloads."""
-    return work_dir() / 'hf-home'
+    return cast(Path, work_dir() / 'hf-home')
 
 
 def snapshot_plan(model: dict) -> dict:

@@ -78,9 +78,9 @@ def entity_runs(turn: Turn, classes: dict[str, str]) -> list[dict[str, Any]]:
             # sidecar ids), so an entity without a sidecar class is not an entity.
             continue
         run = [indexes[0]]
-        for index in [*indexes[1:], None]:
-            if index is not None and index == run[-1] + 1:
-                run.append(index)
+        for nxt in [*indexes[1:], None]:
+            if nxt is not None and nxt == run[-1] + 1:
+                run.append(nxt)
                 continue
             spans.append(
                 {
@@ -90,7 +90,7 @@ def entity_runs(turn: Turn, classes: dict[str, str]) -> list[dict[str, Any]]:
                     'end': turn.tokens[run[-1]]['end'],
                 }
             )
-            run = [index] if index is not None else []
+            run = [nxt] if nxt is not None else []
     return sorted(spans, key=lambda s: (s['start'], s['end'], s['id']))
 
 

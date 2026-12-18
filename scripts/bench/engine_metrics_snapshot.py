@@ -53,7 +53,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SCORE_SCHEMA = 'ot-parity-score/v1'
 DECIMALS = 6
@@ -74,7 +74,7 @@ def scrape(url: str, timeout: float = _SCRAPE_TIMEOUT_S) -> str:
         raise InputError(f'--url must be http(s), got {url!r}')
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
-            return resp.read().decode('utf-8')
+            return cast(str, resp.read().decode('utf-8'))
     except (OSError, urllib.error.URLError) as exc:
         raise InputError(f'cannot scrape {url}: {exc}') from exc
 
@@ -285,7 +285,9 @@ def _identity(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         sys.path.remove(str(Path(__file__).resolve().parent))
     try:
-        return bench_identity.run_identity(None if args.cpu_only else args.gpu)
+        return cast(
+            dict[str, Any], bench_identity.run_identity(None if args.cpu_only else args.gpu)
+        )
     except bench_identity.IdentityError as exc:
         raise InputError(str(exc)) from exc
 

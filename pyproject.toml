@@ -119,6 +119,16 @@ ignore_errors = true
 module = "app.engine_client._gen.*"
 ignore_errors = true
 
+# These two speaker-bank producers run inside the v0.7.0 image (scripts/bench/speaker_bank/CLAUDE.md)
+# and import `app.transcription.*` modules this tree no longer has, by design: the v0.7.0 backend
+# is the baseline they measure. The imports cannot resolve here, so errors in these two files only.
+[[tool.mypy.overrides]]
+module = [
+    "scripts.bench.speaker_bank.producers.v070_native",
+    "scripts.bench.speaker_bank.producers.v070_pyannote",
+]
+ignore_errors = true
+
 [tool.bandit]
 exclude_dirs = ["/tests/", "*/venv*/*", "/.venv/", "/node_modules/"]
 # bandit drops a path when an entry is a SUBSTRING of it or an fnmatch glob matching it, so each

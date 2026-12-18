@@ -111,7 +111,7 @@ def build_rows(
 
 def write(layout: store.Layout, dataset: str, rows: list[dict[str, Any]]) -> bool:
     """Publish the dataset's file; ``False`` when identical bytes were already there."""
-    return store.publish(layout, layout.attributes(dataset), store.dump_jsonl(rows))
+    return bool(store.publish(layout, layout.attributes(dataset), store.dump_jsonl(rows)))
 
 
 def load(layout: store.Layout, dataset: str) -> dict[str, str]:

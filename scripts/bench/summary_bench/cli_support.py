@@ -48,7 +48,7 @@ class Run:
     @cached_property
     def rendered(self) -> dict[str, RenderedInput]:
         """Re-rendered inputs, verified against the lock (they hold corpus text: memory only)."""
-        return verify_lock(self.lock, tuple(self.specs.values()), self.paths)
+        return dict(verify_lock(self.lock, tuple(self.specs.values()), self.paths))
 
 
 def load_run(args: Namespace) -> Run:

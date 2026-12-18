@@ -23,6 +23,7 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gender_sets
@@ -40,7 +41,7 @@ def _set_inputs(names: str) -> list[Path]:
     }
     bank = data.BankPaths(store.Layout(store.default_root().resolve()))
     out = oc.inputs_dir() / 'gender' / names.replace(',', '+')
-    return gender_sets.build_inputs(list(recordings.values()), bank, out)
+    return cast(list[Path], gender_sets.build_inputs(list(recordings.values()), bank, out))
 
 
 def extract_audio_segment_np(source: str, start: float, duration: float):

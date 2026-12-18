@@ -25,7 +25,7 @@ import time
 from collections.abc import Callable, Iterable
 from importlib import metadata
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from parity_common import (
@@ -75,7 +75,7 @@ def snapshot(model_id: str) -> Path:
         raise SystemExit(
             f'{model_id}: {path} missing; run scripts/bench/model_parity/fetch_models.py'
         )
-    return path
+    return cast(Path, path)
 
 
 def base_parser(description: str) -> argparse.ArgumentParser:
@@ -185,7 +185,7 @@ def run_cached(
     if (out / 'MANIFEST.sha256').exists() and not args.force:
         print(f'cache hit: {out}')
         print(f'ORACLE_DIR={out}')
-        return out
+        return cast(Path, out)
     started = time.perf_counter()
     outputs, tensors, extra = compute()
     elapsed = time.perf_counter() - started
@@ -213,7 +213,7 @@ def run_cached(
     write_manifest(out)
     print(f'wrote {out} in {elapsed:.1f}s')
     print(f'ORACLE_DIR={out}')
-    return out
+    return cast(Path, out)
 
 
 def set_threads(count: int) -> None:

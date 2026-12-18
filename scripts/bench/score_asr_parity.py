@@ -27,7 +27,7 @@ import sys
 from argparse import Namespace
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -44,7 +44,10 @@ def whisper_normalizer(spelling_path: Path) -> Callable[[str], str]:
     """``EnglishTextNormalizer`` (transformers) built on the spelling map in ``spelling_path``."""
     from transformers.models.whisper.english_normalizer import EnglishTextNormalizer
 
-    return EnglishTextNormalizer(json.loads(spelling_path.read_text(encoding='utf-8')))
+    normalizer: Callable[[str], str] = EnglishTextNormalizer(
+        json.loads(spelling_path.read_text(encoding='utf-8'))
+    )
+    return normalizer
 
 
 def score(
@@ -66,13 +69,16 @@ def score(
         rid: asr_metrics.count_recording(ref, hyp, normalise, args.tcpwer_collar)
         for rid, (ref, hyp) in pairs.items()
     }
-    return report.score_document(
-        'asr',
-        system,
-        aggregate=asr_metrics.summarize(list(counts.values())),
-        recordings={rid: asr_metrics.summarize([c]) for rid, c in counts.items()},
-        regions={rid: c.region for rid, c in counts.items()},
-        options=options or None,
+    return cast(
+        dict[str, Any],
+        report.score_document(
+            'asr',
+            system,
+            aggregate=asr_metrics.summarize(list(counts.values())),
+            recordings={rid: asr_metrics.summarize([c]) for rid, c in counts.items()},
+            regions={rid: c.region for rid, c in counts.items()},
+            options=options or None,
+        ),
     )
 
 
@@ -98,7 +104,7 @@ def add_args(ap: Any) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the ASR parity scorer and return its exit code."""
-    return run(__doc__ or '', argv, score, extra_args=add_args)
+    return cast(int, run(__doc__ or '', argv, score, extra_args=add_args))
 
 
 if __name__ == '__main__':

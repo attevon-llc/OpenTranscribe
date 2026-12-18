@@ -7,7 +7,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from opensearchpy.exceptions import OpenSearchException
 from sqlalchemy.exc import SQLAlchemyError
@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     if args.compare_only:
         # No stack needed: reads two committed baseline files and exits, before any
         # of the OpenSearch/Postgres/corpus-injection setup below.
-        return run_compare_only(args)
+        return cast(int, run_compare_only(args))
 
     # setdefault, not assignment: an explicitly exported host still wins, which
     # is how the ./opentr.sh wrapper and CI point this somewhere else.
@@ -208,7 +208,9 @@ def main(argv: list[str] | None = None) -> int:  # a CLI, read top to bottom
     if args.surface == 'search':
         from rag_bench.search_surface import run_search_surface
 
-        return run_search_surface(args, loaded, user_id, client, settings, index_state, target)
+        return cast(
+            int, run_search_surface(args, loaded, user_id, client, settings, index_state, target)
+        )
 
     all_queries = []
     answer_queries = []

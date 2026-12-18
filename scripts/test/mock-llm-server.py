@@ -38,6 +38,7 @@ import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 MODEL_ID = 'mock-gpt'
 
@@ -172,7 +173,7 @@ SPEAKERS_BODY = {
     'analysis_notes': 'Canned analysis from the mock LLM.',
 }
 
-JSON_SCENARIO_BODIES = {
+JSON_SCENARIO_BODIES: dict[str, dict[str, Any]] = {
     'mock-summary-json': SUMMARY_BODY,
     'mock-topics-json': TOPICS_BODY,
     'mock-speakers-json': SPEAKERS_BODY,

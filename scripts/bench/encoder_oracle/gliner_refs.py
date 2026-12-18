@@ -44,6 +44,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 # The sibling helpers: under -I the script's own directory is not on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -65,7 +66,9 @@ def app_labels() -> list[str]:
         built, _ = gliner_fake.analyzer()
         entities = built.get_supported_entities('en')
     recognizer = next(r for r in built.registry.recognizers if isinstance(r, GLiNERRecognizer))
-    return recognizer._GLiNERRecognizer__create_input_labels(entities)
+    # Presidio's private, name-mangled label builder: the app's recognizer calls the same one.
+    create_input_labels = vars(GLiNERRecognizer)['_GLiNERRecognizer__create_input_labels']
+    return cast(list[str], create_input_labels(recognizer, entities))
 
 
 def presidio_chunks(texts: list[str]) -> list[str]:

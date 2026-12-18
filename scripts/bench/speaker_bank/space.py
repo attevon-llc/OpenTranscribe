@@ -58,7 +58,7 @@ def band(cosine: float) -> str:
 
 
 def _ok(s: Speaker, min_speech_s: float, min_purity: float) -> bool:
-    return s.speech_s >= min_speech_s and s.purity >= min_purity
+    return bool(s.speech_s >= min_speech_s and s.purity >= min_purity)
 
 
 def _dominant(path: VoicePath) -> dict[tuple[str, str], Speaker]:
@@ -130,7 +130,8 @@ def separation(
     same_path = (a.key_id, a.pooling) == (b.key_id, b.pooling)
     xs = [s for s in a.speakers if s.participant and _ok(s, min_speech_s, min_purity)]
     ys = [s for s in b.speakers if s.participant and _ok(s, min_speech_s, min_purity)]
-    same, diff = [], []
+    same: list[float] = []
+    diff: list[float] = []
     for x, y in itertools.product(xs, ys):
         if same_path and (x.recording, x.label) == (y.recording, y.label):
             continue

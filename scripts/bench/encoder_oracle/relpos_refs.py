@@ -64,6 +64,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 # The shared helpers: under -I the script's own directory is not on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -151,6 +152,12 @@ def deberta_config():
     """Return the tiny DeBERTa-v2 config shared by the oracle and the model."""
     from transformers import DebertaV2Config
 
+    # Accepted by DebertaV2Config at runtime; its type stubs do not list them.
+    relative_options: dict[str, Any] = {
+        'position_buckets': DEBERTA_BUCKETS,
+        'norm_rel_ebd': 'layer_norm',
+        'share_att_key': True,
+    }
     return DebertaV2Config(
         vocab_size=DEBERTA_VOCAB,
         hidden_size=D,
@@ -159,10 +166,8 @@ def deberta_config():
         num_hidden_layers=LAYERS,
         max_position_embeddings=64,
         max_relative_positions=-1,
-        position_buckets=DEBERTA_BUCKETS,
+        **relative_options,
         relative_attention=True,
-        norm_rel_ebd='layer_norm',
-        share_att_key=True,
         pos_att_type=['p2c', 'c2p'],
         position_biased_input=False,
         type_vocab_size=0,
@@ -214,7 +219,7 @@ def deberta_tiny(out: Path) -> None:
 
 # The span head of the tiny GLiNER (gliner 0.2.30 ``UniEncoderSpanConfig``): GLiNER-PII's
 # variant at the tiny width, ``<<ENT>>`` as id 5 and ``<<SEP>>`` as id 6.
-SPAN_CONFIG = {
+SPAN_CONFIG: dict[str, Any] = {
     'span_mode': 'markerV0',
     'max_width': 4,
     'class_token_index': 5,
@@ -277,7 +282,9 @@ def span_oracle(model, oracle: Path) -> None:
 
     rows, logits = [], []
     for labels, subtokens in SPAN_ROWS:
-        ids, mask, starts = [1], [0], []
+        ids: list[int] = [1]
+        mask: list[int] = [0]
+        starts: list[int | None] = []
         for _ in range(labels):
             ids += [ent, word()]
             mask += [0, 0]

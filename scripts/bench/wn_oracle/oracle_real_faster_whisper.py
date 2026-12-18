@@ -54,6 +54,7 @@ import sys
 import time
 from contextlib import nullcontext
 from pathlib import Path
+from typing import cast
 
 import wn_regions
 from wn_common import (
@@ -240,7 +241,7 @@ def dump_file_windows(
         language=a.language,
     )  # fmt: skip
     dump_json(target / 'windows.json', doc)
-    return doc['windows']
+    return cast(list, doc['windows'])
 
 
 def entry_recording(entry: dict) -> str:
@@ -252,7 +253,7 @@ def selected_files(files_path: Path, recordings: str | None) -> list[dict]:
     """The manifest's files, or only ``recordings`` (comma list); an unknown id is an error."""
     files = json.loads(files_path.read_text())['files']
     if not recordings:
-        return files
+        return cast(list[dict], files)
     wanted = [r for r in recordings.split(',') if r]
     by_id = {entry_recording(e): e for e in files}
     missing = [r for r in wanted if r not in by_id]

@@ -49,6 +49,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 SEED = 20261205
 D, HEADS, FFN, LAYERS, VOCAB, MAX_POS = 32, 4, 64, 2, 64, 40
@@ -164,7 +165,7 @@ def make_classifier(kind: str, labels: int, problem: str | None, seed: int):
         'distilbert': (DistilBertConfig, DistilBertForSequenceClassification),
     }
     config_cls, model_cls = classes[kind]
-    extra = {'num_labels': labels, 'id2label': {i: f'L{i}' for i in range(labels)}}
+    extra: dict[str, Any] = {'num_labels': labels, 'id2label': {i: f'L{i}' for i in range(labels)}}
     extra['label2id'] = {v: k for k, v in extra['id2label'].items()}
     if problem:
         extra['problem_type'] = problem

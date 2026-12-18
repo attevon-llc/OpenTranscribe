@@ -25,6 +25,7 @@ import json
 import sys
 import wave
 from pathlib import Path
+from typing import Any
 
 import faster_whisper
 import numpy as np
@@ -37,7 +38,7 @@ MAX_SECONDS = 30.0
 
 # Each case is a RegionParams of the engine (min_* and pad in ms). `neg_threshold` None means
 # faster-whisper's default, max(threshold - 0.15, 0.01).
-CASES = [
+CASES: list[dict[str, Any]] = [
     {
         'threshold': 0.5,
         'neg_threshold': None,
@@ -86,7 +87,7 @@ def main() -> int:
     probs = get_vad_model()(padded)
     model_path = Path(get_assets_path()) / 'silero_vad_v6.onnx'
 
-    cases = []
+    cases: list[dict[str, Any]] = []
     for params in CASES:
         options = VadOptions(
             threshold=params['threshold'],
@@ -98,7 +99,7 @@ def main() -> int:
         regions = get_speech_timestamps(audio, options)
         cases.append({'params': params, 'regions': [[r['start'], r['end']] for r in regions]})
 
-    doc = {
+    doc: dict[str, Any] = {
         'schema': SCHEMA,
         'source': {
             'wav': args.wav.as_posix(),

@@ -36,11 +36,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import json
 import random
 import sys
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -113,9 +114,11 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 
 def cmd_hash_vectors(args: argparse.Namespace) -> int:
     """Write the spaCy string hashes and ids of a seeded string set."""
-    from spacy.strings import get_string_id, hash_string
+    from spacy.strings import get_string_id
     from spacy.symbols import NAMES
 
+    # ``hash_string`` is exported at runtime but missing from spaCy's type stubs.
+    hash_string: Callable[[str], int] = importlib.import_module('spacy.strings').hash_string
     rng = random.Random(20261205)
     pool = "abcXYZ019 .,'’-_é漢字😀́\n\tß"
     strings: list[str] = ['', 'a', 'apple', 'NOUN', 'nsubj', 'case', 'PERSON', 'ORTH']

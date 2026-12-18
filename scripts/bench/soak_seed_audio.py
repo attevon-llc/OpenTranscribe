@@ -37,7 +37,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import requests
 from bench_common import backend_url, postgres_container
@@ -66,7 +66,7 @@ def authenticate(backend_url: str, email: str, password: str) -> str:
         timeout=15,
     )
     r.raise_for_status()
-    return r.json()['access_token']
+    return cast(str, r.json()['access_token'])
 
 
 def db_query(sql: str, container: str | None = None) -> list[list[str]]:

@@ -23,7 +23,7 @@ from __future__ import annotations
 import sys
 from argparse import Namespace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -42,19 +42,22 @@ def score(
     for rid, (ref, hyp) in pairs.items():
         roots = [args.rttm_root] + ([ref.source_dir] if ref.source_dir else [])
         counts[rid] = diar_metrics.count_recording(ref, hyp, roots, ref_turns=args.ref_turns)
-    return report.score_document(
-        'diar',
-        system,
-        aggregate=diar_metrics.summarize(list(counts.values())),
-        recordings={rid: diar_metrics.summarize([c]) for rid, c in counts.items()},
-        regions={rid: c.region for rid, c in counts.items()},
-        options=None if args.ref_turns == 'rttm' else {'ref_turns': args.ref_turns},
+    return cast(
+        dict[str, Any],
+        report.score_document(
+            'diar',
+            system,
+            aggregate=diar_metrics.summarize(list(counts.values())),
+            recordings={rid: diar_metrics.summarize([c]) for rid, c in counts.items()},
+            regions={rid: c.region for rid, c in counts.items()},
+            options=None if args.ref_turns == 'rttm' else {'ref_turns': args.ref_turns},
+        ),
     )
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the diarization parity scorer and return its exit code."""
-    return run(__doc__ or '', argv, score, extra_args=add_args)
+    return cast(int, run(__doc__ or '', argv, score, extra_args=add_args))
 
 
 def add_args(ap: Any) -> None:

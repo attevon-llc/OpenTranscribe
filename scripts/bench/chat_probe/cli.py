@@ -9,7 +9,7 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from chat_probe.config import logger
 from chat_probe.conversation import run_question
@@ -53,7 +53,7 @@ def _parse_chat_flags(raw: list[str]) -> dict[str, bool]:
 
 def _resolve_questions(args: argparse.Namespace) -> list[Question]:
     if args.question_set:
-        return load_question_set(Path(args.question_set))
+        return cast(list[Question], load_question_set(Path(args.question_set)))
     if not args.scope:
         raise SystemExit('--question requires --scope (comma-separated file uuids)')
     return [
@@ -154,7 +154,7 @@ def _run(
             result.retrieved,
             len(result.files_consulted_uuids),
         )
-        return result_to_record(result)
+        return cast(dict[str, Any], result_to_record(result))
 
     if args.concurrency <= 1:
         for item in enumerate(questions):

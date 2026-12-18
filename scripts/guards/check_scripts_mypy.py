@@ -29,7 +29,7 @@ import _baseline
 import check_hidden_mypy as hidden
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = ('guards', 'lib', 'ops/model_download', 'dev/cleanup_test_data')
+PACKAGES = ('.',)
 
 
 def _mypy_env(root: Path) -> dict[str, str]:

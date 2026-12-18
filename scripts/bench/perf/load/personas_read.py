@@ -201,7 +201,7 @@ class HeavyOwner(Viewer):
 
     def identity_index(self) -> int:
         """Return the index of the heavy-data account this persona logs in as."""
-        return scenario.HEAVY_INDEX
+        return int(scenario.HEAVY_INDEX)
 
 
 class Administrator(Viewer):
@@ -212,7 +212,7 @@ class Administrator(Viewer):
 
     def identity_index(self) -> int:
         """Return the index of the admin account this persona logs in as."""
-        return scenario.ADMIN_INDEX
+        return int(scenario.ADMIN_INDEX)
 
     def on_start(self) -> None:
         """Log in, then cache the UUIDs of the existing legal holds."""
@@ -278,7 +278,7 @@ class OrgAdmin(SeededUser):
 
     def identity_index(self) -> int:
         """Return the index of the org-admin account this persona logs in as."""
-        return scenario.ORG_ADMIN_INDEX
+        return int(scenario.ORG_ADMIN_INDEX)
 
     def on_start(self) -> None:
         """Log in, then keep only the org routes the account has the capability for."""

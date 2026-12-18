@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Any
 
 from wn_common import (
     SYNTH_VALID_FRAMES,
@@ -134,7 +135,7 @@ def main() -> None:
     )
     feats = synth_features()
 
-    cases = []
+    cases: list[dict[str, Any]] = []
     for name, option in OPTION_SETS.items():
         generate_kwargs = {k: v for k, v in option.items() if k not in OWN_KEYS}
         generate_kwargs.setdefault('max_length', DEFAULT_MAX_LENGTH)

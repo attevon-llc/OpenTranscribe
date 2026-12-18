@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from parity import asr_metrics, report
 from parity.diar_metrics import resolve_rttm
@@ -60,8 +60,11 @@ def _inventory_counts(
     box = region.effective_region(ref.scored_region, mine.duration_s)
 
     def tokens(words: Any) -> list[Any]:
-        return region.crop_tokens(
-            normalize.tokenize((w.w, w.start, w.end, w.speaker) for w in words), box
+        return cast(
+            list[Any],
+            region.crop_tokens(
+                normalize.tokenize((w.w, w.start, w.end, w.speaker) for w in words), box
+            ),
         )
 
     ref_t, mine_t, pipe_t = tokens(ref.words), tokens(mine.words), tokens(pipeline.words)

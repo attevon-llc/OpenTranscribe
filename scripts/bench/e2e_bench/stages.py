@@ -1,6 +1,7 @@
 """Collect Redis timing/VRAM data for a task and derive stage durations and gaps."""
 
 import json
+from typing import cast
 
 import redis
 
@@ -15,7 +16,8 @@ def collect_benchmark_data(r: redis.Redis, task_id: str) -> dict:
     raw = r.hgetall(key)
     data: dict = {}
     for raw_name, raw_value in raw.items():
-        name, value = raw_name.decode(), raw_value.decode()
+        name = raw_name.decode() if isinstance(raw_name, bytes) else raw_name
+        value = raw_value.decode() if isinstance(raw_value, bytes) else raw_value
         try:
             data[name] = float(value)
         except ValueError:
@@ -28,7 +30,7 @@ def collect_vram_data(r: redis.Redis, task_id: str) -> dict | None:
     key = f'gpu:profile:{task_id}'
     raw = r.get(key)
     if raw:
-        return json.loads(raw)
+        return cast(dict | None, json.loads(raw))
     return None
 
 
@@ -135,7 +137,7 @@ def calculate_stages(data: dict) -> dict:
 
     # ---------- Stage 21: fully indexed done ----------
     async_ends = [
-        data.get(k)
+        v
         for k in (
             'search_index_chunks_end',
             'search_index_end',
@@ -145,7 +147,7 @@ def calculate_stages(data: dict) -> dict:
             'summary_end',
             'post_end',
         )
-        if data.get(k) is not None
+        if (v := data.get(k)) is not None
     ]
     if perceived_start and async_ends:
         stages['fully_indexed_duration'] = max(async_ends) - perceived_start

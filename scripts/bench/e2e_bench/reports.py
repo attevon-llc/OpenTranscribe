@@ -9,10 +9,10 @@ def print_summary(all_results: list[dict]) -> None:
         print('No results to summarize.')
         return
 
-    stage_keys = set()
+    stage_names: set[str] = set()
     for r in all_results:
-        stage_keys.update(r.get('stages', {}).keys())
-    stage_keys = sorted(stage_keys)
+        stage_names.update(r.get('stages', {}).keys())
+    stage_keys = sorted(stage_names)
 
     print('\n' + '=' * 70)
     print('BENCHMARK SUMMARY')

@@ -101,8 +101,9 @@ def mixture_pct(rows: list[dict], q: float) -> float | None:
     total = 0
     for r in rows:
         w = int(num(r['Request Count']) or 0)
-        xs = [num(r[c]) for c in COLS]
-        if w == 0 or any(x is None for x in xs):
+        maybe = [num(r[c]) for c in COLS]
+        xs = [x for x in maybe if x is not None]
+        if w == 0 or len(xs) != len(maybe):
             continue
         curves.append((w, xs))
         total += w
@@ -242,10 +243,14 @@ def sampler_stats(run: Path) -> dict:
     rows = read_csv(run / 'samples.csv')
     ts = {r['ts'] for r in rows}
     metric_err = sum(1 for r in rows if r['source'] == 'error' and r['name'].startswith('pool:'))
-    pool = [num(r['value']) for r in rows if r['name'] == 'db_pool_checked_out']
-    cpu_backend = [num(r['value']) for r in rows if r['name'] == 'cpu_pct:backend']
-    cpu_pg = [num(r['value']) for r in rows if r['name'] == 'cpu_pct:postgres']
-    redis_mem = [num(r['value']) for r in rows if r['name'] == 'mem_bytes:redis']
+
+    def series(name: str) -> list[float]:
+        return [v for r in rows if r['name'] == name and (v := num(r['value'])) is not None]
+
+    pool = series('db_pool_checked_out')
+    cpu_backend = series('cpu_pct:backend')
+    cpu_pg = series('cpu_pct:postgres')
+    redis_mem = series('mem_bytes:redis')
     return {
         'sweeps': len(ts),
         'metrics_failed': metric_err,
@@ -274,7 +279,11 @@ def block(run: Path) -> str:
         for h in read_csv(run / 'locust_stats_history.csv')
         if h.get('Name') == 'Aggregated' and (num(h['User Count']) or 0) > 0
     ]
-    span = (num(hist[-1]['Timestamp']) - num(hist[0]['Timestamp'])) if len(hist) > 1 else 0
+    span = (
+        ((num(hist[-1]['Timestamp']) or 0) - (num(hist[0]['Timestamp']) or 0))
+        if len(hist) > 1
+        else 0
+    )
     total = int(num(agg['Request Count']) or 0) if agg else 0
     failed = int(num(agg['Failure Count']) or 0) if agg else 0
     peak_users = max((int(num(h['User Count']) or 0) for h in hist), default=0)

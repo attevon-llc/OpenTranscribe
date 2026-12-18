@@ -48,7 +48,7 @@ class SeededUser(FastHttpUser):
 
     def identity_index(self) -> int:
         """Return the index of the seeded account this simulated user logs in as."""
-        return scenario.pool_index(self.pool, next(_COUNTERS[self.pool]), self.seeded_users)
+        return int(scenario.pool_index(self.pool, next(_COUNTERS[self.pool]), self.seeded_users))
 
     def on_start(self) -> None:
         """Read the run options, then probe the session anonymously and log in."""

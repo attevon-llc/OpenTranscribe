@@ -260,10 +260,10 @@ Examples:
     last_uuid = all_results[-1]['file_uuid']
     file_meta = get_file_metadata(args.backend_url, last_uuid, token, verify=verify)
 
-    stage_keys = set()
+    stage_names: set[str] = set()
     for r_item in all_results:
-        stage_keys.update(r_item.get('stages', {}).keys())
-    stage_keys = sorted(stage_keys)
+        stage_names.update(r_item.get('stages', {}).keys())
+    stage_keys = sorted(stage_names)
 
     with open(args.output, 'w', newline='') as f:
         writer = csv.writer(f)

@@ -33,7 +33,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -52,7 +52,7 @@ COPY_DIRS = ('1_Pooling', '2_Dense')
 def snapshot_dir(model: dict[str, Any]) -> Path:
     """Return the local Hugging Face snapshot directory of a manifest model."""
     repo = 'models--' + model['repo'].replace('/', '--')
-    return work_dir() / 'hf-home' / 'hub' / repo / 'snapshots' / model['revision']
+    return cast(Path, work_dir() / 'hf-home' / 'hub' / repo / 'snapshots' / model['revision'])
 
 
 def has_safetensors(directory: Path) -> bool:

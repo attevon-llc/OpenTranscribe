@@ -34,7 +34,7 @@ import json
 import sys
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SIDES = ('fw', 'native')
 SAMPLE_RATE = 16_000
@@ -55,7 +55,7 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
         missing = {'recording_id', 'manifest', 'audio_root', 'refs'} - set(entry)
         if missing:
             raise SystemExit(f'{path}: entry {entry} lacks {sorted(missing)}')
-    return files
+    return cast(list[dict[str, Any]], files)
 
 
 def plan_lines(files: list[dict[str, Any]]) -> list[str]:
@@ -128,12 +128,14 @@ def start_agreement(run: Path, recording: str) -> dict[str, int] | None:
     spans = _window_spans(run, recording)
     if spans is None:
         return None
-    words = {s: _system_timed(run / s, recording) for s in SIDES}
-    tokens = {
-        s: _json(_one(run / s, 'tokens.*.json')) if (run / s).is_dir() else None for s in SIDES
-    }
-    if not all(words.values()) or not all(tokens.values()):
-        return None
+    words: dict[str, list[tuple[str, float]]] = {}
+    tokens: dict[str, dict[str, Any]] = {}
+    for s in SIDES:
+        side_words = _system_timed(run / s, recording)
+        side_tokens = _json(_one(run / s, 'tokens.*.json')) if (run / s).is_dir() else None
+        if not side_words or not side_tokens:
+            return None
+        words[s], tokens[s] = side_words, side_tokens
     toks = {s: tokens[s]['recordings'].get(recording, []) for s in SIDES}
     grouped = {s: _by_window(words[s], spans) for s in SIDES}
     out = {'words': 0, 'within_20ms': 0, 'within_100ms': 0, 'windows': 0}
@@ -205,7 +207,7 @@ def _metric(scores: dict[str, Any] | None, recording: str | None, key: str) -> f
     if scores is None:
         return None
     block = scores['aggregate'] if recording is None else scores['recordings'].get(recording, {})
-    return block.get(key, {}).get('value')
+    return cast(float | None, block.get(key, {}).get('value'))
 
 
 def summarize(run: Path, ids: list[str]) -> dict[str, Any]:

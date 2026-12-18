@@ -75,7 +75,8 @@ class CannotCheckError(Exception):
 def _manifests(doc: dict) -> list[dict]:
     """Normalize either a manifest-list doc or a single-manifest doc to a list of entries."""
     if 'manifests' in doc:
-        return doc['manifests']
+        manifests: list[dict] = doc['manifests']
+        return manifests
     return [doc]
 
 

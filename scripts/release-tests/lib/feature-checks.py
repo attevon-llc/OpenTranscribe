@@ -443,7 +443,12 @@ def embeddings(raw: str) -> Verdict:
     if not isinstance(body, dict) or body.get('error'):
         return FAIL, f'probe failed: {body.get("error") if isinstance(body, dict) else raw[:80]}'
     total, embedded = body.get('total'), body.get('embedded')
-    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (total, embedded)):
+    if (
+        not isinstance(total, int)
+        or isinstance(total, bool)
+        or not isinstance(embedded, int)
+        or isinstance(embedded, bool)
+    ):
         return FAIL, f'chunk counts are not numbers (total={total!r}, embedded={embedded!r})'
     if total < 1:
         return FAIL, 'the file has no chunk documents in the index'

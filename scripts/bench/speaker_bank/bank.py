@@ -64,7 +64,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 def _recordings(args: argparse.Namespace) -> list[catalog.Recording]:
-    return catalog.resolve_set(args.set, catalog.load_sets(args.sets), catalog.load_catalog())
+    return list(catalog.resolve_set(args.set, catalog.load_sets(args.sets), catalog.load_catalog()))
 
 
 def _known_keys(layout: store.Layout, keys_path: Path) -> dict[str, dict[str, Any]]:

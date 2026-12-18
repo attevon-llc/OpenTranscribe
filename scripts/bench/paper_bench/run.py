@@ -88,7 +88,7 @@ class _Pass:
 
 def worktree_of(opts: Options, spec: SystemSpec, main: Path) -> Path:
     """The worktree directory a system runs from."""
-    return (opts.worktree_root or main / '.claude' / 'worktrees') / spec.worktree
+    return Path((opts.worktree_root or main / '.claude' / 'worktrees') / spec.worktree)
 
 
 def code_commit(worktree: Path, dry_run: bool) -> str:
@@ -414,7 +414,8 @@ def run_accuracy(
         out('no recordings selected')
         return 2
     runner = Runner(opts.dry_run, out, sampler_factory(opts, spec))
-    state, shared = _Pass(start_utc=now()), {}
+    state = _Pass(start_utc=now())
+    shared: dict[str, Any] = {}
     commit = code_commit(worktree, opts.dry_run)
     body: list[Step] = [
         *prepare_steps(spec, worktree, main, opts),

@@ -32,7 +32,7 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -157,7 +157,7 @@ def build_b3(out: Path) -> None:
         lines = (
             Path(NAS_AMI, 'references', f'{meeting}.txt').read_text(encoding='utf-8').splitlines()
         )
-        turns = []
+        turns: list[dict[str, Any]] = []
         for line in lines:
             speaker, _, text = line.partition(': ')
             turns.append({'idx': len(turns), 'speaker': speaker, 'text': text})
@@ -260,7 +260,7 @@ def _table(path: Path, columns: list[str]) -> list[dict[str, Any]]:
             'pyarrow is needed to read the parquet datasets: '
             'uv venv + uv pip install -r scripts/bench/model_parity/requirements-datasets.txt'
         ) from exc
-    return pq.read_table(path, columns=columns).to_pylist()
+    return cast(list[dict[str, Any]], pq.read_table(path, columns=columns).to_pylist())
 
 
 def build_tox1k(out: Path) -> None:
@@ -386,7 +386,7 @@ def source_entries(entry: dict[str, Any]) -> list[dict[str, str]]:
 
     def where(p: str) -> Path:
         if p in checkout:
-            return root / p
+            return cast(Path, root / p)
         return REPO / p if p in relative else Path(p)
 
     return [{'path': p, 'sha256': sha256_file(where(p))} for p in [*checkout, *absolute, *relative]]

@@ -214,7 +214,8 @@ def fallback(rng: random.Random) -> list[dict[str, Any]]:
             log_prob_threshold=maybe(rng, rng.choice([-1.0, -0.5, -1.5])),
             no_speech_threshold=maybe(rng, rng.choice([0.6, 0.3, 0.9])),
         )
-        attempts, texts = [], {}
+        attempts: list[dict[str, Any]] = []
+        texts: dict[tuple[int, ...], str] = {}
         for attempt in range(len(temperatures)):
             length = rng.choice([0, 1, 3, 10, 40])
             tokens = [index * 100 + attempt] * length if length else []

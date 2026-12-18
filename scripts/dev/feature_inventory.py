@@ -159,7 +159,8 @@ def backend_sections(tree: Path) -> dict:
             f'backend extraction produced nothing (rc={r.returncode}):\n{r.stderr[-3000:]}'
         )
     # The temp tree path leaks into path-valued settings defaults; make it comparable.
-    return json.loads(out.read_text('utf-8').replace(str(tree), '<TREE>'))
+    inventory: dict = json.loads(out.read_text('utf-8').replace(str(tree), '<TREE>'))
+    return inventory
 
 
 def snapshot(ref: str) -> dict:

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import requests
@@ -27,7 +28,7 @@ def get_auth_token() -> str:
                 timeout=30,
             )
             resp.raise_for_status()
-            return resp.json()['access_token']
+            return cast(str, resp.json()['access_token'])
         except requests.RequestException as e:
             last_exc = e
             if attempt < 4:
@@ -42,7 +43,7 @@ TOKEN_LIFETIME = 1200  # refresh every 20 min (tokens typically last 30 min)
 
 def get_valid_token() -> str:
     """Return a valid token, refreshing if needed."""
-    if time.time() < _token_cache['expires_at']:
+    if time.time() < float(_token_cache['expires_at']):
         return str(_token_cache['token'])
     token = get_auth_token()
     _token_cache['token'] = token
@@ -172,7 +173,7 @@ def get_file_status(token: str, file_uuid: str) -> str:
             timeout=10,
         )
         if resp.status_code == 200:
-            return resp.json().get('status', 'unknown')
+            return cast(str, resp.json().get('status', 'unknown'))
     except requests.RequestException:
         pass
     return 'unknown'

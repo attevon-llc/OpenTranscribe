@@ -27,7 +27,7 @@ def load_accept(path: str | Path | None) -> list[tuple[str, str, str]]:
 
     A key ending in ``*`` is a prefix match. Blank lines and ``#`` comments are skipped.
     """
-    entries = []
+    entries: list[tuple[str, str, str]] = []
     if path is None:
         return entries
     for n, line in enumerate(Path(path).read_text(encoding='utf-8').splitlines(), 1):

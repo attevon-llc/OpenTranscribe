@@ -21,6 +21,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 BACKEND = Path.cwd()
 APP = BACKEND / 'app'
@@ -100,7 +101,7 @@ def routes_and_openapi(app) -> tuple[dict, dict]:
             dep_names(d, out)
         return out
 
-    routes = {}
+    routes: dict[str, dict[str, Any]] = {}
     for r in app.routes:
         if isinstance(r, APIRoute):
             for m in sorted(r.methods or []):
@@ -222,9 +223,10 @@ def schema_section() -> dict:
 
 def alembic_head() -> dict:
     """Derive the Alembic head revision by parsing the version files."""
-    revs, downs = {}, set()
+    revs: dict[str, str] = {}
+    downs: set[str] = set()
     for p in _py_files(BACKEND / 'alembic' / 'versions'):
-        vals = {}
+        vals: dict[str, Any] = {}
         for node in ast.parse(p.read_text('utf-8')).body:
             tgt = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, 'target', None)
             if (

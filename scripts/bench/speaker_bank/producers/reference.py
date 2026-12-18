@@ -74,7 +74,7 @@ class ReferenceProducer:
             ),
         }
         stages = ['vectors', 'window_count', 'quality'] if kind == 'turn' else ['vectors']
-        return key_document(identity, stages_available=stages, provenance=provenance(_TOOL))
+        return dict(key_document(identity, stages_available=stages, provenance=provenance(_TOOL)))
 
     def _embed(self, windows_in: list[np.ndarray]) -> np.ndarray:
         """Raw (unnormalised) embeddings of 10 s windows, batched."""

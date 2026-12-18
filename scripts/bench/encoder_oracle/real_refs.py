@@ -42,6 +42,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'model_parity'))
 import parity_common as pc
@@ -108,7 +109,7 @@ def toxic(snapshot: Path) -> tuple[dict, dict]:
     )
     labels = [model.config.id2label[i] for i in range(model.config.num_labels)]
     scores = []
-    for result in pipe(TEXTS):
+    for result in cast(list[list[dict[str, Any]]], pipe(TEXTS)):
         by_label = {r['label']: r['score'] for r in result}
         scores.append([by_label[name] for name in labels])
     features = tok(TEXTS, padding=True, truncation=True, max_length=512, return_tensors='pt')

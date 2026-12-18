@@ -17,7 +17,8 @@ discredits the number, which is what happened here.
 
 So this resolves string constants, parametrize tables and f-string / ``str.format``
 templates per test file and reconstructs the URLs actually handed to an HTTP client call,
-before matching. It measures reference, not execution, and says so in its output.
+before matching. It still measures *reference*, not execution — an upper bound on
+"untested" — and says so in its output rather than letting the reader forget.
 
 Why the evidence is CALL-scoped, not file-scoped
 ------------------------------------------------
@@ -980,10 +981,8 @@ def main() -> int:
     print('  A route counted here is definitely not named by any test; a route NOT counted')
     print('  may still only be touched incidentally.\n')
 
-    by_prefix: collections.Counter[str] = collections.Counter(
-        p.split('/')[2] if p.count('/') > 2 else p for _, p in uncovered
-    )
-    for prefix, count in by_prefix.most_common():
+    prefixes = (p.split('/')[2] if p.count('/') > 2 else p for _, p in uncovered)
+    for prefix, count in collections.Counter(prefixes).most_common():
         print(f'  {count:3d}  {prefix}')
 
     if args.list:

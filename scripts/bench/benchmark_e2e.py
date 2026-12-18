@@ -27,12 +27,14 @@ history and process listings:
     BENCHMARK_PASSWORD  Login password (default: password)
 """
 
+import io
 import sys
 
 from e2e_bench.cli import main
 
 # Force unbuffered stdout for real-time output in background mode
-sys.stdout.reconfigure(line_buffering=True)
+if isinstance(sys.stdout, io.TextIOWrapper):
+    sys.stdout.reconfigure(line_buffering=True)
 
 if __name__ == '__main__':
     main()

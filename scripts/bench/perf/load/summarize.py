@@ -269,7 +269,9 @@ def _paired(
         if src != source:
             continue
         target = got if name.startswith(used) else capacity if name.startswith(cap) else None
-        for ts, value in points if target is not None else ():
+        if target is None:
+            continue
+        for ts, value in points:
             target[ts] += value
     return got, capacity
 

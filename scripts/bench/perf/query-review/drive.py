@@ -281,7 +281,8 @@ def main() -> int:
     p_sum.add_argument('--access-log', required=True)
     p_sum.set_defaults(fn=summarise)
     args = parser.parse_args()
-    return args.fn(args)
+    code: int = args.fn(args)
+    return code
 
 
 if __name__ == '__main__':

@@ -17,6 +17,7 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oracle_common as oc
@@ -71,7 +72,11 @@ def main() -> int:
         cut = [it['text'][: oc.TEXT_CAP] for it in items]
         non_blank = [i for i, t in enumerate(cut) if t.strip()]
         with torch.inference_mode():
-            raw_all = pipe([cut[i] for i in non_blank], batch_size=32) if non_blank else []
+            raw_all = (
+                cast(list[list[dict[str, Any]]], pipe([cut[i] for i in non_blank], batch_size=32))
+                if non_blank
+                else []
+            )
         by_index = dict(zip(non_blank, raw_all, strict=True))
         for i, item in enumerate(items):
             if i not in by_index:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
+from typing import cast
 
 import redis
 
@@ -33,10 +34,12 @@ def collect_benchmark_stages(r: redis.Redis, task_id: str) -> dict:
     data = {}
     for k, v in raw.items():
         try:
-            data[k.decode()] = float(v.decode())
+            data[k.decode() if isinstance(k, bytes) else k] = float(
+                v.decode() if isinstance(v, bytes) else v
+            )
         except (ValueError, AttributeError):
             continue
-    stages = {}
+    stages: dict[str, float | None] = {}
     dispatch = data.get('dispatch_timestamp')
     pre_end = data.get('preprocess_end')
     gpu_recv = data.get('gpu_received')
@@ -67,7 +70,7 @@ def collect_vram_profile(r: redis.Redis, task_id: str) -> dict | None:
     key = f'gpu:profile:{task_id}'
     raw = r.get(key)
     if raw:
-        return json.loads(raw)
+        return cast(dict | None, json.loads(raw))
     return None
 
 

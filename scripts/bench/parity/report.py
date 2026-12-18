@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import statistics
-from typing import Any
+from typing import Any, cast
 
 from parity.schema import SCORE_SCHEMA
 
@@ -70,17 +70,20 @@ def score_document(
     options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """``options`` records a non-default scorer choice (``ref_turns``, ``normalizer``); omitted otherwise."""
-    return _rounded(
-        {
-            **({'options': options} if options else {}),
-            'schema': SCORE_SCHEMA,
-            'kind': kind,
-            'system': system,
-            'n_recordings': len(recordings),
-            'aggregate': aggregate,
-            'recordings': recordings,
-            'regions': regions,
-        }
+    return cast(
+        dict[str, Any],
+        _rounded(
+            {
+                **({'options': options} if options else {}),
+                'schema': SCORE_SCHEMA,
+                'kind': kind,
+                'system': system,
+                'n_recordings': len(recordings),
+                'aggregate': aggregate,
+                'recordings': recordings,
+                'regions': regions,
+            }
+        ),
     )
 
 

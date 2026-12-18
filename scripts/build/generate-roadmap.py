@@ -191,7 +191,8 @@ def _stage(release: str, total: int, closed: int, tagged: set[str], planned: dic
         return 'shipped'
     if total and closed == total:
         return 'complete'
-    return planned.get(release, '')
+    stage: str = planned.get(release, '')
+    return stage
 
 
 def build_data(issues: list[dict]) -> dict:

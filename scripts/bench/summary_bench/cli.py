@@ -31,7 +31,7 @@ SMOKE_SET = 'smoke'
 
 def specs_for(args: Namespace) -> tuple[InputSpec, ...]:
     """Return the input specs of the selected input set."""
-    return INPUT_SETS[args.inputs]
+    return tuple(INPUT_SETS[args.inputs])
 
 
 def lock_dir_for(work_dir: str | Path, input_set: str) -> Path:
@@ -109,7 +109,7 @@ def cmd_plan_slices(args: Namespace) -> int:
             f'located/slice={entry["gold"]["located_per_slice"]} unlocated={entry["gold"]["unlocated"]}'
         )
     print(f'lock written: {path}')
-    return ExitCode.OK
+    return int(ExitCode.OK)
 
 
 def _llm_models(args: Namespace) -> Any:
@@ -141,7 +141,7 @@ def cmd_run(args: Namespace) -> int:
         print(f'{len(cells)} cells, {how}, in this order:')
         for index, cell in enumerate(cells, start=1):
             print(f'  {index:3d}. {cell.key}')
-        return ExitCode.OK
+        return int(ExitCode.OK)
 
     paths = CorpusPaths.under(Path(args.data_dir))
     lock = read_lock(lock_path(args))
@@ -195,7 +195,7 @@ def cmd_run(args: Namespace) -> int:
     for record in run_cells(ctx, todo, records_path, progress, concurrency=args.concurrency):
         done.append(record)
     _write_runinfo(run_dir, done, time.monotonic() - started, args.concurrency)
-    return ExitCode.OK
+    return int(ExitCode.OK)
 
 
 def _write_runinfo(
@@ -241,8 +241,8 @@ def cmd_project(args: Namespace) -> int:
     )
     if hours > args.budget_hours:
         print('projection exceeds the budget: cut old-aa to I1 and I3, then lower --runs to 3')
-        return ExitCode.NOT_MEASURED
-    return ExitCode.OK
+        return int(ExitCode.NOT_MEASURED)
+    return int(ExitCode.OK)
 
 
 def quiet_app_loggers() -> None:
@@ -276,8 +276,8 @@ def main(argv: list[str] | None = None) -> int:
         'report': post.cmd_report,
     }
     try:
-        return commands[args.command](args)
+        return int(commands[args.command](args))
     except HarnessError as exc:
         logger.error('%s', exc)
         print(f'refused: {exc}', file=sys.stderr)
-        return exc.code
+        return int(exc.code)

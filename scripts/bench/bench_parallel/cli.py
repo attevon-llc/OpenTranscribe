@@ -9,6 +9,7 @@ import random
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 import redis
 from bench_common import load_redis_url
@@ -75,7 +76,7 @@ def _write_run_reports(args, all_batches, files, selection, identity) -> str:
             'asr_provenance': verdict,
         },
     )
-    return verdict
+    return cast(str, verdict)
 
 
 def _exit_on_fallback(verdict: str, selection) -> None:

@@ -55,7 +55,7 @@ def read_labels(layout: Layout, recording: Recording) -> list[dict[str, Any]]:
     path = layout.labels(recording.dataset, recording.recording_id)
     if not path.is_file():
         raise BankError(f'no labels for {recording.key}: run export first ({path})')
-    return parse_jsonl(path.read_bytes())
+    return list(parse_jsonl(path.read_bytes()))
 
 
 def export_labels(

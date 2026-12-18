@@ -64,7 +64,7 @@ import http.client
 import json
 import sys
 import time
-from typing import Any
+from typing import Any, TextIO
 
 FORMAT_NAME = 'opentranscribe-voiceprints'
 FORMAT_VERSION = 1
@@ -144,7 +144,8 @@ class _Client:
             raise VoiceprintBackupError(f'{method} {path} failed with HTTP {status}: {detail}')
         if not raw:
             return {}
-        return json.loads(raw.decode('utf-8'))
+        parsed: dict = json.loads(raw.decode('utf-8'))
+        return parsed
 
     def exists(self, path: str) -> bool:
         """Return True when a HEAD on ``path`` answers 2xx, False on 404."""
@@ -288,7 +289,7 @@ def do_export(client: _Client, index_base: str, out) -> int:
     return total
 
 
-def read_manifest(stream) -> tuple:
+def read_manifest(stream: TextIO) -> tuple[dict[str, Any], list[str]]:
     """Split an artifact into ``(manifest, bulk_lines)``, validating the format header."""
     first = stream.readline()
     if not first.strip():
@@ -330,7 +331,7 @@ def _bulk_load(client: _Client, lines: list) -> None:
             )
 
 
-def do_import(client: _Client, stream) -> dict:
+def do_import(client: _Client, stream: TextIO) -> dict[str, Any]:
     """Recreate any missing speaker index, bulk-load the artifact, restore the alias.
 
     Returns:

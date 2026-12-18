@@ -36,6 +36,7 @@ import struct
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any, cast
 
 # Scenario models, selected per-job via the `custom_vocabulary`-sibling field
 # `?scenario=` query param on POST /v2/transcription (not a server-start env
@@ -126,7 +127,9 @@ def _load_canned_utterances() -> list[dict]:
     return utterances
 
 
-CANNED_UTTERANCES = None  # populated in main() so a fixture read error doesn't kill import
+CANNED_UTTERANCES: list[dict[str, Any]] | None = (
+    None  # populated in main() so a fixture read error doesn't kill import
+)
 
 
 def _parse_wav(body: bytes) -> dict | None:
@@ -211,7 +214,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _self_base(self) -> str:
-        host = self.headers.get('Host') or f'localhost:{self.server.server_address[1]}'
+        host = (
+            self.headers.get('Host')
+            or f'localhost:{cast(tuple[str, int], self.server.server_address)[1]}'
+        )
         return f'http://{host}'
 
     def do_GET(self) -> None:
@@ -278,13 +284,14 @@ class Handler(BaseHTTPRequestHandler):
         if parts.get('file') is None:
             self._json({'error': {'message': 'file is required'}}, 400)
             return
+        utterances = CANNED_UTTERANCES or []
         segments = [
             {'id': i, 'text': u['text'], 'start': u['start'], 'end': u['end']}
-            for i, u in enumerate(CANNED_UTTERANCES)
+            for i, u in enumerate(utterances)
         ]
         words = [
             {'word': w['word'], 'start': w['start'], 'end': w['end']}
-            for u in CANNED_UTTERANCES
+            for u in utterances
             for w in u['words']
         ]
         self._json(

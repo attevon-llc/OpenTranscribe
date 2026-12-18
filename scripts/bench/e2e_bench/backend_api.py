@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import time
+from typing import cast
 
 import requests
 
@@ -20,7 +21,7 @@ def get_auth_token(backend_url: str, email: str, password: str, verify: bool = T
         verify=verify,
     )
     resp.raise_for_status()
-    return resp.json()['access_token']
+    return cast(str, resp.json()['access_token'])
 
 
 def get_file_metadata(

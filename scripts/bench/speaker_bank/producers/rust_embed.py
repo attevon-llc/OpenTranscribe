@@ -142,7 +142,7 @@ class RustEmbedProducer:
 
     def _segmentation_identity(self) -> dict[str, Any]:
         if self.segmentation == 'reference-rttm':
-            return reference_segmentation(BANK_LABELS_SCHEMA)
+            return dict(reference_segmentation(BANK_LABELS_SCHEMA))
         return {'kind': 'system', 'chunk_key_id': self.segmentation.removeprefix('system:')}
 
     def key_document(self, kind: str) -> dict[str, Any]:
@@ -157,10 +157,10 @@ class RustEmbedProducer:
             'segmentation': self._segmentation_identity(),
             'policy': make_policy('speaker_embed', normalisation='l2', math='fp32', execution='engine'),
         }  # fmt: skip
-        return key_document(
+        return dict(key_document(
             identity, stages_available=['vectors', 'quality', 'windows_used'],
             provenance=provenance(_TOOL),
-        )  # fmt: skip
+        ))  # fmt: skip
 
     def _segments(
         self, recording: Recording, labels: list[dict[str, Any]]

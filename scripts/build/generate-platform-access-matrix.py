@@ -42,7 +42,8 @@ def _generate() -> str:
 
     from app.main import app
 
-    return matrix.render(matrix.build_rows(app))
+    rendered: str = matrix.render(matrix.build_rows(app))
+    return rendered
 
 
 def main() -> int:

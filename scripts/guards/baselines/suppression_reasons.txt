@@ -101,7 +101,6 @@ fmt::scripts/bench/model_parity/oracle_vad.py	1	suppression-reasons: sites that 
 fmt::scripts/bench/parity/run_sections.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/release-tests/lib/feature-checks.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/bench/speaker_bank/paths.py	3	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-fmt::scripts/bench/speaker_bank/producers/community1.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/bench/speaker_bank/producers/rust_embed.py	5	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/bench/speaker_bank/producers/v070_native.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 fmt::scripts/bench/speaker_bank/producers/v070_pyannote.py	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

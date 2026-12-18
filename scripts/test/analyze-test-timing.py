@@ -33,7 +33,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -98,13 +98,14 @@ class Report:
 
     def groups(self) -> list[tuple[str, int, float]]:
         """(group, n, summed duration), worst first. Each group is one worker."""
-        total: Counter[str] = Counter()
+        total: defaultdict[str, float] = defaultdict(float)
         count: Counter[str] = Counter()
         for c in self.cases:
             if c.group:
                 total[c.group] += c.duration
                 count[c.group] += 1
-        return [(g, count[g], t) for g, t in total.most_common()]
+        ranked = sorted(total.items(), key=lambda kv: kv[1], reverse=True)
+        return [(g, count[g], t) for g, t in ranked]
 
     def percentiles(self) -> dict[str, float]:
         """Nearest-rank percentiles of the case durations, or an empty dict without cases."""
@@ -259,8 +260,8 @@ def render(report: Report, baseline: Report | None, top: int) -> None:
         print(f'{header} — \033[32mnone\033[0m (no unrelated tests share a duration band)')
 
     print(f'\n  \033[1mslowest {top}\033[0m')
-    for c in sorted(report.cases, key=lambda c: -c.duration)[:top]:
-        print(f'    {c.duration:7.2f} s  {c.nodeid}')
+    for case in sorted(report.cases, key=lambda k: -k.duration)[:top]:
+        print(f'    {case.duration:7.2f} s  {case.nodeid}')
 
     if baseline:
         print('\n  \033[1mregression checks\033[0m')

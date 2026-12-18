@@ -24,7 +24,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from rag_bench.config import DEFAULT_BASELINE_ROOT, logger
 from rag_bench.fusion import build_fusion
@@ -330,4 +330,4 @@ def _gate_problems(args, results: dict[str, Any], latency: dict[str, Any] | None
         problems += latency_violations(json.loads(base_latency.read_text()), latency)
     elif latency is None:
         logger.warning('Latency gate skipped: pass --latency N to measure it.')
-    return problems
+    return cast(list[str], problems)

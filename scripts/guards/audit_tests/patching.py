@@ -228,9 +228,9 @@ def _substitution_targets(
                 out.append((service, f'fixture {param} patches {service}'))
             continue
         if words(param) & _DOUBLE_WORDS:
-            service = _service_of(param, use_name_tokens=True)
-            if service is not None:
-                out.append((service, f'fixture {param}'))
+            named = _service_of(param, use_name_tokens=True)
+            if named is not None:
+                out.append((named, f'fixture {param}'))
     return out
 
 

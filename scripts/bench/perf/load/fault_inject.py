@@ -92,7 +92,7 @@ def _service_container(project: str, service: str) -> str:
     matches = [cid for cid, svc in project_containers(project).items() if svc == service]
     if len(matches) != 1:
         raise RuntimeError(f'{project}: expected one {service} container, found {len(matches)}')
-    return matches[0]
+    return str(matches[0])
 
 
 class Run:

@@ -125,7 +125,7 @@ class Researcher(CanaryMixin, ChatUser):
         page = self._call(
             'files.segments', fill={'file_uuid': file_uuid}, params={'segment_limit': 100}
         )
-        segments = _items(page, 'transcript_segments')
+        segments: list[dict[str, Any]] = _items(page, 'transcript_segments')
         self.book.learn_texts(str(s.get('text', '')) for s in segments)
         self.book.learn_names(
             str(s['speaker'].get('display_name') or s['speaker'].get('name') or '')
@@ -180,10 +180,11 @@ class Researcher(CanaryMixin, ChatUser):
         """Mostly a whole collection (how a researcher asks across recordings), else a few files."""
         if self.collection_uuids and random.random() < 0.7:
             return {'collection_uuids': [random.choice(self.collection_uuids)]}
-        return super()._scope()
+        scope: dict[str, list[str]] = super()._scope()
+        return scope
 
     def _question(self) -> str:
-        return self.book.question()
+        return str(self.book.question())
 
 
 class SpeakerCurator(CanaryMixin, SpeakerWork):
@@ -374,7 +375,7 @@ class HotFileReader(SeededUser):
 
     def identity_index(self) -> int:
         """Return the index of the heavy-data account every session shares."""
-        return scenario.HEAVY_INDEX
+        return int(scenario.HEAVY_INDEX)
 
     def on_start(self) -> None:
         """Log in and find the hot file every session lists first."""

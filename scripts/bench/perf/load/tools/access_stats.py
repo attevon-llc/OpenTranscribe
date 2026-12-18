@@ -14,6 +14,7 @@ import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 LINE = re.compile(
     r'INFO:access:\[[^\]]*\] (\w+) (\S+) (\d{3}) ([\d.]+)ms(?: user=\S+)?(?: dbq=(\d+))?(?: ttfb=([\d.]+)ms)?'
@@ -48,7 +49,7 @@ def main() -> int:
             if m.group(6):
                 ttfb[key].append(float(m.group(6)))
             status[key][m.group(3)] += 1
-    rows = []
+    rows: list[dict[str, Any]] = []
     for key, values in ms.items():
         rows.append(
             {

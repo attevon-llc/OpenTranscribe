@@ -29,7 +29,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from engine_baseline3 import VramPeak, _app, _request
 
@@ -51,7 +51,7 @@ def scrape(base: str, secret: str) -> str:
     """Return the engine's Prometheus text."""
     req = urllib.request.Request(f'{base}/metrics', headers={'authorization': f'Bearer {secret}'})
     with urllib.request.urlopen(req, timeout=15) as resp:
-        return resp.read().decode()
+        return cast(str, resp.read().decode())
 
 
 def parse(text: str, pattern: re.Pattern[str]) -> dict[str, float]:

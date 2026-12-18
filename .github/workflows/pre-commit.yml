@@ -66,6 +66,10 @@ env:
   # skip them here instead of running each twice. backend/tests/unit/tooling/test_engine_gates_wired.py
   # fails if this list and the engine hooks or engine.yml disagree.
   ENGINE_GATE_HOOKS: engine-fmt,engine-clippy,engine-test,engine-doc,engine-deny,engine-shear,engine-kernels
+  # helm-static (pre-push) runs deploy/helm/tests/static.sh, which helm.yml already runs in CI as its
+  # own required check, so the pre-push leg here skips it instead of running the chart gate twice.
+  # backend/tests/unit/tooling/test_superseded_hook_skips.py pins the entry equal to helm.yml's run.
+  CHART_GATE_HOOKS: helm-static
   FRONTEND_ONLY_HOOKS: frontend-check,i18n-parity,frontend-build,guard-style-literals,guard-eslint-ratchet,guard-svelte-unused,guard-nuia,guard-unused-css,guard-knip,guard-knip-production,eslint-typed,guard-stylelint-staged,guard-stylelint
 
 jobs:
@@ -206,7 +210,7 @@ jobs:
           # Needs the backend venv's torch; the backend-tests job runs the same
           # `generate-openapi.py --check` as a required step. The frontend-only hooks are also
           # skipped when the PR does not touch the frontend (see the pre-commit stage above).
-          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1},{2}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0},{1}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS) }}
+          SKIP: ${{ needs.changes.outputs.frontend != 'true' && github.event_name != 'workflow_dispatch' && format('openapi-snapshot,{0},{1},{2},{3}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS, env.FRONTEND_ONLY_HOOKS) || format('openapi-snapshot,{0},{1},{2}', env.SEAM_GUARD_HOOKS, env.ENGINE_GATE_HOOKS, env.CHART_GATE_HOOKS) }}
 
       # Loads the FFmpeg.wasm core cached above in Chromium through @ffmpeg/ffmpeg's own worker
       # and extracts audio from a committed MP4. It proves what no other step does: the core

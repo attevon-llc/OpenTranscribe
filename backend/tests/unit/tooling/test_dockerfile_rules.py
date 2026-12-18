@@ -161,6 +161,7 @@ FIRST_PARTY = re.compile(r"^(?:davidamacey/)?opentranscribe-[a-z-]+:[\w.-]+$")
 TARGETS: dict[str, tuple[str, ...]] = {
     "backend/Dockerfile.prod": ("lite", "cuda"),
     "backend/Dockerfile.test": ("gate",),
+    "deploy/helm/tests/k3s-gpu/Dockerfile": ("node",),
     "deploy/compose/dev/keycloak/Dockerfile": ("runtime",),
     "docs-site/Dockerfile.prod": ("runtime",),
     "engine/Dockerfile.kernel-builder": ("kernel-builder",),

@@ -318,6 +318,16 @@ repos:
         entry: quay.io/helmpack/chart-testing:v3.15.0@sha256:54317f2d93730ea9ca1236e3d79cd95d74110b8d733b6ab124e5829209b5f4e4 helm lint --strict deploy/helm/opentranscribe -f deploy/helm/opentranscribe/ci/cpu-values.yaml
         pass_filenames: false
         files: ^deploy/helm/
+      # The whole chart gate, push stage: the same deploy/helm/tests/static.sh the helm.yml workflow runs
+      # (helm lint, kubeconform, schema, ct lint, trivy config, compose parity). CI skips this hook
+      # in pre-commit.yml (CHART_GATE_HOOKS) because helm.yml already runs it.
+      - id: helm-static
+        name: Chart static checks (lint, kubeconform, schema, ct, trivy, compose parity)
+        language: system
+        entry: deploy/helm/tests/static.sh
+        pass_filenames: false
+        files: ^(deploy/helm/|docker-compose\.yml$|deploy/compose/docker-compose\.prod\.yml$|VERSION$)
+        stages: [pre-push]
       # The chart README is generated from values.yaml by helm-docs; the hook regenerates it and
       # pre-commit fails the commit when that changed the file (stage the regenerated README).
       # https://github.com/norwoodj/helm-docs/tree/v1.16.1

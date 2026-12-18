@@ -1,9 +1,10 @@
 # The build definitions of every published OpenTranscribe image: Dockerfile, context, target,
 # platforms and capability per component (plan 11, CTR-4 step 3; CTR-1 chose Bake).
 #
-# Read by `scripts/build/docker-build-push.sh list-platforms` through
-# `docker buildx bake -f scripts/build/docker-bake.hcl --print`, which evaluates this file and
-# needs no daemon, so the component table has one home. Leg tags, index assembly, signing and
+# Read by scripts/lib/component-platforms.sh (so by `docker-build-push.sh list-platforms` and
+# `engine-image-build.sh`) through `docker buildx bake -f scripts/build/docker-bake.hcl --print`,
+# which evaluates this file and needs no daemon, so the component table has one home. The matrix
+# also defines an implicit group named `engine` that lists its legs in matrix order. Leg tags, index assembly, signing and
 # scans stay in shell (scripts/lib/component-builds.sh, scripts/lib/docker-build-push/).
 #
 # Docs: https://docs.docker.com/build/bake/reference/ (target, inherits, matrix, labels),

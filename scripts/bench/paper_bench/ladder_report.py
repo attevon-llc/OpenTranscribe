@@ -43,7 +43,7 @@ def _gib(mib: int | None) -> str:
 
 
 def _name(row: la.Row) -> str:
-    return row.model
+    return str(row.model)
 
 
 def _fronts(rows: list[la.Row]) -> dict[str, set[str]]:
@@ -88,7 +88,7 @@ def _ranking(rows: list[la.Row], fronts: dict[str, set[str]]) -> Table:
 
 def _pick(row: la.Row | None) -> str:
     if row is None:
-        return NM
+        return str(NM)
     return (
         f'{row.model} {row.precision}: WER {pct(row.wer)}, {num(row.rtfx, "x", 0)}, '
         f'{_gib(row.peak_vram_mib)}'
@@ -204,12 +204,12 @@ def build(rows: list[la.Row], hardware: str) -> Report:
 
 def render_markdown(report: Report) -> str:
     """The report as Markdown (charts are linked by file name)."""
-    return _render_markdown(TITLE, report.sections)
+    return str(_render_markdown(TITLE, report.sections))
 
 
 def render_html(report: Report) -> str:
     """The report as one self-contained HTML file, charts inline, light and dark."""
-    return _render_html(TITLE, report.sections)
+    return str(_render_html(TITLE, report.sections))
 
 
 def write(report: Report, out: Path) -> list[Path]:

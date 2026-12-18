@@ -195,7 +195,9 @@ def _open_nvml(gpu_index: int, nvml: Any) -> tuple[Any, Any]:
     module = nvml
     if module is None:
         try:
-            import pynvml as module
+            import pynvml
+
+            module = pynvml
         except ImportError:
             logger.info('nvidia-ml-py is not installed; energy falls back to sampled power')
             return None, None

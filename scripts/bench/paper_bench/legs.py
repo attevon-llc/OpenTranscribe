@@ -28,7 +28,7 @@ def run_session(
 ) -> int:
     """Run one session of a window by its kind."""
     if session.kind == 'timing':
-        return run.timing_session(window, session, opts, out)
+        return int(run.timing_session(window, session, opts, out))
     runner = SESSION_RUNNERS.get(session.kind)
     if runner is None:
         out(f'no runner for session kind {session.kind!r} yet')
@@ -60,9 +60,9 @@ def dispatch(
 ) -> int:
     """Run one leg by id; an unknown id exits 2."""
     if leg_id in ACCURACY_LEGS:
-        return run.accuracy_leg(leg_id, opts, out)
+        return int(run.accuracy_leg(leg_id, opts, out))
     if leg_id in TIMING_LEGS:
-        return run.timing_session(window or DEFAULT_WINDOW, TIMING_LEGS[leg_id], opts, out)
+        return int(run.timing_session(window or DEFAULT_WINDOW, TIMING_LEGS[leg_id], opts, out))
     named = session_legs().get(leg_id)
     if named is None:
         return 2

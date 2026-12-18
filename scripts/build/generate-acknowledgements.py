@@ -128,9 +128,9 @@ def verify(root: Path, entries: list[dict]) -> list[str]:
             ok = actual == claimed
             detail = f'{LICENCE_CSV} says {actual!r}'
         elif kind == 'cargo':
-            actual = crates.get(ref)
-            ok = actual is not None and claimed in actual
-            detail = f'{CARGO_LICENCES} says {sorted(actual) if actual else None}'
+            found = crates.get(ref)
+            ok = found is not None and claimed in found
+            detail = f'{CARGO_LICENCES} says {sorted(found) if found else None}'
         elif kind == 'model':
             actual = models.get(ref)
             ok = actual == claimed
@@ -237,8 +237,8 @@ def main(argv: list[str] | None = None) -> int:
         for path in stale:
             print(f'stale: {path}; run scripts/build/generate-acknowledgements.py', file=sys.stderr)
         return 1 if stale else 0
-    for path, text in wanted.items():
-        (args.root / path).write_text(text, encoding='utf-8')
+    for rel, text in wanted.items():
+        (args.root / rel).write_text(text, encoding='utf-8')
     return 0
 
 

@@ -8,6 +8,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from _audit_report import print_category_table
+
 from session_lifetime_audit.allowlist import (
     ALLOWLIST_PATH,
     BACKLOG_PREFIX,
@@ -19,7 +21,7 @@ from session_lifetime_audit.scan import scan_file
 from session_lifetime_audit.selftest import run_selftest, selftest_main
 
 
-def main(description: str) -> int:
+def _build_parser(description: str) -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description=description, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -30,69 +32,44 @@ def main(description: str) -> int:
     ap.add_argument(
         '--selftest', action='store_true', help='audit the auditor against in-memory fixtures'
     )
-    args = ap.parse_args()
+    return ap
 
-    if args.selftest:
-        return selftest_main()
-    if args.root is None:
-        ap.error('root is required unless --selftest is given')
-    if not args.root.is_dir():
-        print(f'error: {args.root} is not a directory', file=sys.stderr)
-        return 2
 
-    # A broken detector reports zero findings, so never let the tree scan speak without it.
-    selftest_failures = run_selftest(verbose=False)
-
-    findings: list[Finding] = []
-    for path in sorted(args.root.rglob('*.py')):
-        findings.extend(scan_file(path, args.root))
-
-    if args.category:
-        findings = [f for f in findings if f.category == args.category]
-
-    allowed = load_allowlist()
-    unallowed, backlog, accepted, all_stale, unreasoned = apply_allowlist(findings, allowed)
-    stale = all_stale if not args.category else []
-
-    if args.json:
-        print(
-            json.dumps(
-                {
-                    'total': len(findings),
-                    'accepted': accepted,
-                    'backlog': len(backlog),
-                    'unallowlisted': len(unallowed),
-                    'stale_allowlist_entries': stale,
-                    'unreasoned_allowlist_entries': unreasoned,
-                    'selftest_failures': selftest_failures,
-                    'by_category': dict(Counter(f.category for f in unallowed)),
-                    'backlog_by_category': dict(Counter(f.category for f in backlog)),
-                    'findings': [f.__dict__ for f in unallowed],
-                },
-                indent=2,
-            )
-        )
-        return 1 if (unallowed or stale or unreasoned or selftest_failures) else 0
-
-    counts = Counter(f.category for f in findings)
-    backlog_counts = Counter(f.category for f in backlog)
+def _print_json(
+    findings: list[Finding],
+    unallowed: list[Finding],
+    backlog: list[Finding],
+    accepted: int,
+    stale: list[str],
+    unreasoned: list[str],
+    selftest_failures: list[str],
+) -> None:
     print(
-        f'\n\033[1m{args.root}\033[0m — {len(findings)} findings: '
-        f'{len(unallowed)} open, {len(backlog)} backlog, {accepted} accepted\n'
+        json.dumps(
+            {
+                'total': len(findings),
+                'accepted': accepted,
+                'backlog': len(backlog),
+                'unallowlisted': len(unallowed),
+                'stale_allowlist_entries': stale,
+                'unreasoned_allowlist_entries': unreasoned,
+                'selftest_failures': selftest_failures,
+                'by_category': dict(Counter(f.category for f in unallowed)),
+                'backlog_by_category': dict(Counter(f.category for f in backlog)),
+                'findings': [f.__dict__ for f in unallowed],
+            },
+            indent=2,
+        )
     )
-    for category in CATEGORIES:
-        hits = [f for f in unallowed if f.category == category]
-        total = counts.get(category, 0)
-        colour = '\033[31m' if hits else '\033[32m'
-        deferred = backlog_counts.get(category, 0)
-        suffix = f', {deferred} backlog' if deferred else ''
-        print(f'  {colour}{category:26s}\033[0m {len(hits):4d} open  ({total} total{suffix})')
-        if args.list or len(hits) <= 5:
-            for f in hits[: (None if args.list else 5)]:
-                print(f'      {f.path}:{f.line} {f.scope} — {f.detail}')
-        elif hits:
-            print(f'      … {len(hits)} findings (--list)')
 
+
+def _print_warnings(
+    unallowed: list[Finding],
+    backlog: list[Finding],
+    stale: list[str],
+    unreasoned: list[str],
+    selftest_failures: list[str],
+) -> None:
     if selftest_failures:
         print(f'\n\033[31mSELF-TEST BROKEN — {len(selftest_failures)} detector(s) dead:\033[0m')
         for line in selftest_failures:
@@ -129,7 +106,49 @@ def main(description: str) -> int:
         print('  (one "<file>::<scope>::<category>  # reason" per line)')
         print('  The fix pattern is in backend/app/tasks/CLAUDE.md: a short read session')
         print('  returning PLAIN DATA, the slow work with NO session, then a short write.\n')
-    if unallowed or stale or unreasoned or selftest_failures:
+
+
+def main(description: str) -> int:
+    """Run the session-lifetime audit and return a non-zero exit code on findings.
+
+    Args:
+        description: Text shown in ``--help``.
+    """
+    ap = _build_parser(description)
+    args = ap.parse_args()
+
+    if args.selftest:
+        return selftest_main()
+    if args.root is None:
+        ap.error('root is required unless --selftest is given')
+    if not args.root.is_dir():
+        print(f'error: {args.root} is not a directory', file=sys.stderr)
+        return 2
+
+    # A broken detector reports zero findings, so never let the tree scan speak without it.
+    selftest_failures = run_selftest(verbose=False)
+
+    findings: list[Finding] = []
+    for path in sorted(args.root.rglob('*.py')):
+        findings.extend(scan_file(path, args.root))
+
+    if args.category:
+        findings = [f for f in findings if f.category == args.category]
+
+    allowed = load_allowlist()
+    unallowed, backlog, accepted, all_stale, unreasoned = apply_allowlist(findings, allowed)
+    stale = all_stale if not args.category else []
+    failed = bool(unallowed or stale or unreasoned or selftest_failures)
+
+    if args.json:
+        _print_json(findings, unallowed, backlog, accepted, stale, unreasoned, selftest_failures)
+        return 1 if failed else 0
+
+    print_category_table(
+        args, findings, unallowed, backlog, accepted, CATEGORIES, 26, lambda f: f.scope
+    )
+    _print_warnings(unallowed, backlog, stale, unreasoned, selftest_failures)
+    if failed:
         return 1
     print('\n\033[32mno un-allowlisted findings\033[0m\n')
     return 0

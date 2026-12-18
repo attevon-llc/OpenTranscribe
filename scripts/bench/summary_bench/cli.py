@@ -30,7 +30,8 @@ SMOKE_SET = 'smoke'
 
 
 def specs_for(args: Namespace) -> tuple[InputSpec, ...]:
-    return INPUT_SETS[args.inputs]
+    """Return the input specs of the selected input set."""
+    return tuple(INPUT_SETS[args.inputs])
 
 
 def lock_dir_for(work_dir: str | Path, input_set: str) -> Path:
@@ -39,12 +40,14 @@ def lock_dir_for(work_dir: str | Path, input_set: str) -> Path:
 
 
 def lock_path(args: Namespace) -> Path:
+    """Return the lock file path, honouring an explicit ``--lock``."""
     if getattr(args, 'lock', None):
         return Path(args.lock).expanduser()
     return lock_dir_for(args.work_dir, args.inputs)
 
 
 def run_dir_for(args: Namespace) -> Path:
+    """Return the run directory, a timestamped one under the work directory by default."""
     if args.run_dir:
         return Path(args.run_dir).expanduser()
     stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
@@ -88,6 +91,7 @@ def resolve_arms(args: Namespace) -> dict[str, Arm]:
 
 
 def cmd_plan_slices(args: Namespace) -> int:
+    """Choose and lock the slice layout for the selected inputs; needs no LLM."""
     paths = CorpusPaths.under(Path(args.data_dir))
     specs = specs_for(args)
     lock = build_lock(specs, paths)
@@ -105,7 +109,7 @@ def cmd_plan_slices(args: Namespace) -> int:
             f'located/slice={entry["gold"]["located_per_slice"]} unlocated={entry["gold"]["unlocated"]}'
         )
     print(f'lock written: {path}')
-    return ExitCode.OK
+    return int(ExitCode.OK)
 
 
 def _llm_models(args: Namespace) -> Any:
@@ -121,6 +125,7 @@ def _llm_models(args: Namespace) -> Any:
 
 
 def cmd_run(args: Namespace) -> int:
+    """Run the benchmark matrix, or print the plan with ``--dry-run``."""
     ensure_app_environment()
     specs = specs_for(args)
     arms = resolve_arms(args)
@@ -136,7 +141,7 @@ def cmd_run(args: Namespace) -> int:
         print(f'{len(cells)} cells, {how}, in this order:')
         for index, cell in enumerate(cells, start=1):
             print(f'  {index:3d}. {cell.key}')
-        return ExitCode.OK
+        return int(ExitCode.OK)
 
     paths = CorpusPaths.under(Path(args.data_dir))
     lock = read_lock(lock_path(args))
@@ -187,10 +192,9 @@ def cmd_run(args: Namespace) -> int:
             flush=True,
         )
 
-    for record in run_cells(ctx, todo, records_path, progress, concurrency=args.concurrency):
-        done.append(record)
+    done.extend(run_cells(ctx, todo, records_path, progress, concurrency=args.concurrency))
     _write_runinfo(run_dir, done, time.monotonic() - started, args.concurrency)
-    return ExitCode.OK
+    return int(ExitCode.OK)
 
 
 def _write_runinfo(
@@ -236,8 +240,8 @@ def cmd_project(args: Namespace) -> int:
     )
     if hours > args.budget_hours:
         print('projection exceeds the budget: cut old-aa to I1 and I3, then lower --runs to 3')
-        return ExitCode.NOT_MEASURED
-    return ExitCode.OK
+        return int(ExitCode.NOT_MEASURED)
+    return int(ExitCode.OK)
 
 
 def quiet_app_loggers() -> None:
@@ -252,6 +256,7 @@ def quiet_app_loggers() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Dispatch the chosen subcommand and return its exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if getattr(args, 'verbose', False) else logging.WARNING,
@@ -270,8 +275,8 @@ def main(argv: list[str] | None = None) -> int:
         'report': post.cmd_report,
     }
     try:
-        return commands[args.command](args)
+        return int(commands[args.command](args))
     except HarnessError as exc:
         logger.error('%s', exc)
         print(f'refused: {exc}', file=sys.stderr)
-        return exc.code
+        return int(exc.code)

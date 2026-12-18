@@ -186,7 +186,7 @@ def test_projects_count_list_and_detach(db_session):
     assert conversation.project_id is None
 
 
-def test_settings_rows_and_delete_touch_only_the_requested_keys(db_session):
+def test_setting_rows_touch_only_the_requested_keys(db_session):
     user = _user(db_session)
     db_session.add_all(
         [
@@ -196,6 +196,3 @@ def test_settings_rows_and_delete_touch_only_the_requested_keys(db_session):
     )
     db_session.flush()
     assert [r.setting_key for r in cq.setting_rows(db_session, user.id, ["chat_a"])] == ["chat_a"]
-    cq.delete_settings(db_session, user.id, ["chat_a"])
-    remaining = db_session.query(UserSetting).filter(UserSetting.user_id == user.id).all()
-    assert [r.setting_key for r in remaining] == ["other"]

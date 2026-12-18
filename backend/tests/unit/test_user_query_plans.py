@@ -213,6 +213,17 @@ def test_the_admin_list_by_name_walks_a_total_name_order(seed_session):
     assert scanned(plan) < 10 * PAGE + 100, render(plan)
 
 
+def test_the_admin_list_search_reads_a_bounded_slice_of_the_directory(seed_session):
+    """``GET /admin/users?q=``: the name filter is a plain ``ILIKE`` on email and full name,
+    which the trigram indexes serve; either way no page reads the whole directory twice."""
+    db = seed_session
+
+    found, _ = uq.list_users_by_name(db, None, PAGE, text_query=_directory_email(7))
+    assert [u.email for u in found] == [_directory_email(7)]
+    plan = _plan(db, lambda: uq.list_users_by_name(db, None, PAGE, text_query=_directory_email(7)))
+    _whole_directory_once(plan, db)
+
+
 def test_the_approval_queue_reads_its_status_index(seed_session, seed_handle):
     db, h = seed_session, seed_handle
     db.execute(

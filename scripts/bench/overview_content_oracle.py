@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""#532 follow-up Phase 0 (Unit U9): the offline, no-GPU, no-LLM content oracle.
+r"""#532 follow-up Phase 0 (Unit U9): the offline, no-GPU, no-LLM content oracle.
 
 ``docs/design/532_hybrid_summary_synthesis_plan.md`` section 4.1. Decides — cheaply, before
 any GPU time is spent — which digest section to keep in the hybrid overview entry (R-sec),
@@ -31,9 +31,9 @@ H2      PI + Slast, budget-capped per plan section 2.3 (the PROPOSED hybrid)
 
 Usage::
 
-    python3 scripts/bench/overview_content_oracle.py \\
-        --question-set .rag-403/probe-runs/multi-file-expanded-v060synth.json \\
-        --pg-container otfresh-v060synth-postgres \\
+    python3 scripts/bench/overview_content_oracle.py \
+        --question-set .rag-403/probe-runs/multi-file-expanded-v060synth.json \
+        --pg-container otfresh-v060synth-postgres \
         --out backend/tests/eval/baselines/probe-532-oracle
 """
 
@@ -43,11 +43,12 @@ import argparse
 import json
 import logging
 import statistics
+import string
 import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger('overview_content_oracle')
 
@@ -128,6 +129,11 @@ def _load_app_functions():
     }
 
 
+def _sql_literal(value: str) -> str:
+    """``value`` as a single-quoted SQL string literal."""
+    return "'" + value.replace("'", "''") + "'"
+
+
 def fetch_files(container: str, file_uuids: list[str]) -> dict[str, dict[str, Any]]:
     """One batched read of every file this question set actually needs.
 
@@ -138,13 +144,12 @@ def fetch_files(container: str, file_uuids: list[str]) -> dict[str, dict[str, An
     """
     if not file_uuids:
         return {}
-    uuids_sql = ','.join(f"'{u}'" for u in sorted(set(file_uuids)))
-    sql = (
+    sql = string.Template(
         'SELECT mf.uuid, mf.title, mf.summary_status, mf.summary_data::text, '
         'ff.digest::text, ff.source_fingerprint '
         'FROM media_file mf JOIN file_facts ff ON ff.media_file_id = mf.id '
-        f'WHERE mf.uuid IN ({uuids_sql});'
-    )  # uuids are our own generated values, not user input
+        'WHERE mf.uuid IN (${uuids});'
+    ).substitute(uuids=','.join(_sql_literal(u) for u in sorted(set(file_uuids))))
     proc = subprocess.run(
         [
             'docker',
@@ -230,10 +235,12 @@ def build_candidates(
 def score_question_set(
     questions: list[dict[str, Any]], files: dict[str, dict[str, Any]], app: dict[str, Any]
 ) -> dict[str, Any]:
-    """Score every (question, file, candidate) triple. Returns metrics only — no
-    question/reference/answer text, matching this repo's eval-harness convention
+    """Score every (question, file, candidate) triple.
+
+    Returns metrics only, with no question/reference/answer text, matching this repo's eval-harness convention
     (``tests.eval.harness.probe_metrics.assert_no_prose``'s rule, applied by hand
-    here since this script lives outside that package)."""
+    here since this script lives outside that package).
+    """
     from tests.eval.harness import ami_recall
 
     per_composition: dict[str, dict[str, Any]] = {
@@ -324,7 +331,7 @@ def apply_rules(summary: dict[str, Any]) -> dict[str, Any]:
         return by_comp[code]['pooled_recall'] or 0.0
 
     def _items(code: str) -> int:
-        return by_comp[code]['items_recalled']
+        return cast(int, by_comp[code]['items_recalled'])
 
     slast_recall, slast_items = _recall('Slast'), _items('Slast')
     best_alt_code = max(('S0', 'Smid'), key=_recall)
@@ -381,22 +388,23 @@ def apply_rules(summary: dict[str, Any]) -> dict[str, Any]:
 
 def corpus_preconditions(container: str, title_like: str = 'QMSum Product%') -> dict[str, Any]:
     """The two SQL checks Phase 0 step 2 asks for — read-only, reported verbatim."""
-    fresh_sql = (
+    pattern = _sql_literal(title_like)
+    fresh_sql = string.Template(
         "SELECT count(*) FILTER (WHERE mf.summary_status='completed' "
         "AND mf.summary_data->'metadata'->>'source_fingerprint' = ff.source_fingerprint) AS fresh, "
         'count(*) AS total FROM media_file mf JOIN file_facts ff ON ff.media_file_id = mf.id '
-        f"WHERE mf.title LIKE '{title_like}';"
-    )
-    sections_sql = (
+        'WHERE mf.title LIKE ${pattern};'
+    ).substitute(pattern=pattern)
+    sections_sql = string.Template(
         "SELECT jsonb_array_length(ff.digest->'sections') AS n, count(*) FROM file_facts ff "
         'JOIN media_file mf ON mf.id = ff.media_file_id '
-        f"WHERE mf.title LIKE '{title_like}' GROUP BY 1 ORDER BY 1;"
-    )
-    items_sql = (
+        'WHERE mf.title LIKE ${pattern} GROUP BY 1 ORDER BY 1;'
+    ).substitute(pattern=pattern)
+    items_sql = string.Template(
         "SELECT jsonb_array_length(mf.summary_data->'key_decisions') AS n_dec, "
         "jsonb_array_length(mf.summary_data->'action_items') AS n_act "
-        f"FROM media_file mf WHERE mf.title LIKE '{title_like}';"
-    )
+        'FROM media_file mf WHERE mf.title LIKE ${pattern};'
+    ).substitute(pattern=pattern)
 
     def _run(sql: str) -> list[str]:
         proc = subprocess.run(
@@ -444,6 +452,7 @@ def corpus_preconditions(container: str, title_like: str = 'QMSum Product%') -> 
 
 
 def main() -> int:
+    """Score the question set against the overview oracle and write the metrics."""
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

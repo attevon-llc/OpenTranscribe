@@ -19,6 +19,7 @@ from dataclasses import asdict, dataclass
 from uuid import UUID
 
 import requests
+from bench_common import sql_fill
 
 FAMILIES = ('auto', 'parakeet', 'whisper', 'light', 'external')
 #: Engine runtimes that serve each family; ``asr_provider`` is ``ot-engine/<runtime>``.
@@ -114,11 +115,12 @@ def asr_provenance_verdict(rows: list[list[str]], sel: Selection) -> str:
 
 def asr_provenance_sql(file_uuids: list[str]) -> str:
     """The ``asr_provider`` of this run's completed files (``UUID()`` rejects anything injectable)."""
-    ids = ','.join(f"'{UUID(u)}'" for u in file_uuids) or "''"
-    return (
+    sql: str = sql_fill(
         "SELECT COALESCE(asr_provider, '') FROM media_file "
-        f"WHERE status = 'completed' AND uuid IN ({ids})"
+        "WHERE status = 'completed' AND uuid IN (${ids})",
+        ids=[str(UUID(u)) for u in file_uuids] or [''],
     )
+    return sql
 
 
 def apply_selection(sel: Selection, token: str, base_url: str) -> None:

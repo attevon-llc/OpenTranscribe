@@ -59,9 +59,9 @@ def tex_numbers(doc: Mapping[str, Any]) -> str:
                     put((*base, 'verdict'), str(row['verdict']))
     for pair, variants in doc.get('speed', {}).get('pairs', {}).items():
         for variant, row in variants.items():
-            base = ('speed', pair, variant)
-            put((*base, 'ratio'), fmt(row['ratio'], 2))
-            put((*base, 'ci'), interval(row['ci95_two_sided'], 2))
+            speed_base = ('speed', pair, variant)
+            put((*speed_base, 'ratio'), fmt(row['ratio'], 2))
+            put((*speed_base, 'ci'), interval(row['ci95_two_sided'], 2))
             put((*base, 'lower'), fmt(row['lower_bound_one_sided_95'], 2))
     for system, row in doc.get('speed', {}).get('per_system', {}).items():
         put(('rtf', system), fmt(row['rtf_pooled'], 4))

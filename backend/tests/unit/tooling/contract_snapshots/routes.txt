@@ -134,12 +134,10 @@ GET	/api/search/occurrences	list_file_matches
 POST	/api/speakers	create_speaker
 GET	/api/speakers	list_speakers
 GET	/api/speakers/{speaker_uuid}/cross-media	get_speaker_cross_media_occurrences
-POST	/api/speakers/{speaker_uuid}/confirm-gender	confirm_speaker_gender
 POST	/api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}	merge_speakers
 GET	/api/speakers/{speaker_uuid}/identity-history	get_speaker_identity_history
 GET	/api/speakers/{speaker_uuid}	get_speaker
 PUT	/api/speakers/{speaker_uuid}	update_speaker
-DELETE	/api/speakers/{speaker_uuid}	delete_speaker
 GET	/api/speaker-profiles/profiles	list_speaker_profiles
 POST	/api/speaker-profiles/profiles	create_speaker_profile
 PUT	/api/speaker-profiles/profiles/{profile_uuid}	update_speaker_profile
@@ -355,6 +353,7 @@ GET	/api/org-admin/support-access/{grant_uuid}/uses	list_org_grant_uses
 POST	/api/org-admin/support-access/{grant_uuid}/approve	approve_org_grant
 POST	/api/org-admin/support-access/{grant_uuid}/deny	deny_org_grant
 GET	/api/admin/auth-config	get_all_configs
+GET	/api/admin/auth-config/password-policy/tiers	get_password_tier_presets
 GET	/api/admin/auth-config/{category}	get_config_by_category
 PUT	/api/admin/auth-config/{category}	update_config_category
 POST	/api/admin/auth-config/{category}/test	test_auth_connection
@@ -554,7 +553,6 @@ POST	/api/user-settings/organization-context/use-shared	use_shared_organization_
 GET	/api/user-settings/speaker-attributes	get_speaker_attribute_settings
 PUT	/api/user-settings/speaker-attributes	update_speaker_attribute_settings
 DELETE	/api/user-settings/speaker-attributes	reset_speaker_attribute_settings
-GET	/api/user-settings/speaker-attributes/system-defaults	get_speaker_attribute_system_defaults
 GET	/api/user-settings/download	get_download_settings
 PUT	/api/user-settings/download	update_download_settings
 DELETE	/api/user-settings/download	reset_download_settings
@@ -596,7 +594,6 @@ GET	/api/chat/answer-budget	answer_budget
 GET	/api/chat/conversations/{conversation_uuid}/export	export_conversation
 GET	/api/user-settings/chat	get_chat_user_settings
 PUT	/api/user-settings/chat	update_chat_user_settings
-DELETE	/api/user-settings/chat	reset_chat_user_settings
 GET	/api/admin/chat-settings	get_chat_admin_settings
 PUT	/api/admin/chat-settings	update_chat_admin_settings
 GET	/api/admin/redaction-policy	get_redaction_policy
@@ -616,8 +613,6 @@ POST	/api/files/batch-extract	batch_extract_topics
 GET	/api/files/retroactive-auto-label/status	get_retroactive_auto_label_status
 POST	/api/files/retroactive-auto-label	retroactive_auto_label
 GET	/api/files/{file_uuid}/suggestions	get_topic_suggestions
-POST	/api/files/{file_uuid}/extract	extract_topics
-DELETE	/api/files/{file_uuid}/suggestions	dismiss_topic_suggestions
 GET	/api/usage/me	get_my_usage
 GET	/api/usage/me/daily	get_my_daily_usage
 GET	/api/admin/llm-budget	get_llm_budget

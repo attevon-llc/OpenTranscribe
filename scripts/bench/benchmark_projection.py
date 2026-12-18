@@ -33,6 +33,7 @@ import logging
 import subprocess
 import sys
 from datetime import datetime
+from pathlib import Path
 
 DB_CONTAINER = 'opentranscribe-postgres'
 DB_USER = 'postgres'
@@ -142,18 +143,16 @@ def get_duration_distribution() -> list[dict]:
         "WHERE status = 'completed' AND duration > 0 "
         'GROUP BY 1 ORDER BY MIN(duration)'
     )
-    dist = []
-    for row in rows:
-        dist.append(
-            {
-                'bucket': row[0].strip(),
-                'file_count': int(row[1]),
-                'total_hours': float(row[2]),
-                'avg_duration_s': float(row[3]),
-                'total_size_bytes': int(float(row[4])),
-            }
-        )
-    return dist
+    return [
+        {
+            'bucket': row[0].strip(),
+            'file_count': int(row[1]),
+            'total_hours': float(row[2]),
+            'avg_duration_s': float(row[3]),
+            'total_size_bytes': int(float(row[4])),
+        }
+        for row in rows
+    ]
 
 
 def get_historical_processing_stats() -> dict:
@@ -205,7 +204,7 @@ def get_realtime_factor_from_history() -> float:
 def read_benchmark_csv(csv_path: str) -> dict:
     """Read benchmark_e2e.py CSV and extract realtime-relevant data."""
     try:
-        with open(csv_path) as f:
+        with Path(csv_path).open() as f:
             reader = csv.DictReader(f)
             rows = list(reader)
         if not rows:
@@ -229,6 +228,7 @@ def read_benchmark_csv(csv_path: str) -> dict:
 
 
 def main():
+    """Analyse the database and print the reprocessing-time projection."""
     parser = argparse.ArgumentParser(
         description='Database analysis and reprocessing time projection',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -273,7 +273,7 @@ def main():
 
     print('=' * 80)
     print('OPENTRANSCRIBE REPROCESSING PROJECTION')
-    print(f'Generated: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}')
+    print(f'Generated: {datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")}')
     print('=' * 80)
 
     print('\nDATABASE SUMMARY')

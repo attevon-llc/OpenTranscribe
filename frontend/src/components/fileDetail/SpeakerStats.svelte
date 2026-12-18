@@ -5,121 +5,27 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import EmptyState from '$components/ui/EmptyState.svelte';
 
-  // Type definitions matching FileDetail.svelte
   /**
-   * @typedef {object} SpeakerTime
-   * @property {Record<string, number>} [by_speaker] - Speaker time mapped by speaker name
-   * @property {number} [total] - Total talk time in seconds
-   */
-
-  /**
-   * @typedef {object} Interruptions
-   * @property {Record<string, number>} [by_speaker] - Interruptions count by speaker name
-   * @property {number} [total] - Total interruptions
-   */
-
-  /**
-   * @typedef {object} TurnTaking
-   * @property {Record<string, number>} [by_speaker] - Turn count by speaker name
-   * @property {number} [total_turns] - Total turns
-   */
-
-  /**
-   * @typedef {object} Questions
-   * @property {Record<string, number>} [by_speaker] - Questions count by speaker name
-   * @property {number} [total] - Total questions
-   */
-
-  /**
+   * The analytics the server sends: every key present, and `talk_time.by_speaker` already
+   * ordered most talk time first with each speaker's share (`schemas/media.py`).
+   * @typedef {{ speaker: string, seconds: number, percent: number }} SpeakerTalkTime
    * @typedef {object} OverallFileMetrics
-   * @property {number} [word_count] - Total words in the transcript
-   * @property {number} [duration_seconds] - Duration of the audio/video file in seconds
-   * @property {string} [clarity_score] - Clarity score (e.g., "Good", "Fair", "Poor")
-   * @property {number} [sentiment_score] - Sentiment score from -1 (negative) to 1 (positive)
-   * @property {number} [sentiment_magnitude] - Strength of sentiment
-   * @property {number} [silence_ratio] - Ratio of silence in the audio
-   * @property {number} [speaking_pace] - Average words per minute
-   * @property {string} [language] - Detected language
-   * @property {SpeakerTime} [talk_time] - Talk time statistics
-   * @property {Interruptions} [interruptions] - Interruptions statistics
-   * @property {TurnTaking} [turn_taking] - Turn taking statistics
-   * @property {Questions} [questions] - Questions statistics
+   * @property {number} word_count
+   * @property {number} duration_seconds
+   * @property {{ by_speaker: SpeakerTalkTime[], total: number }} talk_time
+   * @property {{ by_speaker: Record<string, number>, total: number }} interruptions
+   * @property {{ by_speaker: Record<string, number>, total_turns: number }} turn_taking
+   * @property {{ by_speaker: Record<string, number>, total: number }} questions
    */
 
-  // Default values for all metrics
-  const DEFAULT_METRICS = {
-    word_count: 0,
-    duration_seconds: 0,
-    clarity_score: 'N/A',
-    sentiment_score: 0,
-    sentiment_magnitude: 0,
-    silence_ratio: 0,
-    speaking_pace: 0,
-    language: 'en',
-    talk_time: { by_speaker: {}, total: 0 },
-    interruptions: { by_speaker: {}, total: 0 },
-    turn_taking: { by_speaker: {}, total_turns: 0 },
-    questions: { by_speaker: {}, total: 0 },
-  };
-
-  // Component props - accept partial metrics with all properties optional
   /** @type {OverallFileMetrics} */
-  export let analytics = {};
+  export let analytics;
   /** @type {Array<{name: string, display_name: string}>} */
   export let speakerList = [];
   /** Ordinal by analytics speaker key (`SPEAKER_00`), for the colour of each bar and dot. */
   export let speakerOrdinals = {};
   /** @type {boolean} */
   export let diarizationDisabled = false;
-
-  // Merge provided analytics with defaults. Reactive ($:), not const — this must
-  // recompute whenever the `analytics` prop changes, or `normalizedAnalytics`
-  // below latches to whatever was passed on the FIRST render.
-  $: safeAnalytics = {
-    ...DEFAULT_METRICS,
-    ...analytics,
-    talk_time: {
-      by_speaker: {},
-      total: 0,
-      ...(analytics.talk_time || {}),
-    },
-    interruptions: {
-      by_speaker: {},
-      total: 0,
-      ...(analytics.interruptions || {}),
-    },
-    turn_taking: {
-      by_speaker: {},
-      total_turns: 0,
-      ...(analytics.turn_taking || {}),
-    },
-    questions: {
-      by_speaker: {},
-      total: 0,
-      ...(analytics.questions || {}),
-    },
-  };
-
-  // Create a normalized analytics object with default values
-  $: normalizedAnalytics = {
-    ...safeAnalytics,
-    talk_time: {
-      by_speaker: safeAnalytics.talk_time?.by_speaker || {},
-      total: safeAnalytics.talk_time?.total || 0,
-    },
-    interruptions: {
-      by_speaker: safeAnalytics.interruptions?.by_speaker || {},
-      total: safeAnalytics.interruptions?.total || 0,
-    },
-    turn_taking: {
-      by_speaker: safeAnalytics.turn_taking?.by_speaker || {},
-      total_turns: safeAnalytics.turn_taking?.total_turns || 0,
-    },
-    questions: {
-      by_speaker: safeAnalytics.questions?.by_speaker || {},
-      total: safeAnalytics.questions?.total || 0,
-    },
-  };
 
   /**
    * Safely get entries from an object with type safety
@@ -129,27 +35,6 @@
    */
   function getObjectEntries(obj) {
     return Object.entries(obj || {});
-  }
-
-  /**
-   * Safely calculate percentage, handling division by zero
-   * @param {number} [part] - The part of the total
-   * @param {number} [total] - The total value
-   * @returns {number} The calculated percentage or 0 if total is 0
-   */
-  function safeCalculatePercentage(part = 0, total = 0) {
-    return total > 0 ? calculatePercentage(part, total) : 0;
-  }
-
-  /**
-   * Calculate percentage for talk time
-   * @param {number} speakerTime - The time a speaker has talked
-   * @param {number} totalTime - The total time of the recording
-   * @returns {number} - The percentage of time the speaker talked
-   */
-  function calculatePercentage(speakerTime, totalTime) {
-    if (!totalTime) return 0;
-    return (speakerTime / totalTime) * 100;
   }
 
   /**
@@ -203,7 +88,7 @@
         </svg>
       </div>
       <div class="card-content">
-        <div class="card-value">{normalizedAnalytics.word_count || 0}</div>
+        <div class="card-value">{analytics.word_count || 0}</div>
         <div class="card-label">{$t('stats.words')}</div>
       </div>
     </div>
@@ -226,7 +111,7 @@
         </svg>
       </div>
       <div class="card-content">
-        <div class="card-value">{formatClock(normalizedAnalytics.duration_seconds || 0)}</div>
+        <div class="card-value">{formatClock(analytics.duration_seconds || 0)}</div>
         <div class="card-label">{$t('common.duration')}</div>
       </div>
     </div>
@@ -251,13 +136,13 @@
         </div>
         <div class="card-content">
           <div class="card-value">
-            {Object.keys(normalizedAnalytics.talk_time?.by_speaker || {}).length}
+            {analytics.talk_time.by_speaker.length}
           </div>
           <div class="card-label">{$t('stats.speakers')}</div>
         </div>
       </div>
 
-      {#if normalizedAnalytics.interruptions?.total > 0}
+      {#if analytics.interruptions?.total > 0}
         <div class="overview-card">
           <div class="card-icon">
             <svg
@@ -275,7 +160,7 @@
             </svg>
           </div>
           <div class="card-content">
-            <div class="card-value">{normalizedAnalytics.interruptions.total}</div>
+            <div class="card-value">{analytics.interruptions.total}</div>
             <div class="card-label">{$t('stats.interruptions')}</div>
           </div>
         </div>
@@ -283,7 +168,7 @@
     {/if}
   </div>
 
-  {#if normalizedAnalytics.talk_time.total > 0}
+  {#if analytics.talk_time.total > 0}
     {#if !diarizationDisabled}
       <!-- Compact Talk Time Section -->
       <div class="section-compact">
@@ -309,24 +194,24 @@
 
         <!-- Large Horizontal Bar Chart -->
         <div class="talk-time-bar-large">
-          {#each getObjectEntries(normalizedAnalytics.talk_time.by_speaker) as [speakerName, time] (speakerName)}
+          {#each analytics.talk_time.by_speaker as { speaker: speakerName, seconds: time, percent } (speakerName)}
             <div
               class="speaker-segment-large"
               style="
-              width: {safeCalculatePercentage(time, normalizedAnalytics.talk_time.total)}%;
+              width: {percent}%;
               background-color: {getSpeakerBgColor(speakerName)};
             "
-              title="{getSpeakerDisplayName(speakerName)}: {formatClock(
-                time
-              )} ({safeCalculatePercentage(time, normalizedAnalytics.talk_time.total).toFixed(1)}%)"
+              title="{getSpeakerDisplayName(speakerName)}: {formatClock(time)} ({percent.toFixed(
+                1
+              )}%)"
             ></div>
           {/each}
         </div>
 
         <!-- Combined Speaker Data Chips -->
         <div class="speaker-chips-grid">
-          {#each getObjectEntries(normalizedAnalytics.talk_time.by_speaker).sort(([, a], [, b]) => b - a) as [speakerName, time] (speakerName)}
-            {@const speakerTurns = normalizedAnalytics.turn_taking?.by_speaker?.[speakerName] || 0}
+          {#each analytics.talk_time.by_speaker as { speaker: speakerName, seconds: time, percent } (speakerName)}
+            {@const speakerTurns = analytics.turn_taking?.by_speaker?.[speakerName] || 0}
             <div class="speaker-chip">
               <div class="chip-header">
                 <div
@@ -342,11 +227,11 @@
                 </div>
                 <div class="stat-item">
                   <span class="stat-value" dir="ltr">
-                    {safeCalculatePercentage(time, normalizedAnalytics.talk_time.total).toFixed(1)}%
+                    {percent.toFixed(1)}%
                   </span>
                   <span class="stat-label">{$t('stats.share')}</span>
                 </div>
-                {#if normalizedAnalytics.turn_taking?.total_turns > 0}
+                {#if analytics.turn_taking?.total_turns > 0}
                   <div class="stat-item">
                     <span class="stat-value">{speakerTurns}</span>
                     <span class="stat-label">
@@ -361,9 +246,9 @@
       </div>
 
       <!-- Additional Metrics Row -->
-      {#if normalizedAnalytics.interruptions?.total > 0 || normalizedAnalytics.questions?.total > 0}
+      {#if analytics.interruptions?.total > 0 || analytics.questions?.total > 0}
         <div class="additional-metrics-row">
-          {#if normalizedAnalytics.interruptions?.total > 0}
+          {#if analytics.interruptions?.total > 0}
             <div class="metric-section">
               <h4 class="metric-title">
                 <span class="metric-icon">
@@ -384,7 +269,7 @@
                 {$t('stats.interruptions')}
               </h4>
               <div class="metric-list">
-                {#each getObjectEntries(normalizedAnalytics.interruptions.by_speaker) as [speakerName, count] (speakerName)}
+                {#each getObjectEntries(analytics.interruptions.by_speaker) as [speakerName, count] (speakerName)}
                   <div class="metric-item">
                     <div class="metric-speaker">
                       <div
@@ -400,7 +285,7 @@
             </div>
           {/if}
 
-          {#if normalizedAnalytics.questions?.total > 0}
+          {#if analytics.questions?.total > 0}
             <div class="metric-section">
               <h4 class="metric-title">
                 <span class="metric-icon">
@@ -423,7 +308,7 @@
                 {$t('stats.questions')}
               </h4>
               <div class="metric-list">
-                {#each getObjectEntries(normalizedAnalytics.questions.by_speaker) as [speakerName, count] (speakerName)}
+                {#each getObjectEntries(analytics.questions.by_speaker) as [speakerName, count] (speakerName)}
                   <div class="metric-item">
                     <div class="metric-speaker">
                       <div

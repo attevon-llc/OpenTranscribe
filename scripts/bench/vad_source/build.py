@@ -16,6 +16,7 @@ Both feed the same packer, faster-whisper's ``collect_chunks`` (``packing.window
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import cast
 
 import numpy as np
 
@@ -52,8 +53,8 @@ class Arm:
 def track_of(activity: Activity, detector: str) -> np.ndarray:
     """The per-frame score the detector thresholds."""
     if detector == 'count':
-        return (activity.count >= 1).astype(np.float64)
-    return activity.share
+        return cast(np.ndarray, (activity.count >= 1).astype(np.float64))
+    return cast(np.ndarray, activity.share)
 
 
 def vad_options(arm: Arm):
@@ -99,7 +100,7 @@ def arm_chunks(activity: Activity, n_samples: int, arm: Arm) -> list[dict[str, i
     if arm.split == 'wx':
         score = window_scores(activity.share, n_samples // WINDOW_SAMPLES + 1)
         chunks = split_whisperx(chunks, score)
-    return chunks
+    return cast(list[dict[str, int]], chunks)
 
 
 def study_arms() -> list[Arm]:

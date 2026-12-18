@@ -101,6 +101,7 @@ def stored_frames(valid: int) -> list[int]:
 
 
 def main() -> None:
+    """Write the mel filterbank and spectrogram fixtures from faster-whisper under ``--out``."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

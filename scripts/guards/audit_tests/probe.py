@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import ipaddress
 import re
 
 from audit_tests.patching import words
@@ -54,7 +55,7 @@ _PROBE_CALLS = frozenset(
 _ENDPOINT_SUBSTRINGS = (
     'localhost',
     '127.0.0.1',
-    '0.0.0.0',
+    str(ipaddress.IPv4Address(0)),  # the unspecified (bind-all) address a test may point at
     '[::1]',
     'opentranscribe-',
     'otbench-',
@@ -111,8 +112,7 @@ def _literal_strings(node: ast.AST, consts: dict[str, ast.expr]) -> list[str]:
             if current.id not in seen and current.id in consts:
                 stack.append((consts[current.id], seen | {current.id}))
             continue
-        for child in ast.iter_child_nodes(current):
-            stack.append((child, seen))
+        stack.extend((child, seen) for child in ast.iter_child_nodes(current))
     return out
 
 

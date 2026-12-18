@@ -16,6 +16,19 @@ export function setCurrentUser(uuid: string, role: 'admin' | 'super_admin') {
 }
 
 /** A local, active user row. */
+/** Every action the server can allow on a row; a fixture row offers all unless it overrides. */
+export const EVERY_ROW_ACTION = [
+  'change_role',
+  'toggle_local_fallback',
+  'reset_password',
+  'lock',
+  'force_logout',
+  'reset_mfa',
+  'link_identity',
+  'edit_expiration',
+  'delete',
+];
+
 export function makeUser(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     uuid: 'u-1',
@@ -25,6 +38,7 @@ export function makeUser(overrides: Partial<Record<string, unknown>> = {}) {
     created_at: '2026-01-01T00:00:00Z',
     is_active: true,
     auth_type: 'local',
+    allowed_actions: [...EVERY_ROW_ACTION],
     ...overrides,
   };
 }

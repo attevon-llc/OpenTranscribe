@@ -5,7 +5,7 @@ is a ``MediaFile`` with segments and nothing else, and every surface that needs 
 module whether the file has any.
 
 Its ``storage_path`` is NOT NULL (about 90 read sites rely on that), so it holds a **sentinel**
-under :data:`NO_MEDIA_PREFIX`. The storage seam (``services/minio_service``) refuses to read a
+under :data:`NO_MEDIA_PREFIX`. The storage seam (``services/storage/minio_service``) refuses to read a
 key under that prefix, so a guard someone forgot fails closed instead of presigning a URL to an
 object that does not exist (plan section 12.6, D14).
 

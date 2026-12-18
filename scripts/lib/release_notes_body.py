@@ -40,6 +40,7 @@ import argparse
 import re
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 #: GitHub's documented cap on a release body. The default here sits below it so that a body
 #: at exactly the boundary is still accepted rather than 422'd on a rounding difference.
@@ -56,12 +57,15 @@ _ANCHOR_REF_RE = re.compile(r'\]\(#([A-Za-z0-9_-]+)\)')
 
 @dataclass(frozen=True)
 class Section:
+    """A Markdown section: heading level, title and body."""
+
     level: int
     title: str
     body: str
 
     @property
     def text(self) -> str:
+        """The section rendered back to Markdown, heading included."""
         return f'{"#" * self.level} {self.title}\n{self.body}'
 
 
@@ -198,6 +202,7 @@ def build_body(section: str, changelog_url: str, cap: int = DEFAULT_CAP) -> tupl
 
 
 def main() -> int:
+    """Build the release notes body for a version and print it."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--changelog-url', required=True)
     ap.add_argument('--cap', type=int, default=DEFAULT_CAP)
@@ -213,15 +218,13 @@ def main() -> int:
         )
         return 2
 
-    with open(args.section_file, encoding='utf-8') as fh:
-        section = fh.read()
+    section = Path(args.section_file).read_text(encoding='utf-8')
     if not section.strip():
         print('empty CHANGELOG section — nothing to publish', file=sys.stderr)
         return 2
 
     body, notes = build_body(section, args.changelog_url, args.cap)
-    with open(args.out, 'w', encoding='utf-8') as fh:
-        fh.write(body)
+    Path(args.out).write_text(body, encoding='utf-8')
 
     # stdout is reserved for nothing; every message goes to stderr so a caller that captures
     # this command's output never picks up a banner as data (the generate_sbom lesson).

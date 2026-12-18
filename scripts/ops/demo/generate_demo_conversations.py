@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the demo bundle's chat conversations with the real app chat pipeline (#628, P-D).
+r"""Generate the demo bundle's chat conversations with the real app chat pipeline (#628, P-D).
 
 Run it ONCE, by the person building the seed bundle, against a throwaway stack that has the
 bundle's recordings seeded (DEMO_MODE=false) and a REAL model configured for the demo user
@@ -9,9 +9,9 @@ questions over HTTP (``POST /api/chat/conversations/{uuid}/messages``, the same 
 uses), reads the stored turns back, and writes ``conversations/<id>.json`` plus the
 ``conversations`` list in the bundle's ``manifest.json``. ``demo_seed validate`` then checks it.
 
-    python3 scripts/ops/demo/generate_demo_conversations.py \\
-        --bundle /path/to/bundle --base-url http://localhost:5174 \\
-        --email demo@example.com --password-env DEMO_USER_PASSWORD \\
+    python3 scripts/ops/demo/generate_demo_conversations.py \
+        --bundle /path/to/bundle --base-url http://localhost:5174 \
+        --email demo@example.com --password-env DEMO_USER_PASSWORD \
         [--prompts deploy/demo/conversation-prompts.json]
 
 Review every answer before shipping: a wrong or revealing answer is edited out by deleting
@@ -54,6 +54,8 @@ def _load_relabel():
     """The seeder's relabel module (stdlib only), loaded by path: this script runs on the host."""
     path = Path(__file__).resolve().parents[3] / 'backend/app/scripts/demo_seed/relabel.py'
     spec = importlib.util.spec_from_file_location('demo_seed_relabel', path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f'cannot load {path}')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -144,6 +146,7 @@ def _ask(s: requests.Session, base: str, conv_uuid: str, question: str) -> None:
 
 
 def main() -> int:
+    """Generate the demo conversation seed data."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--bundle', type=Path, required=True)
     ap.add_argument('--base-url', required=True)

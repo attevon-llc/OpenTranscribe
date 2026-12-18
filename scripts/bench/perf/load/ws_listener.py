@@ -38,6 +38,7 @@ class WebSocketListener(SeededUser):
     wait_time = between(20, 40)
 
     def on_start(self) -> None:
+        """Open the WebSocket connection."""
         super().on_start()
         self.ws: Any = None
         self.pending: dict[str, float] = {}
@@ -45,6 +46,7 @@ class WebSocketListener(SeededUser):
         self._connect()
 
     def on_stop(self) -> None:
+        """Close the WebSocket connection."""
         self._stopping = True
         self._close()
 
@@ -105,6 +107,7 @@ class WebSocketListener(SeededUser):
 
     @task
     def ping(self) -> None:
+        """Send a ping, reconnecting first if the socket dropped."""
         if self.ws is None:
             self._connect()  # the previous socket dropped: reconnect as the SPA does
             return

@@ -75,14 +75,14 @@ def _sample_trends(samples: list[dict[str, Any]], end: float) -> list[dict[str, 
         )
     ]
     names = sorted({n for r in samples for n in r.get('containers', {})})
-    for n in names:
-        checks.append(
-            _trend(
-                f'memory {n}',
-                [r['containers'][n] for r in second if n in r.get('containers', {})],
-                [r['containers'][n] for r in last if n in r.get('containers', {})],
-            )
+    checks.extend(
+        _trend(
+            f'memory {n}',
+            [r['containers'][n] for r in second if n in r.get('containers', {})],
+            [r['containers'][n] for r in last if n in r.get('containers', {})],
         )
+        for n in names
+    )
     if not names:
         checks.append(_check('container memory', FAIL, 'no container samples'))
     return checks

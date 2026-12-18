@@ -57,8 +57,10 @@ import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import libcst as cst
+from libcst import CSTNodeT
 from libcst import metadata as meta
 from libcst.helpers import get_full_name_for_node
 
@@ -359,9 +361,17 @@ class _Apply(cst.CSTTransformer):
         return self.pattern.sub(new, text)
 
     def on_leave(
+        self, original_node: CSTNodeT, updated_node: CSTNodeT
+    ) -> CSTNodeT | cst.RemovalSentinel | cst.FlattenSentinel[CSTNodeT]:
+        """The node that takes the place of ``original_node`` (LibCST calls this for every node)."""
+        # The replacements are always nodes of a kind valid at that position.
+        return cast(
+            'CSTNodeT | cst.FlattenSentinel[CSTNodeT]', self._leave(original_node, updated_node)
+        )
+
+    def _leave(
         self, original_node: cst.CSTNode, updated_node: cst.CSTNode
     ) -> cst.CSTNode | cst.FlattenSentinel[cst.CSTNode]:
-        """The node that takes the place of ``original_node`` (LibCST calls this for every node)."""
         if original_node in self.plan.swaps:
             return self.plan.swaps[original_node]
         if isinstance(updated_node, cst.SimpleString | cst.FormattedStringText | cst.Comment):

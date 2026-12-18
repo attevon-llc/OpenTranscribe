@@ -12,6 +12,9 @@ vi.mock('$stores/locale', () => ({
 vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
+vi.mock('$lib/api/authConfig', () => ({
+  AuthConfigApi: { getPasswordTierPresets: vi.fn().mockRejectedValue(new Error('offline')) },
+}));
 
 import PasswordPolicySettings from './PasswordPolicySettings.svelte';
 

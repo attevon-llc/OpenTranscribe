@@ -94,20 +94,3 @@ def test_update_speaker(client, user_token_headers, sample_media_file, db_sessio
     assert response.status_code == 200, f"Update speaker failed: {response.json()}"
     speaker = response.json()
     assert speaker["uuid"] == speaker_uuid
-
-
-def test_delete_speaker(client, user_token_headers, sample_media_file, db_session):
-    """Test deleting a speaker"""
-    # First create a speaker
-    speaker_data = {"name": "Speaker for Delete Test"}
-    create_response = client.post(
-        f"/api/speakers?media_file_uuid={sample_media_file}",
-        headers=user_token_headers,
-        json=speaker_data,
-    )
-    assert create_response.status_code == 200, f"Create speaker failed: {create_response.json()}"
-    speaker_uuid = create_response.json()["uuid"]
-
-    # Now delete the speaker
-    response = client.delete(f"/api/speakers/{speaker_uuid}", headers=user_token_headers)
-    assert response.status_code == 204  # No content

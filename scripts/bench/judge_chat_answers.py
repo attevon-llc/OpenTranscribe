@@ -104,6 +104,7 @@ def _guard_rag403(path: Path) -> None:
 
 
 def cmd_sheet(args: argparse.Namespace) -> int:
+    """Write the blind grading sheet from the chat results."""
     records = _load_results(args.results)
     _guard_rag403(args.out)
     rows = [
@@ -123,6 +124,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
+    """Judge each chat answer with a separate model and write the judgements."""
     from tests.eval.harness.answer_judge import JudgeEndpoint, run_judge
 
     if args.answering_model.strip().lower() == args.judge_model.strip().lower():
@@ -169,6 +171,7 @@ def cmd_judge(args: argparse.Namespace) -> int:
 
 
 def cmd_kappa(args: argparse.Namespace) -> int:
+    """Compute agreement between the human labels and the judge's judgements."""
     from tests.eval.harness.answer_judge import agreement_report
 
     labels = {row['item']: row for row in _read_jsonl(args.labels)}
@@ -208,6 +211,7 @@ def cmd_kappa(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse the subcommand and run it."""
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
 

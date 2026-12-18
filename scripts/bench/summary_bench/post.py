@@ -123,9 +123,9 @@ def cmd_replay_merge(args: Namespace) -> int:
     for row in out:
         by_source.setdefault(row['source'], {})[row['merge_arm']] = row['carry_recall']
     deltas = [
-        v['new'] - v['old']
+        new - old
         for v in by_source.values()
-        if v.get('old') is not None and v.get('new') is not None
+        if (old := v.get('old')) is not None and (new := v.get('new')) is not None
     ]
     summary: dict[str, Any] = {'pairs': len(deltas), 'diagnostic_only': True}
     if deltas:
@@ -135,7 +135,7 @@ def cmd_replay_merge(args: Namespace) -> int:
         json.dumps(summary, indent=2, sort_keys=True) + '\n'
     )
     print(f'replayed {len(out)} merge calls over {len(by_source)} recorded old runs: {summary}')
-    return ExitCode.OK
+    return int(ExitCode.OK)
 
 
 def _with_flags(args: Namespace, **flags: Any) -> Namespace:
@@ -200,7 +200,7 @@ def cmd_judge(args: Namespace) -> int:
     """Judge every ok cell, blind to arm, input and run. Writes `judge.jsonl` (no corpus text)."""
     if args.judge == 'none':
         print('judge disabled: the lexical floor stays the gate metric')
-        return ExitCode.OK
+        return int(ExitCode.OK)
     run = load_run(args)
     judge, provenance = _judge_fn(args)
     rows: list[dict[str, Any]] = []
@@ -244,7 +244,7 @@ def cmd_judge(args: Namespace) -> int:
     )
     degraded = sum(1 for r in rows if r['degraded'])
     print(f'judged {len(rows)} cells ({degraded} with a degraded call) with {provenance}')
-    return ExitCode.OK
+    return int(ExitCode.OK)
 
 
 # ---------------------------------------------------------------------------- calibration
@@ -269,16 +269,16 @@ def cmd_export_calibration(args: Namespace) -> int:
                 }
             )
         hits, sample = truncation_candidates(summary, seed=record['seed'])
-        for sentence in [*hits, *sample]:
-            pool.append(
-                {
-                    'kind': 'b',
-                    'cell_id': record['cell_id'],
-                    'item_id': sentence_id(sentence),
-                    'text': sentence,
-                    'summary': summary,
-                }
-            )
+        pool.extend(
+            {
+                'kind': 'b',
+                'cell_id': record['cell_id'],
+                'item_id': sentence_id(sentence),
+                'text': sentence,
+                'summary': summary,
+            }
+            for sentence in [*hits, *sample]
+        )
         if record['input'] == 'I4':
             pool.append(
                 {
@@ -289,15 +289,15 @@ def cmd_export_calibration(args: Namespace) -> int:
                     'summary': summary,
                 }
             )
-    items, key = export_calibration(pool, recall_pairs=args.recall_pairs)
+    cal_items, cal_key = export_calibration(pool, recall_pairs=args.recall_pairs)
     out = run.dir / 'calibration'
     out.mkdir(exist_ok=True)
-    _write_jsonl(out / 'items.jsonl', items)
-    (out / 'key.json').write_text(json.dumps(key, indent=2, sort_keys=True) + '\n')
+    _write_jsonl(out / 'items.jsonl', cal_items)
+    (out / 'key.json').write_text(json.dumps(cal_key, indent=2, sort_keys=True) + '\n')
     print(
-        f'{len(items)} items for hand labelling in {out / "items.jsonl"}; key (keep it away from the labeller) in key.json'
+        f'{len(cal_items)} items for hand labelling in {out / "items.jsonl"}; key (keep it away from the labeller) in key.json'
     )
-    return ExitCode.OK
+    return int(ExitCode.OK)
 
 
 def _judge_labels_for(key: dict[str, Any], judge_rows: dict[str, dict[str, Any]]) -> dict[str, str]:
@@ -334,6 +334,7 @@ def _calibrate(run_dir: Path, labels_path: str | None) -> dict[str, Any] | None:
 
 
 def cmd_report(args: Namespace) -> int:
+    """Score a run, fold in judge results and calibration, and write the reports."""
     run = load_run(args)
     rows = [score.scores_row() for _, score in run.scored]
     judge_rows = {r['cell_id']: r for r in _read_jsonl(run.dir / 'judge.jsonl')}
@@ -397,5 +398,5 @@ def cmd_report(args: Namespace) -> int:
         print(f'published (prose-free) to {target}')
     if args.fail_on_error and any(r['status'] == 'error' for r in rows):
         print('refused: at least one cell errored', file=sys.stderr)
-        return ExitCode.FAILED
-    return ExitCode.OK if verdict['verdict'] != 'VOID' else ExitCode.FAILED
+        return int(ExitCode.FAILED)
+    return int(ExitCode.OK if verdict['verdict'] != 'VOID' else ExitCode.FAILED)

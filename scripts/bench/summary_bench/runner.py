@@ -43,6 +43,7 @@ class CellId:
 
     @property
     def key(self) -> str:
+        """Return the unique ``input|arm|run`` key of the cell."""
         return f'{self.input_id}|{self.arm}|{self.run}'
 
 
@@ -104,7 +105,7 @@ class RunContext:
 
 
 def _entry_key(spec: InputSpec) -> str:
-    return spec.shares_with or spec.input_id
+    return str(spec.shares_with or spec.input_id)
 
 
 def _merge_failed(merged: dict[str, Any] | None) -> bool:

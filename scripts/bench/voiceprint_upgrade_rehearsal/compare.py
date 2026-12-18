@@ -27,6 +27,8 @@ EMBEDDING_DIM = 256
 
 @dataclass(frozen=True)
 class Failure:
+    """One failed comparison check with its code and message."""
+
     code: str
     message: str
 
@@ -168,6 +170,7 @@ def _load(path: Path) -> dict[str, Any]:
 
 
 def add_arguments(p: argparse.ArgumentParser) -> None:
+    """Add the ``compare`` subcommand arguments to ``p``."""
     p.add_argument(
         '--before',
         type=Path,
@@ -184,6 +187,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
+    """Compare the snapshots, write the report and return a non-zero code on failure."""
     failures = compare(
         _load(args.before) if args.before else None,
         _load(args.after),

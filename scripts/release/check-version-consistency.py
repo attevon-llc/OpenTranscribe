@@ -42,6 +42,8 @@ WARN = 'warn'
 
 @dataclass
 class Result:
+    """Outcome of one version-consistency check."""
+
     check_id: str
     status: str  # pass | fail | warn | skip
     summary: str
@@ -52,6 +54,8 @@ class Result:
 
 @dataclass
 class Ctx:
+    """Shared state for the checks: mode, version values and collected results."""
+
     mode: str
     version_file: str = ''
     semver: str = ''
@@ -66,6 +70,16 @@ class Ctx:
         fix: str = '',
         severity: str = BLOCK,
     ) -> None:
+        """Record one check result.
+
+        Args:
+            check_id: Stable check name.
+            ok: True to pass, False to fail, None to skip.
+            summary: One-line description.
+            detail: Longer explanation shown on failure.
+            fix: Command that fixes the problem.
+            severity: Whether a failure blocks (fail) or only warns.
+        """
         if ok is None:
             status = 'skip'
         elif ok:
@@ -95,6 +109,7 @@ def _git(*args: str) -> str:
 
 
 def check_version_file(ctx: Ctx) -> None:
+    """Check the ``VERSION`` file exists and holds a ``vX.Y.Z`` semver."""
     path = REPO_ROOT / 'VERSION'
     if not path.is_file():
         ctx.add('version-file', False, 'VERSION file missing', fix='echo vX.Y.Z > VERSION')
@@ -115,6 +130,7 @@ def check_version_file(ctx: Ctx) -> None:
 
 
 def check_pyproject(ctx: Ctx) -> None:
+    """Check ``pyproject.toml`` carries the release version."""
     path = REPO_ROOT / 'pyproject.toml'
     data = tomllib.loads(_read(path))
     actual = data.get('project', {}).get('version')
@@ -129,6 +145,7 @@ def check_pyproject(ctx: Ctx) -> None:
 
 
 def check_package_json(ctx: Ctx) -> None:
+    """Check ``frontend/package.json`` carries the release version."""
     path = REPO_ROOT / 'frontend' / 'package.json'
     actual = json.loads(_read(path)).get('version')
     ok = actual == ctx.semver
@@ -285,6 +302,7 @@ def check_changelog(ctx: Ctx) -> None:
 
 
 def check_git_tag(ctx: Ctx) -> None:
+    """Check the git tag is absent before tagging, or present and matching afterwards."""
     tag = ctx.version_file
     exists = bool(_git('tag', '--list', tag))
     if ctx.mode == 'pre-tag':
@@ -329,6 +347,7 @@ CHECKS = {
 
 
 def main() -> int:
+    """Run every version check for the chosen mode and return non-zero on a blocking failure."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=['ci', 'pre-tag', 'post-tag'], default='ci')
     parser.add_argument('--json', action='store_true', help='machine-readable output')

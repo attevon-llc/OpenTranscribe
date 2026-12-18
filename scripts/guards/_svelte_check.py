@@ -160,7 +160,7 @@ def _run_locked(frontend: Path, cache_dir: Path, tsconfig: str, timeout: int) ->
             old.unlink(missing_ok=True)
         tmp = cache.with_suffix(f'.{os.getpid()}.tmp')
         tmp.write_text(output, encoding='utf-8')
-        os.replace(tmp, cache)
+        tmp.replace(cache)
     return output
 
 

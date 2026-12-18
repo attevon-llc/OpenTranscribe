@@ -3,6 +3,7 @@
 import time
 
 import redis
+from bench_common import sql_fill
 
 from e2e_bench.config import DB_CONTAINER, DB_NAME, DB_USER
 
@@ -40,7 +41,9 @@ def db_query(sql: str) -> list[list[str]]:
 def get_task_id_for_file(file_uuid: str) -> str:
     """Get the active_task_id for a file from the DB (with retry)."""
     for _attempt in range(5):
-        rows = db_query(f"SELECT active_task_id FROM media_file WHERE uuid = '{file_uuid}'")
+        rows = db_query(
+            sql_fill('SELECT active_task_id FROM media_file WHERE uuid = ${uuid}', uuid=file_uuid)
+        )
         if rows and rows[0][0].strip():
             return rows[0][0].strip()
         time.sleep(1)

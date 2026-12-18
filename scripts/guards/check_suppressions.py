@@ -187,9 +187,23 @@ _WEB_ROOTS = ('frontend/src/', 'docs-site/')
 _WEB_SUFFIXES = ('.ts', '.tsx', '.js', '.mjs', '.cjs', '.svelte')
 _STYLE_SUFFIXES = ('.css', '.scss', '.svelte', '.html')
 _TEXT_SUFFIXES = (
-    '.sh', '.bash', '.yml', '.yaml', '.toml', '.cfg', '.ini', '.conf', '.tpl', '.txt', '.rs',
-    '.sql', '.md', '.mdx', *_WEB_SUFFIXES, *_STYLE_SUFFIXES,
-)  # fmt: skip
+    '.sh',
+    '.bash',
+    '.yml',
+    '.yaml',
+    '.toml',
+    '.cfg',
+    '.ini',
+    '.conf',
+    '.tpl',
+    '.txt',
+    '.rs',
+    '.sql',
+    '.md',
+    '.mdx',
+    *_WEB_SUFFIXES,
+    *_STYLE_SUFFIXES,
+)  # fmt: skip -- hand-aligned table
 
 
 def _is_dockerfile(rel: str) -> bool:
@@ -512,6 +526,7 @@ def count_errors(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check lint-suppression comments against the baseline; return non-zero on new ones."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument(
         '--root', type=Path, default=None, help='repository root (default: found from this file)'

@@ -14,6 +14,7 @@ yamllint==1.38.0  # YAML lint ratchet (scripts/guards/check_yaml_lint.py); the g
 sqlfluff==4.6.1  # SQL lint ratchet (scripts/guards/check_sql_lint.py); the guard-sql-lint hook pins the same version
 shellcheck-py==0.12.0.1  # Shell dead-code ratchet (scripts/guards/check_shell_dead_code.py); the guard-shell-dead-code hook pins the same version
 libcst==1.9.0  # Syntax-tree rewrites of the move tool (scripts/dev/apply-move-map.py); venv only, no app code imports it
+defusedxml==0.7.1  # Safe XML parsing in scripts/bench (model_parity, speaker_bank, speaker_stitch); ruff S314 flags xml.etree
 
 # ot-engine contract stubs (scripts/build/gen-engine-proto.sh, the engine-proto-drift hook). Same
 # release line as grpcio in requirements.txt, and it requires protobuf>=7.35.1,<8, which the

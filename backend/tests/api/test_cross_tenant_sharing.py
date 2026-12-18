@@ -255,30 +255,30 @@ def _media_worker(db, user: User, hostname: str) -> bool:
 def _share_org_context(db, owner: User) -> str:
     _set_setting(db, owner, "org_context_text", f"context of {owner.email}")
     _set_setting(db, owner, "org_context_is_shared", "true")
-    return str(owner.id)
+    return str(owner.uuid)
 
 
 def _org_context_listed(client) -> set:
     resp = client.get("/api/user-settings/organization-context/shared")
     assert resp.status_code == 200, resp.text
-    return {c["user_id"] for c in resp.json()["shared_contexts"]}
+    return {c["user_uuid"] for c in resp.json()["shared_contexts"]}
 
 
-def _org_context_use(client, owner_id: str) -> bool:
+def _org_context_use(client, owner_uuid: str) -> bool:
     resp = client.post(
-        "/api/user-settings/organization-context/use-shared", json={"user_id": owner_id}
+        "/api/user-settings/organization-context/use-shared", json={"user_uuid": owner_uuid}
     )
     assert resp.status_code in (200, 404), resp.text
     return bool(resp.status_code == 200)
 
 
-def _org_context_worker(db, user: User, owner_id: str) -> bool:
+def _org_context_worker(db, user: User, owner_uuid: str) -> bool:
     from unittest.mock import patch
 
     from app.tasks.summaries.summarization_inputs import _get_organization_context
 
-    _set_setting(db, user, "org_context_use_shared_from", owner_id)
-    owner = db.get(User, int(owner_id))
+    owner = db.query(User).filter(User.uuid == owner_uuid).one()
+    _set_setting(db, user, "org_context_use_shared_from", str(owner.id))
     with patch(
         "app.services.summaries.prompt_manager.get_user_active_prompt_info",
         return_value=("p", True),

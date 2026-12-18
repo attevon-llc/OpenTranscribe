@@ -62,7 +62,8 @@
   // Fetch all available collections
   async function fetchAllCollections() {
     try {
-      const all = await CollectionsApi.list('mine');
+      // Most used first: the server's order, which the suggestion chips keep.
+      const all = await CollectionsApi.list('mine', 'usage');
 
       // Ensure all collections have valid IDs
       const validCollections = all.filter(
@@ -254,7 +255,6 @@
 
       return true;
     })
-    .sort((a, b) => (b.media_count || 0) - (a.media_count || 0)) // Sort by media count
     .slice(0, 5); // Top 5 most used
 
   // Get all available collections for dropdown (excluding already assigned and AI suggestions)

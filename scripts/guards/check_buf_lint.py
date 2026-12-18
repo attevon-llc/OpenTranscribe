@@ -39,7 +39,7 @@ PINNED_BUF = '1.76.0'
 
 def buf_version(buf: str) -> str:
     """Return the version string printed by ``buf --version``."""
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # nosec B603 -- fixed argv
         [buf, '--version'], capture_output=True, text=True, check=False
     )
     return proc.stdout.strip()
@@ -75,7 +75,7 @@ def scan(root: Path, buf: str = 'buf') -> dict[str, int]:
     if not (root / MODULE / 'buf.yaml').is_file():
         msg = f'{MODULE}/buf.yaml is missing under {root}'
         raise bl.ScanError(msg)
-    proc = subprocess.run(  # fixed argv  # nosec B603
+    proc = subprocess.run(  # nosec B603 -- fixed argv
         [buf, 'lint', '--error-format=json', MODULE],
         cwd=root,
         capture_output=True,

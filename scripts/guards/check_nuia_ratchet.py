@@ -50,6 +50,7 @@ def parse(text: str) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check the baseline of not-yet-typed-in-annotations findings; return non-zero on regression."""
     return sc.main(RATCHET, argv)
 
 

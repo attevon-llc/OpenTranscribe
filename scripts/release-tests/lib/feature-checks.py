@@ -54,8 +54,11 @@ def _is_bool(value: Any) -> bool:
 
 
 def head(db_head: str, derived_head: str, min_rev: str) -> Verdict:
-    """The database sits at the head derived from the migration graph, and that head is not older
-    than the revision that introduced the v0.6.0 columns (a floor, not a pinned head)."""
+    """Check the database sits at the head derived from the migration graph.
+
+    The head must also not be older
+    than the revision that introduced the v0.6.0 columns (a floor, not a pinned head).
+    """
     if not db_head or not derived_head:
         return FAIL, f'empty alembic head (db={db_head!r}, derived={derived_head!r})'
     if db_head != derived_head:
@@ -440,7 +443,12 @@ def embeddings(raw: str) -> Verdict:
     if not isinstance(body, dict) or body.get('error'):
         return FAIL, f'probe failed: {body.get("error") if isinstance(body, dict) else raw[:80]}'
     total, embedded = body.get('total'), body.get('embedded')
-    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (total, embedded)):
+    if (
+        not isinstance(total, int)
+        or isinstance(total, bool)
+        or not isinstance(embedded, int)
+        or isinstance(embedded, bool)
+    ):
         return FAIL, f'chunk counts are not numbers (total={total!r}, embedded={embedded!r})'
     if total < 1:
         return FAIL, 'the file has no chunk documents in the index'
@@ -674,14 +682,36 @@ PREDICATES: dict[str, Callable[..., Verdict]] = {
 }
 #: Predicates whose first argument is the stdin document rather than a positional argument.
 STDIN_FIRST = {
-    "columns", "backfill-record", "privacy-policy", "effective", "speaker-name", "purge-status",
-    "purge-terminal", "audit-search", "sse-ready", "post-processing", "pp-settled", "policy-still-enabled", "aws-bucket",
-    "os-labels", "thumbnail", "embeddings", "drift-scan", "os-seed", "os-docs", "purge-residual-complete", "backfill-consistent",
-    "v448-tasks", "v448-guard", "pipeline-evidence", "worker-log-clean",
-}  # fmt: skip
+    'columns',
+    'backfill-record',
+    'privacy-policy',
+    'effective',
+    'speaker-name',
+    'purge-status',
+    'purge-terminal',
+    'audit-search',
+    'sse-ready',
+    'post-processing',
+    'pp-settled',
+    'policy-still-enabled',
+    'aws-bucket',
+    'os-labels',
+    'thumbnail',
+    'embeddings',
+    'drift-scan',
+    'os-seed',
+    'os-docs',
+    'purge-residual-complete',
+    'backfill-consistent',
+    'v448-tasks',
+    'v448-guard',
+    'pipeline-evidence',
+    'worker-log-clean',
+}  # fmt: skip -- hand-aligned table
 
 
 def main(argv: list[str]) -> int:
+    """Run the named feature check against the stack and return its exit code."""
     if len(argv) < 2 or argv[1] not in PREDICATES:
         print(
             f'usage: {argv[0]} PREDICATE [ARGS...]; known: {", ".join(sorted(PREDICATES))}',

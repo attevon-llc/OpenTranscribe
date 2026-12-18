@@ -18,19 +18,19 @@ _BACKEND = Path(__file__).resolve().parents[2]
 
 _PLUGIN_FIRST = """
 from app.services.media_sources.protected_media_plugins import mediacms
-from app.services import protected_media_providers as pmp
+from app.services.media_sources import protected_media_providers as pmp
 print([type(p).__name__ for p in pmp.registry.providers()])
 """
 
 _REGISTRY_FIRST = """
-from app.services import protected_media_providers as pmp
+from app.services.media_sources import protected_media_providers as pmp
 from app.services.media_sources.protected_media_plugins import mediacms
 print([type(p).__name__ for p in pmp.registry.providers()])
 """
 
 _PROTOCOL_ONLY = """
 import sys
-from app.services import protected_media_protocol
+from app.services.media_sources import protected_media_protocol
 assert "app.services.media_sources.protected_media_providers" not in sys.modules
 assert "app.services.media_sources.protected_media_plugins.mediacms" not in sys.modules
 print("leaf")

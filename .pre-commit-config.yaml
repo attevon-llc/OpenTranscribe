@@ -853,6 +853,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(backend/app/.*\.py|docker-compose\.yml|deploy/compose/.*\.yml|opentranscribe\.sh|setup-opentranscribe\.sh|opentr\.sh|scripts/(lib|ops)/[^/]+\.sh|scripts/lib/admin-editable-env\.txt|frontend/src/.*\.(ts|svelte)|\.env\.example|docs-site/docs/configuration/environment-variables\.md|scripts/build/generate-env-reference\.py)$
+      - id: cli-reference-current
+        name: command line reference page matches the contract snapshot
+        entry: backend/venv/bin/python scripts/build/generate-cli-reference.py --check
+        language: system
+        pass_filenames: false
+        files: ^(backend/tests/unit/snapshots/contracts/current\.txt|docs-site/docs/configuration/cli-reference\.md|scripts/build/generate-cli-reference\.py)$
       - id: guard-yaml-lint
         name: YAML lint ratchet (yamllint, baselined)
         entry: python scripts/guards/check_yaml_lint.py

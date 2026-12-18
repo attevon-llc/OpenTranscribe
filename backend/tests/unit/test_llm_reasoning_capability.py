@@ -1,15 +1,8 @@
 """The reasoning off-switch is a MEASUREMENT, not a parameter the provider accepts (#64).
 
 The numbers these tests are calibrated against were measured against a real vLLM
-serving ``gemma-4-e4b`` at temperature 0, summing both response spellings:
-
-===========================  =========  =======  ======
-arm                          reasoning  content  tokens
-===========================  =========  =======  ======
-``enable_thinking: true``         1656      843    1123
-``enable_thinking: false``         931      378     562
-kwarg omitted (the control)        931      378     562
-===========================  =========  =======  ======
+serving ``gemma-4-e4b`` at temperature 0, summing both response spellings; the table is in
+the docstring of ``app/services/llm/llm_reasoning.py``.
 
 ``false`` is byte-identical to the control. vLLM answered 200 to all three, so
 **accepting the parameter proved nothing**; only the comparison did. Every

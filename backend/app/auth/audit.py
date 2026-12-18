@@ -18,6 +18,8 @@ from datetime import UTC
 from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import TypedDict
+from typing import Unpack
 
 from opensearchpy.exceptions import OpenSearchException
 
@@ -54,6 +56,34 @@ _RETRYABLE_ITEM_STATUSES = frozenset({429, 500, 502, 503, 504})
 def _audit_index_name(at: datetime | None = None) -> str:
     """The monthly index an event belongs in: the month of ``at`` (default: now)."""
     return f"audit-logs-{(at or datetime.now(UTC)).strftime('%Y.%m')}"
+
+
+class AuditEventFields(TypedDict, total=False):
+    """The optional fields of one audit event; ``log`` and ``build_event`` take exactly these."""
+
+    user_id: int | None
+    username: str | None
+    source_ip: str | None
+    user_agent: str | None
+    error_code: str | None
+    details: dict[str, Any] | None
+    organization_id: int | None
+    target_user_id: int | None
+    target_username: str | None
+    resource_type: str | None
+    resource_uuid: str | None
+    tenant_scope: str | None
+
+
+#: Fields written to the event only when set, never as null (they are top-level, so a sparse
+#: null on every self-service event would bloat the index for no query value).
+_OPTIONAL_TOP_LEVEL_FIELDS = (
+    "target_user_id",
+    "target_username",
+    "resource_type",
+    "resource_uuid",
+    "tenant_scope",
+)
 
 
 @dataclass(frozen=True)
@@ -301,18 +331,7 @@ class AuditLogger:
         self,
         event_type: AuditEventType,
         outcome: AuditOutcome,
-        user_id: int | None = None,
-        username: str | None = None,
-        source_ip: str | None = None,
-        user_agent: str | None = None,
-        error_code: str | None = None,
-        details: dict[str, Any] | None = None,
-        organization_id: int | None = None,
-        target_user_id: int | None = None,
-        target_username: str | None = None,
-        resource_type: str | None = None,
-        resource_uuid: str | None = None,
-        tenant_scope: str | None = None,
+        **fields: Unpack[AuditEventFields],
     ) -> None:
         """
         Log an audit event.
@@ -375,22 +394,7 @@ class AuditLogger:
                 #1277): a member's own-file view must not be readable by every
                 admin of every organization the member belongs to.
         """
-        event = self.build_event(
-            event_type=event_type,
-            outcome=outcome,
-            user_id=user_id,
-            username=username,
-            source_ip=source_ip,
-            user_agent=user_agent,
-            error_code=error_code,
-            details=details,
-            organization_id=organization_id,
-            target_user_id=target_user_id,
-            target_username=target_username,
-            resource_type=resource_type,
-            resource_uuid=resource_uuid,
-            tenant_scope=tenant_scope,
-        )
+        event = self.build_event(event_type, outcome, **fields)
         if event is None:
             return
         self._write_line(event)
@@ -419,18 +423,7 @@ class AuditLogger:
         self,
         event_type: AuditEventType,
         outcome: AuditOutcome,
-        user_id: int | None = None,
-        username: str | None = None,
-        source_ip: str | None = None,
-        user_agent: str | None = None,
-        error_code: str | None = None,
-        details: dict[str, Any] | None = None,
-        organization_id: int | None = None,
-        target_user_id: int | None = None,
-        target_username: str | None = None,
-        resource_type: str | None = None,
-        resource_uuid: str | None = None,
-        tenant_scope: str | None = None,
+        **fields: Unpack[AuditEventFields],
     ) -> dict[str, Any] | None:
         """The event document :meth:`log` writes, or ``None`` while audit logging is off.
 
@@ -440,6 +433,11 @@ class AuditLogger:
         """
         if not settings.AUDIT_LOG_ENABLED:
             return None
+
+        user_id = fields.get("user_id")
+        username = fields.get("username")
+        source_ip = fields.get("source_ip")
+        details = fields.get("details")
 
         # ``source_ip`` is mapped as an ``ip``: a value that is not one ("unknown" from a proxy,
         # a hostname, a test client's name) makes OpenSearch reject the WHOLE event, which then
@@ -460,11 +458,11 @@ class AuditLogger:
             else event_type,
             "outcome": outcome.value if isinstance(outcome, AuditOutcome) else outcome,
             "user_id": user_id,
-            "organization_id": organization_id,
+            "organization_id": fields.get("organization_id"),
             "username": username,
             "source_ip": source_ip,
-            "user_agent": user_agent,
-            "error_code": error_code,
+            "user_agent": fields.get("user_agent"),
+            "error_code": fields.get("error_code"),
             "details": (
                 {**(details or {}), "source_unparsed": unparsed_source}
                 if unparsed_source is not None
@@ -475,16 +473,10 @@ class AuditLogger:
         # Omitted rather than written as null when unset: `details` is a dynamic
         # mapping but these are top-level, and a sparse null on every
         # self-service event would bloat the index for no query value.
-        if target_user_id is not None:
-            event["target_user_id"] = target_user_id
-        if target_username is not None:
-            event["target_username"] = target_username
-        if resource_type is not None:
-            event["resource_type"] = resource_type
-        if resource_uuid is not None:
-            event["resource_uuid"] = resource_uuid
-        if tenant_scope is not None:
-            event["tenant_scope"] = tenant_scope
+        given: dict[str, Any] = dict(fields)
+        for key in _OPTIONAL_TOP_LEVEL_FIELDS:
+            if given.get(key) is not None:
+                event[key] = given[key]
         return event
 
     def _write_line(self, event: dict) -> None:

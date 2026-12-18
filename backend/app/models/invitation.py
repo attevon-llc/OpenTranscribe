@@ -26,6 +26,9 @@ from sqlalchemy.orm import mapped_column
 
 from app.core.auth_types import auth_type_check_sql
 from app.db.base import Base
+from app.models.column_mixins import IntIdMixin
+from app.models.column_mixins import SingleUseTokenMixin
+from app.models.column_mixins import UserOwnedMixin
 from app.utils.uuid7 import uuid7
 
 
@@ -100,7 +103,7 @@ class UserInvitation(Base):
         return self.used_at is None and self.revoked_at is None and expires_at > moment
 
 
-class EmailVerificationToken(Base):
+class EmailVerificationToken(IntIdMixin, UserOwnedMixin, SingleUseTokenMixin, Base):
     """Proof-of-control token for an account's email address.
 
     Distinct from ``ExternalIdentity.email_verified``, which records that an
@@ -109,18 +112,6 @@ class EmailVerificationToken(Base):
     """
 
     __tablename__ = "email_verification_token"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
-    )
-    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
 
 
 __all__ = ["EmailVerificationToken", "UserInvitation"]

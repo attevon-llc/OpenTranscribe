@@ -1,6 +1,7 @@
 """Transcript chunking service for search indexing."""
 
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from app.services.search.chunking_settings import resolve_chunk_params
@@ -16,6 +17,25 @@ logger = logging.getLogger(__name__)
 #: Change it when ``chunk_transcript_by_speaker_turns`` splits differently, so an index built
 #: by the old method reads as built by another one.
 CHUNKER_ID = "speaker_turns_sentence_window"
+
+
+@dataclass(frozen=True)
+class _FileMeta:
+    """What every chunk of one file carries, whichever turn it came from."""
+
+    file_uuid: str
+    file_id: int
+    user_id: int
+    title: str
+    speakers: list[str]
+    tags: list[str]
+    upload_time: str
+    language: str
+    content_type: str = ""
+    duration: float | None = None
+    file_size: int | None = None
+    collection_ids: list[int] | None = None
+    organization_id: int | None = None
 
 
 def _compute_overlap_sentences(sentences: list[str], target_words: int) -> list[str]:
@@ -98,6 +118,22 @@ def chunk_transcript_by_speaker_turns(
         target_words = resolved.target_words if target_words is None else target_words
         overlap_words = resolved.overlap_words if overlap_words is None else overlap_words
 
+    meta = _FileMeta(
+        file_uuid=file_uuid,
+        file_id=file_id,
+        user_id=user_id,
+        title=title,
+        speakers=speakers,
+        tags=tags,
+        upload_time=upload_time,
+        language=language,
+        content_type=content_type,
+        duration=duration,
+        file_size=file_size,
+        collection_ids=collection_ids,
+        organization_id=organization_id,
+    )
+
     # Step 1: Group consecutive segments by same speaker into turns
     turns = _group_segments_into_speaker_turns(segments)
 
@@ -120,51 +156,12 @@ def chunk_transcript_by_speaker_turns(
         if word_count <= target_words:
             # Turn fits in one chunk
             chunks.append(
-                _make_chunk(
-                    content=turn_text,
-                    speaker=turn["speaker"],
-                    start_time=turn["start"],
-                    end_time=turn["end"],
-                    chunk_index=chunk_index,
-                    file_uuid=file_uuid,
-                    file_id=file_id,
-                    user_id=user_id,
-                    title=title,
-                    speakers=speakers,
-                    tags=tags,
-                    upload_time=upload_time,
-                    language=language,
-                    content_type=content_type,
-                    duration=duration,
-                    file_size=file_size,
-                    collection_ids=collection_ids,
-                    organization_id=organization_id,
-                    speaker_id=turn.get("speaker_id"),
-                    profile_id=turn.get("profile_id"),
-                )
+                _make_turn_chunk(meta, turn, turn_text, turn["start"], turn["end"], chunk_index)
             )
             chunk_index += 1
         else:
             # Long monologue - split with sliding window
-            sub_chunks = _split_long_turn(
-                turn,
-                target_words,
-                overlap_words,
-                chunk_index,
-                file_uuid,
-                file_id,
-                user_id,
-                title,
-                speakers,
-                tags,
-                upload_time,
-                language,
-                content_type=content_type,
-                duration=duration,
-                file_size=file_size,
-                collection_ids=collection_ids,
-                organization_id=organization_id,
-            )
+            sub_chunks = _split_long_turn(turn, target_words, overlap_words, chunk_index, meta)
             chunks.extend(sub_chunks)
             chunk_index += len(sub_chunks)
 
@@ -283,19 +280,7 @@ def _split_long_turn(
     target_words: int,
     overlap_words: int,
     start_chunk_index: int,
-    file_uuid: str,
-    file_id: int,
-    user_id: int,
-    title: str,
-    speakers: list[str],
-    tags: list[str],
-    upload_time: str,
-    language: str,
-    content_type: str = "",
-    duration: float | None = None,
-    file_size: int | None = None,
-    collection_ids: list[int] | None = None,
-    organization_id: int | None = None,
+    meta: _FileMeta,
 ) -> list[dict[str, Any]]:
     """Split a long speaker turn into overlapping chunks at sentence boundaries.
 
@@ -310,29 +295,11 @@ def _split_long_turn(
     overlap_words = min(overlap_words, target_words - 1)
 
     # Split into sentences using language-aware tokenizer
-    sentences = split_into_sentences(text, language)
+    sentences = split_into_sentences(text, meta.language)
 
     if len(sentences) <= 1:
         # Single sentence or splitting failed -- fall back to word-count splitting
-        return _split_long_turn_by_words(
-            turn,
-            target_words,
-            overlap_words,
-            start_chunk_index,
-            file_uuid,
-            file_id,
-            user_id,
-            title,
-            speakers,
-            tags,
-            upload_time,
-            language,
-            content_type,
-            duration,
-            file_size,
-            collection_ids,
-            organization_id,
-        )
+        return _split_long_turn_by_words(turn, target_words, overlap_words, start_chunk_index, meta)
 
     # Accumulate sentences into chunks respecting target_words
     current_sentences: list[str] = []
@@ -353,28 +320,7 @@ def _split_long_turn(
             )
 
             chunks.append(
-                _make_chunk(
-                    content=chunk_text,
-                    speaker=turn["speaker"],
-                    start_time=round(chunk_start, 2),
-                    end_time=round(chunk_end, 2),
-                    chunk_index=chunk_index,
-                    file_uuid=file_uuid,
-                    file_id=file_id,
-                    user_id=user_id,
-                    title=title,
-                    speakers=speakers,
-                    tags=tags,
-                    upload_time=upload_time,
-                    language=language,
-                    content_type=content_type,
-                    duration=duration,
-                    file_size=file_size,
-                    collection_ids=collection_ids,
-                    organization_id=organization_id,
-                    speaker_id=turn.get("speaker_id"),
-                    profile_id=turn.get("profile_id"),
-                )
+                _make_turn_chunk(meta, turn, chunk_text, chunk_start, chunk_end, chunk_index)
             )
             chunk_index += 1
 
@@ -400,30 +346,7 @@ def _split_long_turn(
         )
         chunk_end = turn["end"]  # Last chunk extends to end of turn
 
-        chunks.append(
-            _make_chunk(
-                content=chunk_text,
-                speaker=turn["speaker"],
-                start_time=round(chunk_start, 2),
-                end_time=round(chunk_end, 2),
-                chunk_index=chunk_index,
-                file_uuid=file_uuid,
-                file_id=file_id,
-                user_id=user_id,
-                title=title,
-                speakers=speakers,
-                tags=tags,
-                upload_time=upload_time,
-                language=language,
-                content_type=content_type,
-                duration=duration,
-                file_size=file_size,
-                collection_ids=collection_ids,
-                organization_id=organization_id,
-                speaker_id=turn.get("speaker_id"),
-                profile_id=turn.get("profile_id"),
-            )
-        )
+        chunks.append(_make_turn_chunk(meta, turn, chunk_text, chunk_start, chunk_end, chunk_index))
 
     return chunks
 
@@ -433,19 +356,7 @@ def _split_long_turn_by_words(
     target_words: int,
     overlap_words: int,
     start_chunk_index: int,
-    file_uuid: str,
-    file_id: int,
-    user_id: int,
-    title: str,
-    speakers: list[str],
-    tags: list[str],
-    upload_time: str,
-    language: str,
-    content_type: str = "",
-    duration: float | None = None,
-    file_size: int | None = None,
-    collection_ids: list[int] | None = None,
-    organization_id: int | None = None,
+    meta: _FileMeta,
 ) -> list[dict[str, Any]]:
     """Split a long speaker turn into overlapping chunks by word count.
 
@@ -470,30 +381,7 @@ def _split_long_turn_by_words(
 
         chunk_start, chunk_end = _compute_chunk_timestamp(turn, pos, end_pos - pos)
 
-        chunks.append(
-            _make_chunk(
-                content=chunk_text,
-                speaker=turn["speaker"],
-                start_time=round(chunk_start, 2),
-                end_time=round(chunk_end, 2),
-                chunk_index=chunk_index,
-                file_uuid=file_uuid,
-                file_id=file_id,
-                user_id=user_id,
-                title=title,
-                speakers=speakers,
-                tags=tags,
-                upload_time=upload_time,
-                language=language,
-                content_type=content_type,
-                duration=duration,
-                file_size=file_size,
-                collection_ids=collection_ids,
-                organization_id=organization_id,
-                speaker_id=turn.get("speaker_id"),
-                profile_id=turn.get("profile_id"),
-            )
-        )
+        chunks.append(_make_turn_chunk(meta, turn, chunk_text, chunk_start, chunk_end, chunk_index))
         chunk_index += 1
 
         # Advance with overlap
@@ -502,25 +390,35 @@ def _split_long_turn_by_words(
     return chunks
 
 
+def _make_turn_chunk(
+    meta: _FileMeta,
+    turn: dict[str, Any],
+    content: str,
+    start_time: float,
+    end_time: float,
+    chunk_index: int,
+) -> dict[str, Any]:
+    """A chunk of *turn*'s text carrying the turn's speaker and resolved ids."""
+    return _make_chunk(
+        meta,
+        content=content,
+        speaker=turn["speaker"],
+        start_time=start_time,
+        end_time=end_time,
+        chunk_index=chunk_index,
+        speaker_id=turn.get("speaker_id"),
+        profile_id=turn.get("profile_id"),
+    )
+
+
 def _make_chunk(
+    meta: _FileMeta,
+    *,
     content: str,
     speaker: str,
     start_time: float,
     end_time: float,
     chunk_index: int,
-    file_uuid: str,
-    file_id: int,
-    user_id: int,
-    title: str,
-    speakers: list[str],
-    tags: list[str],
-    upload_time: str,
-    language: str,
-    content_type: str = "",
-    duration: float | None = None,
-    file_size: int | None = None,
-    collection_ids: list[int] | None = None,
-    organization_id: int | None = None,
     speaker_id: int | None = None,
     profile_id: int | None = None,
 ) -> dict[str, Any]:
@@ -543,26 +441,26 @@ def _make_chunk(
     carries one.
     """
     chunk: dict[str, Any] = {
-        "file_id": file_id,
-        "file_uuid": file_uuid,
-        "user_id": user_id,
+        "file_id": meta.file_id,
+        "file_uuid": meta.file_uuid,
+        "user_id": meta.user_id,
         "chunk_index": chunk_index,
         "content": content,
-        "title": title,
+        "title": meta.title,
         "speaker": speaker,
-        "speakers": speakers,
-        "tags": tags,
-        "upload_time": upload_time,
-        "language": language,
+        "speakers": meta.speakers,
+        "tags": meta.tags,
+        "upload_time": meta.upload_time,
+        "language": meta.language,
         "start_time": round(start_time, 2),
         "end_time": round(end_time, 2),
-        "content_type": content_type,
-        "duration": duration,
-        "file_size": file_size,
-        "collection_ids": collection_ids or [],
+        "content_type": meta.content_type,
+        "duration": meta.duration,
+        "file_size": meta.file_size,
+        "collection_ids": meta.collection_ids or [],
     }
-    if organization_id is not None:
-        chunk["organization_id"] = organization_id
+    if meta.organization_id is not None:
+        chunk["organization_id"] = meta.organization_id
     if speaker_id is not None:
         chunk["speaker_id"] = speaker_id
     if profile_id is not None:

@@ -34,8 +34,10 @@ Categories (the baseline value is the number counted):
   ``text-align``/``float`` ``left|right``.
 * ``alias``: each ``var()`` reference to a name in ``DEPRECATED_ALIASES`` (use the canonical token).
 
-Length categories skip a declaration that wraps a ``var()`` in ``calc/min/max/clamp``; a literal
-inside ``var(--x, <fallback>)`` is counted once, by ``fallback``, not again by its property.
+Length categories count the literal parts of a declaration that also holds a ``var()``, inside
+``calc/min/max/clamp`` too (``calc(var(--space-4) + 2px)`` holds one). There a bare number is a
+factor (``calc(-1 * var(--x))``), not a length, and is not counted. A literal inside
+``var(--x, <fallback>)`` is counted once, by ``fallback``, not again by its property.
 
 Usage::
 
@@ -469,12 +471,14 @@ def _colour_count(prop: str, value: str, low: str, is_custom: bool) -> int:
     return count + sum(1 for w in _WORD.findall(names_blanked) if w in _NAMED_COLOURS)
 
 
-def _spacing_count(literal: str) -> int:
+def _spacing_count(literal: str, in_math: bool) -> int:
     count = 0
     for m in _LENGTH.finditer(literal):
         unit = m.group(2) or ''
         if not _nonzero(m.group(1)) or unit in ('%', 'em') or m.group(0) in ('1px', '-1px'):
             continue
+        if in_math and not unit:
+            continue  # a bare number inside calc() is a factor, not a length
         count += 1
     return count
 
@@ -497,15 +501,21 @@ def _has_font_weight_literal(literal: str) -> bool:
 
 def _sized_category(prop: str, value: str, low: str, literal: str) -> dict[str, int]:
     """The one length/shadow/weight/z-index/duration category a property can fall in."""
-    wraps_var_in_math = bool(_MATH_FN.search(value)) and 'var(' in value
+    in_math = bool(_MATH_FN.search(value))
     if prop in ('box-shadow', 'text-shadow'):
         plain = low not in ('none', 'inherit', 'initial', 'unset') and not _is_only_vars(value)
         return {'shadow': 1} if plain else {}
-    if _RADIUS_PROP.match(prop) and not wraps_var_in_math:
-        return {'radius': sum(1 for m in _LENGTH.finditer(literal) if _nonzero(m.group(1)))}
-    if _SPACING_PROP.match(prop) and not wraps_var_in_math:
-        return {'spacing': _spacing_count(literal)}
-    if prop == 'font-size' and not wraps_var_in_math:
+    if _RADIUS_PROP.match(prop):
+        return {
+            'radius': sum(
+                1
+                for m in _LENGTH.finditer(literal)
+                if _nonzero(m.group(1)) and (m.group(2) or not in_math)
+            )
+        }
+    if _SPACING_PROP.match(prop):
+        return {'spacing': _spacing_count(literal, in_math)}
+    if prop == 'font-size':
         return {'font-size': int(any(m.group(2) for m in _LENGTH.finditer(literal)))}
     if prop == 'font-weight':
         return {'font-weight': int(_has_font_weight_literal(literal))}

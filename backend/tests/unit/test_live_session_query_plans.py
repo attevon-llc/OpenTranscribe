@@ -9,23 +9,32 @@ copy and every test is rolled back.
 
 from __future__ import annotations
 
+import contextlib
 import uuid as uuid_pkg
+from collections.abc import Callable
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 
 import pytest
+from app_plan import app_explain
 from app_plan import assert_index_used
 from app_plan import assert_no_seq_scan
 from app_plan import assert_no_sort
+from app_plan import capture
 from app_plan import explain_last
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.services.live import assembly_queries as aq
 from app.services.live import checkpoint_queries as cq
+from app.services.live import identity_carry_queries as icq
 from app.services.live import session_queries as q
 from app.services.live import sweeper_queries as sq
+from app.services.live import voiceprint_event_queries as vq
 from tests.db_session_support import add_user
 from tests.fixtures.seed_cache import Seed
 
@@ -284,3 +293,99 @@ def test_a_files_own_session_is_read_through_the_unique_media_file_index(seed_se
     )
 
     assert_no_seq_scan(plan, "live_session")
+
+
+def _live_calls(db: Session, user_id: int) -> dict[str, Callable[[], object]]:
+    """Every repository statement of the live domain that has no plan test of its own, by name."""
+    sid, suuid, fid = db.execute(
+        text("SELECT id, uuid, media_file_id FROM live_session WHERE state = 'open' LIMIT 1")
+    ).one()
+    now = datetime.now(UTC)
+    before = q.RecordingBefore(None, "", 1, "audio/wav", None, None)
+    return {
+        "lock_user_for_session_creation": lambda: q.lock_user_for_session_creation(db, user_id),
+        "file_uuid_of": lambda: q.file_uuid_of(db, fid),
+        "mark_open": lambda: q.mark_open(db, suuid, now),
+        "mark_ending": lambda: q.mark_ending(db, suuid, "client"),
+        "organization_uuid_of": lambda: q.organization_uuid_of(db, 1),
+        "lock_session_by_uuid": lambda: q.lock_session_by_uuid(db, suuid),
+        "get_file": lambda: q.get_file(db, fid),
+        "get_file_for_update": lambda: q.get_file_for_update(db, fid),
+        "revert_attached": lambda: q.revert_attached(db, sid, fid, "ended", before),
+        "reopen_for_retry": lambda: q.reopen_for_retry(db, suuid),
+        "delete_checkpoints": lambda: q.delete_checkpoints(db, sid),
+        "store_archive": lambda: q.store_archive(db, sid, "live/x/audio.wav", 1, "0" * 64),
+        "store_segments_report": lambda: q.store_segments_report(db, sid, {"layout": "segments"}),
+        "insert_checkpoint": lambda: cq.insert_checkpoint(db, sid, 10_000, {"segments": []}),
+        "record_progress": lambda: cq.record_progress(db, suuid, 10_000, None),
+        "last_checkpoint": lambda: cq.last_checkpoint(db, sid),
+        "attach_assembled": lambda: aq.attach_assembled(
+            db, fid, "live/x/audio.flac", 1, "audio/flac"
+        ),
+        "mark_file_failed": lambda: aq.mark_file_failed(db, fid, "failed", "unknown"),
+        "merge_archive": lambda: aq.merge_archive(db, sid, {"a": 1}),
+        "merge_archive_many": lambda: aq.merge_archive_many(db, [sid], {"a": 1}),
+        "lock_if_stale": lambda: sq.lock_if_stale(db, sid, "open", now),
+        "claim_for_discard": lambda: sq.claim_for_discard(db, sid, "open", now),
+        "claim_unopened": lambda: sq.claim_unopened(db, suuid),
+        "release_claim": lambda: sq.release_claim(db, sid, "open"),
+        "any_media_file": lambda: sq.any_media_file(db),
+        "file_is_live": lambda: icq.file_is_live(db, fid),
+        "speakers_by_ids": lambda: icq.speakers_by_ids(db, [1, 2, 3]),
+        "get_speaker": lambda: icq.get_speaker(db, 1),
+        "profile_exists": lambda: icq.profile_exists(db, 1),
+        "delete_speakers": lambda: icq.delete_speakers(db, [1, 2, 3]),
+        "user_uuid": lambda: vq.user_uuid(db, user_id),
+        "organization_uuid": lambda: vq.organization_uuid(db, 1),
+    }
+
+
+_LIVE_CASES = [
+    "lock_user_for_session_creation",
+    "file_uuid_of",
+    "mark_open",
+    "mark_ending",
+    "organization_uuid_of",
+    "lock_session_by_uuid",
+    "get_file",
+    "get_file_for_update",
+    "revert_attached",
+    "reopen_for_retry",
+    "delete_checkpoints",
+    "store_archive",
+    "store_segments_report",
+    "insert_checkpoint",
+    "record_progress",
+    "last_checkpoint",
+    "attach_assembled",
+    "mark_file_failed",
+    "merge_archive",
+    "merge_archive_many",
+    "lock_if_stale",
+    "claim_for_discard",
+    "claim_unopened",
+    "release_claim",
+    "any_media_file",
+    "file_is_live",
+    "speakers_by_ids",
+    "get_speaker",
+    "profile_exists",
+    "delete_speakers",
+    "user_uuid",
+    "organization_uuid",
+]
+
+
+@pytest.mark.parametrize("name", _LIVE_CASES)
+def test_each_live_statement_reads_an_index_never_a_table_scan(seed_session, seed_handle, name):
+    calls = _live_calls(seed_session, seed_handle["user"])
+    assert set(calls) == set(_LIVE_CASES)
+
+    def run() -> None:
+        with contextlib.suppress(NoResultFound):
+            calls[name]()
+
+    statements = capture(seed_session, run)
+    assert statements, f"{name} issued no statement"
+    for statement in statements:
+        assert_no_seq_scan(app_explain(seed_session, statement, forced=True))

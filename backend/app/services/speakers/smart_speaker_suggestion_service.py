@@ -361,7 +361,7 @@ class SmartSpeakerSuggestionService:
 
     @staticmethod
     def format_for_api(suggestions: list[ConsolidatedSuggestion]) -> list[dict[str, Any]]:
-        """Format consolidated suggestions for API response with clear type labels"""
+        """Format consolidated suggestions for API response with clear type labels."""
         formatted = []
 
         for suggestion in suggestions:

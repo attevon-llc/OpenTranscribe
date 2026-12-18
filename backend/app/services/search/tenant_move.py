@@ -404,8 +404,10 @@ def _discard_target(run: RebuildRun) -> None:
 
 
 def _abandon(run: RebuildRun, state: RebuildState, sentence: str | None) -> None:
-    """End a move that never flipped. The run leaves the slot LAST, so a new move of the same
-    tenant cannot claim it while the old copy is still being removed.
+    """End a move that never flipped.
+
+    The run leaves the slot LAST, so a new move of the same tenant cannot claim it while the old
+    copy is still being removed.
     """
     try:
         _discard_target(run)

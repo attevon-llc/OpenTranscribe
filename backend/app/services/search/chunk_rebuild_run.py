@@ -170,8 +170,9 @@ class RebuildRun:
 
 
 def space_stamp_of(index: str) -> str:
-    """The ``embedding_space`` value documents of ``index``'s family carry (``default`` for the
-    original family, else the space key its name carries).
+    """Return the ``embedding_space`` value documents of ``index``'s family carry.
+
+    ``default`` for the original family, else the space key its name carries.
     """
     key = topology.space_key_of_index(index)
     return DEFAULT_EMBEDDING_SPACE if key is None else key
@@ -341,8 +342,10 @@ def create_run(run: RebuildRun) -> bool:
 
 
 def reacquire(run: RebuildRun, state: RebuildState) -> bool:
-    """Move a run that left the slot (a tenant move in its window) back into ``state`` and take
-    the live lease. ``False`` when another run holds the slot (``uq_search_index_run_one_active``).
+    """Move a run that left the slot back into ``state`` and take the live lease.
+
+    The run left the slot because of a tenant move in its window. ``False`` when another run
+    holds the slot (``uq_search_index_run_one_active``).
     """
     from sqlalchemy.exc import IntegrityError
 

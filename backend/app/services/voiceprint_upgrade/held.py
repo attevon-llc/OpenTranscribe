@@ -66,8 +66,10 @@ def _only_in_legacy(source: str, doc_ids: list[str]) -> list[str]:
 def _legacy_only(
     run: RunRow, read_page: Callable[[Session, int, int], list[tuple[int, str]]], prefix: str
 ) -> tuple[int, list[str]]:
-    """Count (and sample) the documents ``prefix + uuid`` of one keyset walk that exist only in
-    the legacy index. A short read session per page; none is open during the OpenSearch reads.
+    """Count and sample the documents of one keyset walk that exist only in the legacy index.
+
+    The documents are ``prefix + uuid``. A short read session per page; none is open during the
+    OpenSearch reads.
     """
     count, after = 0, 0
     sample: list[str] = []
@@ -83,8 +85,10 @@ def _legacy_only(
 
 
 def unmigrated_held_voices(run: RunRow) -> HeldGap:
-    """Every held voice of the run (speaker, profile centroid, cluster centroid) with a legacy
-    document and no v5 copy.
+    """Return every held voice of the run.
+
+    A held voice is a speaker, profile centroid or cluster centroid with a legacy document and
+    no v5 copy.
     """
     speakers, speaker_uuids = _legacy_only(
         run, lambda db, after, limit: holds.held_items_page(db, run.id, after, limit), ""

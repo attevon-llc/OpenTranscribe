@@ -135,8 +135,10 @@ def stamp_completion_time(file: MediaFile, when: datetime) -> None:
 
 
 def _quarantined_reader(db: Session, file_id: int) -> Callable[[], bool]:
-    """Read the file's committed ``is_quarantined`` afresh (READ COMMITTED: each call sees
-    the latest commit), for ``media_revocation.settle_file`` to converge on.
+    """Read the file's committed ``is_quarantined`` afresh.
+
+    READ COMMITTED: each call sees the latest commit. ``media_revocation.settle_file`` converges
+    on it.
 
     Each read ends its transaction before returning: ``settle_file`` makes storage calls
     between reads, and the request's connection must not sit idle in a transaction across

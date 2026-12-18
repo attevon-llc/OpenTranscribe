@@ -349,7 +349,7 @@ def add_speaker_embedding(
     merged_from: list[str] | None = None,
     model_revision: str | None = None,
 ) -> dict[str, Any] | None:
-    """Add a speaker embedding to OpenSearch with collection support
+    """Add a speaker embedding to OpenSearch with collection support.
 
     Args:
         speaker_id: ID of the speaker in the database (for internal queries)

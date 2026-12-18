@@ -215,7 +215,7 @@ def msearch_profile_knn_batch(
 
 
 def get_profile_embedding(profile_uuid: str, *, strict: bool = False) -> list[float] | None:
-    """Get the embedding vector for a speaker profile from OpenSearch
+    """Get the embedding vector for a speaker profile from OpenSearch.
 
     Args:
         profile_uuid: UUID of the speaker profile

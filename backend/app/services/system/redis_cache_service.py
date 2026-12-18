@@ -222,8 +222,9 @@ class RedisCacheService:
     # ------------------------------------------------------------------
 
     def _push_invalidation(self, user_id: int, scope: str) -> None:
-        """Push a cache invalidation notification through the existing
-        Redis pub/sub channel so the frontend can refresh stale data.
+        """Push a cache invalidation notification so the frontend can refresh stale data.
+
+        It goes through the existing Redis pub/sub channel.
 
         Uses the same ``websocket_notifications`` channel that the
         WebSocket subscriber in ``app.api.websockets.redis_bridge`` listens on.

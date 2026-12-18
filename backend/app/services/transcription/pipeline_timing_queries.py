@@ -72,8 +72,10 @@ def timing_public_ids(
 
 
 def insert_stage_records(db: Session, rows: list[dict[str, Any]]) -> None:
-    """Insert every row in ONE statement. ``rows`` carry the columns of ``PipelineStageRecord``
-    except ``id`` and ``uuid``, which are assigned here (the public key is never client input).
+    """Insert every row in ONE statement.
+
+    ``rows`` carry the columns of ``PipelineStageRecord`` except ``id`` and ``uuid``, which are
+    assigned here (the public key is never client input).
     """
     if rows:
         db.execute(

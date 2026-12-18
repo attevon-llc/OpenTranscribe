@@ -255,8 +255,9 @@ def _finalize_media_ingest(
     file_size: int,
     content_type: str,
 ) -> WatchSourceFile:
-    """Steps 4-8: create the ``MediaFile`` row, upload to MinIO, apply
-    collections/tags, finalize the tracking row, then notify and dispatch the
+    """Run steps 4-8 of an import.
+
+    Create the ``MediaFile`` row, upload to MinIO, apply collections/tags, finalize the tracking row, then notify and dispatch the
     transcription pipeline.
 
     A separate function, not an inline tail, because "did dedup let this import
@@ -488,9 +489,10 @@ def _add_tags(db: Session, file_id: int, tag_names: list[str], user_id: int) -> 
 
 
 def _dispatch_pipeline(media_file: MediaFile, user_id: int, source: WatchSource) -> str | None:
-    """Fire the shared upload tail. Returns None on success, or failure text to persist —
-    the import is already committed by the time this runs, so a swallowed failure here
-    is invisible (issue #906).
+    """Fire the shared upload tail.
+
+    Returns None on success, or failure text to persist — the import is already committed by the
+    time this runs, so a swallowed failure here is invisible (issue #906).
     """
     try:
         from app.services.files.upload_dispatch import dispatch_upload_pipeline

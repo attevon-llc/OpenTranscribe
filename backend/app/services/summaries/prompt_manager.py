@@ -1,4 +1,4 @@
-"""Prompt management utilities for AI summarization"""
+"""Prompt management utilities for AI summarization."""
 
 import logging
 import uuid
@@ -24,7 +24,7 @@ def get_user_active_prompt(
     db: Session | None = None,
     prompt_uuid: str | None = None,
 ) -> str:
-    """Get the active summary prompt for a user, falling back to system default
+    """Get the active summary prompt for a user, falling back to system default.
 
     Args:
         user_id: User ID to get prompt for (None for system default)

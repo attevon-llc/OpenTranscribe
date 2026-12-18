@@ -122,7 +122,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         output_language_name: str = "English",
         organization_context: str = "",
     ) -> dict[str, Any]:
-        """Process single transcript chunk"""
+        """Process single transcript chunk."""
         formatted_prompt = prompt_template.format(
             transcript=transcript,
             speaker_data=json.dumps(speaker_data or {}, indent=2),
@@ -271,7 +271,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         output_language_name: str = "English",
         organization_context: str = "",
     ) -> dict[str, Any]:
-        """Summarize a single section"""
+        """Summarize a single section."""
         formatted_prompt = prompt_template.format(
             transcript=chunk,
             speaker_data=json.dumps(speaker_data or {}, indent=2),
@@ -351,7 +351,7 @@ class LLMSummarizationMixin(LLMChunkingMixin, LLMJsonExtractMixin):
         output_language_name: str = "English",
         organization_context: str = "",
     ) -> dict[str, Any]:
-        """Combine multiple section summaries into final summary"""
+        """Combine multiple section summaries into final summary."""
         # Numbering the slices explicitly is what lets the model tell "nothing in
         # this span" apart from "nothing in the whole recording".
         labelled_sections = [

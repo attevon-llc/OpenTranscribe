@@ -101,8 +101,10 @@ def update_speakers_in_opensearch(
 def propagate_profile_assignment(
     self: "SpeakerMatchingService", matched_speaker_id: int, profile_id: int, user_id: int
 ) -> None:
-    """When a speaker is assigned to a profile, find and update other similar speakers
-    with the same profile assignment.
+    """Propagate a profile assignment to other similar speakers.
+
+    When a speaker is assigned to a profile, find and update other similar speakers with the same
+    profile assignment.
 
     Args:
         matched_speaker_id: ID of the speaker that was just assigned to a profile

@@ -1,4 +1,4 @@
-"""Has an erased organization member's data come back? (issue #1355, work package M)
+"""Has an erased organization member's data come back? (issue #1355, work package M).
 
 An ``org_member`` erasure never deletes the ``user`` row, so "does the subject exist" cannot
 detect a restore. The signal here is the rows themselves, bounded by time: an org-stamped row the

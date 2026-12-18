@@ -58,7 +58,7 @@ def update_speaker_segment_count(speaker_uuid: str, segment_count: int) -> bool:
 def update_speaker_display_name(
     speaker_uuid: str, display_name: str | None
 ) -> dict[str, Any] | None:
-    """Update the display name of a speaker in OpenSearch
+    """Update the display name of a speaker in OpenSearch.
 
     Args:
         speaker_uuid: UUID of the speaker
@@ -99,7 +99,7 @@ def update_speaker_profile(
     verified: bool = False,
     display_name: str | None = None,
 ) -> dict[str, Any] | None:
-    """Update the profile assignment of a speaker in OpenSearch
+    """Update the profile assignment of a speaker in OpenSearch.
 
     Args:
         speaker_uuid: UUID of the speaker

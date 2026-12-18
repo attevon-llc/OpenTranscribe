@@ -257,8 +257,9 @@ class ProfileEmbeddingService:
 
     @staticmethod
     def update_profile_embedding(db: Session, profile_id: int, *, strict: bool = False) -> bool:
-        """Update the consolidated embedding for a speaker profile by averaging
-        all embeddings from speakers assigned to this profile.
+        """Update the consolidated embedding for a speaker profile.
+
+        Averages all embeddings from speakers assigned to this profile.
 
         Args:
             db: Database session

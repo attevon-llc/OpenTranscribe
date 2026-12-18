@@ -1,5 +1,6 @@
-"""Applying the outcome of matching one speaker: what a found match is allowed to do, then the
-record it leaves, or the handling of no match.
+"""Applying the outcome of matching one speaker.
+
+What a found match is allowed to do, then the record it leaves, or the handling of no match.
 """
 
 import logging

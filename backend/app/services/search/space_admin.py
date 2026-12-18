@@ -90,8 +90,9 @@ def _personal_catalog_model(db: Session) -> str:
 
 
 def allowed_models(db: Session, organization_id: int | None) -> list[str]:
-    """The catalog models this tenant's admin may pick (everything served for the personal scope,
-    which only a platform admin changes).
+    """Return the catalog models this tenant's admin may pick.
+
+    Everything served, for the personal scope, which only a platform admin changes.
     """
     if organization_id is None:
         return list(OPENSEARCH_EMBEDDING_MODELS)

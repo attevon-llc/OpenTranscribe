@@ -49,7 +49,7 @@ def speaker_embedding_indices() -> list[str]:
 def merge_speaker_embeddings(
     source_speaker_uuid: str, target_speaker_uuid: str, new_collection_ids: list[int]
 ) -> dict[str, Any] | None:
-    """Merge two speaker embeddings (used when combining speakers)
+    """Merge two speaker embeddings (used when combining speakers).
 
     Args:
         source_speaker_uuid: UUID of speaker to merge from

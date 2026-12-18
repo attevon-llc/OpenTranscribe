@@ -390,8 +390,10 @@ def _cancel_requested(media_file: MediaFile | None, run_id: str) -> bool:
 
 
 def run_status(run_id: str) -> str:
-    """``"current"``, ``"finished"`` (terminal, or replaced by a newer run), ``"cancelled"``
-    (its file is being cancelled) or ``"unknown"``.
+    """Classify a run as current, finished, cancelled or unknown.
+
+    ``"current"``, ``"finished"`` (terminal, or replaced by a newer run), ``"cancelled"`` (its file
+    is being cancelled) or ``"unknown"``.
 
     ``unknown`` covers a missing Task row and an unreadable database alike: the broker reaper
     leaves such a message alone rather than act on a guess. ``cancelled`` must never be run

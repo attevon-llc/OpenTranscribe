@@ -37,8 +37,9 @@ CHUNKS_ALIAS_NAME = "transcript_search"
 
 @dataclass(frozen=True)
 class AdditiveMappingStep:
-    """One MINOR, non-destructive mapping change: new fields, nothing that could
-    conflict with what is already indexed.
+    """One MINOR, non-destructive mapping change.
+
+    New fields, nothing that could conflict with what is already indexed.
 
     Contrast with ``_INDEX_VERSION`` (MAJOR): that number names a change big
     enough to need a full reindex — a changed analyzer, a field whose TYPE

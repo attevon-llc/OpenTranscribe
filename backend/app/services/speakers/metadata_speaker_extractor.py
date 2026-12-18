@@ -521,8 +521,9 @@ def cross_reference_attributes(
 
 
 def _map_gender_guess(raw: str) -> str:
-    """Map a global-gender-predictor result ("Male"/"Female"/"Unknown") to our
-    simplified categories.
+    """Map a global-gender-predictor result to our simplified categories.
+
+    The predictor answers "Male", "Female" or "Unknown".
     """
     lowered = (raw or "").lower()
     if lowered == "male":

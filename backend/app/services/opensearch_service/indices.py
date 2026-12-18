@@ -34,8 +34,10 @@ logger = logging.getLogger(__name__)
 
 
 def speaker_index_body(dimension: int, meta: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Settings and mappings of a speaker index: ``speakers_v5`` and, until the voiceprint upgrade
-    deletes them, the legacy v3 and v4 (they differ only in ``dimension``).
+    """Settings and mappings of a speaker index.
+
+    ``speakers_v5`` and, until the voiceprint upgrade deletes them, the legacy v3 and v4 (they
+    differ only in ``dimension``).
 
     Args:
         dimension: The ``knn_vector`` dimension (256 for v5).
@@ -297,6 +299,7 @@ def ensure_indices_exist() -> None:
 
 def create_speaker_index_v4(index_name: str | None = None) -> bool:
     """Create a new speaker index with v4 dimensions (256-dim).
+
     Used for migration from v3 to v4.
 
     Args:

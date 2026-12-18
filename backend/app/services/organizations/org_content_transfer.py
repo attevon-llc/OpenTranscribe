@@ -93,8 +93,10 @@ _TABLES: tuple[tuple[str, Any, str], ...] = (
 
 
 class TransferError(Exception):
-    """A refusal with a stable ``code``: ``organization_not_found``, ``same_user``,
-    ``not_an_org_admin`` (the target), ``target_not_active``, ``no_transfer_target``.
+    """A refusal with a stable ``code``.
+
+    ``organization_not_found``, ``same_user``, ``not_an_org_admin`` (the target),
+    ``target_not_active``, ``no_transfer_target``.
     """
 
     def __init__(self, code: str, message: str):
@@ -105,9 +107,10 @@ class TransferError(Exception):
 
 @dataclass
 class TransferResult:
-    """What moved. ``counts`` holds rows re-owned per kind; ``skipped_held`` the held files left
-    with their owner; ``skipped_conflict`` rows left because the target already has one of the
-    same name (a unique index), per kind.
+    """What moved. ``counts`` holds rows re-owned per kind.
+
+    ``skipped_held`` the held files left with their owner; ``skipped_conflict`` rows left because
+    the target already has one of the same name (a unique index), per kind.
     """
 
     organization_id: int
@@ -127,7 +130,9 @@ class TransferResult:
 
 
 def default_target(db: Session, organization_id: int, *, from_user_id: int) -> int | None:
-    """The organization's owner when that is another active admin, else the longest-standing
+    """Pick who receives a removed admin's content.
+
+    The organization's owner when that is another active admin, else the longest-standing
     active admin who is not ``from_user_id``; None when there is nobody.
     """
     admins = queries.active_admin_ids(db, organization_id, excluding=from_user_id)
@@ -284,8 +289,10 @@ def _chunks(items: list[Any]) -> list[list[Any]]:
 
 
 class RestampIncompleteError(Exception):
-    """Some documents were left unstamped (a version conflict with a concurrent write, or a
-    per-document failure). Raised so the task's retry runs the same idempotent restamp again.
+    """Some documents were left unstamped.
+
+    A version conflict with a concurrent write, or a per-document failure. Raised so the task's
+    retry runs the same idempotent restamp again.
     """
 
 

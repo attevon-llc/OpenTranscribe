@@ -24,8 +24,10 @@ logger.addFilter(MessageFreeTracebackFilter())
 
 
 def _smb_errors(*extra: type[Exception]) -> tuple[type[Exception], ...]:
-    """What an SMB call raises. ``smbprotocol`` is absent from the lite image, so it is
-    imported when an error is being classified, not at module import.
+    """What an SMB call raises.
+
+    ``smbprotocol`` is absent from the lite image, so it is imported when an error is being
+    classified, not at module import.
     """
     try:
         from smbprotocol.exceptions import SMBException

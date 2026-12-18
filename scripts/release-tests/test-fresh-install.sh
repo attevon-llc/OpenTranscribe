@@ -110,12 +110,12 @@ DO_FORCE=0
 source "$LIB_DIR/scenario.sh"
 
 # ─── Argument parsing ───────────────────────────────────────────────────────
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
-        --cleanup)   DO_CLEANUP=1 ;;
-        --force)     DO_FORCE=1 ;;
-        --yes)       export OT_RELEASE_TEST_YES=1 ;;
-        --help|-h)
+        --cleanup) DO_CLEANUP=1 ;;
+        --force) DO_FORCE=1 ;;
+        --yes) export OT_RELEASE_TEST_YES=1 ;;
+        --help | -h)
             scenario_usage_head "$0"
             cat <<EOF
 Env:
@@ -129,15 +129,17 @@ Env:
 EOF
             exit 0
             ;;
-        *) echo "unknown arg: $1" >&2; exit 2 ;;
+        *)
+            echo "unknown arg: $1" >&2; exit 2
+            ;;
     esac
     shift
 done
 
 export TEST_SCENARIO TEST_PROJECT_NAME TEST_ROOT TEST_LABEL
 export TEST_FRONTEND_PORT TEST_BACKEND_PORT TEST_FLOWER_PORT TEST_POSTGRES_PORT \
-       TEST_REDIS_PORT TEST_MINIO_PORT TEST_MINIO_CONSOLE_PORT TEST_OPENSEARCH_PORT \
-       TEST_DOCS_PORT TEST_PORTS
+    TEST_REDIS_PORT TEST_MINIO_PORT TEST_MINIO_CONSOLE_PORT TEST_OPENSEARCH_PORT \
+    TEST_DOCS_PORT TEST_PORTS
 
 # ─── Source library ─────────────────────────────────────────────────────────
 # shellcheck source=lib/guardrails.sh
@@ -172,7 +174,7 @@ export OT_TEST_IMAGE_TAG="$LOCAL_IMAGE_TAG"
 gr_log "version under test: $LOCAL_IMAGE_TAG (from ${TO_VERSION:+TO_VERSION}${TO_VERSION:-VERSION file})"
 
 # ─── Cleanup mode ───────────────────────────────────────────────────────────
-if (( DO_CLEANUP == 1 )); then
+if ((DO_CLEANUP == 1)); then
     gr_log "cleanup requested"
     gr_cleanup "$TEST_ROOT_DEFAULTED"
     exit 0
@@ -185,7 +187,7 @@ PHASE_DIR="$TEST_ROOT/.phase"
 mkdir -p "$PHASE_DIR"
 TEST_ASSERT_LEDGER="$PHASE_DIR/assertions.ledger"
 export TEST_ASSERT_LEDGER
-(( DO_FORCE == 0 )) || rm -f "$TEST_ASSERT_LEDGER"
+((DO_FORCE == 0)) || rm -f "$TEST_ASSERT_LEDGER"
 
 # ─── Phase implementations ──────────────────────────────────────────────────
 
@@ -287,8 +289,8 @@ phase_02_run_one_liner() {
         OPENTRANSCRIBE_UNATTENDED=1 \
         WHISPER_MODEL="${WHISPER_MODEL:-large-v3-turbo}" \
         GPU_DEVICE_ID="$TEST_GPU_DEVICE_ID" \
-        bash "$installer" "${installer_args[@]+"${installer_args[@]}"}" \
-        || gr_die "one-liner failed"
+        bash "$installer" "${installer_args[@]+"${installer_args[@]}"}" ||
+        gr_die "one-liner failed"
 
     popd >/dev/null
 }
@@ -322,10 +324,10 @@ phase_03_pin_local_image() {
     if grep -q '^OT_IMAGE_TAG=' "$target/.env"; then
         sed -i "s|^OT_IMAGE_TAG=.*|OT_IMAGE_TAG=${LOCAL_IMAGE_TAG}|" "$target/.env"
     else
-        echo "OT_IMAGE_TAG=${LOCAL_IMAGE_TAG}" >> "$target/.env"
+        echo "OT_IMAGE_TAG=${LOCAL_IMAGE_TAG}" >>"$target/.env"
     fi
     # `./opentranscribe.sh version` falls back to this file when the stack is down.
-    echo "${LOCAL_IMAGE_TAG}" > "$target/VERSION"
+    echo "${LOCAL_IMAGE_TAG}" >"$target/VERSION"
 
     if [[ "$USE_HUB_IMAGES" == "true" ]]; then
         # Hub mode: remove any cached local image first so Docker is forced to
@@ -378,7 +380,7 @@ phase_03_pin_local_image() {
         # TEST_ROOT is timestamped so this directory should not exist yet.
         if [[ -d "$model_cache_dir/huggingface/hub" ]]; then
             gr_die "model cache at $model_cache_dir/huggingface/hub already exists — " \
-                   "this would skip model downloads. Delete it or use a fresh TEST_ROOT."
+                "this would skip model downloads. Delete it or use a fresh TEST_ROOT."
         fi
         gr_log "hub mode: model cache is empty — models will download from HuggingFace on first start (fresh-user path)"
     elif [[ -n "${OT_COLD_CACHE_SEED:-}" ]] && mc_cold_seed_usable "$OT_COLD_CACHE_SEED"; then
@@ -393,7 +395,7 @@ phase_03_pin_local_image() {
         gr_log "seeding model cache from Scenario D's cold download ($OT_COLD_CACHE_SEED) …"
         mc_seed_cache "$OT_COLD_CACHE_SEED" "$model_cache_dir" \
             nltk_data engine
-        echo "cold-download:$OT_COLD_CACHE_SEED" > "$TEST_ROOT/model-cache-source.txt"
+        echo "cold-download:$OT_COLD_CACHE_SEED" >"$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from the cold-cache downloader run"
     elif [[ -d "$shared_cache" && -f "$shared_cache/.seeded-from-live" ]]; then
         # Repair the SHARED cache first (it once lacked a subdirectory this scenario asked for
@@ -406,7 +408,7 @@ phase_03_pin_local_image() {
         # files are real copies. See lib/model-cache.sh.
         mc_seed_cache "$shared_cache" "$model_cache_dir" \
             huggingface nltk_data engine
-        echo "shared-warm:$shared_cache" > "$TEST_ROOT/model-cache-source.txt"
+        echo "shared-warm:$shared_cache" >"$TEST_ROOT/model-cache-source.txt"
         gr_ok "model cache seeded from $shared_cache"
     else
         if [[ -n "${OT_COLD_CACHE_SEED:-}" ]]; then
@@ -419,7 +421,7 @@ phase_03_pin_local_image() {
     mc_require_engine_models "$model_cache_dir"
 
     # Recorded so phase 04 can check what the SHIPPED permission fix did to it.
-    echo "$model_cache_dir" > "$TEST_ROOT/model-cache-dir.txt"
+    echo "$model_cache_dir" >"$TEST_ROOT/model-cache-dir.txt"
     gr_ok "model cache pre-created at $model_cache_dir (ownership left to opentranscribe.sh start)"
 
     # Override GPU_DEVICE_ID in the .env if a non-default was requested
@@ -428,7 +430,7 @@ phase_03_pin_local_image() {
             sed -i.bak "s|^GPU_DEVICE_ID=.*|GPU_DEVICE_ID=$TEST_GPU_DEVICE_ID|" "$target/.env"
             rm -f "$target/.env.bak"
         else
-            echo "GPU_DEVICE_ID=$TEST_GPU_DEVICE_ID" >> "$target/.env"
+            echo "GPU_DEVICE_ID=$TEST_GPU_DEVICE_ID" >>"$target/.env"
         fi
         gr_ok "pinned GPU_DEVICE_ID=$TEST_GPU_DEVICE_ID in .env"
     fi
@@ -454,7 +456,7 @@ phase_03_pin_local_image() {
         if grep -q "^${key}=" "$env_file"; then
             sed -i "s|^${key}=.*|${kv}|" "$env_file"
         else
-            echo "$kv" >> "$env_file"
+            echo "$kv" >>"$env_file"
         fi
     done
     gr_ok "bootstrap admin credential set for the hardened install ($TEST_ADMIN_EMAIL)"
@@ -467,14 +469,14 @@ REPORT_INITIALISED=0
 _init_report() {
     TEST_REPORT_FILE="$TEST_ROOT/REPORT.md"
     export TEST_REPORT_FILE
-    (( REPORT_INITIALISED == 0 )) || return 0
+    ((REPORT_INITIALISED == 0)) || return 0
     REPORT_INITIALISED=1
     # A resumed run must not erase the verdicts already recorded: the report is the only place a
     # FAIL from an earlier process is still written down. Only --force starts a new report.
-    if [[ -s "$TEST_REPORT_FILE" ]] && (( DO_FORCE == 0 )); then
+    if [[ -s "$TEST_REPORT_FILE" ]] && ((DO_FORCE == 0)); then
         return 0
     fi
-    : > "$TEST_REPORT_FILE"
+    : >"$TEST_REPORT_FILE"
     {
         echo "# Release Test Report — $TEST_SCENARIO"
         echo ""
@@ -486,7 +488,7 @@ _init_report() {
         echo ""
         echo "| Status | Assertion | Detail |"
         echo "|---|---|---|"
-    } >> "$TEST_REPORT_FILE"
+    } >>"$TEST_REPORT_FILE"
 }
 
 # _assert_model_cache_repaired MODEL_CACHE_DIR
@@ -497,7 +499,9 @@ _init_report() {
 #   model download.
 _assert_model_cache_repaired() {
     local cache="$1"
-    [[ -d "$cache" ]] || { as_record SKIP "model cache repaired by the shipped permission fix" "no cache dir at $cache"; return 0; }
+    [[ -d "$cache" ]] || {
+        as_record SKIP "model cache repaired by the shipped permission fix" "no cache dir at $cache"; return 0
+    }
     local stray
     stray="$(find "$cache" ! -uid 1000 -print -quit 2>/dev/null || true)"
     if [[ -z "$stray" ]]; then
@@ -508,8 +512,8 @@ _assert_model_cache_repaired() {
         "first offender: $stray — opentranscribe.sh's fix_model_cache_permissions left it"
     gr_warn "repairing the model cache so the rest of the run still measures something"
     docker run --rm -v "$cache:/m" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 sh -c \
-        "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 \
-        || gr_warn "repair chown failed too — model downloads will probably fail"
+        "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 ||
+        gr_warn "repair chown failed too — model downloads will probably fail"
 }
 
 phase_04_start_stack() {
@@ -539,7 +543,10 @@ phase_04_start_stack() {
     # stays in phase 03 where it belongs — none of it belongs in the shipped script.
     pushd "$target" >/dev/null
     gr_log "running './opentranscribe.sh start' (the shipped entry point)"
-    ./opentranscribe.sh start || { popd >/dev/null; gr_die "'./opentranscribe.sh start' failed"; }
+    ./opentranscribe.sh start || {
+        popd >/dev/null
+        gr_die "'./opentranscribe.sh start' failed"
+    }
     popd >/dev/null
 
     # What did the shipped selector actually choose? Asserted here, before the 900s
@@ -585,7 +592,7 @@ phase_06_api_smoke() {
     as_assert_eq "docs container runs the version under test" \
         "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" "$docs_image"
     if docs_code=$(curl -o /dev/null -s -w '%{http_code}' --max-time 15 \
-                        "http://localhost:${TEST_DOCS_PORT}/docs/"); then
+        "http://localhost:${TEST_DOCS_PORT}/docs/"); then
         as_assert_http "docs site serves /docs/" 200 "$docs_code"
     else
         as_record FAIL "docs site serves /docs/" "curl failed against http://localhost:${TEST_DOCS_PORT}/docs/"
@@ -604,8 +611,8 @@ phase_06_api_smoke() {
     local api_code docs_enabled
     # python-dotenv, not grep/cut (issue #590).
     docs_enabled=$(python3 "$SCRIPT_DIR/../lib/env_reader.py" \
-        "$TEST_ROOT/install/opentranscribe/.env" ENABLE_API_DOCS \
-        | tr '[:upper:]' '[:lower:]' || true)
+        "$TEST_ROOT/install/opentranscribe/.env" ENABLE_API_DOCS |
+        tr '[:upper:]' '[:lower:]' || true)
     api_code=$(curl -o /dev/null -s -w '%{http_code}' "http://localhost:${TEST_BACKEND_PORT}/api/docs")
     if [[ "$docs_enabled" == "true" || "$docs_enabled" == "1" || "$docs_enabled" == "yes" ]]; then
         as_assert_http "backend GET /api/docs (ENABLE_API_DOCS opted in)" 200 "$api_code"
@@ -632,22 +639,24 @@ phase_06_api_smoke() {
         while IFS= read -r f; do
             media_files+=("$f")
         done < <(find "$TEST_MEDIA_DIR" -maxdepth 1 -type f \
-                    \( -iname "*.mp3" -o -iname "*.m4a" \
-                       -o -iname "*.wav" -o -iname "*.flac" -o -iname "*.ogg" \) \
-                    -size "-$TEST_MEDIA_MAX_SIZE" | sort | head -2)
+            \( -iname "*.mp3" -o -iname "*.m4a" \
+            -o -iname "*.wav" -o -iname "*.flac" -o -iname "*.ogg" \) \
+            -size "-$TEST_MEDIA_MAX_SIZE" | sort | head -2)
         test_video="$(ac_find_test_video "$TEST_MEDIA_DIR" "$TEST_MEDIA_MAX_SIZE")"
         if [[ -n "$test_video" ]]; then
             media_files+=("$test_video")
         else
             as_record FAIL "no video in $TEST_MEDIA_DIR" "run ./scripts/release-tests/provision-test-media.sh (release-test-clip-v.mp4)"
         fi
-        if (( ${#media_files[@]} == 0 )); then
+        if ((${#media_files[@]} == 0)); then
             as_record FAIL "no media files found in $TEST_MEDIA_DIR (need at least one .mp3/.m4a/.wav/.mp4 under 5 MB)"
         else
             local file_ids=()
             for path in "${media_files[@]}"; do
                 local fid
-                fid=$(ac_upload_file "$path") || { as_record FAIL "upload $(basename "$path")"; continue; }
+                fid=$(ac_upload_file "$path") || {
+                    as_record FAIL "upload $(basename "$path")"; continue
+                }
                 file_ids+=("$fid")
                 as_record PASS "upload accepted: $(basename "$path") (uuid=$fid)"
             done
@@ -677,7 +686,7 @@ phase_06_api_smoke() {
             if [[ "$TEST_USE_GPU" == "true" ]]; then
                 local engine_smoke_rc=0 engine_smoke_out=""
                 if engine_smoke_out=$("$REPO_ROOT/scripts/engine/engine-smoke.sh" --json \
-                        --project "$GR_SCENARIO_PROJECT" 2>&1); then
+                    --project "$GR_SCENARIO_PROJECT" 2>&1); then
                     engine_smoke_rc=0
                 else
                     engine_smoke_rc=$?
@@ -707,7 +716,7 @@ phase_06_api_smoke() {
             diar_verdict=$(ac_diar_engine_verdict "$fid" "opentranscribe-celery-worker" "30m")
             diar_verdict_source="${diar_verdict#*:}"
             case "$diar_verdict" in
-                native:db|engine:db)
+                native:db | engine:db)
                     as_record PASS "native diarizer served the completed file ($fid, source=$diar_verdict_source)"
                     ;;
                 native:log)
@@ -734,7 +743,7 @@ phase_06_api_smoke() {
                     as_record FAIL "native diarizer served the completed file ($fid)" \
                         "file record unreachable and opentranscribe-celery-worker is not running"
                     ;;
-                unknown:db|unknown:log)
+                unknown:db | unknown:log)
                     as_record FAIL "native diarizer served the completed file ($fid)" \
                         "could not determine which engine served this job (verdict=$diar_verdict)"
                     ;;
@@ -813,7 +822,7 @@ phase_08_summary() {
     {
         echo ""
         echo "Finished: $(date -Iseconds)"
-    } >> "$TEST_REPORT_FILE"
+    } >>"$TEST_REPORT_FILE"
 }
 
 # ─── Driver ─────────────────────────────────────────────────────────────────

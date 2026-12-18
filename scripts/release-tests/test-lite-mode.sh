@@ -124,12 +124,12 @@ DO_FORCE=0
 source "$LIB_DIR/scenario.sh"
 
 # ─── Argument parsing ───────────────────────────────────────────────────────
-while (( $# > 0 )); do
+while (($# > 0)); do
     case "$1" in
-        --cleanup)   DO_CLEANUP=1 ;;
-        --force)     DO_FORCE=1 ;;
-        --yes)       export OT_RELEASE_TEST_YES=1 ;;
-        --help|-h)
+        --cleanup) DO_CLEANUP=1 ;;
+        --force) DO_FORCE=1 ;;
+        --yes) export OT_RELEASE_TEST_YES=1 ;;
+        --help | -h)
             scenario_usage_head "$0"
             cat <<EOF
 Env:
@@ -140,15 +140,17 @@ Env:
 EOF
             exit 0
             ;;
-        *) echo "unknown arg: $1" >&2; exit 2 ;;
+        *)
+            echo "unknown arg: $1" >&2; exit 2
+            ;;
     esac
     shift
 done
 
 export TEST_SCENARIO TEST_PROJECT_NAME TEST_ROOT TEST_LABEL
 export TEST_FRONTEND_PORT TEST_BACKEND_PORT TEST_FLOWER_PORT TEST_POSTGRES_PORT \
-       TEST_REDIS_PORT TEST_MINIO_PORT TEST_MINIO_CONSOLE_PORT TEST_OPENSEARCH_PORT \
-       TEST_MOCK_ASR_PORT TEST_MOCK_LLM_PORT TEST_PORTS
+    TEST_REDIS_PORT TEST_MINIO_PORT TEST_MINIO_CONSOLE_PORT TEST_OPENSEARCH_PORT \
+    TEST_MOCK_ASR_PORT TEST_MOCK_LLM_PORT TEST_PORTS
 
 # ─── Source library ─────────────────────────────────────────────────────────
 # shellcheck source=lib/guardrails.sh
@@ -182,7 +184,7 @@ export OT_TEST_IMAGE_TAG="$LOCAL_IMAGE_TAG"
 gr_log "version under test: $LOCAL_IMAGE_TAG"
 
 # ─── Cleanup mode ───────────────────────────────────────────────────────────
-if (( DO_CLEANUP == 1 )); then
+if ((DO_CLEANUP == 1)); then
     gr_log "cleanup requested"
     gr_cleanup "$TEST_ROOT_DEFAULTED"
     exit 0
@@ -195,7 +197,7 @@ PHASE_DIR="$TEST_ROOT/.phase"
 mkdir -p "$PHASE_DIR"
 TEST_ASSERT_LEDGER="$PHASE_DIR/assertions.ledger"
 export TEST_ASSERT_LEDGER
-(( DO_FORCE == 0 )) || rm -f "$TEST_ASSERT_LEDGER"
+((DO_FORCE == 0)) || rm -f "$TEST_ASSERT_LEDGER"
 
 # ─── Phase implementations ──────────────────────────────────────────────────
 
@@ -306,7 +308,7 @@ phase_03_pin_and_layer_overlays() {
         echo ""
         echo "BACKEND_LITE_IMAGE=davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}"
         echo "PULL_POLICY=never"
-    } >> "$target/.env"
+    } >>"$target/.env"
 
     # deploy/compose/dev/docker-compose.mock-asr.yml (as of Phase 3) already sets
     # GLADIA_API_BASE_URL: http://mock-asr:5198 directly on the backend and
@@ -349,17 +351,17 @@ phase_03_pin_and_layer_overlays() {
     mc_require_engine_models "$model_cache_dir"
 
     docker run --rm -v "$model_cache_dir:/m" busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 sh -c \
-        "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 || \
+        "$(mc_scoped_chown_script /m u+w)" >/dev/null 2>&1 ||
         gr_warn "could not chown $model_cache_dir to 1000:999 (model downloads may fail)"
 
     local env_file="$target/.env"
     for kv in "INITIAL_ADMIN_EMAIL=$TEST_ADMIN_EMAIL" "INITIAL_ADMIN_PASSWORD=$TEST_ADMIN_PASSWORD" \
-              "MOCK_ASR_PORT=$TEST_MOCK_ASR_PORT" "MOCK_LLM_PORT=$TEST_MOCK_LLM_PORT"; do
+        "MOCK_ASR_PORT=$TEST_MOCK_ASR_PORT" "MOCK_LLM_PORT=$TEST_MOCK_LLM_PORT"; do
         local key="${kv%%=*}"
         if grep -q "^${key}=" "$env_file"; then
             sed -i "s|^${key}=.*|${kv}|" "$env_file"
         else
-            echo "$kv" >> "$env_file"
+            echo "$kv" >>"$env_file"
         fi
     done
     gr_ok "bootstrap admin credential + mock ports set in .env"
@@ -397,12 +399,12 @@ phase_05_wait_for_health() {
 
 phase_06_topology_check() {
     local report="$TEST_ROOT/topology.txt"
-    : > "$report"
+    : >"$report"
 
     local verdict_json
     if verdict_json=$("$REPO_ROOT/scripts/test/lite-smoke.sh" --project "$TEST_PROJECT_NAME" --json 2>&1); then
         echo "lite-smoke.sh: PASS" | tee -a "$report"
-        echo "$verdict_json" >> "$report"
+        echo "$verdict_json" >>"$report"
     else
         local exit_code=$?
         if [[ $exit_code -eq 4 ]]; then
@@ -450,26 +452,26 @@ phase_06b_engine_check() {
 
     local engine_image
     engine_image=$(docker inspect "$engine_name" --format '{{.Config.Image}}' 2>/dev/null || echo "")
-    [[ "$engine_image" == *"opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" ]] \
-        || gr_die "engine image '$engine_image' is not the locally built opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}"
+    [[ "$engine_image" == *"opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}" ]] ||
+        gr_die "engine image '$engine_image' is not the locally built opentranscribe-engine-lite:${LOCAL_IMAGE_TAG}"
     echo "engine image: $engine_image" | tee -a "$report"
 
     local profile
     profile=$(docker exec "$engine_name" printenv OT_ENGINE__GPU__PROFILE 2>/dev/null || echo "__unreadable__")
-    [[ "$profile" == "cpu" ]] \
-        || gr_die "engine GPU profile is '$profile', not 'cpu' — lite must never run the engine on a GPU"
+    [[ "$profile" == "cpu" ]] ||
+        gr_die "engine GPU profile is '$profile', not 'cpu' — lite must never run the engine on a GPU"
     echo "engine GPU profile is cpu: confirmed" | tee -a "$report"
 
     local device_requests
     device_requests=$(docker inspect "$engine_name" --format '{{json .HostConfig.DeviceRequests}}' 2>/dev/null || echo "__unreadable__")
-    [[ "$device_requests" == "null" || "$device_requests" == "[]" ]] \
-        || gr_die "engine container carries a device reservation ($device_requests) in a lite-mode rehearsal"
+    [[ "$device_requests" == "null" || "$device_requests" == "[]" ]] ||
+        gr_die "engine container carries a device reservation ($device_requests) in a lite-mode rehearsal"
     echo "engine has no GPU device reservation: confirmed" | tee -a "$report"
 
     # Readiness is ac_wait_for_engine_ready's job (phase 07 asserts it before any upload); here
     # only that the process serves, bounded by the compose healthcheck's own window.
-    docker exec "$engine_name" ot-engine healthcheck >/dev/null 2>&1 \
-        || gr_die "ot-engine healthcheck failed in $engine_name"
+    docker exec "$engine_name" ot-engine healthcheck >/dev/null 2>&1 ||
+        gr_die "ot-engine healthcheck failed in $engine_name"
     echo "ot-engine healthcheck: confirmed" | tee -a "$report"
 
     local cpu_worker_name
@@ -491,8 +493,8 @@ phase_06b_engine_check() {
     if ((probe_rc != 0)) || [[ -z "$torch_line" ]]; then
         gr_die "could not probe celery-cpu-worker for torch (rc=${probe_rc}) — this is COULD NOT CHECK, not 'CPU-only confirmed'"
     fi
-    [[ "${torch_line#TORCH:}" == "absent" ]] \
-        || gr_die "torch is importable in the lite celery-cpu-worker — a requirements file reintroduced an ML framework (issue #680)"
+    [[ "${torch_line#TORCH:}" == "absent" ]] ||
+        gr_die "torch is importable in the lite celery-cpu-worker — a requirements file reintroduced an ML framework (issue #680)"
     echo "lite backend carries no ML framework (torch is absent): confirmed" | tee -a "$report"
 }
 
@@ -511,9 +513,9 @@ LM_MOCK_ASR_POLL_S="${LM_MOCK_ASR_POLL_S:-1}"
 # rather than guessing, and say so out loud if it never arrives.
 _lm_wait_for_mock_asr_healthy() {
     local name="${MOCK_ASR_CONTAINER_NAME:-opentranscribe-mock-asr}"
-    local deadline=$(( $(date +%s) + LM_MOCK_ASR_HEALTHY_TIMEOUT_S ))
+    local deadline=$(($(date +%s) + LM_MOCK_ASR_HEALTHY_TIMEOUT_S))
     local state=""
-    while (( $(date +%s) < deadline )); do
+    while (($(date +%s) < deadline)); do
         state="$(docker inspect --format '{{.State.Health.Status}}' "$name" 2>/dev/null || echo "")"
         if [[ "$state" == "healthy" ]]; then
             return 0
@@ -534,8 +536,8 @@ phase_07_pipeline_assertions() {
     TEST_REPORT_FILE="$TEST_ROOT/REPORT.md"
     export TEST_REPORT_FILE
     # A resumed run must not erase the verdicts already recorded (see test-fresh-install.sh).
-    if [[ ! -s "$TEST_REPORT_FILE" ]] || (( DO_FORCE != 0 )); then
-        : > "$TEST_REPORT_FILE"
+    if [[ ! -s "$TEST_REPORT_FILE" ]] || ((DO_FORCE != 0)); then
+        : >"$TEST_REPORT_FILE"
         {
             echo "# Release Test Report — $TEST_SCENARIO"
             echo ""
@@ -547,7 +549,7 @@ phase_07_pipeline_assertions() {
             echo ""
             echo "| Status | Assertion | Detail |"
             echo "|---|---|---|"
-        } >> "$TEST_REPORT_FILE"
+        } >>"$TEST_REPORT_FILE"
     fi
 
     ac_login "$TEST_ADMIN_EMAIL" "$TEST_ADMIN_PASSWORD"
@@ -566,8 +568,8 @@ phase_07_pipeline_assertions() {
     local api_code docs_enabled
     # python-dotenv, not grep/cut (issue #590).
     docs_enabled=$(python3 "$SCRIPT_DIR/../lib/env_reader.py" \
-        "$TEST_ROOT/install/opentranscribe/.env" ENABLE_API_DOCS \
-        | tr '[:upper:]' '[:lower:]' || true)
+        "$TEST_ROOT/install/opentranscribe/.env" ENABLE_API_DOCS |
+        tr '[:upper:]' '[:lower:]' || true)
     api_code=$(curl -o /dev/null -s -w '%{http_code}' "http://localhost:${TEST_BACKEND_PORT}/api/docs")
     if [[ "$docs_enabled" == "true" || "$docs_enabled" == "1" || "$docs_enabled" == "yes" ]]; then
         as_assert_http "backend GET /api/docs (ENABLE_API_DOCS opted in)" 200 "$api_code"
@@ -644,9 +646,9 @@ print(len(labels))
                     'http://localhost:9200/speakers/_search' \
                     -H 'Content-Type: application/json' \
                     -d '{"size":1,"sort":[{"created_at":{"order":"desc"}}],"_source":["embedding"]}' \
-                    2>/dev/null \
-                    | python3 -c 'import sys,json; hits=json.load(sys.stdin).get("hits",{}).get("hits",[]); print(len((hits[0]["_source"].get("embedding") or [])) if hits else 0)' \
-                    2>/dev/null || echo 0)
+                    2>/dev/null |
+                    python3 -c 'import sys,json; hits=json.load(sys.stdin).get("hits",{}).get("hits",[]); print(len((hits[0]["_source"].get("embedding") or [])) if hits else 0)' \
+                        2>/dev/null || echo 0)
                 [[ "$embedding_dim" == "256" ]] && break
                 sleep 3
             done
@@ -672,7 +674,6 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
             sleep 3
         done
         as_assert_eq "search for 'Zylofenix' returns this file" "1" "$search_hit"
-
 
         # Chat via the mocked LLM, grounded in the mocked-ASR transcript.
         local llm_config_uuid=""
@@ -731,7 +732,7 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
         fi
     fi
 
-    ac_upload_test_video 600 "lite"  # the WAV above yields no thumbnail; fc_check_thumbnail needs a video
+    ac_upload_test_video 600 "lite" # the WAV above yields no thumbnail; fc_check_thumbnail needs a video
     local alembic_head expected_head
     alembic_head=$(docker exec "$(gr_service_container postgres)" \
         psql -U postgres -d opentranscribe -tAc \
@@ -765,11 +766,11 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
             # goes to ERROR. Measured in the v0.6.0 rehearsal: failures at +0s, +24s, +52s, +111s
             # and the terminal error at +122s, so the old 120 s budget lost by seconds and only
             # passed when the jitter happened to be short. 300 s covers the budget with margin.
-            local deadline=$(( $(date +%s) + 300 ))
+            local deadline=$(($(date +%s) + 300))
             local s="unknown"
-            while (( $(date +%s) < deadline )); do
-                s=$(ac_curl "$API_BASE/files/$error_file_uuid" 2>/dev/null \
-                    | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || echo "")
+            while (($(date +%s) < deadline)); do
+                s=$(ac_curl "$API_BASE/files/$error_file_uuid" 2>/dev/null |
+                    python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || echo "")
                 [[ "$s" == "error" || "$s" == "failed" ]] && break
                 sleep 5
             done
@@ -778,8 +779,8 @@ print(",".join(r.get("file_uuid", "") for r in d.get("results") or []))
         if [[ "$error_status" == "error" || "$error_status" == "failed" ]]; then
             as_record PASS "negative-path upload reaches error status ($error_status)"
             local error_msg
-            error_msg=$(ac_curl "$API_BASE/files/$error_file_uuid" 2>/dev/null \
-                | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("last_error_message") or d.get("error_message") or "")' 2>/dev/null || echo "")
+            error_msg=$(ac_curl "$API_BASE/files/$error_file_uuid" 2>/dev/null |
+                python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("last_error_message") or d.get("error_message") or "")' 2>/dev/null || echo "")
             # Key-free: must not leak the mock's api key placeholder verbatim.
             if [[ "$error_msg" != *"mock-key-not-secret"* ]]; then
                 as_record PASS "error message contains no leaked API key"
@@ -836,7 +837,7 @@ phase_07c_summary() {
     {
         echo ""
         echo "Finished: $(date -Iseconds)"
-    } >> "$TEST_REPORT_FILE"
+    } >>"$TEST_REPORT_FILE"
 }
 
 phase_08_finish() {

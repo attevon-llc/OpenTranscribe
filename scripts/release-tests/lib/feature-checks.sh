@@ -72,7 +72,7 @@ FC_CHECKS_STATEFUL=(fc_check_voiceprints_toggle fc_check_label_index_resync fc_c
 fc_request() {
     local out="$1" method="$2" path="$3" body="${4:-}"
     local args=(--silent --show-error --max-time "${FC_REQUEST_TIMEOUT_S:-60}"
-                --connect-timeout "${API_TIMEOUT:-10}" -o "$out" -w '%{http_code}' -X "$method")
+        --connect-timeout "${API_TIMEOUT:-10}" -o "$out" -w '%{http_code}' -X "$method")
     if [[ -n "${API_TOKEN:-}" ]]; then
         args+=(-H "Authorization: Bearer $API_TOKEN")
     fi
@@ -88,7 +88,7 @@ fc_request() {
 fc_stream() {
     local out="$1" path="$2"
     local args=(--silent --show-error -N --max-time "$FC_EXPORT_TIMEOUT_S"
-                --connect-timeout "${API_TIMEOUT:-10}" -o "$out" -w '%{http_code}')
+        --connect-timeout "${API_TIMEOUT:-10}" -o "$out" -w '%{http_code}')
     if [[ -n "${API_TOKEN:-}" ]]; then
         args+=(-H "Authorization: Bearer $API_TOKEN")
     fi
@@ -124,8 +124,8 @@ fc_sql_exec() { fc_sql_strict "$1" >/dev/null || true; }
 fc_probe() {
     local container="$1"
     shift
-    docker exec -i -w /app "$container" python - "$@" < "$FC_PROBE_PY" 2>/dev/null \
-        || echo '{"error": "probe could not run in the container"}'
+    docker exec -i -w /app "$container" python - "$@" <"$FC_PROBE_PY" 2>/dev/null ||
+        echo '{"error": "probe could not run in the container"}'
 }
 # fc_container_logs CONTAINER -- the recent log (stdout and stderr).
 fc_container_logs() { docker logs --tail 50000 "$1" 2>&1 || true; }
@@ -207,10 +207,10 @@ fc_record() {
 # only place a revision id is named; the applicability rule below is derived from the FROM tree's
 # alembic graph, never from a version table. A new migration-dependent check adds one line here.
 declare -A FC_MIGRATION_OF=(
-    [backfill-record]=v449
-    [backfill-consistent]=v449
-    [v448-tasks]=v448
-    [v448-guard]=v448
+    ["backfill-record"]=v449
+    ["backfill-consistent"]=v449
+    ["v448-tasks"]=v448
+    ["v448-guard"]=v448
 )
 
 # fc_not_applicable_reason PREDICATE -- prints why the predicate cannot be judged on this run (and
@@ -269,9 +269,9 @@ fc_pick_file() {
 fc_snapshot_speaker_names() {
     local rows
     if rows="$(fc_sql_strict "SELECT id::text || '|' || coalesce(replace(display_name, E'\n', ' '), '<null>') FROM speaker ORDER BY id")"; then
-        printf '%s\n' "$rows" > "$1"
+        printf '%s\n' "$rows" >"$1"
     else
-        echo "(speaker.display_name unreadable on this schema)" > "$1"
+        echo "(speaker.display_name unreadable on this schema)" >"$1"
     fi
 }
 
@@ -417,7 +417,7 @@ fc_check_voiceprints_toggle() {
 fc_wait_labels() {
     local label="$1" f="$2" mode="$3" rc=1 deadline _try
     deadline=$((SECONDS + FC_RESYNC_TIMEOUT_S))
-    for _try in $(seq 1 $(( FC_RESYNC_TIMEOUT_S / 5 + 1 ))); do
+    for _try in $(seq 1 $((FC_RESYNC_TIMEOUT_S / 5 + 1))); do
         FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" labels "$f")"
         rc=0
         fc_eval os-labels "$FC_VOICE_NAME" "$mode" || rc=$?
@@ -513,7 +513,7 @@ fc_check_audited_purge() {
     if fc_need "purge: POST /admin/privacy-policy/purge (personal scope) is accepted" 202; then
         task="$(fc_field task_id)"
         deadline=$((SECONDS + FC_PURGE_TIMEOUT_S))
-        for _try in $(seq 1 $(( FC_PURGE_TIMEOUT_S / 10 ))); do
+        for _try in $(seq 1 $((FC_PURGE_TIMEOUT_S / 10))); do
             fc_call GET "/privacy/purge/$task"
             rc=0
             fc_eval purge-terminal || rc=$?
@@ -614,7 +614,7 @@ fc_check_post_processing() {
         return 0
     fi
     deadline=$((SECONDS + FC_PP_TIMEOUT_S))
-    for _try in $(seq 1 $(( FC_PP_TIMEOUT_S / 5 ))); do
+    for _try in $(seq 1 $((FC_PP_TIMEOUT_S / 5))); do
         fc_call GET "/files/$f/post-processing"
         rc=0
         fc_eval pp-settled || rc=$?
@@ -651,7 +651,7 @@ fc_pick_video() {
 fc_poll_probe() {
     local label="$1" timeout="$2" f="$3" cmd="$4" pred="$5" rc=1 deadline _try
     deadline=$((SECONDS + timeout))
-    for _try in $(seq 1 $(( timeout / 5 + 1 ))); do
+    for _try in $(seq 1 $((timeout / 5 + 1))); do
         FC_BODY="$(fc_probe "$FC_BACKEND_CONTAINER" "$cmd" "$f")"
         rc=0
         fc_eval "$pred" || rc=$?
@@ -709,14 +709,14 @@ fc_check_aws_bucket_message() {
 # count (the column only exists after v449).
 fc_snapshot_counts() {
     local t n
-    : > "$1"
+    : >"$1"
     for t in "${FC_COUNT_TABLES[@]}"; do
         n="$(fc_sql "SELECT count(*) FROM $t")"
-        echo "$t=${n//[$'\r\n ']/}" >> "$1"
+        echo "$t=${n//[$'\r\n ']/}" >>"$1"
     done
     if [[ "${2:-}" == "post" ]]; then
         n="$(fc_sql "SELECT count(*) FROM speaker WHERE identity_source IS NOT NULL")"
-        echo "identity_source_not_null=${n//[$'\r\n ']/}" >> "$1"
+        echo "identity_source_not_null=${n//[$'\r\n ']/}" >>"$1"
     fi
 }
 FC_COUNT_TABLES=(media_file transcript_segment speaker task)
@@ -727,14 +727,14 @@ FC_COUNT_TABLES=(media_file transcript_segment speaker task)
 fc_seed_v448_tasks() {
     local out="$1" row f u why
     if why="$(fc_not_applicable_reason v448-tasks)"; then
-        echo "($why)" > "$out"
+        echo "($why)" >"$out"
         return 0
     fi
     row="$(fc_sql "SELECT id::text || '|' || user_id::text FROM media_file ORDER BY id LIMIT 1")"
     f="${row%%|*}"
     u="${row#*|}"
     if [[ -z "$f" || "$f" == "$row" ]]; then
-        echo "(unseeded: no media_file row to hang the tasks on)" > "$out"
+        echo "(unseeded: no media_file row to hang the tasks on)" >"$out"
         return 0
     fi
     fc_sql_exec "INSERT INTO task (id, user_id, media_file_id, task_type, status, created_at) VALUES
@@ -744,9 +744,9 @@ fc_seed_v448_tasks() {
         ('rehearsal-v448-D', $u, $f, 'rehearsal_v448_sup', 'completed', now() - interval '1 minute')
         ON CONFLICT (id) DO NOTHING"
     if [[ "$(fc_sql "SELECT count(*) FROM task WHERE id LIKE 'rehearsal-v448-%'")" == "4" ]]; then
-        echo "seeded" > "$out"
+        echo "seeded" >"$out"
     else
-        echo "(unseeded: the FROM schema refused the task rows)" > "$out"
+        echo "(unseeded: the FROM schema refused the task rows)" >"$out"
     fi
 }
 
@@ -754,9 +754,9 @@ fc_seed_v448_tasks() {
 fc_snapshot_v448_tasks() {
     local rows
     if rows="$(fc_sql_strict "SELECT id || '|' || status || '|' || coalesce(error_message, '') FROM task WHERE id LIKE 'rehearsal-v448-%' ORDER BY id")" && [[ -n "$rows" ]]; then
-        printf '%s\n' "$rows" > "$1"
+        printf '%s\n' "$rows" >"$1"
     else
-        echo "(unseeded: no rehearsal-v448 rows after the upgrade)" > "$1"
+        echo "(unseeded: no rehearsal-v448 rows after the upgrade)" >"$1"
     fi
 }
 
@@ -806,7 +806,9 @@ fc_run_all() {
         full) plan+=("${FC_CHECKS_GPU[@]}" "${FC_CHECKS_STATEFUL[@]}") ;;
         upgrade) plan+=("${FC_CHECKS_UPGRADE[@]}" "${FC_CHECKS_GPU[@]}" "${FC_CHECKS_STATEFUL[@]}") ;;
         lite) ;;
-        *) as_record FAIL "feature checks: unknown mode" "$mode"; return 0 ;;
+        *)
+            as_record FAIL "feature checks: unknown mode" "$mode"; return 0
+            ;;
     esac
     for check in "${plan[@]}"; do
         # `if`, never bare: a check is recorded-not-fatal by design (#617/#618).

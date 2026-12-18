@@ -396,7 +396,7 @@ case_resolver_refuses_unfetchable() {
 rc=0
 (
     set +e
-    # shellcheck disable=SC1091
+    # shellcheck disable=SC1091 # the real script under test; its main() is guarded by BASH_SOURCE
     . "$REPO_ROOT/scripts/security/security-scan.sh" >/dev/null 2>&1
     set +e
     case_resolver_refuses_unfetchable

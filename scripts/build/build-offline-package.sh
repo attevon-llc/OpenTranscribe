@@ -22,7 +22,7 @@ VERSION=""
 for arg in "$@"; do
     case $arg in
         --local)
-            # shellcheck disable=SC2034
+            # shellcheck disable=SC2034 # used by sourced offline-common.sh
             USE_LOCAL_IMAGES=true
             shift
             ;;

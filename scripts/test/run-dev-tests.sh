@@ -63,7 +63,7 @@
 #   0 pass · 1 gate failed · 2 misuse · 3 precondition unmet · 5 NOT MEASURED
 # 5, not 4: under the standard contract 4 already means operator abort — see EXIT_NOT_MEASURED.
 
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034 # VENV_PY, AUTH_CONFIG_CLI and ALL_OVERLAYS are read by the sourced lib/dev-test-overlays.sh
 # VENV_PY, AUTH_CONFIG_CLI, and ALL_OVERLAYS below are consumed by scripts/lib/dev-test-overlays.sh,
 # sourced further down -- the pre-commit shellcheck hook runs without -x, so it never follows the
 # `source` line to see the real usage despite the `# shellcheck source=` directive there (that

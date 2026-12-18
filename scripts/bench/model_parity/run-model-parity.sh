@@ -140,7 +140,7 @@ for target in "${models[@]}"; do
         run_cpu "$venv_python" -I "$here/$oracle" $oargs
     else
         mkdir -p "$work/logs"
-        # shellcheck disable=SC2086
+        # shellcheck disable=SC2086 # $oargs is a short word list (--model ID) that must split here
         run_cpu "$venv_python" -I "$here/$oracle" $oargs | tee "$work/logs/$target.oracle.log"
         odir="$(sed -n 's/^ORACLE_DIR=//p' "$work/logs/$target.oracle.log" | tail -1)"
     fi

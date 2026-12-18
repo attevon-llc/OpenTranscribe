@@ -31,7 +31,6 @@ image::user-guide/playing-media	1	Debt when the guard landed: pages over 200 lin
 image::user-guide/watch-sources	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 image::user-guide/without-an-ai-model	1	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::configuration/environment-variables	1222	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::configuration/neural-search-setup	397	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/architecture	588	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/contributing	259	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::developer-guide/diarization-boundary-correction	328	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
@@ -51,7 +50,6 @@ long::installation/deployment-variants	245	Debt when the guard landed: pages ove
 long::installation/docker-compose	361	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::installation/gpu-setup	296	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::installation/hardware-requirements	252	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::installation/offline-installation	849	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::installation/troubleshooting	497	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::operations/backup-restore	286	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::operations/prompt-engineering	489	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
@@ -80,4 +78,9 @@ long::operations/restore	213	Page created by an AUD-10 split or block move (verb
 long::operations/scheduled-backups	276	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/upgrading-to-0-7-0-api	228	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
 long::operations/upgrading-to-0-7-0-compose	211	Page created by an AUD-10 split or block move (verbatim text); the density pass AUD-4 to AUD-7 shortens it or adds a screenshot
-long::features/transcription	785	Carry-over block placed verbatim by AUD-10; the density pass AUD-4 to AUD-7 shortens it
+image::features/cloud-asr-testing	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::features/cloud-asr-setup-api-key	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::features/cloud-asr-setup-openai	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::features/cloud-asr-setup-platforms	1	Page created by an AUD-6b split of features/transcription (provider setup text moved, stale facts dropped); a Cloud providers settings screenshot is still to be captured
+image::configuration/neural-search-hybrid	1	Page created by an AUD-6b split of configuration/neural-search-setup; diagram only, no screen shown
+image::configuration/neural-search-troubleshooting	1	Page created by an AUD-6b split of configuration/neural-search-setup; troubleshooting text, no screen shown

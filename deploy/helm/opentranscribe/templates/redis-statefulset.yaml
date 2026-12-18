@@ -36,7 +36,7 @@ spec:
             {{- include "opentranscribe.secretEnv" (dict "root" . "name" "REDIS_PASSWORD" "key" "REDIS_PASSWORD") | nindent 12 }}
           {{- include "opentranscribe.probes" (dict "start" 50 "period" 5 "timeout" 5 "retries" 10 "handler" (dict "exec" (dict "command" (list "sh" "-c" "if [ -n \"$REDIS_PASSWORD\" ]; then redis-cli -a \"$REDIS_PASSWORD\" ping; else redis-cli ping; fi")))) | nindent 10 }}
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "redis" }}
           resources:
             {{- toYaml . | nindent 12 }}

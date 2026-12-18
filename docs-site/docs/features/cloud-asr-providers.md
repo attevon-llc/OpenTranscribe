@@ -4,7 +4,7 @@ description: "Cloud transcription providers"
 ---
 {/*shot: settings-cloud-asr-providers*/}
 
-Part of [features/transcription](./transcription.md).
+Part of [Transcription](./transcription.md).
 
 ## Cloud providers, formats and limits
 

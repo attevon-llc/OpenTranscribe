@@ -27,7 +27,8 @@ VERSION = "v9.9.9"
 def _docker(repo: Path, image_id: str, log: Path) -> None:
     (repo.parent / "bin" / "docker").write_text(
         '#!/bin/bash\necho "$*" >> "' + str(log) + '"\n'
-        f'if [[ "$1 $2" == "image inspect" ]]; then echo "{image_id}"; fi\nexit 0\n'
+        f'if [[ "$1 $2" == "image inspect" ]]; then echo "{image_id}"; fi\n'
+        '[ "$1" = version ] && echo amd64\nexit 0\n'
     )
 
 
@@ -38,6 +39,7 @@ def _invoke(repo: Path, args: list[str], env_extra: dict[str, str]):
         "RELEASE_VERSION": VERSION,
         "JSON_OUT": "true",
         "TO_BRANCH": "master",
+        "OT_HELM_GPU_UUID": "GPU-test",
         **env_extra,
     }
     return subprocess.run(

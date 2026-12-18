@@ -66,7 +66,7 @@ the tuning is measured per card.
 
 The engines share the models directory (weights are read-only). In a prod stack every engine runs
 the first engine's image (`OT_ENGINE_IMAGE`), so cards in one stack should be of one image family
-(see [engine images](../installation/deployment-variants.md#engine-images-per-gpu-family)).
+(see [engine images](./engine-images.md#engine-images-per-gpu-family)).
 
 ## How work is routed
 

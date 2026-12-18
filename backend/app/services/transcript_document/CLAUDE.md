@@ -7,7 +7,7 @@ Turns one transcript into a `.docx` or `.pdf` with numbered lines, so a place ca
 (`api/endpoints/files/transcript_document_export.py`) and the Celery task
 `download.prepare_transcript_document` (`tasks/transcript_document.py`). The sync
 `GET /files/{uuid}/export` refuses `docx`/`pdf` with a 400. User docs:
-`docs-site/docs/features/document-export.md`.
+`docs-site/docs/user-guide/uploading-files.md`.
 
 ## Pipeline and files
 

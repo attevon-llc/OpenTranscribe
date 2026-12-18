@@ -15,7 +15,7 @@ OpenTranscribe can record one **trace** per request: the API call, the Celery ta
    OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
    ```
 
-   `TRACING_ENABLED` is the only switch for the backend and workers. The engine exports whenever it is given an endpoint, so the endpoint line is also what turns the engine on.
+   `TRACING_ENABLED` is the only switch, for the backend, the workers and the engine.
 2. Start the stack with the monitoring overlay: `./opentr.sh start dev --with-monitoring`.
 3. Upload a file. Open Jaeger at `http://localhost:5194` (`JAEGER_PORT`), choose the service `opentranscribe-backend` and find the trace. Grafana (`http://localhost:5185`) shows slow jobs in the **Pipeline Stage Timing** dashboard, row **Traces**, and each row opens its trace.
 
@@ -36,8 +36,8 @@ All are advanced settings in `.env`; the names are the standard OpenTelemetry va
 
 | Name | Default | Used by |
 |---|---|---|
-| `TRACING_ENABLED` | `false` | Backend and workers (the engine follows its endpoint) |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` for the backend and workers, empty for the engine | All |
+| `TRACING_ENABLED` | `false` | All |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` | All |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | All |
 | `OTEL_EXPORTER_OTLP_HEADERS` | empty | All; a credential, never logged |
 | `OTEL_RESOURCE_ATTRIBUTES` | empty | All |

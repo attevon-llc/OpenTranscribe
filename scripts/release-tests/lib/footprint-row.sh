@@ -1,0 +1,63 @@
+#!/bin/bash
+# One measured record per deployment footprint (plan 05 "FP-5"), written by Scenario A and read
+# by the rehearsal stage. Sourced, never run on its own.
+#
+# A record is one tab-separated line under a header:
+#   footprint  containers  idle_mem_mb  clip_seconds  commit
+# `containers` and `idle_mem_mb` are read from docker after the test clip has been transcribed;
+# `clip_seconds` is the time from the first upload to the last completed transcript.
+#
+#   fpr_clip_start <root>                  mark the moment the clip is uploaded
+#   fpr_clip_stop <root>                   store the elapsed seconds under <root>
+#   fpr_write_record <file> <footprint> <commit> <root> <project>
+#                                          append this run's record to <file>
+#   fpr_outcome <file> <footprint> <commit>
+#                                          print `pass<TAB>detail` or `fail<TAB>reason`; a footprint
+#                                          with no record for the commit is a fail, never a pass
+#
+# Bash 3.2 compatible on purpose: nothing here needs a newer shell.
+
+FPR_HEADER=$'footprint\tcontainers\tidle_mem_mb\tclip_seconds\tcommit'
+
+fpr_clip_start() { date +%s >"$1/.footprint-clip-start"; }
+
+fpr_clip_stop() {
+    local root="$1" t0
+    t0="$(cat "$root/.footprint-clip-start" 2>/dev/null)" || return 0
+    echo $(($(date +%s) - t0)) >"$root/footprint-clip-seconds"
+}
+
+# Sum of `docker stats` MemUsage lines on stdin, in MiB (KiB/MiB/GiB suffixes).
+fpr_sum_mb() {
+    awk '
+    { v = $1; u = v; sub(/^[0-9.]+/, "", u); sub(/[A-Za-z]+$/, "", v)
+      if (u == "GiB") v *= 1024; else if (u == "KiB") v /= 1024; else if (u == "B") v /= 1048576
+      s += v }
+    END { printf "%d\n", s }'
+}
+
+fpr_write_record() {
+    local file="$1" name="$2" commit="$3" root="$4" project="$5" ids count mem clip
+    ids="$(docker ps -q --filter "label=com.docker.compose.project=${project}")"
+    count="$(printf '%s\n' "$ids" | grep -c . || true)"
+    mem="$(printf '%s\n' "$ids" | xargs -r docker stats --no-stream --format '{{.MemUsage}}' 2>/dev/null | fpr_sum_mb)"
+    clip="$(cat "$root/footprint-clip-seconds" 2>/dev/null || echo unmeasured)"
+    [ -s "$file" ] || printf '%s\n' "$FPR_HEADER" >"$file"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$count" "$mem" "$clip" "$commit" >>"$file"
+}
+
+fpr_outcome() {
+    local file="$1" name="$2" commit="$3" line
+    [ -s "$file" ] || {
+        printf 'fail\tno footprint records at %s\n' "$file"; return
+    }
+    line="$(awk -F '\t' -v n="$name" -v c="$commit" \
+        'NR > 1 && $1 == n && $5 == c { l = $0 } END { print l }' "$file")"
+    if [ -z "$line" ]; then
+        printf 'fail\tno record for footprint %s at commit %s\n' "$name" "$commit"
+        return
+    fi
+    printf '%s\n' "$line" | awk -F '\t' '{
+        if ($2 + 0 < 1) { printf "fail\t%s: no container was running\n", $1; exit }
+        printf "pass\t%s: %s containers, %s MB idle, clip %s s\n", $1, $2, $3, $4 }'
+}

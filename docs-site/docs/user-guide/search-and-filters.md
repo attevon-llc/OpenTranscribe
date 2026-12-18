@@ -160,7 +160,7 @@ Comments are listed general first, then timed comments in playback order.
 
 ### Comments in Exports
 
-When exporting a transcript you can optionally include comments in the export output (see [Export Options](./uploading-files.md#export-options)). General comments come first and are printed without a time; in JSON their `timestamp` is `null`, in CSV the time columns are empty, and in SRT/VTT caption files (which need a time) they appear as a cue at the start.
+When exporting a transcript you can optionally include comments in the export output (see [Export Options](./exporting-transcripts.md#export-options)). General comments come first and are printed without a time; in JSON their `timestamp` is `null`, in CSV the time columns are empty, and in SRT/VTT caption files (which need a time) they appear as a cue at the start.
 
 ## Next Steps
 

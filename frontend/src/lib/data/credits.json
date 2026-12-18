@@ -1,0 +1,272 @@
+[
+  {
+    "id": "parakeet",
+    "name": "NVIDIA Parakeet TDT",
+    "url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+    "group": "ai",
+    "role": "model",
+    "licence": "CC-BY-4.0",
+    "proof": { "kind": "model", "ref": "parakeet-tdt-0_6b-v3" }
+  },
+  {
+    "id": "nemotron",
+    "name": "NVIDIA Nemotron Speech Streaming",
+    "url": "https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b",
+    "group": "ai",
+    "role": "model",
+    "licence": "LicenseRef-NVIDIA-Open-Model-License",
+    "proof": { "kind": "model", "ref": "nemotron-speech-streaming-en-0_6b" }
+  },
+  {
+    "id": "whisper",
+    "name": "OpenAI Whisper",
+    "url": "https://github.com/openai/whisper",
+    "group": "ai",
+    "role": "model",
+    "licence": "MIT",
+    "proof": { "kind": "model", "ref": "whisper-large-v3-turbo-native" }
+  },
+  {
+    "id": "pyannote",
+    "name": "pyannote speaker-diarization-community-1",
+    "url": "https://huggingface.co/pyannote/speaker-diarization-community-1",
+    "group": "ai",
+    "role": "model",
+    "licence": "CC-BY-4.0",
+    "proof": { "kind": "model", "ref": "diar" }
+  },
+  {
+    "id": "gender",
+    "name": "Common-Voice-Gender-Detection",
+    "url": "https://huggingface.co/prithivMLmods/Common-Voice-Gender-Detection",
+    "group": "ai",
+    "role": "model",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "model", "ref": "gender" }
+  },
+  {
+    "id": "scriptrs",
+    "name": "scriptrs",
+    "url": "https://github.com/avencera/scriptrs",
+    "group": "ai",
+    "role": "engine-crate",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "cargo", "ref": "scriptrs" }
+  },
+  {
+    "id": "speakrs",
+    "name": "speakrs",
+    "url": "https://github.com/avencera/speakrs",
+    "group": "ai",
+    "role": "engine-crate",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "cargo", "ref": "speakrs" }
+  },
+  {
+    "id": "cudakit",
+    "name": "cudakit",
+    "url": "https://github.com/avencera/cudakit",
+    "group": "ai",
+    "role": "engine-crate",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "cargo", "ref": "cudakit" }
+  },
+  {
+    "id": "safetensors",
+    "name": "safetensors",
+    "url": "https://github.com/huggingface/safetensors",
+    "group": "ai",
+    "role": "engine-crate",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "cargo", "ref": "safetensors" }
+  },
+  {
+    "id": "tokio",
+    "name": "Tokio",
+    "url": "https://github.com/tokio-rs/tokio",
+    "group": "ai",
+    "role": "engine-crate",
+    "licence": "MIT",
+    "proof": { "kind": "cargo", "ref": "tokio" }
+  },
+  {
+    "id": "axum",
+    "name": "axum",
+    "url": "https://github.com/tokio-rs/axum",
+    "group": "ai",
+    "role": "engine-crate",
+    "licence": "MIT",
+    "proof": { "kind": "cargo", "ref": "axum" }
+  },
+  {
+    "id": "tonic",
+    "name": "tonic",
+    "url": "https://github.com/hyperium/tonic",
+    "group": "ai",
+    "role": "engine-crate",
+    "licence": "MIT",
+    "proof": { "kind": "cargo", "ref": "tonic" }
+  },
+  {
+    "id": "silero-vad",
+    "name": "Silero VAD",
+    "url": "https://github.com/snakers4/silero-vad",
+    "group": "ai",
+    "role": "vendored",
+    "licence": "MIT",
+    "proof": { "kind": "vendored", "ref": "Silero VAD" }
+  },
+  {
+    "id": "diart",
+    "name": "diart",
+    "url": "https://github.com/juanmc2005/diart",
+    "group": "ai",
+    "role": "vendored",
+    "licence": "MIT",
+    "proof": { "kind": "vendored", "ref": "diart" }
+  },
+  {
+    "id": "sherpa-onnx",
+    "name": "sherpa-onnx",
+    "url": "https://github.com/k2-fsa/sherpa-onnx",
+    "group": "ai",
+    "role": "vendored",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "vendored", "ref": "sherpa-onnx" }
+  },
+  {
+    "id": "simulstreaming",
+    "name": "SimulStreaming",
+    "url": "https://github.com/ufal/SimulStreaming",
+    "group": "ai",
+    "role": "vendored",
+    "licence": "MIT",
+    "proof": { "kind": "vendored", "ref": "SimulStreaming" }
+  },
+  {
+    "id": "ffmpeg",
+    "name": "FFmpeg",
+    "url": "https://ffmpeg.org",
+    "group": "ai",
+    "role": "media",
+    "licence": "GPL-3.0-or-later",
+    "proof": { "kind": "image", "ref": "backend/docker/ffmpeg.sh" }
+  },
+  {
+    "id": "fastapi",
+    "name": "FastAPI",
+    "url": "https://github.com/fastapi/fastapi",
+    "group": "backend",
+    "role": "framework",
+    "licence": "MIT",
+    "proof": { "kind": "pip", "ref": "fastapi" }
+  },
+  {
+    "id": "sqlalchemy",
+    "name": "SQLAlchemy",
+    "url": "https://github.com/sqlalchemy/sqlalchemy",
+    "group": "backend",
+    "role": "framework",
+    "licence": "MIT",
+    "proof": { "kind": "pip", "ref": "SQLAlchemy" }
+  },
+  {
+    "id": "postgresql",
+    "name": "PostgreSQL",
+    "url": "https://www.postgresql.org",
+    "group": "backend",
+    "role": "database",
+    "licence": "PostgreSQL",
+    "proof": { "kind": "image", "ref": "postgres:" }
+  },
+  {
+    "id": "opensearch",
+    "name": "OpenSearch",
+    "url": "https://github.com/opensearch-project/OpenSearch",
+    "group": "backend",
+    "role": "search",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "image", "ref": "opensearchproject/opensearch:" }
+  },
+  {
+    "id": "opensearch-py",
+    "name": "opensearch-py",
+    "url": "https://github.com/opensearch-project/opensearch-py",
+    "group": "backend",
+    "role": "search",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "pip", "ref": "opensearch-py" }
+  },
+  {
+    "id": "silo",
+    "name": "Silo (MinIO fork)",
+    "url": "https://github.com/pgsty/silo",
+    "group": "backend",
+    "role": "storage",
+    "licence": "AGPL-3.0",
+    "proof": { "kind": "image", "ref": "pgsty/silo:" }
+  },
+  {
+    "id": "svelte",
+    "name": "Svelte",
+    "url": "https://github.com/sveltejs/svelte",
+    "group": "frontend",
+    "role": "framework",
+    "licence": "MIT",
+    "proof": { "kind": "npm", "ref": "svelte" }
+  },
+  {
+    "id": "typescript",
+    "name": "TypeScript",
+    "url": "https://github.com/microsoft/TypeScript",
+    "group": "frontend",
+    "role": "framework",
+    "licence": "Apache-2.0",
+    "proof": { "kind": "npm", "ref": "typescript" }
+  },
+  {
+    "id": "vite",
+    "name": "Vite",
+    "url": "https://github.com/vitejs/vite",
+    "group": "frontend",
+    "role": "framework",
+    "licence": "MIT",
+    "proof": { "kind": "npm", "ref": "vite" }
+  },
+  {
+    "id": "celery",
+    "name": "Celery",
+    "url": "https://github.com/celery/celery",
+    "group": "queue",
+    "role": "job-queue",
+    "licence": "BSD-3-Clause",
+    "proof": { "kind": "pip", "ref": "celery" }
+  },
+  {
+    "id": "flower",
+    "name": "Flower",
+    "url": "https://github.com/mher/flower",
+    "group": "queue",
+    "role": "job-queue",
+    "licence": "BSD",
+    "proof": { "kind": "pip", "ref": "flower" }
+  },
+  {
+    "id": "redis",
+    "name": "Redis",
+    "url": "https://github.com/redis/redis",
+    "group": "queue",
+    "role": "cache",
+    "licence": "AGPL-3.0",
+    "proof": { "kind": "image", "ref": "redis:" }
+  },
+  {
+    "id": "redis-py",
+    "name": "redis-py",
+    "url": "https://github.com/redis/redis-py",
+    "group": "queue",
+    "role": "cache",
+    "licence": "MIT",
+    "proof": { "kind": "pip", "ref": "redis" }
+  }
+]

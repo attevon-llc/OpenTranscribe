@@ -345,7 +345,9 @@ def detect_speaker_attributes_task(self: Any, file_uuid: str, user_id: int) -> d
             _dispatch_llm_speaker_identification(file_uuid)
             return {"status": "error", "reason": "engine_busy"}
         _update_attr_task(task_id, "pending", progress=0.1)
-        countdown = busy.retry_after_s or random.uniform(*_ENGINE_BUSY_COUNTDOWN_RANGE)  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311
+        countdown = busy.retry_after_s or random.SystemRandom().uniform(
+            *_ENGINE_BUSY_COUNTDOWN_RANGE
+        )
         raise self.retry(countdown=countdown) from None
     finally:
         if _guard is not None:

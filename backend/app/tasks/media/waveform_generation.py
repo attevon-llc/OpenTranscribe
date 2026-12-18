@@ -41,6 +41,7 @@ def generate_waveform_data_task(
     """Generate waveform data for media files.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: Specific file UUID to process, or None to process all eligible files
         skip_existing: Skip files that already have waveform data
         file_id: The pipeline's file, still processing: drawn whatever its status, the

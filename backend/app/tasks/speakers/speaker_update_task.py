@@ -215,6 +215,7 @@ def process_speaker_update_background(
     open. See the module docstring for why.
 
     Args:
+        self: The bound Celery task instance.
         speaker_uuid: UUID of the speaker being updated
         user_id: ID of the user who owns the speaker
         display_name: The new display name for the speaker

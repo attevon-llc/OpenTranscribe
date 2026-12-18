@@ -81,6 +81,7 @@ def migrate_thumbnails_to_webp(self: Any, batch_size: int = 20, after_id: int = 
     chain itself forever. The pass that reaches the end sets the done flag.
 
     Args:
+        self: The bound Celery task instance.
         batch_size: Number of files to process per batch (default: 20)
         after_id: Only consider media files with a larger id.
 
@@ -286,6 +287,7 @@ def backfill_missing_thumbnails(self: Any, after_id: int = 0, batch_size: int = 
     ``THUMBNAIL_BACKFILL_DONE_KEY`` whatever the per-file outcomes, so later boots skip it.
 
     Args:
+        self: The bound Celery task instance.
         after_id: Only consider media files with a larger id.
         batch_size: Files dispatched per run.
 

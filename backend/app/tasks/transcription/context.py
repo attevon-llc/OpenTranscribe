@@ -40,9 +40,10 @@ def plan_of(stage_context: dict) -> PipelinePlan:
 
 
 def retry_on_asr_rate_limit(task: Task, exc: ASRRateLimitedError, file_uuid: str) -> NoReturn:
-    """Shared retry-scheduling helper for a cloud-ASR vendor throttle/quota response
-    (``ASRRateLimitedError``), so ``transcribe_gpu_task``'s own ``except`` clause stays one
-    call. Deliberately a SEPARATE policy from the task's
+    """Schedule the retry for a cloud-ASR vendor throttle/quota response.
+
+    Shared so ``transcribe_gpu_task``'s own ``except`` clause for ``ASRRateLimitedError`` stays
+    one call. Deliberately a SEPARATE policy from the task's
     ``autoretry_for=(ConnectionError, TimeoutError)``: that one's ``retry_backoff_max=30`` /
     ``max_retries=1`` are tuned for a connection blip, far too short for a vendor throttle,
     and ``autoretry_for`` cannot honor ``Retry-After``.

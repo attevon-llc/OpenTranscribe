@@ -20,10 +20,10 @@ single chokepoint every path goes through), and the voiceprint stage runs exactl
 from __future__ import annotations
 
 import logging
-import os
 import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -159,7 +159,7 @@ def _prepare_audio(
 
     if file_uuid and temp_audio_available(file_uuid, caller="rediarize"):
         try:
-            audio_file_path = os.path.join(temp_dir, "audio.wav")
+            audio_file_path = str(Path(temp_dir) / "audio.wav")
             download_temp_audio(file_uuid, audio_file_path)
             logger.info("rediarize: reusing preprocessed WAV from temp")
             return audio_file_path, temp_dir
@@ -169,7 +169,7 @@ def _prepare_audio(
                 exc_info=True,
             )
 
-    audio_file_path = os.path.join(temp_dir, "audio.wav")
+    audio_file_path = str(Path(temp_dir) / "audio.wav")
     write_wav(
         get_internal_presigned_url(storage_path, expires=3600),
         audio_file_path,
@@ -344,8 +344,9 @@ def _save(
     engine: str,
     merge: str,
 ) -> tuple[list[dict[str, Any]], dict[str, int], set[str]]:
-    """Write phase: speakers, segments and the detector that actually ran (columns and
-    the provenance record, in the same session as the segments).
+    """Write phase: speakers, segments and the detector that actually ran.
+
+    Columns and the provenance record go in the same session as the segments.
     """
     from app.tasks.transcription.speaker_processor import create_speaker_mapping
     from app.tasks.transcription.speaker_processor import extract_unique_speakers
@@ -388,8 +389,9 @@ def _voiceprint_stage(
     speaker_mapping: dict,
     pipeline_task_id: str | None,
 ) -> bool:
-    """Run the voiceprint stage exactly once. Returns True when it was dispatched (it then
-    owns the temp WAV and cleans it up itself).
+    """Run the voiceprint stage exactly once.
+
+    Returns True when it was dispatched (it then owns the temp WAV and cleans it up itself).
 
     Free when this server's engine already produced usable per-speaker vectors (matched
     inline, as the inline pipeline does); otherwise the CPU embedding stage computes them
@@ -572,6 +574,7 @@ def rediarize_task(
     """Detect speakers for an existing transcript without re-transcribing.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the MediaFile.
         downstream_tasks: Optional downstream stage names to dispatch afterwards.
         pipeline_completion: True ONLY when this is the completion terminus of a fresh
@@ -724,7 +727,7 @@ def rediarize_task(
         return {"status": "error", "message": _record_failure(file_uuid, task_id, e)}
 
     finally:
-        if temp_dir and os.path.isdir(temp_dir):
+        if temp_dir and Path(temp_dir).is_dir():
             try:
                 shutil.rmtree(temp_dir)
             except OSError as cleanup_err:

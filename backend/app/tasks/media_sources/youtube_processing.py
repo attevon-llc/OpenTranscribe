@@ -50,7 +50,7 @@ from app.utils.task_utils import update_media_file_status
 logger = logging.getLogger(__name__)
 
 
-def _get_user_download_settings(db, user_id: int) -> dict[str, str | bool]:
+def _get_user_download_settings(db: Session, user_id: int) -> dict[str, str | bool]:
     """Look up user's saved download quality preferences from the database.
 
     Args:
@@ -76,7 +76,7 @@ def _get_user_download_settings(db, user_id: int) -> dict[str, str | bool]:
 
 
 def _resolve_download_quality(
-    db,
+    db: Session,
     user_id: int,
     video_quality: str | None,
     audio_only: bool | None,
@@ -135,7 +135,7 @@ def _apply_pre_download_jitter() -> None:
         return
     import random
 
-    jitter_seconds = random.uniform(  # noqa: S311 - jitter / test randomness, not crypto  # nosec B311
+    jitter_seconds = random.SystemRandom().uniform(
         settings.YOUTUBE_PRE_DOWNLOAD_JITTER_MIN_SECONDS,
         settings.YOUTUBE_PRE_DOWNLOAD_JITTER_MAX_SECONDS,
     )
@@ -145,7 +145,11 @@ def _apply_pre_download_jitter() -> None:
 
 
 def _apply_collections_and_tags(
-    db, file_id: int, user_id: int, collection_ids: list[str] | None, tag_names: list[str] | None
+    db: Session,
+    file_id: int,
+    user_id: int,
+    collection_ids: list[str] | None,
+    tag_names: list[str] | None,
 ) -> None:
     """Assign the downloaded file to the requested collections and tags."""
     if not (collection_ids or tag_names):
@@ -261,6 +265,8 @@ def process_youtube_url_task(
         url: YouTube URL to process.
         user_id: ID of the user who initiated the request.
         file_uuid: UUID of the MediaFile record to update.
+        collection_ids: Optional collection UUIDs to add the new file to.
+        tag_names: Optional tag names to apply to the new file.
         media_credentials_ref: Optional opaque reference to credentials held encrypted in
             Redis for a short time (utils/task_secret_handoff.py); never the credentials.
         video_quality: Optional video quality override (e.g., "best", "1080p", "720p").
@@ -374,7 +380,7 @@ def process_youtube_url_task(
             # Process the YouTube URL
             try:
                 # Create progress callback
-                def progress_callback(progress, message):
+                def progress_callback(progress: int, message: str) -> None:
                     send_youtube_notification_via_redis(
                         user_id=user_id,
                         file_id=file_id,

@@ -42,8 +42,9 @@ logger = logging.getLogger(__name__)
 )
 @with_task_lock("system_startup_recovery", timeout=900)
 def startup_recovery_task(self: Any) -> dict[str, Any]:
-    """Recovery task to run on system startup to handle files/tasks interrupted by
-    system crashes, power outages, or Docker shutdowns.
+    """Recover files and tasks interrupted by crashes, power outages or Docker shutdowns.
+
+    Runs on system startup.
 
     This task specifically handles:
     1. Files stuck in PROCESSING state with no active tasks
@@ -215,7 +216,8 @@ def recover_user_files_task(
     organization_id: int | None = None,
     requeues: int = 0,
 ) -> dict[str, Any]:
-    """Task to recover files for a specific user or all users.
+    """Recover files for a specific user or all users.
+
     Useful when a user reports missing/stuck files.
 
     Locked per user (``user_recovery_lock_key``), like ``system.startup_recovery`` is
@@ -228,6 +230,7 @@ def recover_user_files_task(
     (``users_skipped``) instead of dropping them.
 
     Args:
+        self: The bound Celery task instance.
         user_id: If provided, only recover files for this user. Otherwise recover all.
         tenant_scoped: When True, only ``user_id``'s files in tenant
             ``organization_id`` (None = org-less files) are recovered — the

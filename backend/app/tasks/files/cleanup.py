@@ -108,6 +108,7 @@ def orphan_upload_sweeper(self: Any, max_age_minutes: int = 30) -> dict[str, int
     Scheduled every 15 minutes via ``celery_app.conf.beat_schedule``.
 
     Args:
+        self: The bound Celery task instance.
         max_age_minutes: Floor for the per-row window. Raise for noisy test
             environments; lower for tight dedup requirements.
 

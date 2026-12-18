@@ -32,6 +32,7 @@ def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path:
     start of the video and stores it in MinIO.
 
     Args:
+        self: The bound Celery task instance.
         file_id: MediaFile ID
         user_id: User ID (for logging/context)
         storage_path: Path to the uploaded video in MinIO

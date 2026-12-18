@@ -1,3 +1,5 @@
+"""Persistence of transcript segments and transcription status for the pipeline."""
+
 import datetime
 import logging
 import uuid as uuid_module
@@ -169,6 +171,11 @@ def update_media_file_transcription_status(
         diarization_execution: How the plan ran it (``inline_local`` / ``inline_asr`` /
             ``parallel_cloud``; a post stage records its own).
         diarization_merge: The plan's merge granularity (``word`` / ``segment``).
+        diarization_disabled: True when speaker detection was switched off for this run.
+        asr_routing: How the recogniser was chosen, for the provenance record.
+        word_timing: Where the word timings came from, for the provenance record.
+        asr_warnings: Warnings the recogniser raised, recorded on the file.
+        embed_window_rule: The rule that picked the voiceprint embedding windows.
     """
     media_file = get_refreshed_object(db, MediaFile, file_id)
     if not media_file:

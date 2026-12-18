@@ -258,7 +258,9 @@ def _generate_llm_summary(
     inputs: dict[str, Any],
     prompt_uuid: str | None = None,
 ) -> dict[str, Any] | None:
-    """Phase 2 — generate the LLM summary. **No DB session is held here.**
+    """Phase 2 — generate the LLM summary.
+
+    **No DB session is held here.**
 
     ``LLMService.create_from_user_settings`` opens (and closes) its own short
     session internally, which is exactly the shape the rule asks for: a callee
@@ -490,19 +492,21 @@ def _handle_task_error(
 )
 @tracks_post_processing(PostProcessingTask.SUMMARY, file_param="file_uuid", announce_start=False)
 def summarize_transcript_task(
-    self,
+    self: Any,
     file_uuid: str,
     force_regenerate: bool = False,
     prompt_uuid: str | None = None,
-):
-    """Generate a comprehensive summary of a transcript using LLM with structured BLUF format
+) -> dict[str, Any]:
+    """Generate a comprehensive summary of a transcript using LLM with structured BLUF format.
 
     This task runs AFTER speaker embedding matching has been completed to ensure
     accurate speaker information is available for summarization.
 
     Args:
+        self: The bound Celery task instance.
         file_uuid: UUID of the MediaFile to summarize
         force_regenerate: If True, clear existing summaries before regenerating
+        prompt_uuid: UUID of the summary prompt to use; ``None`` uses the user's default.
     """
     task_id = self.request.id
     file_id: int | None = None
@@ -529,7 +533,8 @@ def summarize_transcript_task(
         # Phase 1 — read (DB session open, Postgres only).
         inputs = _load_summarization_inputs(file_uuid, task_id, force_regenerate)
         if "early_result" in inputs:
-            return inputs["early_result"]
+            early_result: dict[str, Any] = inputs["early_result"]
+            return early_result
 
         file_id = inputs["file_id"]
         user_id = inputs["user_id"]

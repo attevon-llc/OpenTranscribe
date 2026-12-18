@@ -1,3 +1,5 @@
+"""Speaker-creation helpers for the transcription pipeline."""
+
 import logging
 import uuid as uuid_module
 from datetime import UTC
@@ -209,18 +211,18 @@ def process_segments_with_speakers(
 
         # Process word-level timestamps (always available from faster-whisper
         # native word_timestamps=True)
-        words_data = []
+        words_data: list[dict[str, Any]] = []
         if "words" in segment:
-            for word in segment["words"]:
-                if "start" in word and "end" in word:
-                    words_data.append(
-                        {
-                            "word": word.get("word", ""),
-                            "start": word.get("start", 0.0),
-                            "end": word.get("end", 0.0),
-                            "score": word.get("score", 1.0),
-                        }
-                    )
+            words_data.extend(
+                {
+                    "word": word.get("word", ""),
+                    "start": word.get("start", 0.0),
+                    "end": word.get("end", 0.0),
+                    "score": word.get("score", 1.0),
+                }
+                for word in segment["words"]
+                if "start" in word and "end" in word
+            )
 
         # Create processed segment
         processed_segment = {
@@ -285,7 +287,7 @@ def mark_overlapping_segments(
     region_ends = np.array([r["end"] for r in overlap_regions], dtype=np.float64)
 
     # Vectorized overlap detection using broadcasting
-    # Shape: (num_segments, num_regions)
+    # The matrix has one row per segment and one column per region.
     # Overlap occurs when: seg_start < region_end AND seg_end > region_start
     overlaps_matrix = (seg_starts[:, np.newaxis] < region_ends) & (
         seg_ends[:, np.newaxis] > region_starts
@@ -312,8 +314,9 @@ def mark_overlapping_segments(
     for i, region_idx in enumerate(valid_region_indices):
         overlapping_indices = np.where(overlaps_matrix[:, region_idx])[0]
         group_id = group_ids[i]
-        for seg_idx in overlapping_indices:
-            assignments.append((int(seg_idx), group_id, int(region_idx)))
+        assignments.extend(
+            (int(seg_idx), group_id, int(region_idx)) for seg_idx in overlapping_indices
+        )
 
     # Vectorized confidence calculation for all assignments at once
     if assignments:

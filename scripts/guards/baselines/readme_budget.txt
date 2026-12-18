@@ -1,5 +1,3 @@
-README-OFFLINE.md	622	README predates the budget; AUD-2 cuts each to its purpose plus links, the baseline only shrinks
-README.md	230	README predates the budget; AUD-2 cuts each to its purpose plus links, the baseline only shrinks
 backend/README.md	509	README predates the budget; AUD-2 cuts each to its purpose plus links, the baseline only shrinks
 backend/alembic/README.md	101	README predates the budget; AUD-2 cuts each to its purpose plus links, the baseline only shrinks
 backend/app/README.md	356	README predates the budget; AUD-2 cuts each to its purpose plus links, the baseline only shrinks

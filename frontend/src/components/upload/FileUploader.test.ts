@@ -14,12 +14,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { tick } from 'svelte';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+vi.mock('$lib/axios');
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale');
 
 const mockUploadsStore = vi.hoisted(() => ({
   addFile: vi.fn(
@@ -79,6 +78,7 @@ import { listTags } from '$lib/api/tags';
 import { selectFile, selectFiles, sizedFile } from '$testMocks/fileUploaderMocks';
 import { loadProtectedMediaAuthConfig } from '$lib/services/configService';
 import { capabilities, resetCapabilities } from '$stores/capabilities';
+import { mockAxios } from '$testMocks/serviceMocks';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 

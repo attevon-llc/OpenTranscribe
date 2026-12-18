@@ -15,6 +15,7 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import LocalModelRow from './LocalModelRow.svelte';
   import StreamingModelList from './StreamingModelList.svelte';
+  import { createPoller } from '$lib/utils/poller';
   import {
     cancelLocalModelInstall,
     getLocalModelCatalog,
@@ -45,16 +46,12 @@
   /** The model whose removal waits for the administrator's confirmation, or null. */
   let removing: string | null = null;
 
-  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  // While a model installs: start() and stop() are idempotent, so the statement can re-run freely.
+  const installPoller = createPoller(() => load(true), { intervalMs: POLL_MS });
 
   $: installing = catalog?.installing ?? null;
-  $: if (installing && !pollTimer) pollTimer = setInterval(() => void load(true), POLL_MS);
-  $: if (!installing && pollTimer) stopPolling();
-
-  function stopPolling() {
-    clearInterval(pollTimer);
-    pollTimer = undefined;
-  }
+  $: if (installing) installPoller.start();
+  $: if (!installing) installPoller.stop();
 
   function sentenceFor(err: unknown): string {
     return $t(errorKeyFor(apiErrorCode(err)));
@@ -167,7 +164,7 @@
     void load();
   });
 
-  onDestroy(stopPolling);
+  onDestroy(() => installPoller.stop());
 </script>
 
 <div class="library tx-form" data-testid="local-model-library">

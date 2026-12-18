@@ -17,6 +17,7 @@ import { OPENAI } from '$testMocks/llmCatalog';
 import { button as stepButton, chooseProvider, copy, next, typeId } from '$testMocks/llmStepper';
 import type { MediaFileDetail } from '$lib/types/media';
 
+const mocks = await vi.hoisted(() => import('$testMocks/llmSettingsMocks'));
 const server = vi.hoisted(() => ({
   configs: [] as Array<Record<string, unknown>>,
   activeId: null as string | null,
@@ -36,24 +37,13 @@ const api = vi.hoisted(() => ({
   testConfiguration: vi.fn(),
   testCurrentSettings: vi.fn(),
 }));
-vi.mock('$lib/api/llmSettings', async () => {
-  const actual =
-    await vi.importActual<typeof import('$lib/api/llmSettings')>('$lib/api/llmSettings');
-  return { ...actual, LLMSettingsApi: { ...actual.LLMSettingsApi, ...api } };
-});
+vi.mock('$lib/api/llmSettings', () => mocks.llmSettingsModule(api));
 
-vi.mock('$lib/axios', () => ({
-  default: {
-    get: vi.fn().mockResolvedValue({ data: { ai_summary_enabled: true } }),
-    put: vi.fn().mockResolvedValue({ data: { ai_summary_enabled: true } }),
-  },
-}));
+vi.mock('$lib/axios', () => mocks.aiSummaryAxiosModule());
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$lib/api/llmTaskAssignments', () => ({
-  LLMTaskAssignmentsApi: { list: vi.fn().mockResolvedValue({ assignments: [] }), assign: vi.fn() },
-}));
+vi.mock('$lib/api/llmTaskAssignments', () => mocks.noTaskAssignmentsModule());
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 

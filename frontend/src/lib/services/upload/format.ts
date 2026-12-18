@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { get } from 'svelte/store';
 import { t } from '$stores/locale';
+import { getErrorMessage } from '$lib/utils/apiError';
 
 /** Duration as `2m 30s`; empty while there is nothing meaningful to show yet. */
 export function formatTimeRemaining(ms: number): string {
@@ -41,21 +42,15 @@ export function getSourceName(source: File | string | Blob): string {
   }
 }
 
-export function getErrorMessage(error: unknown): string {
+/**
+ * Why an upload failed: the cancel sentence for a cancelled request, otherwise the shared API
+ * error message (translated refusals first, then the server's words, then the client's).
+ */
+export function uploadErrorMessage(error: unknown): string {
   if (axios.isCancel(error)) {
     return get(t)('upload.cancelled');
   }
-
-  const e = error as { response?: { data?: { detail?: string } }; message?: string };
-  if (e?.response?.data?.detail) {
-    return e.response.data.detail;
-  }
-
-  if (e?.message) {
-    return e.message;
-  }
-
-  return get(t)('common.unknownError');
+  return getErrorMessage(error, get(t)('common.unknownError'));
 }
 
 /**

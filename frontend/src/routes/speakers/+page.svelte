@@ -454,26 +454,6 @@
     }
   }
 
-  .back-to-gallery {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    color: var(--text-secondary);
-    text-decoration: none;
-    flex-shrink: 0;
-    transition:
-      background var(--duration-fast),
-      color var(--duration-fast);
-  }
-
-  .back-to-gallery:hover {
-    background: var(--hover-color);
-    color: var(--text-color);
-  }
-
   .tabs {
     display: flex;
     border-bottom: 2px solid var(--border-color);

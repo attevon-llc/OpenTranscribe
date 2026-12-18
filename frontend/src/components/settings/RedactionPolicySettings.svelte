@@ -250,21 +250,7 @@
   .redaction-policy-settings {
     padding: var(--space-2) 0;
   }
-  .scope-note {
-    font-weight: var(--font-weight-medium);
-  }
 
-  .intro-desc {
-    font-size: var(--settings-text-size);
-    color: var(--text-secondary);
-    margin: 0;
-    line-height: 1.5;
-  }
-  .section-desc {
-    font-size: var(--settings-help-size);
-    color: var(--text-secondary);
-    margin: 0 0 var(--space-4) 0;
-  }
   .setting-row {
     display: flex;
     align-items: center;

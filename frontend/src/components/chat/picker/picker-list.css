@@ -1,0 +1,66 @@
+/* The checkbox list of the chat scope picker tabs (collections, files, speakers), rooted at
+   .picker-list. Imported by each tab; a tab keeps its own max-height. */
+
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.picker-list .picker-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-1-5);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: var(--font-size-md);
+  color: var(--text-color);
+}
+
+.picker-list .picker-row:hover {
+  background-color: var(--button-hover);
+}
+
+/* Selection affordance. A bare native checkbox against a list of similar-looking rows makes the
+   selected set hard to read at a glance: accent-color paints the control, and the row tint and
+   weight make the selection legible without scanning the checkbox column. */
+.picker-list .picker-row input[type='checkbox'] {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary-color);
+  cursor: pointer;
+}
+
+.picker-list .picker-row:focus-within {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: -2px;
+}
+
+.picker-list .picker-row:has(input:checked) {
+  background-color: rgba(var(--primary-color-rgb), 0.12);
+  font-weight: var(--font-weight-semibold);
+}
+
+.picker-list .row-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-list .row-count {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.picker-list .empty {
+  padding: var(--space-6) var(--space-2);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--font-size-md);
+}

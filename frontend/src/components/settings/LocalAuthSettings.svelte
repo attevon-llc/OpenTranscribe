@@ -446,11 +446,6 @@
     line-height: 1.5;
   }
 
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
   .section :global(.form-field input[type='text']),
   .section :global(.form-field input[type='number']),
   .section :global(.form-field textarea) {
@@ -458,33 +453,8 @@
     resize: vertical;
   }
 
-  .section :global(.form-field input:disabled) {
-    cursor: not-allowed;
-  }
-
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
-  }
-
   .mfa-options {
     margin-top: var(--space-4);
     padding-inline-start: var(--space-6);
-  }
-
-  @media (max-width: 768px) {
-    .form-row {
-      flex-direction: column;
-      gap: 0;
-    }
   }
 </style>

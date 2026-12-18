@@ -236,9 +236,9 @@
 
         <fieldset class="form-field form-field-label-md">
           <legend>{$t('settings.session.sessionLimitPolicy')}</legend>
-          <div class="radio-group">
+          <div class="settings-radio-group">
             {#each sessionPolicies as policy (policy.value)}
-              <label class="radio-label">
+              <label class="settings-radio-card">
                 <input
                   type="radio"
                   name="concurrent_session_policy"
@@ -246,9 +246,9 @@
                   bind:group={formData.concurrent_session_policy}
                   on:change={handleChange}
                 />
-                <div class="radio-content">
-                  <span class="radio-title">{$t(policy.labelKey)}</span>
-                  <span class="radio-description">{$t(policy.descKey)}</span>
+                <div class="settings-radio-content">
+                  <span class="settings-radio-title">{$t(policy.labelKey)}</span>
+                  <span class="settings-radio-description">{$t(policy.descKey)}</span>
                 </div>
               </label>
             {/each}
@@ -371,52 +371,6 @@
     margin-bottom: var(--space-1);
   }
 
-  .radio-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .radio-label {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    cursor: pointer;
-    transition:
-      border-color var(--duration-base),
-      background-color var(--duration-base);
-  }
-
-  .radio-label:hover {
-    border-color: var(--primary-color);
-  }
-
-  .radio-label input[type='radio'] {
-    margin-top: var(--space-1);
-    width: 1rem;
-    height: 1rem;
-  }
-
-  .radio-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .radio-title {
-    font-weight: var(--font-weight-medium);
-    color: var(--text-color);
-    font-size: var(--settings-text-size);
-  }
-
-  .radio-description {
-    font-size: var(--settings-badge-size);
-    color: var(--color-text-tertiary);
-  }
-
   .recommendations {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -463,5 +417,9 @@
       width: 100%;
       min-height: 44px;
     }
+  }
+
+  .settings-radio-title {
+    font-size: var(--settings-text-size);
   }
 </style>

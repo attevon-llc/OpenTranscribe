@@ -287,22 +287,6 @@
     gap: var(--space-5);
   }
 
-  .toggle-password {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: var(--space-1);
-    color: var(--text-secondary);
-    display: flex;
-    align-items: center;
-    border-radius: var(--radius-sm);
-    transition: background-color var(--duration-base);
-  }
-
-  .toggle-password:hover {
-    background-color: var(--surface-hover);
-  }
-
   .password-policy,
   .sso-note {
     padding: var(--space-3);

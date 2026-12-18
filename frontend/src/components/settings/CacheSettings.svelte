@@ -178,9 +178,6 @@
   }
 
   .field-group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
     margin-bottom: var(--space-4);
   }
 
@@ -200,26 +197,5 @@
   .number-input {
     width: 70px;
     text-align: center;
-  }
-
-  .button-row .btn-secondary {
-    margin-inline-end: auto;
-  }
-
-  @media (max-width: 768px) {
-    .action-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .action-row .btn {
-      width: 100%;
-      min-height: 44px;
-    }
-
-    .button-row .btn {
-      flex: 1;
-      min-height: 44px;
-    }
   }
 </style>

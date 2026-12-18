@@ -14,17 +14,13 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('$lib/axios', async () => (await import('$testMocks/authMocks')).authAxiosMock());
+const mocks = await vi.hoisted(() => import('$testMocks/authMocks'));
+vi.mock('$lib/axios', () => mocks.authAxiosMock());
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale');
 
-vi.mock('$lib/session/clearUserState', async () =>
-  (await import('$testMocks/authMocks')).clearUserStateMock()
-);
-vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
-vi.mock('$stores/capabilities', async () =>
-  (await import('$testMocks/authMocks')).loadCapabilitiesMock()
-);
+vi.mock('$lib/session/clearUserState', () => mocks.clearUserStateMock());
+vi.mock('$stores/capabilities', () => mocks.loadCapabilitiesMock());
 
 import axiosInstance from '$lib/axios';
 import { login, authStore, isAuthenticated } from './auth';

@@ -721,16 +721,6 @@
     opacity: 0.55;
   }
 
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
-  /*
-   * A discovery URL makes the realm irrelevant. Fade it rather than disable it —
-   * an admin may be mid-edit, and a disabled field also loses its value on save.
-   */
-
   .superseded-note {
     color: var(--color-warning-text);
   }
@@ -742,35 +732,11 @@
     width: 100%;
   }
 
-  .section :global(.form-field input:disabled),
-  .section :global(.form-field select:disabled) {
-    cursor: not-allowed;
-  }
-
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
-  }
-
   .actions .btn-secondary {
     margin-inline-end: auto;
   }
 
   @media (max-width: 768px) {
-    .form-row {
-      flex-direction: column;
-      gap: 0;
-    }
-
     .actions {
       flex-wrap: wrap;
     }

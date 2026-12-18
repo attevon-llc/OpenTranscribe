@@ -7,31 +7,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('$lib/axios', async () =>
-  (await import('$testMocks/settingsModalMocks')).settingsAxiosMock(mockAxios)
-);
+const mocks = await vi.hoisted(() => import('$testMocks/settingsModalMocks'));
+vi.mock('$lib/axios', () => mocks.axiosModule());
 
-vi.mock('$stores/auth/auth', async () =>
-  (await import('$testMocks/settingsModalMocks')).authUserMock()
-);
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/auth/auth', () => mocks.authUserMock());
+vi.mock('$stores/toast');
+vi.mock('$stores/locale');
 
-const mockUserSettingsApi = vi.hoisted(() => ({
-  getRecordingSettings: vi.fn(),
-  updateRecordingSettings: vi.fn(),
-  resetRecordingSettings: vi.fn(),
-}));
-vi.mock('$lib/api/userSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/api/userSettings')>();
-  return { ...actual, UserSettingsApi: mockUserSettingsApi };
-});
-vi.mock('$lib/api/userApprovals', async () =>
-  (await import('$testMocks/settingsModalMocks')).userApprovalsMock()
-);
+vi.mock('$lib/api/userSettings', () => mocks.userSettingsModule());
+vi.mock('$lib/api/userApprovals', () => mocks.userApprovalsMock());
 
 // Hold the Download panel's chunk open so the "loading" window is observable, and let the test
 // decide whether it lands or fails. Everything else keeps its real loader.
@@ -48,7 +32,7 @@ import SettingsModal from './SettingsModal.svelte';
 import Probe from './LazySectionProbe.svelte';
 import { user as mockUser } from '$stores/auth/auth';
 import { settingsModalStore } from '$stores/settingsModalStore';
-import { RECORDING_SETTINGS } from '$testMocks/settingsModalMocks';
+import { RECORDING_SETTINGS, mockAxios, mockUserSettingsApi } from '$testMocks/settingsModalMocks';
 import { resetSettingsModalState } from '$testMocks/settingsModalState';
 
 beforeEach(() => {

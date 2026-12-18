@@ -13,40 +13,28 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import type { UserLLMSettings } from '$lib/api/llmSettings';
 import { OPENAI } from '$testMocks/llmCatalog';
 
+const mocks = await vi.hoisted(() => import('$testMocks/llmSettingsMocks'));
 const api = vi.hoisted(() => ({
   getSupportedProviders: vi.fn(),
   getUserConfigurations: vi.fn(),
 }));
-vi.mock('$lib/api/llmSettings', async () => {
-  const actual =
-    await vi.importActual<typeof import('$lib/api/llmSettings')>('$lib/api/llmSettings');
-  return { ...actual, LLMSettingsApi: { ...actual.LLMSettingsApi, ...api } };
-});
+vi.mock('$lib/api/llmSettings', () => mocks.llmSettingsModule(api));
 
 const http = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: http }));
 
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast');
 
-vi.mock('$lib/services/llmService', () => ({
-  llmService: { getStatus: vi.fn().mockResolvedValue({ available: true }) },
-}));
+vi.mock('$lib/services/llmService', () => mocks.availableLlmServiceModule());
 
-vi.mock('$lib/api/llmTaskAssignments', () => ({
-  LLMTaskAssignmentsApi: { list: vi.fn().mockResolvedValue({ assignments: [] }), assign: vi.fn() },
-}));
+vi.mock('$lib/api/llmTaskAssignments', () => mocks.noTaskAssignmentsModule());
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
 import LLMSettings from './LLMSettings.svelte';
+import { toastStore } from '$stores/toast';
+
+const toast = vi.mocked(toastStore);
 
 const SAVED = {
   uuid: 'cfg-1',

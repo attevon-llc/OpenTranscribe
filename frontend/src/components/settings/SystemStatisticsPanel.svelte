@@ -1,5 +1,6 @@
 <script context="module" lang="ts">
   import { formatDateTime, formatElapsed } from '$lib/utils/formatting';
+  import { taskStatusLabel } from '$lib/fileStatus/statusLabel';
   export interface SearchIndexStatus {
     indexed_files: number;
     total_files: number;
@@ -55,28 +56,6 @@
 
   // Narrow screens show a status glyph (named for screen readers) instead of the word.
   const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
-
-  function formatStatus(status: string): string {
-    const statusMap: Record<string, string> = {
-      completed: $t('common.completed'),
-      processing: $t('common.processing'),
-      pending: $t('common.pending'),
-      error: $t('common.error'),
-      failed: $t('fileStatus.failed'),
-      in_progress: $t('fileStatus.inProgress'),
-      success: $t('common.success'),
-      // Task.status values the backend writes (core/constants.py TASK_STATUS_*: pending,
-      // in_progress, completed, failed, skipped) plus the Celery states a task can surface.
-      skipped: $t('notifications.job.state.skipped'),
-      cancelled: $t('common.cancelled'),
-      canceled: $t('common.cancelled'),
-      revoked: $t('common.cancelled'),
-    };
-    return (
-      statusMap[status.toLowerCase()] ||
-      status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-    );
-  }
 </script>
 
 <div class="content-section">
@@ -577,7 +556,7 @@
                     >
                       <TaskStatusLabel
                         status={task.status}
-                        label={formatStatus(task.status)}
+                        label={taskStatusLabel($t, task.status)}
                         compact={isMobileView}
                       />
                     </Badge>

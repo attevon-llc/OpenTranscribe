@@ -165,7 +165,7 @@
             <footer class="step-foot">
               <button
                 type="button"
-                class="link-button"
+                class="link-btn-inline"
                 data-testid="pipeline-change"
                 data-section={step.settingsSection}
                 on:click={() => dispatch('navigate', step.settingsSection)}
@@ -379,31 +379,7 @@
     justify-content: flex-end;
   }
 
-  .link-button {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--target-min);
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    background: none;
-    color: var(--primary-on-surface);
-    font: inherit;
+  .link-btn-inline {
     font-size: var(--settings-help-size);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
-  .link-button:hover,
-  .link-button:focus {
-    background: none;
-    box-shadow: none;
-    transform: none;
-  }
-
-  .link-button:focus-visible {
-    outline: 2px solid var(--focus-ring-color);
-    outline-offset: 2px;
   }
 </style>

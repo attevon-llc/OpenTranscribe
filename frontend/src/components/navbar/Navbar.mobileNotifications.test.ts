@@ -5,39 +5,12 @@
  * and the notifications panel (z-index 1000) opened BEHIND it: the user saw the menu with
  * a grey overlay and no panel, and could not reach the panel without closing the menu.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/supportAccess/supportSession', async () =>
-  (await import('$testMocks/navbarMocks')).supportSessionMock()
-);
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$stores/auth/auth', async () => (await import('$testMocks/navbarMocks')).authMock());
-vi.mock('$stores/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
-vi.mock('$stores/websocket/websocket', async () =>
-  (await import('$testMocks/navbarMocks')).websocketMock()
-);
-vi.mock('$stores/notifications/notificationsPanel', async () =>
-  (await import('$testMocks/navbarMocks')).notificationsPanelMock()
-);
-vi.mock('$stores/live/liveAvailability', async () =>
-  (await import('$testMocks/navbarMocks')).liveAvailabilityMock()
-);
-vi.mock('$stores/live/recording', async () =>
-  (await import('$testMocks/navbarMocks')).recordingMock()
-);
-vi.mock('$stores/upload/uploads', () => ({ uploadsStore: {} }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
-vi.mock('$lib/gallery/prefetch', () => ({
-  prefetchSpeakersData: vi.fn(),
-}));
-vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
-vi.mock('$lib/cloud', async () => (await import('$testMocks/navbarMocks')).cloudMock());
+import { importNavbar, supportGate } from '$testMocks/navbarMocks';
 
-import Navbar from './Navbar.svelte';
-import { supportGate } from '$testMocks/navbarMocks';
+const Navbar = await importNavbar();
 
 beforeEach(() => {
   supportGate.set({ active: false, readOnly: false });

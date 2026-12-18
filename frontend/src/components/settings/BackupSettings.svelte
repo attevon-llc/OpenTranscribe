@@ -851,14 +851,6 @@
     margin-inline-start: var(--space-12);
   }
 
-  .fields-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-3) var(--space-5);
-    margin-top: var(--space-3);
-    margin-bottom: var(--space-3);
-  }
-
   .encryption-field {
     max-width: 400px;
   }
@@ -896,66 +888,10 @@
     margin-bottom: var(--space-3);
   }
 
-  .preview-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--settings-help-size);
-  }
-
-  .preview-table th {
-    background-color: var(--background-secondary);
-    color: var(--text-secondary);
-    font-weight: var(--font-weight-semibold);
-    text-align: start;
-    padding: var(--space-1-5) var(--space-2-5);
-    border-bottom: 1px solid var(--border-color);
-    white-space: nowrap;
-  }
-
-  .preview-table td {
-    padding: var(--space-1) var(--space-2-5);
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-color);
-    vertical-align: middle;
-  }
-
   .col-title {
     max-width: 260px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .button-row .btn-secondary {
-    margin-inline-end: auto;
-  }
-
-  @media (max-width: 768px) {
-    .fields-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .action-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .action-row .btn {
-      width: 100%;
-      min-height: 44px;
-    }
-
-    .button-row {
-      flex-wrap: wrap;
-    }
-
-    .button-row .btn-secondary {
-      margin-inline-end: 0;
-    }
-
-    .button-row .btn {
-      flex: 1;
-      min-height: 44px;
-    }
   }
 </style>

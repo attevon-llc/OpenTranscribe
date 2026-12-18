@@ -98,7 +98,7 @@
   }
 </script>
 
-<div class="share-target-search">
+<div class="share-target-search people-search">
   <div class="search-input-wrapper">
     <svg
       class="search-icon"
@@ -224,35 +224,6 @@
     padding: var(--space-2);
     font-size: var(--font-size-md);
     color: var(--text-secondary);
-  }
-
-  .search-results {
-    list-style: none;
-    margin: var(--space-1) 0 0 0;
-    padding: 0;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    max-height: 200px;
-    overflow-y: auto;
-    background: var(--surface-color);
-  }
-
-  .search-results li + li {
-    border-top: 1px solid var(--border-color);
-  }
-
-  .result-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2-5);
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
-    border: none;
-    background: transparent;
-    color: var(--text-color);
-    cursor: pointer;
-    text-align: start;
-    transition: background-color var(--duration-fast) ease;
   }
 
   .result-item:hover {

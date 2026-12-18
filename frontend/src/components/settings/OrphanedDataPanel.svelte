@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { t } from '$stores/locale';
   import { toastStore } from '$stores/toast';
+  import { createPoller } from '$lib/utils/poller';
   import {
     getSearchOrphanCounts,
     getStorageOrphanCounts,
@@ -33,7 +34,7 @@
     confirmText: confirmLabel,
     variant: confirmVariant,
   } = confirmDialog;
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  const sweepPoller = createPoller(() => checkSweepDone(), { intervalMs: POLL_MS });
 
   // What can go without anyone overriding a safety limit, and what is held back by one.
   $: searchRemovable = (search?.indices ?? [])
@@ -111,13 +112,12 @@
   }
 
   function stopPolling() {
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = null;
+    sweepPoller.stop();
   }
 
   function pollUntilDone() {
-    stopPolling();
-    pollTimer = setInterval(() => void checkSweepDone(), POLL_MS);
+    sweepPoller.stop();
+    sweepPoller.start();
   }
 
   async function checkSweepDone(): Promise<void> {

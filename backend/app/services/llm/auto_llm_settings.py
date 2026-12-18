@@ -43,21 +43,14 @@ def resolve_auto_llm_flags(db: Session, user_id: int) -> AutoLlmFlags:
 
 def resolve_auto_llm_flags_for_users(db: Session, user_ids: list[int]) -> dict[int, AutoLlmFlags]:
     """Resolve the switches for several users in two queries (used by the recovery sweep)."""
-    from app.models.prompt import UserSetting
+    from app.services.llm.auto_llm_settings_queries import list_user_values
     from app.services.system.system_settings_service import get_settings_map
 
     system = get_settings_map(db, [SPEAKER_ID_SYSTEM_KEY, TOPIC_SYSTEM_KEY])
     system_speaker = parse_bool(system.get(SPEAKER_ID_SYSTEM_KEY), True)
     system_topic = parse_bool(system.get(TOPIC_SYSTEM_KEY), True)
 
-    rows = (
-        db.query(UserSetting.user_id, UserSetting.setting_key, UserSetting.setting_value)
-        .filter(
-            UserSetting.user_id.in_(user_ids),
-            UserSetting.setting_key.in_([SPEAKER_ID_USER_KEY, TOPIC_USER_KEY]),
-        )
-        .all()
-    )
+    rows = list_user_values(db, user_ids, [SPEAKER_ID_USER_KEY, TOPIC_USER_KEY])
     chosen: dict[int, dict[str, str]] = {}
     for uid, key, value in rows:
         chosen.setdefault(uid, {})[key] = str(value)

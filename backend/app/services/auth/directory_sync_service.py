@@ -69,6 +69,7 @@ from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.user import User
 from app.services.accounts.account_security_service import revoke_all_sessions
+from app.services.auth.directory_sync_queries import active_ldap_users_below_super_admin
 from app.services.auth.idp_group_mapping_service import reconcile_user
 from app.services.system import system_settings_service as sss
 from app.services.system.scheduled_job_settings import bool_value
@@ -203,16 +204,7 @@ def is_protected(user: User) -> bool:
 
 def candidate_users(db: Session) -> list[User]:
     """Active LDAP accounts below super_admin, oldest first (stable cap ordering)."""
-    return (
-        db.query(User)
-        .filter(
-            User.auth_type == AUTH_TYPE_LDAP,
-            User.is_active.is_(True),
-            User.role != ROLE_SUPER_ADMIN,
-        )
-        .order_by(User.id)
-        .all()
-    )
+    return active_ldap_users_below_super_admin(db)
 
 
 def probe_users(db: Session, users: list[User]) -> Iterator[tuple[User, LdapProbe]]:

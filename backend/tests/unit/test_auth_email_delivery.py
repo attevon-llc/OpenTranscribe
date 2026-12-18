@@ -85,6 +85,15 @@ class FakeSession:
             return FakeQuery(row)
         return FakeQuery(self._config)
 
+    def execute(self, _statement):
+        """The one-statement settings read (``system_setting_queries.setting_values``)."""
+        rows = (
+            [(AUTH_EMAIL_CONFIG_SETTING_KEY, self._setting_value)]
+            if self._setting_value is not None
+            else []
+        )
+        return type("Result", (), {"all": lambda _self: rows})()
+
     def close(self):
         self.closed = True
 

@@ -40,6 +40,7 @@ from app.services.watch_sources.fs_events import observers
 from app.services.watch_sources.fs_events import status
 from app.services.watch_sources.fs_events.dispatcher import ScanDispatcher
 from app.services.watch_sources.fs_events.handler import WatchEventHandler
+from app.services.watch_sources.watch_source_queries import list_local_fs_event_sources
 
 logger = logging.getLogger(__name__)
 
@@ -224,16 +225,7 @@ class FsEventSupervisor:
             stability = watch_settings_service.file_stability_seconds(db)
             poll_seconds = watch_settings_service.fs_events_poll_seconds(db)
 
-            sources = (
-                db.query(WatchSource)
-                .filter(
-                    WatchSource.is_enabled.is_(True),
-                    WatchSource.source_type == "local",
-                    WatchSource.use_fs_events.is_(True),
-                )
-                .all()
-            )
-            for source in sources:
+            for source in list_local_fs_event_sources(db):
                 try:
                     plans[int(source.id)] = build_plan(
                         source, stability_seconds=stability, mode=mode, poll_seconds=poll_seconds

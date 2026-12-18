@@ -137,10 +137,10 @@ def match_speaker_to_profiles(
         return None
 
     try:
-        from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+        from app.services.speakers import profile_similarity
 
-        # Get profile matches using the ProfileEmbeddingService
-        profile_matches = ProfileEmbeddingService.calculate_profile_similarity(
+        # Get profile matches using the profile kNN search
+        profile_matches = profile_similarity.calculate_profile_similarity(
             embedding.tolist(),
             user_id,
             threshold=ConfidenceLevel.LOW,

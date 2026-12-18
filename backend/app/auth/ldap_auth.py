@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import account_linking
 from app.auth.account_linking import emails_agree
+from app.auth.account_queries import find_user_by_column
 from app.auth.approval import initial_approval_status
 from app.auth.constants import EXTERNAL_AUTH_NO_PASSWORD
 from app.auth.identity_email_queries import find_user_by_identity_email
@@ -383,7 +384,7 @@ def ldap_authenticate(
 
 
 def _account_by_ldap_uid(db: Session, ldap_uid: str) -> User | None:
-    return db.query(User).filter(User.ldap_uid == ldap_uid).first()
+    return find_user_by_column(db, "ldap_uid", ldap_uid)
 
 
 def _account_by_email(db: Session, email: str) -> User | None:

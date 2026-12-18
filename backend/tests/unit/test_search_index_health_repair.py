@@ -128,6 +128,7 @@ def _non_ann() -> dict[str, Any]:
 def healthy_cluster(monkeypatch) -> _RecordingOpenSearch:
     """A cluster where every index answers, wired into both modules that read it."""
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
     from app.services.search import index_health as health
 
     fake = _RecordingOpenSearch(
@@ -140,7 +141,7 @@ def healthy_cluster(monkeypatch) -> _RecordingOpenSearch:
     )
     monkeypatch.setattr(os_client, "opensearch_client", fake)
     monkeypatch.setattr(health, "clear_corruption_notice", lambda _index: None)
-    os_client.reset_knn_health_cache()
+    knn_health.reset_knn_health_cache()
     return fake
 
 
@@ -273,6 +274,7 @@ def test_the_cycle_guard_would_notice_a_real_cycle():
 def corrupt_chunks(monkeypatch) -> _RecordingOpenSearch:
     """A cluster where only the chunk plane\'s vector segments are broken."""
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
 
     fake = _RecordingOpenSearch(
         {"transcript_chunks": _ann(384)},
@@ -283,7 +285,7 @@ def corrupt_chunks(monkeypatch) -> _RecordingOpenSearch:
         },
     )
     monkeypatch.setattr(os_client, "opensearch_client", fake)
-    os_client.reset_knn_health_cache()
+    knn_health.reset_knn_health_cache()
     return fake
 
 
@@ -349,10 +351,11 @@ def test_an_inconclusive_probe_neither_repairs_nor_alerts(monkeypatch):
     off "not serviceable" — which would also fire for an index that is merely missing.
     """
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
     from app.services.search import index_health as health
 
     monkeypatch.setattr(os_client, "opensearch_client", _RecordingOpenSearch({}))
-    os_client.reset_knn_health_cache()
+    knn_health.reset_knn_health_cache()
 
     rebuilt: list[bool] = []
     notified: list[str] = []
@@ -401,7 +404,7 @@ def test_close_reopen_is_verified_with_a_knn_query_not_match_all(corrupt_chunks)
 # ---------------------------------------------------------------------------
 def test_the_corruption_notice_is_sent_once_then_cleared_on_recovery(db_session, monkeypatch):
     """A latched flag reports the first outage and swallows every one after it."""
-    from app.services.opensearch_service.client import KnnProbeResult
+    from app.services.opensearch_service.knn_health import KnnProbeResult
     from app.services.search import index_health as health
     from app.services.system import system_settings_service as sss
 

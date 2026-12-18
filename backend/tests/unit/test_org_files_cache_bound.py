@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-from app.services.opensearch_service import client as os_client
+from app.services.opensearch_service import speaker_tenancy
 
 
 @pytest.fixture
@@ -42,23 +42,23 @@ def no_database(monkeypatch):
             pass
 
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: _Session())
-    os_client._org_files_cache.clear()
+    speaker_tenancy._org_files_cache.clear()
     yield calls
-    os_client._org_files_cache.clear()
+    speaker_tenancy._org_files_cache.clear()
 
 
 def test_the_cache_never_holds_more_than_its_maxsize(no_database):
-    limit = os_client._ORG_FILES_CACHE_MAX_ENTRIES
+    limit = speaker_tenancy._ORG_FILES_CACHE_MAX_ENTRIES
 
     for user_id in range(limit * 3):
-        os_client._org_file_ids_of([user_id])
+        speaker_tenancy._org_file_ids_of([user_id])
 
-    assert len(os_client._org_files_cache) <= limit
+    assert len(speaker_tenancy._org_files_cache) <= limit
 
 
 def test_a_repeat_within_the_ttl_is_served_from_the_cache(no_database):
-    os_client._org_file_ids_of([1, 2])
-    os_client._org_file_ids_of([2, 1])
+    speaker_tenancy._org_file_ids_of([1, 2])
+    speaker_tenancy._org_file_ids_of([2, 1])
 
     assert len(no_database) == 1
 
@@ -71,7 +71,7 @@ def test_concurrent_readers_do_not_corrupt_the_cache(no_database):
         barrier.wait()
         try:
             for user_id in range(offset, offset + 500):
-                os_client._org_file_ids_of([user_id])
+                speaker_tenancy._org_file_ids_of([user_id])
         except BaseException as exc:  # recorded, asserted on the main thread
             errors.append(exc)
 
@@ -82,4 +82,4 @@ def test_concurrent_readers_do_not_corrupt_the_cache(no_database):
         t.join(30)
 
     assert errors == []
-    assert len(os_client._org_files_cache) <= os_client._ORG_FILES_CACHE_MAX_ENTRIES
+    assert len(speaker_tenancy._org_files_cache) <= speaker_tenancy._ORG_FILES_CACHE_MAX_ENTRIES

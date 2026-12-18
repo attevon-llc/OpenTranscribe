@@ -26,6 +26,7 @@ from sqlalchemy.pool import QueuePool
 
 import app.db.base as db_base
 from app.auth import direct_auth
+from app.auth import local_login
 from app.core import security
 from app.core.security import get_password_hash
 from app.db.base import engine as app_engine
@@ -96,7 +97,7 @@ def hashes(dedicated_engine, monkeypatch) -> Iterator[list[tuple[str, int]]]:
         return real_orm(password, hashed)
 
     monkeypatch.setattr(direct_auth, "verify_and_update_password", _direct)
-    monkeypatch.setattr(security, "verify_password", _orm)
+    monkeypatch.setattr(local_login, "verify_password", _orm)
     # The suite sets TESTING, which routes login to an ORM-only test authenticator.
     monkeypatch.setenv("TESTING", "False")
     # The password check takes its connection from app.db.base.engine; point it here.

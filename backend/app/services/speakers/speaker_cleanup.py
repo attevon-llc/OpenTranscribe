@@ -64,6 +64,19 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import SearchIndexError
 from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
+from app.services.speakers.speaker_cleanup_queries import clear_speakers_cluster
+from app.services.speakers.speaker_cleanup_queries import (
+    clusters_holding_speakers as clusters_holding_speakers,
+)
+from app.services.speakers.speaker_cleanup_queries import clusters_of_owners
+from app.services.speakers.speaker_cleanup_queries import delete_cluster_members
+from app.services.speakers.speaker_cleanup_queries import file_reindex_rows
+from app.services.speakers.speaker_cleanup_queries import member_counts_by_cluster
+from app.services.speakers.speaker_cleanup_queries import members_linked_to_other_profiles
+from app.services.speakers.speaker_cleanup_queries import profile_uuids_by_id
+from app.services.speakers.speaker_cleanup_queries import reset_profile_embedding_counts
+from app.services.speakers.speaker_cleanup_queries import speaker_impact_rows
+from app.services.speakers.speaker_cleanup_queries import speaker_label_rows
 
 if TYPE_CHECKING:
     from app.models.speaker import SpeakerCluster
@@ -154,40 +167,6 @@ class SpeakerImpact:
         )
 
 
-def clusters_holding_speakers(db: Session, speaker_ids: Iterable[int]) -> set[str]:
-    """UUIDs of the clusters that count one of these speakers as a member.
-
-    Reads both representations of membership — the ``speaker_cluster_member`` rows the
-    centroid is computed from and ``Speaker.cluster_id`` — and only clusters of the
-    speaker's own owner. Column-only query, no ORM instance escapes.
-    """
-    from sqlalchemy import or_
-
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerCluster
-    from app.models.speaker import SpeakerClusterMember
-
-    ids = sorted({int(i) for i in speaker_ids})
-    if not ids:
-        return set()
-    member_of = (
-        db.query(SpeakerClusterMember.cluster_id)
-        .filter(SpeakerClusterMember.speaker_id.in_(ids))
-        .scalar_subquery()
-    )
-    rows = (
-        db.query(SpeakerCluster.uuid)
-        .join(Speaker, Speaker.user_id == SpeakerCluster.user_id)
-        .filter(
-            Speaker.id.in_(ids),
-            or_(SpeakerCluster.id.in_(member_of), SpeakerCluster.id == Speaker.cluster_id),
-        )
-        .distinct()
-        .all()
-    )
-    return {str(row[0]) for row in rows}
-
-
 def capture_speaker_impact(
     db: Session,
     speaker_ids: Iterable[int],
@@ -206,17 +185,11 @@ def capture_speaker_impact(
     Returns:
         The :class:`SpeakerImpact` to hand to :func:`reconcile_speaker_impact`.
     """
-    from app.models.speaker import Speaker
-
     ids = sorted({int(i) for i in speaker_ids})
     impact = SpeakerImpact()
     if not ids:
         return impact
-    rows = (
-        db.query(Speaker.uuid, Speaker.user_id, Speaker.profile_id, Speaker.media_file_id)
-        .filter(Speaker.id.in_(ids))
-        .all()
-    )
+    rows = speaker_impact_rows(db, ids)
     for speaker_uuid, user_id, profile_id, media_file_id in rows:
         impact.owner_ids.add(int(user_id))
         if removed:
@@ -314,35 +287,21 @@ def _refresh_clusters(db: Session, impact: SpeakerImpact, fail: _Fail) -> None:
     """Delete emptied clusters, recompute the rest; erase what cannot be rebuilt."""
     if not impact.cluster_uuids or not impact.owner_ids:
         return
-    from sqlalchemy import func
-
-    from app.models.speaker import SpeakerCluster
-    from app.models.speaker import SpeakerClusterMember
     from app.services.clustering.centroids import CentroidRecomputeError
     from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
     from app.services.privacy import opensearch_erasure as ose
 
     to_erase: list[str] = []
     try:
-        clusters = (
-            db.query(SpeakerCluster)
-            .filter(
-                SpeakerCluster.uuid.in_(sorted(impact.cluster_uuids)),
-                SpeakerCluster.user_id.in_(sorted(impact.owner_ids)),
-            )
-            .all()
-        )
+        clusters = clusters_of_owners(db, impact.cluster_uuids, impact.owner_ids)
         service = SpeakerClusteringService(db)
         for cluster in clusters:
-            cluster_uuid = str(cluster.uuid)
             if cluster.promoted_to_profile_id is not None:
                 _release_members_of_other_profiles(db, cluster)
-            remaining = int(
-                db.query(func.count(SpeakerClusterMember.id))
-                .filter(SpeakerClusterMember.cluster_id == cluster.id)
-                .scalar()
-                or 0
-            )
+        member_counts = member_counts_by_cluster(db, [int(c.id) for c in clusters])
+        for cluster in clusters:
+            cluster_uuid = str(cluster.uuid)
+            remaining = member_counts[int(cluster.id)]
             if remaining == 0:
                 to_erase.append(cluster_uuid)
                 db.delete(cluster)
@@ -369,32 +328,40 @@ def _refresh_profiles(db: Session, impact: SpeakerImpact, fail: _Fail) -> None:
     """Recompute each profile's embedding from its members; erase what cannot be rebuilt."""
     if not impact.profile_ids:
         return
-    from app.models.speaker import SpeakerProfile
     from app.services.privacy import opensearch_erasure as ose
     from app.services.speakers.profile_embedding_service import ProfileEmbeddingRecomputeError
     from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
     to_erase: list[str] = []
+    unrebuildable: dict[int, str] = {}
+    try:
+        profile_uuids = profile_uuids_by_id(db, impact.profile_ids)
+    except _REFRESH_ERRORS:  # reported below, never swallowed
+        db.rollback()
+        logger.exception("Could not read the profiles a speaker change touched")
+        fail(STAGE_PROFILES, "could not refresh a profile embedding")
+        return
     for profile_id in sorted(impact.profile_ids):
+        profile_uuid = profile_uuids.get(profile_id)
+        if profile_uuid is None:
+            continue  # deleted with the change; its document is the deleter's to erase
         try:
-            row = db.query(SpeakerProfile.uuid).filter(SpeakerProfile.id == profile_id).first()
-            if row is None:
-                continue  # deleted with the change; its document is the deleter's to erase
-            profile_uuid = str(row[0])
-            try:
-                ProfileEmbeddingService.update_profile_embedding(db, profile_id, strict=True)
-            except ProfileEmbeddingRecomputeError as e:
-                logger.warning(
-                    f"Embedding of profile {profile_uuid} not rebuildable ({e}); erasing"
-                )
-                db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).update(
-                    {SpeakerProfile.embedding_count: 0}
-                )
-                db.commit()
-                to_erase.append(profile_uuid)
+            ProfileEmbeddingService.update_profile_embedding(db, profile_id, strict=True)
+        except ProfileEmbeddingRecomputeError as e:
+            logger.warning(f"Embedding of profile {profile_uuid} not rebuildable ({e}); erasing")
+            unrebuildable[profile_id] = profile_uuid
         except _REFRESH_ERRORS:  # reported below, never swallowed
             db.rollback()
             logger.exception(f"Could not refresh profile {profile_id} after a speaker change")
+            fail(STAGE_PROFILES, "could not refresh a profile embedding")
+    if unrebuildable:
+        try:
+            reset_profile_embedding_counts(db, list(unrebuildable))
+            db.commit()
+            to_erase.extend(unrebuildable.values())
+        except _REFRESH_ERRORS:  # reported below, never swallowed
+            db.rollback()
+            logger.exception("Could not zero the embedding count of an unrebuildable profile")
             fail(STAGE_PROFILES, "could not refresh a profile embedding")
 
     db.commit()  # end the last read's transaction: the erase below is OpenSearch only
@@ -412,16 +379,11 @@ def _reindex_files(db: Session, impact: SpeakerImpact, fail: _Fail) -> None:
     """
     if not impact.reindex_file_ids:
         return
-    from app.models.media import MediaFile
     from app.services.search.reindex_dispatch import ReindexDispatch
     from app.services.search.reindex_dispatch import queue_transcript_reindex
 
     try:
-        rows = (
-            db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-            .filter(MediaFile.id.in_(sorted(impact.reindex_file_ids)))
-            .all()
-        )
+        rows = file_reindex_rows(db, impact.reindex_file_ids)
         db.commit()
     except SQLAlchemyError:  # reported below, never swallowed
         db.rollback()
@@ -459,24 +421,11 @@ def _resync_speaker_docs(db: Session, speaker_ids: set[int]) -> None:
     """
     if not speaker_ids:
         return
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
     from app.services.opensearch_service import update_speaker_display_name
     from app.services.opensearch_service import update_speaker_profile
 
     try:
-        rows = (
-            db.query(
-                Speaker.uuid,
-                Speaker.profile_id,
-                SpeakerProfile.uuid,
-                Speaker.verified,
-                Speaker.display_name,
-            )
-            .outerjoin(SpeakerProfile, SpeakerProfile.id == Speaker.profile_id)
-            .filter(Speaker.id.in_(sorted(speaker_ids)))
-            .all()
-        )
+        rows = speaker_label_rows(db, speaker_ids)
         db.commit()
     except SQLAlchemyError:  # logged; the document keeps its old label until the next speaker sync
         db.rollback()
@@ -500,35 +449,11 @@ def _release_members_of_other_profiles(db: Session, cluster: SpeakerCluster) -> 
     speakers of its voice stop matching this profile. Nothing is blacklisted — the link
     to the other profile already says who it is.
     """
-    from sqlalchemy import or_
-
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerClusterMember
-
-    member_of = (
-        db.query(SpeakerClusterMember.speaker_id)
-        .filter(SpeakerClusterMember.cluster_id == cluster.id)
-        .scalar_subquery()
-    )
-    leaving = [
-        int(r[0])
-        for r in db.query(Speaker.id)
-        .filter(
-            or_(Speaker.id.in_(member_of), Speaker.cluster_id == cluster.id),
-            Speaker.profile_id.isnot(None),
-            Speaker.profile_id != cluster.promoted_to_profile_id,
-        )
-        .all()
-    ]
+    leaving = members_linked_to_other_profiles(db, int(cluster.id), cluster.promoted_to_profile_id)
     if not leaving:
         return
-    db.query(SpeakerClusterMember).filter(
-        SpeakerClusterMember.cluster_id == cluster.id,
-        SpeakerClusterMember.speaker_id.in_(leaving),
-    ).delete(synchronize_session="fetch")
-    db.query(Speaker).filter(Speaker.id.in_(leaving), Speaker.cluster_id == cluster.id).update(
-        {Speaker.cluster_id: None}, synchronize_session="fetch"
-    )
+    delete_cluster_members(db, int(cluster.id), leaving)
+    clear_speakers_cluster(db, int(cluster.id), leaving)
     logger.info(
         "Cluster %s released %d member(s) now linked to another profile",
         cluster.uuid,

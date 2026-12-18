@@ -33,6 +33,7 @@ from app.core.config import settings
 from app.core.constants.auth import AUTH_EMAIL_CONFIG_SETTING_KEY
 from app.core.constants.auth import DEFAULT_AUTH_EMAIL_CONFIG_UUID
 from app.models.email_notification_config import EmailNotificationConfig
+from app.services.auth.auth_mail_queries import find_email_config
 from app.services.system.system_settings_service import get_setting
 from app.services.system.system_settings_service import set_setting
 
@@ -104,7 +105,7 @@ def _find(db: Session, config_uuid: str) -> EmailNotificationConfig | None:
         parsed = uuid_pkg.UUID(config_uuid)
     except ValueError:
         return None
-    return db.query(EmailNotificationConfig).filter(EmailNotificationConfig.uuid == parsed).first()
+    return find_email_config(db, parsed)
 
 
 def designated_uuid(db: Session) -> str | None:

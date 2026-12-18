@@ -92,16 +92,11 @@ class SpeakerRenameTracker:
             return 0
 
         try:
-            from app.models.media import MediaFile
+            from app.services.speakers.speaker_lookup_queries import file_uuids_by_id
             from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
             file_ids = {file_id for file_id, _, _ in pending}
-            uuids = {
-                int(row[0]): str(row[1])
-                for row in db.query(MediaFile.id, MediaFile.uuid)
-                .filter(MediaFile.id.in_(file_ids))
-                .all()
-            }
+            uuids = file_uuids_by_id(db, file_ids)
 
             # Grouped by the NEW name because dispatch_speaker_rename applies one
             # name to the whole batch. A clustering pass renaming two people in

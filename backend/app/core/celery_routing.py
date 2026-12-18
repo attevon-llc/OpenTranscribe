@@ -146,7 +146,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     # forever there (issue #584).
     "extract_speaker_embeddings": {"queue": CeleryQueues.CPU},
     # One-off operator backfill (priority CPUPriority.MAINTENANCE).
-    "tenant_backfill_organization_id": {"queue": CeleryQueues.CPU},
     # NLP Queue - LLM API calls (concurrency=4, no GPU needed)
     "ai.generate_summary": {"queue": CeleryQueues.NLP},
     "ai.identify_speakers": {"queue": CeleryQueues.NLP},
@@ -174,7 +173,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "update_file_tags_index": {"queue": CeleryQueues.UTILITY},
     # Opt-in speaker_id/profile_id backfill maintenance pass (search_indexing_task.py) —
     # lightweight OpenSearch writes, same shape as its two siblings above.
-    "backfill_speaker_id_fields": {"queue": CeleryQueues.UTILITY},
     # Utility Queue - Lightweight maintenance tasks (concurrency=8)
     "system.startup_recovery": {"queue": CeleryQueues.UTILITY},
     "system.recover_user_files": {"queue": CeleryQueues.UTILITY},
@@ -190,15 +188,9 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "files.purge_trash_now": {"queue": CeleryQueues.UTILITY},
     # The trash's index stamp converging (#1101): update_by_query calls only, no GPU/CPU work.
     "search.availability_reconcile": {"queue": CeleryQueues.UTILITY},
-    "cleanup.run_periodic_cleanup": {"queue": CeleryQueues.UTILITY},
-    "cleanup.deep_cleanup": {"queue": CeleryQueues.UTILITY},
-    "cleanup.health_check": {"queue": CeleryQueues.UTILITY},
-    "cleanup.emergency_recovery": {"queue": CeleryQueues.UTILITY},
     "cleanup.scratch_janitor": {"queue": CeleryQueues.CPU},
     "cleanup.orphan_upload_sweeper": {"queue": CeleryQueues.UTILITY},
     "finalize_v4_migration": {"queue": CeleryQueues.UTILITY},
-    "export_transcript_baseline": {"queue": CeleryQueues.UTILITY},
-    "compare_transcript_baseline": {"queue": CeleryQueues.UTILITY},
     "imohash_recompute.recompute_all": {"queue": CeleryQueues.UTILITY},
     # Watch Sources (issue #26)
     "watch_source.scan_all": {"queue": CeleryQueues.UTILITY},

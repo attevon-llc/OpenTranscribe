@@ -193,7 +193,7 @@ class TokenService(RefreshTokenOps):
         Verify a refresh token's signature, accepting the dual-algorithm set.
 
         The accepted algorithms come from ``core.security.accepted_algorithms`` —
-        the single owner of that question, shared with ``core.security.verify_token``
+        the single owner of that question, shared with ``auth.token_verify.verify_token``
         and both request-path verifiers in ``api/endpoints/auth/dependencies.py``.
 
         This method used to hardcode its own ordered pair gated on ``FIPS_VERSION``

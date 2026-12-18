@@ -22,7 +22,7 @@ from fixtures.compliance_audit_routes import DEPENDENCY_EMITTERS
 from fixtures.compliance_audit_routes import NON_ROUTE_EVENTS
 from fixtures.compliance_audit_routes import NOT_AUDITED
 
-from app.auth.audit import AuditEventType
+from app.auth.audit_events import AuditEventType
 
 TESTS = Path(__file__).resolve().parents[1]
 

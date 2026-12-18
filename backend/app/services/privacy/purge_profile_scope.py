@@ -13,7 +13,7 @@ Speakers of a held or quarantined file are never in scope (the same rule as ever
 :func:`purge_file_guard.unprotected_file_pred`): a hold keeps that recording's voiceprints, and the
 purge reports how many files it left. The profile's own averaged embedding is always deleted.
 
-The functions return SQL conditions for :class:`purge.PurgeScope` to hand out; they hold no state.
+The functions return SQL conditions for :class:`purge_scope.PurgeScope` to hand out; they hold no state.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from sqlalchemy import or_
 from sqlalchemy import select
 
 if TYPE_CHECKING:
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 #: Ids per ``IN (...)`` list, as in :mod:`purge_voiceprints`.
 _CHUNK = 5000

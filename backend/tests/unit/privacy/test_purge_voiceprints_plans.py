@@ -22,7 +22,7 @@ from sqlalchemy import select
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge_voiceprints_queries as q
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy.purge_scope import PurgeScope
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_speaker

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ def guard_files_scope(db: Session, scope: PurgeScope) -> PurgeScope | None:
     """``scope`` narrowed to purgeable files; ``None`` when none remain. Other kinds pass through."""
     if scope.kind != "files":
         return scope
-    from app.services.privacy.purge import PurgeScope as _PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope as _PurgeScope
 
     allowed = classify_files(db, scope.file_ids).allowed
     if not allowed:

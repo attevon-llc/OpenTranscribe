@@ -163,13 +163,10 @@ ignore_imports = [
   "app.core.celery_worker_lifecycle -> app.services.watch_sources.fs_events",  # upward import, function level: removal planned (layering)
   "app.core.infra_requeue_reset -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.core.process_auth_settings -> app.services.auth.auth_config_service",  # upward import, function level: removal planned (layering)
-  "app.core.security -> app.auth.audit",  # upward import, function level: removal planned (layering)
-  "app.core.security -> app.auth.audit_events",  # upward import, function level: removal planned (layering)
   "app.core.security -> app.auth.utils",  # upward import, module level: removal planned (layering)
   "app.core.security -> app.models.user",  # upward import, module level: removal planned (layering)
   "app.core.settings.settings_cache -> app.services.system.system_settings_service",  # upward import, function level: removal planned (layering)
   "app.models.media -> app.services.takedown.media_revocation",  # TYPE_CHECKING-only annotation import (v0.6.1 revocation report): no runtime edge
-  "app.schemas.user -> app.auth.password_policy",  # upward import, function level: removal planned (layering)
   "app.services.tags.auto_label_service -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.holds.content_hold_service -> app.tasks.privacy.erasure_reconciliation",  # deliberate late binding: Celery task lookup
   "app.services.erasure_receipt.flow -> app.tasks.erasure_receipt.erasure_receipt_reverify",  # deliberate late binding: Celery task lookup
@@ -189,7 +186,7 @@ ignore_imports = [
   "app.services.takedown.takedown_service -> app.tasks.privacy.erasure_reconciliation",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.files.analytics",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.search.search_indexing_task",  # deliberate late binding: Celery task lookup
-  "app.services.jobs.task_recovery_post_transcription -> app.tasks.speaker_tasks",  # deliberate late binding: Celery task lookup
+  "app.services.jobs.task_recovery_post_transcription -> app.tasks.speakers.speaker_identification_task",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.summarization",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.topic_extraction",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_retry -> app.tasks.media_sources.youtube_processing",  # deliberate late binding: Celery task lookup
@@ -273,7 +270,6 @@ norecursedirs = ["tests/e2e"]
 source = ["app"]
 branch = true
 omit = [
-    "app/alembic/*",
     "app/scripts/*",
     "tests/*",
 ]

@@ -14,8 +14,8 @@ from unittest.mock import patch
 import pytest
 from fastapi import status
 
-from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.holds.hold_guard import LEGAL_HOLD_ERROR_CODE

@@ -359,6 +359,17 @@
       <span>{$t('settings.passwordTier.onlineLabel')}</span>
     </label>
     <span class="help-text indented">{$t('settings.passwordTier.onlineHelp')}</span>
+
+    <label class="checkbox-label">
+      <input
+        type="checkbox"
+        bind:checked={data.password_policy_enabled}
+        on:change={changed}
+        {disabled}
+      />
+      <span>{$t('settings.passwordTier.policyEnabled')}</span>
+    </label>
+    <span class="help-text indented">{$t('settings.passwordTier.policyEnabledHelp')}</span>
   </div>
 </div>
 

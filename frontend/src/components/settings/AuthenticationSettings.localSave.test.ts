@@ -12,6 +12,9 @@ vi.mock('$lib/api/authConfig', () => ({
 }));
 
 // The password panel asks the server what it enforces; no network in unit tests.
+vi.mock('$lib/api/registrySettings', () => ({
+  listRegistrySettings: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
@@ -168,6 +171,8 @@ describe('Local auth tab — split save', () => {
       'account_lockout_max_duration_minutes',
       'account_lockout_progressive',
       'account_lockout_threshold',
+      'rate_limit_auth_per_minute',
+      'rate_limit_enabled',
     ]);
     expect(Object.keys(payloadFor('banner') ?? {}).sort()).toEqual([
       'login_banner_classification',
@@ -183,6 +188,7 @@ describe('Local auth tab — split save', () => {
         'password_max_length',
         'password_min_age_hours',
         'password_min_length',
+        'password_policy_enabled',
         'password_policy_profile',
         'password_require_digit',
         'password_require_lowercase',

@@ -38,7 +38,7 @@ pytestmark = [
 
 @pytest.fixture
 def audit_index():
-    from app.auth.audit import _AUDIT_PROPERTIES
+    from app.auth.audit_sink import AUDIT_PROPERTIES
     from app.services.opensearch_service import get_opensearch_client
 
     client = get_opensearch_client()
@@ -49,7 +49,7 @@ def audit_index():
             client,
             name,
             {
-                "mappings": {"properties": _AUDIT_PROPERTIES},
+                "mappings": {"properties": AUDIT_PROPERTIES},
                 "settings": {"number_of_shards": 1, "number_of_replicas": 0},
             },
         )

@@ -42,7 +42,7 @@ from app.models.organization import OrganizationMembership
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.services.privacy.erasure_ledger_service import owners_pending_removal
+from app.services.privacy.ledger_queries import owners_pending_removal
 
 #: Membership role that makes a user an owner of every collection of their org.
 ORG_ADMIN_ROLE = "org:admin"

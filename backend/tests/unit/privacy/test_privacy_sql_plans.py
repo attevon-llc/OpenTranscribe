@@ -18,13 +18,17 @@ import pytest
 from app_plan import app_explain
 from app_plan import assert_no_seq_scan
 from app_plan import capture
+from sqlalchemy import select
 
+from app.models.media import MediaFile
+from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import export_collect_queries
 from app.services.privacy import export_queries
 from app.services.privacy import migration_scope_queries
 from app.services.privacy import policy_queries
 from app.services.privacy import profile_privacy_queries
+from app.services.privacy import redact_view_queries
 from app.services.privacy import settings_queries
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.tag_world import make_user
@@ -33,7 +37,12 @@ pytestmark = pytest.mark.unit
 
 #: Modules created by this lane: every public function needs a case. Functions this lane added to
 #: older modules are listed in ``_calls`` too (their older siblings are pinned elsewhere).
-_MODULES: tuple[ModuleType, ...] = (settings_queries, migration_scope_queries, policy_queries)
+_MODULES: tuple[ModuleType, ...] = (
+    settings_queries,
+    migration_scope_queries,
+    policy_queries,
+    redact_view_queries,
+)
 _TABLES = (
     "system_settings",
     "speaker_profile",
@@ -59,6 +68,18 @@ def world(db_session) -> dict[str, Any]:
 def _calls(db, w: dict[str, Any]) -> dict[str, Callable[[], Any]]:
     uid, fid = w["user"], w["file"]
     return {
+        "redact_view_queries.file_scope_rows": lambda: redact_view_queries.file_scope_rows(
+            db, [fid]
+        ),
+        "redact_view_queries.scopes_carrying": lambda: redact_view_queries.scopes_carrying(
+            db, select(MediaFile.id), Speaker.identity_source == "voiceprint"
+        ),
+        "redact_view_queries.files_of_off_scopes": lambda: db.execute(
+            redact_view_queries.files_of_off_scopes(select(MediaFile.id), {None: {uid}, 1: {uid}})
+        ).all(),
+        "redact_view_queries.majority_gender_rows": lambda: (
+            redact_view_queries.majority_gender_rows(db, [w["profile"]], [w["profile"] + 1])
+        ),
         "policy_queries.instance_switch_values": lambda: policy_queries.instance_switch_values(
             db, ["privacy.a"]
         ),

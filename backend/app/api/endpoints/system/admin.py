@@ -63,16 +63,22 @@ def _validate_user_deletion(user: User, current_user: User) -> None:
 def get_admin_users(
     limit: int = Query(200, ge=1, le=1000, description="Max users to return"),
     cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
+    q: str | None = Query(
+        None,
+        max_length=200,
+        description="Keep the accounts whose name or email contains this, ignoring case",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> UserPage:
     """
     Get users for the admin panel, by name, one keyset page at a time.
 
-    Pass ``next_cursor`` back as ``cursor`` until it is ``null``.
+    Pass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole
+    directory on the server, so a search is never limited to the pages already loaded.
     """
     try:
-        users, next_cursor = list_users_by_name(db, cursor, limit)
+        users, next_cursor = list_users_by_name(db, cursor, limit, text_query=(q or "").strip())
         items = [
             AdminUser.model_validate(u, from_attributes=True).model_copy(
                 update={"allowed_actions": allowed_row_actions(current_user, u)}

@@ -2846,7 +2846,8 @@ export interface paths {
          * Get Admin Users
          * @description Get users for the admin panel, by name, one keyset page at a time.
          *
-         *     Pass ``next_cursor`` back as ``cursor`` until it is ``null``.
+         *     Pass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole
+         *     directory on the server, so a search is never limited to the pages already loaded.
          */
         get: operations["get_admin_users_api_admin_users_get"];
         put?: never;
@@ -32348,6 +32349,8 @@ export interface operations {
                 limit?: number;
                 /** @description Opaque cursor from the previous next_cursor */
                 cursor?: string | null;
+                /** @description Keep the accounts whose name or email contains this, ignoring case */
+                q?: string | null;
             };
             header?: never;
             path?: never;

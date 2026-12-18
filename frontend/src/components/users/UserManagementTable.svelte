@@ -1,6 +1,7 @@
 <script>
   import { formatDateTime } from '$lib/utils/formatting';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { createDebouncedHandler } from '$lib/utils/debounce';
   import axiosInstance from '$lib/axios';
   import { AdminApi } from '$lib/api/admin';
   import {
@@ -23,7 +24,6 @@
     canAssignElevatedRoles,
     isSuperAdmin as viewerIsSuperAdmin,
   } from '$lib/users/rowPermissions';
-  import { filterUsers } from '$lib/users/userSearch';
   import { toDateInputValue } from '$lib/users/accountExpiry';
   import { createAccountActions } from '$lib/users/accountActions';
   import { createInvitationsController } from '$lib/users/invitationsController';
@@ -60,6 +60,12 @@
 
   /** @type {Function} */
   export let onUserRecovery = () => {};
+
+  /**
+   * Asked for the accounts matching the search box; the server searches the whole directory.
+   * @type {(query: string) => void}
+   */
+  export let onSearch = () => {};
 
   /** @type {string} */
   let newUsername = '';
@@ -166,6 +172,9 @@
   /** @type {string} */
   let searchTerm = '';
 
+  const searchDebounce = createDebouncedHandler(() => onSearch(searchTerm.trim()), 300);
+  onDestroy(searchDebounce.cleanup);
+
   $: currentUserId = $user ? $user.uuid : null;
 
   $: isSuperAdmin = viewerIsSuperAdmin($user);
@@ -173,9 +182,6 @@
   // Minting an admin or super_admin account, directly or by invitation, is
   // super_admin-only server-side.
   $: canElevate = canAssignElevatedRoles($user);
-
-  /** @type {Array<User>} */
-  $: filteredUsers = filterUsers(users, searchTerm);
 
   /**
    * Create a new user
@@ -346,7 +352,7 @@
   function handleSearchInput(e) {
     if (e.target && 'value' in e.target) {
       searchTerm = /** @type {HTMLInputElement} */ (e.target).value;
-      // Reactive statement handles filtering automatically when searchTerm changes
+      searchDebounce.trigger();
     }
   }
 
@@ -600,7 +606,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each filteredUsers as currentUser (currentUser.uuid)}
+          {#each users as currentUser (currentUser.uuid)}
             <!-- What this viewer may do on this row: the server's allowed_actions. -->
             {@const can = new Set(currentUser.allowed_actions ?? [])}
             <tr>

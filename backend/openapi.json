@@ -41492,7 +41492,7 @@
     },
     "/api/admin/users": {
       "get": {
-        "description": "Get users for the admin panel, by name, one keyset page at a time.\n\nPass ``next_cursor`` back as ``cursor`` until it is ``null``.",
+        "description": "Get users for the admin panel, by name, one keyset page at a time.\n\nPass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole\ndirectory on the server, so a search is never limited to the pages already loaded.",
         "operationId": "get_admin_users_api_admin_users_get",
         "parameters": [
           {
@@ -41525,6 +41525,25 @@
               ],
               "description": "Opaque cursor from the previous next_cursor",
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Keep the accounts whose name or email contains this, ignoring case",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the accounts whose name or email contains this, ignoring case",
+              "title": "Q"
             }
           }
         ],

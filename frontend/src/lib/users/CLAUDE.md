@@ -21,8 +21,8 @@ component so each rule is testable without rendering it.
 - `invitationsController.ts` — `createInvitationsController(confirmDialog)`: the invite form, the
   pending list and revocation. The invitation `status` is server-computed and rendered, never
   re-derived from `expires_at` / `used_at`.
-- `accountExpiry.ts` (date-input <-> `account_expires_at`; a date means that day's last second) and
-  `userSearch.ts` (`filterUsers`, case-insensitive name/email substring).
+- `accountExpiry.ts` (date-input <-> `account_expires_at`; a date means that day's last second).
+  The search box is answered by the server (`GET /admin/users?q=`), not filtered here.
 
 ## Conventions / patterns
 

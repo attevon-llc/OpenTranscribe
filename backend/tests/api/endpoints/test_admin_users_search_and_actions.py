@@ -18,7 +18,7 @@ USERS = "/api/admin/users"
 
 def _account(db_session, full_name: str, **over) -> User:
     user = User(
-        email=f"{uuid.uuid4().hex[:10]}@example.com",
+        email=over.pop("email", f"{uuid.uuid4().hex[:10]}@example.com"),
         full_name=full_name,
         hashed_password="x",
         role=over.pop("role", "user"),
@@ -75,3 +75,30 @@ def test_a_super_admin_viewer_gets_the_super_admin_actions(
         "edit_expiration",
         "delete",
     ]
+
+
+def test_q_keeps_the_accounts_whose_name_or_email_matches(client, admin_token_headers, db_session):
+    tag = uuid.uuid4().hex[:8]
+    by_name = _account(db_session, f"Zelda {tag} Quill")
+    by_email = _account(db_session, "Someone Else", email=f"{tag}.mail@example.com")
+    _account(db_session, "Not Matching")
+
+    rows = _rows(client, admin_token_headers, q=tag.upper())
+
+    assert set(rows) == {str(by_name.uuid), str(by_email.uuid)}
+
+
+def test_a_blank_q_is_the_whole_list(client, admin_token_headers, admin_user):
+    assert str(admin_user.uuid) in _rows(client, admin_token_headers, q="  ")
+
+
+def test_q_wildcards_are_literal(client, admin_token_headers, db_session):
+    """``%`` is a character to find, not a LIKE wildcard that matches every account."""
+    _account(db_session, "Percent Free")
+    rows = _rows(client, admin_token_headers, q="%")
+    assert all("%" in (r["full_name"] or "") + r["email"] for r in rows.values())
+
+
+def test_an_overlong_q_is_422(client, admin_token_headers):
+    response = client.get(USERS, headers=admin_token_headers, params={"q": "x" * 201})
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY

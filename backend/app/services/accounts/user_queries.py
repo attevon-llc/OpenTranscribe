@@ -93,18 +93,21 @@ def _users_page(
 
 
 def list_users_by_name(
-    db: Session, cursor: str | None, limit: int
+    db: Session, cursor: str | None, limit: int, *, text_query: str | None = None
 ) -> tuple[list[User], str | None]:
     """A keyset page of accounts ordered by case-insensitive full name, then id.
 
     The id makes the order total: two accounts with one name could otherwise swap between two
-    page requests and one of them be shown twice and the other never.
+    page requests and one of them be shown twice and the other never. ``text_query`` keeps the
+    accounts whose name or email contains it (:func:`user_text_matches`, trigram-indexed).
 
     Raises:
         InvalidCursorError: ``cursor`` is not an account-name cursor (the API answers 422).
     """
     values = USER_NAME_KEYSET.parse(cursor)
     query = db.query(User, USER_NAME_KEY)
+    if text_query:
+        query = query.filter(user_text_matches(text_query))
     if values is not None:
         query = query.filter(USER_NAME_KEYSET.predicate(values))
     rows = query.order_by(*USER_NAME_KEYSET.order_by()).limit(limit + 1).all()

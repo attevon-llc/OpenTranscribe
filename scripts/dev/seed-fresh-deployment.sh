@@ -7,7 +7,7 @@
 # Invoked by `./opentr.sh start dev --fresh <name> --seed-benchmark`, but also
 # runnable standalone:
 #
-#   BACKEND_URL=http://localhost:<backend port> bash scripts/seed-fresh-deployment.sh
+#   BACKEND_URL=http://localhost:<backend port> bash scripts/dev/seed-fresh-deployment.sh
 #
 # Degrades gracefully: missing files are skipped, a not-yet-ready backend is
 # waited on (bounded), and any failure is non-fatal to the caller.
@@ -53,7 +53,7 @@ done
 # instead of assuming the stock port belongs to the stack the operator means.
 if [[ -z "${BACKEND_URL:-}" && "$MANIFEST_ONLY" -eq 0 ]]; then
     # shellcheck source=scripts/lib/stack-target.sh
-    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/stack-target.sh"
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/stack-target.sh"
     st_target || exit $?
     BACKEND_URL="http://localhost:${BACKEND_PORT}"
 fi

@@ -1,4 +1,4 @@
-"""Shared a11y-scan helpers for ``test_a11y.py`` and ``scripts/update-a11y-baseline.py``.
+"""Shared a11y-scan helpers for ``test_a11y.py`` and ``scripts/dev/update-a11y-baseline.py``.
 
 Deliberately a plain module with no ``pytest`` import, so the standalone regeneration
 script can reuse the exact same scan/allowlist logic the E2E test uses without pulling in
@@ -94,7 +94,7 @@ def _load_audit_tests_allowlist() -> ModuleType:
     Reused here rather than reinvented so both allowlists reject the exact same placeholder
     reasons under the exact same rule, forever, with one change site.
     """
-    scripts_dir = str(Path(__file__).resolve().parents[3] / "scripts")
+    scripts_dir = str(Path(__file__).resolve().parents[3] / "scripts" / "guards")
     sys.path.insert(0, scripts_dir)
     try:
         return importlib.import_module("audit_tests.allowlist")

@@ -107,7 +107,7 @@ export default defineConfig({
       // RATCHETED 2026-11-10: measured lines 75.13 / statements 73.80 / functions 72.56 /
       // branches 68.70 (721 files, 6953 tests), so the floors had drifted 11 points stale again.
       // Now measured - 1.0: tight enough that losing a covered module fails, loose enough that
-      // a wave of parallel lanes landing new code together does not. scripts/frontend-check.sh
+      // a wave of parallel lanes landing new code together does not. scripts/dev/frontend-check.sh
       // runs `test:coverage`, so the floor fails the local commit gate as well as CI.
       thresholds: {
         lines: 74.1,

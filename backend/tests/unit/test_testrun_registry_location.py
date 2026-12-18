@@ -2,7 +2,7 @@
 
 Three things resolve where live test runs register themselves: ``scripts/testrun-registry.sh``
 (the gate scripts), ``backend/tests/testrun_marker.py`` (every pytest process, via conftest)
-and ``scripts/cleanup-test-data.py`` (the sweep reading them). If any of them disagrees, the
+and ``scripts/dev/cleanup-test-data.py`` (the sweep reading them). If any of them disagrees, the
 sweep cannot see a live run and deletes its throwaway stores mid-use — so all three are
 asked, for real, and compared. The directory is the MAIN checkout's, shared by worktrees: a
 marker written in one worktree must be visible to a sweep started from another.
@@ -54,7 +54,7 @@ def _sweep_dir() -> Path:
             sys.executable,
             "-c",
             "import importlib.util, sys;"
-            f"spec = importlib.util.spec_from_file_location('c', '{_REPO_ROOT}/scripts/cleanup-test-data.py');"
+            f"spec = importlib.util.spec_from_file_location('c', '{_REPO_ROOT}/scripts/dev/cleanup-test-data.py');"
             "m = importlib.util.module_from_spec(spec); sys.modules['c'] = m;"
             "spec.loader.exec_module(m); print(m._TESTRUNS_DIR, end='')",
         ],
@@ -115,7 +115,7 @@ def _conftest_module():
 
 def _load_sweep():
     spec = importlib.util.spec_from_file_location(
-        "cleanup_test_data_for_marker", _REPO_ROOT / "scripts" / "cleanup-test-data.py"
+        "cleanup_test_data_for_marker", _REPO_ROOT / "scripts" / "dev" / "cleanup-test-data.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

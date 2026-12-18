@@ -35,21 +35,21 @@
 #
 # USAGE
 #
-#   scripts/safe-precommit.sh run --all-files
-#   scripts/safe-precommit.sh run --files <paths>
+#   scripts/dev/safe-precommit.sh run --all-files
+#   scripts/dev/safe-precommit.sh run --files <paths>
 #
 # Any arguments are passed through verbatim to the real `pre-commit`.
 #
 # SELF-TEST
 #
-#   scripts/safe-precommit.sh --selftest
+#   scripts/dev/safe-precommit.sh --selftest
 #
 # Exercises the guards in an isolated temp dir -- never touches the real .mutation/ or the
 # real pre-commit lock, and never invokes the real pre-commit.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 VENV_BIN="$REPO_ROOT/backend/venv/bin"
 
 # In a git WORKTREE `.git` is a FILE, not a directory, so `$REPO_ROOT/.git/...` made the

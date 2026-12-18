@@ -125,10 +125,10 @@ LEGS=(
     # The commit-stage hooks CI skips because a push-stage hook supersedes them (frontend-check,
     # bandit, ...) are skipped here too, read from the workflow so the list cannot drift: leg 1.1b
     # runs their supersets, and running both made one stage-1 run build the frontend checks twice.
-    "1.1|1|safe-precommit full run|SKIP=\$OT_SUPERSEDED_COMMIT_HOOKS scripts/safe-precommit.sh run --all-files|standard"
+    "1.1|1|safe-precommit full run|SKIP=\$OT_SUPERSEDED_COMMIT_HOOKS scripts/dev/safe-precommit.sh run --all-files|standard"
     # The push-stage tier (frontend production build, whole-tree bandit): `--all-files` alone runs
     # default-stage hooks only, so leg 1.1 does not prove what CI's second pre-commit step proves.
-    "1.1b|1|safe-precommit push-stage run|scripts/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
+    "1.1b|1|safe-precommit push-stage run|scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push|standard"
     # Legs 1.3, 1.4, 1.5 and 1.7 are not here: each ran a check one of the two hook legs above
     # already runs, so a stage-1 run executed it twice or three times (REMOVED_LEGS names the
     # covering hook). A check lives in exactly one leg of a stage-1 run.

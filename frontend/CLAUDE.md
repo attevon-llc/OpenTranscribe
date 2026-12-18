@@ -29,7 +29,7 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
 
 - `npm run dev` — Vite dev server (:5173, HMR). Prefer the whole stack via `./opentr.sh start dev`.
 - `npm test` / `npm run test:coverage` — vitest; `maxWorkers: '50%'` from `vitest.config.ts`
-  (CI and interactive runs). The **pre-commit hook** (`scripts/frontend-check.sh`) overrides it
+  (CI and interactive runs). The **pre-commit hook** (`scripts/dev/frontend-check.sh`) overrides it
   with the CLI `--maxWorkers=${OT_HOOK_VITEST_WORKERS:-8}` (number or `N%`), because every
   concurrent commit otherwise spawns 24 workers (issue #77; five at once reached load 153 and
   timed out healthy tests). Coverage floors are unchanged. Tests must not depend on first-use
@@ -92,13 +92,13 @@ moves into`tsconfig.json`and this config goes away.`--tighten` drops fixed entri
 - `npm run test:audit` — finds tests that pass whether the code works or not (below).
 - `npm run test:coverage` — the suite with v8 coverage. `coverage.thresholds` in
   `vitest.config.ts` is **enforced, not report-only**: a run below any of the four floors exits
-  non-zero, in CI and in `scripts/frontend-check.sh` (the commit-stage hook runs
+  non-zero, in CI and in `scripts/dev/frontend-check.sh` (the commit-stage hook runs
   `test:coverage`). The floors are a **ratchet** set about 1 point under the measured value, like
   the backend's `fail_under`: raise them (and `FLOOR_TABLE` in
   `backend/tests/unit/test_frontend_coverage_gate.py`) when coverage rises, never lower them to
   make a run pass.
 - **Before committing**: lint + svelte-check + build + test must be green (pre-commit enforces
-  it via `scripts/frontend-check.sh`: the commit stage runs it with `--check-only`, i.e. everything
+  it via `scripts/dev/frontend-check.sh`: the commit stage runs it with `--check-only`, i.e. everything
   except `vite build`, and the build runs at the push stage).
 
 ## Test quality gate — `npm run test:audit`
@@ -379,7 +379,7 @@ caveat: `src/components/ui/CLAUDE.md`.
   - **`npm run check:i18n` enforces key PARITY, not translation.** A key copied into all 12 files
     with English text passes the gate and ships untranslated. Parity is the floor, not the goal.
   - **It runs in three places.** (1) CI runs it explicitly (`.github/workflows/pre-commit.yml`,
-    step "Check i18n key parity"). (2) `scripts/frontend-check.sh` calls it, and that script is
+    step "Check i18n key parity"). (2) `scripts/dev/frontend-check.sh` calls it, and that script is
     the `frontend-check` pre-commit hook, so a commit touching frontend code runs it. (3) That
     hook's `types_or` has no `json` (locale files are tagged `json` by `identify`), so a commit
     touching ONLY locale JSON used to fire nothing and fail only in CI; the `i18n-parity` hook

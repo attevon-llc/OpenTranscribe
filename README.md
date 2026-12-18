@@ -204,7 +204,7 @@ pip install -r requirements.txt && pip install -r requirements-dev.txt
 cd ../frontend && npm install && npm run dev
 ```
 
-- **Pre-commit gates** (`scripts/safe-precommit.sh run --all-files`, plus `--hook-stage pre-push`) run the same checks as CI. Never bypass them.
+- **Pre-commit gates** (`scripts/dev/safe-precommit.sh run --all-files`, plus `--hook-stage pre-push`) run the same checks as CI. Never bypass them.
 - **Tests** are local-first: `./scripts/run-integration-tests.sh` is the pre-merge gate against the live stack; `./scripts/run-dev-tests.sh` chains backend, e2e and frontend checks; `./scripts/e2e/run-e2e.sh` runs the browser suite. See [Testing](docs-site/docs/developer-guide/testing.md).
 - **Engine:** the Rust workspace lives in `engine/`; see [engine/README.md](engine/README.md).
 - **Releases** run through `./scripts/release.sh` only: [Releasing](docs-site/docs/developer-guide/releasing.md).

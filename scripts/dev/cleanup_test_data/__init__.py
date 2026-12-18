@@ -1,6 +1,6 @@
 """Signature-scoped cleanup of orphaned test data (issue #629).
 
-``scripts/cleanup-test-users.py`` only ever swept user rows (and, later, leaked LLM
+``scripts/dev/cleanup-test-users.py`` only ever swept user rows (and, later, leaked LLM
 configs) — every OTHER kind of test-minted data (uploaded media, collections, tags,
 watch sources, speaker profiles, chat conversations) had no sweep at all and
 accumulated silently on the shared dev stack. This script is the sibling that covers
@@ -46,14 +46,14 @@ every delete re-classifies its target first. Docker is Tier B only (never automa
 planes refuse to run (exit 2) when the exported ``*_PORT`` values point at different stacks.
 
 Usage (from repo root, inside backend venv):
-    python scripts/cleanup-test-data.py                        # dry run, all planes, all tiers
-    python scripts/cleanup-test-data.py --execute-unambiguous   # delete Tier A only
-    python scripts/cleanup-test-data.py --execute               # delete Tier A + Tier B
-    python scripts/cleanup-test-data.py --planes indexes,tmp    # a subset of planes
-    python scripts/cleanup-test-data.py --json                  # machine-readable report
+    python scripts/dev/cleanup-test-data.py                        # dry run, all planes, all tiers
+    python scripts/dev/cleanup-test-data.py --execute-unambiguous   # delete Tier A only
+    python scripts/dev/cleanup-test-data.py --execute               # delete Tier A + Tier B
+    python scripts/dev/cleanup-test-data.py --planes indexes,tmp    # a subset of planes
+    python scripts/dev/cleanup-test-data.py --json                  # machine-readable report
 
 Against an isolated stack, export every port it uses (``POSTGRES_PORT``, ``OPENSEARCH_PORT``,
 ``MINIO_PORT``, ``E2E_BACKEND_URL``), as ``./opentr.sh --fresh --port-offset N`` sets them.
 
-``scripts/cleanup-test-data.py`` is the entry point; this package holds the implementation.
+``scripts/dev/cleanup-test-data.py`` is the entry point; this package holds the implementation.
 """

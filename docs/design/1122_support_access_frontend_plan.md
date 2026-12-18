@@ -534,7 +534,7 @@ must report 0 findings.
   one small upload by that user (prefix `support-e2e-`; the assertions need only the file
   detail page, not a finished transcript, so no GPU). A finalizer revokes every grant created,
   deletes the file (falling back to `/force`) and deletes the user. Add `support-e2e-` to
-  `scripts/cleanup-test-users.py` `ORPHAN_PATTERNS` and `scripts/cleanup-test-data.py` in the
+  `scripts/dev/cleanup-test-users.py` `ORPHAN_PATTERNS` and `scripts/dev/cleanup-test-data.py` in the
   same commit.
 - **Flows:**
   1. Request → deny (the subject uses a second browser context, with a note). Admin's row shows
@@ -608,7 +608,7 @@ logic lives in the two panels.
 **Sequencing.** This is backend plan §9's worktree B. One worktree,
 `feat/1122-support-access-frontend`, branched from the backend worktree's Phase 3 commit and
 rebased onto the merged backend before its PR. One PR into the active upstream, and one commit
-per phase. Each commit passes `scripts/safe-precommit.sh run --all-files`
+per phase. Each commit passes `scripts/dev/safe-precommit.sh run --all-files`
 (both tiers before push), `npm run check`, `npm run build`, `npm run test`, `npm run test:audit`
 and `npm run check:i18n`, and carries its own 12-locale strings.
 1. **F0, plumbing:** api client, headers, errors, `supportSession`, capabilities, axios,

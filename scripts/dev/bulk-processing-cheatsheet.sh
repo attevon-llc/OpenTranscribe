@@ -6,7 +6,7 @@
 # (e.g., 2500 JRE podcasts across multi-GPU setup)
 #
 # Usage: Source this file then call any function
-#   source scripts/bulk-processing-cheatsheet.sh
+#   source scripts/dev/bulk-processing-cheatsheet.sh
 #   bulk-dashboard
 #   bulk-watch
 #
@@ -20,12 +20,12 @@
 # Resolve the stack (compose labels, observed ports) instead of guessing container names and
 # ports; credentials come from env_reader (python-dotenv), never `source .env`.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=scripts/lib/stack-target.sh
-source "$SCRIPT_DIR/lib/stack-target.sh"
+source "$SCRIPT_DIR/../lib/stack-target.sh"
 st_target || return $?
 _env_value() {
-    python3 "$SCRIPT_DIR/lib/env_reader.py" "$PROJECT_DIR/.env" "$1" --default "${2:-}"
+    python3 "$SCRIPT_DIR/../lib/env_reader.py" "$PROJECT_DIR/.env" "$1" --default "${2:-}"
 }
 POSTGRES_USER="${POSTGRES_USER:-$(_env_value POSTGRES_USER postgres)}"
 POSTGRES_DB="${POSTGRES_DB:-$(_env_value POSTGRES_DB opentranscribe)}"
@@ -377,7 +377,7 @@ bulk-dashboard() {
 # Watch dashboard (refresh every 30s)
 bulk-watch() {
     local offset="${1:-37}"
-    watch -n 30 "source $PROJECT_DIR/scripts/bulk-processing-cheatsheet.sh && bulk-dashboard $offset"
+    watch -n 30 "source $PROJECT_DIR/scripts/dev/bulk-processing-cheatsheet.sh && bulk-dashboard $offset"
 }
 
 # =============================================================================
@@ -425,6 +425,6 @@ if [[ "${1:-}" == "help" ]] || [[ "${1:-}" == "--help" ]]; then
     echo ""
     echo "Offset: number of pre-existing files to skip (default: 37)"
     echo ""
-    echo "Usage: source scripts/bulk-processing-cheatsheet.sh"
+    echo "Usage: source scripts/dev/bulk-processing-cheatsheet.sh"
     echo "       Then use any command above."
 fi

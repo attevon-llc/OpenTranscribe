@@ -28,7 +28,7 @@ from tests.unit._visual_corpus_stub import StubBackend
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BASELINES_SCRIPT = REPO_ROOT / "scripts" / "e2e" / "update-visual-baselines.sh"
-SEED_SCRIPT = REPO_ROOT / "scripts" / "seed-fresh-deployment.sh"
+SEED_SCRIPT = REPO_ROOT / "scripts" / "dev" / "seed-fresh-deployment.sh"
 
 #: Names chosen so the backend's sanitizer rewrites two of them (see the stub's docstring).
 SEED = [

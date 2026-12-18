@@ -128,7 +128,9 @@ def test_task_id_lookup_logs_a_backend_outage(
 def test_user_cleanup_counts_a_failed_delete_and_logs_it(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    cleanup_users = _load(_SCRIPTS / "cleanup-test-users.py", "cleanup_test_users_under_test")
+    cleanup_users = _load(
+        _SCRIPTS / "dev" / "cleanup-test-users.py", "cleanup_test_users_under_test"
+    )
     conn = MagicMock()
     conn.begin_nested.side_effect = OperationalError("DELETE", {}, Exception("db down"))
 

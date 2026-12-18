@@ -99,7 +99,7 @@ published and `engine/Cargo.toml` never names a path.
 ```bash
 cd engine && cargo test -p ot-engine-server --test layering --locked   # crate map, layering, lints
 scripts/engine-cargo-hook.sh fmt      # also clippy | test | doc | deny | shear | ratchet | kernels
-scripts/lane-check.sh                 # the repository's fast guards
+scripts/dev/lane-check.sh                 # the repository's fast guards
 ```
 
 `fmt`, `clippy`, `shear` and `kernels` run at commit; `test`, `doc` and `deny` at push.

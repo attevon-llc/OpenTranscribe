@@ -14,7 +14,7 @@ from dotenv import dotenv_values
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-_CLEANUP_USERS_SCRIPT = _REPO_ROOT / 'scripts' / 'cleanup-test-users.py'
+_CLEANUP_USERS_SCRIPT = _REPO_ROOT / 'scripts' / 'dev' / 'cleanup-test-users.py'
 
 
 _ARTIFACT_SWEEP_MODULE = _REPO_ROOT / 'scripts' / 'lib' / 'test_artifact_sweep.py'

@@ -416,8 +416,8 @@ def test_stage_runs_preflight_before_the_build_and_after_the_stack_is_up() -> No
 
 def test_library_is_seeded_after_start_through_the_stacks_own_backend_port(tmp_path: Path) -> None:
     repo = _stub_repo(tmp_path)
-    (repo / "scripts").mkdir()
-    seed = repo / "scripts" / "seed-fresh-deployment.sh"
+    (repo / "scripts" / "dev").mkdir(parents=True)
+    seed = repo / "scripts" / "dev" / "seed-fresh-deployment.sh"
     seed.write_text('#!/bin/bash\necho "seed backend=$BACKEND_URL" >> "$STUB_LOG"\n')
     log = tmp_path / "calls.log"
     env = {"STUB_LOG": str(log), "RELEASE_TEST_FAST_VOLUMES": ""}

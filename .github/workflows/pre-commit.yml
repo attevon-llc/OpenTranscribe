@@ -324,7 +324,7 @@ jobs:
               # must include everything they can be triggered by or defined in.
               - '.pre-commit-config.yaml'
               - 'scripts/guards/**'
-              - 'scripts/frontend-check.sh'
+              - 'scripts/dev/frontend-check.sh'
 
   # Resolves every backend requirements file with `pip install --dry-run` (nothing is
   # installed, no torch download beyond metadata) and fails on ResolutionImpossible. No
@@ -541,7 +541,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      # Same order as scripts/frontend-check.sh: self-test the auditor, THEN run it.
+      # Same order as scripts/dev/frontend-check.sh: self-test the auditor, THEN run it.
       # Duplicated with the pre-commit hooks on purpose — this is where the verdict
       # belongs in the log, right next to the suite whose quality it is judging, and
       # the auditor is stdlib-only so it costs ~10 s and needs no extra install.
@@ -827,7 +827,7 @@ jobs:
           -o addopts="" -n auto --dist loadgroup -q --tb=short
 
   # The frontend suite runs ONCE per PR: in the pre-push leg above, as the `frontend-build`
-  # hook (scripts/frontend-check.sh: i18n, svelte-check, vitest WITH the coverage floors, both
+  # hook (scripts/dev/frontend-check.sh: i18n, svelte-check, vitest WITH the coverage floors, both
   # test auditors, the vite build, then the FFmpeg.wasm smoke on that build). This job used to
   # run eslint, check:i18n, test:coverage and both auditors a second time on another runner.
   # It stays only because "Frontend Unit Tests (Vitest)" is a REQUIRED status check (branch

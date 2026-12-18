@@ -22,7 +22,7 @@ owner's go. Companions:
 
 ## Preconditions
 1. The legal documents are vendored under `backend/app/legal/documents/` with no placeholders left, and
-   the manifest hashes are refreshed. Run the legal unit tests, `scripts/lane-check.sh`, the two
+   the manifest hashes are refreshed. Run the legal unit tests, `scripts/dev/lane-check.sh`, the two
    pre-push guards and the openapi snapshot check.
 2. Host dependencies match this branch: `backend/venv` (two-step install from `requirements.txt` then
    `--no-deps -r requirements-nodeps.txt`, then `requirements-dev.txt`), `npm ci` in `frontend/` and
@@ -30,7 +30,7 @@ owner's go. Companions:
 3. The live dev stack is stopped for `rehearse` and `smoke` (`./opentr.sh stop`); `test` needs it UP.
    Only one OpenTranscribe stack runs at a time on GPU 1.
 4. A quiet host slot (about 5 to 6 hours): other heavy jobs on the machine are paused first.
-5. `scripts/safe-precommit.sh run --all-files` and `... --hook-stage pre-push` are green on the head.
+5. `scripts/dev/safe-precommit.sh run --all-files` and `... --hook-stage pre-push` are green on the head.
 
 ## Stages (each independently runnable and resumable; see `release.sh explain <stage>`)
 ```text

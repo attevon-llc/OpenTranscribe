@@ -74,7 +74,7 @@ minio-data/
 opensearch-data/
 redis-data/
 *_data/
-# A Python package, not a Docker volume (scripts/cleanup-test-data.py imports it).
+# A Python package, not a Docker volume (scripts/dev/cleanup-test-data.py imports it).
 !scripts/dev/cleanup_test_data/
 
 # Python

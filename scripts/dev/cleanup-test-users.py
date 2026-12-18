@@ -17,12 +17,12 @@ Safety model:
   is reported and skipped rather than aborting the whole batch (issue #601).
 
 Usage (from repo root, inside backend venv):
-    python scripts/cleanup-test-users.py                        # dry run
-    python scripts/cleanup-test-users.py --execute-unambiguous  # delete only the
+    python scripts/dev/cleanup-test-users.py                        # dry run
+    python scripts/dev/cleanup-test-users.py --execute-unambiguous  # delete only the
                                                                   # unambiguous tier
-    python scripts/cleanup-test-users.py --execute              # delete both tiers
+    python scripts/dev/cleanup-test-users.py --execute              # delete both tiers
 
-Invoked by ``scripts/cleanup-test-data.py`` (issue #629) as the user/LLM-config plane of a
+Invoked by ``scripts/dev/cleanup-test-data.py`` (issue #629) as the user/LLM-config plane of a
 broader signature-scoped sweep — see that script for the media/collection/tag/watch-source/
 speaker-profile/conversation planes, which this script does not touch.
 """
@@ -48,11 +48,11 @@ logger = logging.getLogger(__name__)
 
 # Build the DB URL from .env + dev-stack defaults directly — importing
 # app.core.config has filesystem side effects (creates data dirs).
-_env = dotenv_values(Path(__file__).resolve().parent.parent / '.env')
+_env = dotenv_values(Path(__file__).resolve().parent.parent.parent / '.env')
 
 
 def _stack_target() -> ModuleType:
-    sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'lib'))
     import stack_target
 
     return stack_target

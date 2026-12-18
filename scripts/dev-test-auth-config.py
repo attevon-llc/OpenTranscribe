@@ -13,7 +13,7 @@ skipping. `run-dev-tests.sh` reconciles both directions with this helper, and re
 whatever it found on the way in — never leaves dev's auth config different from how it
 found it.
 
-Connection pattern mirrors `scripts/cleanup-test-users.py`: build the DB URL from
+Connection pattern mirrors `scripts/dev/cleanup-test-users.py`: build the DB URL from
 `.env` + dev-stack defaults directly (importing `app.core.config` has filesystem side
 effects), and always force `POSTGRES_HOST=localhost` — `.env`'s `POSTGRES_HOST` names
 the container-internal compose service, which does not resolve from this host process.
@@ -72,7 +72,7 @@ def _setting(name: str, default: str) -> str:
 def _host_setting() -> str:
     """POSTGRES_HOST for the connection this script makes — NOT via ``_setting``.
 
-    Same reasoning as scripts/cleanup-test-users.py: `.env`'s POSTGRES_HOST names the
+    Same reasoning as scripts/dev/cleanup-test-users.py: `.env`'s POSTGRES_HOST names the
     container-internal compose service, which doesn't resolve from a host process.
     """
     return os.environ.get('POSTGRES_HOST', 'localhost')

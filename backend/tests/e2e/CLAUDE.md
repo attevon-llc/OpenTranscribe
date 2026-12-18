@@ -36,12 +36,12 @@ was finding nothing at all.
   `name`/`title` payloads, and values typed into a name field all need a `uuid4`/random
   suffix. `admin@example.com` / `password`, `nonexistent@example.com`,
   `nosuchuser-e2e@example.com` and the `ldap-*`/`kc-*` IdP fixtures are the allow-listed
-  shared identities. `scripts/cleanup-test-users.py`'s `ORPHAN_PATTERNS` is the backstop for
+  shared identities. `scripts/dev/cleanup-test-users.py`'s `ORPHAN_PATTERNS` is the backstop for
   runs that die mid-flight — **add your prefix there in the same commit** (`mfa-e2e-` was
   missing for as long as `test_mfa.py` leaked one account per run). For everything that is
   NOT a user email — uploaded media filenames, collection/tag/watch-source/speaker-profile
   names, chat conversation titles — the equivalent backstop is
-  `scripts/cleanup-test-data.py` (issue #629), registered in
+  `scripts/dev/cleanup-test-data.py` (issue #629), registered in
   `backend/tests/unit/test_cleanup_test_data_safety.py`'s prefix-registration gate: a new
   `..._PREFIX = "foo-"` constant anywhere under `backend/tests` that isn't in that script's
   `MEDIA_FILENAME_SPECS`/`NAME_PREFIXES` fails the fast unit suite, not silently leaked
@@ -136,7 +136,7 @@ Four more rules from issue #1222:
   `docker`/`opentr.sh` on PATH (`unit/test_pki_leg_teardown.py`); a trap you only read is not a
   trap you have seen fire.
 
-**The sweep** — `scripts/cleanup-test-data.py` (dry run by default; `--execute-unambiguous`
+**The sweep** — `scripts/dev/cleanup-test-data.py` (dry run by default; `--execute-unambiguous`
 Tier A; `--execute` adds Tier B; `--planes` selects; `--min-age-minutes N`). Rows go through the
 app's own DELETE endpoints; store planes re-check each name at the point of deletion and refuse
 production names, unregistered names, anything younger than the liveness cutoff, and a run whose
@@ -145,7 +145,7 @@ exported `*_PORT`s point at different stacks. Unattended: `./opentr.sh test-clea
 
 ```bash
 POSTGRES_PORT=5376 OPENSEARCH_PORT=5380 MINIO_PORT=5378 E2E_BACKEND_URL=http://localhost:5374 \
-  backend/venv/bin/python scripts/cleanup-test-data.py            # read the dry run first
+  backend/venv/bin/python scripts/dev/cleanup-test-data.py            # read the dry run first
 ./opentr.sh test-cleanup --fresh v060 --dry-run                     # same, ports resolved for you
 ```
 

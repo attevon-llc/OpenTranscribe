@@ -377,7 +377,7 @@ Then run `python3 scripts/guards/audit-tests.py backend/tests` to 0 open finding
 3. A16 on a fresh stack. Then `./opentr.sh fresh-destroy auditsplit`.
 4. Restore drill on the fresh stack: `./opentr.sh backup`, `restore` → backend restart → the
    status endpoint is `enforced` again.
-5. `scripts/safe-precommit.sh run --all-files` and `--hook-stage pre-push`.
+5. `scripts/dev/safe-precommit.sh run --all-files` and `--hook-stage pre-push`.
 6. UI row checked in a browser, light and dark, `en` and `ar`.
 
 ## 8. Upgrade and rollback

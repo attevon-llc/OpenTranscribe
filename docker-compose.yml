@@ -1377,7 +1377,7 @@ services:
     # answering its own healthcheck's `inspect stats` broadcast proves threads
     # workers DO respond to broadcasts. --inspect_timeout below only widens the
     # window for a request that explicitly asks Flower to re-broadcast (see
-    # scripts/gpu-scale-smoke.sh and scripts/bulk-processing-cheatsheet.sh,
+    # scripts/gpu-scale-smoke.sh and scripts/dev/bulk-processing-cheatsheet.sh,
     # both of which now call /api/workers?refresh=1) — it does not make the
     # one-shot cache itself refresh. --queues=... and --broker=... used to be
     # listed here and did NOTHING: flower.command.is_flower_option() silently

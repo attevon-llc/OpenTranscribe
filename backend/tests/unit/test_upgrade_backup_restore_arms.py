@@ -636,7 +636,7 @@ def test_restore_refuses_while_another_restore_holds_the_lock(tmp_path: Path):
     Simulated deterministically (no real timing race) by pre-acquiring the exact lock
     file restore_database uses from a background holder, polling until it is actually
     held — the same `flock -n -w 0 <file> true` technique
-    scripts/safe-precommit-selftest.sh uses for the identical class of hazard — before
+    scripts/dev/safe-precommit-selftest.sh uses for the identical class of hazard — before
     driving a real restore attempt against it.
     """
     dump = tmp_path / "dump.sql"

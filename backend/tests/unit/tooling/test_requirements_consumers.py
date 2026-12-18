@@ -86,7 +86,7 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "mutmut": ("backend/pyproject.toml", "[tool.mutmut]"),
     "pytest-playwright": ("scripts/e2e/run-e2e.sh", "playwright"),
     "axe-playwright-python": ("backend/tests/e2e/a11y_lib.py", "axe_playwright_python"),
-    "pre-commit": ("scripts/safe-precommit.sh", "pre-commit"),
+    "pre-commit": ("scripts/dev/safe-precommit.sh", "pre-commit"),
     "nodeenv": ("via", "pre-commit"),
     "identify": ("backend/tests/unit/test_precommit_i18n_locale_hook.py", "identify"),
     "types-passlib": (".pre-commit-config.yaml", "types-passlib=="),

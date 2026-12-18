@@ -155,7 +155,7 @@ while the tree was stashed, having tested the previously committed code.
 
 1. All lanes report → confirm no agents and no stray background shells
 2. Commit per lane, both pre-commit tiers
-   (`scripts/safe-precommit.sh run --all-files` **and** `--hook-stage pre-push`)
+   (`scripts/dev/safe-precommit.sh run --all-files` **and** `--hook-stage pre-push`)
 3. `git status` clean and quiet
 4. Full dev gate — the only thing touching the checkout
 5. Release pipeline: `preflight`, `run --dry-run`, then in-repo stages

@@ -47,7 +47,7 @@ risk and dependencies.
 - **Standards:** Rust fmt/clippy/tests as gates; Python ruff/mypy/bandit, SQL only in the repository
   layer with a query-plan test per new query; thin, non-blocking API handlers; Docker multi-stage, slim,
   non-root; Svelte with `$lib` aliases, light/dark parity, all 12 locales; conventional commits with one
-  scope; pre-commit both tiers through `scripts/safe-precommit.sh`; findings are fixed, never silenced.
+  scope; pre-commit both tiers through `scripts/dev/safe-precommit.sh`; findings are fixed, never silenced.
 - **Red first:** every new test is seen failing against the old code before the fix.
 - **Documented patterns first:** each item names the official documentation or library feature it
   uses; custom code is justified against it.

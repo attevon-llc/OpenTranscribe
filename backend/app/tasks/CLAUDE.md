@@ -387,7 +387,7 @@ A structural "does it call session_scope" test is not enough.
   container healthchecks rely on; two prefork workers (`cpu-processor`, `cloud-asr`) lose the
   identical race, so the pool type is not the cause. Always read
   `/api/workers?refresh=1` (Flower's own documented parameter, awaited server-side), never the
-  unrefreshed endpoint — `scripts/gpu-scale-smoke.sh` and `scripts/bulk-processing-cheatsheet.sh`
+  unrefreshed endpoint — `scripts/gpu-scale-smoke.sh` and `scripts/dev/bulk-processing-cheatsheet.sh`
   both do this. `docker-compose.yml`'s flower `command:` also raises `--inspect_timeout` to 10 s
   so a refresh survives a GIL-bound worker.
 

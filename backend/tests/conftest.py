@@ -95,7 +95,7 @@ for _var in _db_vars + _minio_vars:
 # Create temporary directories for testing. One per process (each xdist worker imports this
 # file), removed when the process exits. It used to be removed by nothing: 7,358 of these were
 # sitting in /tmp on 2026-10-11. A SIGKILLed worker still skips atexit; the prefix is
-# registered in scripts/cleanup-test-data.py's tmp plane, which sweeps what that leaves.
+# registered in scripts/dev/cleanup-test-data.py's tmp plane, which sweeps what that leaves.
 _test_temp_dir = tempfile.mkdtemp(prefix="opentranscribe_test_")
 atexit.register(shutil.rmtree, _test_temp_dir, ignore_errors=True)
 _test_data_dir = os.path.join(_test_temp_dir, "data")
@@ -299,7 +299,7 @@ _LIVE_RUN_MARKER: "pytest.StashKey[LiveRunMarker]" = pytest.StashKey()
 
 
 def _register_live_test_run(config: pytest.Config) -> None:
-    """Mark this pytest run LIVE for ``scripts/cleanup-test-data.py`` (see testrun_marker.py).
+    """Mark this pytest run LIVE for ``scripts/dev/cleanup-test-data.py`` (see testrun_marker.py).
 
     The controller process only: xdist workers live and die inside it, so its marker already
     covers whatever they create, and N workers would otherwise mean N markers per run.

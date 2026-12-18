@@ -2,15 +2,15 @@
 # OpenTranscribe — sweep what test runs left behind, once or on a timer (issue #1195).
 #
 # One entry point an operator can leave running: it resolves ONE stack from its compose
-# project label, then runs scripts/cleanup-test-data.py's Tier A sweep against exactly that
+# project label, then runs scripts/dev/cleanup-test-data.py's Tier A sweep against exactly that
 # stack — registered-shape test media, collections, tags, watch sources, speaker profiles,
 # chat conversations and users, plus empty leaked test indexes, test buckets/objects and test
 # /tmp trees. Tier B (anything a person might want) is never touched from here; run
 # cleanup-test-data.py --execute by hand for that, after reading its dry run.
 #
 # Usage:
-#   scripts/cleanup-test-leftovers.sh --project <compose-project> [mode] [options]
-#   scripts/cleanup-test-leftovers.sh --fresh <name>              [mode] [options]
+#   scripts/dev/cleanup-test-leftovers.sh --project <compose-project> [mode] [options]
+#   scripts/dev/cleanup-test-leftovers.sh --fresh <name>              [mode] [options]
 #   ./opentr.sh test-cleanup ...                                   (same flags)
 #
 # Modes (one):
@@ -45,7 +45,7 @@
 set -uo pipefail
 
 SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE_DIR="${OT_TEST_CLEANUP_DIR:-$REPO_ROOT/.test-cleanup}"
 
 PROJECT=""
@@ -279,11 +279,11 @@ run_pass() {
     fi
     if $DRY_RUN; then
         verb="dry run, Tier A found"
-        output="$("$py" "$REPO_ROOT/scripts/cleanup-test-data.py" --json \
+        output="$("$py" "$REPO_ROOT/scripts/dev/cleanup-test-data.py" --json \
             --planes "$SWEEP_PLANES" --min-age-minutes "$MIN_AGE_MINUTES" 2>&1)"
     else
         verb="Tier A found"
-        output="$("$py" "$REPO_ROOT/scripts/cleanup-test-data.py" --execute-unambiguous --json \
+        output="$("$py" "$REPO_ROOT/scripts/dev/cleanup-test-data.py" --execute-unambiguous --json \
             --planes "$SWEEP_PLANES" --min-age-minutes "$MIN_AGE_MINUTES" 2>&1)"
     fi
     rc=$?

@@ -4,10 +4,10 @@
 # A run's leftover data is distinguished from LIVE data by TIME, not by name — every
 # candidate table already carries a creation timestamp, so no seed-in-name scheme is
 # needed. This file provides the "when did the oldest currently-running test run
-# start" primitive `scripts/cleanup-test-data.py` needs to compute a safe cutoff.
+# start" primitive `scripts/dev/cleanup-test-data.py` needs to compute a safe cutoff.
 #
 # Mechanism: one flock-held marker file per live run under `.testruns/`, following the
-# precedent in `scripts/safe-precommit.sh` (`exec {fd}>"$LOCK"; flock -n "$fd"`). The
+# precedent in `scripts/dev/safe-precommit.sh` (`exec {fd}>"$LOCK"; flock -n "$fd"`). The
 # kernel releases the lock on process exit — including SIGKILL, OOM-kill, or a reboot
 # — so a crashed run's marker is detectable as stale with no PID-reuse hazard and no
 # separate cleanup step.
@@ -18,7 +18,7 @@
 #                               # rest of THIS PROCESS's lifetime (fd stays open)
 #
 # Usage (from Python, via cleanup-test-data.py):
-#   scripts/cleanup-test-data.py enumerates .testruns/*.lock itself and probes each
+#   scripts/dev/cleanup-test-data.py enumerates .testruns/*.lock itself and probes each
 #   with fcntl.flock(..., LOCK_EX | LOCK_NB) to tell live from stale — this file's
 #   Python-facing contract is only the on-disk FORMAT below, not a function call.
 #
@@ -30,7 +30,7 @@ set -uo pipefail
 # still finds the same .testruns/. It lives in the MAIN checkout (git's common dir), shared
 # by every worktree: two worktrees can target one stack, and a marker in a per-worktree
 # directory is invisible to a sweep started from the other. backend/tests/testrun_marker.py
-# and scripts/cleanup-test-data.py resolve the same path; test_testrun_registry_location.py
+# and scripts/dev/cleanup-test-data.py resolve the same path; test_testrun_registry_location.py
 # fails if they diverge. TESTRUN_REGISTRY_DIR overrides this — used by the tests that need an
 # isolated throwaway directory rather than the repo's own.
 _testrun_registry_default_dir() {

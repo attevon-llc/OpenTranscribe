@@ -14,7 +14,7 @@ refusal, how long an answer takes end to end.
 
 Read-only against the corpus it points at: it never reindexes or dispatches a bulk task.
 What it changes it puts back (issue #1195): its conversations (titled ``probe-<hex8>: ``, a
-shape ``scripts/cleanup-test-data.py`` sweeps) are deleted at the end unless
+shape ``scripts/dev/cleanup-test-data.py`` sweeps) are deleted at the end unless
 ``--keep-conversations``, and the admin chat flags and the user's active LLM config it
 switched are restored, on failure and Ctrl-C too.
 

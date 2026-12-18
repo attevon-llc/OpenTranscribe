@@ -838,7 +838,7 @@ merge. Model: Sonnet, effort medium. Every lane first reads the CLAUDE.md files 
 it touches and the doc pages in section 12 for the packages it uses, and cites them in its report.
 
 **Light checks only in a lane**: the lane's unit tests (`backend/venv/bin/pytest -q -m unit
-<files>`), `scripts/safe-precommit.sh run --files <touched paths>`, `scripts/lane-check.sh`,
+<files>`), `scripts/dev/safe-precommit.sh run --files <touched paths>`, `scripts/dev/lane-check.sh`,
 regenerate the contract if the `openapi-snapshot` hook asks (`TESTING=True
 backend/venv/bin/python scripts/generate-openapi.py`, then `cd frontend && npm run
 generate:api-types`). No Postgres, compose, integration, e2e, GPU, no `--all-files`, no full suite.
@@ -886,8 +886,8 @@ Edits: `backend/app/models/speaker.py`, `backend/app/models/__init__.py`,
 Verify: `backend/venv/bin/pytest -q -m unit backend/tests/unit/test_schema_detection_ladder.py
 backend/tests/unit/test_privacy_settings_registry.py backend/tests/unit/test_privacy_presets.py
 backend/tests/unit/test_privacy_settings_bounds_seam.py backend/tests/unit/test_audit_protection_registry.py`
-(the registry test may need DB: then list it as wave), `scripts/lane-check.sh`,
-`scripts/safe-precommit.sh run --files <touched>`. Pending wave: migration consistency, guard,
+(the registry test may need DB: then list it as wave), `scripts/dev/lane-check.sh`,
+`scripts/dev/safe-precommit.sh run --files <touched>`. Pending wave: migration consistency, guard,
 query plans, API test, `./opentr.sh reset dev`-path and restart-path migration (coordinator).
 
 ### Wave B (parallel, after L1 merged)
@@ -993,7 +993,7 @@ flow, `$lib/api/privacy.ts`, `$lib/i18n/auditEventKeys.ts`, all 12 `frontend/src
 `docs-site/sidebars.ts`.
 
 Verify: `cd frontend && npx vitest run <touched tests>` via the project script, `npm run
-check:i18n`, `scripts/safe-precommit.sh run --files <touched>`, lane-check. Open the new section
+check:i18n`, `scripts/dev/safe-precommit.sh run --files <touched>`, lane-check. Open the new section
 in a browser on the coordinator's stack is a **wave** step (`DISPLAY=:11`), with screenshots in
 light and dark. Pending wave: e2e file, `npm run check`, `npm run build`.
 
@@ -1001,7 +1001,7 @@ light and dark. Pending wave: e2e file, `npm run check`, `npm run build`.
 
 - Wave A: `./opentr.sh start dev` (migrations on startup over the existing DB) and the reset path
   `./opentr.sh reset dev` **only on a `--fresh` stack** (`./opentr.sh start dev --fresh p1132`),
-  then `scripts/run-backend-tests.sh` on the L1 pending files, `scripts/safe-precommit.sh run
+  then `scripts/run-backend-tests.sh` on the L1 pending files, `scripts/dev/safe-precommit.sh run
   --all-files` and `--hook-stage pre-push`.
 - Wave B: `./scripts/run-integration-tests.sh` (covers unit/API, integration, schema drift), plus
   the L2-L4 pending files.

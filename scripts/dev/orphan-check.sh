@@ -19,8 +19,8 @@
 #
 # Per process: PID, PPID, age, CPU% (lifetime average), RSS, cwd, command line (truncated).
 #
-# Usage: scripts/orphan-check.sh [--max-age SECONDS] [--orphan-age SECONDS] [--no-docker] [--json]
-#        scripts/orphan-check.sh --help
+# Usage: scripts/dev/orphan-check.sh [--max-age SECONDS] [--orphan-age SECONDS] [--no-docker] [--json]
+#        scripts/dev/orphan-check.sh --help
 # Exit:  0 clean, 1 orphans found, 2 usage error.
 set -euo pipefail
 

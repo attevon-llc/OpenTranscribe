@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Feature-parity inventory: prove the externally visible surface is unchanged between two refs.
 
-    scripts/feature_inventory.py snapshot --ref master --out master.json
-    scripts/feature_inventory.py diff a.json b.json [--accept accept.tsv]
+    scripts/dev/feature_inventory.py snapshot --ref master --out master.json
+    scripts/dev/feature_inventory.py diff a.json b.json [--accept accept.tsv]
 
 ``diff`` exits 1 on any difference not listed in the accept file (``section<TAB>key<TAB>reason``,
 reason mandatory). Sections: api.routes, api.openapi, celery.*, db.*, settings.*, frontend.*,
@@ -24,7 +24,7 @@ import tempfile
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 DUMMY_ENV = {
     'TESTING': 'True',
     'ENVIRONMENT': 'development',

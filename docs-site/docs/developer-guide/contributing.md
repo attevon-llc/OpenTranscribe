@@ -120,8 +120,8 @@ Run the full pipeline manually:
 
 ```bash
 source backend/venv/bin/activate
-scripts/safe-precommit.sh run --all-files                      # commit-stage tier
-scripts/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier (CI runs both)
+scripts/dev/safe-precommit.sh run --all-files                      # commit-stage tier
+scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier (CI runs both)
 ```
 
 ## Testing Requirements

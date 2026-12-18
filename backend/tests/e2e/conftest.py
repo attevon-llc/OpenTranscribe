@@ -745,8 +745,8 @@ COMMITTED_SAMPLE_MEDIA = (
 )
 
 #: Prefix for every file these suites upload. Also listed (as a filename pattern, not a
-#: user-email pattern — ``scripts/cleanup-test-users.py``'s ``ORPHAN_PATTERNS`` matches
-#: ``user.email`` and could never match this) in ``scripts/cleanup-test-data.py``'s
+#: user-email pattern — ``scripts/dev/cleanup-test-users.py``'s ``ORPHAN_PATTERNS`` matches
+#: ``user.email`` and could never match this) in ``scripts/dev/cleanup-test-data.py``'s
 #: Tier A media-filename patterns, the backstop for a run that dies before its teardown.
 OWNED_MEDIA_PREFIX = "e2e-owned-"
 
@@ -972,7 +972,7 @@ def owned_media_factory(backend_url: str):
 # ---------------------------------------------------------------------------
 
 #: Prefix for every account the second-user fixture mints. Also listed in
-#: scripts/cleanup-test-users.py's ORPHAN_PATTERNS, the backstop for a run that
+#: scripts/dev/cleanup-test-users.py's ORPHAN_PATTERNS, the backstop for a run that
 #: dies before its teardown (the same contract OWNED_MEDIA_PREFIX has).
 SECOND_USER_PREFIX = "share-e2e-"
 
@@ -984,7 +984,7 @@ SECOND_USER_PASSWORD = "Xk9!pLm2@Wq7Rn"
 SHARED_COLLECTION_PREFIX = "e2e-shared-"
 
 #: Prefix for every chat conversation TITLE a suite mints for itself (issue #629). Also
-#: listed in ``scripts/cleanup-test-data.py``'s Tier A conversation-title patterns.
+#: listed in ``scripts/dev/cleanup-test-data.py``'s Tier A conversation-title patterns.
 #: Deliberately its own constant, NOT a reuse of ``_unique()`` — that helper also names
 #: LLM provider configs (``test_chat.py:154``), and prefixing a provider *name* with
 #: ``e2e-chat-`` would be wrong (it isn't a conversation). Use :func:`unique_conversation_title`

@@ -1,4 +1,4 @@
-"""Tests for scripts/feature_inventory*.py: diff/accept semantics and a cheap extraction smoke."""
+"""Tests for scripts/dev/feature_inventory*.py: diff/accept semantics and a cheap extraction smoke."""
 
 import importlib.util
 import sys
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "dev"
 
 
 def _load(name: str):

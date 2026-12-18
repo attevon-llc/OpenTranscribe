@@ -628,7 +628,7 @@ a stale entry fails, and `--tighten` never edits an allowlist.
 
 ### Running every fast guard at once
 
-`scripts/lane-check.sh` runs the fast whole-tree guards (the ratchets above, `guard-hidden-mypy`,
+`scripts/dev/lane-check.sh` runs the fast whole-tree guards (the ratchets above, `guard-hidden-mypy`,
 `guard-svelte-unused`, `guard-duplicates`, `i18n-parity`, `audit-tests` and the frontend
 `test:audit`) in parallel and prints one `PASS`/`FAIL` line per guard, exiting 1 on any failure.
 Each guard runs its pre-commit hook's own `entry`, read from `.pre-commit-config.yaml`, so the two

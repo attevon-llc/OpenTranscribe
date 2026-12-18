@@ -159,8 +159,8 @@ def test_the_scan_finds_the_known_callers() -> None:
         "the scan no longer finds scripts/gpu-scale-smoke.sh's own /api/workers call — "
         "either the file moved or the regex broke"
     )
-    assert "scripts/bulk-processing-cheatsheet.sh" in relative_paths, (
-        "the scan no longer finds scripts/bulk-processing-cheatsheet.sh's own "
+    assert "scripts/dev/bulk-processing-cheatsheet.sh" in relative_paths, (
+        "the scan no longer finds scripts/dev/bulk-processing-cheatsheet.sh's own "
         "/api/workers call — either the file moved or the regex broke"
     )
 

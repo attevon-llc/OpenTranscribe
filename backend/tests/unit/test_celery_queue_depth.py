@@ -327,7 +327,7 @@ def test_update_queue_depths_publishes_the_oldest_waiting_gauge(monkeypatch):
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 APP_ROOT = BACKEND_ROOT / "app"
 REPO_ROOT = BACKEND_ROOT.parent
-CHEATSHEET = REPO_ROOT / "scripts" / "bulk-processing-cheatsheet.sh"
+CHEATSHEET = REPO_ROOT / "scripts" / "dev" / "bulk-processing-cheatsheet.sh"
 
 #: Each entry is (path relative to backend/, enclosing function name) -> written reason.
 _LLEN_ALLOWLIST: dict[tuple[str, str | None], str] = {

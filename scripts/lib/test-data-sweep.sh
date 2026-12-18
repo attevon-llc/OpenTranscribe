@@ -1,5 +1,5 @@
 #!/bin/bash
-# OpenTranscribe — run scripts/cleanup-test-data.py's Tier A sweep at the END of a test run
+# OpenTranscribe — run scripts/dev/cleanup-test-data.py's Tier A sweep at the END of a test run
 # as well as at its start (issue #1195).
 #
 # A start-of-run sweep only ever clears the PREVIOUS run's leftovers, so whatever the last
@@ -43,10 +43,10 @@ tds_run_sweep() {
     fi
     echo "--- Test-data sweep ($when, Tier A) ---"
     local sweep_rc=0
-    "$TDS_PYTHON" "$TDS_ROOT/scripts/cleanup-test-data.py" --execute-unambiguous || sweep_rc=$?
+    "$TDS_PYTHON" "$TDS_ROOT/scripts/dev/cleanup-test-data.py" --execute-unambiguous || sweep_rc=$?
     if [ "$sweep_rc" -ne 0 ]; then
         echo "WARNING: test-data sweep ($when) exited $sweep_rc; the run's own result stands." \
-            "Re-run: $TDS_PYTHON scripts/cleanup-test-data.py (dry run first)" >&2
+            "Re-run: $TDS_PYTHON scripts/dev/cleanup-test-data.py (dry run first)" >&2
     fi
     return 0
 }

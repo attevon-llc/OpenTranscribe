@@ -200,7 +200,7 @@ repos:
     hooks:
       - id: frontend-check
         name: Frontend Type Check (eslint + svelte-check)
-        entry: scripts/frontend-check.sh --no-claude --check-only --related-only
+        entry: scripts/dev/frontend-check.sh --no-claude --check-only --related-only
         language: system
         files: ^frontend/src/
         types_or: [svelte, ts, javascript, css, html]
@@ -225,7 +225,7 @@ repos:
       # test_superseded_hook_skips.py checks that pairing.
       - id: frontend-build
         name: Frontend Build Verification (svelte-check + vitest + vite build)
-        entry: scripts/frontend-check.sh --no-claude --no-eslint
+        entry: scripts/dev/frontend-check.sh --no-claude --no-eslint
         language: system
         files: ^frontend/src/
         types_or: [svelte, ts, javascript, css, html]

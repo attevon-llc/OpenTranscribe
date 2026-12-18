@@ -1,4 +1,4 @@
-"""Integration proof for ``scripts/cleanup-test-data.py`` against a throwaway Postgres
+"""Integration proof for ``scripts/dev/cleanup-test-data.py`` against a throwaway Postgres
 PLUS a stdlib HTTP stub standing in for the backend API (issue #629).
 
 Mirrors ``test_cleanup_test_users_isolated_db.py``'s isolation posture (throwaway,
@@ -51,7 +51,7 @@ pytestmark = [
 ]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-data.py"
+_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-data.py"
 _REGISTRY_SCRIPT = _REPO_ROOT / "scripts" / "testrun-registry.sh"
 _COMPOSE_FILE = _REPO_ROOT / "docker-compose.yml"
 _DB_USER = "postgres"

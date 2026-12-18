@@ -2,8 +2,8 @@
 # Gives a worktree's frontend (or docs-site) the packages of another checkout's node_modules
 # without `npm ci`.
 #
-# Usage: scripts/link-shared-node-modules.sh [--package-dir frontend|docs-site] SHARED_NODE_MODULES
-#        scripts/link-shared-node-modules.sh -h | --help
+# Usage: scripts/dev/link-shared-node-modules.sh [--package-dir frontend|docs-site] SHARED_NODE_MODULES
+#        scripts/dev/link-shared-node-modules.sh -h | --help
 #
 # Creates <package-dir>/node_modules (default frontend) in this checkout as a real directory
 # holding one symlink per installed package (and `.bin`) of SHARED_NODE_MODULES, then, for the

@@ -1,6 +1,6 @@
 """A stub OpenTranscribe backend for the seed-corpus tests (#1238).
 
-Serves just the endpoints ``scripts/seed-fresh-deployment.sh`` and the capture wrapper's
+Serves just the endpoints ``scripts/dev/seed-fresh-deployment.sh`` and the capture wrapper's
 corpus assertion use, with the two behaviours of the real backend that made a naive
 implementation wrong:
 

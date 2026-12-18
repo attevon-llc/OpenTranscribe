@@ -265,7 +265,7 @@ cleanup_uploaded_files() {
         curl -fsS -X DELETE "$BASE_URL/files/$uuid" -H "Authorization: Bearer $TOKEN" >/dev/null 2>&1 ||
             curl -fsS -X DELETE "$BASE_URL/files/$uuid/force" -H "Authorization: Bearer $TOKEN" \
                 >/dev/null 2>&1 ||
-            echo "  could not delete $uuid; scripts/cleanup-test-data.py sweeps gpu-scale-smoke-*.wav" >&2
+            echo "  could not delete $uuid; scripts/dev/cleanup-test-data.py sweeps gpu-scale-smoke-*.wav" >&2
     done
 }
 trap cleanup_uploaded_files EXIT

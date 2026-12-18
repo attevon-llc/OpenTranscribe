@@ -1,4 +1,4 @@
-"""Store-level planes of ``scripts/cleanup-test-data.py`` (issue #1195).
+"""Store-level planes of ``scripts/dev/cleanup-test-data.py`` (issue #1195).
 
 ``cleanup-test-data.py`` sweeps the ROWS a killed test run leaves behind (media, tags,
 collections, ...), and deletes them through the HTTP API so each resource's own cascade runs.

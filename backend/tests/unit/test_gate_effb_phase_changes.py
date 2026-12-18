@@ -85,9 +85,9 @@ def test_g1b_integration_and_gpu_phases_are_disjoint_with_same_union() -> None:
 
 def test_sw1_nested_entry_sweep_runs_once(tmp_path: Path) -> None:
     root = tmp_path / "repo"
-    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "dev").mkdir(parents=True)
     counter = tmp_path / "calls"
-    (root / "scripts" / "cleanup-test-data.py").write_text(
+    (root / "scripts" / "dev" / "cleanup-test-data.py").write_text(
         f"import pathlib\npathlib.Path({str(counter)!r}).open('a').write('x')\n"
     )
     lib = _REPO / "scripts" / "lib" / "test-data-sweep.sh"

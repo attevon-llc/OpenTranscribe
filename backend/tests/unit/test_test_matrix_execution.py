@@ -631,7 +631,7 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
     )
     assert done.returncode == 0, done.stderr
     assert re.search(
-        r"^\[dry-run\] 1\.1b .*scripts/safe-precommit\.sh run --all-files --hook-stage pre-push",
+        r"^\[dry-run\] 1\.1b .*scripts/dev/safe-precommit\.sh run --all-files --hook-stage pre-push",
         done.stderr,
         re.MULTILINE,
     ), done.stderr
@@ -650,7 +650,8 @@ def test_a_dry_run_lists_the_pre_push_leg_and_the_dependency_audit_leg():
     "missing_row",
     [
         pytest.param(
-            "| 1b | `scripts/safe-precommit.sh run --all-files --hook-stage pre-push`", id="1.1b"
+            "| 1b | `scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push`",
+            id="1.1b",
         ),
         pytest.param("| 9 | `python3 scripts/dependency-audit.py`", id="1.9"),
         pytest.param("| 10 | `scripts/run-backend-tests.sh --throwaway-db", id="1.10"),

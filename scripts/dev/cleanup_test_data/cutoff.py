@@ -97,7 +97,7 @@ def apply_age_floor(cutoff: int, min_age_minutes: int, *, now: int | None = None
 
     The liveness markers protect every REGISTERED run; the floor protects the rest — an ad
     hoc script, a browser session, a test started from a checkout whose registry this sweep
-    cannot see. ``scripts/cleanup-test-leftovers.sh`` runs unattended, so it always sets one.
+    cannot see. ``scripts/dev/cleanup-test-leftovers.sh`` runs unattended, so it always sets one.
     """
     if min_age_minutes <= 0:
         return cutoff

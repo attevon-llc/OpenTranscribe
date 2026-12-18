@@ -1,4 +1,4 @@
-"""A pytest process registers itself as a LIVE test run for ``scripts/cleanup-test-data.py``.
+"""A pytest process registers itself as a LIVE test run for ``scripts/dev/cleanup-test-data.py``.
 
 The sweep decides what it may delete by time: anything a test created at or after the start
 of the oldest live run might still be in use, and is left alone. Until this module, only the
@@ -15,7 +15,7 @@ stale on the next sweep and its leftovers become sweepable.
 The registry directory is shared by every git worktree of the checkout (it resolves through
 ``git rev-parse --git-common-dir``), because two worktrees can target one stack; a marker in a
 per-worktree directory would be invisible to a sweep started from another one.
-``scripts/testrun-registry.sh`` and ``scripts/cleanup-test-data.py`` resolve the same path,
+``scripts/testrun-registry.sh`` and ``scripts/dev/cleanup-test-data.py`` resolve the same path,
 and ``unit/test_testrun_registry_location.py`` fails if the three ever disagree.
 """
 

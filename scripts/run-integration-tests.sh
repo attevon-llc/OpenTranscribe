@@ -543,7 +543,7 @@ elif [ "${OT_TEST_DATA_SWEEP_AT_ENTRY:-}" = "parent" ]; then
     echo -e "${YELLOW}--- Test-data sweep (start): done by the wrapping script ---${NC}\n"
 else
     run_phase "Test-data sweep (Tier A)" \
-        "$VENV_PY" "$PROJECT_ROOT/scripts/cleanup-test-data.py" --execute-unambiguous
+        "$VENV_PY" "$PROJECT_ROOT/scripts/dev/cleanup-test-data.py" --execute-unambiguous
 fi
 
 # 0b. Engine readiness, residency and role probe (scripts/engine-smoke.sh) - BEFORE any phase
@@ -925,7 +925,7 @@ fi
 # 10. Optional: orphaned test-user report (dry run — pass --execute manually to apply)
 if $CLEANUP; then
     echo -e "${BLUE}--- Orphaned test users (dry run) ---${NC}"
-    "$VENV_PY" "$PROJECT_ROOT/scripts/cleanup-test-users.py" || true
+    "$VENV_PY" "$PROJECT_ROOT/scripts/dev/cleanup-test-users.py" || true
     echo ""
 fi
 

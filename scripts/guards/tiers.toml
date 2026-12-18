@@ -8,7 +8,7 @@
 
 [tier.precommit]
 description = "Script and hook self-tests; run by the commit and push hooks, no services."
-runs = "leg 1.1 (scripts/safe-precommit.sh run --all-files, both stages); hook engine-spikes-gate test"
+runs = "leg 1.1 (scripts/dev/safe-precommit.sh run --all-files, both stages); hook engine-spikes-gate test"
 needs = []
 paths = [
     "scripts/tests/**",
@@ -91,7 +91,7 @@ markers = []
 
 [tier.frontend]
 description = "Vitest component, store and library tests; no stack."
-runs = "leg 1.4 (scripts/frontend-check.sh --no-claude --check-only); CI job frontend-tests"
+runs = "leg 1.4 (scripts/dev/frontend-check.sh --no-claude --check-only); CI job frontend-tests"
 needs = []
 paths = ["frontend/src/**"]
 markers = []

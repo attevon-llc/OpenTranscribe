@@ -4,7 +4,7 @@
 # with optional Claude Code auto-fix
 #
 # Usage:
-#   ./scripts/frontend-check.sh [OPTIONS]
+#   ./scripts/dev/frontend-check.sh [OPTIONS]
 #
 # Options:
 #   --no-claude      Skip Claude auto-fix on failure
@@ -50,7 +50,7 @@ NC='\033[0m'
 
 # Script configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 FRONTEND_DIR="$PROJECT_ROOT/frontend"
 CLAUDE_FIX_ENABLED=true
 BUILD_ENABLED=true

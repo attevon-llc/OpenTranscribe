@@ -12,7 +12,7 @@
 # Every phase wraps an existing script:
 #   backend  -> scripts/run-integration-tests.sh
 #   e2e      -> scripts/e2e/run-e2e.sh (or run-e2e-smoke.sh for --fast)
-#   frontend -> scripts/frontend-check.sh --no-claude --check-only
+#   frontend -> scripts/dev/frontend-check.sh --no-claude --check-only
 #
 # If a phase needs new behaviour, the behaviour belongs in the wrapped script, not here.
 #
@@ -659,7 +659,7 @@ fi
 
 if [[ "$RUN_FRONTEND" == "true" ]]; then
     run_phase "frontend (frontend-check.sh --check-only)" \
-        "$REPO_ROOT/scripts/frontend-check.sh" --no-claude --check-only
+        "$REPO_ROOT/scripts/dev/frontend-check.sh" --no-claude --check-only
 fi
 
 if $WITH_GPU_DIARIZATION; then

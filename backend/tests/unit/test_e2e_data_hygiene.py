@@ -8,7 +8,7 @@ indexed, and stored for good.
 
 Until now that rule was enforced by nothing, and it had already been broken: a
 registration test with a hard-coded ``test@example.com`` created a real account on the
-live stack that had to be deleted by hand. ``scripts/cleanup-test-users.py`` exists
+live stack that had to be deleted by hand. ``scripts/dev/cleanup-test-users.py`` exists
 because of that class of leak, and its own keep-list still carries ``test@example.com``
 as though it were a legitimate dev account.
 

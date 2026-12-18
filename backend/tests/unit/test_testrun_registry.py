@@ -1,5 +1,5 @@
 """Real crash-simulation proof for ``scripts/testrun-registry.sh`` + the liveness probe
-in ``scripts/cleanup-test-data.py`` (issue #629).
+in ``scripts/dev/cleanup-test-data.py`` (issue #629).
 
 The whole safety argument for the flock-liveness marker scheme is "the kernel releases
 the lock on SIGKILL, so a crashed run cannot be mistaken for a live one, without a
@@ -28,7 +28,7 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _REGISTRY_SCRIPT = _REPO_ROOT / "scripts" / "testrun-registry.sh"
-_CLEANUP_DATA_SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-data.py"
+_CLEANUP_DATA_SCRIPT = _REPO_ROOT / "scripts" / "dev" / "cleanup-test-data.py"
 
 
 def _load_cleanup_data_module() -> ModuleType:

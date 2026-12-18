@@ -162,7 +162,7 @@ RUN grep -E '^(identify|ruff|mypy|mypy-extensions|vulture|grpcio-tools|python-sl
     && python -m pip install --user --no-cache-dir --no-warn-script-location -r /tmp/gate-pins.txt \
     && rm /tmp/requirements-dev.txt /tmp/gate-pins.txt
 
-# scripts/lane-check.sh and scripts/rerun-failed.sh default to backend/venv/bin/python, a host
+# scripts/dev/lane-check.sh and scripts/rerun-failed.sh default to backend/venv/bin/python, a host
 # venv whose interpreter (/usr/bin/python3.12) does not exist in here; their tests run them for
 # real. Both scripts document an override for exactly this, and in the gate the image's own
 # interpreter (with the pins above) is the venv's counterpart.

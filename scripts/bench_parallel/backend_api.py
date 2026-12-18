@@ -178,7 +178,7 @@ def get_file_status(token: str, file_uuid: str) -> str:
 
 
 #: Uploaded benchmark files are named ``bench-parallel-<hex8><ext>`` (registered in
-#: scripts/cleanup-test-data.py ``MEDIA_FILENAME_SPECS``). The corpus filename stays the
+#: scripts/dev/cleanup-test-data.py ``MEDIA_FILENAME_SPECS``). The corpus filename stays the
 #: label in every report; only the name the BACKEND sees changes, so a leftover upload can be
 #: told from a user's own recording that happens to share a corpus filename.
 BENCH_UPLOAD_PREFIX = 'bench-parallel-'

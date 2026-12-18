@@ -281,7 +281,7 @@ if [ "${OT_SKIP_TEST_DATA_SWEEP:-}" = "1" ]; then
     echo -e "${YELLOW}Test-data sweep: skipped (OT_SKIP_TEST_DATA_SWEEP=1)${NC}"
 else
     sweep_rc=0
-    "$VENV_PY" "$PROJECT_ROOT/scripts/cleanup-test-data.py" --execute-unambiguous || sweep_rc=$?
+    "$VENV_PY" "$PROJECT_ROOT/scripts/dev/cleanup-test-data.py" --execute-unambiguous || sweep_rc=$?
     if [ "$sweep_rc" -ne 0 ]; then
         echo -e "${YELLOW}Test-data sweep exited $sweep_rc — continuing with the e2e run anyway${NC}"
     fi

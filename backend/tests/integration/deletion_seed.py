@@ -12,9 +12,9 @@ or another process, for the live leg — and must see these rows. The caller own
 ``deletion_residue.teardown_seed`` removes whatever the delete did not, and is safe to
 run twice.
 
-Names carry ``DELRES_PREFIX`` + a uuid suffix so ``scripts/cleanup-test-data.py`` can
+Names carry ``DELRES_PREFIX`` + a uuid suffix so ``scripts/dev/cleanup-test-data.py`` can
 sweep a run that died before its teardown, and throwaway users carry
-``DELRES_USER_PREFIX`` (registered in ``scripts/cleanup-test-users.py``).
+``DELRES_USER_PREFIX`` (registered in ``scripts/dev/cleanup-test-users.py``).
 """
 
 from __future__ import annotations

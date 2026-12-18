@@ -100,8 +100,8 @@ Run the full suite before committing — not just the staged subset, and through
 concurrency-guarded wrapper, not bare `pre-commit` (issue #434):
 
 ```bash
-scripts/safe-precommit.sh run --all-files                      # commit-stage tier
-scripts/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
+scripts/dev/safe-precommit.sh run --all-files                      # commit-stage tier
+scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
 ```
 
 **The gate is TIERED (issue #688), and CI runs BOTH tiers.** The commit stage is the fast
@@ -122,7 +122,7 @@ re-run it. ⚠️ **Never run it from a git worktree**: `.git/hooks` there resol
 shared common git dir, so you would rewrite the hooks of the main checkout and every other
 worktree at once.
 
-The wrapper (`scripts/safe-precommit.sh`, self-test: `scripts/safe-precommit-selftest.sh`)
+The wrapper (`scripts/dev/safe-precommit.sh`, self-test: `scripts/dev/safe-precommit-selftest.sh`)
 refuses to start — rather than racing silently — when either of the two *known* unsafe
 overlaps below is already in flight: another `safe-precommit.sh` run, or a
 `run-mutation-tests.sh --verify` run holding one of its per-module locks. **It does not make
@@ -186,7 +186,7 @@ for `noqa` also nearly buried the `F821` beside it: `Any` was used and never imp
 **When a hook fails, read the finding before deciding it is spurious.** Roughly half the failures
 blamed on the stash window (above) were real.
 
-Manual frontend check: `./scripts/frontend-check.sh [--no-claude] [--check-only]`. Inside Claude Code: `/fix-frontend`.
+Manual frontend check: `./scripts/dev/frontend-check.sh [--no-claude] [--check-only]`. Inside Claude Code: `/fix-frontend`.
 
 ## ⚠️ Work order and tools (owner rule, every session and every agent)
 
@@ -195,9 +195,9 @@ Manual frontend check: `./scripts/frontend-check.sh [--no-claude] [--check-only]
    failing tests. Screenshot/visual passes run once, at the end of a milestone.
 2. **A lane runs only its commit hook plus the targeted tests for the code it touched.** The commit hook runs only the
    vitest tests related to the staged files; the full frontend suite runs at push stage and in the one full run.
-3. **Use the tools; never hand-roll a check.** Whole tree: `scripts/lane-check.sh` (every fast guard in parallel, via
-   each hook's own entry), `scripts/safe-precommit.sh run --all-files` (and `--hook-stage pre-push`). Subset:
-   `scripts/safe-precommit.sh run --files <paths>`. Auto-fix first: `ruff check --fix`, `ruff format`, the prettier
+3. **Use the tools; never hand-roll a check.** Whole tree: `scripts/dev/lane-check.sh` (every fast guard in parallel, via
+   each hook's own entry), `scripts/dev/safe-precommit.sh run --all-files` (and `--hook-stage pre-push`). Subset:
+   `scripts/dev/safe-precommit.sh run --files <paths>`. Auto-fix first: `ruff check --fix`, `ruff format`, the prettier
    hook, `eslint --fix`, and the guards' `--tighten` (file-size, style-literals, unused-css and raw-env tighten themselves in the hook: re-stage). Never `npx prettier` or `npx stylelint` by hand: `npx` can
    pull a different version than the hook's pin and reformat the tree.
 4. **The tool misses a pattern? Extend the hook or rule (a ratchet), don't hand-hunt.** The tool flags something it can't
@@ -348,7 +348,7 @@ subsystem, and put new subsystem detail **there**, not in this file.
   merged"). Only once the branch is fully green does a PR go open from it into `master`; `master`
   changes **only** via that merged PR, never via a local `git merge <branch>` on `master` pushed
   directly — that bypasses review and produces a merge commit nobody chose the message for.
-- **Where files live.** Worktrees in `.claude/worktrees/`, scratch in `.claude/tmp/`, private notes in `.claude/work/` (all git-ignored), generic tooling committed under `scripts/`; nothing in `~`, `/tmp` or beside the repo. Close every task with a cleanup pass; run `scripts/orphan-check.sh` at start and end (reports only) and `scripts/release-tidy.sh` (dry-run, then `--yes`) at every wave end. Rules and lifetimes: `docs/agent-workflow/where-files-live.md`.
+- **Where files live.** Worktrees in `.claude/worktrees/`, scratch in `.claude/tmp/`, private notes in `.claude/work/` (all git-ignored), generic tooling committed under `scripts/`; nothing in `~`, `/tmp` or beside the repo. Close every task with a cleanup pass; run `scripts/dev/orphan-check.sh` at start and end (reports only) and `scripts/release-tidy.sh` (dry-run, then `--yes`) at every wave end. Rules and lifetimes: `docs/agent-workflow/where-files-live.md`.
 - **More than one writer in a checkout? ONE of them commits**, everyone else hands over exact paths plus a commit message. Inside a stash window your uncommitted work is GONE from disk and a green test run can have tested the OLD code: check the run used YOUR code. To watch a test fail against old code use a `git archive HEAD` tree (`ot-redcheck.` prefix), never swap files in the shared checkout. `audit-tests` is a whole-tree gate; commit with an explicit pathspec (and `git add` untracked files first). The reasoning and incidents: `docs/agent-workflow/pre-commit-and-concurrent-writers.md`.
 - **Every `.py` edit under `backend/app/` restarts the hot-reloading dev backend, and startup
   dispatches `search_index_maintenance`.** That corrupted three reindexes in one day. Batch app-file

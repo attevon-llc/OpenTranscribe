@@ -214,7 +214,7 @@ backend/
 - **Imports**: stdlib → third-party → local (ruff handles ordering)
 - **Error Handling**: Use the `app/core/exceptions.py` hierarchy; endpoints raise `HTTPException` (responses carry FastAPI's standard `{"detail": ...}` body)
 - **Async/Await**: Prefer async functions for I/O operations
-- **Pre-commit**: run `scripts/safe-precommit.sh run --all-files` from the repo root before committing
+- **Pre-commit**: run `scripts/dev/safe-precommit.sh run --all-files` from the repo root before committing
 
 ### Adding New Features
 
@@ -458,7 +458,7 @@ OpenTranscribe backend follows Docker security best practices:
 1. **Fork** the repository
 2. **Create** a feature branch: `git checkout -b feature/amazing-feature`
 3. **Follow** the code style and add tests
-4. **Commit** with a conventional commit message (`<type>(<scope>): <summary>`), after `scripts/safe-precommit.sh run --all-files` passes
+4. **Commit** with a conventional commit message (`<type>(<scope>): <summary>`), after `scripts/dev/safe-precommit.sh run --all-files` passes
 5. **Push** the branch and open a Pull Request
 
 ### Code Review Checklist

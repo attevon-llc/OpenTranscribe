@@ -13,17 +13,17 @@
 # worktree; see CLAUDE.md "Pre-commit / lint hooks").
 #
 # Usage:
-#   scripts/lane-check.sh                 # every guard
-#   scripts/lane-check.sh --only a,b      # a subset, by guard name
-#   scripts/lane-check.sh --skip a,b      # every guard except these
-#   scripts/lane-check.sh --list          # guard names and the command each runs
-#   scripts/lane-check.sh --config FILE   # read hook entries from another pre-commit config
+#   scripts/dev/lane-check.sh                 # every guard
+#   scripts/dev/lane-check.sh --only a,b      # a subset, by guard name
+#   scripts/dev/lane-check.sh --skip a,b      # every guard except these
+#   scripts/dev/lane-check.sh --list          # guard names and the command each runs
+#   scripts/dev/lane-check.sh --config FILE   # read hook entries from another pre-commit config
 #
 # Env: LANE_CHECK_PYTHON (default backend/venv/bin/python), LANE_CHECK_TAIL (failure lines, 25).
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 PY="${LANE_CHECK_PYTHON:-$ROOT/backend/venv/bin/python}"
 TAIL_LINES="${LANE_CHECK_TAIL:-25}"
@@ -66,7 +66,7 @@ HOOK_GUARDS=(
     "baseline-zero=guard-baseline-zero"
     "license-pip=license-gate-pip"
 )
-# Guards with no pre-commit hook (CI and scripts/frontend-check.sh run them).
+# Guards with no pre-commit hook (CI and scripts/dev/frontend-check.sh run them).
 declare -A EXTRA_GUARDS=(
     ["test-audit"]="cd frontend && npm run -s test:audit"
 )

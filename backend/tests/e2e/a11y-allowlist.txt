@@ -29,7 +29,7 @@
 # reviewing any more.
 #
 # Regenerate paste-ready lines (never a silent overwrite) with:
-#     python3 scripts/update-a11y-baseline.py
+#     python3 scripts/dev/update-a11y-baseline.py
 #
 # Every finding below was measured 2026-09-20 against the live dev stack, on the surfaces
 # test_a11y.py scanned that day (LIGHT theme only, at the time). All are pre-existing debt,

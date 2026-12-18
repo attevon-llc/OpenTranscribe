@@ -377,7 +377,7 @@ def main():
             left = delete_uploaded_files(get_valid_token(), UPLOADED_UUIDS)
             if left:
                 print(
-                    f'  {left} upload(s) NOT deleted; scripts/cleanup-test-data.py sweeps '
+                    f'  {left} upload(s) NOT deleted; scripts/dev/cleanup-test-data.py sweeps '
                     f'the {BENCH_UPLOAD_PREFIX}* shape.',
                     file=sys.stderr,
                 )

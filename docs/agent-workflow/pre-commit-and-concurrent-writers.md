@@ -103,7 +103,7 @@ frontend hooks (`frontend-check` at commit stage, `frontend-build` at push stage
 
   Immune to stash windows, costs no reloads, disturbs nobody, and the tree you are testing is
   provably HEAD rather than "what I think I reverted". Use that `ot-redcheck.` name: hand-named
-  `/tmp/redcheck*` trees reached **4.1 GB** on one development host, and `scripts/cleanup-test-data.py`'s
+  `/tmp/redcheck*` trees reached **4.1 GB** on one development host, and `scripts/dev/cleanup-test-data.py`'s
   tmp plane (`./opentr.sh test-cleanup`) removes only registered shapes (issue #1195).
 - **`audit-tests` is a WHOLE-TREE gate, so an unfinished test file blocks everyone.** One
   in-progress test anywhere under `backend/tests` with an open finding refuses **every** commit

@@ -9,7 +9,7 @@
 #   1. docs-site/node_modules exists                      -> use it.
 #   2. this is a linked worktree and a shared node_modules exists (OT_SHARED_DOCS_NODE_MODULES,
 #      else <main checkout>/docs-site/node_modules)       -> link it with
-#                                                           scripts/link-shared-node-modules.sh.
+#                                                           scripts/dev/link-shared-node-modules.sh.
 #   3. this is a linked worktree and there is none        -> skip with a message, exit 0 (the
 #                                                           main checkout's push run and CI build).
 #   4. the main checkout or CI                            -> `npm ci --ignore-scripts`; CI's
@@ -43,7 +43,7 @@ if [[ ! -d node_modules ]]; then
                 "npm ci; the main checkout's push run and CI build the docs." >&2
             exit 0
         fi
-        "$here/link-shared-node-modules.sh" --package-dir docs-site "$shared"
+        "$here/dev/link-shared-node-modules.sh" --package-dir docs-site "$shared"
     else
         npm ci --ignore-scripts
     fi

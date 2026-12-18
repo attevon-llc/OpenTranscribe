@@ -166,7 +166,7 @@ def fetch_thread_metadata(session: Any, base_url: str, conversation_uuid: str) -
 
 
 #: One uniquifier per probe run: conversation titles are ``probe-<hex8>: <label>``, a shape
-#: registered in scripts/cleanup-test-data.py (NAME_PREFIXES['chat_conversation']).
+#: registered in scripts/dev/cleanup-test-data.py (NAME_PREFIXES['chat_conversation']).
 RUN_TAG = uuid.uuid4().hex[:8]
 
 

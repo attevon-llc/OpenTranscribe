@@ -587,7 +587,7 @@ Rules for every lane (owner's standing rules): one lane = one worktree under
 `<repo>/.claude/worktrees/<name>` on its own branch from the integration branch; light checks
 only (unit tests of touched crates through `scripts/engine-cargo-hook.sh test` with
 `OT_ENGINE_TEST_FFMPEG="$(scripts/engine-test-ffmpeg.sh)"`, hooks through
-`scripts/safe-precommit.sh run --files <paths>`); no GPU, container or stack; conventional
+`scripts/dev/safe-precommit.sh run --files <paths>`); no GPU, container or stack; conventional
 commits, one scope; never `--no-verify`; build output in
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`; shared dependencies, no installs in a
 worktree. Each lane reads the docs of the crates it touches for the pinned version and cites the
@@ -690,7 +690,7 @@ release.
 
 | Rule | Applies to | Check |
 |---|---|---|
-| Rust: fmt, clippy `-D warnings`, no `unwrap` outside tests, bounded channels and waits, blocking work off tokio workers | all lanes | `engine-*` pre-commit hooks via `scripts/safe-precommit.sh run --files`; J2, W3 are these rules |
+| Rust: fmt, clippy `-D warnings`, no `unwrap` outside tests, bounded channels and waits, blocking work off tokio workers | all lanes | `engine-*` pre-commit hooks via `scripts/dev/safe-precommit.sh run --files`; J2, W3 are these rules |
 | Split by concern, no duplicate path | W1 deletes the stepwise replay from the lane; R-steps keep one eviction rule | review at merge; dead-code audit of `lane/replay.rs` |
 | Never hand-roll what a library does | D1 uses speakrs' tuner; W2 uses cudarc pinned slices; W6 uses cuBLASLt; M4 / R5 use CUDA's pool counters | review question at merge, docs cited in commits |
 | Tests that can fail | every step lists its red-first test | watched failing before the fix; `python3 scripts/guards/audit-tests.py backend/tests` for the Python added in M5, D3 |

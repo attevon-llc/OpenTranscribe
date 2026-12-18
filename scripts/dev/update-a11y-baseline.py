@@ -19,8 +19,8 @@ committing the allowlist to a human.
 
 Usage::
 
-    python3 scripts/update-a11y-baseline.py
-    python3 scripts/update-a11y-baseline.py --fresh visual
+    python3 scripts/dev/update-a11y-baseline.py
+    python3 scripts/dev/update-a11y-baseline.py --fresh visual
 
 Requirements: dev stack running (``./opentr.sh start dev``), and ``backend/venv`` activated with
 playwright + axe-playwright-python installed (``backend/requirements-dev.txt``).
@@ -48,7 +48,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 E2E_DIR = REPO_ROOT / 'backend' / 'tests' / 'e2e'
 sys.path.insert(0, str(E2E_DIR))
 sys.path.insert(0, str(REPO_ROOT / 'scripts' / 'lib'))

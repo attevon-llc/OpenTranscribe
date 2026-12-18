@@ -16,7 +16,7 @@
 #   test-leftovers  per --project: `./opentr.sh test-cleanup --project P` (its own registered
 #                   shapes and age guard; --dry-run is passed through when not --yes).
 #   scratch-trees  `/tmp/ot-redcheck.*` and the other registered test tmp shapes, through
-#                   scripts/cleanup-test-data.py --planes tmp (owner, shape and age guards;
+#                   scripts/dev/cleanup-test-data.py --planes tmp (owner, shape and age guards;
 #                   --execute-unambiguous only with --yes). Needs no running stack.
 #   build-output   cargo target dirs: `<main>/.claude/worktrees/*/.claude/tmp/cargo-target/*`,
 #                  `<main>/.claude/worktrees/*/engine/target` and the main checkout's own
@@ -133,9 +133,9 @@ echo "== scratch-trees =="
 if [ -n "${OT_TIDY_CLEANUP_DATA:-}" ]; then
     cleanup_cmd=("$OT_TIDY_CLEANUP_DATA")
 elif [ -x "$REPO_ROOT/backend/venv/bin/python" ]; then
-    cleanup_cmd=("$REPO_ROOT/backend/venv/bin/python" "$REPO_ROOT/scripts/cleanup-test-data.py")
+    cleanup_cmd=("$REPO_ROOT/backend/venv/bin/python" "$REPO_ROOT/scripts/dev/cleanup-test-data.py")
 else
-    cleanup_cmd=(python3 "$REPO_ROOT/scripts/cleanup-test-data.py")
+    cleanup_cmd=(python3 "$REPO_ROOT/scripts/dev/cleanup-test-data.py")
 fi
 if $YES; then
     "${cleanup_cmd[@]}" --planes tmp --execute-unambiguous || rc=1

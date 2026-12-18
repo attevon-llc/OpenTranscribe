@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Report (never kill) orphaned or stuck processes and throwaway containers of this repo.
 
-Detection lives here so it can run against a fake ``/proc`` in tests; ``scripts/orphan-check.sh``
+Detection lives here so it can run against a fake ``/proc`` in tests; ``scripts/dev/orphan-check.sh``
 is the entry point and documents the rules. Read-only by construction: this module has no
 signalling code, and the only external commands it runs are ``git worktree list`` and
 ``docker ps`` / ``docker inspect``.

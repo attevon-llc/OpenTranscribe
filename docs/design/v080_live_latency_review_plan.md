@@ -386,7 +386,7 @@ searches per card.
 
 Rules for every lane (owner's standing rules): one lane = one worktree under
 `<repo>/.claude/worktrees/<name>` on its own branch; light checks only in a lane (unit tests, the
-`engine-*` hooks on touched files via `scripts/safe-precommit.sh run --files <paths>`); no GPU,
+`engine-*` hooks on touched files via `scripts/dev/safe-precommit.sh run --files <paths>`); no GPU,
 container or stack in a lane; conventional commits with one scope; no `--no-verify`; build output in
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`. Each lane reads the docs of the crates
 it touches and cites them in its commit message. Sequence: lanes M and S and the spike first, merge,
@@ -607,7 +607,7 @@ until our end-to-end build passes).
 | Never hand-roll what a library does | quantiles use `hdrhistogram`; batching window follows Triton's semantics | review question at merge |
 | One implementation per job | P2 deletes re-decode for Parakeet if it replaces it; M3 deletes unfed gate rows | review |
 | Tests that can fail | every lane step lists its red-first test; M5 has numeric regression targets | watched failing before the fix |
-| Python: ruff, mypy, pytest in the venv | M5 | `scripts/safe-precommit.sh run --files scripts/score_live_latency.py <test>` |
+| Python: ruff, mypy, pytest in the venv | M5 | `scripts/dev/safe-precommit.sh run --files scripts/score_live_latency.py <test>` |
 | Upstream ledger | G1, G2, P2 | `cargo xtask upstream check --offline --local` |
 | One GPU wave, not per lane | 6.8 | coordinator |
 

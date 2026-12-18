@@ -303,8 +303,8 @@ try {
   concurrency-guarded wrapper before pushing (CI runs both):
   ```bash
   pip install pre-commit && pre-commit install --install-hooks   # once per checkout
-  scripts/safe-precommit.sh run --all-files                       # commit-stage tier
-  scripts/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
+  scripts/dev/safe-precommit.sh run --all-files                       # commit-stage tier
+  scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
   ```
   See the [Developer Guide](https://docs.opentranscribe.app/docs/developer-guide/contributing) for the
   hook inventory.

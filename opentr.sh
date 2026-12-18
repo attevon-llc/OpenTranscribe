@@ -2430,7 +2430,7 @@ start_app() {
     echo "   Command that WOULD run:"
     echo "     docker compose $COMPOSE_FILES up -d ${BUILD_CMD:-} $RECREATE_CMD"
     [ -n "$FRESH_FLAG" ] && echo "   (fresh mode: NAS overlay omitted by design; real data untouched)"
-    [ -n "$SEED_BENCHMARK_FLAG" ] && echo "   (would seed benchmark media via scripts/seed-fresh-deployment.sh after healthy)"
+    [ -n "$SEED_BENCHMARK_FLAG" ] && echo "   (would seed benchmark media via scripts/dev/seed-fresh-deployment.sh after healthy)"
     return 0
   fi
 
@@ -2542,15 +2542,15 @@ start_app() {
   if [ -n "$SEED_BENCHMARK_FLAG" ]; then
     if [ -z "$FRESH_FLAG" ]; then
       echo "⚠️  --seed-benchmark is only honored in fresh mode (--fresh); skipping."
-    elif [ -f "scripts/seed-fresh-deployment.sh" ]; then
+    elif [ -f "scripts/dev/seed-fresh-deployment.sh" ]; then
       # BACKEND_PORT was exported with the offset already applied.
       local _seed_backend_port="${BACKEND_PORT:-5174}"
       echo ""
       echo "🌱 Seeding benchmark media into fresh deployment '${FRESH_NAME}' (backend :${_seed_backend_port})..."
       BACKEND_URL="http://localhost:${_seed_backend_port}" \
-        bash scripts/seed-fresh-deployment.sh || echo "⚠️  Seeding did not complete (non-fatal)."
+        bash scripts/dev/seed-fresh-deployment.sh || echo "⚠️  Seeding did not complete (non-fatal)."
     else
-      echo "⚠️  --seed-benchmark requested but scripts/seed-fresh-deployment.sh not found."
+      echo "⚠️  --seed-benchmark requested but scripts/dev/seed-fresh-deployment.sh not found."
     fi
   fi
 }
@@ -3290,7 +3290,7 @@ case "$1" in
 
   test-cleanup)
     shift
-    exec ./scripts/cleanup-test-leftovers.sh "$@"
+    exec ./scripts/dev/cleanup-test-leftovers.sh "$@"
     ;;
 
   scale-data)

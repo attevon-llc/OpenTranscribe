@@ -28,12 +28,17 @@ import time
 from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 from typing import Final
 
 import grpc
 from google.protobuf.message import Message
 
 from app.core.env import env_str
+from app.core.tracing import end_engine_span
+from app.core.tracing import engine_call
+from app.core.tracing import engine_metadata
+from app.core.tracing import start_engine_span
 from app.engine_client import affinity
 from app.engine_client._gen import engine_pb2 as pb
 from app.engine_client._gen import engine_pb2_grpc
@@ -61,6 +66,9 @@ from app.engine_client.http_auth import EngineSecretError
 from app.engine_client.http_auth import engine_auth_headers
 from app.engine_client.location import engine_base_url
 from app.engine_client.mapping import ResultAssembler
+
+if TYPE_CHECKING:
+    from opentelemetry.trace import Span
 
 logger = logging.getLogger(__name__)
 
@@ -135,8 +143,10 @@ class SubmitStream:
         call: grpc.Call,
         assembler: ResultAssembler,
         errors: Callable[[grpc.RpcError], EngineError] = error_from_rpc,
+        span: Span | None = None,
     ) -> None:
-        """Wrap a started call; ``errors`` types a failed status."""
+        """Wrap a started call; ``errors`` types a failed status; ``span`` ends with the stream."""
+        self._span = span
         self._call = call
         self._assembler = assembler
         self._errors = errors
@@ -146,6 +156,8 @@ class SubmitStream:
         """Detach from the job (client side only)."""
         self._detached.set()
         self._call.cancel()
+        end_engine_span(self._span)
+        self._span = None
 
     def __iter__(self) -> Iterator[pb.JobEvent]:
         """Yield events until the stream ends."""
@@ -155,9 +167,13 @@ class SubmitStream:
                 if folded is not None:
                     yield folded
         except grpc.RpcError as exc:
+            end_engine_span(self._span, exc)
+            self._span = None
             if self._detached.is_set():
                 raise EngineCancelledError("stream detached by this client") from exc
             raise self._errors(exc) from exc
+        end_engine_span(self._span)
+        self._span = None
 
     def _fold(self, event: pb.JobEvent) -> pb.JobEvent | None:
         kind = event.WhichOneof("kind")
@@ -233,11 +249,13 @@ class EngineClient:
         """Forget the cached capacity so the next dispatch reads and checks it again."""
         self._features = None
 
-    def _metadata(self) -> list[tuple[str, str]]:
+    def _metadata(self, span: Span | None = None) -> list[tuple[str, str]]:
+        """The secret headers plus the W3C trace context of ``span`` (or of the current span)."""
         try:
-            return [(k.lower(), v) for k, v in self._headers().items()]
+            secret = [(k.lower(), v) for k, v in self._headers().items()]
         except EngineSecretError as exc:
             raise EnginePreconditionError(str(exc), status="UNAUTHENTICATED") from None
+        return secret + engine_metadata(span)
 
     def capacity(self) -> frozenset[str]:
         """The engine's features, from a cache of at most ``CAPACITY_TTL_S``.
@@ -252,9 +270,10 @@ class EngineClient:
             return self._features
         _, admin = self._stubs()
         try:
-            reply = admin.Capacity(
-                pb.CapacityRequest(), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
-            )
+            with engine_call("Capacity", self._target) as span:
+                reply = admin.Capacity(
+                    pb.CapacityRequest(), timeout=UNARY_TIMEOUT_S, metadata=self._metadata(span)
+                )
         except grpc.RpcError as exc:
             self.invalidate()
             raise self._error(exc) from exc
@@ -279,9 +298,10 @@ class EngineClient:
         """
         _, admin = self._stubs()
         try:
-            reply: pb.CapacityResponse = admin.Capacity(
-                pb.CapacityRequest(), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
-            )
+            with engine_call("Capacity", self._target) as span:
+                reply: pb.CapacityResponse = admin.Capacity(
+                    pb.CapacityRequest(), timeout=UNARY_TIMEOUT_S, metadata=self._metadata(span)
+                )
         except grpc.RpcError as exc:
             raise self._error(exc) from exc
         try:
@@ -318,10 +338,17 @@ class EngineClient:
             return holder.submit(request, timeout_s=timeout_s)
         self.capacity()
         jobs, _ = self._stubs()
-        call = jobs.Submit(request, timeout=timeout_s, metadata=self._metadata())
+        span = start_engine_span("Submit", self._target)
+        try:
+            call = jobs.Submit(request, timeout=timeout_s, metadata=self._metadata(span))
+        except BaseException as exc:
+            end_engine_span(span, exc)
+            raise
         if fleet_enabled():
             affinity.remember(request.job_id, self._target)
-        return SubmitStream(call, ResultAssembler(MAX_MESSAGE_BYTES * 4), errors=self._error)
+        return SubmitStream(
+            call, ResultAssembler(MAX_MESSAGE_BYTES * 4), errors=self._error, span=span
+        )
 
     def embed(self, request: pb.EmbedRequest, *, timeout_s: float) -> pb.EmbedResponse:
         """One ``EmbedService.Embed`` call, after the contract and feature check.
@@ -446,8 +473,9 @@ class EngineClient:
         """
         served = self._serving(request)
         stub = engine_pb2_grpc.MediaServiceStub(served._open())
-        call = stub.Redact(request, timeout=timeout_s, metadata=self._metadata())
-        return served._chunks(call)
+        span = start_engine_span("Redact", served._target)
+        call = stub.Redact(request, timeout=timeout_s, metadata=self._metadata(span))
+        return served._chunks(call, span)
 
     def media_render(
         self, request: pb.RenderRequest, *, timeout_s: float
@@ -455,8 +483,9 @@ class EngineClient:
         """A ``MediaService.Render`` stream, checked and consumed as ``media_redact``."""
         served = self._serving(request)
         stub = engine_pb2_grpc.MediaServiceStub(served._open())
-        call = stub.Render(request, timeout=timeout_s, metadata=self._metadata())
-        return served._chunks(call)
+        span = start_engine_span("Render", served._target)
+        call = stub.Render(request, timeout=timeout_s, metadata=self._metadata(span))
+        return served._chunks(call, span)
 
     def media_stitch(
         self, request: pb.StitchRequest, *, timeout_s: float
@@ -464,8 +493,9 @@ class EngineClient:
         """A ``MediaService.Stitch`` stream, checked and consumed as ``media_redact``."""
         served = self._serving(request)
         stub = engine_pb2_grpc.MediaServiceStub(served._open())
-        call = stub.Stitch(request, timeout=timeout_s, metadata=self._metadata())
-        return served._chunks(call)
+        span = start_engine_span("Stitch", served._target)
+        call = stub.Stitch(request, timeout=timeout_s, metadata=self._metadata(span))
+        return served._chunks(call, span)
 
     def media_waveform(
         self, request: pb.WaveformRequest, *, timeout_s: float
@@ -476,12 +506,14 @@ class EngineClient:
         reply: pb.WaveformResponse = served._unary(stub.Waveform, request, timeout_s)
         return reply
 
-    def _chunks[Chunk](self, call: Iterator[Chunk]) -> Iterator[Chunk]:
+    def _chunks[Chunk](self, call: Iterator[Chunk], span: Span | None) -> Iterator[Chunk]:
         try:
             yield from call
         except grpc.RpcError as exc:
+            end_engine_span(span, exc)
             self.invalidate()
             raise self._error(exc) from exc
+        end_engine_span(span)
 
     def _serving(
         self,
@@ -526,8 +558,10 @@ class EngineClient:
         return peer
 
     def _unary(self, method: Callable[..., Message], request: object, timeout_s: float) -> Message:
+        rpc = type(request).__name__.removesuffix("Request")
         try:
-            return method(request, timeout=timeout_s, metadata=self._metadata())
+            with engine_call(rpc, self._target) as span:
+                return method(request, timeout=timeout_s, metadata=self._metadata(span))
         except grpc.RpcError as exc:
             # A failed call may mean a restarted engine of another build: check it again.
             self.invalidate()
@@ -543,9 +577,12 @@ class EngineClient:
             return holder.cancel(job_id)
         jobs, _ = self._stubs()
         try:
-            reply = jobs.Cancel(
-                pb.CancelRequest(job_id=job_id), timeout=UNARY_TIMEOUT_S, metadata=self._metadata()
-            )
+            with engine_call("Cancel", self._target) as span:
+                reply = jobs.Cancel(
+                    pb.CancelRequest(job_id=job_id),
+                    timeout=UNARY_TIMEOUT_S,
+                    metadata=self._metadata(span),
+                )
         except grpc.RpcError as exc:
             raise self._error(exc) from exc
         return bool(reply.found)
@@ -657,11 +694,12 @@ class EngineClient:
         """``Forget`` on this engine only."""
         jobs, _ = self._stubs()
         try:
-            reply: pb.ForgetResponse = jobs.Forget(
-                pb.ForgetRequest(file_ref=file_ref),
-                timeout=FORGET_TIMEOUT_S,
-                metadata=self._metadata(),
-            )
+            with engine_call("Forget", self._target) as span:
+                reply: pb.ForgetResponse = jobs.Forget(
+                    pb.ForgetRequest(file_ref=file_ref),
+                    timeout=FORGET_TIMEOUT_S,
+                    metadata=self._metadata(span),
+                )
         except grpc.RpcError as exc:
             raise self._error(exc) from exc
         return reply
@@ -670,11 +708,12 @@ class EngineClient:
         """What the engine still holds for ``file_refs``, summed (erasure evidence; read-only)."""
         jobs, _ = self._stubs()
         try:
-            reply: pb.HoldingsResponse = jobs.Holdings(
-                pb.HoldingsRequest(file_refs=file_refs),
-                timeout=FORGET_TIMEOUT_S,
-                metadata=self._metadata(),
-            )
+            with engine_call("Holdings", self._target) as span:
+                reply: pb.HoldingsResponse = jobs.Holdings(
+                    pb.HoldingsRequest(file_refs=file_refs),
+                    timeout=FORGET_TIMEOUT_S,
+                    metadata=self._metadata(span),
+                )
         except grpc.RpcError as exc:
             raise error_from_rpc(exc) from exc
         return reply

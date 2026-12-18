@@ -267,6 +267,9 @@ class Settings(
     # JSON lines (Loki/CloudWatch-ready); "text" keeps the human-readable format.
     # SLOW_QUERY_MS gates the slow-query WARNING in app.core.db_metrics.
     LOG_FORMAT: str = "text"
+    # Distributed tracing (OpenTelemetry), advanced tier. Off: no SDK object exists in the process.
+    # Read once at process start; the OTEL_* variables configure the exporter (app.core.tracing).
+    TRACING_ENABLED: bool = False
     SLOW_QUERY_MS: int = 500
     SETTINGS_CACHE_TTL: int = 30
     READ_CACHE_ENABLED: bool = True

@@ -2,8 +2,8 @@
 //!
 //! - [`EngineObserver`]: each encode, decode round and alignment as
 //!   `ot_engine_model_*{model="whisper-large-v3-turbo",op}`, each copy as
-//!   `ot_engine_{h2d,d2h}_bytes_total{kind}` (the adapter `ot-whisper/tests/model_metrics.rs`
-//!   checks against the engine's metrics), the lane's group-steps as
+//!   `ot_engine_{h2d,d2h}_bytes_total{kind}` (`tests/native_observe.rs` checks both against
+//!   the engine's metrics), the lane's group-steps as
 //!   `ot_engine_whisper_lane_group_steps_total{model,kind}` and the device thread's time around
 //!   its checks as `ot_engine_whisper_check_seconds{model,phase}`, and how its tune file was
 //!   found at load as `ot_engine_tune_file_total{model,outcome}`.

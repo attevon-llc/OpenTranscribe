@@ -1,7 +1,8 @@
 /**
  * Factories for the modules `$stores/auth/auth` pulls in. `vi.mock` is hoisted and stays in each test
- * file; the factory bodies live here: `vi.mock('$lib/axios', async () =>
- * (await import('$testMocks/authMocks')).authAxiosMock())`.
+ * file; the factory bodies live here:
+ * `const mocks = await vi.hoisted(() => import('$testMocks/authMocks'));` then
+ * `vi.mock('$lib/axios', () => mocks.authAxiosMock())`. Imports no app module.
  */
 import { vi } from 'vitest';
 

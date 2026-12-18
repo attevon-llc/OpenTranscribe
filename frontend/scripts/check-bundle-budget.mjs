@@ -125,8 +125,13 @@ export const ROOT_LAYOUT_CLOSURE_GZIP_BUDGET = 153 * 1024;
  * costs about 10 B there, so more code splitting makes this number larger, not smaller; the
  * v0.8.0 routes and lazy chunks (live, playback) pushed it 84 B over 4,608 B. Raised
  * 4,608 -> 4,800 B (2.3% headroom over the measured 4,692 B).
+ * FE-9 (2026-12-18): base 342e3abfa measures 4,798 B and the FE-9 tree 4,818 B with the same 253
+ * chunk names. A content diff of `entry/app.js` shows no code added: only the hashed names in
+ * `__vite__mapDeps` changed (moved shared CSS/JS helpers re-hashed three chunks and two assets),
+ * about 20 B of hash entropy. Raised 4,800 -> 5,000 B (3.8% over 4,818 B): a 2.3% margin is
+ * smaller than the hash noise of one refactor.
  */
-export const ENTRY_CHUNKS_GZIP_BUDGET = 4800;
+export const ENTRY_CHUNKS_GZIP_BUDGET = 5000;
 /** Gzip bytes of the manifest first-load closure; measured 144,684 B on Kit 3, about 4% headroom. */
 export const FIRST_LOAD_GZIP_BUDGET = 158 * 1024;
 /**

@@ -13,8 +13,8 @@ transcript to an LLM provider. ``mask_segment`` over an empty span list returns 
 unchanged — there is no error, no log line, and no way for the caller to tell.
 
 These tests drive the **real** egress path — ``resolve_llm_masking`` followed by
-``build_full_transcript``, which is exactly what ``tasks/summarization.py``,
-``tasks/speaker_identification_task.py`` and ``tasks/topic_extraction.py`` do before
+``build_full_transcript``, which is exactly what ``tasks/summaries/summarization.py``,
+``tasks/speakers/speaker_identification_task.py`` and ``tasks/summaries/topic_extraction.py`` do before
 posting transcript text off-box — and the real ``detect_and_store``. Only the engine is
 fake (``fixtures/fake_text_engine``): it stops serving a role or a model, which is the seam
 a deployment without them produces anyway.

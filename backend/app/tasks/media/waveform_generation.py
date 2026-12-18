@@ -10,6 +10,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.engine_client import media as engine_media
 from app.models.media import FileStatus
@@ -21,7 +22,10 @@ logger = logging.getLogger(__name__)
 
 
 @celery_app.task(
-    bind=True, name="media.generate_waveform_data", priority=CPUPriority.PIPELINE_CRITICAL
+    bind=True,
+    name="media.generate_waveform_data",
+    base=OneShotTask,
+    priority=CPUPriority.PIPELINE_CRITICAL,
 )
 def generate_waveform_data_task(
     self: Any, file_uuid: str | None = None, skip_existing: bool = True

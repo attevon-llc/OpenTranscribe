@@ -87,7 +87,7 @@ def test_simple_indirection_must_fire() -> None:
 # --- Case 4: indirection THROUGH A CALL — the no-escape-hatch pin ---
 #
 # The investigation found a function literally named `create_user_friendly_error`
-# (services/media_download_service.py) that is NOT a sanitizer — it only strips four
+# (services/media_sources/media_download_service.py) that is NOT a sanitizer — it only strips four
 # literal prefixes on the non-auth-error branch. A name-based escape hatch for
 # "looks like a cleaner" would have hidden exactly this false confidence, so the
 # scanner is deliberately name-blind: it taints `safe` here purely because its value
@@ -374,8 +374,8 @@ def test_type_name_plus_raw_exception_must_still_fire() -> None:
 # The 4b fix: `_taint_stack` alone goes empty the instant the except suite closes,
 # so a `return r` several lines below a handler that built `r` from `str(e)` was a
 # scanner-invisible false negative. This is exactly the shape found live at
-# services/directory_sync_service.py:407, services/backup_service.py:822/884/983,
-# and services/media_mirror_engine.py:317 (among others).
+# services/auth/directory_sync_service.py:407, services/backup/backup_service.py:822/884/983,
+# and services/backup/media_mirror_engine.py:317 (among others).
 
 _ASSIGN_IN_HANDLER_RETURN_OUTSIDE = """
     def handler():
@@ -424,7 +424,7 @@ def _walk_container(source: str) -> _ContainerTaintWalker:
 
 # --- Case 18: MUST FIRE — list.append(), the recover_all_stuck_tasks shape ---
 #
-# The live defect this scanner exists for: api/endpoints/tasks.py's
+# The live defect this scanner exists for: api/endpoints/jobs/tasks.py's
 # recover_all_stuck_tasks did `retry_failures.append({"error": str(e)})` and returned
 # `retry_failures` verbatim, and the original three scanners saw nothing.
 

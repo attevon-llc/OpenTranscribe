@@ -13,6 +13,7 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import RedactionPriority
+from app.core.task_policy import OneShotTask
 from app.services.files.download_events import release_download_prep_guard
 from app.services.redaction.export_policy import ExportRedactionNotReadyError
 
@@ -68,9 +69,8 @@ def _announce(
 @celery_app.task(
     bind=True,
     name="redaction.render_masked_media",
+    base=OneShotTask,
     priority=RedactionPriority.USER_TRIGGERED,
-    max_retries=1,
-    default_retry_delay=30,
 )
 def render_masked_media_task(
     self: Any,

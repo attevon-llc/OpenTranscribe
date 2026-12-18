@@ -1,57 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$lib/api/asrSettings', () => ({
-  ASRSettingsApi: {
-    getStatus: vi.fn().mockResolvedValue({}),
-    getProviderDisplayName: (p: string) => p,
-  },
-}));
+const mocks = await vi.hoisted(() => import('$testMocks/transcriptionSettingsFixtures'));
+vi.mock('$stores/locale');
+vi.mock('$stores/toast');
+vi.mock('$lib/api/asrSettings', () => mocks.asrStatusModule());
 
-const api = vi.hoisted(() => ({
-  getTranscriptionSettings: vi.fn(),
-  getTranscriptionSystemDefaults: vi.fn(),
-  updateTranscriptionSettings: vi.fn(),
-  resetTranscriptionSettings: vi.fn(),
-}));
-vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/api/transcriptionSettings')>();
-  return { ...actual, ...api };
-});
+vi.mock('$lib/api/transcriptionSettings', () => mocks.transcriptionSettingsModule());
 
 import TranscriptionLanguageSettings from './TranscriptionLanguageSettings.svelte';
+import { api, SETTINGS, stubTranscriptionSettings } from '$testMocks/transcriptionSettingsFixtures';
 import { resetCapabilities } from '$stores/capabilities';
-
-const SETTINGS = {
-  garbage_cleanup_enabled: true,
-  garbage_cleanup_threshold: 50,
-  source_language: 'auto',
-  translate_to_english: false,
-  llm_output_language: 'en',
-  vad_threshold: 0.5,
-  vad_min_silence_ms: 2000,
-  vad_min_speech_ms: 250,
-  vad_speech_pad_ms: 400,
-  hallucination_silence_threshold: null,
-  repetition_penalty: 1.0,
-  diarization_source: 'provider',
-};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
-  api.getTranscriptionSystemDefaults.mockResolvedValue({
-    garbage_cleanup_threshold: 50,
-    diarization_source_default: 'provider',
-    available_source_languages: { auto: 'Auto-detect', en: 'English' },
-    available_llm_output_languages: { en: 'English', de: 'German' },
-    common_languages: ['auto', 'en'],
-  });
-  api.updateTranscriptionSettings.mockImplementation(async (u) => ({ ...SETTINGS, ...u }));
+  stubTranscriptionSettings();
 });
 
 afterEach(() => resetCapabilities());

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ def delete_due_acceptances(db: Session, limit: int = MAX_DELETIONS_PER_RUN) -> i
     return int(getattr(result, "rowcount", 0) or 0)
 
 
-@celery_app.task(bind=True, name=TASK_NAME, priority=UtilityPriority.BACKGROUND)
+@celery_app.task(bind=True, name=TASK_NAME, base=OneShotTask, priority=UtilityPriority.BACKGROUND)
 def legal_acceptance_retention_sweep(self: Any) -> dict:  # bind=True signature
     """Delete pseudonymised acceptance records whose retention period has ended.
 

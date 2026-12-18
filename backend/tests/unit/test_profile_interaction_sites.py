@@ -5,7 +5,7 @@ counts from, so a link written without stamping it lets a voiceprint that is in 
 Two shapes are scanned in ``backend/app``:
 
 * a function that assigns ``<obj>.profile_id = ...`` (a speaker linked or unlinked), and
-* a mutating route on ``/profiles/{profile_uuid}...`` in ``speaker_profiles.py`` (a person
+* a mutating route on ``/profiles/{profile_uuid}...`` in ``speakers/speaker_profiles*.py`` (a person
   editing the profile).
 
 Each must call ``touch_profile_interaction`` itself, or be listed in ``EXEMPT`` with a reason.
@@ -19,7 +19,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[2] / "app"
 #: The profile route modules (``speaker_profiles.py`` and the routers split out of it).
-PROFILE_ROUTES = frozenset((APP / "api" / "endpoints").glob("speaker_profiles*.py"))
+PROFILE_ROUTES = frozenset((APP / "api" / "endpoints" / "speakers").glob("speaker_profiles*.py"))
 _TOUCH = "touch_profile_interaction"
 #: Helpers that stamp inside their own commit, so a caller that goes through one is stamped.
 #: ``swap_avatar_path`` is pinned to that by ``test_speaker_profile_activity.py``.
@@ -28,7 +28,7 @@ _MUTATING = {"post", "put", "patch", "delete"}
 
 #: ``<path relative to app>::<function>`` -> why it does not stamp.
 EXEMPT: dict[str, str] = {
-    "services/speaker_identity_moves.py::unlink_from_profile": (
+    "services/speakers/speaker_identity_moves.py::unlink_from_profile": (
         "shared helper: profile delete (the profile is gone), Re-cluster taking back a link the "
         "user already unassigned (maintenance), and human callers that stamp themselves "
         "(detach_from_cluster, the verify reject path)"
@@ -37,7 +37,7 @@ EXEMPT: dict[str, str] = {
         "takes a name the live draft's numbering put on the wrong batch row back off it; the "
         "person's link is re-applied to the right row by _give, which stamps"
     ),
-    "api/endpoints/speaker_profiles.py::delete_speaker_profile": (
+    "api/endpoints/speakers/speaker_profiles.py::delete_speaker_profile": (
         "the profile row is deleted; there is nothing left to stamp"
     ),
 }
@@ -151,13 +151,21 @@ def _scan() -> tuple[list[str], set[str]]:
 def test_every_interaction_site_stamps_the_profile():
     violations, sites = _scan()
     # The scan must find the known sites, or it is matching nothing.
-    assert "api/endpoints/speaker_profiles_attributes.py::confirm_profile_gender" in sites
+    assert "api/endpoints/speakers/speaker_profiles_attributes.py::confirm_profile_gender" in sites
     assert "services/speaker_matching/profiles.py::assign_speaker_to_profile" in sites
     assert len(sites) >= 15
     assert violations == [], (
         "These functions write a speaker's profile link or edit a profile without calling "
         f"{_TOUCH}: {violations}. Stamp the profile, or add an EXEMPT entry with a reason."
     )
+
+
+def test_the_profile_route_modules_are_found():
+    """The route shape is only scanned in these files; an empty set scans no route at all."""
+    names = {path.name for path in PROFILE_ROUTES}
+    assert {"speaker_profiles.py", "speaker_profiles_attributes.py"} <= names
+    # No profile route module sits outside the scanned folder under the same name.
+    assert set((APP / "api").rglob("speaker_profiles*.py")) == PROFILE_ROUTES
 
 
 def test_every_exemption_is_still_a_site():

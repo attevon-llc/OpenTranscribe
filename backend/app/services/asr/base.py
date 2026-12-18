@@ -164,11 +164,6 @@ class ASRProvider(ABC):
         ...
 
     @abstractmethod
-    def supports_vocabulary(self) -> bool:
-        """Whether this provider accepts custom vocabulary hints."""
-        ...
-
-    @abstractmethod
     def supports_translation(self) -> bool:
         """Whether this provider can translate to English."""
         ...

@@ -17,6 +17,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.celery import celery_app
 from app.core.enums import PostProcessingTask
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
+from app.core.task_policy import TransientTask
 from app.services.files.post_processing_status import tracks_post_processing
 from app.services.search.chunk_index_topology import all_alias
 from app.services.search.file_index_metadata import FileIndexMetadata
@@ -176,9 +178,8 @@ def _rewrite_access(client: Any, file_ids: list[int]) -> _AccessPass:
 
 @celery_app.task(
     name="update_file_access_index",
+    base=OneShotTask,
     priority=UtilityPriority.ROUTINE,
-    max_retries=3,
-    default_retry_delay=10,
 )
 def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
     """Reindex accessible_user_ids and collection_ids for specified MEDIA files.
@@ -238,9 +239,8 @@ def update_file_access_index(file_ids: list[int]) -> dict[str, Any]:
 
 @celery_app.task(
     name="update_file_access_index_for_collection",
+    base=OneShotTask,
     priority=UtilityPriority.ROUTINE,
-    max_retries=3,
-    default_retry_delay=10,
 )
 def update_file_access_index_for_collection(
     collection_id: int, collection_deleted: bool = False
@@ -318,6 +318,7 @@ def update_file_access_index_for_collection(
 @celery_app.task(
     bind=True,
     name="update_file_tags_index",
+    base=TransientTask,
     priority=UtilityPriority.ROUTINE,
     max_retries=3,
     default_retry_delay=10,
@@ -414,6 +415,7 @@ def update_file_tags_index(self: Any, file_ids: list[int]) -> dict[str, Any]:
 
 @celery_app.task(
     name="index_file_summary",
+    base=OneShotTask,
     priority=UtilityPriority.ROUTINE,
 )
 @tracks_post_processing(PostProcessingTask.SUMMARY_INDEXING, file_param="file_id")

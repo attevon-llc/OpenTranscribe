@@ -1,4 +1,4 @@
-"""Recovery decisions of ``services/task_recovery_service.py`` (1,087 LOC, previously untested).
+"""Recovery decisions of ``services/jobs/task_recovery_service.py`` (1,087 LOC, previously untested).
 
 Like its detection sibling, this module had **no reference anywhere in
 ``tests/``** — and it is the half that *writes*. It deletes transcript segments,
@@ -482,6 +482,7 @@ def _wire_recovery(monkeypatch, locks, problem_files_by_user, recovered):
     monkeypatch.setattr(recovery, "session_scope", lambda: nullcontext(MagicMock()))
     monkeypatch.setattr(recovery.task_detection_service, "find_user_problem_files", _find)
     monkeypatch.setattr(recovery.task_recovery_service, "recover_user_files", _recover)
+    monkeypatch.setattr(recovery.recover_user_files_task, "apply_async", lambda **_options: None)
     return recovery
 
 

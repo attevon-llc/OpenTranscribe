@@ -1,80 +1,31 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-const pipelineApi = vi.hoisted(() => ({ getPipelineView: vi.fn() }));
-vi.mock('$lib/api/pipeline', () => pipelineApi);
-const asrApi = vi.hoisted(() => ({
-  getSettings: vi.fn(),
-  getProviders: vi.fn(),
-  getProviderDisplayName: (p: string) => p,
-}));
-vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
+const mocks = await vi.hoisted(() => import('$testMocks/transcriptionSettingsFixtures'));
+vi.mock('$stores/locale');
+vi.mock('$stores/toast');
+vi.mock('$lib/api/pipeline', () => mocks.pipelineApi);
+vi.mock('$lib/api/asrSettings', () => mocks.asrSettingsModule());
 
-const api = vi.hoisted(() => ({
-  getTranscriptionSettings: vi.fn(),
-  getTranscriptionSystemDefaults: vi.fn(),
-  updateTranscriptionSettings: vi.fn(),
-  resetTranscriptionSettings: vi.fn(),
-}));
-vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/api/transcriptionSettings')>();
-  return { ...actual, ...api };
-});
+vi.mock('$lib/api/transcriptionSettings', () => mocks.transcriptionSettingsModule());
 
-vi.mock('$lib/api/pyannoteCredential', () => ({
-  getPyannoteCredential: vi.fn().mockResolvedValue({
-    configured: false,
-    locked: false,
-    test_status: null,
-    test_message: null,
-    last_tested: null,
-    updated_at: null,
-  }),
-  savePyannoteCredential: vi.fn(),
-  deletePyannoteCredential: vi.fn(),
-  testPyannoteCredential: vi.fn(),
-}));
+vi.mock('$lib/api/pyannoteCredential', () => mocks.pyannoteCredentialModule(false));
 
 import SpeakerDetectionSettings from './SpeakerDetectionSettings.svelte';
+import {
+  api,
+  SETTINGS,
+  stubSpeakerDetectionProviders,
+  stubTranscriptionSettings,
+} from '$testMocks/transcriptionSettingsFixtures';
+import { lockCapabilities } from '$testMocks/capabilityLocks';
 import { fullLocalView } from '$lib/settings/pipelineViewFixtures';
 import { resetCapabilities } from '$stores/capabilities';
 
-const SETTINGS = {
-  garbage_cleanup_enabled: true,
-  garbage_cleanup_threshold: 50,
-  source_language: 'auto',
-  translate_to_english: false,
-  llm_output_language: 'en',
-  vad_threshold: 0.5,
-  vad_min_silence_ms: 2000,
-  vad_min_speech_ms: 250,
-  vad_speech_pad_ms: 400,
-  hallucination_silence_threshold: null,
-  repetition_penalty: 1.0,
-  diarization_source: 'provider',
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
-  pipelineApi.getPipelineView.mockResolvedValue(fullLocalView());
-  asrApi.getSettings.mockResolvedValue({
-    configurations: [],
-    shared_configurations: [],
-    active_configuration_uuid: undefined,
-    total: 0,
-  });
-  asrApi.getProviders.mockResolvedValue({ providers: [] });
-  api.getTranscriptionSettings.mockResolvedValue({ ...SETTINGS });
-  api.getTranscriptionSystemDefaults.mockResolvedValue({
-    garbage_cleanup_threshold: 50,
-    diarization_source_default: 'provider',
-    available_source_languages: { auto: 'Auto-detect', en: 'English' },
-    available_llm_output_languages: { en: 'English', de: 'German' },
-    common_languages: ['auto', 'en'],
-  });
-  api.updateTranscriptionSettings.mockImplementation(async (u) => ({ ...SETTINGS, ...u }));
+  stubSpeakerDetectionProviders(fullLocalView());
+  stubTranscriptionSettings();
 });
 
 afterEach(() => resetCapabilities());
@@ -95,7 +46,7 @@ async function clickSave(container: HTMLElement) {
     container.querySelector('[data-testid="form-actions-save"]') as HTMLButtonElement
   );
   await waitFor(() => expect(api.updateTranscriptionSettings).toHaveBeenCalledOnce());
-  return api.updateTranscriptionSettings.mock.calls[0][0] as Record<string, unknown>;
+  return api.updateTranscriptionSettings.mock.lastCall?.[0] as Record<string, unknown>;
 }
 
 describe('SpeakerDetectionSettings', () => {
@@ -149,5 +100,34 @@ describe('SpeakerDetectionSettings', () => {
         'provider'
       )
     );
+  });
+});
+
+/**
+ * `transcription.diarization_source` is deployment-owned: the control is hidden and the
+ * value is left out of the save payload so the request never tries to change it.
+ */
+async function saveAfterSourceChange(container: HTMLElement) {
+  await changeSource(container, 'off');
+  return clickSave(container);
+}
+
+describe('SpeakerDetectionSettings deployment lock', () => {
+  it('shows the detection source by default and saves it', async () => {
+    const { container } = await renderLoaded();
+    expect(container.querySelector('#diarization-source')).not.toBeNull();
+    expect(await saveAfterSourceChange(container)).toHaveProperty('diarization_source');
+  });
+
+  it('shows the detection source read-only, says why, and has nothing to save when locked', async () => {
+    lockCapabilities({ 'transcription.diarization_source': false });
+    const { container } = await renderLoaded();
+    const select = container.querySelector('#diarization-source') as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+    expect(container.querySelector('[data-testid="source-locked-note"]')).not.toBeNull();
+    expect(
+      (container.querySelector('[data-testid="form-actions-save"]') as HTMLButtonElement).disabled
+    ).toBe(true);
+    expect(api.updateTranscriptionSettings).not.toHaveBeenCalled();
   });
 });

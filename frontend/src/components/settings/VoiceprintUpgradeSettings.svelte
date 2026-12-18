@@ -1,5 +1,6 @@
 <script lang="ts">
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
+  import { createPoller } from '$lib/utils/poller';
   /**
    * The "Voiceprint upgrade" tab of Data & Storage: where the v0.8.0 speaker-voice upgrade stands
    * and, for a super admin, its controls. Every figure and string (percent, rate, ETA, which
@@ -41,7 +42,6 @@
   let loading = !locked;
   let busy = false;
   let throttle = 100;
-  let timer: ReturnType<typeof setInterval> | undefined;
 
   function apply(next: VoiceprintUpgradeStatus) {
     status = next;
@@ -78,22 +78,19 @@
   // A DOM listener ignores what it returns; refresh() reports its own errors.
   const onFrame = () => void refresh();
 
-  function pollIfVisible() {
-    if (document.visibilityState === 'visible') void refresh();
-  }
+  // Pauses while the tab is hidden and refreshes once on return; refresh() reports its own errors.
+  const poller = createPoller(() => refresh(), { intervalMs: POLL_MS });
 
   onMount(() => {
     if (locked) return;
     void refresh();
-    timer = setInterval(pollIfVisible, POLL_MS);
+    poller.start();
     window.addEventListener(FRAME_EVENT, onFrame);
-    document.addEventListener('visibilitychange', pollIfVisible);
   });
   onDestroy(() => {
-    clearInterval(timer);
+    poller.stop();
     if (typeof window === 'undefined') return;
     window.removeEventListener(FRAME_EVENT, onFrame);
-    document.removeEventListener('visibilitychange', pollIfVisible);
   });
 
   $: actions = status?.available_actions ?? [];

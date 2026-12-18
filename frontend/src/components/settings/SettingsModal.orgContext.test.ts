@@ -6,20 +6,14 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor, screen } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('$lib/axios', async () =>
-  (await import('$testMocks/settingsModalMocks')).settingsAxiosMock(mockAxios)
-);
+const mocks = await vi.hoisted(() => import('$testMocks/settingsModalMocks'));
+vi.mock('$lib/axios', () => mocks.axiosModule());
 
-vi.mock('$stores/auth/auth', async () =>
-  (await import('$testMocks/settingsModalMocks')).authUserMock()
-);
+vi.mock('$stores/auth/auth', () => mocks.authUserMock());
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
 vi.mock('$lib/api/organizationContext', () => ({
   getOrganizationContext: vi.fn().mockResolvedValue({
@@ -40,6 +34,7 @@ vi.mock('$lib/settings/sectionLoaders', async (importOriginal) => {
   return { ...actual, startIdlePrefetch: vi.fn(() => vi.fn()) };
 });
 
+import { mockAxios } from '$testMocks/settingsModalMocks';
 import SettingsModal from './SettingsModal.svelte';
 import { user as mockUser } from '$stores/auth/auth';
 import { settingsModalStore } from '$stores/settingsModalStore';

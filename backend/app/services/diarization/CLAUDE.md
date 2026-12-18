@@ -144,7 +144,7 @@ more often).
 
 ## Transcript assembly in Python, and the engine job's settings
 
-Moved here from the former `app/transcription` package (its modules went to the domain they
+Moved here when the old top-level transcription package was dissolved (its modules went to the domain they
 serve). `ot-engine` is the only model runtime; Python holds the engine job's configuration and
 result handoff, the merge of speaker turns into text (the cloud-ASR route and speaker
 re-detection; the engine assembles its own transcript), and the post-processing both routes share.

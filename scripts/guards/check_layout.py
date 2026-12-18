@@ -198,6 +198,9 @@ _KEBAB = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
 _SNAKE = re.compile(r'[a-z0-9]+(_[a-z0-9]+)*')
 _PY_NAME = re.compile(r'_{0,2}[a-z0-9]+(_[a-z0-9]+)*_{0,2}')
 _CAMEL_DIR = re.compile(r'[a-z][a-zA-Z0-9]*')
+#: Vitest loads a default mock only from this folder beside the mocked module
+#: (https://vitest.dev/guide/mocking/modules), so it sits beside the domain folders.
+FRONTEND_MOCK_DIR = '__mocks__'
 _SCRIPT_SUFFIXES = ('.sh', '.py')
 
 
@@ -334,7 +337,7 @@ def rule_frontend(paths: list[str]) -> dict[str, int]:
     }
     for layer in FRONTEND_DOMAIN_LAYERS:
         for name, is_dir in _top_entries(paths, layer).items():
-            if is_dir and not _CAMEL_DIR.fullmatch(name):
+            if is_dir and name != FRONTEND_MOCK_DIR and not _CAMEL_DIR.fullmatch(name):
                 found[f'{layer}/{name}'] = 1
     for name, is_dir in _top_entries(paths, 'frontend/src').items():
         allowed = (

@@ -53,10 +53,8 @@ class ChatWarningCode(StrEnum):
     the client) or the client claims to handle a code the server never sends.
     `tests/unit/test_chat_sse_contract.py` checks both directions.
 
-    `services/chat/service.py` currently builds ``warning`` frames as plain
-    dicts with a literal string ``code``, not by referencing this enum — this
-    is the canonical list new callers should read from rather than inventing
-    a new string, not (yet) a type the frame payload is constructed through.
+    The chat service builds every ``warning`` frame's ``code`` from this enum
+    (`tests/unit/chat/test_warning_frames_use_the_enum.py` fails on a literal).
     """
 
     CONTEXT_DROPPED = "context_dropped"

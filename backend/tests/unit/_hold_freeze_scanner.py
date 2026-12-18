@@ -38,9 +38,9 @@ GUARD_PRIMITIVES = frozenset(
 GUARD_WRAPPERS: dict[str, str] = {
     "refuse_if_frozen": "api/hold_refusal.py::refuse_if_frozen",
     "refuse_reprocess_if_held": "api/hold_refusal.py::refuse_reprocess_if_held",
-    "file_is_frozen": "tasks/hold_skip.py::file_is_frozen",
-    "file_is_held": "tasks/hold_skip.py::file_is_held",
-    "unheld_file_ids": "services/hold_guard.py::unheld_file_ids",
+    "file_is_frozen": "tasks/holds/hold_skip.py::file_is_frozen",
+    "file_is_held": "tasks/holds/hold_skip.py::file_is_held",
+    "unheld_file_ids": "services/holds/hold_guard.py::unheld_file_ids",
 }
 
 GUARD_CALLS = GUARD_PRIMITIVES | frozenset(GUARD_WRAPPERS)

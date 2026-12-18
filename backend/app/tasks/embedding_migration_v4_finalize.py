@@ -17,6 +17,7 @@ from app.core.constants.notifications import NOTIFICATION_TYPE_MIGRATION_FINALIZ
 from app.core.embedding_models import get_speaker_index
 from app.core.embedding_models import get_speaker_index_v4
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.embeddings.embedding_mode_service import EmbeddingModeService
 from app.services.embeddings.migration_progress_service import migration_progress
@@ -242,7 +243,9 @@ def _count_profile_docs(
         return None
 
 
-@celery_app.task(bind=True, name="finalize_v4_migration", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    bind=True, name="finalize_v4_migration", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def finalize_v4_migration_task(self: Any, user_id: int = 1) -> dict[str, Any]:
     """Finalize the v4 migration by swapping indices.
 

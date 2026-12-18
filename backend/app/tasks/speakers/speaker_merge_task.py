@@ -26,6 +26,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.privacy.policy import declined_file_ids
 
@@ -85,7 +86,10 @@ def _load_merge_plan(target_speaker_uuid: str) -> dict | None:
 
 
 @celery_app.task(
-    bind=True, name="process_speaker_merge_background", priority=CPUPriority.USER_TRIGGERED
+    bind=True,
+    name="process_speaker_merge_background",
+    base=OneShotTask,
+    priority=CPUPriority.USER_TRIGGERED,
 )
 def process_speaker_merge_background(
     self: Any,

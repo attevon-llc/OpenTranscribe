@@ -157,20 +157,4 @@
   .auth-container {
     min-height: 100vh;
   }
-
-  .toggle-password {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: var(--space-1);
-    color: var(--text-secondary);
-    display: flex;
-    align-items: center;
-    border-radius: var(--radius-sm);
-    transition: background-color var(--duration-base);
-  }
-
-  .toggle-password:hover {
-    background-color: var(--surface-hover);
-  }
 </style>

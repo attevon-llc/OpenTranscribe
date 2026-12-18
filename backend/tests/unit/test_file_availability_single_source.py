@@ -47,52 +47,52 @@ _REVOCATION = (
 
 #: ``"<path under app/>"`` (the whole module) or ``"<path>::<function>"`` -> reason.
 ALLOWED: dict[str, str] = {
-    "services/file_availability.py": "The module that answers 'is this file available'.",
-    "services/takedown_service.py::apply_processing_status": _TAKEDOWN_ACTION,
-    "services/takedown_service.py::stamp_completion_time": _TAKEDOWN_ACTION,
-    "services/takedown_service.py::_read": _TAKEDOWN_ACTION,
-    "services/takedown_service.py::quarantine_file": _TAKEDOWN_ACTION,
-    "services/takedown_service.py::release_file": _TAKEDOWN_ACTION,
-    "services/takedown_authority.py::current_origin": _TAKEDOWN_ACTION,
-    "services/takedown_authority.py::origin_after_release": _TAKEDOWN_ACTION,
-    "services/takedown_notice_service.py::transition_link": _TAKEDOWN_ACTION,
+    "services/files/file_availability.py": "The module that answers 'is this file available'.",
+    "services/takedown/takedown_service.py::apply_processing_status": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_service.py::stamp_completion_time": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_service.py::_read": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_service.py::quarantine_file": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_service.py::release_file": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_authority.py::current_origin": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_authority.py::origin_after_release": _TAKEDOWN_ACTION,
+    "services/takedown/takedown_notice_service.py::transition_link": _TAKEDOWN_ACTION,
     "startup/maintenance.py::_backfill_quarantine_tags": _REVOCATION,
-    "services/media_revocation_cache.py::any_quarantined": _REVOCATION,
-    "api/endpoints/admin_quarantine.py::list_quarantined_files": _REVIEW,
+    "services/takedown/media_revocation_cache.py::any_quarantined": _REVOCATION,
+    "api/endpoints/takedown/admin_quarantine.py::list_quarantined_files": _REVIEW,
     # The review queues' shared filter: the platform list and the organization list both select
     # through it (moved out of list_quarantined_files / list_taken_down_files in DB-B5).
-    "services/admin_file_queries.py::takedown_review_pred": _REVIEW,
-    "api/endpoints/admin_quarantine.py::release_media_file": _REVIEW,
-    "api/endpoints/org_admin_takedown.py::list_org_quarantined_files": _REVIEW,
-    "api/endpoints/org_admin_takedown.py::release_org_file": _REVIEW,
+    "services/files/admin_file_queries.py::takedown_review_pred": _REVIEW,
+    "api/endpoints/takedown/admin_quarantine.py::release_media_file": _REVIEW,
+    "api/endpoints/takedown/org_admin_takedown.py::list_org_quarantined_files": _REVIEW,
+    "api/endpoints/takedown/org_admin_takedown.py::release_org_file": _REVIEW,
     "schemas/admin.py::from_action": (
         "The quarantine/release response of both takedown routes: it REPORTS the flag of the "
         "file just acted on."
     ),
-    "services/formatting_service.py::format_media_file": (
+    "services/files/formatting_service.py::format_media_file": (
         "REPORTS the flag as the display status (QUARANTINED) of a file the caller was already "
         "allowed to load; the decision to load it was the read rule's."
     ),
     "services/privacy/purge_file_guard.py": _DESTROY,
-    "tasks/cleanup.py::retention_guard_pred": (
+    "tasks/files/cleanup.py::retention_guard_pred": (
         "The retention sweep's (and its preview's) never-take guard: held, quarantined and "
         "trashed rows are outside retention, so it must see them to exclude them."
     ),
-    "services/trash_service.py": (
+    "services/trash/trash_service.py": (
         "The trash action itself (#1101): it sets, clears and conditionally updates "
         "deleted_at / purge_after, and refuses to mark a quarantined row for purge."
     ),
-    "services/trash_access.py": (
+    "services/trash/trash_access.py": (
         "The trash surface's own lookup and list (#1101): it selects trashed rows on purpose "
         "and still hides quarantined ones from callers the quarantine hides them from."
     ),
-    "services/trash_purge.py": _DESTROY,
-    "utils/stuck_file_recovery.py::_candidates": (
+    "services/trash/trash_purge.py": _DESTROY,
+    "services/jobs/stuck_file_recovery.py::_candidates": (
         "LOADS is_quarantined (load_only, not a filter) so apply_processing_status, the takedown "
         "action, can report it on a promoted file without a lazy load per row; which rows are "
         "recovered is decided by status, not availability."
     ),
-    "services/trash_queries.py": (
+    "services/trash/trash_queries.py": (
         "The trash list's keyset ORDER (newest deletion first): it sorts and seeks the rows "
         "trash_access.trash_query already selected, and filters nothing by availability."
     ),
@@ -199,6 +199,6 @@ def test_scanner_stays_clean_on_the_helper_calls_and_lookalike_names():
 
 
 def test_an_allowlisted_site_and_a_whole_module_entry_both_count_as_allowed():
-    assert _allowed("services/takedown_service.py::release_file")
-    assert _allowed("services/file_availability.py::anything_at_all")
-    assert not _allowed("services/takedown_service.py::some_new_function")
+    assert _allowed("services/takedown/takedown_service.py::release_file")
+    assert _allowed("services/files/file_availability.py::anything_at_all")
+    assert not _allowed("services/takedown/takedown_service.py::some_new_function")

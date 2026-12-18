@@ -318,8 +318,8 @@ def _find_min_permission_editor_sites() -> list[Site]:
 # One row per real ``min_permission="editor"`` call site (25 as of issue #588), keyed
 # by the module and the endpoint function the call sits in. The 10 in
 # ``files/{crud,management,__init__,waveform}.py`` are the ones issue #588 part 2 added;
-# the rest (``files/reprocess.py``, ``files/summary_status.py``, ``media_collections.py``,
-# ``summarization.py``, ``tasks_file_repair.py``, ``topics.py``, ``user_files.py``) came from part 1
+# the rest (``files/reprocess.py``, ``files/summary_status.py``, ``media_collections/media_collections.py``,
+# ``summaries/summarization.py``, ``jobs/tasks_file_repair.py``, ``summaries/topics.py``, ``files/user_files.py``) came from part 1
 # and are listed here so the guard's inventory matches the codebase exactly.
 #
 # ⚠️ EDIT THIS TABLE ONLY WHEN AN ENDPOINT GAINS OR LOSES A CALL SITE. Moving code around
@@ -332,7 +332,7 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     ("files/__init__.py", "refresh_analytics"),
     ("files/crud.py", "update_media_file"),
     # ``delete_media_file`` left this table in issue #1103: delete is no longer an
-    # editor right and resolves through ``services/delete_permissions.py`` instead
+    # editor right and resolves through ``services/access/delete_permissions.py`` instead
     # (owner, org admin of the file's organization, or platform admin).
     ("files/crud.py", "update_single_transcript_segment"),
     ("files/management.py", "cancel_file_processing"),
@@ -344,29 +344,29 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # so the call site's enclosing function is the helper, not the route.
     ("files/summary_status.py", "_retry_preconditions"),
     # Speaker writes: a speaker is reached through its file (``require_speaker_access``).
-    ("speaker_profiles_matching.py", "assign_speaker_to_profile"),
-    ("speakers.py", "create_speaker"),
-    ("speakers_suggestions.py", "verify_speaker_identification"),
-    ("speakers_suggestions.py", "confirm_speaker_gender"),
-    ("speakers_merge.py", "merge_speakers"),  # source and target
-    ("speakers_merge.py", "merge_speakers"),
-    ("speakers.py", "update_speaker"),
-    ("speakers.py", "delete_speaker"),
-    ("media_collections.py", "update_collection"),
-    ("media_collections_membership.py", "add_media_to_collection"),
-    ("media_collections_membership.py", "remove_media_from_collection"),
-    ("summarization.py", "_summarize_preconditions"),
-    ("summarization.py", "_identify_speakers_preconditions"),
-    ("summarization.py", "delete_summary"),
-    # Distinct from files/management.py's and user_files.py's same-named endpoints —
+    ("speakers/speaker_profiles_matching.py", "assign_speaker_to_profile"),
+    ("speakers/speakers.py", "create_speaker"),
+    ("speakers/speakers_suggestions.py", "verify_speaker_identification"),
+    ("speakers/speakers_suggestions.py", "confirm_speaker_gender"),
+    ("speakers/speakers_merge.py", "merge_speakers"),  # source and target
+    ("speakers/speakers_merge.py", "merge_speakers"),
+    ("speakers/speakers.py", "update_speaker"),
+    ("speakers/speakers.py", "delete_speaker"),
+    ("media_collections/media_collections.py", "update_collection"),
+    ("media_collections/media_collections_membership.py", "add_media_to_collection"),
+    ("media_collections/media_collections_membership.py", "remove_media_from_collection"),
+    ("summaries/summarization.py", "_summarize_preconditions"),
+    ("summaries/summarization.py", "_identify_speakers_preconditions"),
+    ("summaries/summarization.py", "delete_summary"),
+    # Distinct from files/management.py's and files/user_files.py's same-named endpoints —
     # the module is half the key, so the three never collapse into one row.
-    ("tasks_file_repair.py", "retry_file_processing"),
-    ("topics.py", "batch_extract_topics"),
-    ("topics.py", "auto_label_single_file"),
-    ("topics.py", "extract_topics"),
-    ("topics.py", "apply_topic_suggestions"),
-    ("topics.py", "dismiss_topic_suggestions"),
-    ("user_files.py", "retry_file_processing"),
+    ("jobs/tasks_file_repair.py", "retry_file_processing"),
+    ("summaries/topics.py", "batch_extract_topics"),
+    ("summaries/topics.py", "auto_label_single_file"),
+    ("summaries/topics.py", "extract_topics"),
+    ("summaries/topics.py", "apply_topic_suggestions"),
+    ("summaries/topics.py", "dismiss_topic_suggestions"),
+    ("files/user_files.py", "retry_file_processing"),
 ]
 
 

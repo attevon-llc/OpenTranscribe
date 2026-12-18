@@ -1,6 +1,6 @@
 """``FORCE_CPU_MODE`` is true in any letter case, in the shell scripts as in the backend.
 
-The backend reports "CPU forced" for ``FORCE_CPU_MODE=TRUE`` (``api/endpoints/system.py``
+The backend reports "CPU forced" for ``FORCE_CPU_MODE=TRUE`` (``api/endpoints/system/system.py``
 lower-cases and strips it). The shell scripts compared against the exact string ``true``, so
 with ``TRUE`` the UI said the GPU was off while the stack loaded the GPU overlay.
 """

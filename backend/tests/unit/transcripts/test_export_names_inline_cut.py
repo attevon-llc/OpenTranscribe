@@ -15,7 +15,7 @@ pytestmark = pytest.mark.unit
 
 APP = Path(__file__).resolve().parents[3] / "app"
 EXPORT_MODULES = (
-    "api/endpoints/summarization.py",
+    "api/endpoints/summaries/summarization.py",
     "api/endpoints/files/transcript_export.py",
     "api/endpoints/files/subtitles.py",
     "services/transcript_document/build.py",

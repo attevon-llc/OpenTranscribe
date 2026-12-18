@@ -1,4 +1,4 @@
-"""Decision logic of ``services/task_detection_service.py`` (1,126 LOC, previously untested).
+"""Decision logic of ``services/jobs/task_detection_service.py`` (1,126 LOC, previously untested).
 
 Nothing in ``tests/`` referenced this module — no import, no call, not even a
 name. That is the worst place in the codebase for a coverage hole: every
@@ -575,7 +575,7 @@ def test_rejecting_every_suggestion_on_a_file_does_not_re_offer_speaker_id(
     ``identify_incomplete_post_transcription_files`` treats
     ``Speaker.suggestion_source == "llm_analysis"`` as its *sole* existence
     proxy for "has LLM speaker ID already run on this file". A regression in
-    ``_reject_speaker_suggestion`` (``api/endpoints/speakers.py``) used to null
+    ``_reject_speaker_suggestion`` (``api/endpoints/speakers/speakers.py``) used to null
     that column on rejection alongside ``suggested_name``/``confidence``, so a
     file where the user rejected every suggested speaker looked
     never-identified and was flagged ``missing_speaker_id`` again — re-offering

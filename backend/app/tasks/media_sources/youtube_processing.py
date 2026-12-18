@@ -27,6 +27,7 @@ from app.core.config import settings
 from app.core.constants.media_sources import DEFAULT_AUDIO_QUALITY
 from app.core.constants.media_sources import DEFAULT_VIDEO_QUALITY
 from app.core.queues import DownloadPriority
+from app.core.task_policy import TransientTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
@@ -253,12 +254,10 @@ def _gate_delivery(
 
 @celery_app.task(
     name="download.media_url",
+    base=TransientTask,
     bind=True,
     priority=DownloadPriority.SINGLE_URL,
     max_retries=3,
-    retry_backoff=True,
-    retry_backoff_max=600,
-    retry_jitter=True,
     rate_limit=settings.YOUTUBE_DOWNLOAD_RATE_LIMIT or None,
 )
 def process_youtube_url_task(

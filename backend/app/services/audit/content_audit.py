@@ -210,6 +210,7 @@ def record_content_event(
                 return False
         audit_logger.log(**_event_kwargs(request, event, actor, resource, body, bypass))
         return True
+    # Never raises by contract (an audit write must not fail the request); False means the event was not recorded.
     except Exception:
         logger.warning("content-audit write failed (request unaffected)", exc_info=True)
         return False
@@ -314,6 +315,7 @@ def record_file_event(
             dedup=dedup,
             bypass=bypass,
         )
+    # Never raises by contract (an audit write must not fail the request); False means the event was not recorded.
     except Exception:
         logger.warning("content-audit write failed (request unaffected)", exc_info=True)
         return False

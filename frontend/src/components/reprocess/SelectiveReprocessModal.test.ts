@@ -7,18 +7,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+const mocks = await vi.hoisted(() => import('$testMocks/reprocessModalMocks'));
+vi.mock('$lib/axios', () => mocks.axiosModule());
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/toast', () => ({
-  toastStore: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
-}));
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
 vi.mock('$stores/app/llmStatus', async () => {
   const { readable } = await import('svelte/store');
@@ -28,26 +22,11 @@ vi.mock('$stores/app/llmStatus', async () => {
   };
 });
 
-vi.mock('$lib/api/asrSettings', () => ({
-  ASRSettingsApi: {
-    getStatus: vi.fn().mockResolvedValue({ is_cloud_provider: false, active_provider: 'local' }),
-    getActiveLocalModel: vi.fn().mockResolvedValue({ active_model: 'large-v3-turbo' }),
-    getProviderDisplayName: (p: string) => p,
-  },
-}));
-
-const mockGetSettings = vi.hoisted(() => vi.fn());
-const mockGetDefaults = vi.hoisted(() => vi.fn());
-vi.mock('$lib/api/transcriptionSettings', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('$lib/api/transcriptionSettings')>();
-  return {
-    ...actual,
-    getTranscriptionSettings: mockGetSettings,
-    getTranscriptionSystemDefaults: mockGetDefaults,
-  };
-});
+vi.mock('$lib/api/asrSettings', () => mocks.localAsrModule());
+vi.mock('$lib/api/transcriptionSettings', () => mocks.transcriptionSettingsModule());
 
 import SelectiveReprocessModal from './SelectiveReprocessModal.svelte';
+import { mockAxios, mockGetDefaults, mockGetSettings } from '$testMocks/reprocessModalMocks';
 import { DEFAULT_TRANSCRIPTION_SETTINGS } from '$lib/api/transcriptionSettings';
 import { ASRSettingsApi } from '$lib/api/asrSettings';
 

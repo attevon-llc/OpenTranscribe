@@ -8,6 +8,7 @@
  */
 import axios from 'axios';
 import axiosInstance from '$lib/axios';
+import { retryAfterFromHeaders } from '$lib/utils/retryAfter';
 import type { components } from '$lib/api/generated/openapi';
 
 type Schemas = components['schemas'];
@@ -38,12 +39,13 @@ export function describeLiveFailure(error: unknown): LiveApiFailure {
     return { status: null, code: null, message: null, retryAfterS: null };
   }
   const detail = error.response?.data?.detail;
-  const retry = Number(error.response?.headers?.['retry-after']);
+  // The axios interceptor parses a 429's header onto the error; any other status is read here.
+  const parsed = (error as { retryAfterSeconds?: number }).retryAfterSeconds;
   return {
     status: error.response?.status ?? null,
     code: typeof detail?.code === 'string' ? detail.code : null,
     message: typeof detail?.message === 'string' ? detail.message : null,
-    retryAfterS: Number.isFinite(retry) ? retry : null,
+    retryAfterS: parsed ?? retryAfterFromHeaders(error.response?.headers),
   };
 }
 

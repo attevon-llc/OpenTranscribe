@@ -75,6 +75,7 @@ from kombu.exceptions import KombuError
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 
 if TYPE_CHECKING:  # heavy model import kept out of the worker's import path
     from sqlalchemy.orm import Session
@@ -138,6 +139,7 @@ def _subject_is_alive(db: Session, entry: ErasureLedgerEntry) -> bool:
 @celery_app.task(
     bind=True,
     name="gdpr.erasure_reconcile",
+    base=OneShotTask,
     priority=UtilityPriority.BACKGROUND,
 )
 def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
@@ -262,7 +264,9 @@ def erasure_reconciliation_sweep(self: Any) -> dict:  # bind=True signature
     }
 
 
-@celery_app.task(name="gdpr.erasure_execute_due", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="gdpr.erasure_execute_due", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def erasure_execute_due() -> dict:
     """Run the scheduled erasures whose time has come (hourly; issue #1105).
 

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import type { LLMStatusState } from '$stores/app/llmStatus';
 
-vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
+vi.mock('$lib/axios');
 
 vi.mock('$lib/api/speakerAttributeSettings', () => ({
   getSpeakerAttributeSettings: vi.fn().mockResolvedValue({
@@ -39,15 +39,11 @@ vi.mock('$stores/speakers/speakerAttributePrefs', () => ({
   refreshSpeakerAttributePrefs: vi.fn(),
 }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', () => ({
-  t: {
-    subscribe: (
-      run: (value: (key: string, params?: Record<string, unknown>) => string) => void
-    ) => (run((k, params) => (params ? `${k}:${JSON.stringify(params)}` : k)), () => {}),
-  },
-}));
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyColonVarsLocale()
+);
 
 import axiosInstance from '$lib/axios';
 import {

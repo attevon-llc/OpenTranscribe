@@ -175,6 +175,7 @@ def indexed_file_uuids(expected_files: int) -> set[str]:
         )
         buckets = agg_response.get("aggregations", {}).get("indexed_files", {}).get("buckets", [])
         return {bucket["key"] for bucket in buckets}
+    # Fails to the whole corpus: an empty set queues every file, which costs time but never leaves a broken index.
     except Exception as e:
         logger.exception(f"Error querying indexed files; treating the corpus as pending: {e}")
         return set()

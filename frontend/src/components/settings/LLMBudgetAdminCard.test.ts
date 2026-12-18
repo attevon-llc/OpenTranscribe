@@ -4,7 +4,7 @@ import { fireEvent, render } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale({ code: 'en' })
 );
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 const api = vi.hoisted(() => ({
   getMyUsage: vi.fn(),
   getLlmBudget: vi.fn(),

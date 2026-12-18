@@ -35,6 +35,8 @@ from app.core.queues import RedactionPriority
 from app.core.redaction_defaults import REDACTION_MODEL_VERSION
 from app.core.redaction_defaults import REDACTION_STATUS_DONE
 from app.core.redis import get_request_redis
+from app.core.task_policy import OneShotTask
+from app.core.task_policy import TransientTask
 from app.services.engine_roles.backoff import DEFAULT_POLICY
 from app.services.engine_roles.waiting import WaitingState
 from app.services.engine_roles.waiting import mark_waiting
@@ -142,6 +144,7 @@ def _wait_for_engine(
 @celery_app.task(
     bind=True,
     name="redaction.detect",
+    base=TransientTask,
     priority=RedactionPriority.PIPELINE_AUTO,
     max_retries=2,
     default_retry_delay=30,
@@ -332,6 +335,7 @@ def _reindex_lease(lease_id: str | None) -> Iterator[bool]:
 @celery_app.task(
     bind=True,
     name="redaction.reindex_all",
+    base=OneShotTask,
     priority=RedactionPriority.ADMIN_BACKFILL,
 )
 def redaction_reindex_all_task(

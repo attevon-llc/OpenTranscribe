@@ -18,6 +18,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ MAX_DELETIONS_PER_RUN = 500
 @celery_app.task(
     bind=True,
     name="chat.retention_sweep",
+    base=OneShotTask,
     priority=UtilityPriority.BACKGROUND,
 )
 def chat_retention_sweep(self: Any) -> dict:  # bind=True signature

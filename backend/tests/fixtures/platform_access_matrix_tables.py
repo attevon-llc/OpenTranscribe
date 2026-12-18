@@ -68,10 +68,12 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/files/{file_uuid}/stage-timings": "bypass",
     "GET /api/files/{file_uuid}/status-detail": "bypass",
     "GET /api/files/{file_uuid}/stream-url": "bypass",
+    "GET /api/files/{file_uuid}/subtitles/validate": "bypass",
     "GET /api/files/{file_uuid}/suggestions": "bypass",
     "GET /api/files/{file_uuid}/summary": "bypass",
     "GET /api/files/{file_uuid}/summary-status": "bypass",
     "GET /api/files/{file_uuid}/waveform": "bypass",
+    "GET /api/files/{file_uuid}/waveform/peaks": "bypass",
     "GET /api/groups": "caller",
     "GET /api/groups/{group_uuid}": "caller",
     "GET /api/legal/acknowledgments": "caller",
@@ -90,6 +92,7 @@ CONTENT_GUARDS: dict[str, str] = {
     "GET /api/voiceprint-upgrade/banner": "caller",
     "GET /api/prompts": "caller",
     "GET /api/prompts/active/current": "caller",
+    "GET /api/prompts/by-content-type/{content_type}": "caller",
     "GET /api/prompts/shared/library": "caller",
     "GET /api/prompts/{prompt_uuid}": "caller",
     "GET /api/speaker-clusters": "caller",
@@ -144,6 +147,7 @@ CONTENT_GUARDS: dict[str, str] = {
     "POST /api/files/{file_uuid}/recover": "bypass",
     "POST /api/files/{file_uuid}/reprocess": "bypass",
     "POST /api/files/{file_uuid}/retry": "bypass",
+    "POST /api/files/{file_uuid}/waveform/generate": "bypass",
     "POST /api/groups": "caller",
     "POST /api/groups/{group_uuid}/members": "caller",
     "POST /api/llm-settings/config/{config_uuid}/context-window-probe": "caller",
@@ -230,6 +234,15 @@ INLINE_ROLE_ROUTES: dict[str, tuple[str, str]] = {
             "controls apply (can_operate); the dependency already admits admins (read) or a "
             "super_admin (write), and the body is run counters with no tenant content",
         ),
+    ),
+    "POST /api/files/waveforms/generate": (
+        "state-repair",
+        "queues waveform generation for files that lack it and returns counts and a task id; "
+        "never returns file content",
+    ),
+    "GET /api/files/waveforms/status": (
+        "platform-ops",
+        "deployment-wide waveform coverage counts; no filenames or content",
     ),
     "POST /api/files/management/cleanup-orphaned": (
         "state-repair",
@@ -334,66 +347,66 @@ INLINE_ROLE_ROUTES: dict[str, tuple[str, str]] = {
 #: an admin reveal unredacted text (``reveal-widener``), keyed ``rel::function``. A widener in a
 #: function that is not listed is ``UNCLASSIFIED``: a new widener is a new decision.
 SCOPE_WIDENER_SITES: dict[str, str] = {
-    "services/trash_access.py::_sees_whole_trash": (
+    "services/trash/trash_access.py::_sees_whole_trash": (
         "widens the trash list (and empty trash) to every user's trashed rows; trash_query keeps "
         "the organization predicate, so it never reaches beyond the active tenant"
     ),
-    "services/trash_access.py::row_flags": (
+    "services/trash/trash_access.py::row_flags": (
         "display hint only: whether a listed row offers restore/purge; the action routes decide "
         "again through bypass.allows on the loaded row"
     ),
-    "services/file_availability.py::unavailable_list_exempt": (
+    "services/files/file_availability.py::unavailable_list_exempt": (
         "decides only whether a list may include quarantined rows (never trashed ones); the list's own tenant and organization predicates are applied by the caller"
     ),
     "api/endpoints/files/listing.py::list_media_files": (
         "widens a list to every user's rows; the gallery list drops the owner filter but keeps the organization predicate"
     ),
-    "services/gallery_queries.py::get_accessible_owners": (
+    "services/files/gallery_queries.py::get_accessible_owners": (
         "widens a list to every user's rows; the owner facet lists users of every file in the active organization scope, never beyond it"
     ),
-    "api/endpoints/search_reindex.py::get_degraded_embeddings": (
+    "api/endpoints/search/search_reindex.py::get_degraded_embeddings": (
         "widens a list to every user's rows; the degraded-embeddings listing keeps the "
         "organization predicate and names other tenants' files never, only counts them"
     ),
-    "api/endpoints/privacy_consent.py::list_consent_admin": (
+    "api/endpoints/privacy/privacy_consent.py::list_consent_admin": (
         "widens a list to every user's rows; in a multi-tenant deployment the platform consent "
         "list keeps the tenant gate (org_scope_pred) and is the caller's own unless the bypass "
         "sees the whole active tenant; instance-wide only in single-tenant mode"
     ),
-    "api/endpoints/speaker_profiles.py::list_speaker_profiles": (
+    "api/endpoints/speakers/speaker_profiles.py::list_speaker_profiles": (
         "widens a list to every user's rows; every profile of the active tenant, filtered by the organization stamp"
     ),
-    "api/endpoints/speaker_profiles.py::update_speaker_profile": (
+    "api/endpoints/speakers/speaker_profiles.py::update_speaker_profile": (
         "widens a list to every user's rows; a rename reaches other users' speakers only after the profile itself passed the tenant gate"
     ),
-    "api/endpoints/speakers_occurrences.py::_get_display_name_based_occurrences": (
+    "api/endpoints/speakers/speakers_occurrences.py::_get_display_name_based_occurrences": (
         "widens a list to every user's rows; cross-media occurrences keep the organization predicate on the file"
     ),
-    "api/endpoints/speakers_occurrences.py::_get_profile_based_occurrences": (
+    "api/endpoints/speakers/speakers_occurrences.py::_get_profile_based_occurrences": (
         "widens a list to every user's rows; cross-media occurrences keep the organization predicate on the file"
     ),
-    "api/endpoints/speakers_list_filters.py::_get_unique_speakers_for_filter": (
+    "api/endpoints/speakers/speakers_list_filters.py::_get_unique_speakers_for_filter": (
         "widens a list to every user's rows; the speaker picker offers speakers of files in the active scope only"
     ),
-    "api/endpoints/speakers_profile_workflow.py::_handle_update_profile_action": (
+    "api/endpoints/speakers/speakers_profile_workflow.py::_handle_update_profile_action": (
         "widens a list to every user's rows; the profile is looked up inside the tenant before the rename is applied"
     ),
-    "api/endpoints/speakers_list_filters.py::_resolve_profile_filter_id": (
+    "api/endpoints/speakers/speakers_list_filters.py::_resolve_profile_filter_id": (
         "widens a list to every user's rows; a profile uuid resolves only inside the active tenant"
     ),
-    "api/endpoints/speakers_list.py::list_speakers": (
+    "api/endpoints/speakers/speakers_list.py::list_speakers": (
         "widens a list to every user's rows; every speaker of files in the active scope; the owner filter is the only thing dropped"
     ),
-    "services/task_endpoint_queries.py::find_task_row": (
+    "services/jobs/task_endpoint_queries.py::find_task_row": (
         "widens a list to every user's rows; the task row is only a pointer: the tenant gate is applied to the media file it names by the caller"
     ),
-    "services/task_endpoint_queries.py::visible_in_tenant": (
+    "services/jobs/task_endpoint_queries.py::visible_in_tenant": (
         "widens a list to every user's rows; the owner half widens, the tenant stamp always applies"
     ),
-    "api/endpoints/tasks.py::get_active_progress": (
+    "api/endpoints/jobs/tasks.py::get_active_progress": (
         "widens a list to every user's rows; progress state is keyed by the caller's own id; the widener only skips narrowing the file list"
     ),
-    "api/endpoints/watch_sources.py::list_watch_sources": (
+    "api/endpoints/watch_sources/watch_sources.py::list_watch_sources": (
         "widens a list to every user's rows; scope=all lists every user's sources inside the active organization only"
     ),
 }
@@ -422,7 +435,7 @@ REVEAL_WIDENER_SITES: dict[str, str] = {
     "api/endpoints/files/transcript_export.py::_resolve_export_redaction": (
         "owner-only reveal in multi mode, admin reveal only in single mode; transcript export: same rule as the detail view"
     ),
-    "api/endpoints/speaker_clusters.py::get_speaker_media_preview": (
+    "api/endpoints/clustering/speaker_clusters.py::get_speaker_media_preview": (
         "owner-only reveal in multi mode, admin reveal only in single mode; speaker preview: asks no reveal (reveal_requested=False), so a reader whose policy masks audio previews the masked copy"
     ),
 }
@@ -432,37 +445,43 @@ REVEAL_WIDENER_SITES: dict[str, str] = {
 #: ``test_every_scope_widener_still_applies_its_tenant_predicate``. An empty tuple means the
 #: tenant gate is applied by the caller, and the site's reason says where.
 TENANT_MARKERS: dict[str, tuple[str, ...]] = {
-    "services/file_availability.py::unavailable_list_exempt": (),
+    "services/files/file_availability.py::unavailable_list_exempt": (),
     # Both only decide; trash_access.trash_query applies org_stamp_is beside the widening.
-    "services/trash_access.py::_sees_whole_trash": (),
-    "services/trash_access.py::row_flags": (),
-    # The sees_all branch lives in services/file_route_queries.py::gallery_base_query, which
+    "services/trash/trash_access.py::_sees_whole_trash": (),
+    "services/trash/trash_access.py::row_flags": (),
+    # The sees_all branch lives in services/files/file_route_queries.py::gallery_base_query, which
     # applies org_pred itself; the route must keep calling it (behaviour is pinned by
     # test_an_org_grant_widens_lists_only_inside_its_tenant).
     "api/endpoints/files/listing.py::list_media_files": ("gallery_base_query",),
-    "services/gallery_queries.py::get_accessible_owners": ("org_pred",),
-    # The tenant gate (org_scope_pred) is applied inside services/search_reindex_queries.py::
+    "services/files/gallery_queries.py::get_accessible_owners": ("org_pred",),
+    # The tenant gate (org_scope_pred) is applied inside services/search/search_reindex_queries.py::
     # titles_for_uuids, the route's only listing query; the route must keep calling it.
-    "api/endpoints/search_reindex.py::get_degraded_embeddings": ("titles_for_uuids",),
+    "api/endpoints/search/search_reindex.py::get_degraded_embeddings": ("titles_for_uuids",),
     # The tenant gate (org_scope_pred) is applied inside services/privacy/
     # consent_record_queries.py::profiles_by_state_page when the route asks for it.
-    "api/endpoints/privacy_consent.py::list_consent_admin": ("tenant_scoped",),
-    "api/endpoints/speaker_profiles.py::list_speaker_profiles": ("org_scope_pred",),
-    "api/endpoints/speaker_profiles.py::update_speaker_profile": ("require_profile_in_scope",),
-    "api/endpoints/speakers_occurrences.py::_get_display_name_based_occurrences": (
+    "api/endpoints/privacy/privacy_consent.py::list_consent_admin": ("tenant_scoped",),
+    "api/endpoints/speakers/speaker_profiles.py::list_speaker_profiles": ("org_scope_pred",),
+    "api/endpoints/speakers/speaker_profiles.py::update_speaker_profile": (
+        "require_profile_in_scope",
+    ),
+    "api/endpoints/speakers/speakers_occurrences.py::_get_display_name_based_occurrences": (
         "org_scope_pred",
     ),
-    "api/endpoints/speakers_occurrences.py::_get_profile_based_occurrences": ("org_scope_pred",),
-    "api/endpoints/speakers_list_filters.py::_get_unique_speakers_for_filter": (
+    "api/endpoints/speakers/speakers_occurrences.py::_get_profile_based_occurrences": (
+        "org_scope_pred",
+    ),
+    "api/endpoints/speakers/speakers_list_filters.py::_get_unique_speakers_for_filter": (
         "file_ids_in_scope",
     ),
-    "api/endpoints/speakers_profile_workflow.py::_handle_update_profile_action": (
+    "api/endpoints/speakers/speakers_profile_workflow.py::_handle_update_profile_action": (
         "org_scope_pred",
     ),
-    "api/endpoints/speakers_list_filters.py::_resolve_profile_filter_id": ("org_scope_pred",),
-    "api/endpoints/speakers_list.py::list_speakers": ("file_ids_in_scope",),
-    "services/task_endpoint_queries.py::find_task_row": (),
-    "services/task_endpoint_queries.py::visible_in_tenant": ("org_scope_pred",),
-    "api/endpoints/tasks.py::get_active_progress": ("get_active_tasks",),
-    "api/endpoints/watch_sources.py::list_watch_sources": ("list_sources",),
+    "api/endpoints/speakers/speakers_list_filters.py::_resolve_profile_filter_id": (
+        "org_scope_pred",
+    ),
+    "api/endpoints/speakers/speakers_list.py::list_speakers": ("file_ids_in_scope",),
+    "services/jobs/task_endpoint_queries.py::find_task_row": (),
+    "services/jobs/task_endpoint_queries.py::visible_in_tenant": ("org_scope_pred",),
+    "api/endpoints/jobs/tasks.py::get_active_progress": ("get_active_tasks",),
+    "api/endpoints/watch_sources/watch_sources.py::list_watch_sources": ("list_sources",),
 }

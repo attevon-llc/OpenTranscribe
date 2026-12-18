@@ -15,6 +15,12 @@ const STATUS_KEYS: Record<string, string> = {
   cancelling: 'common.cancelling',
   cancelled: 'common.cancelled',
   orphaned: 'common.orphaned',
+  success: 'common.success',
+  // Task states the backend writes (core/constants.py TASK_STATUS_*) and the Celery states a
+  // task can surface.
+  skipped: 'notifications.job.state.skipped',
+  canceled: 'common.cancelled',
+  revoked: 'common.cancelled',
 };
 
 /** Translated status, or `fallback` (the server's text) for a status with no key. */
@@ -25,4 +31,16 @@ export function translateFileStatus(
 ): string {
   const key = status ? STATUS_KEYS[status.toLowerCase().replace(/ /g, '_')] : undefined;
   return key ? t(key) : fallback || status || '';
+}
+
+/** A status code as readable words: `some_state` becomes "Some State". */
+const titleCased = (status: string) =>
+  status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
+ * The label of a background task's status in an admin table: translated when the code is known,
+ * else the code as readable words (never a raw `snake_case` code).
+ */
+export function taskStatusLabel(t: Translate, status: string | null | undefined): string {
+  return translateFileStatus(t, status, titleCased(status ?? ''));
 }

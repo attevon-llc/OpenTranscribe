@@ -20,6 +20,7 @@ import logging
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.accounts import account_lifecycle_service
 from app.utils.task_lock import task_lock_manager
@@ -32,7 +33,9 @@ ACCOUNT_INACTIVITY_LOCK_KEY = "account_inactivity_sweep"
 ACCOUNT_INACTIVITY_LOCK_TIMEOUT = 1800
 
 
-@celery_app.task(name="account.inactivity_sweep", priority=UtilityPriority.ROUTINE)
+@celery_app.task(
+    name="account.inactivity_sweep", base=OneShotTask, priority=UtilityPriority.ROUTINE
+)
 def run_account_inactivity_sweep() -> dict:
     """Execute one AC-2 inactivity-expiration pass and return its report."""
     with task_lock_manager.acquire_lock(

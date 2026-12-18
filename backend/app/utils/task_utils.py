@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.enums import TaskStatus
 from app.db.session_utils import get_refreshed_object
 from app.models.media import FileStatus
 from app.models.media import MediaFile
@@ -18,20 +19,13 @@ from app.services.jobs.task_row_supersede import supersede_active_siblings
 
 logger = logging.getLogger(__name__)
 
-# Task status constants
-TASK_STATUS_PENDING = "pending"
-TASK_STATUS_IN_PROGRESS = "in_progress"
-TASK_STATUS_COMPLETED = "completed"
-TASK_STATUS_FAILED = "failed"
-#: A terminal, non-error outcome: the task ran but deliberately did no real work
-#: (e.g. an idempotency guard found the result already present, or a duplicate
-#: dispatch was caught mid-flight). Distinct from COMPLETED so the Tasks UI can
-#: tell "did the work" apart from "correctly decided not to" — see issue #622.
-TASK_STATUS_SKIPPED = "skipped"
-#: Parked because the engine role the task needs could not serve after its bounded retries;
-#: ``system.health_check`` re-queues it when the role reports ready
-#: (``app/services/engine_roles``). Not active: the re-driven run opens a new row.
-TASK_STATUS_WAITING = "waiting"
+# Task status names; the values live in ``TaskStatus``.
+TASK_STATUS_PENDING = TaskStatus.PENDING
+TASK_STATUS_IN_PROGRESS = TaskStatus.IN_PROGRESS
+TASK_STATUS_COMPLETED = TaskStatus.COMPLETED
+TASK_STATUS_FAILED = TaskStatus.FAILED
+TASK_STATUS_SKIPPED = TaskStatus.SKIPPED
+TASK_STATUS_WAITING = TaskStatus.WAITING
 
 _ACTIVE_TASK_STATUSES = (TASK_STATUS_PENDING, TASK_STATUS_IN_PROGRESS)
 #: Statuses after which nothing runs for the row any more, so the file's active-task fields clear.

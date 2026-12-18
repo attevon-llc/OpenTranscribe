@@ -1,6 +1,6 @@
 """``account_purge``: an account delete reads and destroys THIS account's copies, all of them.
 
-A HEAD-vs-split mutation comparison of ``services/file_cleanup_service.py`` (repo cleanup,
+A HEAD-vs-split mutation comparison of ``services/files/file_cleanup_service.py`` (repo cleanup,
 wave b10) found the account-scoped plan's tenant filters pinned by nothing: dropping the
 ``user_id`` filter from the speaker, profile, cluster or avatar read left every suite
 green, and that mutant erases every OTHER account's voiceprints, profile embeddings,

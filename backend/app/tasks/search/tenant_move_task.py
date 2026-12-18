@@ -29,6 +29,7 @@ from opensearchpy.exceptions import OpenSearchException
 from app.core.celery import celery_app
 from app.core.queues import EmbeddingPriority
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.services.search import chunk_rebuild
 from app.services.search import chunk_rebuild_run as runs
 from app.services.search import tenant_move
@@ -102,7 +103,9 @@ def _dispatch_batches(run: RebuildRun, *, skip_present: bool) -> int:
     return run.total_batches
 
 
-@celery_app.task(name="search.tenant_move_start", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.tenant_move_start", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def start_tenant_move_task(
     organization_id: int | None, model_name: str, triggered_by: int | None
 ) -> dict[str, Any]:
@@ -152,7 +155,9 @@ def _present_files(index: str, organization_id: int | None, file_uuids: list[str
     return {str(b["key"]) for b in buckets}
 
 
-@celery_app.task(name="search.tenant_move_batch", priority=EmbeddingPriority.REBUILD)
+@celery_app.task(
+    name="search.tenant_move_batch", base=OneShotTask, priority=EmbeddingPriority.REBUILD
+)
 def tenant_move_batch_task(
     run_id: str, file_ids: list[int], skip_present: bool = False
 ) -> dict[str, Any]:
@@ -193,7 +198,9 @@ def tenant_move_batch_task(
     return {"status": "copied", "files": len(file_ids), "failed": len(failed)}
 
 
-@celery_app.task(name="search.tenant_move_finalize", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.tenant_move_finalize", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def finalize_tenant_move_task(run_id: str) -> dict[str, Any]:
     """Catch up, verify, flip; then (after the grace) collect in-flight writes. Idempotent."""
     with _structure_lock(_SWAP_LOCK_SECONDS, _SWAP_LOCK_WAIT_SECONDS) as acquired:
@@ -223,7 +230,9 @@ def finalize_tenant_move_task(run_id: str) -> dict[str, Any]:
     return {"status": outcome, "run_id": run_id}
 
 
-@celery_app.task(name="search.tenant_move_rollback", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.tenant_move_rollback", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def rollback_tenant_move_task(run_id: str) -> dict[str, Any]:
     """Catch the source space up, flip back, then (after the grace) clean up. Idempotent."""
     with _structure_lock(_SWAP_LOCK_SECONDS, _SWAP_LOCK_WAIT_SECONDS) as acquired:
@@ -272,7 +281,9 @@ def _redrive(run: RebuildRun) -> str:
     return run.state
 
 
-@celery_app.task(name="search.tenant_move_maintain", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="search.tenant_move_maintain", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 def maintain_tenant_moves_task() -> dict[str, Any]:
     """Hourly: re-drive a stalled move, and end the retention window of moves that finished."""
     retired: list[str] = []

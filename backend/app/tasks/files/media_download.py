@@ -14,6 +14,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import DownloadPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.files.download_events import publish_download_event
@@ -31,10 +32,9 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task(
     name="download.prepare_media",
+    base=OneShotTask,
     bind=True,
     priority=DownloadPriority.SINGLE_URL,
-    max_retries=1,
-    retry_backoff=True,
 )
 def prepare_media_download_task(
     self: Any, file_id: int, user_id: int, mode: str, variant: str = ""
@@ -188,10 +188,9 @@ def prepare_media_download_task(
 
 @celery_app.task(
     name="download.prepare_bulk_subtitles",
+    base=OneShotTask,
     bind=True,
     priority=DownloadPriority.PLAYLIST,
-    max_retries=1,
-    retry_backoff=True,
 )
 def prepare_bulk_subtitles_task(
     self: Any,

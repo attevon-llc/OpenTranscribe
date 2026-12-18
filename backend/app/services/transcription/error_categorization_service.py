@@ -65,32 +65,14 @@ import functools
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Any
 
+from app.core.enums import UserErrorReason
 from app.utils.error_classification import INFRASTRUCTURE_CATEGORIES
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import categorize_error as categorize_retry
 
 logger = logging.getLogger(__name__)
-
-
-class UserErrorReason(StrEnum):
-    """User-facing error reasons for classification."""
-
-    FILE_QUALITY = "file_quality"
-    NO_AUDIO_TRACK = "no_audio_track"
-    EMPTY_FILE = "empty_file"
-    NO_SPEECH = "no_speech"
-    FORMAT_ISSUE = "format_issue"
-    PROCESSING_ERROR = "processing_error"
-    INTERRUPTED = "interrupted"
-    NETWORK_ERROR = "network_error"
-    PERMISSION_ERROR = "permission_error"
-    DIARIZATION_NOT_CONFIGURED = "diarization_not_configured"
-    PIPELINE_NOT_RUNNABLE = "pipeline_not_runnable"
-    LIVE_RECORDING_FAILED = "live_recording_failed"
-    UNCLASSIFIED = "unclassified"
 
 
 #: User-facing reasons that say the INPUT is unusable. Running the same file again cannot

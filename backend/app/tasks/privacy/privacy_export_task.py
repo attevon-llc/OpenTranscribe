@@ -16,8 +16,8 @@ from typing import Any
 from celery.exceptions import SoftTimeLimitExceeded
 
 from app.core.celery import celery_app
-from app.core.exceptions import StorageUnavailableError
 from app.core.queues import UtilityPriority
+from app.core.task_policy import DurableTask
 from app.services.privacy.export import runner
 
 logger = logging.getLogger(__name__)
@@ -31,15 +31,11 @@ MAX_RETRIES = 2
 @celery_app.task(
     bind=True,
     name=TASK_NAME,
+    base=DurableTask,
     priority=UtilityPriority.OPERATIONAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     soft_time_limit=SOFT_TIME_LIMIT_SECONDS,
     time_limit=HARD_TIME_LIMIT_SECONDS,
     max_retries=MAX_RETRIES,
-    autoretry_for=(StorageUnavailableError,),
-    retry_backoff=30,
-    retry_backoff_max=600,
 )
 def privacy_export_build_task(self: Any, export_uuid: str) -> dict[str, Any]:
     """Build and store the archive of one ``privacy_export`` row."""

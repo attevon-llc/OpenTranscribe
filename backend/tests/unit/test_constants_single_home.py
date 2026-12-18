@@ -31,9 +31,9 @@ SINGLE_HOME: list[tuple[str, str, str | None]] = [
     ("MASKABLE_CATEGORIES", ".", "services/redaction/config.py"),
     ("TERMINAL_STATUSES", "services/watch_sources", "services/watch_sources/processing.py"),
     ("_TERMINAL_STATUSES", "services/watch_sources", None),
-    ("_TERMINAL", "tasks/watch_source_tasks.py", None),
-    ("GENERIC_URL_PATTERN", ".", "services/media_download_service.py"),
-    ("YOUTUBE_URL_PATTERN", ".", "services/media_download_service.py"),
+    ("_TERMINAL", "tasks/watch_sources/watch_source_tasks.py", None),
+    ("GENERIC_URL_PATTERN", ".", "services/media_sources/media_download_service.py"),
+    ("YOUTUBE_URL_PATTERN", ".", "services/media_sources/media_download_service.py"),
     ("SUPPORTED_DOMAINS", ".", "models/custom_vocabulary.py"),
 ]
 

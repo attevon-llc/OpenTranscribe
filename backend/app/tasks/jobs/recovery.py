@@ -19,6 +19,8 @@ from app.core.queues import UtilityPriority
 from app.core.task_config import task_recovery_config
 from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
 from app.core.task_liveness import supersede_run
+from app.core.task_policy import DurableTask
+from app.core.task_policy import OneShotTask
 from app.core.tenancy import UNSCOPED
 from app.core.tenancy import OrgScope
 from app.db.session_utils import session_scope
@@ -35,10 +37,9 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task(
     name="system.startup_recovery",
+    base=DurableTask,
     bind=True,
     priority=UtilityPriority.EMERGENCY,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 @with_task_lock("system_startup_recovery", timeout=900)
 def startup_recovery_task(self: Any) -> dict[str, Any]:
@@ -132,6 +133,10 @@ def startup_recovery_task(self: Any) -> dict[str, Any]:
 #: double click and the sweep reaching a user mid-request without parking a worker.
 USER_RECOVERY_LOCK_WAIT_SECONDS = 60
 USER_RECOVERY_LOCK_TIMEOUT_SECONDS = 900
+#: A request that found its user's lock held is sent again after this delay, at most
+#: ``USER_RECOVERY_MAX_REQUEUES`` times: the holder's lease (above) bounds how long that can last.
+USER_RECOVERY_REQUEUE_DELAY_SECONDS = 120
+USER_RECOVERY_MAX_REQUEUES = 5
 
 
 def user_recovery_lock_key(user_id: int) -> str:
@@ -172,18 +177,47 @@ def _users_with_problem_files() -> list[int]:
         return sorted({int(f.user_id) for f in files})
 
 
+def _requeue_skipped_users(
+    users: list[int], tenant_scoped: bool, organization_id: int | None, requeues: int
+) -> list[int]:
+    """Send each user's recovery again after a delay; the users it could not send are left out.
+
+    Bounded by ``USER_RECOVERY_MAX_REQUEUES`` so a lock that never frees ends in a report, not a
+    loop. A failed send is logged and the user stays in ``users_skipped``.
+    """
+    if requeues >= USER_RECOVERY_MAX_REQUEUES:
+        return []
+    sent: list[int] = []
+    for uid in users:
+        try:
+            recover_user_files_task.apply_async(
+                kwargs={
+                    "user_id": uid,
+                    "tenant_scoped": tenant_scoped,
+                    "organization_id": organization_id,
+                    "requeues": requeues + 1,
+                },
+                countdown=USER_RECOVERY_REQUEUE_DELAY_SECONDS,
+            )
+        except Exception:
+            logger.exception("Could not send file recovery for user %s again", uid)
+        else:
+            sent.append(uid)
+    return sent
+
+
 @celery_app.task(
     name="system.recover_user_files",
+    base=DurableTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 def recover_user_files_task(
     self: Any,
     user_id: int | None = None,
     tenant_scoped: bool = False,
     organization_id: int | None = None,
+    requeues: int = 0,
 ) -> dict[str, Any]:
     """
     Task to recover files for a specific user or all users.
@@ -204,6 +238,7 @@ def recover_user_files_task(
             ``organization_id`` (None = org-less files) are recovered — the
             self-service request path. False is the admin sweep (no tenant gate).
         organization_id: The tenant, when ``tenant_scoped``.
+        requeues: How many times this request has already been sent again behind a held lock.
 
     Returns:
         Dictionary with summary of recovery actions
@@ -215,10 +250,10 @@ def recover_user_files_task(
         "tasks_retried": 0,
     }
     scope = organization_id if tenant_scoped else UNSCOPED
+    users_skipped: list[int] = []
 
     try:
         user_ids = [user_id] if user_id else _users_with_problem_files()
-        users_skipped: list[int] = []
         for uid in user_ids:
             stats = _recover_one_user(uid, organization_id=scope)
             if stats is None:
@@ -230,11 +265,14 @@ def recover_user_files_task(
 
         if users_skipped:
             summary["users_skipped"] = users_skipped
+            summary["users_requeued"] = _requeue_skipped_users(
+                users_skipped, tenant_scoped, organization_id, requeues
+            )
             logger.warning(
-                "File recovery skipped users %s: another recovery for each still held its "
-                "lock after %ss",
+                "File recovery found users %s held by another recovery after %ss; sent again: %s",
                 users_skipped,
                 USER_RECOVERY_LOCK_WAIT_SECONDS,
+                summary["users_requeued"],
             )
             if user_id:
                 summary["skipped"] = True
@@ -257,6 +295,7 @@ def recover_user_files_task(
 
 @celery_app.task(
     name="system.reclaim_lost_tasks",
+    base=OneShotTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
     soft_time_limit=90,
@@ -279,6 +318,7 @@ def reclaim_lost_tasks_task(self: Any) -> dict[str, Any]:
 
 @celery_app.task(
     name="system.reclaim_orphaned_deliveries",
+    base=OneShotTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
     soft_time_limit=50,
@@ -558,10 +598,9 @@ def _log_health_check_summary(summary: dict[str, Any]) -> None:
 
 @celery_app.task(
     name="system.health_check",
+    base=DurableTask,
     bind=True,
     priority=UtilityPriority.OPERATIONAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     soft_time_limit=task_recovery_config.HEALTH_CHECK_MAX_RUNTIME - 30,
     time_limit=task_recovery_config.HEALTH_CHECK_MAX_RUNTIME,
 )

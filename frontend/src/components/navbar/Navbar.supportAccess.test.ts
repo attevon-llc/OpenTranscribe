@@ -9,44 +9,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 
-vi.mock('$stores/supportAccess/supportSession', async () =>
-  (await import('$testMocks/navbarMocks')).supportSessionMock()
-);
-vi.mock('$app/state', async () => (await import('$testMocks/navbarMocks')).appStateMock());
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$stores/auth/auth', async () => (await import('$testMocks/navbarMocks')).authMock());
-vi.mock('$stores/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
-vi.mock('$stores/websocket/websocket', async () =>
-  (await import('$testMocks/navbarMocks')).websocketMock()
-);
-vi.mock('$stores/notifications/notificationsPanel', async () =>
-  (await import('$testMocks/navbarMocks')).notificationsPanelMock()
-);
-vi.mock('$stores/live/liveAvailability', async () =>
-  (await import('$testMocks/navbarMocks')).liveAvailabilityMock()
-);
-vi.mock('$stores/live/recording', async () =>
-  (await import('$testMocks/navbarMocks')).recordingMock()
-);
-vi.mock('$stores/upload/uploads', () => ({ uploadsStore: {} }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
-vi.mock('$lib/gallery/prefetch', () => ({
-  prefetchSpeakersData: vi.fn(),
-}));
-vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
-vi.mock('$lib/cloud', () => ({ refreshUsage: vi.fn(), refreshBilling: vi.fn() }));
-vi.mock('$components/navbar/UserDropdown.svelte', async () => ({
-  default: (await import('$testMocks/EmptyComponent.svelte')).default,
-}));
-
-import Navbar from './Navbar.svelte';
 import {
+  appStateMock,
+  emptyUserDropdown,
+  importNavbar,
   liveAvailableFlag,
   pageState,
   resetNavbarState,
   supportGate,
 } from '$testMocks/navbarMocks';
+
+const Navbar = await importNavbar({
+  '$app/state': appStateMock,
+  '$lib/cloud': () => ({ refreshUsage: vi.fn(), refreshBilling: vi.fn() }),
+  '$components/navbar/UserDropdown.svelte': emptyUserDropdown,
+});
 
 beforeEach(() => {
   resetNavbarState('community');

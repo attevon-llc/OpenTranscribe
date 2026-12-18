@@ -28,6 +28,7 @@ from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
@@ -256,11 +257,9 @@ def _transcribe_with_cloud_provider(
 @celery_app.task(
     bind=True,
     name="transcription.gpu_transcribe",
+    base=DurableTask,
     priority=GPUPriority.USER_IMPORT,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=1,
-    autoretry_for=(ConnectionError, TimeoutError),
     retry_backoff=True,
     retry_backoff_max=30,
 )

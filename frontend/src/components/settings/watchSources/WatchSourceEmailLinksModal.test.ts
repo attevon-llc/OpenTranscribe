@@ -21,17 +21,14 @@ vi.mock('$lib/api/watchSourcesApi', async () => {
   return { ...actual, ...api };
 });
 
-const mockToast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale');
 
 import WatchSourceEmailLinksModal from './WatchSourceEmailLinksModal.svelte';
+import { toastStore } from '$stores/toast';
+
+const mockToast = vi.mocked(toastStore);
 
 const SOURCE = { uuid: 'w1', name: 'NAS recordings' } as never;
 

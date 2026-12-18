@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './comment-fields.css';
   import { domId } from '$lib/utils/domId';
   import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -261,26 +262,6 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-
-  .timestamp-toggle {
-    display: inline-flex;
-    gap: var(--space-2);
-    align-items: center;
-    font-size: var(--font-size-sm);
-    color: var(--text-color);
-    cursor: pointer;
-  }
-
-  .timestamp-toggle input {
-    margin: 0;
-    accent-color: var(--primary-color);
-  }
-
-  .kind-summary {
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-    margin: 0;
   }
 
   .comment-actions .btn {

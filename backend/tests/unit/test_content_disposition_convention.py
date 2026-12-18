@@ -95,7 +95,7 @@ def test_the_scan_actually_covers_the_download_routes() -> None:
     ]
     assert "api/endpoints/files/transcript_export.py" in users
     assert "api/endpoints/files/subtitles.py" in users
-    assert "api/endpoints/summarization.py" in users
+    assert "api/endpoints/summaries/summarization.py" in users
 
 
 @pytest.mark.parametrize(

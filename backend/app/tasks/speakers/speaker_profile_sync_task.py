@@ -11,6 +11,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.base import SessionLocal
 from app.utils.task_lock import with_task_lock
 
@@ -20,7 +21,9 @@ logger = logging.getLogger(__name__)
 SPEAKER_PROFILE_SYNC_LOCK_KEY = "speaker_profile_opensearch_sync"
 
 
-@celery_app.task(name="speaker_profile_opensearch_sync", priority=UtilityPriority.BACKGROUND)
+@celery_app.task(
+    name="speaker_profile_opensearch_sync", base=OneShotTask, priority=UtilityPriority.BACKGROUND
+)
 @with_task_lock(SPEAKER_PROFILE_SYNC_LOCK_KEY, timeout=3600)
 def speaker_profile_opensearch_sync_task() -> dict[str, Any]:
     """Bulk-sync speaker profile_id, display_name and verified into OpenSearch.

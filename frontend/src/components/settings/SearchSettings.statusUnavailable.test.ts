@@ -1,17 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
+vi.mock('$lib/axios');
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', () => ({
-  t: {
-    subscribe: (
-      run: (value: (key: string, params?: Record<string, unknown>) => string) => void
-    ) => (run((k, params) => (params ? `${k}:${JSON.stringify(params)}` : k)), () => {}),
-  },
-}));
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyColonVarsLocale()
+);
 
 import axiosInstance from '$lib/axios';
 import SearchSettings from './SearchSettings.svelte';

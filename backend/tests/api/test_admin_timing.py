@@ -1,4 +1,4 @@
-"""Characterization tests for ``api/endpoints/admin_timing.py``.
+"""Characterization tests for ``api/endpoints/transcription/admin_timing.py``.
 
 Routes (mounted at ``/api/admin``, guarded by ``get_current_admin_user``):
 

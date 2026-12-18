@@ -142,7 +142,7 @@ file tore down and aborted the whole run (`EnvironmentTeardownError: Closing rpc
 mocking the module that issues the call (`vi.mock('$lib/api/...')` or a `$testMocks/*` helper), never
 by weakening the guard. This is Vitest's "Mocking requests" contract (unhandled requests are errors)
 without adding MSW, because this suite stubs at module level. `src/test-mocks/test-network-guard.test.ts` is
-the permanent control.
+the permanent control. Module mocks (default `__mocks__`, shared `$testMocks/<family>` stubs): `src/test-mocks/CLAUDE.md`.
 
 ## Path aliases (never use `../../`)
 
@@ -242,7 +242,7 @@ loaded with a dynamic `import()`.
 
 Issue #794 adds checks computed from Vite's build manifest (`.svelte-kit/output/client/.vite/manifest.json`,
 `scripts/bundle-manifest.mjs`): **no locale JSON in the first-load static closure** (start and app entries,
-root layout and error nodes; no budget, no allowance), an entry-chunk budget (4,800 B gzip), a first-load
+root layout and error nodes; no budget, no allowance), an entry-chunk budget (5,000 B gzip), a first-load
 closure budget (147 KiB gzip) and a total-JS budget (2791 KiB gzip of the downloadable JS: non-locale chunks plus the largest one locale chunk; values in the script). Measurements and date are in the
 `check-bundle-budget.mjs` header. A missing manifest fails the gate. Tests: `src/build-checks/bundleBudget.manifest.test.ts`.
 Issue #1327 adds two text checks with no budget: **no React runtime anywhere in `_app/immutable`**

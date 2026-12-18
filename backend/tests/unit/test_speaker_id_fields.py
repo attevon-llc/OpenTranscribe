@@ -389,7 +389,10 @@ def test_backfill_task_is_not_wired_to_run_automatically():
     """
     import pathlib
 
-    celery_config = pathlib.Path(reindex_task.__file__).parent.parent / "core" / "celery_beat.py"
+    import app
+
+    celery_config = pathlib.Path(next(iter(app.__path__))) / "core" / "celery_beat.py"
+    assert celery_config.is_file(), f"{celery_config} is gone; point this at the beat schedule"
     source = celery_config.read_text()
     # Find the beat-schedule block and confirm our task name never appears inside
     # it. A bare substring check against the WHOLE file would also match this

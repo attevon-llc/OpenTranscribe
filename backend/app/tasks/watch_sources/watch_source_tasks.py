@@ -32,6 +32,7 @@ from redis.exceptions import RedisError
 from app.core.celery import celery_app
 from app.core.config import settings
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.legal.processing_gate import ProcessingRefusal
 from app.legal.processing_gate import check_processing_allowed
@@ -72,7 +73,9 @@ def _file_from_dict(d: dict) -> RemoteFileInfo:
 # --------------------------------------------------------------------------- #
 # Beat orchestrator
 # --------------------------------------------------------------------------- #
-@celery_app.task(name="watch_source.scan_all", bind=True, priority=CPUPriority.SYSTEM)
+@celery_app.task(
+    name="watch_source.scan_all", base=OneShotTask, bind=True, priority=CPUPriority.SYSTEM
+)
 def scan_all(self: Any) -> dict:
     """Dispatch a scan for every enabled source that is due. Runs every minute."""
     summary = {"dispatched": 0, "skipped_not_due": 0}
@@ -106,7 +109,12 @@ def scan_all(self: Any) -> dict:
 # --------------------------------------------------------------------------- #
 # Per-source scan
 # --------------------------------------------------------------------------- #
-@celery_app.task(name="watch_source.scan_single", bind=True, priority=CPUPriority.USER_TRIGGERED)
+@celery_app.task(
+    name="watch_source.scan_single",
+    base=OneShotTask,
+    bind=True,
+    priority=CPUPriority.USER_TRIGGERED,
+)
 def scan_single(self: Any, source_id: int) -> dict:
     """Scan one source: list, age-skip, import standalone, stitch multi-part.
 
@@ -468,7 +476,10 @@ def _handle_group(source_id: int, group: MultipartGroup, wait_scans: int) -> boo
 # Multi-part stitch + import
 # --------------------------------------------------------------------------- #
 @celery_app.task(
-    name="watch_source.stitch_and_import", bind=True, priority=CPUPriority.USER_TRIGGERED
+    name="watch_source.stitch_and_import",
+    base=OneShotTask,
+    bind=True,
+    priority=CPUPriority.USER_TRIGGERED,
 )
 def stitch_and_import(
     self: Any, source_id: int, base_name: str, extension: str, parts: list[dict]
@@ -612,7 +623,12 @@ def stitch_and_import(
 # --------------------------------------------------------------------------- #
 # Email notification (scan summary)
 # --------------------------------------------------------------------------- #
-@celery_app.task(name="watch_source.send_notification", bind=True, priority=CPUPriority.MAINTENANCE)
+@celery_app.task(
+    name="watch_source.send_notification",
+    base=OneShotTask,
+    bind=True,
+    priority=CPUPriority.MAINTENANCE,
+)
 def send_notification(self: Any, source_id: int, summary: dict) -> dict:
     """Send a scan-summary email via each linked, enabled email config.
 
@@ -723,7 +739,9 @@ def _merge_recipients(default_csv: str | None, extra_csv: str | None) -> list[st
 # --------------------------------------------------------------------------- #
 # Temp cleanup
 # --------------------------------------------------------------------------- #
-@celery_app.task(name="watch_source.cleanup_temp", bind=True, priority=CPUPriority.MAINTENANCE)
+@celery_app.task(
+    name="watch_source.cleanup_temp", base=OneShotTask, bind=True, priority=CPUPriority.MAINTENANCE
+)
 def cleanup_temp(self: Any, max_age_hours: int = 2) -> dict:
     """Delete watch temp files older than ``max_age_hours``."""
     temp_dir = settings.watch_temp_dir

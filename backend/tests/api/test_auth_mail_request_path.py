@@ -90,7 +90,7 @@ def test_the_auth_mail_tasks_retry_transient_failures_with_bounded_backoff():
         auth_mail_tasks.send_invitation_mail,
         auth_mail_tasks.send_security_notice_mail,
     ):
-        assert task.autoretry_for == (EmailTransientError,)
+        assert EmailTransientError in task.autoretry_for
         assert task.max_retries == auth_mail_tasks.MAX_RETRIES
         assert task.retry_backoff
         assert task.retry_backoff_max

@@ -23,6 +23,8 @@ from typing import Any
 import app.core.constants.playback as playback_constants
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import DurableTask
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.engine_client import playback as engine_playback
 from app.services.playback import pre_render_service
@@ -35,9 +37,8 @@ logger = logging.getLogger(__name__)
 @celery_app.task(
     bind=True,
     name="media.pre_render_playback",
+    base=DurableTask,
     priority=CPUPriority.MAINTENANCE,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=playback_constants.PLAYBACK_PRE_RENDER_MAX_POLLS,
 )
 def pre_render_playback(self: Any, file_uuid: str) -> dict[str, Any]:
@@ -55,7 +56,7 @@ def pre_render_playback(self: Any, file_uuid: str) -> dict[str, Any]:
     return {"status": outcome.step.value, "segments": outcome.total}
 
 
-@celery_app.task(name="media.backfill_pre_render_playback")
+@celery_app.task(name="media.backfill_pre_render_playback", base=OneShotTask)
 def backfill_pre_render_playback(
     batch_size: int = playback_constants.PLAYBACK_PRE_RENDER_BACKFILL_BATCH, after_id: int = 0
 ) -> dict[str, int]:

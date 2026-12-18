@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 PIPELINE_FAILED_MESSAGE = "Transcription pipeline failed unexpectedly"
 
 
-@celery_app.task(name="transcription.pipeline_error", ignore_result=True)
+@celery_app.task(name="transcription.pipeline_error", base=OneShotTask, ignore_result=True)
 def on_pipeline_error(file_uuid: str, task_id: str) -> None:
     """Safety-net error handler for pipeline chain failures.
 

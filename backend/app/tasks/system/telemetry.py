@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 
 logger = logging.getLogger(__name__)
 
@@ -20,9 +21,9 @@ TASK_NAME = "telemetry.usage_report"
 
 @celery_app.task(
     name=TASK_NAME,
+    base=OneShotTask,
     priority=UtilityPriority.BACKGROUND,
     ignore_result=True,
-    max_retries=0,
     soft_time_limit=30,
     time_limit=45,
 )

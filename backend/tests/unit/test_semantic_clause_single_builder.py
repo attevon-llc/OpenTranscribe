@@ -28,8 +28,8 @@ _SPEAKER_PLANE: dict[str, str] = {
     "services/opensearch_service/clusters.py": _VOICEPRINTS,
     "services/opensearch_service/matching.py": _VOICEPRINTS,
     "services/opensearch_service/profiles.py": _VOICEPRINTS,
-    "services/profile_embedding_service.py": _VOICEPRINTS,
-    "services/similarity_service.py": _VOICEPRINTS,
+    "services/speakers/profile_embedding_service.py": _VOICEPRINTS,
+    "services/speakers/similarity_service.py": _VOICEPRINTS,
     "services/speaker_matching/match_storage.py": _VOICEPRINTS,
 }
 

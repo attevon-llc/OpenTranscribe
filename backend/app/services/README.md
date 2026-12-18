@@ -101,7 +101,7 @@ Most services are plain modules of functions that take a `Session`; a few are cl
 Preferred progress tracking, using an EWMA (exponentially weighted moving average) for ETA estimation. Use it in new tasks rather than hand-rolled percentages.
 
 ### Transcription has no service module
-There is no `transcription_service.py` (deleted in issue #450; it was imported by nothing). Dispatch is `app/tasks/transcription/dispatch.py`, the engine is `app/transcription/`, the providers are `services/asr/` and `services/diarization/`, and which stages run is decided by `pipeline_plan.py`.
+There is no `transcription_service.py` (deleted in issue #450; it was imported by nothing). Dispatch is `app/tasks/transcription/dispatch.py`, the engine client is `app/engine_client/`, the providers are `services/asr/` and `services/diarization/`, and which stages run is decided by `pipeline_plan.py`.
 
 ### LLM service (`llm_service.py`)
 A synchronous client on purpose (Celery tasks, no asyncio conflicts). `create_from_user_settings(user_id)` resolves a user's configuration and falls back to `create_from_system_settings()`; both can return `None` when no provider is configured, and callers must handle that. `LLMService.is_configured_for_user(db, user_id)` is the one answer to "is an LLM configured". Summaries use the BLUF format (action items, decisions, speaker analysis) with multi-section stitching for long transcripts, in the 12 output languages of `LLM_OUTPUT_LANGUAGES` (`core/constants.py`). Speaker-identification suggestions are never auto-applied. Details: `services/CLAUDE.md`.

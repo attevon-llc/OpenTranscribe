@@ -4,43 +4,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/supportAccess/supportSession', async () =>
-  (await import('$testMocks/navbarMocks')).supportSessionMock()
-);
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$stores/auth/auth', async () => (await import('$testMocks/navbarMocks')).authMock());
-vi.mock('$stores/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
-vi.mock('$stores/websocket/websocket', async () =>
-  (await import('$testMocks/navbarMocks')).websocketMock()
-);
-vi.mock('$stores/notifications/notificationsPanel', async () =>
-  (await import('$testMocks/navbarMocks')).notificationsPanelMock()
-);
-vi.mock('$stores/live/liveAvailability', async () =>
-  (await import('$testMocks/navbarMocks')).liveAvailabilityMock()
-);
-vi.mock('$stores/live/recording', async () =>
-  (await import('$testMocks/navbarMocks')).recordingMock()
-);
-vi.mock('$stores/upload/uploads', () => ({ uploadsStore: {} }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
-vi.mock('./AboutModal.svelte', () => {
-  throw new Error('chunk load failed');
-});
-vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
-vi.mock('$lib/gallery/prefetch', () => ({
-  prefetchSpeakersData: vi.fn(),
-}));
-vi.mock('$lib/edition', () => ({ isCloudEdition: true }));
-vi.mock('$lib/cloud', async () => (await import('$testMocks/navbarMocks')).cloudMock());
-vi.mock('$components/navbar/UserDropdown.svelte', async () => ({
-  default: (await import('$testMocks/EmptyComponent.svelte')).default,
-}));
+import { emptyUserDropdown, importNavbar, resetNavbarState } from '$testMocks/navbarMocks';
 
-import Navbar from './Navbar.svelte';
-import { resetNavbarState } from '$testMocks/navbarMocks';
-import { toastStore } from '$stores/toast';
+const Navbar = await importNavbar({
+  '$components/navbar/AboutModal.svelte': () => {
+    throw new Error('chunk load failed');
+  },
+  '$lib/edition': () => ({ isCloudEdition: true }),
+  '$components/navbar/UserDropdown.svelte': emptyUserDropdown,
+});
+const { toastStore } = await import('$stores/toast');
 
 beforeEach(() => {
   resetNavbarState('cloud');

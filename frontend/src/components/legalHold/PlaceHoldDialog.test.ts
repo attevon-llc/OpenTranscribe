@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
+const mocks = await vi.hoisted(() => import('$testMocks/legalHoldMocks'));
 vi.mock('$stores/locale', async () => {
   const mocks = await import('$testMocks/galleryToolbarMocks');
   const svelteStore = await import('svelte/store');
@@ -15,14 +16,15 @@ const orgApi = vi.hoisted(() => ({ placeHold: vi.fn() }));
 vi.mock('$lib/api/orgAdmin', () => ({ OrgAdminApi: orgApi }));
 const adminApi = vi.hoisted(() => ({ placeHold: vi.fn() }));
 vi.mock('$lib/api/adminHolds', () => ({ AdminHoldsApi: adminApi }));
-const collectionsApi = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock('$lib/api/collections', () => ({ CollectionsApi: collectionsApi }));
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
-const fileSearch = vi.hoisted(() => ({ searchAdminFiles: vi.fn() }));
-vi.mock('$lib/api/fileSearch', () => fileSearch);
+vi.mock('$lib/api/collections', () => mocks.collectionsModule());
+vi.mock('$stores/toast');
+vi.mock('$lib/api/fileSearch', () => mocks.fileSearch);
 
 import PlaceHoldDialog from './PlaceHoldDialog.svelte';
+import { collectionsApi, fileSearch } from '$testMocks/legalHoldMocks';
+import { toastStore } from '$stores/toast';
+
+const toast = vi.mocked(toastStore);
 
 const F1 = '11111111-1111-1111-1111-111111111111';
 const F2 = '22222222-2222-2222-2222-222222222222';

@@ -18,6 +18,7 @@ from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.engine_client.job import EngineResult
 from app.tasks.media.waveform import _save_waveform_data
@@ -40,9 +41,8 @@ _DEFAULT_PROVIDER = "ot-engine"
 @celery_app.task(
     bind=True,
     name="transcription.engine_save",
+    base=DurableTask,
     priority=CPUPriority.PIPELINE_CRITICAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
 )
 def engine_save(self: Any, engine_payload: dict) -> dict:
     """Save the engine's transcript (stage 3 of the engine chain)."""

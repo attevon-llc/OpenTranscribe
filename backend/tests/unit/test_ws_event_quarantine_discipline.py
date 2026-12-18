@@ -54,89 +54,89 @@ _RAW_CHANNEL = "websocket_notifications"
 #: to guard") plus the DMCA owner-notice chokepoint itself. A new key here is a new
 #: place quarantine can leak — write the reason like you mean it.
 _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
-    "services/erasure_notifications.py::notify": (
+    "services/privacy/erasure_notifications.py::notify": (
         1,
         "erasure_notice to the subject's recipients; the payload carries a ledger uuid, subject "
         "type, schedule and message, never a MediaFile identity",
     ),
-    "services/trash_service.py::_notify": (
+    "services/trash/trash_service.py::_notify": (
         1,
         "announces the trash state itself (#1101) to the owner, the actor and the org's "
         "admins, each of whom may act on that trash; the availability-aware sender would drop "
         "it precisely because the file is trashed",
     ),
-    "services/support_access_lifecycle.py::_send": (
+    "services/access/support_access_lifecycle.py::_send": (
         1,
         "support-access lifecycle notification to named users (request, decision, revocation); "
         "carries a grant uuid, never a MediaFile identity",
     ),
-    "tasks/transcript_import_task.py::_fail": (
+    "tasks/transcript_import/transcript_import_task.py::_fail": (
         1,
         "the import failed, so no MediaFile exists (the write rolled back, or never started); the "
         "event carries the import id, the filename the same user uploaded and a fixed message",
     ),
-    "tasks/storage_orphan_sweep_task.py::storage_orphan_sweep_task": (
+    "tasks/storage/storage_orphan_sweep_task.py::storage_orphan_sweep_task": (
         1,
         "admin data-integrity completion event for the storage orphan sweep (#1212); it "
         "describes objects whose media_file row no longer exists, so it carries no MediaFile "
         "identity to check for quarantine",
     ),
-    "api/endpoints/embedding_migration.py::stop_migration": (
+    "api/endpoints/embeddings/embedding_migration.py::stop_migration": (
         1,
         "admin migration control-plane event, no MediaFile identity",
     ),
-    "api/endpoints/embedding_migration.py::force_complete_migration": (
+    "api/endpoints/embeddings/embedding_migration.py::force_complete_migration": (
         1,
         "admin migration control-plane event, no MediaFile identity",
     ),
-    "api/endpoints/groups.py::add_member": (
+    "api/endpoints/access/groups.py::add_member": (
         1,
         "group-membership event; identifies a Group and a User, never a MediaFile",
     ),
-    "api/endpoints/groups.py::remove_member": (
+    "api/endpoints/access/groups.py::remove_member": (
         1,
         "group-membership event; identifies a Group and a User, never a MediaFile",
     ),
-    "api/endpoints/media_collections_shares.py::_notify_share_event": (
+    "api/endpoints/media_collections/media_collections_shares.py::_notify_share_event": (
         1,
         "collection-share event; identifies a MediaCollection, never a MediaFile",
     ),
-    "api/endpoints/media_collections_shares.py::delete_collection_share": (
+    "api/endpoints/media_collections/media_collections_shares.py::delete_collection_share": (
         1,
         "collection-share event; identifies a MediaCollection, never a MediaFile",
     ),
-    "api/endpoints/media_collections.py::set_collection_visibility": (
+    "api/endpoints/media_collections/media_collections.py::set_collection_visibility": (
         1,
         "collection_access_changed (#1275): the collection uuid only, to members who just lost "
         "sight of it; names no MediaFile and, deliberately, no collection name",
     ),
-    "api/endpoints/speaker_attribute_migration.py::stop_attribute_migration": (
+    "api/endpoints/embeddings/speaker_attribute_migration.py::stop_attribute_migration": (
         1,
         "admin migration control-plane event, no MediaFile identity",
     ),
-    "api/endpoints/speakers_suggestions.py::verify_speaker_identification": (
+    "api/endpoints/speakers/speakers_suggestions.py::verify_speaker_identification": (
         1,
         "fallback branch only: the speaker has no media_file at all "
         "(media_file_uuid is None), so there is no file a quarantine could hide. "
         "The primary send in this function IS guarded via send_ws_event_for_file.",
     ),
-    "api/endpoints/speakers_suggestions.py::confirm_speaker_gender": (
+    "api/endpoints/speakers/speakers_suggestions.py::confirm_speaker_gender": (
         1,
         "fallback branch only: the speaker has no media_file at all "
         "(media_file_uuid is None), so there is no file a quarantine could hide. "
         "The primary send in this function IS guarded via send_ws_event_for_file.",
     ),
-    "services/notification_service.py::send_task_notification": (
+    "services/notifications/notification_service.py::send_task_notification": (
         1,
         "this IS the pre-#908 quarantine chokepoint — it calls "
         "file_availability.is_notification_suppressed itself before this line",
     ),
-    "services/notification_service.py::send_file_cache_invalidation": (
+    "services/notifications/notification_service.py::send_file_cache_invalidation": (
         1,
         "a cache INVALIDATION is the inverse of disclosure — guarding it would "
         "be wrong, not merely unnecessary",
     ),
-    "services/migration_admin_notify.py::notify_migration_admin": (
+    "services/embeddings/migration_admin_notify.py::notify_migration_admin": (
         1,
         "issue #908 finding B fix: routes to the correctly-resolved admin "
         "recipient (never falls back to account id 1); the payload is a "
@@ -148,46 +148,46 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         2,
         "admin migration finalization status, no single MediaFile identity",
     ),
-    "tasks/opensearch_integrity_task.py::_notify": (
+    "tasks/search/opensearch_integrity_task.py::_notify": (
         1,
         "the exemplar this issue's finding B fix copies: already gated on "
         "`user_id is None`, corpus-wide data-integrity status",
     ),
-    "tasks/reindex_run_state.py::_send_reindex_progress": (
+    "tasks/search/reindex_run_state.py::_send_reindex_progress": (
         1,
         "corpus-wide reindex progress counters, no single MediaFile identity",
     ),
-    "tasks/reindex_completion.py::_handle_reindex_completion": (
+    "tasks/search/reindex_completion.py::_handle_reindex_completion": (
         2,
         "corpus-wide reindex completion counters, no single MediaFile identity",
     ),
-    "tasks/speaker_clustering.py::_send_clustering_progress": (
+    "tasks/clustering/speaker_clustering.py::_send_clustering_progress": (
         1,
         "corpus-wide re-clustering progress for the calling user, no single MediaFile identity",
     ),
-    "tasks/speaker_clustering.py::_send_clustering_complete": (
+    "tasks/clustering/speaker_clustering.py::_send_clustering_complete": (
         1,
         "corpus-wide re-clustering completion for the calling user, no single MediaFile identity",
     ),
-    "tasks/speaker_clustering.py::_send_clustering_error": (
+    "tasks/clustering/speaker_clustering.py::_send_clustering_error": (
         1,
         "corpus-wide re-clustering error for the calling user, no single MediaFile identity",
     ),
-    "tasks/speaker_merge_task.py::process_speaker_merge_background": (
+    "tasks/speakers/speaker_merge_task.py::process_speaker_merge_background": (
         1,
         "fallback branch only: the surviving speaker has no media_file at all "
         "(media_file_uuid is None), so there is no file a quarantine could "
         "hide. The primary send in this function IS guarded via "
         "send_ws_event_for_file.",
     ),
-    "tasks/speaker_update_task.py::process_speaker_update_background": (
+    "tasks/speakers/speaker_update_task.py::process_speaker_update_background": (
         1,
         "fallback branch only: the speaker has no media_file at all "
         "(media_file_uuid is None), so there is no file a quarantine could "
         "hide. The primary send in this function IS guarded via "
         "send_ws_event_for_file.",
     ),
-    "tasks/watch_source_tasks.py::_notify_scan_complete": (
+    "tasks/watch_sources/watch_source_tasks.py::_notify_scan_complete": (
         1,
         "watch-source scan-completion event; identifies a WatchSource, never a MediaFile",
     ),
@@ -196,23 +196,23 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
 #: (expected_count, written reason) per ``"<path>::<function>"`` key, for the raw
 #: ``websocket_notifications`` channel publish scanner (issue #908, finding A).
 _RAW_PUBLISH_ALLOWLIST: dict[str, tuple[int, str]] = {
-    "tasks/utility.py::update_gpu_stats": (
+    "tasks/system/utility.py::update_gpu_stats": (
         1,
         "deployment-wide GPU stats broadcast, no MediaFile identity",
     ),
-    "services/redis_cache_service.py::_push_invalidation": (
+    "services/system/redis_cache_service.py::_push_invalidation": (
         1,
         "a cache INVALIDATION is the inverse of disclosure — guarding it "
         "would be wrong, not merely unnecessary (same reasoning as "
         "notification_service.send_file_cache_invalidation)",
     ),
-    "services/video_processing_service.py::_send_download_progress": (
+    "services/media/video_processing_service.py::_send_download_progress": (
         1,
         "issue #908 finding A fix: guarded inline via "
         "file_availability.is_notification_suppressed(file_id, user_id) "
         "before this publish call, in the same function",
     ),
-    "services/progress_tracker.py::emit_progress_notification": (
+    "services/jobs/progress_tracker.py::emit_progress_notification": (
         1,
         "counters only today (issue #908, finding A) — every caller passes "
         "corpus-wide progress data, never a single MediaFile's identity. "
@@ -447,7 +447,7 @@ def test_no_unallowlisted_raw_websocket_notifications_publish() -> None:
         "These publish directly to the websocket_notifications channel with "
         "no allowlist entry. Review whether the payload carries MediaFile "
         "identity — if so it needs an inline quarantine-suppression check "
-        "(see services/video_processing_service.py::_send_download_progress "
+        "(see services/media/video_processing_service.py::_send_download_progress "
         "for the pattern); either way, add a reasoned "
         "_RAW_PUBLISH_ALLOWLIST entry:\n  " + "\n  ".join(unallowlisted)
     )

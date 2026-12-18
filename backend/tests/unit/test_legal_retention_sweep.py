@@ -1,4 +1,4 @@
-"""The legal acceptance retention sweep (v451, ``tasks/legal_retention.py``)."""
+"""The legal acceptance retention sweep (v451, ``tasks/accounts/legal_retention.py``)."""
 
 from __future__ import annotations
 

@@ -449,19 +449,10 @@
     flex: 0 0 100px;
   }
 
-  .section :global(.form-field) {
-    flex: 1;
-    margin-bottom: var(--space-4);
-  }
-
   .section :global(.form-field input[type='text']),
   .section :global(.form-field input[type='password']),
   .section :global(.form-field input[type='number']) {
     width: 100%;
-  }
-
-  .section :global(.form-field input:disabled) {
-    cursor: not-allowed;
   }
 
   .insecure-warning {
@@ -475,11 +466,6 @@
   }
 
   .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
     margin-bottom: var(--space-3);
   }
 
@@ -488,11 +474,6 @@
   }
 
   @media (max-width: 768px) {
-    .form-row {
-      flex-direction: column;
-      gap: 0;
-    }
-
     .form-row.checkboxes {
       gap: var(--space-3);
     }

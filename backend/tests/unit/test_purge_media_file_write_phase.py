@@ -1,6 +1,6 @@
 """``purge_media_file``'s write phase: the citation scrub, the rollback, the owner's caches.
 
-A HEAD-vs-split mutation comparison of ``services/file_cleanup_service.py`` (repo cleanup,
+A HEAD-vs-split mutation comparison of ``services/files/file_cleanup_service.py`` (repo cleanup,
 wave b10) found these branches pinned by nothing the throwaway-DB suite runs. The only test
 that observed the chat-citation scrub was the live-stack residue suite, which skips without
 OpenSearch and MinIO, so deleting the scrub outright left every other test green:

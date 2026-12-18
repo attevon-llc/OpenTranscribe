@@ -1,4 +1,5 @@
 <script lang="ts">
+  import './speaker-pagination.css';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher } from 'svelte';
   import { t, locale } from '$stores/locale';
@@ -295,7 +296,7 @@
     </div>
 
     {#if clusterHasPrevious || clusterHasNext}
-      <div class="pagination">
+      <div class="speaker-pagination">
         <button disabled={!clusterHasPrevious} on:click={() => dispatch('prevPage')}>
           {$t('speakers.pagination.prev')}
         </button>
@@ -495,38 +496,6 @@
     font-size: var(--font-size-sm);
   }
 
-  .pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-    font-size: var(--font-size-md);
-    color: var(--text-secondary);
-  }
-
-  .pagination button {
-    padding: var(--space-1-5) var(--space-3-5);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--card-background);
-    color: var(--text-color);
-    cursor: pointer;
-    box-shadow: none;
-    font-size: var(--font-size-md);
-  }
-
-  .pagination button:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .pagination button:hover:not(:disabled) {
-    background: var(--hover-color);
-    transform: none;
-    box-shadow: none;
-  }
-
   .merge-banner {
     display: flex;
     align-items: center;
@@ -609,16 +578,6 @@
     .section-heading-btn {
       font-size: var(--font-size-xs);
       padding: var(--space-1) var(--space-0-5);
-    }
-
-    .pagination {
-      gap: var(--space-2);
-      font-size: var(--font-size-sm);
-    }
-
-    .pagination button {
-      padding: var(--space-1-5) var(--space-2-5);
-      font-size: var(--font-size-sm);
     }
   }
 </style>

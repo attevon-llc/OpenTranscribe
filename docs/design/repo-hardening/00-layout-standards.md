@@ -121,8 +121,9 @@ file.
 **Rules.**
 
 1. **Domain folders only** at the top of `components/`, `stores/` and `lib/`. Allowed files
-   there: an `index.ts` and a guide. Today's 252 flat files are the starting baseline; it ends
-   at zero.
+   there: an `index.ts` and a guide, plus Vitest's `__mocks__/` folder (a default mock loads
+   only from beside the module it replaces). Today's 252 flat files are the starting baseline;
+   it ends at zero.
 2. **The top of `src/`** holds SvelteKit's own files (`app.html`, the `*.d.ts` files, the test
    set-up files) and folders. The build-check tests that sit there today move into one folder
    that FE-1 names.

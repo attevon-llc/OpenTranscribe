@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.speaker import Speaker
 
@@ -183,7 +184,10 @@ def _run_matching_step(
 
 
 @celery_app.task(
-    bind=True, name="process_speaker_update_background", priority=CPUPriority.USER_TRIGGERED
+    bind=True,
+    name="process_speaker_update_background",
+    base=OneShotTask,
+    priority=CPUPriority.USER_TRIGGERED,
 )
 def process_speaker_update_background(
     self: Any,

@@ -44,6 +44,7 @@ from app.core.task_cancellation import TranscriptionCancelledError
 from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
+from app.core.task_policy import DurableTask
 from app.core.worker_shutdown import TranscriptionAbortedError
 from app.db.session_utils import session_scope
 from app.engine_client._gen import engine_pb2 as pb
@@ -269,9 +270,8 @@ def run_engine_job(
 @celery_app.task(
     bind=True,
     name="transcription.engine_job",
+    base=DurableTask,
     priority=CPUPriority.PIPELINE_CRITICAL,
-    acks_late=True,
-    reject_on_worker_lost=True,
     max_retries=ENGINE_BUSY_MAX_RETRIES,
 )
 def engine_job(self: Any, preprocess_context: dict) -> dict:

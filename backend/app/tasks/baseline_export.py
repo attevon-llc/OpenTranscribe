@@ -6,6 +6,7 @@ from typing import Any
 from app.core.celery import celery_app
 from app.core.env import env_str
 from app.core.queues import UtilityPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.access.uuid_helpers import get_by_uuid_optional
@@ -17,7 +18,9 @@ logger = logging.getLogger(__name__)
 BENCHMARKS_DIR = env_str("BENCHMARKS_DIR", "/tmp/benchmarks")  # noqa: S108 - default scratch path for a diagnostic tool  # nosec B108
 
 
-@celery_app.task(name="export_transcript_baseline", priority=UtilityPriority.DEV_TOOLS)
+@celery_app.task(
+    name="export_transcript_baseline", base=OneShotTask, priority=UtilityPriority.DEV_TOOLS
+)
 def export_baseline_task(file_uuid: str, label: str = "baseline") -> dict[str, Any]:
     """Export current transcript data as a baseline snapshot."""
     os.makedirs(BENCHMARKS_DIR, exist_ok=True)
@@ -45,7 +48,9 @@ def export_baseline_task(file_uuid: str, label: str = "baseline") -> dict[str, A
         return {"status": "success", "path": output_path, "segment_count": result["segment_count"]}
 
 
-@celery_app.task(name="compare_transcript_baseline", priority=UtilityPriority.DEV_TOOLS)
+@celery_app.task(
+    name="compare_transcript_baseline", base=OneShotTask, priority=UtilityPriority.DEV_TOOLS
+)
 def compare_baseline_task(
     file_uuid: str, baseline_label: str, current_label: str
 ) -> dict[str, Any]:

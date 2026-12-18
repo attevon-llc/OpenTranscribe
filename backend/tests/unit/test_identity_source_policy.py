@@ -84,7 +84,7 @@ class TestLocalAuthPermitted:
 class TestLocalEnabledDoesNotGateThePasswordResetChain:
     """Issue #910(c) Part 1: ``local_enabled`` is enforced in exactly one place —
     ``_local_auth_permitted`` — and the password-reset chain
-    (``auth/password_reset.py``) checks only ``auth_type == 'local'`` and
+    (``services/auth/password_reset.py``) checks only ``auth_type == 'local'`` and
     ``is_active``, never ``local_enabled``, for ANY role. That is intentional
     for an active ``super_admin`` (the break-glass path: an operator who
     disabled local auth while their IdP was misconfigured, and who has also

@@ -49,7 +49,7 @@ _OFFLOAD_CALLS = frozenset({"run_in_threadpool", "run_sync", "to_thread"})
 SESSION_TAKING_ASYNC_HELPERS: tuple[tuple[str, str], ...] = (
     ("api/endpoints/auth/sessions.py", "_end_federated_session"),
     ("api/endpoints/files/upload.py", "process_file_upload"),
-    ("tasks/summary_retry.py", "retry_summary_if_available"),
+    ("tasks/summaries/summary_retry.py", "retry_summary_if_available"),
 )
 
 

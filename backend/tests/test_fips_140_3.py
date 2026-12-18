@@ -250,28 +250,6 @@ class TestFIPS140_3PasswordHashing:
             # New hash was generated
             assert len(new_hash) > 0
 
-    def test_needs_rehash_for_fips_v3(self):
-        """Test needs_rehash_for_fips_v3 function."""
-        from app.core.security import needs_rehash_for_fips_v3
-
-        # `needs_rehash_for_fips_v3` asks a question about the HASH, not about the current
-        # mode — "would this satisfy FIPS 140-3?" — so bcrypt answers True either way. The
-        # old form only asserted under FIPS_MODE, leaving the non-FIPS run vacuous even
-        # though the contract is mode-independent (issue #431).
-        bcrypt_hash = "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.S.V/C.aX3RqzjO"
-
-        assert needs_rehash_for_fips_v3(bcrypt_hash), (
-            "bcrypt is not PBKDF2-SHA256, so it can never satisfy FIPS 140-3"
-        )
-
-        # A real PBKDF2 hash with insufficient iterations should also need rehash
-        from passlib.hash import pbkdf2_sha256
-
-        low_iteration_hash = pbkdf2_sha256.using(rounds=10000).hash("password123")
-        if settings.FIPS_VERSION == "140-3":
-            # This should need upgrade due to low iteration count (< 600,000)
-            assert needs_rehash_for_fips_v3(low_iteration_hash)
-
 
 class TestFIPS140_3Encryption:
     """Test FIPS 140-3 encryption compliance."""

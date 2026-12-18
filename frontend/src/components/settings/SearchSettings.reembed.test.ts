@@ -1,19 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
+vi.mock('$lib/axios');
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', () => ({
-  // Identity translator with interpolation so assertions can match on the i18n key and
-  // its params, same pattern as SearchSettings.bootstrap.test.ts / ActiveSessionsPanel.test.ts.
-  t: {
-    subscribe: (
-      run: (value: (key: string, params?: Record<string, unknown>) => string) => void
-    ) => (run((k, params) => (params ? `${k}:${JSON.stringify(params)}` : k)), () => {}),
-  },
-}));
+vi.mock('$stores/locale', async () =>
+  (await import('$testMocks/localeMocks')).keyColonVarsLocale()
+);
 
 import axiosInstance from '$lib/axios';
 import { toastStore } from '$stores/toast';
@@ -43,8 +37,12 @@ const CHUNKING = {
   overlap_words_max: 200,
 };
 
-function mockRoutes(degraded: Record<string, unknown> | null) {
+/** Answers every GET the panel makes on mount; `failing` is the one URL that rejects instead. */
+function mockRoutes(degraded: Record<string, unknown> | null, failing?: string) {
   get.mockImplementation((url: string) => {
+    if (url === failing) {
+      return Promise.reject(new Error('network error'));
+    }
     if (url === '/search/models') {
       return Promise.resolve({ data: { models: [], current_model_id: 'm1' } });
     }
@@ -179,37 +177,7 @@ describe('SearchSettings — degraded-file re-embed preview+confirm (#626)', () 
   });
 
   it('degrades gracefully (no banner, no crash) when the preview call fails', async () => {
-    get.mockImplementation((url: string) => {
-      if (url === '/search/degraded-embeddings') {
-        return Promise.reject(new Error('network error'));
-      }
-      if (url === '/search/models') {
-        return Promise.resolve({ data: { models: [], current_model_id: 'm1' } });
-      }
-      if (url === '/search/reindex/status') {
-        return Promise.resolve({ data: REINDEX_STATUS });
-      }
-      if (url === '/search/chunking') {
-        return Promise.resolve({ data: CHUNKING });
-      }
-      if (url === '/search/index-health') {
-        return Promise.resolve({ data: {} });
-      }
-      if (url === '/search/models/neural/status') {
-        return Promise.resolve({
-          data: {
-            bootstrap: {
-              state: 'ok',
-              attempts: 0,
-              last_error: null,
-              retry_at: null,
-              text_only_chunk_files: 0,
-            },
-          },
-        });
-      }
-      return Promise.reject(new Error(`unexpected GET ${url}`));
-    });
+    mockRoutes(null, '/search/degraded-embeddings');
 
     render(SearchSettings);
 

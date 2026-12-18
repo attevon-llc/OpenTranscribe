@@ -71,7 +71,7 @@ _APP = pathlib.Path(__file__).resolve().parents[2] / "app"
 #:     at all — there is nothing for `target_user_id`/`target_username` to name.
 #:   - ``ADMIN_FILE_QUARANTINE`` / ``ADMIN_FILE_RELEASE`` are ALSO EXCLUDED, for a
 #:     reason worth recording rather than silently working around: both route
-#:     through a local ``_audit()`` wrapper in `services/takedown_service.py` whose
+#:     through a local ``_audit()`` wrapper in `services/takedown/takedown_service.py` whose
 #:     own `.log(...)` call passes `event_type=event_type` — a variable, not a
 #:     literal `AuditEventType.X` attribute — so `_event_type_name` (below) returns
 #:     `None` for it and `_audit_log_calls` cannot resolve it to either name at all.
@@ -87,7 +87,7 @@ _APP = pathlib.Path(__file__).resolve().parents[2] / "app"
 #:     this fix.
 #:
 #: The real gap this expansion DID surface and that this test DOES verify is
-#: `AUTH_ACCOUNT_UNLOCK`'s second emitter (`api/endpoints/admin.py`), which carried
+#: `AUTH_ACCOUNT_UNLOCK`'s second emitter (`api/endpoints/system/admin.py`), which carried
 #: the target only in `details.target_user` (a UUID string) — the same shape
 #: `.log()`'s own docstring says already failed once, on a name this walk can see.
 #: issue #570 adds ``AUTH_LOCKOUT_COUNTER_RESET`` — the emitter was written with

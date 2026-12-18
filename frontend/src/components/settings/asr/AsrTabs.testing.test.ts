@@ -13,16 +13,13 @@ vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
 vi.mock('$lib/api/transcriptionSettings', () => ({
   getTranscriptionSettings: vi.fn().mockResolvedValue(null),
 }));
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  info: vi.fn(),
-}));
-vi.mock('$stores/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
 import AsrTabsHost from './AsrTabsTestHost.svelte';
+import { toastStore } from '$stores/toast';
+
+const toast = vi.mocked(toastStore);
 
 const config = (uuid: string) => ({
   id: 1,

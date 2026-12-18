@@ -4,7 +4,7 @@ Owner report: files uploaded before any LLM provider existed had topic extractio
 provider), then a provider was added and "Generate summary" produced only the summary. The
 summary request now also queues topic extraction when the file never had it, the owner's
 automatic topic extraction switch is on, and no run is already in flight
-(``services/ai_insights_companion.py``, docs/design/llm_added_regenerate_plan.md).
+(``services/summaries/ai_insights_companion.py``, docs/design/llm_added_regenerate_plan.md).
 
 Real ``MediaFile`` / ``TopicSuggestion`` / ``UserSetting`` / ``Task`` rows on the savepoint
 session. Only the edges are replaced: the Celery ``.delay`` (recorded), the WebSocket send

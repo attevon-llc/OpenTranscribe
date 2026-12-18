@@ -41,6 +41,7 @@ from app.core.config import settings
 from app.core.constants.notifications import NOTIFICATION_TYPE_DATA_INTEGRITY_COMPLETE
 from app.core.queues import CPUPriority
 from app.core.redis import get_redis
+from app.core.task_policy import OneShotTask
 from app.tasks.search.opensearch_integrity_task import _exceeds_delete_ratio
 from app.tasks.search.opensearch_integrity_task import _file_ids_present
 from app.tasks.search.opensearch_integrity_task import _get_all_file_ids_from_db
@@ -277,7 +278,7 @@ def _audit_completion(user_id: int | None, result: dict[str, Any]) -> None:
     )
 
 
-@celery_app.task(name="storage_orphan_sweep", priority=CPUPriority.MAINTENANCE)
+@celery_app.task(name="storage_orphan_sweep", base=OneShotTask, priority=CPUPriority.MAINTENANCE)
 def storage_orphan_sweep_task(
     user_id: int | None = None,
     force: bool = False,

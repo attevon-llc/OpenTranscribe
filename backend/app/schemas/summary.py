@@ -5,34 +5,12 @@ Updated to support flexible summary structures from custom AI prompts.
 No hard-coded field requirements - accepts any valid JSON structure.
 """
 
-from datetime import datetime
 from typing import Any
-from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
-
-
-class ActionItem(BaseModel):
-    """Action item (optional, used by default BLUF prompt)"""
-
-    text: str = Field(..., description="Action item description")
-    assigned_to: str | None = Field(None, description="Person assigned")
-    due_date: str | None = Field(None, description="Due date in YYYY-MM-DD format")
-    priority: Literal["high", "medium", "low"] = Field(..., description="Priority level")
-    context: str = Field(..., description="Context about why this action is needed")
-    status: Literal["pending", "completed", "cancelled"] | None = Field("pending")
-
-
-class MajorTopic(BaseModel):
-    """Major topic (optional, used by default BLUF prompt)"""
-
-    topic: str
-    importance: Literal["high", "medium", "low"]
-    key_points: list[str]
-    participants: list[str]
 
 
 class SummaryData(BaseModel):
@@ -108,13 +86,3 @@ class SpeakerIdentificationResponse(BaseModel):
 class SummaryTaskRequest(BaseModel):
     force_regenerate: bool = False
     prompt_uuid: str | None = None
-
-
-class SummaryTaskStatus(BaseModel):
-    task_id: str
-    status: Literal["pending", "in_progress", "completed", "failed"]
-    progress: float | None = None
-    error_message: str | None = None
-    result: dict[str, Any] | None = None
-    created_at: datetime
-    updated_at: datetime

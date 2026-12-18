@@ -29,6 +29,7 @@ from app.core.enums import LLMTask
 from app.core.enums import PostProcessingTask
 from app.core.languages import DEFAULT_LLM_OUTPUT_LANGUAGE
 from app.core.queues import NLPPriority
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
@@ -602,7 +603,9 @@ def _mark_identification_failed(task_id: str, error_msg: str) -> None:
         logger.exception("Could not record speaker-identification failure")
 
 
-@celery_app.task(bind=True, name="ai.identify_speakers", priority=NLPPriority.USER_TRIGGERED)
+@celery_app.task(
+    bind=True, name="ai.identify_speakers", base=OneShotTask, priority=NLPPriority.USER_TRIGGERED
+)
 @tracks_post_processing(PostProcessingTask.SPEAKER_IDENTIFICATION, file_param="file_uuid")
 def identify_speakers_llm_task(self, file_uuid: str):
     """

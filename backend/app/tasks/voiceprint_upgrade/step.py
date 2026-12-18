@@ -29,6 +29,8 @@ from redis.lock import Lock
 from app.core.celery import celery_app
 from app.core.queues import UtilityPriority
 from app.core.redis import get_redis
+from app.core.task_policy import DurableTask
+from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.voiceprint_upgrade import repository as repo
 from app.services.voiceprint_upgrade.reembed import reembed_speaker
@@ -68,7 +70,7 @@ def _take_lease(client: redis.Redis, run_uuid: str, token: str | None) -> tuple[
     return lock, token
 
 
-@celery_app.task(bind=True, name="voiceprint_upgrade.step", acks_late=True, max_retries=0)
+@celery_app.task(bind=True, name="voiceprint_upgrade.step", base=DurableTask, max_retries=0)
 def voiceprint_upgrade_step(self: Any, run_uuid: str, lease_id: str | None = None) -> dict:
     """Run one unit of the upgrade and schedule the next."""
     client = get_redis()
@@ -101,13 +103,18 @@ def voiceprint_upgrade_step(self: Any, run_uuid: str, lease_id: str | None = Non
     return {"status": "continued", "phase": outcome.phase, "countdown": outcome.countdown}
 
 
-@celery_app.task(name="voiceprint_upgrade.reembed_speaker", max_retries=0)
+@celery_app.task(
+    name="voiceprint_upgrade.reembed_speaker",
+    base=OneShotTask,
+)
 def voiceprint_upgrade_reembed_speaker(speaker_uuid: str, review_uuid: str) -> dict:
     """Re-embed one speaker for a ``low_quality`` review (interactive priority)."""
     return {"status": reembed_speaker(speaker_uuid, review_uuid).value}
 
 
-@celery_app.task(name="voiceprint_upgrade.watchdog", priority=UtilityPriority.ROUTINE)
+@celery_app.task(
+    name="voiceprint_upgrade.watchdog", base=OneShotTask, priority=UtilityPriority.ROUTINE
+)
 def voiceprint_upgrade_watchdog() -> dict:
     """Re-enqueue one step of a running upgrade whose lease has been gone for 2 × its TTL."""
     with session_scope() as db:

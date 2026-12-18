@@ -8,27 +8,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-const mockAxios = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-  delete: vi.fn(),
-}));
-vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
+const mocks = await vi.hoisted(() => import('$testMocks/userTableFixtures'));
+vi.mock('$lib/axios');
 
-vi.mock('$stores/auth/auth', async () => {
-  const { writable } = await import('svelte/store');
-  return { user: writable<{ uuid: string; role: string } | null>(null) };
-});
+vi.mock('$stores/auth/auth', () => mocks.authModule());
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
-vi.mock('$stores/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
-);
+vi.mock('$stores/locale');
 
 import UserManagementTable from './UserManagementTable.svelte';
-import { user as mockUser } from '$stores/auth/auth';
+import { setCurrentUser } from '$testMocks/userTableFixtures';
+import { mockAxios } from '$testMocks/serviceMocks';
 
 function row(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -50,10 +41,7 @@ function resetButtons(users: ReturnType<typeof row>[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   mockAxios.get.mockResolvedValue({ data: [] });
-  (mockUser as unknown as { set: (v: { uuid: string; role: string }) => void }).set({
-    uuid: 'me-uuid',
-    role: 'super_admin',
-  });
+  setCurrentUser('me-uuid', 'super_admin');
 });
 
 describe('reset-password action by auth_type', () => {

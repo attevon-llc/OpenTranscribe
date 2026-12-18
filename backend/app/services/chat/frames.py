@@ -14,6 +14,7 @@ import logging
 from typing import TYPE_CHECKING
 from typing import Any
 
+from app.schemas.chat import ChatWarningCode
 from app.services.chat import citations as citations_mod
 from app.services.chat.language import warning_payload as language_warning_payload
 from app.services.chat.output_redactor import OutputRedactor
@@ -65,7 +66,7 @@ def _context_warning_frames(meta: dict[str, Any]) -> list[str]:
         frames.append(
             sse(
                 "warning",
-                {"code": "ambiguous_speaker", "candidates": list(ambiguous_speakers)},
+                {"code": ChatWarningCode.AMBIGUOUS_SPEAKER, "candidates": list(ambiguous_speakers)},
             )
         )
 
@@ -74,7 +75,7 @@ def _context_warning_frames(meta: dict[str, Any]) -> list[str]:
     # so a user (or `ChatMessageMeta`) can tell "no plan was
     # attempted" from "one was attempted and dropped".
     if (meta.get("plan") or {}).get("failed"):
-        frames.append(sse("warning", {"code": "plan_failed"}))
+        frames.append(sse("warning", {"code": ChatWarningCode.PLAN_FAILED}))
     return frames
 
 
@@ -130,8 +131,8 @@ def _grounding_frames(
         # so the two are mutually exclusive branches here, exactly
         # like `context_dropped`/`no_context` below.
         retrieval_failed = bool(turn.metadata.get("retrieval_failed"))
-        code = "retrieval_failed" if retrieval_failed else "no_context"
-        turn.metadata[code] = True
+        code = ChatWarningCode.RETRIEVAL_FAILED if retrieval_failed else ChatWarningCode.NO_CONTEXT
+        turn.metadata[code.value] = True
         logger.warning(
             "Chat turn %s answered with NO excerpts (%s): retrieved=%s, "
             "files_searched=%s — the reply is ungrounded",
@@ -166,7 +167,7 @@ def _grounding_frames(
         frames.append(
             sse(
                 "warning",
-                {"code": "context_dropped", "retrieved": len(masked)},
+                {"code": ChatWarningCode.CONTEXT_DROPPED, "retrieved": len(masked)},
             )
         )
 

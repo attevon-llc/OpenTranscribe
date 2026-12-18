@@ -14,6 +14,7 @@ from typing import Any
 
 from app.core.celery import celery_app
 from app.core.queues import CPUPriority
+from app.core.task_policy import OneShotTask
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +30,8 @@ _DIGEST_REGEN_BATCH_SIZE = 20
 @celery_app.task(
     bind=True,
     name="regenerate_rename_digests",
+    base=OneShotTask,
     priority=CPUPriority.USER_TRIGGERED,
-    max_retries=2,
-    default_retry_delay=15,
 )
 def regenerate_rename_digests(
     self: Any,

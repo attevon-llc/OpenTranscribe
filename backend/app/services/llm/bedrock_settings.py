@@ -12,7 +12,7 @@ Everything that talks to Bedrock goes through here:
   ``AWS_REGION`` / ``AWS_DEFAULT_REGION``;
 * :func:`client_kwargs` — the ONLY builder of boto3 client keyword arguments (runtime calls,
   the connection test and the model listing all use it);
-* :func:`describe_failure` — maps a boto3 exception to a fixed sentence, never raw text.
+* :func:`classify_failure` — maps a boto3 exception to a key of ``FAILURE_MESSAGES`` (fixed sentences, never raw text).
 
 No function here touches the database, so a Celery task can resolve a connection once, close
 its session, and call Bedrock with none open.
@@ -278,11 +278,6 @@ def classify_failure(exc: BaseException) -> str:
         if code in {"ThrottlingException", "TooManyRequestsException"}:
             return "throttled"
     return "failed"
-
-
-def describe_failure(exc: BaseException) -> str:
-    """The fixed sentence for ``exc``."""
-    return FAILURE_MESSAGES[classify_failure(exc)]
 
 
 #: botocore credential-provider ``method`` values mapped to a kind the UI can name. Anything

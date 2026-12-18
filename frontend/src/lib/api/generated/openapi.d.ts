@@ -19594,8 +19594,7 @@ export interface components {
             duration?: number | null;
             /** Embedding Mode */
             embedding_mode?: string | null;
-            /** Error Reason */
-            error_reason?: string | null;
+            error_reason?: components["schemas"]["UserErrorReason"] | null;
             /** Error Suggestions */
             error_suggestions?: string[] | null;
             /** File Hash */
@@ -19756,8 +19755,7 @@ export interface components {
             duration?: number | null;
             /** Embedding Mode */
             embedding_mode?: string | null;
-            /** Error Reason */
-            error_reason?: string | null;
+            error_reason?: components["schemas"]["UserErrorReason"] | null;
             /** Error Suggestions */
             error_suggestions?: string[] | null;
             /** File Hash */
@@ -25774,8 +25772,7 @@ export interface components {
             media_file_id?: string | null;
             /** Progress */
             progress: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["TaskStatus"];
             /** Status Display */
             status_display?: string | null;
             /** Task Type */
@@ -25788,6 +25785,12 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * TaskStatus
+         * @description The lifecycle word of a ``Task`` row, on the wire as ``Task.status``.
+         * @enum {string}
+         */
+        TaskStatus: "pending" | "in_progress" | "completed" | "failed" | "skipped" | "waiting";
         /**
          * TelemetryStatus
          * @description What the admin card shows. ``preview`` is the exact request body that would be sent.
@@ -26970,6 +26973,12 @@ export interface components {
              */
             role: string | null;
         };
+        /**
+         * UserErrorReason
+         * @description User-facing error reasons for classification (the wire ``error_reason``).
+         * @enum {string}
+         */
+        UserErrorReason: "file_quality" | "no_audio_track" | "empty_file" | "no_speech" | "format_issue" | "processing_error" | "interrupted" | "network_error" | "permission_error" | "diarization_not_configured" | "pipeline_not_runnable" | "live_recording_failed" | "unclassified";
         /**
          * UserLLMConfigurationsList
          * @description Response containing all user's LLM configurations

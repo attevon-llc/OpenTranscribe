@@ -8,6 +8,9 @@ logger = logging.getLogger(__name__)
 #: here and the Celery coordinator writes it, so both must spell it through this constant.
 REINDEX_LOCK_KEY = "reindex_lock:{user_id}"
 
+#: One lease of the lock. The coordinator takes it; the batches renew it while they run.
+REINDEX_LOCK_TTL_SECONDS = 3600
+
 
 class ReindexLockUnavailableError(Exception):
     """The reindex lock could not be read, so "running or not" is unknown."""

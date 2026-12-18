@@ -746,7 +746,7 @@ _FILE_DETAIL_STATES = (
 # `speaker_cluster_detail.json` = `get_cluster_detail` (gender_composition from
 # clustering/gender.py `compute_gender_composition`), `speaker_inbox_page.json` =
 # clustering/verification.py `get_unverified_speakers`, `speaker_profiles.json` =
-# api/endpoints/speaker_profiles.py `_profile_list_entry`. The three quality scores and the three
+# api/endpoints/speakers/speaker_profiles.py `_profile_list_entry`. The three quality scores and the three
 # inbox confidences fall in the success / warning / error bands of SpeakerClusterCard and
 # SpeakerInboxItem; one profile is shared by another user and one has an image avatar.
 _SPEAKER_MASKS = (".last-clustered-chip", ".member-count", ".speakers-page .badge")

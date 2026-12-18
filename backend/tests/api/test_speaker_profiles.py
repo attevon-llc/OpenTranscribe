@@ -1,4 +1,4 @@
-"""Characterization tests for ``api/endpoints/speaker_profiles.py``.
+"""Characterization tests for ``api/endpoints/speakers/speaker_profiles.py``.
 
 Wave-3 (speakers domain). Pins the CURRENT observable behavior of the speaker
 profile + speaker collection endpoints (prefix ``/api/speaker-profiles``):

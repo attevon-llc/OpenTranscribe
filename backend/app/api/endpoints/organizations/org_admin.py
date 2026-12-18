@@ -36,6 +36,7 @@ from fastapi import Query
 from fastapi import status
 from sqlalchemy.orm import Session
 
+from app.api.audit_paging import audit_cursor_param
 from app.api.deps_context import require_org_admin
 from app.auth.audit_query import query_audit_logs
 from app.db.base import get_db
@@ -134,7 +135,7 @@ def get_org_audit_logs(
         None, description="Filter by the resource's uuid: everything that happened to one file"
     ),
     limit: int = Query(default=100, le=1000, description="Maximum results"),
-    offset: int = Query(default=0, ge=0, description="Offset for pagination"),
+    cursor: str | None = Depends(audit_cursor_param),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(require_org_admin),
 ) -> dict[str, Any]:
@@ -175,7 +176,7 @@ def get_org_audit_logs(
             resource_uuid=resource_uuid,
         ),
         limit=limit,
-        offset=offset,
+        cursor=cursor,
     )
     if result.get("logs"):
         result = {

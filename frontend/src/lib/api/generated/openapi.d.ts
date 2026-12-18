@@ -28341,8 +28341,8 @@ export interface operations {
                 outcome?: string | null;
                 /** @description Maximum results */
                 limit?: number;
-                /** @description Offset for pagination */
-                offset?: number;
+                /** @description Opaque token from the previous page's `next_cursor`; omit for the first page */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -39760,8 +39760,8 @@ export interface operations {
                 resource_uuid?: string | null;
                 /** @description Maximum results */
                 limit?: number;
-                /** @description Offset for pagination */
-                offset?: number;
+                /** @description Opaque token from the previous page's `next_cursor`; omit for the first page */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

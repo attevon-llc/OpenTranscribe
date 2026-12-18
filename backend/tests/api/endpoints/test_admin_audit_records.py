@@ -223,7 +223,7 @@ class _FilteringFakeAuditOS:
         self.docs: list[dict] = []
         self.indices = self._Indices()
 
-    def index(self, index, body):  # matches opensearch-py's kwarg name
+    def index(self, index, body, **_kw):  # matches opensearch-py's kwarg name
         self.docs.append(dict(body))
 
     def search(self, index, body):

@@ -14,7 +14,7 @@ from fixtures.media_rows import add_media_file
 from app.core.config import settings
 from app.models.media import MediaFile
 from app.models.organization import Organization
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 
 @pytest.fixture(autouse=True)

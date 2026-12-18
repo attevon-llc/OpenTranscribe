@@ -50,7 +50,7 @@ down_revision = "v389_add_erasure_ledger"
 branch_labels = None
 depends_on = None
 
-#: Module-level so ``tests/unit/test_v389_migration_consistency.py`` replays the real
+#: Module-level so ``tests/unit/db/test_v389_migration_consistency.py`` replays the real
 #: statements instead of asserting on this file's source text (the convention v387/v388
 #: established after v386 shipped without one).
 CREATE_TABLE_SQL = """

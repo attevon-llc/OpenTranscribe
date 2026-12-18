@@ -4,7 +4,7 @@ The repository layer for ``services/privacy/export/collect.py``. Every list is k
 primary key (``WHERE id > :after ORDER BY id LIMIT :n``, PostgreSQL docs "LIMIT and OFFSET": an
 ``OFFSET`` still computes the skipped rows) and every lookup for a page of parents is ONE
 ``IN`` query, never one per row. Helpers never commit. Plans are pinned by
-``tests/unit/test_privacy_export_query_plans.py``.
+``tests/unit/privacy/test_privacy_export_query_plans.py``.
 
 A file is unavailable (trashed or quarantined) through the one availability rule
 (``services/file_availability``); nothing here reads those flags itself. ``organization_id`` limits

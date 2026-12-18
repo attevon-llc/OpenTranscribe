@@ -43,7 +43,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from tests.docker_ops import TEST_ARTIFACT_LABEL
+from tests.fixtures.docker_ops import TEST_ARTIFACT_LABEL
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _COMPOSE_FILE = _REPO_ROOT / "docker-compose.yml"

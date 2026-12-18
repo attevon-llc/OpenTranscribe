@@ -2,7 +2,7 @@
 
 ``file_list_filters`` composes a gallery or collection-media query from predicates; the
 statements it needs live here, in the repository layer, so each is plan-tested over the library
-world (``tests/unit/test_gallery_query_plans.py``). The visibility predicate itself is
+world (``tests/unit/files/test_gallery_query_plans.py``). The visibility predicate itself is
 ``PermissionService.get_accessible_file_ids_subquery``; nothing here is a second copy of it.
 """
 

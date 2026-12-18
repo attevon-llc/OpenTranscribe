@@ -7,7 +7,7 @@ import uuid
 import pytest
 
 from app import models
-from tests.commit_counter import endpoint_commits
+from tests.api.commit_counter import endpoint_commits
 
 
 def _prompt(db_session, owner) -> models.SummaryPrompt:

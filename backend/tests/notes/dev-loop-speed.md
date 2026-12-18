@@ -17,5 +17,5 @@
 - **Never in a gate.** `run-integration-tests.sh` and `run-dev-tests.sh` refuse `--testmon`,
   `--lf`, `--ff`, `--sw`, `--picked` in their args or `PYTEST_ADDOPTS` (exit 2), and every gate
   pytest call carries `-p no:testmon -p no:stepwise` (`scripts/lib/no-selection.sh`);
-  `unit/test_release_path_never_selects.py` polices the release scripts.
+  `unit/tooling/test_release_path_never_selects.py` polices the release scripts.
   A wave script outside the repo needs the same refusal by hand.

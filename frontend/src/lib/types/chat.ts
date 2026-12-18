@@ -498,7 +498,7 @@ export interface TraceDetail {
 
 /**
  * The closed catalog of `code` values a backend `event: error` SSE frame may carry
- * — enforced structurally by `backend/tests/unit/test_chat_sse_contract.py` (GH #611),
+ * — enforced structurally by `backend/tests/unit/schemas/test_chat_sse_contract.py` (GH #611),
  * which scans every `sse("error", ...)` call under `backend/app/**` and asserts each
  * literal `code` is a member here. `llm_unconfigured` / `quota_exceeded` / `rate_limited`
  * are synthesised CLIENT-side from HTTP status (`chatStream.ts`'s `mapStatusToErrorCode`);

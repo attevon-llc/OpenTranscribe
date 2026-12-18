@@ -185,7 +185,7 @@ The reason also names:
 
 Each discarded attempt's PNGs and snapshots are kept in `<out>/attempts/` for inspection.
 Unit tests for the pure parts:
-`backend/tests/unit/test_styling_ab.py`. The axe surface for the shared-component fixture
+`backend/tests/unit/tooling/test_styling_ab.py`. The axe surface for the shared-component fixture
 (`/a11y-fixtures/ui-kit`, surfaces `ui-kit` and `ui-kit-ar`) is in `test_a11y.py`.
 
 ## Frontend static checks
@@ -221,4 +221,4 @@ Two frontend conventions are enforced by tests rather than by a linter:
 
 The typed lint is split from `npm run lint` because building the TypeScript program takes
 minutes; editors and the commit stage keep the fast config. The coverage floors only go up:
-raise them when coverage rises, with `FLOOR_TABLE` in `backend/tests/unit/test_frontend_coverage_gate.py`.
+raise them when coverage rises, with `FLOOR_TABLE` in `backend/tests/unit/tooling/test_frontend_coverage_gate.py`.

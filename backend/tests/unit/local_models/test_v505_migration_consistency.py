@@ -13,9 +13,9 @@ import re
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from tests.unit._migration_detection import assert_detected_at_or_after
-from tests.unit._migration_detection import assert_follows_with_single_head
-from tests.unit._migration_detection import load_revision_module
+from tests.unit.support._migration_detection import assert_detected_at_or_after
+from tests.unit.support._migration_detection import assert_follows_with_single_head
+from tests.unit.support._migration_detection import load_revision_module
 
 REVISION = "v505_drop_model_licence_acceptance_recent_index"
 DOWN_REVISION = "v503_settings_registry"

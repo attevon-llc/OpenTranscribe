@@ -23,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.test_release_signing_verify import Server
-from tests.unit.test_release_signing_verify import new_key
+from tests.unit.tooling.test_release_signing_verify import Server
+from tests.unit.tooling.test_release_signing_verify import new_key
 
 ROOT = Path(__file__).resolve().parents[4]
 MANAGER = ROOT / "opentranscribe.sh"

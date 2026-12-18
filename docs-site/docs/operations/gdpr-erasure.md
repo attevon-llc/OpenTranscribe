@@ -12,6 +12,9 @@ Requesting an erasure is API-only and irreversible. Settings has views for the f
 
 ## What can be erased
 
+{/*shot: settings-scheduled-erasures*/}
+{/*shot: settings-removed-members*/}
+
 | Scope | Call | Who | What goes |
 |---|---|---|---|
 | A user (account-wide) | `POST /api/admin/gdpr/erase-user/{user_uuid}` | super_admin | Every recording, profile, voiceprint, chat and setting the user owns in every tenant, then the account |

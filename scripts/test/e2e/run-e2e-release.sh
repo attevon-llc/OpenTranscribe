@@ -6,7 +6,7 @@
 # so --fresh <name> / E2E_FRONTEND_URL / E2E_BACKEND_URL work the same way. The release `test`
 # stage (scripts/release/60-test.sh) calls this against its own isolated fresh stack.
 #
-# Every file below must exist; backend/tests/unit/test_release_e2e_selection.py fails otherwise,
+# Every file below must exist; backend/tests/unit/tooling/test_release_e2e_selection.py fails otherwise,
 # so a rename cannot silently turn this selection into "0 tests collected".
 
 set -euo pipefail

@@ -38,7 +38,7 @@ router = APIRouter()
 # `KeyError` on the very first save (a 500, not a 400) with nothing at commit
 # time to catch it. It is now sourced from `core.chat_flag_registry`, the one
 # declarative table these 13 flags are described in;
-# `tests/unit/test_chat_flag_registry.py` is the completeness check that
+# `tests/unit/chat/test_chat_flag_registry.py` is the completeness check that
 # fails if the registry and `SETTING_KEYS`/the schema ever disagree again.
 
 

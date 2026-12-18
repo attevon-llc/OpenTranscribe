@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 from lxml import etree
 
-from tests.unit._fake_liveness_redis import FakeRedis
+from tests.unit.support._fake_liveness_redis import FakeRedis
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 

@@ -264,9 +264,9 @@ Watch each red in a `git archive HEAD` tree (`mktemp -d -t ot-redcheck.XXXXXX`),
 
 | # | File::test | Asserts |
 |---|---|---|
-| S1 | `backend/tests/unit/test_self_erasure_service.py::test_request_creates_deferred_ledger_entry_with_schedule` | status deferred, reason grace_period, scheduled_for = now+grace, digest matches canonical fields |
+| S1 | `backend/tests/unit/privacy/test_self_erasure_service.py::test_request_creates_deferred_ledger_entry_with_schedule` | status deferred, reason grace_period, scheduled_for = now+grace, digest matches canonical fields |
 | S2 | `::test_grace_days_clamped_to_21` | setting 60 → 21 |
-| S3 | `backend/tests/unit/test_erasure_reconcile_grace.py::test_reconcile_does_not_erase_during_grace` | a grace entry is NOT passed to `erase_user` before `scheduled_for`; is after (freeze time) |
+| S3 | `backend/tests/unit/privacy/test_erasure_reconcile_grace.py::test_reconcile_does_not_erase_during_grace` | a grace entry is NOT passed to `erase_user` before `scheduled_for`; is after (freeze time) |
 | S4 | `::test_cancelled_entry_never_executes_and_is_not_overdue` | |
 | S5 | `backend/tests/api/test_self_erasure_api.py` | 404 when disabled; 409 last super_admin; 409 duplicate returns existing; other user's uuid 404 on DELETE; support grant refused; step-up required |
 | S6 | `backend/tests/integration/test_self_erasure_journal.py::test_db_restore_reopens_request_as_deferred` | journal round-trip keeps grace semantics |

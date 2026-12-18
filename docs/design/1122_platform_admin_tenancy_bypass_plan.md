@@ -438,7 +438,7 @@ Table `support_access_use` (append-only, §5.6):
 
 Index: `(grant_id, occurred_at)`. A request-level row has NULL `resource_*`.
 
-Add both tables to `backend/tests/unit/test_user_deletion_fk_coverage.py` with their
+Add both tables to `backend/tests/unit/models/test_user_deletion_fk_coverage.py` with their
 dispositions. `gdpr_erasure_service.erase_user` / `erase_organization` leave both tables alone:
 FKs SET NULL, and use rows hold ids only, no content, no names. Record that in the service
 docstring.
@@ -509,13 +509,13 @@ with `GET /users/{user_uuid}` (one segment), but keep the order explicit anyway.
   `/support-access/*` and `/users/me/support-access*` must not, or forced-MULTI community has no
   working grant path.
 - Authority per route is in §6.2.
-- Add every route to `backend/tests/unit/test_route_privilege_tiers.py`.
+- Add every route to `backend/tests/unit/auth/test_route_privilege_tiers.py`.
 
 **Audit** (`auth/audit.py` `AuditEventType`): `SUPPORT_ACCESS_REQUESTED`, `_APPROVED`, `_DENIED`,
 `_REVOKED`, `_BREAK_GLASS`, `_USED`, plus `PLATFORM_ADMIN_CONTENT_ACCESS` (forced-single bypass
 across tenants) and `PLATFORM_ADMIN_METADATA_ACCESS` (§5.4).
 - Always set `user_id` = actor, `organization_id` = target org, and `target_user_id` =
-  subject/owner. This is enforced by `tests/unit/test_audit_actor_target.py`.
+  subject/owner. This is enforced by `tests/unit/auth/test_audit_actor_target.py`.
 - Details carry `grant_uuid`, `resource_type`, `resource_uuid`, `access_level`, the route template
   and the optional decision `note` (≤ 500 chars). They **never** carry content.
 
@@ -528,7 +528,7 @@ across tenants) and `PLATFORM_ADMIN_METADATA_ACCESS` (§5.4).
 - `support_access_revoked` to the grantee. Payload: `{grant_uuid, status}`.
 
 None name a `MediaFile`, so the raw primitive is allowed. Add all four to the allowlist in
-`backend/tests/unit/test_ws_event_quarantine_discipline.py` with that reason.
+`backend/tests/unit/tooling/test_ws_event_quarantine_discipline.py` with that reason.
 
 **Cloud seam:** bump `CLOUD_SEAM_VERSION` 7 → 8 (`auth/constants.py:108`). Staff tooling in the
 managed edition now needs a grant.
@@ -709,7 +709,7 @@ when other agents are active), then run `python3 scripts/guards/audit-tests.py b
 findings. Creating an `Organization` row in a test flips auto mode to MULTI, because the cache is
 bypassed under `TESTING=true`. Paths are relative to `backend/`.
 
-`tests/unit/test_tenancy_mode.py`
+`tests/unit/access/test_tenancy_mode.py`
 1. `test_no_orgs_community_is_single`: control, green before and after.
 2. `test_active_org_row_makes_auto_multi`: fails before (`ImportError`).
 3. `test_db_error_fails_closed_to_multi_without_latching`: the first call raises and gives MULTI;
@@ -778,7 +778,7 @@ bypassed under `TESTING=true`. Paths are relative to `backend/`.
     `test_grant_detail_404_for_non_grantee`.
 37. `test_personal_break_glass_notifies_subject_and_refuses_own_workspace` (A11).
 
-`tests/unit/test_platform_bypass_discipline.py` (structural guard, in the style of
+`tests/unit/tooling/test_platform_bypass_discipline.py` (structural guard, in the style of
 `test_ws_event_quarantine_discipline.py`)
 38. AST-scan `app/api` + `app/services` + `app/utils`, failing on any site not in an allowlist
     keyed `<file>::<function>` with a written reason. Flag:
@@ -805,7 +805,7 @@ from the active upstream). Use a `--fresh` stack (`./opentr.sh start dev --fresh
 
 | Phase | Commit | Contents | Tests made green | Gate before committing |
 |---|---|---|---|---|
-| 1 | `feat(tenancy): add TENANCY_MODE and fail-closed mode detection` | §5.1, A1, A12 (compose + `.env.example`) | 1-6 | `pytest tests/unit/test_tenancy_mode.py -v`; pre-commit commit tier via `scripts/dev/safe-precommit.sh run --all-files` |
+| 1 | `feat(tenancy): add TENANCY_MODE and fail-closed mode detection` | §5.1, A1, A12 (compose + `.env.example`) | 1-6 | `pytest tests/unit/access/test_tenancy_mode.py -v`; pre-commit commit tier via `scripts/dev/safe-precommit.sh run --all-files` |
 | 2 | `security(tenancy): evaluate platform bypass on the loaded row` | §5.2 `PlatformBypass` + context split (grant resolution stubbed to "no grant"), §5.3 chokepoints, §5.4 inline sites, thumbnail, reveal, redaction subject, presign clamp, guards 38-39 | 7-18, 38, 39 | `./scripts/test/run-backend-tests.sh` (full unit/API) + `python3 scripts/guards/audit-tests.py backend/tests` at 0 + commit tier |
 | 3 | `feat(tenancy): support-access grants, use log and lifecycle API` | §5.5-5.6 (models, migration with derived number, detection arm, consistency test, service, routes, WS, audit types, seam bump), §6 contract | 19-37 | `./opentr.sh start dev` restart applies the migration cleanly over an existing DB **and** `./opentr.sh reset dev` on a `--fresh` stack (full chain); `alembic-head.py backend` prints exactly one head; full backend suite; audit-tests 0 |
 | 4 | `docs(tenancy): document operator access and the TENANCY_MODE escape hatch` | §5.7 docs, CHANGELOG, docs-site page | none | `./scripts/test/run-integration-tests.sh` (the pre-merge gate), then both pre-commit tiers (`--all-files` and `--hook-stage pre-push`) |

@@ -120,7 +120,7 @@ def test_the_same_origin_branch_works_behind_a_tls_proxy_on_a_nonstandard_port(c
     puts the browser on a port (``FRONTEND_PORT=5173``, ``PKI_HTTPS_PORT=5182``) and
     terminates TLS at nginx, so the pair below — and not the control — is what has to
     work. It only does when nginx forwards ``Host $http_host`` (port intact) and
-    ``X-Forwarded-Proto $scheme``; see ``unit/test_nginx_websocket_origin_headers.py``,
+    ``X-Forwarded-Proto $scheme``; see ``unit/tooling/test_nginx_websocket_origin_headers.py``,
     which pins that on the nginx side.
     """
     frame = _connect_and_read_first_frame(
@@ -200,7 +200,7 @@ def test_a_lan_origin_behind_a_host_rewriting_proxy_is_refused(client):
 
     With ``changeOrigin: true`` the Vite proxy sent ``Host: backend:8080``, so a
     browser at the LAN address looked cross-site. The gate is right to refuse that;
-    the fix belongs in the proxy (``unit/test_nginx_websocket_origin_headers.py``).
+    the fix belongs in the proxy (``unit/tooling/test_nginx_websocket_origin_headers.py``).
     """
     with pytest.raises(WebSocketDisconnect) as excinfo:
         with client.websocket_connect(

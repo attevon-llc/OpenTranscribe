@@ -23,7 +23,7 @@ automatically. It still does **not** replace the ``ChatSettings`` dataclass
 a real type annotation and a coded default, which cannot be synthesized from
 a tuple of specs without dynamic class construction — those three remain
 hand-declared, written to match this registry exactly, field for field and
-key for key. ``tests/unit/test_chat_flag_registry.py`` is the completeness
+key for key. ``tests/unit/chat/test_chat_flag_registry.py`` is the completeness
 test: it fails the moment this registry and those three disagree, on any of
 field set, setting key, default, or bounds — which is the drift that used to
 surface as a runtime 500 (or, for the dataclass, a ``TypeError`` in
@@ -81,7 +81,7 @@ class ChatFlagSpec:
 
 # Field order matches `services/chat/settings.SETTING_KEYS` and
 # `schemas/chat.ChatAdminSettingsUpdate` — kept in sync by
-# `tests/unit/test_chat_flag_registry.py`, not by convention alone.
+# `tests/unit/chat/test_chat_flag_registry.py`, not by convention alone.
 CHAT_FLAG_REGISTRY: tuple[ChatFlagSpec, ...] = (
     ChatFlagSpec(
         field="candidate_pool",

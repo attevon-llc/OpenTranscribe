@@ -58,7 +58,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.db.roles import APP_ROLE_SETTINGS
-from tests.query_budget import HARNESS
+from tests.fixtures.query_budget import HARNESS
 
 if __name__ == "tests.app_plan":
     raise ImportError("import this module as `app_plan`, not `tests.app_plan` (see its docstring)")

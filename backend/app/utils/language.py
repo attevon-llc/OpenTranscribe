@@ -39,7 +39,7 @@ deliberately separate from `detector_language_support`'s return value so the two
 "may a detector run" and "is a detector excused from coverage" — cannot be conflated again.
 
 The recognised vocabulary is the app's own — ``languages.WHISPER_LANGUAGES``, which is
-pinned to the Whisper tokenizer's 100 codes by ``tests/unit/test_language_normalization.py`` — plus the ISO 639-2 three-letter
+pinned to the Whisper tokenizer's 100 codes by ``tests/unit/utils/test_language_normalization.py`` — plus the ISO 639-2 three-letter
 forms (both the terminological ``/T`` and bibliographic ``/B`` spellings, which differ for about
 twenty languages) and the English names in that same table. A code outside it normalizes to
 ``None`` rather than being echoed: a two-letter string that names no language must not read
@@ -54,7 +54,7 @@ from app.core import languages
 #: ISO 639-2 (and the handful of superseded ISO 639-1 spellings) onto the codes this app
 #: stores. Both the ``/T`` and ``/B`` forms are listed where they differ, because providers
 #: emit either. Every value is asserted to be a code the app knows by
-#: ``tests/unit/test_language_normalization.py``, so a typo here cannot silently drop an alias.
+#: ``tests/unit/utils/test_language_normalization.py``, so a typo here cannot silently drop an alias.
 _ALIAS_CODES: dict[str, str] = {
     "eng": "en",
     "zho": "zh",

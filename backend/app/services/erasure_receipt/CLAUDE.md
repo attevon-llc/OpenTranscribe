@@ -1,6 +1,6 @@
 # services/erasure_receipt — GDPR Art. 17 erasure
 
-Moved intact from `backend/app/services/CLAUDE.md`. The erasure orchestration lives beside this package in `gdpr_erasure_service.py`, `gdpr_erasure_steps.py`, `gdpr_voiceprint_erasure.py`, `opensearch_erasure.py`, `media_mirror_erasure.py` and `self_erasure_service.py`.
+The erasure orchestration lives beside this package in `gdpr_erasure_service.py`, `gdpr_erasure_steps.py`, `gdpr_voiceprint_erasure.py`, `opensearch_erasure.py`, `media_mirror_erasure.py` and `self_erasure_service.py`.
 
 ## GDPR Art. 17 erasure — the three rules that are not obvious (issue #442)
 
@@ -9,7 +9,7 @@ Moved intact from `backend/app/services/CLAUDE.md`. The erasure orchestration li
 **The engine's per-file job state is a receipt store, counted by the engine.** `fs.engine_job_cache` (`stores_engine.py`) sums `JobsService.Holdings` (cached results, per-file holder files, queued or running jobs) over the captured files, before the destroy and after it; `purge_media_file` calls `Forget` in between, so the difference is what the engine forgot and anything left is a residual. An engine that cannot be asked makes the store `unverified`, never 0. It is filed under `fs` because the `erasure_receipt` key CHECK admits no `engine` group (a new group needs a migration).
 
 `gdpr_erasure_service.py` destroys the data; `privacy/ledger.py` records that it
-was asked for; `tasks/erasure_reconciliation.py` finishes what could not finish. All
+was asked for; `tasks/privacy/erasure_reconciliation.py` finishes what could not finish. All
 three are needed, and dropping any one reproduces a defect that shipped.
 
 - **The ledger must not contain the personal data it records the destruction of.** "We
@@ -29,12 +29,12 @@ three are needed, and dropping any one reproduces a defect that shipped.
   the delete (`NO ACTION`) or null the column (`SET NULL`) — and nulling it destroys the
   only key the reconciliation sweep has. Referential integrity is the property these
   columns must not have. `actor_user_id` **is** an FK, `ON DELETE SET NULL` like every
-  actor FK since v387; `tests/unit/test_user_deletion_fk_coverage.py` records the
+  actor FK since v387; `tests/unit/models/test_user_deletion_fk_coverage.py` records the
   disposition.
 - **The ledger cannot only be a table.** It lives in Postgres, so restoring a dump taken
   *before* an erasure destroys the record of the erasure along with the erasure — it
   would have to survive its own failure mode. Every entry is therefore also appended to
-  a line-delimited journal under `DATA_DIR/gdpr/`, outside the dump;
+  a line-delimited journal under the `gdpr` directory of `DATA_DIR`, outside the dump;
   `restore_from_journal` re-opens anything the database has lost, keeping the ORIGINAL
   `requested_at`/`sla_due_at` so a restore cannot buy another month of Art. 12(3) time.
   Its limit is honest: one file on one volume. Off-host replication is deployment
@@ -48,11 +48,11 @@ three are needed, and dropping any one reproduces a defect that shipped.
   entry** (issue #1353). `services/erasure_receipt/` counts every store before the destroy and
   again after it in a fresh session (`flow.begin` / `flow.finish`, around the destroy in each
   `erase_*`), stores the numbers-only `erasure_receipt` row (`receipt.persist_receipt`), schedules a
-  60 s re-check (`tasks/erasure_receipt_reverify.py`) and puts a non-`verified` outcome on
+  60 s re-check (`tasks/erasure_receipt/erasure_receipt_reverify.py`) and puts a non-`verified` outcome on
   `summary["errors"]`, which is what keeps `complete` false and the ledger entry open. A store the
   registry cannot count is `unverified`, never 0 (`measure.measure_all` maps a raise to `None`). A
   new Postgres table reachable from a user, file, speaker or organization needs a `PgStore` in
-  `stores_pg.py` or an `EXEMPT_TABLES` reason (`tests/unit/test_erasure_inventory_coverage.py`
+  `stores_pg.py` or an `EXEMPT_TABLES` reason (`tests/unit/erasure_receipt/test_erasure_inventory_coverage.py`
   derives the foreign-key closure and fails otherwise); a new OpenSearch index needs a pattern in
   `stores_external.INDEX_PATTERNS`; an edition's own stores use `register_erasure_store`. The
   deletes the canonical per-file destroy never made (lockout record, noncurrent versions, the

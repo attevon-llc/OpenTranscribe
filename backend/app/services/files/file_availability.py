@@ -10,11 +10,11 @@ A file is **unavailable** when it is
   the row's tenant in multi-tenant mode). Visibility is platform-only, including for the
   organization admin who placed an organization takedown.
 
-Every read path asks this module, never the flags: ``tests/unit/test_file_availability_single_source.py``
+Every read path asks this module, never the flags: ``tests/unit/tooling/test_file_availability_single_source.py``
 fails on a read of ``MediaFile.is_quarantined`` / ``MediaFile.deleted_at`` anywhere else in
 ``app/`` that is not allowlisted with a reason (the takedown actions, the review surfaces, and
 the destroy/erasure paths, which must see unavailable rows). Erasure and account deletion must
-INCLUDE trashed files, so ``tests/unit/test_erasure_ignores_availability.py`` forbids them to
+INCLUDE trashed files, so ``tests/unit/files/test_erasure_ignores_availability.py`` forbids them to
 import this module.
 
   * :func:`exclude_unavailable` / :func:`available_pred` - the SQL form for lists, counts and

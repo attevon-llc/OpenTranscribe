@@ -312,7 +312,7 @@ findings before any commit. One writer commits (root `CLAUDE.md`).
    the registry.
 4. `backend/app/schemas/chat.py`: `ChatAdminSettings` (`map_tier_hybrid: bool = False` after
    `:403`) **and** `ChatAdminSettingsUpdate` (`bool | None = None` after `:433`).
-5. Tests: `backend/tests/unit/test_chat_flag_registry.py` must pass unchanged, since it enumerates
+5. Tests: `backend/tests/unit/chat/test_chat_flag_registry.py` must pass unchanged, since it enumerates
    the registry. Check whether `frontend/src/components/settings/ChatAdminSettings.svelte` /
    `ChatAdminSettings.experimental.test.ts` enumerate fields. If they do, update them and add the
    i18n key to **all 12 locales** (`npm run check:i18n`). If the panel is registry-driven, record
@@ -387,7 +387,7 @@ File: `backend/app/services/chat/service.py`.
   `meta["overview_citable_suppressed"]`.
 - `scripts/bench/probe_chat_rag.py` already copies `msg_metadata` whole, so no probe change is needed
   for these. Confirm it by grepping one smoke-turn `results.json`.
-- Tests: `backend/tests/unit/test_chat_session_phases.py` must still pass (no new session held
+- Tests: `backend/tests/unit/chat/test_chat_session_phases.py` must still pass (no new session held
   across phases). Add assertions that a hybrid turn's `meta["overview"]` carries the counts and
   that a flag-off turn carries `entries_hybrid == 0`. Add a guard test: hybrid +
   `overview_citable` → `cited_entries == ()` and the suppression key is set. **Control:**

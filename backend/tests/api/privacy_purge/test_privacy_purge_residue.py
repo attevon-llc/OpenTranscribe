@@ -27,7 +27,7 @@ from tests.fixtures.privacy_purge import purge_via_api
 from tests.fixtures.privacy_purge import run_org_purge
 from tests.fixtures.privacy_purge import seed
 from tests.fixtures.privacy_purge import turn_off
-from tests.unit._fake_liveness_redis import install_fake_request_redis
+from tests.unit.support._fake_liveness_redis import install_fake_request_redis
 
 
 def test_a_clean_purge_reports_an_all_zero_residual(

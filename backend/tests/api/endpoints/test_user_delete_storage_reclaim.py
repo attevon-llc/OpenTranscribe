@@ -15,7 +15,7 @@ Two harness facts govern the tests below:
 * ``db_session`` rolls back Postgres but NOT MinIO/OpenSearch — every uploaded test
   object is cleaned up in a ``finally``.
 * In CI, object storage is unreachable but the client is REAL — tests needing live
-  MinIO are gated by ``S3_LIVE`` (the same pattern as ``tests/unit/test_multipart_upload.py``).
+  MinIO are gated by ``S3_LIVE`` (the same pattern as ``tests/unit/storage/test_multipart_upload.py``).
 """
 
 from __future__ import annotations

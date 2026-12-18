@@ -76,7 +76,7 @@ restart_frontend() {
     echo "🔄 Restarting frontend service on ${RESTART_LABEL}..."
 
     # No -t/drain here (issue #782): the frontend holds no CUDA context, so the default
-    # grace period is correct as-is. See backend/tests/unit/test_teardown_call_sites_drain.py's
+    # grace period is correct as-is. See backend/tests/unit/tooling/test_teardown_call_sites_drain.py's
     # allowlist entry for this exact line.
     local rc=0
     restart_compose restart frontend || rc=$?
@@ -208,7 +208,7 @@ stop_all_containers() {
     # directory basename).
     #
     # The two project names are parameterised ONLY so the test that drives this
-    # real loop body (backend/tests/unit/test_opentr_stop_container_scoping.py)
+    # real loop body (backend/tests/unit/tooling/test_opentr_stop_container_scoping.py)
     # can point it at a throwaway namespace instead of the live stack -- running
     # the loop unmodified against a developer's daemon destroyed 16 running
     # containers (issue #693). Nothing in this script, and nothing shipped, ever

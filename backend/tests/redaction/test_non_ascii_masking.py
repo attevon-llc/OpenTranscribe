@@ -8,7 +8,7 @@ landing somewhere else means masking the wrong characters, or leaving the ones i
 supposed to hide.
 
 That is not hypothetical here: ``services/chat/prompting.py`` documents this exact bug
-family as SHIPPED, and is tested against it with "İ" (``tests/unit/test_chat_prompting.py``).
+family as SHIPPED, and is tested against it with "İ" (``tests/unit/chat/test_chat_prompting.py``).
 An ASCII-only fixture cannot find any of it — which is also why a mutation survivor found
 with an ASCII-only fixture is only as good as that fixture.
 
@@ -41,7 +41,7 @@ class TestNonAsciiText:
     implementation of the same arithmetic lands somewhere else, and in this module
     landing somewhere else means masking the wrong characters —
     ``services/chat/prompting.py`` shipped exactly that bug family and is tested with
-    "İ" for it (``tests/unit/test_chat_prompting.py``).
+    "İ" for it (``tests/unit/chat/test_chat_prompting.py``).
     """
 
     def test_a_cjk_name_is_masked_by_code_point_not_by_byte(self):

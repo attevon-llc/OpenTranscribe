@@ -529,7 +529,7 @@ Topology notes:
   the pyannote.ai job from preprocess and poll in the post stage.
 - Lite: `post_stage_local` is never produced (refused above). `cloud-asr` is staffed on lite
   (`deploy/compose/docker-compose.lite.yml:25-29`) and the embedding stage's `cpu` queue is too; add both to
-  `tests/unit/test_lite_mode_queue_consumers.py`.
+  `tests/unit/transcription/test_lite_mode_queue_consumers.py`.
 
 ### C4. The post stage: one task, engine-parametrised
 
@@ -951,7 +951,7 @@ plan as the one decision point).
 No pipeline consumer changes yet (pure addition), so it cannot regress transcription.
 
 Tests (red first):
-- `backend/tests/unit/test_pipeline_plan.py`: table-driven over the full C3 matrix (every cell,
+- `backend/tests/unit/transcription/test_pipeline_plan.py`: table-driven over the full C3 matrix (every cell,
   incl. lite rows and every error/warning code), asserting `engine`, `execution`, `queue`,
   `where`, `speaker_hints`, issues. Include must-differ controls (e.g. `pyannote`+local_gpu must
   NOT resolve to `inline_local`), so an "always local" resolver fails.
@@ -963,7 +963,7 @@ Tests (red first):
   (monkeypatch requests to raise).
 - `backend/tests/api/test_asr_status_capabilities.py`: OpenAI `whisper-1` -> `supports_diarization
   False`, `gpt-4o-transcribe-diarize` -> True.
-- `backend/tests/unit/test_asr_catalog_timestamp_granularity.py`: every provider/model has
+- `backend/tests/unit/asr/test_asr_catalog_timestamp_granularity.py`: every provider/model has
   `timestamp_granularity`; for each provider, feed its parser a recorded fixture response (the
   provider unit tests already hold these) and assert the parsed `ASRResult` matches the declared
   granularity (words with times present for `word`; segments with `end > start` for `segment`;
@@ -1022,14 +1022,14 @@ Tests (red first; each must fail on HEAD):
   dispatched with `pipeline_task_id`; missing key -> file ERROR with the fixed sentence.
 - `backend/tests/unit/test_task_session_lifetime.py`: add `rediarize_task` cloud branch (HTTP
   with no open scope, `>= 2` scopes opened).
-- `backend/tests/unit/test_lite_mode_queue_consumers.py`: new routes (`cloud-asr` for the post
+- `backend/tests/unit/transcription/test_lite_mode_queue_consumers.py`: new routes (`cloud-asr` for the post
   stage) have lite consumers.
 - `backend/tests/unit/test_gpu_split_skips_post_stage.py`: split enabled + `pyannote` -> queue
   `gpu`, not `gpu-transcribe`.
 - Migration test (follow the existing pattern under `backend/tests/` for data migrations; see
   `backend/app/db/CLAUDE.md`): the four user shapes (no key + local -> rewritten; key + local ->
   kept; no key + cloud -> kept; other values -> untouched).
-- `backend/tests/unit/test_requested_options.py`: a re-run of a file whose stored source is
+- `backend/tests/unit/transcription/test_requested_options.py`: a re-run of a file whose stored source is
   `pyannote` keeps it (no bool->provider mapping left).
 - `backend/tests/unit/test_post_stage_resegments.py`: a word-timed transcript whose single
   segment spans two turns comes out of the post stage as two segments (red on HEAD: rediarize
@@ -1054,10 +1054,10 @@ Sub-step: `openai_provider.py` requests `timestamp_granularities=["word"]` for `
 only with a recorded real response fixture proving word times; otherwise leave `segment`.
 
 Tests (red first):
-- `backend/tests/unit/test_asr_diarization_adapter.py`: words with speakers -> coalesced turns;
+- `backend/tests/unit/asr/test_asr_diarization_adapter.py`: words with speakers -> coalesced turns;
   no words -> segment turns; returned object exposes no text; `enable_diarization=True` and hints
   forwarded; a text-only provider is refused at construction.
-- `backend/tests/unit/test_merge_unification_equivalence.py`: for a corpus of fixture
+- `backend/tests/unit/diarization/test_merge_unification_equivalence.py`: for a corpus of fixture
   (ASR words, diarization turns) pairs, `assign_speakers` agrees with the old midpoint merge on
   >= 99% of words (measure on HEAD first and record the number in the test docstring; any
   difference must be explained, e.g. overlap-aware wins at turn edges). Delete the old merge only
@@ -1155,7 +1155,7 @@ Tests (red first):
   on `cloud-asr`; lite + any diarizing source -> embedding task on `cpu` (voiceprints still run).
 - `backend/tests/api/test_lite_settings_refusals.py`: every endpoint in E10 returns its 409 code
   on lite and 200 on full (control).
-- `backend/tests/unit/test_lite_mode_queue_consumers.py`: unchanged consumer set still covers
+- `backend/tests/unit/transcription/test_lite_mode_queue_consumers.py`: unchanged consumer set still covers
   every route (no exemption added).
 - Migration test: lite + `local` + speakers model -> `provider`; lite + `local` + text-only ->
   untouched; full -> no-op.
@@ -1250,9 +1250,9 @@ Tests (red first):
 - `backend/tests/unit/test_processing_provenance_record.py`: concurrent `record_step` for three
   steps from three sessions leaves all three (red against a read-modify-write implementation);
   entry rejects `base_url`/`api_key` fields.
-- `backend/tests/unit/test_processing_provenance_build.py`: historical row -> legacy/none mapping
+- `backend/tests/unit/files/test_processing_provenance_build.py`: historical row -> legacy/none mapping
   incl. ambiguous `pyannote` -> `where: null`; new row -> full.
-- `backend/tests/unit/test_diarization_provider_ids.py`: pyannote.ai reports `pyannote.ai`, local
+- `backend/tests/unit/diarization/test_diarization_provider_ids.py`: pyannote.ai reports `pyannote.ai`, local
   engines report `native`/`pyannote` (red on HEAD: both say `pyannote`).
 - `backend/tests/api/test_file_detail_processing_steps.py` and
   `backend/tests/api/test_my_files_status_processing_steps.py`: the six steps present, shared

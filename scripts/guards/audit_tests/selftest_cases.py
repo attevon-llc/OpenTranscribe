@@ -364,7 +364,7 @@ SELFTEST_CLEAN: tuple[str, ...] = (
     '        read(file_id=1)\n',
     # A return AFTER an assertion: the rest of the test is genuinely conditional. Four of the
     # five bare returns in this tree are this shape (e2e/test_chat.py, e2e/test_mfa.py,
-    # unit/test_auth_config_has_readers.py) and firing on them makes the detector noise.
+    # unit/auth/test_auth_config_has_readers.py) and firing on them makes the detector noise.
     'def test_a(client):\n'
     '    assert client.get("/x").status_code == 200\n'
     '    if not llm_configured():\n'
@@ -385,7 +385,7 @@ SELFTEST_CLEAN: tuple[str, ...] = (
     '    monkeypatch.setattr(svc, "fetch", fake_fetch)\n'
     '    assert svc.run() == 1\n',
     # A self-comparison BESIDE real assertions pins determinism of a value the others already
-    # constrain. unit/test_chat_retrieval.py::test_scope_hash_is_order_independent, verbatim.
+    # constrain. unit/chat/test_chat_retrieval.py::test_scope_hash_is_order_independent, verbatim.
     'def test_scope_hash_is_order_independent():\n'
     '    assert scope_hash(["b", "a"]) == scope_hash(["a", "b"])\n'
     '    assert scope_hash(None) == scope_hash(None)\n'
@@ -456,7 +456,7 @@ SELFTEST_PATH_CASES: tuple[tuple[str, str, str], ...] = (
         # ...and the same body mislabelled by MARKER, which is the stronger claim: a
         # `-m integration` run selects it as real-engine coverage.
         'external-service-mock',
-        'unit/test_search_chunk_pruning.py',
+        'unit/search/test_search_chunk_pruning.py',
         'pytestmark = pytest.mark.integration\n' + _FIXTURE_RESOLUTION_SOURCE,
     ),
 )
@@ -475,7 +475,7 @@ SELFTEST_PATH_CLEAN: tuple[tuple[str, str], ...] = (
     # nothing. Fixture resolution must not turn "uses a fake" into a finding on its own —
     # 388 tests in this tree substitute a service and 264 of them are only visible through
     # this resolution, so a claim-side slip would report all of them.
-    ('unit/test_search_chunk_pruning.py', _FIXTURE_RESOLUTION_SOURCE),
+    ('unit/search/test_search_chunk_pruning.py', _FIXTURE_RESOLUTION_SOURCE),
 )
 
 #: ``(category, path, source)`` where the category must fire **exactly once**.

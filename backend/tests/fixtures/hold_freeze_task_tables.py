@@ -1,4 +1,4 @@
-"""Celery-task tables of the legal-hold freeze gate (``unit/test_hold_freeze_coverage.py``).
+"""Celery-task tables of the legal-hold freeze gate (``unit/holds/test_hold_freeze_coverage.py``).
 
 Pure data, split from the gate by concern: which task reaches the hold guard by which chain, and
 why every other task cannot change a held file. A task the tables do not classify fails the gate.

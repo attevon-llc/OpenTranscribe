@@ -39,7 +39,7 @@ services:
     # The suffix is the sha256 of the whole build CONTEXT, truncated to 8 hex — the context,
     # not just the Dockerfile, because anything a future `COPY` adds to ./deploy/compose/dev/keycloak is
     # equally baked into the image. Change the context, the tag no longer exists locally, and
-    # compose builds. backend/tests/unit/test_keycloak_image_tag_tracks_dockerfile.py
+    # compose builds. backend/tests/unit/tooling/test_keycloak_image_tag_tracks_dockerfile.py
     # recomputes it and fails the fast unit suite if the two drift, so this cannot be
     # forgotten — it is not a convention, it is a gate.
     #

@@ -7,7 +7,7 @@ name"). The models use no naming convention, so ``op.f()`` is not the fix here: 
 spelled out. R8: a revision imports only ``alembic``, ``sqlalchemy`` and the standard library,
 so a later change to the application cannot change what a shipped revision does.
 
-The R1-R6 tests live in ``tests/unit/test_guard_migration_safety.py``.
+The R1-R6 tests live in ``tests/unit/tooling/test_guard_migration_safety.py``.
 """
 
 from __future__ import annotations

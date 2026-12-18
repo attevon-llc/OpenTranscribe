@@ -64,7 +64,7 @@ def flower_authz(
             than as dependencies** because they raise 403; nginx's
             ``auth_request`` treats only 401 as "not authenticated" and forwards
             403 verbatim, so every denial is normalized to 401 here. That is why
-            this route is waived in ``tests/unit/test_lifecycle_gate_coverage.py``
+            this route is waived in ``tests/unit/startup/test_lifecycle_gate_coverage.py``
             — it enforces the gate, just not through the dependency tree.
     """
     from app.core.capabilities import capability_enabled

@@ -8,7 +8,7 @@ the cluster went on to create the index. 133 setups errored and the indexes they
 created leaked, which then kept every erasure receipt ``unverified`` (``os.unclassified``).
 
 Two rules follow, and the teardown-discipline guard
-(``unit/test_test_artifact_teardown_discipline.py``) enforces both:
+(``unit/tooling/test_test_artifact_teardown_discipline.py``) enforces both:
 
 * the creation runs INSIDE the ``try`` whose ``finally`` deletes the index, because a timed-out
   create may still have created it, and the delete tolerates a missing index (404);

@@ -15,8 +15,8 @@ import uuid
 import pytest
 import redis
 
-from tests.docker_ops import remove_container
-from tests.docker_ops import run_container
+from tests.fixtures.docker_ops import remove_container
+from tests.fixtures.docker_ops import run_container
 from tests.fixtures.net import free_port
 
 READY_TIMEOUT_SECONDS = 20

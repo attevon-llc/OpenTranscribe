@@ -25,8 +25,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page
 
-from tests.env_gate import gate_enabled
-from tests.stack_preflight import observed_ports
+from tests.fixtures.env_gate import gate_enabled
+from tests.fixtures.stack_preflight import observed_ports
 
 # Skip entire module unless PKI E2E is explicitly enabled
 pytestmark = pytest.mark.skipif(

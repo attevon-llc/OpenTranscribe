@@ -504,7 +504,7 @@ Tests and builds run once per batch; targeted tests per PR.
 - Everything in §4.
 - Move SplitMix64 to `app/utils/splitmix64.py`; the synthetic tier's byte-identity tests guard it.
 - Add `docker-compose.gpu-multi.yml` + `--gpu-devices`, with the overlay isolated on `--fresh`
-  (extend `backend/tests/unit/test_opentr_fresh_aux_isolation.py`).
+  (extend `backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py`).
 - Dependency: #1172 merged.
 
 **Verification:**

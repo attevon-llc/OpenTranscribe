@@ -21,7 +21,7 @@ from app.auth.direct_auth import create_access_token
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.config import settings
 from app.schemas.user import TokenPayload
-from tests.jwt_compat import jwt
+from tests.fixtures.jwt_compat import jwt
 from tests.unit.auth_dependencies._helpers import _persist_user
 from tests.unit.auth_dependencies._helpers import _real_request
 from tests.unit.auth_dependencies._helpers import _request

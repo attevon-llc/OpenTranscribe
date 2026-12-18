@@ -12,7 +12,7 @@ its value with an empty one, and an empty project is "not a compose container" t
 Shell twin: ``scripts/lib/compose-labels.sh`` (``cl_blank_label_args``), used by the gate image
 build. The reason in full: ``scripts/lib/gate-container.sh`` (``gc_build``).
 
-Stdlib only: loaded by path from ``backend/tests/docker_ops.py`` and ``scripts/release``.
+Stdlib only: loaded by path from ``backend/tests/fixtures/docker_ops.py`` and ``scripts/release``.
 """
 
 from __future__ import annotations

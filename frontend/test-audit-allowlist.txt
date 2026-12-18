@@ -1,5 +1,5 @@
 # Allowlist for `node scripts/audit-frontend-tests.mjs` (the vitest counterpart of
-# `scripts/guards/audit-tests.py` + `backend/tests/audit-allowlist.txt`).
+# `scripts/guards/audit-tests.py` + `backend/tests/parity/audit-allowlist.txt`).
 #
 # Format, one per line:
 #     <path relative to frontend/src>::<full test name>::<category>  # reason

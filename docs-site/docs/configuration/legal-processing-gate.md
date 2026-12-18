@@ -10,6 +10,8 @@ more [legal documents](../legal/legal-documents.md) before anything processes th
 
 ## Settings
 
+{/*shot: legal-processing-gate*/}
+
 Two database-backed settings, changed in the admin UI with no restart and audited as
 `admin.settings.change`:
 

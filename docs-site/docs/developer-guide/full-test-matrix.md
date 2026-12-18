@@ -67,7 +67,7 @@ follows (the fifth field of `test-matrix.sh`'s `LEGS` table, shown by `--list`):
 So exit `4` means "operator abort" in one and "not measured" in the other. Declaring it per leg
 is what lets the dispatcher report a smoke script's honest *"there is no running ot-engine
 container"* as a `SKIP` with that reason, instead of misreading it as an abort.
-`backend/tests/unit/test_test_matrix_execution.py` fails if a leg's contract stops matching the
+`backend/tests/unit/tooling/test_test_matrix_execution.py` fails if a leg's contract stops matching the
 script it wraps, if a leg names a path that does not exist, or if the placeholder ever returns.
 
 Time budget follows from this being real: Stage 1 is minutes, Stage 2 is hours, Stage 3 is hours.

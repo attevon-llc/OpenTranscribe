@@ -7,7 +7,7 @@ paginated transcript (including segments not yet loaded in the browser).
 """
 
 from app.services.search.hybrid_search_service import HybridSearchService
-from tests.helpers import caller_access_gate
+from tests.fixtures.helpers import caller_access_gate
 
 FILE_UUID = "11111111-2222-3333-4444-555555555555"
 

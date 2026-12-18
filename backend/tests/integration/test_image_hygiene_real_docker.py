@@ -1,4 +1,4 @@
-"""Real-docker half of the image-hygiene checks (unit half: tests/unit/test_image_hygiene.py).
+"""Real-docker half of the image-hygiene checks (unit half: tests/unit/tooling/test_image_hygiene.py).
 
 1. ``backend/.dockerignore`` is cross-checked against BuildKit itself: a synthetic context
    holding every denylisted name at the root and nested is sent with the real ignore file and

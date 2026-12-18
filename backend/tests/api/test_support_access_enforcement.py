@@ -22,7 +22,7 @@ from app.models.tag import Tag
 from app.services.access.platform_bypass import SupportGrantView
 from app.services.access.platform_bypass import build_bypass
 from app.services.tags.tag_service import normalize_tag_name
-from tests.state_resets import reset_tenancy_mode_cache
+from tests.fixtures.state_resets import reset_tenancy_mode_cache
 
 
 def _code(response) -> str:

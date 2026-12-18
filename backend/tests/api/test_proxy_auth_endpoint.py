@@ -1,6 +1,6 @@
 """``POST /api/auth/proxy/authenticate`` and the per-request consistency check.
 
-The unit suite (``tests/unit/test_proxy_header_auth.py``) covers the trust rules in
+The unit suite (``tests/unit/auth/test_proxy_header_auth.py``) covers the trust rules in
 isolation. This one exercises them through the real router, because two of the
 feature's properties only exist at that level:
 

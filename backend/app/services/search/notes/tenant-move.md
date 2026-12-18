@@ -33,7 +33,7 @@ add a second engine beside it. Differences, each with a reason:
 by a `rebuild`/`copy` through its whole window. A `tenant_move` in its window (`swapped`) does NOT
 hold it: its window is per tenant (`uq_search_index_run_open_move_org` / `_personal`). So a move and a
 rebuild exclude each other while either runs, but one tenant's week of retention never blocks the
-others. `models.search_index_run.ACTIVE_STATES_SQL` is the one statement of that rule (the test twin is `tests/unit/_rebuild_run_store.holds_slot`).
+others. `models.search_index_run.ACTIVE_STATES_SQL` is the one statement of that rule (the test twin is `tests/unit/support/_rebuild_run_store.holds_slot`).
 
 ## Where it stands is read from Postgres
 

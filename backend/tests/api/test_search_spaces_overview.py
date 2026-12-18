@@ -19,7 +19,7 @@ from app.services.embeddings import registry
 from app.services.embeddings.space import SpaceIdentity
 from app.services.search import space_admin
 from app.services.search import space_queries
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 SPACES = "/api/search/spaces"
 ALLOW = "/api/search/allowed-models"

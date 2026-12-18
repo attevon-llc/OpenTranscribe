@@ -7,7 +7,7 @@ import uuid
 import pytest
 
 from app.models.speaker import SpeakerProfile
-from tests.commit_counter import endpoint_commits
+from tests.api.commit_counter import endpoint_commits
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")
 

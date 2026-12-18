@@ -31,7 +31,7 @@ findings, so a report without an arch segment cannot say which binary it describ
 
 `*-trivy.json`, `*-grype.json` and `*-sbom.json` are gitignored: they are large and regenerate in
 minutes from a published tag. Do not commit a report under a name no scanner writes;
-`backend/tests/unit/test_security_reports_are_regenerable.py` fails on one.
+`backend/tests/unit/tooling/test_security_reports_are_regenerable.py` fails on one.
 
 ## Generating and publishing
 

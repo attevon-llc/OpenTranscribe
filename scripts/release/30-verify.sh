@@ -72,19 +72,19 @@ fi
 
 # Structural gates that need no service
 if backend/venv/bin/pytest -o addopts="" -q \
-    backend/tests/unit/test_alembic_chain.py \
-    backend/tests/unit/test_model_registration.py \
-    backend/tests/unit/test_release_manifest.py \
-    backend/tests/unit/test_install_upgrade_scripts.py \
-    backend/tests/unit/test_upgrade_rollback.py \
-    backend/tests/unit/test_upgrade_backup_restore_arms.py \
-    backend/tests/unit/test_installer_download.py \
-    backend/tests/unit/test_release_signing_verify.py \
-    backend/tests/unit/test_env_example_coverage.py >/dev/null 2>&1; then
+    backend/tests/unit/db/test_alembic_chain.py \
+    backend/tests/unit/db/test_model_registration.py \
+    backend/tests/unit/tooling/test_release_manifest.py \
+    backend/tests/unit/tooling/test_install_upgrade_scripts.py \
+    backend/tests/unit/tooling/test_upgrade_rollback.py \
+    backend/tests/unit/tooling/test_upgrade_backup_restore_arms.py \
+    backend/tests/unit/tooling/test_installer_download.py \
+    backend/tests/unit/tooling/test_release_signing_verify.py \
+    backend/tests/unit/core/test_env_example_coverage.py >/dev/null 2>&1; then
     record structural-tests pass
 else
     record structural-tests fail "alembic chain / models / manifest / install+upgrade scripts / env coverage" \
-        "backend/venv/bin/pytest -o addopts='' backend/tests/unit/test_alembic_chain.py backend/tests/unit/test_model_registration.py backend/tests/unit/test_release_manifest.py backend/tests/unit/test_env_example_coverage.py"
+        "backend/venv/bin/pytest -o addopts='' backend/tests/unit/db/test_alembic_chain.py backend/tests/unit/db/test_model_registration.py backend/tests/unit/tooling/test_release_manifest.py backend/tests/unit/core/test_env_example_coverage.py"
 fi
 
 # Docs build — the only thing that catches a duplicate blog slug or an undefined

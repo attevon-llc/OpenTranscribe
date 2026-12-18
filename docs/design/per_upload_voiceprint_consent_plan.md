@@ -179,16 +179,16 @@ Watch each red in a `git archive HEAD` tree (`mktemp -d -t ot-redcheck.XXXXXX`).
 
 | # | File::test | Asserts |
 |---|---|---|
-| C1 | `backend/tests/unit/test_privacy_file_consent.py::test_declined_file_denies_with_locked_by_file` | |
+| C1 | `backend/tests/unit/privacy/test_privacy_file_consent.py::test_declined_file_denies_with_locked_by_file` | |
 | C2 | `::test_granted_file_does_not_override_org_off` (restrict-only) | |
 | C3 | `::test_required_setting_denies_unspecified` | |
 | C4 | `::test_file_layer_runs_before_hooks_and_hooks_get_file_id` | hook spy sees `media_file_id` |
-| C5 | `backend/tests/unit/test_write_backstop_file_aware.py::test_backstop_refuses_declined_file_even_when_subject_cached_allowed` | cache warm then opt-out → refused immediately |
+| C5 | `backend/tests/unit/privacy/test_write_backstop_file_aware.py::test_backstop_refuses_declined_file_even_when_subject_cached_allowed` | cache warm then opt-out → refused immediately |
 | C6 | `::test_bulk_write_skips_only_declined_entries` | |
 | C7 | `backend/tests/api/test_upload_voiceprint_consent.py` | prepare stores state; complete may downgrade, not upgrade; invalid value 422 |
 | C8 | `backend/tests/api/test_file_voiceprint_consent_endpoint.py` | owner only; non-owner 404; support grant refused; opt-out dispatches purge with files scope |
 | C9 | `backend/tests/integration/test_file_opt_out_purge.py` (live OpenSearch + Postgres, isolated `--fresh` stack) | file A declined after processing: A's speaker docs gone, residual 0, profile centroid equals B-only vector, B untouched |
-| C10 | `backend/tests/unit/test_profile_centroid_excludes_declined.py` | |
+| C10 | `backend/tests/unit/privacy/test_profile_centroid_excludes_declined.py` | |
 | C11 | migration test: upgrade twice idempotent; default `unspecified`; downgrade refuses with declined rows | |
 | C12 | vitest `UploadStepSpeakers.voiceprintConsent.test.ts`; Playwright `backend/tests/e2e/test_upload_voiceprint_consent.py` (uploads a test file, deletes it after) | |
 

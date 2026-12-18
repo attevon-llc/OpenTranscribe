@@ -44,7 +44,7 @@ while (($# > 0)); do
 done
 
 # shellcheck source=scripts/lib/smoke-verdict.sh
-source "$SCRIPT_DIR/../../scripts/lib/smoke-verdict.sh"
+source "$SCRIPT_DIR/../lib/smoke-verdict.sh"
 
 # Nothing resolvable is NOT MEASURED (4), never a pass: a stack that never came up "passes" a
 # GPU-absence check for the wrong reason.

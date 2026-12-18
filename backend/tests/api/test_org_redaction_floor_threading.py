@@ -34,7 +34,7 @@ from app.models.organization import OrganizationMembership
 from app.models.transcript_segment import TranscriptSegment
 from app.services.organizations.tenant_limits import RedactionFloor
 from app.services.organizations.tenant_limits import set_redaction_floor_resolver
-from tests.state_resets import reset_resolvers
+from tests.fixtures.state_resets import reset_resolvers
 
 FORCED_WORD = "acquisition"
 CLEAN_TEXT = "the quarterly numbers look fine"

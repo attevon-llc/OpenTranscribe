@@ -1,6 +1,6 @@
 """Gap-filling characterization tests for the user LLM settings endpoints.
 
-``backend/tests/test_llm_settings.py`` exercises the model/schema/service internals
+``backend/tests/api/test_llm_settings.py`` exercises the model/schema/service internals
 with a mocked DB. The ownership/authz
 ``require_resource_owner`` details for this module are already snapshot-pinned in
 ``test_ownership_contracts.py``. This suite adds the ungated, live-DB coverage

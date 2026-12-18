@@ -8,7 +8,7 @@ it. The controller then trips ``assert not crashitem`` in ``DSession.worker_work
 message nowhere in the output. That cost a debugging lane on 2026-12-09: a stack whose
 ``allow_registration`` had been switched off read as a crash in an unrelated playback test.
 
-Kept dependency-free (pytest only) so ``tests/unit/test_e2e_session_guards.py`` can run both
+Kept dependency-free (pytest only) so ``tests/unit/tooling/test_e2e_session_guards.py`` can run both
 plugins in a real xdist session without the e2e conftest's stack-bound imports.
 """
 

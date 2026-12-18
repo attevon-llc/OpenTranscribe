@@ -40,7 +40,7 @@ usage() {
     sed -n '2,/^set -uo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
-# --- pure classifiers (unit-tested: backend/tests/unit/test_lan_harness_script.py) ---------
+# --- pure classifiers (unit-tested: backend/tests/unit/tooling/test_lan_harness_script.py) ---------
 
 # curl exit codes that mean "nothing answered": 7 refused, 28 timeout, 52 empty reply, 56 reset.
 port_rc_is_closed() {

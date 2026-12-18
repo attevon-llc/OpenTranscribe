@@ -1,4 +1,4 @@
-//! A batch through any [`Executor`]: cut into passes, padded, run, read back and reassembled.
+//! A batch through any `Executor`: cut into passes, padded, run, read back and reassembled.
 //!
 //! The one driver of the device path, shared by the CUDA backend and the host emulation, so the
 //! CPU tests exercise the same pass splitting, padding and row bookkeeping the GPU runs.
@@ -22,7 +22,7 @@ pub struct Programs {
 }
 
 impl Programs {
-    /// The programs of `manifest`. The CUDA backend checks [`families::support`] first; the
+    /// The programs of `manifest`. The CUDA backend checks `families::support` first; the
     /// host emulation runs any width.
     ///
     /// # Errors
@@ -37,25 +37,13 @@ impl Programs {
     /// # Errors
     ///
     /// As [`Self::new`].
-    pub fn at(manifest: &Manifest, precision: Precision) -> Result<Self, EncoderError> {
+    pub(crate) fn at(manifest: &Manifest, precision: Precision) -> Result<Self, EncoderError> {
         crate::heads::device::support(manifest).map_err(EncoderError::Unsupported)?;
         Ok(Self {
             manifest: manifest.clone(),
             precision,
             built: Vec::new(),
         })
-    }
-
-    /// The precision the programs run in.
-    #[must_use]
-    pub fn precision(&self) -> Precision {
-        self.precision
-    }
-
-    /// The model's manifest.
-    #[must_use]
-    pub fn manifest(&self) -> &Manifest {
-        &self.manifest
     }
 
     /// The program of `key`.
@@ -80,7 +68,7 @@ impl Programs {
 
     /// Every key the model may run: rows up to its `max_seq_length`.
     #[must_use]
-    pub fn keys(&self) -> Vec<PassKey> {
+    pub(crate) fn keys(&self) -> Vec<PassKey> {
         graph::keys(self.manifest.max_seq_length)
     }
 
@@ -115,7 +103,7 @@ impl Programs {
 /// What a model takes on the device, known before it loads: what the VRAM governor leases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Footprint {
-    /// Bytes of its weights as [`crate::device::weights::DeviceWeights::upload`] stores them: two
+    /// Bytes of its weights as `crate::device::weights::DeviceWeights::upload` stores them: two
     /// per value, four for the tensors the heads keep in FP32 (four for every value in
     /// [`Precision::Fp32`]).
     pub weights_bytes: u64,
@@ -217,7 +205,7 @@ fn pass<E: Executor + ?Sized>(
 /// # Errors
 ///
 /// [`EncoderError`] when the batch does not fit the model or a pass fails.
-pub fn run<E: Executor + ?Sized>(
+pub(crate) fn run<E: Executor + ?Sized>(
     exec: &mut E,
     programs: &mut Programs,
     batch: &TokenBatch,
@@ -237,7 +225,7 @@ pub fn run<E: Executor + ?Sized>(
 /// # Errors
 ///
 /// [`EncoderError::Shape`] when the batch needs more than one pass; as [`run`] otherwise.
-pub fn stages<E: Executor + ?Sized>(
+pub(crate) fn stages<E: Executor + ?Sized>(
     exec: &mut E,
     programs: &mut Programs,
     batch: &TokenBatch,

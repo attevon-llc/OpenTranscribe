@@ -2,7 +2,7 @@
 //! host reads back.
 //!
 //! [`crate::families`] and [`crate::heads::device`] write a [`Program`] for a model and a
-//! [`PassKey`]; an [`Executor`] runs it. The CUDA executor launches each [`Op`] on the `nn` and
+//! [`PassKey`]; an `Executor` runs it. The CUDA executor launches each [`Op`] on the `nn` and
 //! Whisper kernels or as a cuBLASLt product (and records the whole pass as one CUDA graph); the
 //! emulator ([`crate::emulate`]) runs the same program on the host with the kernels' host
 //! references. Writing the pass once as data is what lets the CPU tests check its bookkeeping
@@ -24,7 +24,7 @@ use crate::reference::Stages;
 /// Where a model's activations live and its products round.
 ///
 /// - [`Precision::Fp16`]: the device default. Weights and the four activation buffers
-///   ([`Buf::HALF`]) are FP16, products accumulate in FP32 and round once.
+///   (`Buf::HALF`) are FP16, products accumulate in FP32 and round once.
 /// - [`Precision::Fp32`]: the FP32 mode (GLiNER-PII's backbone by default). The same
 ///   program runs with FP32 weights and FP32 activation buffers, FP32 products (TF32 off) and
 ///   the FP32 entries of the kernels; in the host emulation ([`crate::emulate`]) nothing is
@@ -58,13 +58,13 @@ pub enum Buf {
 
 impl Buf {
     /// The FP16 buffers, in arena order.
-    pub const HALF: [Self; 4] = [Self::X, Self::Dx, Self::Mid, Self::Wide];
+    pub(crate) const HALF: [Self; 4] = [Self::X, Self::Dx, Self::Mid, Self::Wide];
     /// The FP32 buffers, in arena order.
-    pub const FLOAT: [Self; 2] = [Self::F0, Self::F1];
+    pub(crate) const FLOAT: [Self; 2] = [Self::F0, Self::F1];
 
     /// Whether the buffer holds FP32 values (else FP16).
     #[must_use]
-    pub fn is_f32(self) -> bool {
+    pub(crate) fn is_f32(self) -> bool {
         matches!(self, Self::F0 | Self::F1)
     }
 }
@@ -81,7 +81,7 @@ pub struct Region {
 impl Region {
     /// `len` elements of `buf`.
     #[must_use]
-    pub fn new(buf: Buf, len: usize) -> Self {
+    pub(crate) fn new(buf: Buf, len: usize) -> Self {
         Self { buf, len }
     }
 }
@@ -162,7 +162,7 @@ pub enum Op {
         head_dim: usize,
         /// Score scale, `1 / sqrt(head_dim)`.
         scale: f32,
-        /// The bias table's layout name ([`crate::layout::REL_BIAS`]).
+        /// The bias table's layout name (`crate::layout::REL_BIAS`).
         table: String,
     },
     /// DeBERTa-v2's unfused disentangled attention (`ot_nn::kernels::deberta`) of the pass's
@@ -329,11 +329,11 @@ pub struct ArenaSizes {
     pub rel: [usize; 2],
     /// [`Self::rel`] of the FP32 mode, whose probabilities are FP32.
     pub rel32: [usize; 2],
-    /// FP16 buffers, [`Buf::HALF`] order.
+    /// FP16 buffers, `Buf::HALF` order.
     pub half: [usize; 4],
     /// The same buffers in FP32, for a model in [`Precision::Fp32`].
     pub single: [usize; 4],
-    /// FP32 buffers, [`Buf::FLOAT`] order.
+    /// FP32 buffers, `Buf::FLOAT` order.
     pub float: [usize; 2],
     /// Token ids (and token types) of a pass.
     pub tokens: usize,
@@ -359,7 +359,7 @@ impl ArenaSizes {
 
     /// Whether every buffer of `self` holds `need`.
     #[must_use]
-    pub fn holds(&self, need: &Self) -> bool {
+    pub(crate) fn holds(&self, need: &Self) -> bool {
         *self == self.max(*need)
     }
 
@@ -403,7 +403,7 @@ impl Program {
 
     /// The arena this program needs in `precision`.
     #[must_use]
-    pub fn needs_at(&self, precision: Precision) -> ArenaSizes {
+    pub(crate) fn needs_at(&self, precision: Precision) -> ArenaSizes {
         let mut s = ArenaSizes {
             tokens: self.key.tokens(),
             rows: self.key.class,
@@ -471,7 +471,7 @@ impl Program {
 impl Op {
     /// Every region the operation touches.
     #[must_use]
-    pub fn regions(&self) -> Vec<Region> {
+    pub(crate) fn regions(&self) -> Vec<Region> {
         match self {
             Self::Embed { out, .. } => vec![*out],
             Self::Linear { gemm, .. } | Self::LinearF32(gemm) | Self::DenseF32(gemm) => {
@@ -496,7 +496,7 @@ impl Op {
 /// The device inputs of one pass: ids and token types padded to `class × bucket`, a length per
 /// row. Rows past the batch's are one pad token long; their outputs are dropped.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PassInputs {
+pub(crate) struct PassInputs {
     /// `[class · bucket]` token ids.
     pub ids: Vec<i32>,
     /// `[class · bucket]` token types, when the family has them.
@@ -511,7 +511,7 @@ impl PassInputs {
     /// # Errors
     ///
     /// [`EncoderError::Shape`] when the rows do not fit the key or an id does not fit an `i32`.
-    pub fn new(
+    pub(crate) fn new(
         batch: &TokenBatch,
         rows: std::ops::Range<usize>,
         key: PassKey,
@@ -560,7 +560,7 @@ impl PassInputs {
 }
 
 /// Runs programs: the CUDA device, or the host emulation of it.
-pub trait Executor {
+pub(crate) trait Executor {
     /// Writes a pass's inputs where the next [`Executor::execute`] reads them.
     ///
     /// # Errors

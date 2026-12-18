@@ -1,4 +1,4 @@
-//! The CUDA [`Executor`]: each [`Op`] as a kernel launch or a cuBLASLt product, and each pass
+//! The CUDA `Executor`: each [`Op`] as a kernel launch or a cuBLASLt product, and each pass
 //! shape recorded once as a CUDA graph.
 //!
 //! **Products (WN plan F7, cudakit guide section 5).** A linear layer with a bias is

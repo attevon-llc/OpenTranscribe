@@ -11,7 +11,13 @@ use crate::reference::ops::{linear, tanh};
 
 /// One vector per row, `[rows][d]`, from the hidden state `[rows][seq][d]`.
 #[must_use]
-pub fn pool(hidden: &[f32], lengths: &[usize], seq: usize, d: usize, mode: Pooling) -> Vec<f32> {
+pub(crate) fn pool(
+    hidden: &[f32],
+    lengths: &[usize],
+    seq: usize,
+    d: usize,
+    mode: Pooling,
+) -> Vec<f32> {
     let mut out = Vec::with_capacity(lengths.len() * d);
     for (r, &len) in lengths.iter().enumerate() {
         let row = &hidden[r * seq * d..(r + 1) * seq * d];
@@ -41,7 +47,7 @@ pub fn pool(hidden: &[f32], lengths: &[usize], seq: usize, d: usize, mode: Pooli
 
 /// One `Dense` layer over `[rows][in]`.
 #[must_use]
-pub fn dense(x: &[f32], layer: &DenseLayer, w: &[f32], b: Option<&[f32]>) -> Vec<f32> {
+pub(crate) fn dense(x: &[f32], layer: &DenseLayer, w: &[f32], b: Option<&[f32]>) -> Vec<f32> {
     let mut y = linear(x, layer.in_features, w, b);
     if layer.activation == DenseActivation::Tanh {
         y.iter_mut().for_each(|v| *v = tanh(*v));
@@ -50,7 +56,7 @@ pub fn dense(x: &[f32], layer: &DenseLayer, w: &[f32], b: Option<&[f32]>) -> Vec
 }
 
 /// L2-normalises every row of `width` in place.
-pub fn normalize(x: &mut [f32], width: usize) {
+pub(crate) fn normalize(x: &mut [f32], width: usize) {
     for row in x.chunks_exact_mut(width.max(1)) {
         let norm = row
             .iter()

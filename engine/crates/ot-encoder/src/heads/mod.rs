@@ -22,7 +22,7 @@ use crate::weights::{TensorSource, WeightsError};
 
 /// A head's weights in `f32` host memory.
 #[derive(Debug, Clone)]
-pub enum HeadWeights {
+pub(crate) enum HeadWeights {
     /// Pooling dense layer and classifier.
     Classify {
         /// `head.pool.w`, `head.pool.b`.
@@ -51,7 +51,7 @@ impl HeadWeights {
     /// # Errors
     ///
     /// [`WeightsError`] for a tensor that cannot be read.
-    pub fn new(src: &dyn TensorSource, head: &Head) -> Result<Self, WeightsError> {
+    pub(crate) fn new(src: &dyn TensorSource, head: &Head) -> Result<Self, WeightsError> {
         let get = |name: &str| src.tensor_f32(name);
         Ok(match head {
             Head::Tokens | Head::Span { .. } => Self::None,
@@ -82,7 +82,7 @@ impl HeadWeights {
 
 /// The head of `manifest` over a hidden state, with its weights.
 #[must_use]
-pub fn apply(
+pub(crate) fn apply(
     manifest: &Manifest,
     weights: &HeadWeights,
     hidden: &[f32],

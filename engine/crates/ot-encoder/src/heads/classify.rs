@@ -13,7 +13,7 @@ use crate::reference::ops::{linear, softmax_inplace, tanh};
 
 /// Row 0 of every sequence: `[rows][d]` out of `[rows][seq][d]`.
 #[must_use]
-pub fn first_tokens(hidden: &[f32], rows: usize, seq: usize, d: usize) -> Vec<f32> {
+pub(crate) fn first_tokens(hidden: &[f32], rows: usize, seq: usize, d: usize) -> Vec<f32> {
     (0..rows)
         .flat_map(|r| hidden[r * seq * d..r * seq * d + d].iter().copied())
         .collect()
@@ -21,7 +21,7 @@ pub fn first_tokens(hidden: &[f32], rows: usize, seq: usize, d: usize) -> Vec<f3
 
 /// The logits `[rows][labels]` from the first tokens `[rows][d]`.
 #[must_use]
-pub fn logits(
+pub(crate) fn logits(
     first: &[f32],
     d: usize,
     pool: &Linear,
@@ -40,7 +40,7 @@ pub fn logits(
 
 /// The activation of the logits, per row of `labels`.
 #[must_use]
-pub fn activate(logits: &[f32], labels: usize, activation: Activation) -> Vec<f32> {
+pub(crate) fn activate(logits: &[f32], labels: usize, activation: Activation) -> Vec<f32> {
     let mut out = logits.to_vec();
     match activation {
         Activation::Identity => {}

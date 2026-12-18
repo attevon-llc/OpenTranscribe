@@ -90,7 +90,7 @@ impl HostSpan {
     /// # Errors
     ///
     /// As [`Self::new`].
-    pub fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
+    pub(crate) fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
         let (max_width, class_token) =
             span_head(src.manifest()).map_err(|e| WeightsError::Mismatch(e.to_string()))?;
         let d = src.manifest().dims.hidden_size;

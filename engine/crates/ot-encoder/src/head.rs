@@ -147,7 +147,7 @@ impl Head {
 
     /// Whether the head runs on an audio model (a wav2vec2 front end).
     #[must_use]
-    pub const fn is_audio(&self) -> bool {
+    pub(crate) const fn is_audio(&self) -> bool {
         matches!(self, Self::MeanClassify { .. } | Self::Ctc { .. })
     }
 
@@ -156,7 +156,7 @@ impl Head {
     /// # Errors
     ///
     /// A message naming the first inconsistency.
-    pub fn validate(&self, hidden_size: usize) -> Result<(), String> {
+    pub(crate) fn validate(&self, hidden_size: usize) -> Result<(), String> {
         match self {
             Self::Classify { labels, .. } | Self::MeanClassify { labels, .. }
                 if labels.is_empty() =>

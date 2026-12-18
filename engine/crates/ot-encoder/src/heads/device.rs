@@ -18,7 +18,7 @@
 //!   operation; the host reads the last layer's FP16 `X` back and keeps the valid tokens. The
 //!   span model (`crate::device::span`) instead runs its head on `X` where it lies.
 //!
-//! [`finish`] turns the values read back into the backend's [`Output`], rows in batch order.
+//! `finish` turns the values read back into the backend's [`Output`], rows in batch order.
 
 use ot_nn::kernels::head::MAX_LOGITS;
 
@@ -39,7 +39,7 @@ const AUDIO_HEAD: &str = "a wav2vec2 head (families::wav2vec2 runs it, not a tok
 ///
 /// A message naming the limit: more than [`MAX_LOGITS`] labels under a softmax, or max pooling
 /// (no app model uses it; the host reference runs it).
-pub fn support(manifest: &Manifest) -> Result<(), String> {
+pub(crate) fn support(manifest: &Manifest) -> Result<(), String> {
     match &manifest.head {
         Head::Classify {
             labels, activation, ..
@@ -65,7 +65,11 @@ pub fn support(manifest: &Manifest) -> Result<(), String> {
 /// # Errors
 ///
 /// [`support`]'s message.
-pub fn ops(manifest: &Manifest, key: PassKey, ops: &mut Vec<Op>) -> Result<Readback, String> {
+pub(crate) fn ops(
+    manifest: &Manifest,
+    key: PassKey,
+    ops: &mut Vec<Op>,
+) -> Result<Readback, String> {
     support(manifest)?;
     let d = manifest.dims.hidden_size;
     Ok(match &manifest.head {
@@ -196,14 +200,14 @@ fn embed(
 
 /// `Dense` layers the host runs: weight and optional bias, in order from
 /// [`HostTail::first_host_layer`].
-pub type TailWeights = [DenseWeights];
+pub(crate) type TailWeights = [DenseWeights];
 
 /// One `Dense` layer's FP32 weight and optional bias.
-pub type DenseWeights = (Vec<f32>, Option<Vec<f32>>);
+pub(crate) type DenseWeights = (Vec<f32>, Option<Vec<f32>>);
 
 /// The pass's rows that carry batch rows: their lengths, and the pass's row length.
 #[derive(Debug, Clone, Copy)]
-pub struct Used<'a> {
+pub(crate) struct Used<'a> {
     /// Lengths of the batch rows the pass carries, in order.
     pub lengths: &'a [usize],
     /// Tokens per pass row.
@@ -212,7 +216,7 @@ pub struct Used<'a> {
 
 /// The used rows of a pass's read-back values as an [`Output`], after the host tail.
 #[must_use]
-pub fn finish(
+pub(crate) fn finish(
     manifest: &Manifest,
     readback: &Readback,
     values: (Vec<f32>, Option<Vec<f32>>),
@@ -265,7 +269,7 @@ pub fn finish(
 
 /// Concatenates per-pass outputs in order.
 #[must_use]
-pub fn concat(parts: Vec<Output>) -> Option<Output> {
+pub(crate) fn concat(parts: Vec<Output>) -> Option<Output> {
     let mut parts = parts.into_iter();
     let mut out = parts.next()?;
     for part in parts {
@@ -297,7 +301,7 @@ pub fn concat(parts: Vec<Output>) -> Option<Output> {
 /// # Errors
 ///
 /// [`crate::weights::WeightsError`] for a tensor that cannot be read.
-pub fn tail_weights(
+pub(crate) fn tail_weights(
     src: &dyn crate::weights::TensorSource,
 ) -> Result<Vec<DenseWeights>, crate::weights::WeightsError> {
     let Head::Embed { dense, .. } = &src.manifest().head else {

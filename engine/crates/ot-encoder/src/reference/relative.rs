@@ -9,10 +9,10 @@
 //! **DeBERTa-v2's relative projections are constants of the model.** `DebertaV2Encoder`
 //! normalises `rel_embeddings` (`get_rel_embedding`, `norm_rel_ebd = layer_norm`) and every
 //! layer projects them with its own `query_proj` and `key_proj` (`share_att_key`) on every
-//! forward pass; none of that depends on the input. [`projections`] computes them once, from
+//! forward pass; none of that depends on the input. `projections` computes them once, from
 //! the exported tensors, and every backend reads the result: the reference here, the host
-//! emulation and the CUDA weights ([`derived`], under [`layout::part::POS_Q`] and
-//! [`layout::part::POS_K`]).
+//! emulation and the CUDA weights (`derived`, under `layout::part::POS_Q` and
+//! `layout::part::POS_K`).
 
 use ot_nn::reference::attn::LenAttention;
 use ot_nn::reference::deberta::{self, DebertaAttention, RelPositions};
@@ -25,7 +25,7 @@ use crate::weights::{TensorSource, WeightsError};
 
 /// The `ot_nn` position settings of a disentangled model.
 #[must_use]
-pub fn positions(relative: Relative) -> Option<RelPositions> {
+pub(crate) fn positions(relative: Relative) -> Option<RelPositions> {
     match relative {
         Relative::Disentangled {
             position_buckets,
@@ -40,14 +40,14 @@ pub fn positions(relative: Relative) -> Option<RelPositions> {
 
 /// One layer's `(pos_q, pos_k)`: `query_proj(LN(rel))` and `key_proj(LN(rel))`, each
 /// `[2·span, d]`.
-pub type Projections = (Vec<f32>, Vec<f32>);
+pub(crate) type Projections = (Vec<f32>, Vec<f32>);
 
 /// Every layer's [`Projections`] of a disentangled model; empty for any other.
 ///
 /// # Errors
 ///
 /// [`WeightsError`] for a tensor that cannot be read.
-pub fn projections(src: &dyn TensorSource) -> Result<Vec<Projections>, WeightsError> {
+pub(crate) fn projections(src: &dyn TensorSource) -> Result<Vec<Projections>, WeightsError> {
     let m = src.manifest();
     if !matches!(m.relative, Some(Relative::Disentangled { .. })) {
         return Ok(Vec::new());
@@ -80,7 +80,7 @@ pub fn projections(src: &dyn TensorSource) -> Result<Vec<Projections>, WeightsEr
 /// # Errors
 ///
 /// As [`projections`].
-pub fn derived(src: &dyn TensorSource) -> Result<Vec<(String, Vec<f32>)>, WeightsError> {
+pub(crate) fn derived(src: &dyn TensorSource) -> Result<Vec<(String, Vec<f32>)>, WeightsError> {
     Ok(projections(src)?
         .into_iter()
         .enumerate()
@@ -95,7 +95,7 @@ pub fn derived(src: &dyn TensorSource) -> Result<Vec<(String, Vec<f32>)>, Weight
 
 /// A model's relative attention with its weights, for the host reference.
 #[derive(Debug, Clone)]
-pub enum HostRelative {
+pub(crate) enum HostRelative {
     /// MPNet: the `[heads][32]` bias table.
     Buckets {
         /// `rel.bias`.
@@ -116,7 +116,7 @@ impl HostRelative {
     /// # Errors
     ///
     /// [`WeightsError`] for a tensor that cannot be read.
-    pub fn new(src: &dyn TensorSource) -> Result<Option<Self>, WeightsError> {
+    pub(crate) fn new(src: &dyn TensorSource) -> Result<Option<Self>, WeightsError> {
         Ok(match src.manifest().relative {
             None => None,
             Some(Relative::Buckets { .. }) => Some(Self::Buckets {
@@ -134,7 +134,7 @@ impl HostRelative {
     /// The attention of one row's fused projection `qkv` (`[seq][3d]`, `len` valid keys) in
     /// layer `layer`, `[seq][d]`.
     #[must_use]
-    pub fn attend(
+    pub(crate) fn attend(
         &self,
         layer: usize,
         qkv: &[f32],

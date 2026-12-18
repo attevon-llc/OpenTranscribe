@@ -374,7 +374,7 @@ fn pos_conv(w: &HfWeights) -> Result<Tensor, ExportError> {
 /// # Errors
 ///
 /// [`ExportError::Invalid`] when `g` and `v` do not make one parametrisation.
-pub fn fold_weight_norm(
+pub(crate) fn fold_weight_norm(
     (g_shape, g): &(Vec<usize>, Vec<f32>),
     (v_shape, v): &(Vec<usize>, Vec<f32>),
 ) -> Result<Vec<f32>, ExportError> {

@@ -1,7 +1,7 @@
 //! The native CPU backend: the encoders on the lite image and on
 //! every host without a card, with no ONNX Runtime and no Python.
 //!
-//! It is the host reference's forward pass ([`crate::reference`]) on [`crate::math::Math::Cpu`]:
+//! It is the host reference's forward pass ([`crate::reference`]) on `crate::math::Math::Cpu`:
 //! `f32` products on `ot-cpu`'s GEMM (BLIS-style packing, FMA/AVX2 on x86-64 and NEON on
 //! aarch64, chosen at run time) with the rows split across one thread pool, attention as two
 //! products per head, and the row-wise operations (layer norm, GELU) across the same threads.
@@ -53,12 +53,6 @@ impl Cpu {
     #[must_use]
     pub fn pool(&self) -> &Arc<Compute> {
         &self.compute
-    }
-
-    /// The pool's size.
-    #[must_use]
-    pub fn threads(&self) -> usize {
-        self.compute.threads()
     }
 
     /// A token model (BERT, RoBERTa/XLM-R, DistilBERT, MPNet, DeBERTa-v2) of `src` on this

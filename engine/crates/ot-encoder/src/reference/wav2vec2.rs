@@ -8,7 +8,7 @@
 //! `SpeakerAttributeService._run_inference` calls it:
 //!
 //! 1. `Wav2Vec2FeatureExtractor` with `do_normalize`: zero mean, unit variance
-//!    ([`crate::audio::normalize`]);
+//!    (`crate::audio::normalize`);
 //! 2. `Wav2Vec2FeatureEncoder`: per convolution an im2col and a GEMM (no bias), a per-channel
 //!    group norm over time after the first (`Wav2Vec2GroupNormConvLayer`), exact GELU after each;
 //! 3. `Wav2Vec2FeatureProjection`: layer norm over the last convolution's channels, then a linear
@@ -43,7 +43,7 @@ use crate::weights::{TensorSource, WeightsError};
 
 /// `nn.GroupNorm`'s default epsilon, which `Wav2Vec2GroupNormConvLayer` keeps (it does not pass
 /// the config's `layer_norm_eps`).
-pub const GROUP_NORM_EPS: f32 = 1e-5;
+pub(crate) const GROUP_NORM_EPS: f32 = 1e-5;
 
 /// The whole model in `f32` host memory.
 #[derive(Debug, Clone)]
@@ -89,7 +89,7 @@ impl HostWav2vec2 {
     /// # Errors
     ///
     /// As [`Self::new`].
-    pub fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
+    pub(crate) fn with_math(src: &dyn TensorSource, math: Math) -> Result<Self, WeightsError> {
         let manifest = src.manifest().clone();
         let audio = manifest
             .audio

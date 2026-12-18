@@ -7,7 +7,7 @@
 //!   products, judged against [`crate::reference::wav2vec2`] (`tests/device_wav2vec2.rs`).
 //!
 //! The token families write a [`crate::program::Program`] for a manifest and a pass shape
-//! ([`program`]): one pass description each, sharing `block`'s layer; the head's operations
+//! (`program`): one pass description each, sharing `block`'s layer; the head's operations
 //! come from [`crate::heads::device`].
 
 pub mod bert;
@@ -27,7 +27,7 @@ use crate::program::{Precision, Program};
 /// # Errors
 ///
 /// A message naming the first limit, or an audio family (it runs in [`wav2vec2`]).
-pub fn support(manifest: &Manifest) -> Result<(), String> {
+pub(crate) fn support(manifest: &Manifest) -> Result<(), String> {
     match manifest.family {
         Family::Bert | Family::Roberta | Family::Distilbert => bert::support(manifest),
         Family::Mpnet => mpnet::support(manifest),
@@ -45,7 +45,11 @@ const AUDIO: &str = "wav2vec2 is not a token family: it runs in families::wav2ve
 /// # Errors
 ///
 /// [`head::support`]'s message when the head has no device operations, or an audio family.
-pub fn program(manifest: &Manifest, key: PassKey, precision: Precision) -> Result<Program, String> {
+pub(crate) fn program(
+    manifest: &Manifest,
+    key: PassKey,
+    precision: Precision,
+) -> Result<Program, String> {
     let mut ops = match manifest.family {
         Family::Bert | Family::Roberta | Family::Distilbert => bert::encoder(manifest, key)?,
         Family::Mpnet => mpnet::encoder(manifest, key)?,

@@ -21,7 +21,7 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// A running engine.
 #[derive(Debug)]
-pub struct EngineProc {
+pub(crate) struct EngineProc {
     child: Child,
     log: PathBuf,
     http: String,
@@ -34,7 +34,7 @@ impl EngineProc {
     /// # Errors
     ///
     /// The I/O error of creating the log or starting the process.
-    pub fn spawn(
+    pub(crate) fn spawn(
         bin: &Path,
         args: &[OsString],
         config: &Path,
@@ -58,15 +58,9 @@ impl EngineProc {
         })
     }
 
-    /// The engine's pid.
-    #[must_use]
-    pub fn pid(&self) -> u32 {
-        self.child.id()
-    }
-
     /// The engine's captured output.
     #[must_use]
-    pub fn log(&self) -> &Path {
+    pub(crate) fn log(&self) -> &Path {
         &self.log
     }
 
@@ -82,7 +76,7 @@ impl EngineProc {
     /// # Errors
     ///
     /// A message when the engine exits first or `limit` passes.
-    pub async fn wait_ready(&mut self, limit: Duration) -> Result<(), String> {
+    pub(crate) async fn wait_ready(&mut self, limit: Duration) -> Result<(), String> {
         let client = Self::client()?;
         let url = format!("http://{}/readyz", self.http);
         let started = Instant::now();
@@ -117,7 +111,7 @@ impl EngineProc {
     /// # Errors
     ///
     /// A message when the scrape fails.
-    pub async fn scrape(&self) -> Result<Scrape, String> {
+    pub(crate) async fn scrape(&self) -> Result<Scrape, String> {
         let text = Self::client()?
             .get(format!("http://{}/metrics", self.http))
             .send()
@@ -136,7 +130,7 @@ impl EngineProc {
     ///
     /// A message when the signal cannot be sent or the engine is still running after `limit`
     /// (it is then left running: see the module docs).
-    pub async fn stop(&mut self, limit: Duration) -> Result<ExitStatus, String> {
+    pub(crate) async fn stop(&mut self, limit: Duration) -> Result<ExitStatus, String> {
         if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
             return Ok(status);
         }
@@ -165,7 +159,7 @@ impl EngineProc {
 
 /// Where a client reaches a listener bound to `bind`: a wildcard address means loopback.
 #[must_use]
-pub fn connect_addr(bind: &str) -> String {
+pub(crate) fn connect_addr(bind: &str) -> String {
     match bind.rsplit_once(':') {
         Some(("0.0.0.0" | "[::]" | "::" | "", port)) => format!("127.0.0.1:{port}"),
         _ => bind.to_owned(),
@@ -177,7 +171,7 @@ pub fn connect_addr(bind: &str) -> String {
 /// # Errors
 ///
 /// The I/O error of reading the log.
-pub fn count_oom_lines(log: &Path, offset: u64) -> std::io::Result<u64> {
+pub(crate) fn count_oom_lines(log: &Path, offset: u64) -> std::io::Result<u64> {
     let bytes = std::fs::read(log)?;
     let tail = bytes
         .get(usize::try_from(offset).unwrap_or(usize::MAX)..)

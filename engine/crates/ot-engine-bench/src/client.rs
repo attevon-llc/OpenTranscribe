@@ -63,13 +63,13 @@ impl RunClock {
 
     /// Microseconds since the zero.
     #[must_use]
-    pub fn us(&self) -> u64 {
+    pub(crate) fn us(&self) -> u64 {
         self.us_at(Instant::now())
     }
 
     /// Microseconds from the zero to `at` (0 for an instant before it).
     #[must_use]
-    pub fn us_at(&self, at: Instant) -> u64 {
+    pub(crate) fn us_at(&self, at: Instant) -> u64 {
         u64::try_from(at.saturating_duration_since(self.start).as_micros()).unwrap_or(u64::MAX)
     }
 }

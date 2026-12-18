@@ -12,11 +12,11 @@ use super::engine::Engine;
 use super::knee::{Knee, Trial, Verdict};
 
 /// `schema` of the result document.
-pub const REPORT_SCHEMA: &str = "ot-live-capacity/v1";
+pub(crate) const REPORT_SCHEMA: &str = "ot-live-capacity/v1";
 
 /// One engine's search.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct EngineResult {
+pub(crate) struct EngineResult {
     /// The engine.
     pub engine: Engine,
     /// The configuration key the capacity is written to.
@@ -37,7 +37,7 @@ pub struct EngineResult {
 impl EngineResult {
     /// The result of `engine`'s search `knee`.
     #[must_use]
-    pub fn new(engine: Engine, ceiling: u32, knee: Knee) -> Self {
+    pub(crate) fn new(engine: Engine, ceiling: u32, knee: Knee) -> Self {
         Self {
             engine,
             key: engine.key(),
@@ -52,7 +52,7 @@ impl EngineResult {
     /// Whether at least one session kept every bound. A search that kept none is still a
     /// measurement: its capacity is 0.
     #[must_use]
-    pub const fn kept_any(&self) -> bool {
+    pub(crate) const fn kept_any(&self) -> bool {
         self.kept > 0
     }
 
@@ -69,7 +69,7 @@ impl EngineResult {
 
     /// One line saying what the search found.
     #[must_use]
-    pub fn summary(&self) -> String {
+    pub(crate) fn summary(&self) -> String {
         let key = self.key;
         let why = self.reasons().join("; ");
         match (self.kept, self.broke_at) {
@@ -88,7 +88,7 @@ impl EngineResult {
 
 /// The result document.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Report {
+pub(crate) struct Report {
     /// [`REPORT_SCHEMA`].
     pub schema: &'static str,
     /// The shipped profile the run started from.
@@ -114,7 +114,7 @@ fn line(text: &str) -> String {
 /// not keep even one session (with the bound that broke beside it), and the starting
 /// configuration's value for the engines it did not measure.
 #[must_use]
-pub fn tune_file(report: &Report, start: &LiveConfig) -> String {
+pub(crate) fn tune_file(report: &Report, start: &LiveConfig) -> String {
     let value = |engine: Engine| {
         report
             .engines

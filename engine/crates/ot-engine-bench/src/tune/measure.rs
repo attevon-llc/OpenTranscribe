@@ -1,8 +1,8 @@
 //! What one run of one candidate configuration reports, and the contract of whatever produces it.
 //!
-//! The tuner never drives an engine itself. A [`CellEvaluator`] runs one candidate under the load
+//! The tuner never drives an engine itself. A `CellEvaluator` runs one candidate under the load
 //! mix and returns a [`Measurement`] (`ot-tune-cell/v1`): the tuner only searches and judges.
-//! The tests plug in a synthetic cost model; the sweeps plug in [`super::process::ProcessEvaluator`].
+//! The tests plug in a synthetic cost model; the sweeps plug in `super::process::ProcessEvaluator`.
 
 use std::collections::BTreeMap;
 
@@ -10,7 +10,7 @@ use ot_engine_config::EngineConfig;
 use serde::{Deserialize, Serialize};
 
 /// `schema` of a measurement file.
-pub const CELL_SCHEMA: &str = "ot-tune-cell/v1";
+pub(crate) const CELL_SCHEMA: &str = "ot-tune-cell/v1";
 
 /// A server-side p95 and how many observations it rests on.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -26,7 +26,7 @@ pub struct LiveP95 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Measurement {
-    /// [`CELL_SCHEMA`].
+    /// `CELL_SCHEMA`.
     pub schema: String,
     /// Aggregate batch throughput over the run: audio seconds transcribed per wall second. The
     /// tuner's objective.
@@ -95,7 +95,7 @@ impl Measurement {
 
 /// Which run of a cell this is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RunSpec {
+pub(crate) struct RunSpec {
     /// Length of the run, seconds.
     pub seconds: u64,
     /// 0 for the first run of the cell, 1 for the second.
@@ -105,7 +105,7 @@ pub struct RunSpec {
 /// Why an evaluator could not produce a measurement. The tuner stops: a missing measurement is
 /// a broken harness, never an infeasible candidate.
 #[derive(Debug, thiserror::Error)]
-pub enum EvalError {
+pub(crate) enum EvalError {
     /// The cell runner could not be started or its files could not be written or read.
     #[error("cell runner I/O: {0}")]
     Io(#[from] std::io::Error),
@@ -131,7 +131,7 @@ pub enum EvalError {
 }
 
 /// Runs one candidate under the load mix.
-pub trait CellEvaluator {
+pub(crate) trait CellEvaluator {
     /// Measure `config` for one run.
     ///
     /// # Errors

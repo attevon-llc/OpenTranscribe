@@ -20,11 +20,11 @@ use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{Value, json};
 
 /// Token lifetime the engine accepts (`exp - iat <= 60`).
-pub const LIFETIME_S: u64 = 60;
+pub(crate) const LIFETIME_S: u64 = 60;
 
 /// What minting can go wrong with.
 #[derive(Debug, thiserror::Error)]
-pub enum MintError {
+pub(crate) enum MintError {
     /// The key file is not an Ed25519 PKCS#8 PEM.
     #[error("signing key: {0}")]
     Key(String),
@@ -49,14 +49,14 @@ const SESSION_CAP: &str = "live_session_cap";
 /// # Errors
 ///
 /// [`MintError::Key`] for anything else.
-pub fn signing_key_from_pem(pem: &str) -> Result<SigningKey, MintError> {
+pub(crate) fn signing_key_from_pem(pem: &str) -> Result<SigningKey, MintError> {
     SigningKey::from_pkcs8_pem(pem).map_err(|e| MintError::Key(e.to_string()))
 }
 
 /// `kid` of a key: the first 16 hex of the SHA-256 of the public key DER
 /// (the public file is keyed by it).
 #[must_use]
-pub fn kid(key: &SigningKey) -> String {
+pub(crate) fn kid(key: &SigningKey) -> String {
     use ed25519_dalek::pkcs8::EncodePublicKey;
     use sha2::{Digest, Sha256};
     let der = key
@@ -68,7 +68,7 @@ pub fn kid(key: &SigningKey) -> String {
 }
 
 /// The engine instance name the shipped configuration gives (`live.engine_name`).
-pub const DEFAULT_ENGINE_NAME: &str = "ot-engine";
+pub(crate) const DEFAULT_ENGINE_NAME: &str = "ot-engine";
 
 /// What a locally minted token says about its session.
 #[derive(Debug, Clone, Copy)]
@@ -84,7 +84,7 @@ pub struct LocalSession<'a> {
     pub language: &'a str,
 }
 
-/// A signed token for `session`, valid for [`LIFETIME_S`] from `now_unix_s`.
+/// A signed token for `session`, valid for `LIFETIME_S` from `now_unix_s`.
 #[must_use]
 pub fn mint_local(key: &SigningKey, session: &LocalSession<'_>, now_unix_s: u64) -> String {
     let LocalSession {
@@ -123,7 +123,7 @@ pub fn now_unix_s() -> u64 {
 
 /// What `POST /api/live/sessions` answered, reduced to what a stream needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ApiSession {
+pub(crate) struct ApiSession {
     /// Full WebSocket URL (the API's path resolved against its origin).
     pub ws_url: String,
     /// The token.
@@ -135,7 +135,7 @@ const CSRF_COOKIE: &str = "csrf_token";
 
 /// The value of the `csrf_token` entry of a `Cookie` header value, if present and non-empty.
 #[must_use]
-pub fn csrf_token(cookie: &str) -> Option<&str> {
+pub(crate) fn csrf_token(cookie: &str) -> Option<&str> {
     cookie
         .split(';')
         .filter_map(|pair| pair.trim().split_once('='))
@@ -150,7 +150,7 @@ pub fn csrf_token(cookie: &str) -> Option<&str> {
 /// # Errors
 ///
 /// [`MintError::Api`] when `api_url` is not an absolute `http(s)` URL or the path does not join.
-pub fn absolute_ws_url(api_url: &str, ws_url: &str) -> Result<String, MintError> {
+pub(crate) fn absolute_ws_url(api_url: &str, ws_url: &str) -> Result<String, MintError> {
     if ws_url.starts_with("ws://") || ws_url.starts_with("wss://") {
         return Ok(ws_url.to_owned());
     }
@@ -180,7 +180,7 @@ pub fn absolute_ws_url(api_url: &str, ws_url: &str) -> Result<String, MintError>
 ///
 /// [`MintError::SessionCap`] when the user is at the application's session cap;
 /// [`MintError::Api`] for another refusal (`403`, `409`, `503`) or a malformed answer.
-pub async fn mint_api(
+pub(crate) async fn mint_api(
     api_url: &str,
     cookie: &str,
     language: &str,

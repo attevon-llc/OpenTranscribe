@@ -19,7 +19,7 @@ use crate::tune::process::ProcessEvaluator;
 
 /// The starting configuration with `engine` given `sessions` slots and the other engines none.
 #[must_use]
-pub fn candidate(start: &EngineConfig, engine: Engine, sessions: u32) -> EngineConfig {
+pub(crate) fn candidate(start: &EngineConfig, engine: Engine, sessions: u32) -> EngineConfig {
     let mut config = start.clone();
     for other in Engine::ALL {
         other.set_slots(&mut config.live, 0);
@@ -30,7 +30,7 @@ pub fn candidate(start: &EngineConfig, engine: Engine, sessions: u32) -> EngineC
 
 /// Why a template cannot be turned into a capacity mix.
 #[derive(Debug, thiserror::Error)]
-pub enum MixError {
+pub(crate) enum MixError {
     /// Capacity is measured under load: without a batch side there is nothing to share the card.
     #[error(
         "the mix has no batch side: capacity is measured with batch jobs running beside the live sessions"
@@ -43,7 +43,7 @@ pub enum MixError {
 
 /// What runs beside the live sessions of a cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
-pub enum BatchSide {
+pub(crate) enum BatchSide {
     /// The template's batch side: capacity under load.
     Mix,
     /// None: the live engine alone, for the per-stage budget (no capacity is written from it).
@@ -58,7 +58,7 @@ pub enum BatchSide {
 /// # Errors
 ///
 /// [`MixError`] when the template lacks a live side, or a batch side `batch` asks for.
-pub fn mix_for(
+pub(crate) fn mix_for(
     template: &LoadMix,
     base: &Path,
     engine: Engine,
@@ -101,7 +101,7 @@ pub fn mix_for(
 
 /// What a run is judged against.
 #[derive(Debug, Clone)]
-pub struct Bounds {
+pub(crate) struct Bounds {
     /// The bounds of the p95 rows and the VRAM headroom (`tune::constraints`).
     pub constraints: Constraints,
     /// The card's `gpu.vram_budget_mb`, which the headroom is a fraction of.
@@ -112,7 +112,7 @@ pub struct Bounds {
 /// `partial`'s `t` is the audio the server had received, so its lag is transit after the audio
 /// arrived, not a word latency: its row is `partial_transit`. Every other type keeps `_lag`.
 #[must_use]
-pub fn lag_key(kind: &str) -> String {
+pub(crate) fn lag_key(kind: &str) -> String {
     match kind {
         "partial" => "live.client.partial_transit_ms".to_owned(),
         _ => format!("live.client.{kind}_lag_ms"),
@@ -125,7 +125,7 @@ pub fn lag_key(kind: &str) -> String {
 /// # Errors
 ///
 /// A message saying so.
-pub fn check_batch_ran(m: &Measurement, batch: BatchSide) -> Result<(), String> {
+pub(crate) fn check_batch_ran(m: &Measurement, batch: BatchSide) -> Result<(), String> {
     if batch == BatchSide::Mix && m.audio_s_per_s <= 0.0 {
         return Err(
             "the batch side transcribed nothing during the run: the cell measured live alone, \
@@ -143,7 +143,7 @@ pub fn check_batch_ran(m: &Measurement, batch: BatchSide) -> Result<(), String> 
 /// `degraded` instead, so the partials that still arrive stay in bound however far behind the
 /// count is: the lag bounds alone would keep a count whose finals trail by tens of seconds.
 #[must_use]
-pub fn judge(bounds: &Bounds, m: &Measurement, sessions: u32) -> Verdict {
+pub(crate) fn judge(bounds: &Bounds, m: &Measurement, sessions: u32) -> Verdict {
     let mut reasons: Vec<String> = bounds
         .constraints
         .check(m, bounds.vram_budget_mb)
@@ -177,7 +177,7 @@ pub fn judge(bounds: &Bounds, m: &Measurement, sessions: u32) -> Verdict {
 }
 
 /// Plays one session count of one engine and returns the run's measurement.
-pub trait LiveCell {
+pub(crate) trait LiveCell {
     /// Measure `engine` with `sessions` live sessions, one run.
     ///
     /// # Errors
@@ -193,7 +193,7 @@ pub trait LiveCell {
 
 /// Why a count could not be measured.
 #[derive(Debug, thiserror::Error)]
-pub enum CellError {
+pub(crate) enum CellError {
     /// The mix could not be derived.
     #[error(transparent)]
     Mix(#[from] MixError),
@@ -216,7 +216,7 @@ pub enum CellError {
 
 /// Plays a count by one cell-runner process per run (`tune::process`).
 #[derive(Debug)]
-pub struct ProcessCells {
+pub(crate) struct ProcessCells {
     /// The cell runner and its fixed arguments.
     pub runner: PathBuf,
     /// Fixed arguments of the runner.
@@ -273,7 +273,7 @@ impl LiveCell for ProcessCells {
 /// # Errors
 ///
 /// A message naming the pair that is not `kind=ms` with a positive number.
-pub fn lag_bounds<S: AsRef<str>>(pairs: &[S]) -> Result<BTreeMap<String, f64>, String> {
+pub(crate) fn lag_bounds<S: AsRef<str>>(pairs: &[S]) -> Result<BTreeMap<String, f64>, String> {
     pairs
         .iter()
         .map(|pair| {

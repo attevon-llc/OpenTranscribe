@@ -1,4 +1,4 @@
-//! The VRAM peak of a run: a sampler thread over a [`VramProbe`].
+//! The VRAM peak of a run: a sampler thread over a `VramProbe`.
 //!
 //! The real probe is NVML (`nvml-wrapper`, loaded at run time, so the crate builds without a
 //! driver): `Device::memory_info().used` of one card, the same number `nvidia-smi` shows and the
@@ -18,10 +18,10 @@ use std::time::Duration;
 use nvml_wrapper::Nvml;
 
 /// Cards this project never touches (`OT_FORBIDDEN_GPUS`, comma separated; default `0`).
-pub const FORBIDDEN_ENV: &str = "OT_FORBIDDEN_GPUS";
+pub(crate) const FORBIDDEN_ENV: &str = "OT_FORBIDDEN_GPUS";
 
 /// Reads how much device memory is in use.
-pub trait VramProbe: Send {
+pub(crate) trait VramProbe: Send {
     /// Bytes in use now.
     ///
     /// # Errors
@@ -31,7 +31,7 @@ pub trait VramProbe: Send {
 }
 
 /// NVML's `memory.used` of one card.
-pub struct NvmlProbe {
+pub(crate) struct NvmlProbe {
     nvml: Nvml,
     index: u32,
 }
@@ -50,7 +50,7 @@ impl NvmlProbe {
     /// # Errors
     ///
     /// A message when the driver library cannot be loaded or the card is not there.
-    pub fn open(index: u32) -> Result<Self, String> {
+    pub(crate) fn open(index: u32) -> Result<Self, String> {
         let nvml = Nvml::init().map_err(|e| format!("NVML: {e}"))?;
         nvml.device_by_index(index)
             .map_err(|e| format!("NVML device {index}: {e}"))?;
@@ -70,14 +70,14 @@ impl VramProbe for NvmlProbe {
 
 /// A decimal number of bytes in a file, for a host where something else watches the card.
 #[derive(Debug)]
-pub struct FileProbe {
+pub(crate) struct FileProbe {
     path: PathBuf,
 }
 
 impl FileProbe {
     /// A probe reading `path` at each sample.
     #[must_use]
-    pub const fn new(path: PathBuf) -> Self {
+    pub(crate) const fn new(path: PathBuf) -> Self {
         Self { path }
     }
 }
@@ -97,7 +97,7 @@ impl VramProbe for FileProbe {
 /// # Errors
 ///
 /// A message naming the card.
-pub fn refuse_forbidden(index: u32, forbidden: Option<&str>) -> Result<(), String> {
+pub(crate) fn refuse_forbidden(index: u32, forbidden: Option<&str>) -> Result<(), String> {
     let list = forbidden.unwrap_or("0");
     if list
         .split(',')
@@ -113,7 +113,7 @@ pub fn refuse_forbidden(index: u32, forbidden: Option<&str>) -> Result<(), Strin
 
 /// What the sampler saw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Peak {
+pub(crate) struct Peak {
     /// Highest reading, bytes.
     pub bytes: u64,
     /// Readings taken.
@@ -122,7 +122,7 @@ pub struct Peak {
 
 /// A running sampler.
 #[derive(Debug)]
-pub struct VramSampler {
+pub(crate) struct VramSampler {
     stop: Arc<AtomicBool>,
     thread: JoinHandle<Result<Peak, String>>,
 }
@@ -133,7 +133,7 @@ impl VramSampler {
     /// # Errors
     ///
     /// The first reading's error: a probe that cannot read at all is a broken harness.
-    pub fn start(mut probe: Box<dyn VramProbe>, interval: Duration) -> Result<Self, String> {
+    pub(crate) fn start(mut probe: Box<dyn VramProbe>, interval: Duration) -> Result<Self, String> {
         let first = probe.used_bytes()?;
         let stop = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&stop);
@@ -162,7 +162,7 @@ impl VramSampler {
     /// # Errors
     ///
     /// A message when a reading failed or the thread died.
-    pub fn stop(self) -> Result<Peak, String> {
+    pub(crate) fn stop(self) -> Result<Peak, String> {
         self.stop.store(true, Ordering::Release);
         self.thread
             .join()

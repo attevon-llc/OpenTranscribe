@@ -29,16 +29,16 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 /// `schema` of a mix file.
-pub const MIX_SCHEMA: &str = "ot-load-mix/v1";
+pub(crate) const MIX_SCHEMA: &str = "ot-load-mix/v1";
 
 /// Engines a live session may ask for (`start.engine` of protocol v1).
-pub const LIVE_ENGINES: [&str; 4] = ["auto", "nvidia_streaming", "parakeet", "whisper"];
+pub(crate) const LIVE_ENGINES: [&str; 4] = ["auto", "nvidia_streaming", "parakeet", "whisper"];
 
 /// A load mix.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LoadMix {
-    /// [`MIX_SCHEMA`].
+    /// `MIX_SCHEMA`.
     pub schema: String,
     /// A name for reports.
     #[serde(default)]
@@ -175,7 +175,7 @@ const fn default_true() -> bool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiveSpec {
-    /// One of [`LIVE_ENGINES`].
+    /// One of `LIVE_ENGINES`.
     pub engine: String,
     /// Sessions of this engine.
     pub sessions: u32,
@@ -212,7 +212,7 @@ impl LoadMix {
     ///
     /// [`MixError`] for an unreadable file, another schema, an unknown key, or a value that
     /// cannot be played.
-    pub fn from_file(path: &Path) -> Result<Self, MixError> {
+    pub(crate) fn from_file(path: &Path) -> Result<Self, MixError> {
         let text = std::fs::read_to_string(path).map_err(|source| MixError::Read {
             path: path.display().to_string(),
             source,
@@ -224,7 +224,7 @@ impl LoadMix {
     ///
     /// # Errors
     ///
-    /// As [`LoadMix::from_file`].
+    /// As `LoadMix::from_file`.
     pub fn from_json(text: &str) -> Result<Self, MixError> {
         let mix: Self = serde_json::from_str(text)?;
         mix.validate()?;
@@ -282,8 +282,9 @@ impl LoadMix {
     }
 
     /// Live sessions over every engine.
+    #[cfg(test)]
     #[must_use]
-    pub fn live_sessions(&self) -> u32 {
+    pub(crate) fn live_sessions(&self) -> u32 {
         self.live.iter().map(|l| l.sessions).sum()
     }
 }

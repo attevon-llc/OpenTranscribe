@@ -6,7 +6,6 @@
 //! client sent covers `N` milliseconds, the event is sent `D` milliseconds later. `seq` and `t`
 //! are filled in by the server (`seq` strictly increasing, `t` the seconds of audio received).
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -30,7 +29,7 @@ const START_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// One scripted event.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-pub struct Entry {
+pub(crate) struct Entry {
     /// Send once the audio received covers this many milliseconds.
     pub at_audio_ms: u64,
     /// Then wait this many milliseconds.
@@ -116,15 +115,6 @@ pub async fn serve(listener: TcpListener, script: Arc<Script>) -> std::io::Resul
             let _ = connection(stream, script).await;
         });
     }
-}
-
-/// The address `listener` is bound to.
-///
-/// # Errors
-///
-/// The socket's I/O error.
-pub fn local_addr(listener: &TcpListener) -> std::io::Result<SocketAddr> {
-    listener.local_addr()
 }
 
 type AnyResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;

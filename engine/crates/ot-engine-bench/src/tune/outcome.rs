@@ -8,7 +8,7 @@ use super::constraints::{Constraints, Violation};
 
 /// A cell as the report shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Measured {
+pub(crate) struct Measured {
     /// sha256 of the candidate's effective configuration.
     pub config_sha256: String,
     /// Mean throughput, audio seconds per second.
@@ -26,7 +26,7 @@ pub struct Measured {
 impl Measured {
     /// Judge a cell.
     #[must_use]
-    pub fn of(cell: &Cell, constraints: &Constraints, vram_budget_mb: u64) -> Self {
+    pub(crate) fn of(cell: &Cell, constraints: &Constraints, vram_budget_mb: u64) -> Self {
         let r: &CellRecord = &cell.record;
         Self {
             config_sha256: r.config_sha256.clone(),
@@ -40,7 +40,7 @@ impl Measured {
 
     /// Whether every constraint held in every run.
     #[must_use]
-    pub fn feasible(&self) -> bool {
+    pub(crate) fn feasible(&self) -> bool {
         self.violations.is_empty()
     }
 }
@@ -48,7 +48,7 @@ impl Measured {
 /// What became of a candidate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "fate", rename_all = "snake_case")]
-pub enum Fate {
+pub(crate) enum Fate {
     /// The starting configuration.
     Start,
     /// Became the incumbent.
@@ -66,7 +66,7 @@ pub enum Fate {
 
 /// One row of the search trace.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct TraceRow {
+pub(crate) struct TraceRow {
     /// Pass over the knobs, from 1 (0 for the start).
     pub pass: u32,
     /// The knob.
@@ -81,7 +81,7 @@ pub struct TraceRow {
 
 /// A finalist, re-run at double length.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Confirmed {
+pub(crate) struct Confirmed {
     /// sha256 of the effective configuration.
     pub config_sha256: String,
     /// Its throughput at search length.
@@ -93,7 +93,7 @@ pub struct Confirmed {
 /// Why the search ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum StopReason {
+pub(crate) enum StopReason {
     /// A whole pass changed nothing.
     Converged,
     /// `--budget-min` ran out.
@@ -104,7 +104,7 @@ pub enum StopReason {
 
 /// The result of a run.
 #[derive(Debug, Clone)]
-pub struct Outcome {
+pub(crate) struct Outcome {
     /// The starting configuration, as measured.
     pub base: Measured,
     /// The chosen configuration.

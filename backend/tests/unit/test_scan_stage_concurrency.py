@@ -48,6 +48,8 @@ def _run(
         "printf 'a\\tcuda\\tlinux/amd64\\nb\\tcuda\\tlinux/amd64\\nc\\tcuda\\tlinux/amd64\\n'\n",
     )
     _exe(s / "guards" / "check-image-hygiene.sh", "exit 0\n")
+    # The licence-report criterion is proven in tooling/test_scan_stage_license_report.py.
+    (s / "security" / "check-licenses.py").write_text("raise SystemExit(0)\n")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     _exe(bindir / "docker", "exit 0\n")

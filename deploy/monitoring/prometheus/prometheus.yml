@@ -37,19 +37,33 @@ scrape_configs:
   # Per-task Celery metrics. Each worker serves them only when WORKER_METRICS_PORT is set
   # (to 9808 here); with it unset these targets are simply down, and the
   # WorkerMetricsTargetDown rule stays quiet until at least one worker answers.
+  #
+  # Discovered by DNS, not listed: Docker's network DNS answers a service name only while a
+  # container of it runs, so a worker the layout turns off (the home layout's absorbed
+  # services, lite's GPU worker, all at deploy.replicas 0) has no target and no `up` series,
+  # instead of a target that is down forever (FP-2). A queue that loses its consumer is
+  # CeleryQueueStarved's job, keyed on the queue. One A record per container, so a scaled
+  # worker is one target per replica; `worker` names the service.
+  # https://prometheus.io/docs/prometheus/latest/configuration/configuration/#dns_sd_config
   - job_name: opentranscribe-workers
     metrics_path: /metrics
-    static_configs:
-      - targets:
-          - celery-worker:9808
-          - celery-cpu-worker:9808
-          - celery-download-worker:9808
-          - celery-nlp-worker:9808
-          - celery-embedding-worker:9808
-          - celery-cloud-asr-worker:9808
-          - celery-redaction:9808
-        labels:
-          service: celery-worker
+    dns_sd_configs:
+      - names:
+          - celery-worker
+          - celery-cpu-worker
+          - celery-download-worker
+          - celery-nlp-worker
+          - celery-embedding-worker
+          - celery-cloud-asr-worker
+          - celery-redaction
+        type: A
+        port: 9808
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: worker
+      - target_label: service
+        replacement: celery-worker
 
   # Host disk and filesystem metrics for the DiskSpaceLow rule.
   - job_name: node-exporter

@@ -6,7 +6,7 @@ import ModelLicences from '../installation/_generated/model-licences.md';
 
 # Local Transcription Models
 
-A super admin can install and switch the local models from **Settings → Transcription → Model library**, without stopping the stack. The same list of models is used by the Settings screen and by the server's checks, so they cannot disagree.
+A super admin can install and switch the local models from **Settings → Transcription & Speakers → Transcription → Model library**, without stopping the stack. The same list of models is used by the Settings screen and by the server's checks, so they cannot disagree.
 
 ## The model list
 
@@ -20,7 +20,7 @@ The default model is `large-v3-turbo`.
 
 Every row shows the model's licence (a link to the publisher's text) and a **Recommended** chip where the model is the pick for a task: **fastest** (Parakeet v3), **many languages** (Large V3 Turbo), **translation** (Large V3) and **small GPUs** and **CPU-only servers** (Small). The multilingual Whisper models other than Large V3 Turbo translate to English; the English-only builds, the distil-whisper builds and Large V3 Turbo do not. The picks are provisional until they are confirmed by measurement.
 
-A model published for non-commercial use only is marked **Non-commercial**. On a self-hosted deployment an administrator may still install one: choosing **Install** first shows the licence and asks for an acknowledgement, and the server refuses the install without it (the audit log records that it was acknowledged). None of the listed models is non-commercial today. A model whose licence the model manifest pins by hash additionally needs the recorded acceptance described under first-time setup.
+A model published for non-commercial use only is marked **Non-commercial**. On a self-hosted deployment an administrator may still install one: choosing **Install** first shows the licence and asks for an acknowledgement, and the server refuses the install without it (the audit log records that it was acknowledged). CrisperWhisper is the listed non-commercial model (CC-BY-NC-4.0; see [Whisper models](./whisper-models.md)). A model whose licence the model manifest pins by hash additionally needs the recorded acceptance described under first-time setup.
 
 The deployment's **model profile** decides which of those models exist at all. `self_hosted` (the default) offers every model the engine runs. `hosted` offers only commercially usable models with word timestamps: a model outside it is not listed, cannot be installed or made active (the engine refuses its install too), and a per-file choice of it is refused with `403 model_not_offered_in_profile`. The cloud edition is always `hosted`; an administrator of a community deployment can tighten the profile to `hosted` with the `asr.model_catalog_profile` system setting, but nothing loosens a cloud build. The Local models panel shows the active profile, read-only.
 
@@ -71,7 +71,7 @@ The model choice on upload and reprocess lists every model the engine serves now
 
 The transcription engine installs a model itself, the same way `scripts/ops/download-models.sh` does: it downloads each file of the model's set at its pinned revision, refuses any file whose size or SHA-256 differs from the manifest, converts or exports what the engine runs (a Whisper checkpoint becomes the engine's native format), re-checks every file and records the set as installed. Nothing is downloaded into a Hugging Face cache: the engine serves models only from its own models directory.
 
-1. Open **Settings → Transcription → Model library** as a super admin. Administrators see the tab locked; other users do not have it.
+1. Open **Settings → Transcription & Speakers → Transcription → Model library** as a super admin. Administrators see the tab locked; other users do not have it.
 2. Choose **Install** on a model. A model whose licence needs accepting offers **Review licence** first (see [NVIDIA models and their licences](#nvidia-models-and-their-licences)).
 3. Watch the progress bar: it counts the bytes downloaded, then shows the conversion and the check. You can leave the page; the install runs in the engine and the panel picks it up again when you come back.
 4. **Cancel install** stops it at the next chunk or step. Files already on disk with their pinned hash are kept, so the next **Install** resumes.
@@ -121,7 +121,7 @@ Some NVIDIA models are published under a licence that asks for acceptance. You c
 | Nemotron Speech Streaming EN 0.6B | Live sessions, English | [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/) | `nemotron-speech-streaming-en-0_6b` |
 | Nemotron 3.5 ASR Streaming 0.6B | Live sessions, 32 language-locales | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) | `nemotron-3_5-asr-streaming-0_6b` |
 
-1. In **Settings → Transcription → Model library**, a super admin chooses **Review licence** on the model, reads the licence (the link opens the publisher's text), ticks the confirmation and chooses **Accept**. The acceptance is recorded with the administrator's account, the date and the licence version (the hash of the model card the engine pins); a changed card asks again. The live models are listed under **Live streaming models** in the same panel.
+1. In **Settings → Transcription & Speakers → Transcription → Model library**, a super admin chooses **Review licence** on the model, reads the licence (the link opens the publisher's text), ticks the confirmation and chooses **Accept**. The acceptance is recorded with the administrator's account, the date and the licence version (the hash of the model card the engine pins); a changed card asks again. The live models are listed under **Live streaming models** in the same panel.
 2. Choose **Install** on the same row: the engine downloads the model at its pinned revision, converts it to its format and verifies every file. (On the host, `./scripts/ops/download-models.sh` does the same for every set whose licence is accepted, or name it: `OT_ENGINE_OPTIONAL_SETS=<set> ./scripts/ops/download-models.sh`.) The engine refuses to install a set whose licence has no acceptance on record.
 3. Restart the engine: `./opentr.sh restart-backend --only ot-engine` in a source checkout.
 

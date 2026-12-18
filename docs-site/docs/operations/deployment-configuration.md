@@ -46,7 +46,7 @@ budget):
 | `postgres` | 60 s | Cluster create + WAL setup on a fresh bind mount. |
 | `minio` | 60 s | First-boot bucket/IAM reconciliation on a large data dir. |
 | `opensearch` | 60 s | JVM boot + shard recovery on a large existing index. |
-| GPU / CPU / embedding / model workers | 120 s | Cold model preload + first-run HuggingFace download. |
+| Celery workers and `ot-engine` | 120 s | Cold start; the engine loads its verified models from the model cache. |
 
 `redis` uses a tight healthcheck (5 s timeout, 10 retries). The one-shot `migrate`
 service waits on `postgres: service_healthy`, applies the migrations and exits; `backend`
@@ -64,14 +64,14 @@ of an optimistic "starting up" message.
 ## The `pipeline_scratch` cross-worker handoff
 
 Transcription is a two-stage pipeline: a CPU worker preprocesses the source media
-into a 16 kHz WAV, and a GPU worker consumes that WAV for transcription +
-diarization. To avoid re-downloading the (much larger) source from MinIO on the
-GPU side, same-host workers hand the WAV off through a **shared named volume**,
+into a 16 kHz WAV, and the `gpu` worker hands that WAV to the engine for transcription +
+diarization. To avoid re-downloading the (much larger) source from MinIO,
+same-host workers hand the WAV off through a **shared named volume**,
 `pipeline_scratch`, mounted at `/scratch/opentranscribe`:
 
 - The CPU worker stages the preprocessed WAV into the scratch volume (atomic
   rename + hard-link).
-- The GPU worker reads it directly from the same volume.
+- The `gpu` worker and the engine read it directly from the same volume.
 - A MinIO fallback covers the multi-host case (different physical hosts can't
   share the volume).
 
@@ -115,36 +115,10 @@ writable by the worker user.
 
 ## GPU modes
 
-OpenTranscribe supports three GPU topologies. All device IDs below are **host**
-GPU indices (as seen by `nvidia-smi`).
+The engine (`ot-engine`) owns the card; no Python service holds a GPU. All device IDs are **host** GPU indices (as `nvidia-smi` shows them).
 
-### Single GPU (default)
-
-One GPU runs both transcription and diarization. Set `GPU_DEVICE_ID` to the card
-to use:
-
-```bash
-GPU_DEVICE_ID=0
-./opentr.sh start dev
-```
-
-### Dual GPU (scale + keep default worker)
-
-Run N parallel workers on a dedicated GPU **and** keep the default worker on its
-own GPU, so **both cards do transcription**:
-
-```bash
-# GPU_SCALE_ENABLED does not enable scaling -- the --gpu-scale CLI flag does (see multi-gpu-scaling.md)
-GPU_DEVICE_ID=0            # default worker runs here
-GPU_SCALE_DEVICE_ID=2     # N parallel scaled workers run here
-GPU_SCALE_WORKERS=4
-GPU_SCALE_DEFAULT_WORKER=1 # 1 = keep the default worker too (dual-GPU); 0 = scaled only
-./opentr.sh start dev --gpu-scale
-```
-
-`GPU_SCALE_DEFAULT_WORKER=1` is the dual-GPU toggle: it keeps the default worker
-on `GPU_DEVICE_ID` alongside the scaled workers on `GPU_SCALE_DEVICE_ID`. Set it
-to `0` to dedicate the default GPU to other work.
+- **Single GPU (default):** one engine on `ENGINE_GPU_DEVICE_ID` (default `GPU_DEVICE_ID`, else 1); `./opentr.sh start dev --gpu-device N` moves it.
+- **Several GPUs:** `./opentr.sh start dev --gpu-scale` runs one engine per card in `ENGINE_GPU_DEVICE_IDS` and a queue worker that feeds them (`GPU_SCALE_WORKERS`). The flag is what enables scaling; `GPU_SCALE_ENABLED` does not. Details and the settings: [Multi-GPU Scaling](../configuration/multi-gpu-scaling.md).
 
 ## Security posture
 

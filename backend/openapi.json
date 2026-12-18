@@ -112,6 +112,298 @@
         "title": "ASRConnectionTestRequest",
         "type": "object"
       },
+      "ASRModelCapabilities": {
+        "description": "What the active transcription model can do (``/asr-settings/status``).\n\nModel-level values win over provider-level ones (``ASRProviderFactory.get_model_\ncapabilities``): OpenAI as a provider returns no speakers, its ``-diarize`` model does.",
+        "properties": {
+          "language_support": {
+            "title": "Language Support",
+            "type": "string"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "supports_diarization": {
+            "title": "Supports Diarization",
+            "type": "boolean"
+          },
+          "supports_translation": {
+            "title": "Supports Translation",
+            "type": "boolean"
+          },
+          "timestamp_granularity": {
+            "enum": [
+              "word",
+              "segment",
+              "none"
+            ],
+            "title": "Timestamp Granularity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model_id",
+          "supports_translation",
+          "language_support",
+          "supports_diarization",
+          "timestamp_granularity"
+        ],
+        "title": "ASRModelCapabilities",
+        "type": "object"
+      },
+      "ASRModelInfo": {
+        "properties": {
+          "approx_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approx Bytes"
+          },
+          "commercial_use": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commercial Use"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "downloaded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downloaded"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "default": false,
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "is_medical": {
+            "default": false,
+            "title": "Is Medical",
+            "type": "boolean"
+          },
+          "language_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Count"
+          },
+          "language_support": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Support"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "licence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Id"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "max_file_size_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max File Size Mb"
+          },
+          "price_per_min_batch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Per Min Batch"
+          },
+          "price_per_min_stream": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Per Min Stream"
+          },
+          "recommended_for": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended For"
+          },
+          "supports_confidence": {
+            "default": false,
+            "title": "Supports Confidence",
+            "type": "boolean"
+          },
+          "supports_diarization": {
+            "default": false,
+            "title": "Supports Diarization",
+            "type": "boolean"
+          },
+          "supports_translation": {
+            "default": false,
+            "title": "Supports Translation",
+            "type": "boolean"
+          },
+          "supports_vocabulary": {
+            "default": false,
+            "title": "Supports Vocabulary",
+            "type": "boolean"
+          },
+          "timestamp_granularity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "word",
+                  "segment",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp Granularity"
+          },
+          "timestamp_grid_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp Grid Ms"
+          },
+          "vram_hint_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Hint Gb"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "description"
+        ],
+        "title": "ASRModelInfo",
+        "type": "object"
+      },
       "ASRProvider": {
         "enum": [
           "local",
@@ -128,6 +420,264 @@
         ],
         "title": "ASRProvider",
         "type": "string"
+      },
+      "ASRProviderCatalog": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ASRProviderInfo"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "title": "ASRProviderCatalog",
+        "type": "object"
+      },
+      "ASRProviderInfo": {
+        "properties": {
+          "allowed_for_users": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed For Users"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "diarization_quality": {
+            "default": "",
+            "title": "Diarization Quality",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ASRModelInfo"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "requires_access_key_id": {
+            "default": false,
+            "title": "Requires Access Key Id",
+            "type": "boolean"
+          },
+          "requires_api_key": {
+            "title": "Requires Api Key",
+            "type": "boolean"
+          },
+          "requires_region": {
+            "default": false,
+            "title": "Requires Region",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "experimental",
+            "title": "Status",
+            "type": "string"
+          },
+          "status_note": {
+            "default": "",
+            "title": "Status Note",
+            "type": "string"
+          },
+          "supports_custom_url": {
+            "default": false,
+            "title": "Supports Custom Url",
+            "type": "boolean"
+          },
+          "supports_diarization": {
+            "title": "Supports Diarization",
+            "type": "boolean"
+          },
+          "supports_translation": {
+            "title": "Supports Translation",
+            "type": "boolean"
+          },
+          "supports_vocabulary": {
+            "title": "Supports Vocabulary",
+            "type": "boolean"
+          },
+          "timestamp_granularity": {
+            "enum": [
+              "word",
+              "segment",
+              "none"
+            ],
+            "title": "Timestamp Granularity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "requires_api_key",
+          "supports_diarization",
+          "timestamp_granularity",
+          "supports_vocabulary",
+          "supports_translation",
+          "models"
+        ],
+        "title": "ASRProviderInfo",
+        "type": "object"
+      },
+      "ASRSettingsList": {
+        "properties": {
+          "active_config_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Config Id"
+          },
+          "active_config_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Config Uuid"
+          },
+          "configs": {
+            "items": {
+              "$ref": "#/components/schemas/UserASRSettingsResponse"
+            },
+            "title": "Configs",
+            "type": "array"
+          },
+          "shared_configs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UserASRSettingsResponse"
+            },
+            "title": "Shared Configs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configs"
+        ],
+        "title": "ASRSettingsList",
+        "type": "object"
+      },
+      "ASRStatusResponse": {
+        "properties": {
+          "active_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserASRSettingsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_config_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Config Uuid"
+          },
+          "active_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Model"
+          },
+          "active_model_capabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ASRModelCapabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Provider"
+          },
+          "asr_configured": {
+            "title": "Asr Configured",
+            "type": "boolean"
+          },
+          "deployment_mode": {
+            "title": "Deployment Mode",
+            "type": "string"
+          },
+          "engine_backend_active": {
+            "default": false,
+            "description": "Whether the engine backend serves local transcription, so any downloaded catalog model can be chosen per file.",
+            "title": "Engine Backend Active",
+            "type": "boolean"
+          },
+          "has_settings": {
+            "title": "Has Settings",
+            "type": "boolean"
+          },
+          "is_cloud_provider": {
+            "default": false,
+            "title": "Is Cloud Provider",
+            "type": "boolean"
+          },
+          "using_local_default": {
+            "title": "Using Local Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_settings",
+          "using_local_default",
+          "deployment_mode",
+          "asr_configured"
+        ],
+        "title": "ASRStatusResponse",
+        "type": "object"
       },
       "ASRSwitchResult": {
         "description": "Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of\ndeleting a config (``DELETE /asr-settings/config/{uuid}``, issue #1236).\n\n``pipeline_issues`` is the caller's pipeline AFTER the change: warnings, and errors the\nchange did not introduce (a switch that would introduce a diarization-step error, or on\nlite any switch onto local transcription, #1228, is refused with 409 ``{code, message}``\ninstead). ``config_uuid`` is the config active afterwards (``null``: none).",
@@ -5620,6 +6170,49 @@
         "title": "CsvKind",
         "type": "string"
       },
+      "CustomVocabularyBulkImport": {
+        "description": "A bulk-import request.\n\n``terms`` stays untyped on purpose: the route validates each item on its own and reports the\nbad ones in ``errors``, so one bad item must not refuse the whole request with a 422.",
+        "properties": {
+          "terms": {
+            "default": [],
+            "title": "Terms"
+          }
+        },
+        "title": "CustomVocabularyBulkImport",
+        "type": "object"
+      },
+      "CustomVocabularyBulkResult": {
+        "description": "What a bulk import did.",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "skipped",
+          "errors",
+          "message"
+        ],
+        "title": "CustomVocabularyBulkResult",
+        "type": "object"
+      },
       "CustomVocabularyCreate": {
         "description": "Body of the create route and of each bulk-import item.",
         "properties": {
@@ -5653,6 +6246,121 @@
           "term"
         ],
         "title": "CustomVocabularyCreate",
+        "type": "object"
+      },
+      "CustomVocabularyList": {
+        "description": "The caller's own terms and the shared ones visible in the active tenant.",
+        "properties": {
+          "system_terms": {
+            "items": {
+              "$ref": "#/components/schemas/CustomVocabularyResponse"
+            },
+            "title": "System Terms",
+            "type": "array"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/CustomVocabularyResponse"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_system": {
+            "title": "Total System",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "terms",
+          "system_terms",
+          "total",
+          "total_system"
+        ],
+        "title": "CustomVocabularyList",
+        "type": "object"
+      },
+      "CustomVocabularyResponse": {
+        "description": "A term as the API returns it (no input validators: stored rows are not re-judged).",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_system": {
+            "default": false,
+            "title": "Is System",
+            "type": "boolean"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "term",
+          "domain",
+          "is_active"
+        ],
+        "title": "CustomVocabularyResponse",
         "type": "object"
       },
       "CustomVocabularyUpdate": {
@@ -29847,6 +30555,189 @@
         "title": "UserASRSettingsCreate",
         "type": "object"
       },
+      "UserASRSettingsResponse": {
+        "properties": {
+          "access_key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Key Id"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "has_access_key_id": {
+            "default": false,
+            "title": "Has Access Key Id",
+            "type": "boolean"
+          },
+          "has_api_key": {
+            "title": "Has Api Key",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_own": {
+            "default": true,
+            "title": "Is Own",
+            "type": "boolean"
+          },
+          "is_shared": {
+            "default": false,
+            "title": "Is Shared",
+            "type": "boolean"
+          },
+          "last_tested": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Tested"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "owner_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ASRProvider"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "test_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Message"
+          },
+          "test_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Status"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "provider",
+          "model_name",
+          "id",
+          "uuid",
+          "has_api_key"
+        ],
+        "title": "UserASRSettingsResponse",
+        "type": "object"
+      },
       "UserASRSettingsUpdate": {
         "properties": {
           "access_key_id": {
@@ -41476,7 +42367,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response List Asr Settings Api Asr Settings Get"
+                  "$ref": "#/components/schemas/ASRSettingsList"
                 }
               }
             },
@@ -41661,7 +42552,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Asr Config Api Asr Settings Config  Config Uuid  Get"
+                  "$ref": "#/components/schemas/UserASRSettingsResponse"
                 }
               }
             },
@@ -41718,7 +42609,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Update Asr Config Api Asr Settings Config  Config Uuid  Put"
+                  "$ref": "#/components/schemas/UserASRSettingsResponse"
                 }
               }
             },
@@ -41849,7 +42740,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Providers Api Asr Settings Providers Get"
+                  "$ref": "#/components/schemas/ASRProviderCatalog"
                 }
               }
             },
@@ -41923,7 +42814,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Asr Status Api Asr Settings Status Get"
+                  "$ref": "#/components/schemas/ASRStatusResponse"
                 }
               }
             },
@@ -45982,7 +46873,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response List Vocabulary Api Custom Vocabulary Get"
+                  "$ref": "#/components/schemas/CustomVocabularyList"
                 }
               }
             },
@@ -46027,7 +46918,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Vocabulary Term Api Custom Vocabulary Post"
+                  "$ref": "#/components/schemas/CustomVocabularyResponse"
                 }
               }
             },
@@ -46111,9 +47002,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/CustomVocabularyBulkImport"
               }
             }
           },
@@ -46124,7 +47013,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Bulk Import Vocabulary Api Custom Vocabulary Bulk Post"
+                  "$ref": "#/components/schemas/CustomVocabularyBulkResult"
                 }
               }
             },
@@ -46313,7 +47202,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Update Vocabulary Term Api Custom Vocabulary  Term Id  Put"
+                  "$ref": "#/components/schemas/CustomVocabularyResponse"
                 }
               }
             },
@@ -49614,64 +50503,6 @@
         "tags": [
           "files",
           "files"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/retry": {
-      "post": {
-        "description": "Retry processing for a failed file.",
-        "operationId": "retry_file_processing_api_files__file_uuid__retry_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Reset retry count to 0",
-            "in": "query",
-            "name": "reset_retry_count",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Reset retry count to 0",
-              "title": "Reset Retry Count",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Retry File Processing",
-        "tags": [
-          "file-management"
         ]
       }
     },

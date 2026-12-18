@@ -75,12 +75,6 @@ WHITELIST = (
     _.clear_voiceprint_consent_hooks,
     # [extension-seam] Backends are loaded from dotted-path strings in _TRANSCRIBER_REGISTRY / the diarizer registry (importlib), so the class names never appear at a call site; warmup is the backend Protocol method the engine contract defines (issue #366 adds a fourth transcriber here).
     # [extension-seam] Abstract provider capability flags (ASR and diarization ABCs). Every provider and every test stub must implement them, and the provider catalog mirrors the same facts; nothing calls them yet.
-    # [extension-seam] Documented builder API in api/README.md and the unit tests, and test_no_exception_echo_in_response.py enumerates the ErrorHandler builder names, so removing one changes what that guard checks.
-    _.handle_not_found,
-    _.database_error,
-    _.file_processing_error,
-    _.not_found_error,
-    _.unauthorized_error,
     # [extension-seam] Mechanism built for the BM25 no-stem preset (#506); adoption by the router layer is a documented, measurement-gated decision (services/chat/language.py module docstring).
     _.resolve_text_field_preset_for_locale,
     # [extension-seam] Restore-default counterparts of set_capability_resolver / set_privacy_ceiling_resolver; both are listed in tests/fixtures/extension_surface.txt, so an out-of-tree extension may call them and they are not test-only.

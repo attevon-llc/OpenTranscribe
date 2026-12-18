@@ -339,8 +339,7 @@ Endpoints raise `fastapi.HTTPException` (directly or via the helpers below, whic
 ```python
 from app.api.error_handlers import ErrorHandler
 
-raise ErrorHandler.not_found_error("File")
-raise ErrorHandler.unauthorized_error("Access denied")
+raise ErrorHandler.internal_error()
 ```
 
 ## 📊 Query Parameters & Filtering

@@ -160,12 +160,11 @@ In endpoints, validate input and raise `fastapi.HTTPException` (400) directly or
 Utility tests live in `backend/tests/unit/` and run with `./scripts/run-backend-tests.sh tests/unit` (see `backend/README.md`). For example:
 
 ```python
-def test_not_found_error():
+def test_internal_error():
     with pytest.raises(HTTPException) as exc_info:
-        raise ErrorHandler.not_found_error("TestResource")
+        raise ErrorHandler.internal_error()
 
-    assert exc_info.value.status_code == 404
-    assert "TestResource not found" in str(exc_info.value.detail)
+    assert exc_info.value.status_code == 500
 ```
 
 ## 🚀 Performance Considerations

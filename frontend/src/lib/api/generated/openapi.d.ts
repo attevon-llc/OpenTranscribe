@@ -6936,26 +6936,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/files/{file_uuid}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Retry File Processing
-         * @description Retry processing for a failed file.
-         */
-        post: operations["retry_file_processing_api_files__file_uuid__retry_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/files/{file_uuid}/retry-summary": {
         parameters: {
             query?: never;
@@ -14145,10 +14125,215 @@ export interface components {
             region?: string | null;
         };
         /**
+         * ASRModelCapabilities
+         * @description What the active transcription model can do (``/asr-settings/status``).
+         *
+         *     Model-level values win over provider-level ones (``ASRProviderFactory.get_model_
+         *     capabilities``): OpenAI as a provider returns no speakers, its ``-diarize`` model does.
+         */
+        ASRModelCapabilities: {
+            /** Language Support */
+            language_support: string;
+            /** Languages */
+            languages?: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider */
+            provider: string;
+            /** Supports Diarization */
+            supports_diarization: boolean;
+            /** Supports Translation */
+            supports_translation: boolean;
+            /**
+             * Timestamp Granularity
+             * @enum {string}
+             */
+            timestamp_granularity: "word" | "segment" | "none";
+        };
+        /** ASRModelInfo */
+        ASRModelInfo: {
+            /** Approx Bytes */
+            approx_bytes?: number | null;
+            /** Commercial Use */
+            commercial_use?: boolean | null;
+            /** Description */
+            description: string;
+            /** Display Name */
+            display_name: string;
+            /** Downloaded */
+            downloaded?: boolean | null;
+            /** Family */
+            family?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Is Medical
+             * @default false
+             */
+            is_medical: boolean;
+            /** Language Count */
+            language_count?: number | null;
+            /** Language Support */
+            language_support?: string | null;
+            /** Languages */
+            languages?: number | null;
+            /** Licence Id */
+            licence_id?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /** Max File Size Mb */
+            max_file_size_mb?: number | null;
+            /** Price Per Min Batch */
+            price_per_min_batch?: number | null;
+            /** Price Per Min Stream */
+            price_per_min_stream?: number | null;
+            /** Recommended For */
+            recommended_for?: string[] | null;
+            /**
+             * Supports Confidence
+             * @default false
+             */
+            supports_confidence: boolean;
+            /**
+             * Supports Diarization
+             * @default false
+             */
+            supports_diarization: boolean;
+            /**
+             * Supports Translation
+             * @default false
+             */
+            supports_translation: boolean;
+            /**
+             * Supports Vocabulary
+             * @default false
+             */
+            supports_vocabulary: boolean;
+            /** Timestamp Granularity */
+            timestamp_granularity?: ("word" | "segment" | "none") | null;
+            /** Timestamp Grid Ms */
+            timestamp_grid_ms?: number | null;
+            /** Vram Hint Gb */
+            vram_hint_gb?: number | null;
+        };
+        /**
          * ASRProvider
          * @enum {string}
          */
         ASRProvider: "local" | "deepgram" | "assemblyai" | "openai" | "google" | "azure" | "aws" | "speechmatics" | "gladia" | "openai_compatible" | "pyannote";
+        /** ASRProviderCatalog */
+        ASRProviderCatalog: {
+            /** Providers */
+            providers: components["schemas"]["ASRProviderInfo"][];
+        };
+        /** ASRProviderInfo */
+        ASRProviderInfo: {
+            /** Allowed For Users */
+            allowed_for_users?: boolean | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Diarization Quality
+             * @default
+             */
+            diarization_quality: string;
+            /** Display Name */
+            display_name: string;
+            /** Id */
+            id: string;
+            /** Models */
+            models: components["schemas"]["ASRModelInfo"][];
+            /**
+             * Requires Access Key Id
+             * @default false
+             */
+            requires_access_key_id: boolean;
+            /** Requires Api Key */
+            requires_api_key: boolean;
+            /**
+             * Requires Region
+             * @default false
+             */
+            requires_region: boolean;
+            /**
+             * Status
+             * @default experimental
+             */
+            status: string;
+            /**
+             * Status Note
+             * @default
+             */
+            status_note: string;
+            /**
+             * Supports Custom Url
+             * @default false
+             */
+            supports_custom_url: boolean;
+            /** Supports Diarization */
+            supports_diarization: boolean;
+            /** Supports Translation */
+            supports_translation: boolean;
+            /** Supports Vocabulary */
+            supports_vocabulary: boolean;
+            /**
+             * Timestamp Granularity
+             * @enum {string}
+             */
+            timestamp_granularity: "word" | "segment" | "none";
+        };
+        /** ASRSettingsList */
+        ASRSettingsList: {
+            /** Active Config Id */
+            active_config_id?: number | null;
+            /** Active Config Uuid */
+            active_config_uuid?: string | null;
+            /** Configs */
+            configs: components["schemas"]["UserASRSettingsResponse"][];
+            /**
+             * Shared Configs
+             * @default []
+             */
+            shared_configs: components["schemas"]["UserASRSettingsResponse"][];
+        };
+        /** ASRStatusResponse */
+        ASRStatusResponse: {
+            active_config?: components["schemas"]["UserASRSettingsResponse"] | null;
+            /** Active Config Uuid */
+            active_config_uuid?: string | null;
+            /** Active Model */
+            active_model?: string | null;
+            active_model_capabilities?: components["schemas"]["ASRModelCapabilities"] | null;
+            /** Active Provider */
+            active_provider?: string | null;
+            /** Asr Configured */
+            asr_configured: boolean;
+            /** Deployment Mode */
+            deployment_mode: string;
+            /**
+             * Engine Backend Active
+             * @description Whether the engine backend serves local transcription, so any downloaded catalog model can be chosen per file.
+             * @default false
+             */
+            engine_backend_active: boolean;
+            /** Has Settings */
+            has_settings: boolean;
+            /**
+             * Is Cloud Provider
+             * @default false
+             */
+            is_cloud_provider: boolean;
+            /** Using Local Default */
+            using_local_default: boolean;
+        };
         /**
          * ASRSwitchResult
          * @description Response of the ASR-side switches (``set-active``, ``clear-active``, issue #1225) and of
@@ -16497,6 +16682,34 @@ export interface components {
          */
         CsvKind: "skipped" | "review";
         /**
+         * CustomVocabularyBulkImport
+         * @description A bulk-import request.
+         *
+         *     ``terms`` stays untyped on purpose: the route validates each item on its own and reports the
+         *     bad ones in ``errors``, so one bad item must not refuse the whole request with a 422.
+         */
+        CustomVocabularyBulkImport: {
+            /**
+             * Terms
+             * @default []
+             */
+            terms: unknown;
+        };
+        /**
+         * CustomVocabularyBulkResult
+         * @description What a bulk import did.
+         */
+        CustomVocabularyBulkResult: {
+            /** Created */
+            created: number;
+            /** Errors */
+            errors: string[];
+            /** Message */
+            message: string;
+            /** Skipped */
+            skipped: number;
+        };
+        /**
          * CustomVocabularyCreate
          * @description Body of the create route and of each bulk-import item.
          */
@@ -16515,6 +16728,47 @@ export interface components {
             is_active: boolean;
             /** Term */
             term: string;
+        };
+        /**
+         * CustomVocabularyList
+         * @description The caller's own terms and the shared ones visible in the active tenant.
+         */
+        CustomVocabularyList: {
+            /** System Terms */
+            system_terms: components["schemas"]["CustomVocabularyResponse"][];
+            /** Terms */
+            terms: components["schemas"]["CustomVocabularyResponse"][];
+            /** Total */
+            total: number;
+            /** Total System */
+            total_system: number;
+        };
+        /**
+         * CustomVocabularyResponse
+         * @description A term as the API returns it (no input validators: stored rows are not re-judged).
+         */
+        CustomVocabularyResponse: {
+            /** Category */
+            category?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Domain */
+            domain: string;
+            /** Id */
+            id: number;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Is System
+             * @default false
+             */
+            is_system: boolean;
+            /** Term */
+            term: string;
+            /** Updated At */
+            updated_at?: string | null;
+            /** User Id */
+            user_id?: number | null;
         };
         /**
          * CustomVocabularyUpdate
@@ -26887,6 +27141,65 @@ export interface components {
             /** Region */
             region?: string | null;
         };
+        /** UserASRSettingsResponse */
+        UserASRSettingsResponse: {
+            /** Access Key Id */
+            access_key_id?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Has Access Key Id
+             * @default false
+             */
+            has_access_key_id: boolean;
+            /** Has Api Key */
+            has_api_key: boolean;
+            /** Id */
+            id: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Is Own
+             * @default true
+             */
+            is_own: boolean;
+            /**
+             * Is Shared
+             * @default false
+             */
+            is_shared: boolean;
+            /** Last Tested */
+            last_tested?: string | null;
+            /** Model Name */
+            model_name: string;
+            /** Name */
+            name: string;
+            /** Owner Name */
+            owner_name?: string | null;
+            /** Owner Role */
+            owner_role?: string | null;
+            provider: components["schemas"]["ASRProvider"];
+            /** Region */
+            region?: string | null;
+            /** Shared At */
+            shared_at?: string | null;
+            /** Test Message */
+            test_message?: string | null;
+            /** Test Status */
+            test_status?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
         /** UserASRSettingsUpdate */
         UserASRSettingsUpdate: {
             /** Access Key Id */
@@ -33145,7 +33458,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ASRSettingsList"];
                 };
             };
         };
@@ -33240,7 +33553,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserASRSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -33275,7 +33588,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserASRSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -33406,7 +33719,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ASRProviderCatalog"];
                 };
             };
         };
@@ -33459,7 +33772,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ASRStatusResponse"];
                 };
             };
         };
@@ -35976,7 +36289,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyList"];
                 };
             };
             /** @description Validation Error */
@@ -36009,7 +36322,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyResponse"];
                 };
             };
             /** @description Validation Error */
@@ -36061,9 +36374,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["CustomVocabularyBulkImport"];
             };
         };
         responses: {
@@ -36073,7 +36384,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyBulkResult"];
                 };
             };
             /** @description Validation Error */
@@ -36160,7 +36471,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CustomVocabularyResponse"];
                 };
             };
             /** @description Validation Error */
@@ -37991,40 +38302,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaFile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    retry_file_processing_api_files__file_uuid__retry_post: {
-        parameters: {
-            query?: {
-                /** @description Reset retry count to 0 */
-                reset_retry_count?: boolean;
-            };
-            header?: never;
-            path: {
-                file_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

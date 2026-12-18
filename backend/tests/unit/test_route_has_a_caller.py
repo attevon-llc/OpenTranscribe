@@ -258,7 +258,6 @@ _NOT_YET_VERIFIED: dict[str, str] = {
     # so these three xfail entries were removed — leaving them would make the test
     # XPASS(strict) and fail every commit in the worktree.
     # --- investigation found the SPA calling a different route for this feature ---
-    "/api/files/{file_uuid}/retry": _SUPERSEDED_OR_DUPLICATE_REASON,
     "/api/files/{file_uuid}/thumbnail": _SUPERSEDED_OR_DUPLICATE_REASON,
     # --- unverified: no call site found, no specific alternate explanation ---
     "/api/admin/stats": _UNVERIFIED_REASON,

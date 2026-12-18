@@ -16,6 +16,8 @@ from app.core.config import settings
 from app.db.base import get_db
 from app.engine_client.health import engine_backend_active
 from app.schemas.asr_settings import ASRModelCapabilities
+from app.schemas.asr_settings import ASRProviderCatalog
+from app.schemas.asr_settings import ASRStatusResponse
 from app.services.access.request_context import RequestContext
 from app.services.asr import asr_provider_policy
 from app.services.asr.asr_config_queries import find_shared_asr_config_in_tenant
@@ -55,7 +57,7 @@ def _get_provider_catalog() -> dict:
         return {}
 
 
-@router.get("/providers")
+@router.get("/providers", response_model=ASRProviderCatalog, response_model_exclude_unset=True)
 def get_providers(
     current_user: models.User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
@@ -94,7 +96,7 @@ def get_providers(
     return {"providers": providers}
 
 
-@router.get("/status")
+@router.get("/status", response_model=ASRStatusResponse)
 def get_asr_status(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),

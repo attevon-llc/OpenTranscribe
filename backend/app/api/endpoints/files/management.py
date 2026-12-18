@@ -19,8 +19,6 @@ from app.api.endpoints.files import bulk_actions
 from app.api.endpoints.files.crud import delete_media_file
 from app.api.endpoints.files.crud import get_media_file_by_uuid
 from app.api.hold_refusal import refuse_reprocess_if_held
-from app.core.env import env_bool
-from app.core.exceptions import ASRConfigurationError
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.legal.processing_gate import require_processing_allowed_for_file
@@ -28,14 +26,12 @@ from app.models.media import FileStatus
 from app.models.user import User
 from app.services.access.request_context import RequestContext
 from app.services.jobs.file_retry import is_file_safe_to_delete
-from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.stuck_file_recovery import check_for_stuck_files
 from app.services.jobs.stuck_file_recovery import is_file_stuck
 from app.services.jobs.stuck_file_recovery import recover_stuck_file
 from app.services.jobs.task_cancel import cancel_active_task
 from app.services.system import system_settings_service
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
-from app.tasks.transcription import dispatch_transcription_pipeline
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -208,110 +204,6 @@ def cancel_file_processing(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error cancelling file processing",
-        ) from e
-
-
-@router.post("/{file_uuid}/retry")
-def retry_file_processing(
-    file_uuid: str,
-    reset_retry_count: bool = Query(False, description="Reset retry count to 0"),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-):
-    """Retry processing for a failed file."""
-    try:
-        is_admin = current_user.is_admin
-        db_file = get_media_file_by_uuid(
-            db,
-            file_uuid,
-            current_user.id,
-            bypass=ctx.bypass,
-            organization_id=ctx.org_id,
-            min_permission="editor",
-        )
-        file_id = db_file.id  # Get internal ID for task operations
-        require_processing_allowed_for_file(db, db_file)
-
-        if db_file.status not in [
-            FileStatus.ERROR,
-            FileStatus.CANCELLED,
-            FileStatus.ORPHANED,
-        ]:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"File cannot be retried in current status: {db_file.status}",
-            )
-
-        refuse_reprocess_if_held(db, int(file_id), actor=current_user, action="retry")
-
-        # Resetting the retry count bypasses the admin-tunable ceiling entirely,
-        # so only an admin may request it (A3: was accepted from any file owner).
-        if reset_retry_count and not is_admin:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only an admin may reset the retry count.",
-            )
-
-        # Check retry limits against the same admin-tunable ceiling /reprocess honours
-        # (A3: this used to read MediaFile.max_retries, a column nothing ever writes,
-        # so it always compared against the ORM default of 3 regardless of the admin
-        # setting). Message + ceiling determination are shared with
-        # `user_files.py`'s `/my-files/{uuid}/retry` via `retry_ceiling_message` — see
-        # its docstring for why these two routes must not drift again.
-        if not reset_retry_count and not is_admin:
-            ceiling_message = system_settings_service.retry_ceiling_message(
-                db, int(db_file.retry_count or 0)
-            )
-            if ceiling_message:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=ceiling_message,
-                )
-
-        # Reset file for retry
-        success = reset_file_for_retry(db, file_id, reset_retry_count)
-        if not success:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to reset file for retry",
-            )
-
-        # Start new transcription task
-
-        if not env_bool("SKIP_CELERY"):
-            # Re-run with what the file was submitted with: model, speaker range, and
-            # diarization only if it was skipped (issue #1203).
-            task_id = dispatch_transcription_pipeline(
-                file_uuid=file_uuid, reuse_requested_options=True
-            )
-            logger.info(f"Started retry task {task_id} for file {file_id}")
-            return {
-                "message": "File retry initiated successfully",
-                "file_id": str(db_file.uuid),  # Use UUID for frontend
-                "task_id": task_id,
-                "retry_attempt": db_file.retry_count,
-            }
-        logger.info("Skipping Celery task in test environment")
-        return {
-            "message": "File retry prepared (test mode)",
-            "file_id": str(db_file.uuid),  # Use UUID for frontend
-            "retry_attempt": db_file.retry_count,
-        }
-
-    except (HTTPException, DomainError):
-        raise
-    except ASRConfigurationError:
-        # A deliberate refusal (e.g. a lite deployment with no cloud ASR
-        # configured, issue #865) — let it reach the global OpenTranscribeError
-        # handler in main.py, which surfaces the real message and a 503
-        # instead of the generic 500 below.
-        raise
-    except Exception as e:
-        logger.exception(f"Error retrying file {file_uuid}: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error retrying file processing",
         ) from e
 
 

@@ -26,7 +26,7 @@ both before believing it:
   `tests/unit/test_route_privilege_tiers.py`.
 - **Last-segment keying.** A route scores on its final segment, so a sibling route absorbing
   the traffic looks like a caller for both. `waveform` appearing 58 times in the SPA is
-  `GET /files/{uuid}/waveform`, whatever sibling route once existed beside it. Same shape for `/files/{uuid}/retry` vs the
+  `GET /files/{uuid}/waveform`, whatever sibling route once existed beside it. Same shape was the deleted `/files/{uuid}/retry` vs the
   `POST /my-files/{uuid}/retry` the SPA actually calls (`user_files.py`).
 
 **Method matters and several of these are not GET.** `DELETE /tags/cleanup`, `DELETE /custom-vocabulary/all`,
@@ -50,7 +50,7 @@ noted. Admin (`get_current_admin_user`) unless stated.
 | `DELETE /speaker-attributes/migration/progress` | super_admin; clears stale Redis progress, refuses while running |
 | `GET /embeddings/migration/mode` | super_admin; pure config read (declares an unused `db` dependency) |
 | `GET /tags/unused` · `DELETE /tags/cleanup` | `/cleanup` is caller-scoped by default; `scope=all_users` needs `confirm=true` and, in a multi-tenant deployment, a super_admin (`ctx.bypass.deployment_scope_writable`). See Gotchas |
-| `DELETE /files/{uuid}/force` · `POST /files/{uuid}/{retry,recover,cancel}` | Recovery verbs on `files/management.py`; see the `get_current_user` gotcha |
+| `DELETE /files/{uuid}/force` · `POST /files/{uuid}/{recover,cancel}` | Recovery verbs on `files/management.py`; see the `get_current_user` gotcha |
 
 `/admin/hf-token` (GET/PUT/DELETE, `POST /test`) is the one place the platform Hugging Face token is
 set: super_admin (`get_current_active_superuser`) under the `engine.settings` capability, write-only

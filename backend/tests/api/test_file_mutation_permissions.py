@@ -83,7 +83,6 @@ ROUTES = [
         status=FileStatus.PROCESSING,
         active_task_id="11111111-1111-1111-1111-111111111111",
     ),
-    Route("retry", "POST", "/api/files/{file}/retry", 200, status=FileStatus.ERROR),
     Route("recover", "POST", "/api/files/{file}/recover", ADMITTED, status=FileStatus.ERROR),
     Route("clear-cache", "DELETE", "/api/files/{file}/cache", 204),
     Route("refresh-analytics", "POST", "/api/files/{file}/analytics/refresh", ADMITTED),
@@ -336,7 +335,6 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # (owner, org admin of the file's organization, or platform admin).
     ("files/crud.py", "update_single_transcript_segment"),
     ("files/management.py", "cancel_file_processing"),
-    ("files/management.py", "retry_file_processing"),
     ("files/management.py", "recover_file"),
     ("files/bulk_actions.py", "_process_single_file_action"),
     ("files/reprocess.py", "process_file_reprocess"),

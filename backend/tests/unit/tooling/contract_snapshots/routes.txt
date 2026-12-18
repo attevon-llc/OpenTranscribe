@@ -96,7 +96,6 @@ GET	/api/files/{file_uuid}/analytics	get_file_analytics
 POST	/api/files/{file_uuid}/analytics/refresh	refresh_analytics
 GET	/api/files/{file_uuid}/status-detail	get_file_status_detail
 POST	/api/files/{file_uuid}/cancel	cancel_file_processing
-POST	/api/files/{file_uuid}/retry	retry_file_processing
 POST	/api/files/{file_uuid}/recover	recover_file
 DELETE	/api/files/{file_uuid}/force	force_delete_file
 GET	/api/files/management/stuck	get_stuck_files

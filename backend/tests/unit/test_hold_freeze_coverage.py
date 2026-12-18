@@ -210,9 +210,6 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     _r("files/__init__.py::reprocess_media_file"): (
         _r("files/reprocess.py::process_file_reprocess"),
     ),
-    _r("files/management.py::retry_file_processing"): (
-        _r("files/management.py::retry_file_processing"),
-    ),
     _r("files/voiceprint_consent.py::set_file_voiceprint_consent"): (
         _r("files/voiceprint_consent.py::set_file_voiceprint_consent"),
     ),
@@ -399,9 +396,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "system/admin_settings.py::update_garbage_cleanup_configuration",
             "system/admin_settings.py::update_retention_configuration",
             "system/admin_settings.py::update_cache_configuration",
-            "system/admin_settings.py::add_media_source",
-            "system/admin_settings.py::update_media_source",
-            "system/admin_settings.py::delete_media_source",
             "system/admin_telemetry.py::set_telemetry_enabled",
             "system/alertmanager_webhook.py::alertmanager_webhook",
             "asr/asr_connection_tests.py::test_asr_connection",

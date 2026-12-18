@@ -52,7 +52,7 @@ risk and dependencies.
 - **Documented patterns first:** each item names the official documentation or library feature it
   uses; custom code is justified against it.
 - **Measurements:** run on real recordings already in the repository's benchmark sets, never synthetic
-  media; results committed under `docs/benchmark-results/v080/` use only licence-cleared datasets.
+  media; results committed under `docs/results/benchmarks/v080/` use only licence-cleared datasets.
 - **GPU identity and determinism gates** stay green after any engine change: batch-invariance probes,
   the solo-vs-concurrent identity test (`native_concurrency_gpu.rs`), and the parity rows in
   `parity_thresholds.json` via `scripts/parity_gate.py`.
@@ -90,7 +90,7 @@ risk and dependencies.
 | ID | Item | Why | Verified state | Size | Risk |
 |---|---|---|---|---|---|
 | FU-01 | L3-C remainder: GPU reservations off Python services; `REDACTION_MODEL_VERSION` decision; unread GPU settings removed | Python runs no CUDA but still reserves cards; stale knobs mislead | `docker-compose.gpu.yml:31-33,46-47`; `docker-compose.gpu-scale.yml:86-88`; `backend/app/core/redaction_defaults.py:26` = `"v1"`; `.env.example:565,677,679` | M | M |
-| FU-02 | Light Whisper tier served by the engine (tiny/base/small and `.en`, distil-large-v3 if it passes) and a 4 GB budget class (#511) | GPU-less, small-card and lite hosts have no local ASR (below 6 GB no ASR: `docs/benchmark-results/v080/gpum/closing-511.md`) | Catalog lists them (`backend/app/core/local_asr_catalog.py:336-392`); only `large-v3-turbo` has a native set (`engine/models/manifest.toml:110`) | L | M |
+| FU-02 | Light Whisper tier served by the engine (tiny/base/small and `.en`, distil-large-v3 if it passes) and a 4 GB budget class (#511) | GPU-less, small-card and lite hosts have no local ASR (below 6 GB no ASR: `docs/results/benchmarks/v080/gpum/closing-511.md`) | Catalog lists them (`backend/app/core/local_asr_catalog.py:336-392`); only `large-v3-turbo` has a native set (`engine/models/manifest.toml:110`) | L | M |
 | FU-03 | Parakeet TDT-CTC 110M (conditional) | Small English model for light cards | Not started; upstream patch ledger `engine/upstream/UPSTREAM_PRS.md` | M | M |
 | FU-04 | Engine-side catalog profile refusal (`self_hosted`/`hosted`) | Only the API filters; a direct engine call can run a non-commercial model on a hosted deployment | `backend/app/services/local_models/catalog_profile.py:8`; engine descriptors carry `commercial_use` (`engine/crates/ot-engine-asr/src/descriptors.rs:92-94`), nothing refuses | M | L |
 | FU-05 | Remove engine compat routes `/diarize`, `/embed_window` | No caller; dead attack surface | `engine/crates/ot-engine-server/src/http/compat.rs:57-58`, wired at `src/diar/mod.rs:202`; fuzz `engine/fuzz/fuzz_targets/compat_requests.rs` | S | L |
@@ -108,14 +108,14 @@ risk and dependencies.
 | FU-17 | Multiple engines: registry, dispatcher, drain, fleet metrics; one engine per card | Multi-GPU hosts use one card; `--gpu-scale` still scales Python workers that touch no GPU | `backend/app/engine_client/location.py` single `OT_ENGINE_URL` | L | H |
 | FU-18 | Forbidden-GPU policy from configuration everywhere in the tooling | Tools hard-code one host's rule | `scripts/perf/load/sampler.py` `FORBIDDEN_GPUS = frozenset({0})` | S | L |
 | FU-19 | Test harness: CI smoke of the FFmpeg.wasm core; PKI/mTLS leg ready to run; deterministic visual baselines | The wasm `INCOMING_MODULE_JS_API` regression returned once unseen; PKI e2e is always skipped; About-page visuals drift | CI only caches the core (`.github/workflows/pre-commit.yml:139-149`); `backend/tests/e2e/test_pki.py:30-33`; `scripts/pki/run-pki-e2e-leg.sh` | M | L |
-| FU-20 | Engine speed: (a) INT8 Whisper host overhead and `ot-engine models export-whisper --dtype`; (b) Whisper decode loop (decoder attention, beam search, decode GEMMs); (c) VAD: CPU hot path, then Silero on the GPU | CPU Silero VAD is 80–90 % of a job's wall under load (`docs/benchmark-results/v080/gpum/README.md:90-108`); the INT8 encoder is 11 % slower whole-file though its kernels are 16 % faster (the quantization design notes:441-452`) | VAD CPU-only (`engine/crates/ot-engine-vad/src/lib.rs:8-17`); export only in `ot-whisper-bench`, not in `ot-engine models` (`models_cli.rs:28-42`) | L | H |
+| FU-20 | Engine speed: (a) INT8 Whisper host overhead and `ot-engine models export-whisper --dtype`; (b) Whisper decode loop (decoder attention, beam search, decode GEMMs); (c) VAD: CPU hot path, then Silero on the GPU | CPU Silero VAD is 80–90 % of a job's wall under load (`docs/results/benchmarks/v080/gpum/README.md:90-108`); the INT8 encoder is 11 % slower whole-file though its kernels are 16 % faster (the quantization design notes:441-452`) | VAD CPU-only (`engine/crates/ot-engine-vad/src/lib.rs:8-17`); export only in `ot-whisper-bench`, not in `ot-engine models` (`models_cli.rs:28-42`) | L | H |
 | FU-21 | #778 pytest collection time; mutation-test survivors of the six stale modules | Collection dominates short runs; the mutation phase reports NOT MEASURED | `scripts/notes/dev-test-gate.md:211-220` | M | L |
 | FU-22 | AlignAtt commit policy for live Whisper (conditional) | Whisper live finalisation has no latency margin (prior-art plan `:391`) | LocalAgreement-2 ships; no hook in the decode loop | L | H |
 | FU-23 | Import and connection-dialog UX: collection picker, "no voiceprint" text on imported speakers, duplicate-cue counts; connection stepper focuses its heading on open | Completes the transcript-import flow; WAI-ARIA dialog focus | `frontend/src/components/import/ImportTranscriptDialog.svelte`; `components/settings/llm/ConnectionStepper.svelte` | M | L |
 | FU-24 | Documentation to the engine reality | README names WhisperX/PyAnnote; `BATCH_SIZE` still documented; no scale-out, light-tier or live-capacity pages | `README.md`, `README-OFFLINE.md`, `docs-site/docs/` | M | L |
 | FU-25 | Short-recording voiceprint skew: zero padding of the last 10 s chunk skews centroids of speakers heard only there | Voiceprint quality on short clips | Observed in the v0.8.0 engine tests (30 s fixture fixes the test, not the behaviour) | M | H (changes the voiceprint space) |
 | FU-26 | Upstream patch requests to scriptrs/speakrs/cudakit, held until the engine passes end to end | The ledger releases them after a green end-to-end run | `engine/upstream/UPSTREAM_PRS.md` | S | L |
-| FU-27 | Paper benchmark driver uses only licence-cleared recordings | The dataset audit excludes the Karpathy recording; the driver still names it by default | `scripts/paper_bench/systems.py:148-150,162,167`; `docs/benchmark-corpus/paper_timing_t8.json:12-19` | S | L |
+| FU-27 | Paper benchmark driver uses only licence-cleared recordings | The dataset audit excludes the Karpathy recording; the driver still names it by default | `scripts/paper_bench/systems.py:148-150,162,167`; `docs/results/benchmark-corpus/paper_timing_t8.json:12-19` | S | L |
 
 Not planned, with reason: a Streaming Sortformer evaluation (its models cap the speaker count, which
 conflicts with the requirement that diarization finds any number of speakers; §8 Q5).
@@ -296,8 +296,8 @@ GPU 0.
   measured under load. Step 2: Silero on the GPU, preferring scriptrs' own CUDA Silero (crate-private in
   0.5.1; exposed through a ledgered patch), batched across concurrent jobs. Parity: region comparison with
   `scripts/vad_source/regions.py compare` plus the WER rows. Silero stays the detector (SX-2 decision,
-  `docs/benchmark-results/v080/sx2/README.md`).
-- Before/after tables (wall, RTF, kernel time) under `docs/benchmark-results/v080/f2/`, cleared datasets only.
+  `docs/results/benchmarks/v080/sx2/README.md`).
+- Before/after tables (wall, RTF, kernel time) under `docs/results/benchmarks/v080/f2/`, cleared datasets only.
 
 ### FU-21 Collection time and mutation survivors
 `python -X importtime` and `pytest --collect-only -q` timings; move heavy imports into the functions that

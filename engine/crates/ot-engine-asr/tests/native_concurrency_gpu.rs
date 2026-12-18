@@ -10,7 +10,7 @@
 //! featurised on the host and uploaded (`exec::admit_windows`); the test checks that both paths
 //! were taken. Before the WL-B fix (one cuBLASLt algorithm per product for every row count) the
 //! engine's concurrent transcripts of AMI ES2004a and IS1009a differed from their solo runs
-//! (`docs/benchmark-results/v080/wn/solo-vs-concurrent-identity.json`), and this test fails there;
+//! (`docs/results/benchmarks/v080/wn/solo-vs-concurrent-identity.json`), and this test fails there;
 //! it is the same check at the backend, on a short fixture, with no server or diarization around
 //! it.
 //!

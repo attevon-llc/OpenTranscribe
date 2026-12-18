@@ -7,7 +7,7 @@ Written (2026-12-08, host local time) from the `int-next` tree at
 `e9468e60e`, the vendored `scriptrs-0.5.1` / `speakrs-0.8.1` / `cudakit-0.3.0` /
 `cudakit-cudarc-0.19.10` sources, the local clones under `/mnt/nvm/repos/{scriptrs,speakrs,cudakit}`,
 and the measured results in the main checkout's `.claude/work/` (`m2a`, `m2b`, `m3`, `m4`, `gpu0`,
-`realapp`, `streaming-parity`) and `docs/benchmark-results/v080/`. No GPU, container or stack was
+`realapp`, `streaming-parity`) and `docs/results/benchmarks/v080/`. No GPU, container or stack was
 used for this review. Line numbers are those of `e9468e60e`; re-check them before editing.
 
 It builds on `docs/design/v080_live_latency_review_plan.md` (live latency; lanes LIVE-M, LIVE-S,
@@ -96,7 +96,7 @@ diarization.
 
 | Stage | Where | Rate or time | Evidence |
 |---|---|---|---|
-| Decode + resample | sandboxed ffmpeg child, one per job, `decode.concurrency` = 3 on the 3080 Ti | WAV: 0.55-1.6 s per 600-2,268 s file; MP4 / AAC: 208-257x per decoder | [measured] `docs/benchmark-results/v080/preliminary-speed.md`; profile comment S8 |
+| Decode + resample | sandboxed ffmpeg child, one per job, `decode.concurrency` = 3 on the 3080 Ti | WAV: 0.55-1.6 s per 600-2,268 s file; MP4 / AAC: 208-257x per decoder | [measured] `docs/results/benchmarks/v080/preliminary-speed.md`; profile comment S8 |
 | VAD (Silero v6, CPU pool) | `ot-engine-vad`, encoder passes parallel, LSTM recurrence sequential | 650-720x quiet (0.92 s / 600 s, 3.14 s / 2,268 s); 17-41 s for a 17-minute file at host load 45-69 | [measured] preliminary-speed; GPUM README |
 | ASR, Parakeet v2 | scriptrs | 2,234x excluding the VAD (A6000, one file per process) | [measured] `gpu0-results.md` 2c |
 | ASR, Whisper turbo beam 5 | `ot-whisper` | ASR stage 108.2 s for 34,830 s = 322x (3080 Ti); whole job 216-224x | [measured] `m2a-results.md`, `m4-results.md` |
@@ -416,7 +416,7 @@ contract BI-1 for Whisper. Ranked by expected gain x certainty; "adopt" rows fee
 | Change | Must hold | Check |
 |---|---|---|
 | Anything in `ot-whisper` | BI-1: a window's result does not depend on its neighbours | `engine/crates/ot-whisper/tests/batch_invariance_gpu.rs`, `ot-engine-asr/tests/native_concurrency_gpu.rs`, `ot-whisper-bench determinism --device cuda`, `tests/cuda_lane_gpu.rs` |
-| One-pass alignment (GS-W1) | tokens and scores bit-identical to before (the search is untouched); alignment matrix within the `walign` kernel tolerance class; word start within 100 ms on AMI dev not below 69.0 % - 0.5 pp for turbo (M-4 row) | `tests/kernels_gpu.rs` + `tests/kernel_tolerances.toml`; `wn.align_identical.*`, `wn.ami_test16.beam5.word_start_*` in `docs/benchmark-corpus/parity_thresholds.json`; session step 7 |
+| One-pass alignment (GS-W1) | tokens and scores bit-identical to before (the search is untouched); alignment matrix within the `walign` kernel tolerance class; word start within 100 ms on AMI dev not below 69.0 % - 0.5 pp for turbo (M-4 row) | `tests/kernels_gpu.rs` + `tests/kernel_tolerances.toml`; `wn.align_identical.*`, `wn.ami_test16.beam5.word_start_*` in `docs/results/benchmark-corpus/parity_thresholds.json`; session step 7 |
 | Pinned copies, host work off the device thread, feed order (GS-W2-W4) | results bit-identical | same BI-1 tests; AMI dev turbo WER must print 27.84 % / 23.58 % (M-2A, M-3 and M-4 agree to two decimals) |
 | VAD overlapped with decode (GS-J) | probabilities bit-identical to a scan of the finished file | new test in `ot-engine-vad/tests/scan.rs`; `scripts/model_parity/run-model-parity.sh --model silero-vad` |
 | speakrs tune file (GS-D) | DER collar 0.25 and JER each within 0.001 abs of the untuned run on AMI test16; vector cosine tuned against untuned min 0.999 (the S4 floor); short-clip top-1 within 1 clip of 314 | `scripts/score_diar_parity.py`; `spike-embed-drift`; `scripts/voiceprint-short-clip-eval.sh` |
@@ -426,7 +426,7 @@ contract BI-1 for Whisper. Ranked by expected gain x certainty; "adopt" rows fee
 
 Datasets: AMI dev (18 meetings, the M-series set; list `.claude/tmp/gpu0-session/ami_dev.tsv`,
 references `benchmark/parity_refs/ami`), AMI test16 and ICSI s8
-(`docs/benchmark-corpus/parity_ami_test16.json`, `parity_icsi_s8.json`), baseline-3
+(`docs/results/benchmark-corpus/parity_ami_test16.json`, `parity_icsi_s8.json`), baseline-3
 (`parity_baseline3.json`). AMI and ICSI are CC BY 4.0; Karpathy is a local fixture only.
 
 ### 4.2 One GPU session, GPU 1 (RTX 3080 Ti), about 5 hours
@@ -485,7 +485,7 @@ export directory, take the model's Hugging Face `tokenizer.json`.) Diarization:
 SPK=$(ls -d $MODELS/speakrs/* | head -1)
 timeout 1800 /usr/local/cuda/bin/nsys profile --trace cuda --cuda-graph-trace node -o "$OUT/nsys-diar" \
   "$TREE/tools/engine-spikes/target/release/spike-speakrs-diarize" \
-  --corpus-file "$TREE/docs/benchmark-corpus/parity_baseline3.json" --audio-dir /mnt/nas/datasets/speech \
+  --corpus-file "$TREE/docs/results/benchmark-corpus/parity_baseline3.json" --audio-dir /mnt/nas/datasets/speech \
   --out-dir "$OUT/diar-prof" --mode cuda --math tf32 --batch-files 1 --models-dir "$SPK"
 /usr/local/cuda/bin/nsys stats --report cuda_gpu_kern_sum --format csv "$OUT/nsys-diar.nsys-rep" > "$OUT/kern-diar.csv"
 ```
@@ -518,7 +518,7 @@ python3 "$TREE/scripts/score_diar_parity.py" --hyp "$OUT/diar-<leg>/hyp" --ref "
 over AMI test16 (the probe's flags for a diarization-only job and for writing hypotheses are in
 its `--help`; if it cannot write `ot-parity-hyp/v1` turns, use `spike-speakrs-diarize` for the
 scored legs, with `SPEAKRS_CUDA_TUNE_FILE` set or unset, and the probe for speed inside the
-engine). Vector drift: `spike-embed-drift --mode s4` on `docs/benchmark-corpus/embed_drift_windows.json`
+engine). Vector drift: `spike-embed-drift --mode s4` on `docs/results/benchmark-corpus/embed_drift_windows.json`
 with and without the file. Pass: `/healthz` shows the tune file active and the load log names
 "tune file" as the source of at least one layer; diarization GPU seconds
 (`ot_engine_model_compute_seconds{model="speakrs-community1"}` difference) at least 5 % lower on
@@ -570,7 +570,7 @@ distil-large-v3 and large-v3 (M-4's command), and T15 B and LB with the default 
 WER per model equal to M-4's to two decimals; within-100 ms not below M-4's minus 0.5 pp;
 whole-app Parakeet batch at least 358x x 1.05 with the tune file; nothing in the engine log at
 ERROR. Write `$REPO/.claude/work/gs-results.md`; commit measured rows to
-`docs/benchmark-results/v080/gs/` and to the profile comments (date, command, figure).
+`docs/results/benchmarks/v080/gs/` and to the profile comments (date, command, figure).
 
 ### 4.3 Optional A6000 window (GPU 0 or 2, only when the owner lends it; about 90 minutes)
 

@@ -5,8 +5,8 @@ archive stores today (115.2 MB per hour)?
 
 ## Method
 
-- Audio: the 16 AMI test-split meetings (`docs/benchmark-corpus/parity_ami_test16.json`, headset
-  mix) and the 8 ICSI meetings (`docs/benchmark-corpus/parity_icsi_s8.json`). Both corpora are
+- Audio: the 16 AMI test-split meetings (`docs/results/benchmark-corpus/parity_ami_test16.json`, headset
+  mix) and the 8 ICSI meetings (`docs/results/benchmark-corpus/parity_icsi_s8.json`). Both corpora are
   released under CC BY 4.0 (`docs/whitepaper/datasets.md`); no audio is committed.
 - Each file was decoded to 16 kHz mono s16le with FFmpeg 9.1 (the pinned version) and piped into
   `-c:a flac` (default compression level) writing to a pipe, so only the encoded size was kept.

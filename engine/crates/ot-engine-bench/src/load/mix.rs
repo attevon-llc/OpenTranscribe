@@ -124,7 +124,7 @@ pub struct AsrSpec {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CorpusFormat {
-    /// `docs/benchmark-corpus/parity_*.json`: `files[].{recording_id, filename, duration_s}`.
+    /// `docs/results/benchmark-corpus/parity_*.json`: `files[].{recording_id, filename, duration_s}`.
     #[default]
     Parity,
     /// `sha256sum` output: `<hex>  <file name>` per line (the video fixtures of S13).

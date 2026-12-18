@@ -1,5 +1,5 @@
 Rows run on this host, which can use GPU 1 only (RTX 3080 Ti); data in
-`docs/benchmark-results/v080/gpum/README.md`, branch `v080/gpum`. The table of this issue names v0.7.0
+`docs/results/benchmarks/v080/gpum/README.md`, branch `v080/gpum`. The table of this issue names v0.7.0
 components (diar-native, CTranslate2); on v0.8.0 the matrix is engine profiles and builds.
 
 Run: `rtx3080ti-12g` whole engine alone and three jobs at once; `gpu.profile = auto` resolves to it on

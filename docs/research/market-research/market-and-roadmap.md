@@ -472,7 +472,7 @@ Tracked in the speaker-pivoted fused search issue (depends on #552; related #516
 
 ## Performance Claims Summary (for marketing/investor use)
 
-All figures verified against hand-labeled reference data and published in `docs/BENCHMARK_RESULTS.md` and `docs/diarization-boundary-results/cloud-comparison.md`.
+All figures verified against hand-labeled reference data and published in `docs/results/BENCHMARK_RESULTS.md` and `docs/results/diarization-boundary/cloud-comparison.md`.
 
 - **0.27% WSER** on speaker attribution — tied best of any engine (local or cloud)
 - Beats premium cloud providers: AssemblyAI (0.49%), Speechmatics (0.53%), AWS (0.69%), pyannote.ai (0.70%), Deepgram (5.76%)
@@ -492,5 +492,5 @@ All figures verified against hand-labeled reference data and published in `docs/
 ---
 
 *Detailed profiles: `cloud-asr-market-research.md` · `competitor-landscape.md`*
-*Benchmark raw data: `docs/BENCHMARK_RESULTS.md` · `docs/diarization-boundary-results/cloud-comparison.md`*
+*Benchmark raw data: `docs/results/BENCHMARK_RESULTS.md` · `docs/results/diarization-boundary/cloud-comparison.md`*
 *Academic whitepaper: `docs/performance-whitepaper/main.tex` → `main.pdf`*

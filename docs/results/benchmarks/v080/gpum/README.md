@@ -9,7 +9,7 @@ All raw results are under `runs/<name>/` (`probe.json` the probe's record, `summ
 joined summary, `host.txt` host load and process memory at start); what each run was configured
 with is in `configs.json`.
 
-Numbers computed on AMI audio carry the citation of `docs/benchmark-results/v080/wn/README.md`
+Numbers computed on AMI audio carry the citation of `docs/results/benchmarks/v080/wn/README.md`
 (AMI Meeting Corpus, Carletta et al., 2005, CC BY 4.0). The local dev recording is not licensed data (local dev clip, not licensed data: not for publication); every row measured on it is development-only.
 
 ## How the runs were made

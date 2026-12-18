@@ -29,7 +29,7 @@ def s3_error(code: str, resource: str = "/media/key") -> S3Error:
 
 
 def quarantine_deny_policy(bucket: str) -> str:
-    """The bucket policy ``docs/abuse-and-takedown.md`` tells an S3 operator to attach."""
+    """The bucket policy ``docs/security/abuse-and-takedown.md`` tells an S3 operator to attach."""
     return json.dumps(
         {
             "Version": "2012-10-17",

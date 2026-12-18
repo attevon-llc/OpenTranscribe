@@ -13,7 +13,7 @@ for any pre-registered hypothesis (`docs/whitepaper/preregistration.md`).
 
 ## Files (fixed set)
 
-The T3 timing set (`docs/benchmark-corpus/paper_timing_t3.json`) plus a local 10-minute development clip (not redistributable):
+The T3 timing set (`docs/results/benchmark-corpus/paper_timing_t3.json`) plus a local 10-minute development clip (not redistributable):
 
 | File | Source | Duration |
 |---|---|---|
@@ -78,7 +78,7 @@ The alignment stage is recorded as stage `other` (device null) in `stage-timings
 The speakrs community-1 model took more VRAM than its lease on this profile (engine warning: taken
 9,709,813,760 B vs leased 2,718,957,568 B); a fix is in progress elsewhere.
 
-## Comparison with the v0.7.0 baseline (`docs/engine-benchmark-results/`)
+## Comparison with the v0.7.0 baseline (`docs/results/engine-benchmarks/`)
 
 The recorded v0.7.0 numbers are on an RTX A6000 (48 GB) over the 40-file benchmark corpus, not on
 the RTX 3080 Ti and not on this set, so the ratio is indicative only:
@@ -92,14 +92,14 @@ the RTX 3080 Ti and not on this set, so the ratio is indicative only:
 Three more differences make this table a direction, not a ratio (added 2026-12-10):
 
 - **Metric.** The baseline's per-file RTF is audio seconds over the file's GPU-stage seconds
-  (`docs/engine-benchmark-results/summary.md`, "Per-file RTF = audio_s / gpu_s"); the engine's is
+  (`docs/results/engine-benchmarks/summary.md`, "Per-file RTF = audio_s / gpu_s"); the engine's is
   audio over the client's upload-to-completed wall. The baseline's throughput rows are aggregate
   over a 58 h corpus.
 - **Precision.** The baseline ran faster-whisper with CTranslate2 `int8_float16` (chosen
   automatically on Turing and newer cards); the engine ran Whisper in FP16.
 - **A same-card comparison exists.** On this RTX 3080 Ti with the same two AMI meetings, the
   baseline ran at 41x and 42x end to end and the engine at 106x and 88x:
-  `docs/benchmark-results/v080/same-card-baseline.md`.
+  `docs/results/benchmarks/v080/same-card-baseline.md`.
 
 **Licensed files only** (AMI and ICSI, the only sets the published numbers may use; the fourth file
 of this set is a local development clip): Whisper one at a time 79.1x, 101.9x and 131.1x (median

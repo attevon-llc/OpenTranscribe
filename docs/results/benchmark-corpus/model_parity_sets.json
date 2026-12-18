@@ -928,12 +928,12 @@
       "licence": "CC BY 4.0 derivatives, kept outside git",
       "name": "Speaker vectors for cross-file clustering",
       "repo_globs": [
-        "docs/benchmark-corpus/parity_ami_test16.json"
+        "docs/results/benchmark-corpus/parity_ami_test16.json"
       ],
       "rule": "Specification only: B3 plus the 16 AMI test meetings of parity_ami_test16.json; the coordinator generates the vectors once (leg A-1).",
       "sources": [
         {
-          "path": "docs/benchmark-corpus/parity_ami_test16.json",
+          "path": "docs/results/benchmark-corpus/parity_ami_test16.json",
           "sha256": "8fa9468ba25f12a7dac22d7974944437f440a72206ee706f914df1d1def3ec06"
         }
       ],

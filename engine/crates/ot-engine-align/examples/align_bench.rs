@@ -1,5 +1,5 @@
 //! Word re-timing on the FP32 host reference, over a recording's recognised segments: the CPU leg
-//! of the word-alignment measurement (`docs/benchmark-results/v080/rf-al/README.md`).
+//! of the word-alignment measurement (`docs/results/benchmarks/v080/rf-al/README.md`).
 //!
 //! `--segments` is `{"segments": [{"start", "end", "words": [{"w", "start", "end"}]}]}`; `--wav`
 //! is 16 kHz mono s16. Prints one JSON document: the model load time, the alignment wall time,

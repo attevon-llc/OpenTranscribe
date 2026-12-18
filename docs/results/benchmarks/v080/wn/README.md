@@ -30,7 +30,7 @@ oracle.sha256        sha256 manifest of the large oracle outputs kept outside gi
 | Step | Tool | Runs on |
 |---|---|---|
 | Synthetic oracles (CI fixtures) | `scripts/wn_oracle/gen_synth_model.py`, `oracle_synth_transformers.py`, `oracle_synth_ct2.py` | CPU, minutes |
-| Oracle windows | `scripts/wn_oracle/make_windows_manifest.py` writes `docs/benchmark-corpus/wn_oracle_windows.json` | CPU |
+| Oracle windows | `scripts/wn_oracle/make_windows_manifest.py` writes `docs/results/benchmark-corpus/wn_oracle_windows.json` | CPU |
 | Real-model oracles | `oracle_real_transformers.py`, `oracle_real_faster_whisper.py dump/windows/hyp` | GPU leg, never GPU 0 |
 | Kernel leg | `scripts/wn_oracle/run-kernel-leg.sh` | coordinator |
 | Pipeline leg | `scripts/wn_oracle/run-pipeline-leg.sh` | coordinator, a card with nothing else on it |
@@ -42,7 +42,7 @@ Rust side: `ot-whisper::parity` (FP16 ulp, relative L2, max-abs, token edit rate
 
 ## How a row is gated
 
-Every threshold has one home, `docs/benchmark-corpus/parity_thresholds.json`. Native Whisper rows are
+Every threshold has one home, `docs/results/benchmark-corpus/parity_thresholds.json`. Native Whisper rows are
 keyed `wn.<group>.<metric>` with family `whisper`; the leg gates one group at a time with
 `--key-prefix`. Without a prefix `--family whisper` still means the v0.7.0 baseline rows
 (`whisper.*`).
@@ -88,7 +88,7 @@ identity, the `JobResult` segments compared byte for byte), GPU 1, 2026-12-06.
 | `v080/rf-al-alignment-flag` (base 748d2d78e, before the WL-B merge b088f2572), two runs | differs: 2 words moved 20 ms, token probabilities in the third decimal | differs: text, 1129 words moved | identical |
 | `integration/v080-w9` 00653a264, three runs (one of the AMI pair alone) | identical | identical | identical |
 
-The RF-AL finding (its alignment-off legs differed, `docs/benchmark-results/v080/rf-al/README.md`
+The RF-AL finding (its alignment-off legs differed, `docs/results/benchmarks/v080/rf-al/README.md`
 on that branch) came from its base: it predates WL-B, so every Whisper product still took
 cuBLASLt's heuristic algorithm per row count, and a window's logits depended on how many rows its
 batch had (cuBLAS "Results reproducibility", <https://docs.nvidia.com/cuda/cublas/index.html>).

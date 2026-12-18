@@ -667,7 +667,7 @@ sha256 = "ab370a321fa94ce08d419959813540a4f9b0239b88b2f4207ae28ef6607083c0"
 
 # The gender classifier (`prithivMLmods/Common-Voice-Gender-Detection`, a wav2vec2-base fine-tune,
 # Apache-2.0). No conversion: the engine's wav2vec2 encoder reads the safetensors and the
-# preprocessor config as published. The revision is pinned in docs/benchmark-corpus/
+# preprocessor config as published. The revision is pinned in docs/results/benchmark-corpus/
 # model_parity_sets.json (id `gender`) and a test keeps the two equal. This is the upstream
 # repository; the project mirror replaces it once the owner's Hugging Face organisation exists.
 # Locked like `diar`: `ot-engine models lock --set gender` after a pull.
@@ -771,7 +771,7 @@ sha256 = "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85"
 
 # ---- Text models (the Rust pipeline design notes) ----
 #
-# One set per model, named as in docs/benchmark-corpus/model_parity_sets.json, whose repository,
+# One set per model, named as in docs/results/benchmark-corpus/model_parity_sets.json, whose repository,
 # revision and licence a test (tests/models_cli.rs) keeps equal to these. All Apache-2.0 and
 # ungated; that file records each licence verdict and NOTICE. Locked from
 # `ot-engine models pull` of the pinned revisions, then `models lock --write` (2026-12-06), so

@@ -11,7 +11,7 @@ where its licence permits redistributing modified weights (the manifest's ``redi
 the user's machine. Both paths run this code, so both produce the same bytes and the same sha256,
 recorded in ``convert.json`` together with the library versions that determine them.
 
-- ``inventory``: per model of ``docs/benchmark-corpus/model_parity_sets.json``, whether the pinned
+- ``inventory``: per model of ``docs/results/benchmark-corpus/model_parity_sets.json``, whether the pinned
   snapshot (the private cache of ``fetch_models.py``) has safetensors weights and a
   ``tokenizer.json``, and what ``convert`` would do. Offline.
 - ``convert``: ``pytorch_model.bin`` to ``model.safetensors`` where the repo has no safetensors, read

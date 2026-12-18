@@ -5,7 +5,7 @@
 # redaction and search embeddings run in the engine), so this image differs from Dockerfile.prod
 # only by deployment mode (and the video group, which GPU device access needs); the pin set is
 # the same (tests/unit/tooling/test_lite_requirements_parity.py). Size: measured per release in
-# docs/benchmark-results/v080/images.md, never a budget written here.
+# docs/results/benchmarks/v080/images.md, never a budget written here.
 # =============================================================================
 
 # Deno JS runtime, required by yt-dlp for YouTube proof-of-origin tokens. Same pinned image as

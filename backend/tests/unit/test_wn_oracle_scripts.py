@@ -19,7 +19,7 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 _DIR = _REPO / "scripts" / "wn_oracle"
-_MANIFEST = _REPO / "docs" / "benchmark-corpus" / "wn_oracle_windows.json"
+_MANIFEST = _REPO / "docs" / "results" / "benchmark-corpus" / "wn_oracle_windows.json"
 
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
@@ -376,7 +376,7 @@ def test_a_leg_that_would_run_needs_its_inputs() -> None:
     assert _leg(_PIPELINE_LEG, "--gpu", "1", "--out", "P-9").returncode == 2
 
 
-_THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 _GATE = _REPO / "scripts" / "parity_gate.py"
 _RUST_REPORT = (
     _REPO / "engine" / "crates" / "ot-whisper" / "tests" / "fixtures" / "score_tokens.json"
@@ -461,7 +461,7 @@ def _plan(*extra: str, env: dict[str, str] | None = None) -> subprocess.Complete
         "--gpu",
         "2",
         "--out",
-        "docs/benchmark-results/v080/wn/P-9",
+        "docs/results/benchmarks/v080/wn/P-9",
         "--models",
         "turbo",
         "--sets",
@@ -490,7 +490,7 @@ def test_the_pipeline_leg_keeps_hypotheses_out_of_the_committed_tree() -> None:
     hyp = [s for s in steps if "hyp-" in s and "scores-" not in s]
     assert hyp and all("/scratch/wn-P-9/turbo/" in s for s in hyp), hyp
     scores = [s for s in steps if "score_asr_parity.py" in s]
-    assert scores and all("--out docs/benchmark-results/v080/wn/P-9/turbo/" in s for s in scores)
+    assert scores and all("--out docs/results/benchmarks/v080/wn/P-9/turbo/" in s for s in scores)
 
 
 def test_the_pipeline_leg_defaults_work_dir_and_refs_to_the_main_checkout() -> None:

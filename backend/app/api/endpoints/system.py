@@ -88,7 +88,7 @@ def get_system_capabilities(
         "audience": CAPABILITY_AUDIENCE,
         # Published abuse/DMCA intake address (empty = not configured) so the UI
         # can surface a "report content" / takedown contact link. See
-        # docs/abuse-and-takedown.md.
+        # docs/security/abuse-and-takedown.md.
         "abuse_contact_email": settings.ABUSE_CONTACT_EMAIL,
         # The ceiling `validate_file_size_for_tenant` (files/upload.py) enforces for THIS
         # caller: the admin's MAX_UPLOAD_BYTES (issue G10), tightened by the caller's

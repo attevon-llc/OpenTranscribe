@@ -1,5 +1,5 @@
 Measured on the v0.8.0 Rust engine (RTX 3080 Ti, GPU 1; full method and data in
-`docs/benchmark-results/v080/gpum/README.md`, branch `v080/gpum`). Three runs of ES2004a (1049 s),
+`docs/results/benchmarks/v080/gpum/README.md`, branch `v080/gpum`). Three runs of ES2004a (1049 s),
 IS1009a (839 s) and local dev recording (full) (3991 s), alone, two together and three together, with the host
 load average (45 to 69) recorded beside every cell.
 

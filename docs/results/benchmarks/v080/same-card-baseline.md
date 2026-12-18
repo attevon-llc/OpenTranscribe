@@ -43,7 +43,7 @@ What this does and does not show:
 - The gain is the whole engine (one process, decoding on the card, CUDA graphs, the kernels,
   speakrs in process), not the kernels alone.
 - The precisions differ: the Python pipeline ran Whisper in INT8 (`int8_float16`), the engine in
-  FP16. INT8 is the faster of the two on the engine (`docs/benchmark-results/v080/f2/README.md`), so
+  FP16. INT8 is the faster of the two on the engine (`docs/results/benchmarks/v080/f2/README.md`), so
   the precision difference works against the engine here, not for it.
 - Two recordings of 14 and 17 minutes, one pass each: a direction and a size, not a ratio to quote
   to two digits.

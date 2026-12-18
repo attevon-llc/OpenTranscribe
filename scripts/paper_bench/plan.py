@@ -54,7 +54,7 @@ class Group:
 
 
 def load_manifest(name: str) -> dict[str, Any]:
-    """Read a manifest of ``docs/benchmark-corpus`` by name."""
+    """Read a manifest of ``docs/results/benchmark-corpus`` by name."""
     path = CORPUS_DIR / (name if name.endswith('.json') else f'{name}.json')
     manifest: dict[str, Any] = json.loads(path.read_text(encoding='utf-8'))
     return manifest

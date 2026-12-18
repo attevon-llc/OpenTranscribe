@@ -3,8 +3,8 @@
 > **History: the Python pipeline (v0.4.0 to v0.6.x).** Every number on this page is faster-whisper
 > (CTranslate2 `int8_float16`) plus PyAnnote. "Engine v1" and "Engine Optimization" below name the
 > Python orchestrator of that era (`backend/app/transcription/engine/`), not the Rust engine of the
-> v0.7.0 release. The Rust engine's measurements are under `docs/benchmark-results/v080/`; the one
-> comparison of the two on the same card and files is `docs/benchmark-results/v080/same-card-baseline.md`.
+> v0.7.0 release. The Rust engine's measurements are under `docs/results/benchmarks/v080/`; the one
+> comparison of the two on the same card and files is `docs/results/benchmarks/v080/same-card-baseline.md`.
 
 > **v0.4.0 pipeline**: All results use the native transcription pipeline (faster-whisper `BatchedInferencePipeline` + PyAnnote v4 direct) with `large-v3-turbo`. This is the **full end-to-end pipeline** (transcription + diarization + speaker assignment) — not transcription-only. The WhisperX legacy pipeline and wav2vec2 alignment have been removed.
 
@@ -430,7 +430,7 @@ which stands up an **isolated `otbench` stack** (throwaway `*_bench_data` volume
 never touches dev/NAS data), uploads the corpus **like a real user**, processes it,
 collects metrics, and tears down (`down -v`) per level. Corpus: **40 files / 58.0 h**
 of real audio spanning 4 duration tiers. Model: `large-v3-turbo`. Raw data + per-level
-`metrics.json` and CSVs under `docs/engine-benchmark-results/`.
+`metrics.json` and CSVs under `docs/results/engine-benchmarks/`.
 
 > **RTF here = aggregate total throughput** = audio-hours processed ÷ wall-clock hours
 > over the whole corpus (steady-state), **not** a per-file end-to-end ratio.

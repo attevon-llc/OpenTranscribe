@@ -28,7 +28,7 @@ Rules it keeps:
 
 IAM actions this needs on native S3: ``s3:GetBucketVersioning``, ``s3:ListBucketVersions``,
 ``s3:DeleteObjectVersion`` (plus the ``s3:ListBucket`` / ``s3:DeleteObject`` a plain delete
-already needs). See ``docs/abuse-and-takedown.md``.
+already needs). See ``docs/security/abuse-and-takedown.md``.
 """
 
 from __future__ import annotations

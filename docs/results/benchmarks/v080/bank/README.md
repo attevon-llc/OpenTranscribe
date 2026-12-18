@@ -91,7 +91,7 @@ The engine's gender model (`prithivMLmods/Common-Voice-Gender-Detection` at
 `ebbf41293c8dbea45c5bb0de6e3ef77bf89cc2ee`) under the app's window and vote policy, through
 the CPU oracle `scripts/model_parity/oracle_gender.py --set ami-test16,icsi-s8`, over the
 reference speakers of 24 recordings: **116 speaker-recordings of 46 participants**. Scored by
-`scripts/gender_head/evaluate.py` (`docs/benchmark-results/v080/sx1/2026-12-06.md`,
+`scripts/gender_head/evaluate.py` (`docs/results/benchmarks/v080/sx1/2026-12-06.md`,
 `*.audio_*` rows):
 
 | | Speaker-recordings | Correct | Accuracy |

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[3]
-_CORPUS_DIR = _ROOT / "docs" / "benchmark-corpus"
+_CORPUS_DIR = _ROOT / "docs" / "results" / "benchmark-corpus"
 _MANIFEST_TSV = Path("/mnt/nas/datasets/speech/MANIFEST.tsv")
 
 _EXPECTED_COUNTS = {
@@ -135,7 +135,7 @@ def test_wn_rows_name_the_metrics_their_producers_write():
         assert key.endswith("." + rule["metric"]), key
         if "baseline" in rule:
             path, _, name = rule["baseline"].partition("#")
-            assert path.startswith("docs/benchmark-results/v080/wn/"), key
+            assert path.startswith("docs/results/benchmarks/v080/wn/"), key
             assert name, key
     groups = {k.rsplit(".", 1)[0] for k in wn}
     assert {"wn.ami_test16.greedy", "wn.ami_test16.beam5", "wn.karpathy_10m.beam5"} <= groups

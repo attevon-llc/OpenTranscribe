@@ -3,7 +3,7 @@
 % `scripts/paper_bench/build.sh` refuses to build while a todo marker is left: every empty
 % result slot below is a \todo on purpose, so an unfinished paper cannot be published.
 % The one exception to "never type a number" is the PRELIMINARY section: it quotes
-% docs/benchmark-results/v080/wave9-preliminary.md line by line and is replaced before review.
+% docs/results/benchmarks/v080/wave9-preliminary.md line by line and is replaced before review.
 % Architecture claims carry a comment naming the file they were checked against
 % (tree of integration/v080-w9 at 8314ed28f, 2026-12-07).
 \documentclass[11pt]{article}
@@ -351,7 +351,7 @@ are fixed in the pre-registration (\path{docs/whitepaper/preregistration.md}).
 
 \section{Preliminary measurements (shared host)}
 \label{sec:prelim}
-% Source: docs/benchmark-results/v080/wave9-preliminary.md (transcribed from the integration run of
+% Source: docs/results/benchmarks/v080/wave9-preliminary.md (transcribed from the integration run of
 % integration/v080-w9 at bb3d39252, 2026-12-07). Typed by hand: this section is the one exception
 % to the numbers.tex rule and is removed or replaced before the review pass.
 \textbf{Preliminary.} These come from the integration run on 2026-12-07 (commit
@@ -413,7 +413,7 @@ large-v3-turbo, Parakeet v3, speakrs and the search embedder resident, the card'
 \section{Results: accuracy}
 \paragraph{What is established so far.} Only parity results exist; no head-to-head accuracy
 result does. The engine's native Whisper is gated against faster-whisper on word error rate and word
-timing, the thresholds being fixed in \path{docs/benchmark-corpus/parity_thresholds.json}. Voiceprints
+timing, the thresholds being fixed in \path{docs/results/benchmark-corpus/parity_thresholds.json}. Voiceprints
 computed by the native path and by PyAnnote agree at a mapped-speaker cosine of 0.9945 against a bar
 of 0.95. Complete-linkage speaker clustering at the shipped cosine threshold of 0.75 reaches a
 speech-weighted B-cubed F1 of 0.959 over the speakers of all AMI and ICSI recordings (reference
@@ -535,7 +535,7 @@ audio). The audit with official sources and access dates is \path{docs/whitepape
 corpus is published. The repository holds the evaluation manifests (meeting ids, durations, sha256 of
 the audio), sha256 manifests of the rebuilt references, the scoring code, per-recording scores, run
 facts and the statistics from which every number in this paper is generated
-(\path{docs/benchmark-results/v080/paper/}). Anyone with the two corpora can rebuild the references and
+(\path{docs/results/benchmarks/v080/paper/}). Anyone with the two corpora can rebuild the references and
 check them against the manifests.
 
 \section{Ethics}

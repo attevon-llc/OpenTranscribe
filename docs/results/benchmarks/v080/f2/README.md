@@ -7,7 +7,7 @@ shared host (1-minute load 20 to 45 during the runs). Model: `openai/whisper-lar
 `41f01f3fe`, exported by `ot-engine models export-whisper` (`--dtype f16` and `--dtype i8`).
 
 Recordings: AMI ES2004a (1049 s) and IS1009a (839 s), both in the licence-cleared AMI test split
-(`docs/benchmark-corpus/parity_ami_test16.json`; AMI Meeting Corpus, Carletta et al., 2005, CC BY
+(`docs/results/benchmark-corpus/parity_ami_test16.json`; AMI Meeting Corpus, Carletta et al., 2005, CC BY
 4.0). Each is decoded on the windows faster-whisper 1.2.1 cuts for it (Silero VAD, at most 30 s),
 beam 5, 8 groups, 8 steps per check, step graphs, by `ot-whisper-bench transcribe --device cuda
 --device-pcm` (the engine's input path: the recording's PCM is uploaded once and the log-mel is
@@ -176,7 +176,7 @@ thread alone):
 Every pooled scan's probabilities equal the calling thread's bit for bit (0 of 32 793 and 0 of
 26 214), the calling thread's equal the previous build's (FNV-1a `7c7613e387faceb9`,
 `859ce9252bea4a9b`), so the speech regions are unchanged; Silero stays the detector. The open
-question is the VAD under the GPU-session load of `docs/benchmark-results/v080/gpum/README.md`
+question is the VAD under the GPU-session load of `docs/results/benchmarks/v080/gpum/README.md`
 finding 2 (CPU Silero 80 to 90 % of a job's wall at load 45 to 69), which decides whether a GPU
 Silero is still worth building: scriptrs has no CUDA Silero to reuse.
 
@@ -199,7 +199,7 @@ a shared host lock, with the host's load recorded.
 
 **VAD under load** (does a GPU Silero still pay?). Build `ot-engine` with `--features cuda-rtx30` at
 the commit before the VAD change and at this branch's head, serve each in turn with the GPUM operator
-file (`docs/benchmark-results/v080/gpum/README.md`, "How the runs were made": profile
+file (`docs/results/benchmarks/v080/gpum/README.md`, "How the runs were made": profile
 `rtx3080ti-12g`, `reserved_external_mb = 0`, `RUST_LOG=info,speakrs::timing=trace`), and drive both
 the same way at a 1-minute load of 45 or more:
 
@@ -225,7 +225,7 @@ scripts/wn_oracle/run-baseline3.sh --gpu 1 --model turbo-i8 --bench-bin BENCH --
 backend/venv/bin/python scripts/vad_source/regions.py compare --run RUN/i8 --base RUN/f16 \
   --refs benchmark/parity_refs --side native --out RUN/qz_i8.json
 python3 scripts/parity_gate.py --scores RUN/qz_i8.json \
-  --thresholds docs/benchmark-corpus/parity_thresholds.json --family whisper --key-prefix qz.whisper_i8.
+  --thresholds docs/results/benchmark-corpus/parity_thresholds.json --family whisper --key-prefix qz.whisper_i8.
 ```
 
 A pass, with the speed condition of (a), is the flip of (d). `run-baseline3.sh` decodes with the

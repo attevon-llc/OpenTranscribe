@@ -6,7 +6,7 @@ cache bucket). Without them every takedown reports an incomplete revocation; thi
 boot. Non-fatal like every storage posture check: ERROR naming the missing actions, WARNING
 when inconclusive, INFO when verified. It never blocks or fails startup.
 
-What it costs the operator, stated plainly (also in ``docs/abuse-and-takedown.md``):
+What it costs the operator, stated plainly (also in ``docs/security/abuse-and-takedown.md``):
 
 * One throwaway object per bucket per boot, under ``_opentranscribe/probes/``, with a unique
   key so replicas starting together never collide; it is deleted again at once. Writing and
@@ -206,7 +206,7 @@ def report_native_s3_tagging_posture(client: Minio | None = None) -> TaggingProb
             f"{', '.join(probe.missing_permissions)} — quarantine CANNOT revoke already-issued "
             f"presigned media URLs (they keep working for up to {window}s), and every takedown "
             f"will report media_revocation.complete=false. Grant them; see "
-            f"docs/abuse-and-takedown.md. {_PREFIX_CAVEAT}"
+            f"docs/security/abuse-and-takedown.md. {_PREFIX_CAVEAT}"
         )
     elif probe.error:
         logger.warning(

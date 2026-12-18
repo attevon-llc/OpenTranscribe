@@ -62,7 +62,7 @@ def _backfill_quarantine_tags() -> None:
         f"{len(incomplete)}/{len(rows)} already-quarantined file(s) "
         f"(reasons: {', '.join(reasons)}; enforcement={enforcement[0]}"
         + (f"; the storage identity is missing {', '.join(missing)}" if missing else "")
-        + "). See docs/abuse-and-takedown.md."
+        + "). See docs/security/abuse-and-takedown.md."
     )
 
 

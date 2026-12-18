@@ -1,5 +1,5 @@
 Measured on the v0.8.0 Rust engine, RTX 3080 Ti (GPU 1; data in
-`docs/benchmark-results/v080/gpum/README.md`, branch `v080/gpum`). The hybrid mode this issue asked
+`docs/results/benchmarks/v080/gpum/README.md`, branch `v080/gpum`). The hybrid mode this issue asked
 about is gone; what low VRAM delivers now is set by `[gpu] vram_budget_mb` and Whisper's lane size
 (`models.whisper-large-v3-turbo.native.lane.groups`, default 8).
 

@@ -4,7 +4,7 @@ Three JSON schemas (``schema.py``) carry hypotheses, references and scores betwe
 the scorers and the gate. ASR metrics (WER, cpWER, WSER, word timing) live in ``asr_metrics.py``,
 diarization metrics (DER, JER) in ``diar_metrics.py``; the CLIs are ``scripts/score_asr_parity.py``
 and ``scripts/score_diar_parity.py``. Corpora (``make_corpora.py``) and hypothesis export feed them;
-``scripts/parity_gate.py`` compares the scores against ``docs/benchmark-corpus/parity_thresholds.json``.
+``scripts/parity_gate.py`` compares the scores against ``docs/results/benchmark-corpus/parity_thresholds.json``.
 
 Scripts import this package as ``parity`` with ``scripts/`` on ``sys.path``.
 

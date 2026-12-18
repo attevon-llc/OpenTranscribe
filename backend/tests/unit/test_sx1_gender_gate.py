@@ -23,7 +23,7 @@ from gender_head import model
 from gender_head import train
 from parity.report import score_document
 
-_THRESHOLDS = _REPO / "docs" / "benchmark-corpus" / "parity_thresholds.json"
+_THRESHOLDS = _REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
 FP = model.Fingerprint("wespeaker-test", "rev0")
 
 

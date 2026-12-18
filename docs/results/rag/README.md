@@ -1,8 +1,8 @@
 # RAG answer-quality — measurement tracking
 
 **Internal.** This directory is in the repo and versioned, but it is **NOT published** — Docusaurus
-builds from `docs-site/docs/` only. Same status as `docs/benchmark-results/` and
-`docs/diarization-boundary-results/`.
+builds from `docs-site/docs/` only. Same status as `docs/results/benchmarks/` and
+`docs/results/diarization-boundary/`.
 
 Keep it that way. These pages carry candid product-quality numbers mid-investigation, and the repo
 is public. Anything that has settled and is safe to state publicly belongs in

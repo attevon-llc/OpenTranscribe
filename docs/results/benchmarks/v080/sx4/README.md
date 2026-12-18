@@ -3,7 +3,7 @@
 The speed experiments design notes. Tools: `scripts/vendor_sim/` (`timeline.py`
 simulates vendor timelines from reference turns, labels only, no audio; `score.py` scores). Bank read:
 `d9afb5fdf1d8df9b` (reference turns), `5d5e9edd98fa7e30` (reference speakers), both pinned in
-`docs/benchmark-corpus/speaker_bank.sha256`; `bank.py verify` passed before every read and nothing was
+`docs/results/benchmark-corpus/speaker_bank.sha256`; `bank.py verify` passed before every read and nothing was
 written to the bank. Our diarization for E-5 and E-6 is `36dbe535a96708b6` (v0.7.0 native, ES2004a and
 IS1009a); our pipeline's words for E-6 are the v0.7.0 app run of baseline-3
 (`benchmark/results/v080/baseline3/v070-app/hyp`). Per-participant rows stay in the git-ignored

@@ -5,7 +5,7 @@ CPU only, no model, no network. Reads the ``ot-live-run/v1`` log that ``ot-live-
 (``engine/crates/ot-engine-bench/src/report.rs`` documents the lines) and writes one
 ``ot-live-latency/v1`` file whose ``aggregate`` has the shape ``scripts/parity_gate.py`` reads
 (``{name: {"value": x}}``), so ``parity_gate.py --live-report`` gates it against the ``live.*``
-rules of ``docs/benchmark-corpus/parity_thresholds.json``.
+rules of ``docs/results/benchmark-corpus/parity_thresholds.json``.
 
     python3 scripts/score_live_latency.py --run run.jsonl --out live-latency.json \\
         [--hyp-dir DIR] [--truth truth.json] [--ref DIR]

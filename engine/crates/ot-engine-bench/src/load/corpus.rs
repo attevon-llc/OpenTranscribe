@@ -1,7 +1,7 @@
 //! The recordings a mix draws from.
 //!
 //! A [`Recording`] is a path and, when the manifest says, its length. The parity manifests
-//! (`docs/benchmark-corpus/parity_*.json`) are read by [`crate::schedule::load_meetings`], the
+//! (`docs/results/benchmark-corpus/parity_*.json`) are read by [`crate::schedule::load_meetings`], the
 //! reader the live simulator already uses; a `sha256sum` list (the S13 video fixtures) is read
 //! here. A manifest marked `optional` that is missing is reported as skipped, never as empty.
 
@@ -126,7 +126,8 @@ mod tests {
 
     #[test]
     fn the_shipped_ami_manifest_gives_sixteen_recordings_with_lengths() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/benchmark-corpus");
+        let dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/results/benchmark-corpus");
         let c = corpus(
             Path::new("parity_ami_test16.json"),
             "/audio",

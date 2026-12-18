@@ -229,7 +229,11 @@ check_dockerfile_arch_safety() {
     # the RED state issue #680 found: BuildKit accepts a --platform linux/arm64 build against
     # a single-arch amd64 base with only a warning, and ships an amd64 ELF under an arm64 tag.
     # A file with no digest-pinned base at all (the diar-native stage left in v0.8.0) is safe.
-    if ! grep -qE '^FROM [^ ]+@sha256:' "$dockerfile"; then
+    # So is `image:tag@sha256:<index digest>`, the standard every Dockerfile follows since CTR-3
+    # (test_dockerfile_rules.py): the digest is the multi-platform index read with
+    # `docker buildx imagetools inspect`, and the multi-arch build of the image tier fails on a
+    # single-platform one. What stays unsafe is the #680 shape, a bare `name@sha256:` with no tag.
+    if ! grep -qE '^FROM [^ :]+@sha256:' "$dockerfile"; then
         return 0
     fi
     if grep -q 'ARG TARGETARCH' "$dockerfile" && grep -qE 'FROM .*-\$\{TARGETARCH\}' "$dockerfile"; then

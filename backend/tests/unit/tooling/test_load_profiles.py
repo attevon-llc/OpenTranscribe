@@ -236,13 +236,14 @@ def test_a_long_soak_shortens_to_two_minutes_with_hold_for_a_wiring_check(load):
 
 
 def test_run_sh_accepts_every_profile_name(load):
-    text = (stub.LOAD_DIR / "run.sh").read_text()
+    import re
 
-    missing = [
-        name
-        for name in load["profiles"].PROFILES
-        if f"|{name}" not in text and f"{name}|" not in text
-    ]
+    text = (stub.LOAD_DIR / "run.sh").read_text()
+    arm = re.search(r'case "\$PROFILE" in\s+([^)]+)\)\s*;;', text)
+    assert arm, 'run.sh has no `case "$PROFILE" in` arm that accepts profiles'
+    accepted = {name.strip() for name in arm.group(1).split("|")}
+
+    missing = [name for name in load["profiles"].PROFILES if name not in accepted]
     assert not missing, missing
 
 

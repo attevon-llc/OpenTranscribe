@@ -233,6 +233,9 @@ const sidebars: SidebarsConfig = {
         'developer-guide/contributing',
         'developer-guide/writing-docs',
         'developer-guide/roadmap',
+        'developer-guide/roadmap-shipped',
+        'developer-guide/roadmap-next',
+        'developer-guide/roadmap-later',
         {
           type: 'category',
           label: 'Subsystems',

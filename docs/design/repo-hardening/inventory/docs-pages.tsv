@@ -63,7 +63,7 @@ developer-guide/ratchet-guards.md	developer-guide	Developers	140	1341	2	0	8	keep
 developer-guide/release-rehearsals.md	developer-guide	Developers	192	1826	1	0	20	new	-	new	-	AUD-7	-	AUD-7: density pass and split done	AUD-10: built, counts measured
 developer-guide/release-signing.md	developer-guide	Developers	156	1418	2	0	0	new	-	new	-	AUD-7	-	created by AUD-10 split of developer-guide/releasing.md	AUD-10: built, counts measured
 developer-guide/releasing.md	developer-guide	Developers	175	1571	5	0	56	keep	names removed engine x1	keep	-	AUD-7	-	AUD-7: density pass and split done	confirmed (exists, in sidebars.ts, wc -l=819, tsv 821)
-developer-guide/roadmap.md	developer-guide	Developers	415	3772	14	0	4	split or cut	names removed engine x3	trim	-	AUD-7	-	"415 lines. History leaves: ""v0.5.0, v0.5.1 and v0.6.0: shipped"", ""v0.7.0: the December release, three themes in one version"", ""v0.7.0: Run it in public"" and the met criteria of ""v0.8.0: Native inference, and small GPUs"" (CHANGELOG); keep the version rules and future themes; the live view stays the generated /roadmap page"	confirmed (exists, in sidebars.ts, wc -l=415, tsv 418)
+developer-guide/roadmap.md	developer-guide	Developers	125	1064	5	0	5	split or cut	names removed engine x3	trim	-	AUD-7	-	AUD-7: density pass and split done	AUD-7: built, counts measured
 developer-guide/speaker-index-aliases.md	developer-guide	Developers	41	355	2	0	0	keep	names removed engine x1	keep	-	AUD-7	-	The one home for the alias indices; architecture and features/speaker-diarization link here	confirmed (exists, in sidebars.ts, wc -l=41, tsv 42)
 developer-guide/test-matrix-dev.md	developer-guide	Developers	174	1576	1	0	7	new	-	new	-	AUD-7	-	created by AUD-10 split of developer-guide/full-test-matrix.md	AUD-10: built, counts measured
 developer-guide/test-matrix-prod.md	developer-guide	Developers	134	1032	1	0	0	new	-	new	-	AUD-7	-	created by AUD-10 split of developer-guide/full-test-matrix.md	AUD-10: built, counts measured
@@ -199,3 +199,6 @@ developer-guide/privacy-enforcement-points.md	developer-guide	Developers	88	1285
 developer-guide/privacy-voiceprint-identity.md	developer-guide	Developers	125	1496	2	0	11	new	-	new	-	AUD-7	-	AUD-7c split of privacy-controls-internals.md	AUD-7: built, counts measured
 developer-guide/privacy-api-reference.md	developer-guide	Developers	144	832	1	0	0	new	-	new	-	AUD-7	-	AUD-7c split of privacy-controls-internals.md	AUD-7: built, counts measured
 developer-guide/privacy-admin-api.md	developer-guide	Developers	111	963	4	0	18	new	-	new	-	AUD-7	-	AUD-7c split of privacy-controls-internals.md	AUD-7: built, counts measured
+developer-guide/roadmap-shipped.md	developer-guide	Developers	95	941	3	0	0	new	-	new	-	AUD-7	-	AUD-7c split of roadmap.md	AUD-7: built, counts measured
+developer-guide/roadmap-next.md	developer-guide	Developers	91	906	2	0	0	new	-	new	-	AUD-7	-	AUD-7c split of roadmap.md	AUD-7: built, counts measured
+developer-guide/roadmap-later.md	developer-guide	Developers	122	986	5	0	0	new	-	new	-	AUD-7	-	AUD-7c split of roadmap.md	AUD-7: built, counts measured

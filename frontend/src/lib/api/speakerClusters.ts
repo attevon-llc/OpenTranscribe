@@ -218,16 +218,6 @@ export async function deleteProfileAvatar(profileUuid: string): Promise<void> {
   await axiosInstance.delete(`/speaker-profiles/profiles/${profileUuid}/avatar`);
 }
 
-export async function confirmSpeakerGender(
-  speakerUuid: string,
-  gender: string
-): Promise<{ speaker_uuid: string; predicted_gender: string; gender_confirmed_by_user: boolean }> {
-  const response = await axiosInstance.post(
-    `/speakers/${speakerUuid}/confirm-gender?gender=${encodeURIComponent(gender)}`
-  );
-  return response.data;
-}
-
 export async function analyzeClusterOutliers(
   clusterUuid: string
 ): Promise<OutlierAnalysisResponse> {

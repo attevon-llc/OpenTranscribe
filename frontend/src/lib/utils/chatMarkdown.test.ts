@@ -7,13 +7,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import {
-  citationQuery,
-  escapeHtml,
-  formatClock,
-  loadChatMath,
-  renderChatMarkdown,
-} from './chatMarkdown';
+import { citationQuery, formatClock, loadChatMath, renderChatMarkdown } from './chatMarkdown';
 
 describe('renderChatMarkdown — XSS', () => {
   it('strips script tags', () => {
@@ -253,14 +247,6 @@ describe('renderChatMarkdown — math', () => {
     expect(html).not.toContain('href=');
     expect(html).not.toContain('onerror');
     expect(html).not.toContain('annotation-xml');
-  });
-});
-
-describe('escapeHtml', () => {
-  it('escapes all HTML-significant characters', () => {
-    expect(escapeHtml('<a href="x">&\'</a>')).toBe(
-      '&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;'
-    );
   });
 });
 

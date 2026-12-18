@@ -54,15 +54,13 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
   with `void promise` **only when the callee already handles its own errors** (a try/catch that
   does not rethrow): `void` does not handle anything, it records the decision. For a callback
   slot typed `() => void`, pass `() => void asyncFn()` rather than the async function.
-- `python3 scripts/guards/check_nuia_ratchet.py` — `noUncheckedIndexedAccess` ratchet (`guard-nuia`,
+- `python3 scripts/guards/check_nuia_ratchet.py` — `noUncheckedIndexedAccess` guard (`guard-nuia`,
   push stage, about 50 s, shared with `guard-svelte-unused`: both read ONE svelte-check run cached in
-  `.cache/svelte-check/` by content hash). `tsconfig.ratchets.json` extends the real tsconfig with the
-  flag (plus the two noUnused* flags), so `arr[i]` and record lookups are `T | undefined`; the guard
-  counts non-unused-symbol errors per file against `scripts/guards/baselines/nuia.txt`.
-  **Production code is at zero**: handle the missing case (early return, destructure with a
-  default, `?.`/`??`), never `!` unless an invariant makes it impossible. The baseline holds only
-  `*.test.ts`files (927 errors in 199 files); it can only shrink, and once it is empty the flag
-moves into`tsconfig.json`and this config goes away.`--tighten` drops fixed entries.
+  `.cache/svelte-check/` by content hash). `tsconfig.json` sets the flag, so `npm run check` enforces it and
+  `arr[i]` and record lookups are `T | undefined` everywhere; `tsconfig.ratchets.json` only adds the two
+  noUnused\* flags. The baseline `scripts/guards/baselines/nuia.txt` is empty and on the ZERO list. Handle the
+  missing case (early return, destructure with a default, `?.`/`??`); in a test read an element with
+  `defined(items[0])` from `$testMocks/defined`. Never `!` or a cast.
 - `npm run lint:css` — Stylelint over `src/**/*.css` and every Svelte `<style>` block
   (`stylelint.config.mjs`: `stylelint-config-standard`, `postcss-html` as the Svelte custom syntax).
   It runs through `scripts/guards/check_stylelint_ratchet.py`, which counts findings per

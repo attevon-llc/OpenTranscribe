@@ -51,8 +51,9 @@ rule or a row is in a state the tool will not guess about (both paths tracked, o
 
 Reference forms rewritten: ``move_map/text.py`` and ``refs.py`` (text), ``shell_refs.py``,
 ``script_refs.py``, ``python_refs.py`` (syntax tree), ``self_paths.py``; reported only:
-``move_map/globs.py``. Never rewritten: ``docs/design/repo-hardening/``, ``CHANGELOG.md``, and
-this tool and its tests (their example paths).
+``move_map/globs.py``. Never rewritten: ``docs/design/repo-hardening/``, ``CHANGELOG.md``, the parity ledgers, the
+vendored legal documents (``backend/app/legal/documents/``, pinned by sha256), and this tool
+and its tests (their example paths).
 """
 
 from __future__ import annotations

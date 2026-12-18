@@ -20,6 +20,7 @@ import {
 } from './processingJob';
 import type { PostProcessingRun } from './postProcessing';
 import { countUnreadItems, groupPanelItems, jobKeyOf, type JobItem } from './jobGrouping';
+import { defined } from '$testMocks/defined';
 
 const NOW = Date.UTC(2026, 9, 21, 12, 0, 0);
 const S = 1000;
@@ -128,8 +129,8 @@ describe('grouping', () => {
 
     const items = groupPanelItems(list);
 
-    expect(items.map((i) => i.key)).toEqual(['job:f1', list[2].id, 'job:f2']);
-    const first = items[0];
+    expect(items.map((i) => i.key)).toEqual(['job:f1', defined(list[2]).id, 'job:f2']);
+    const first = defined(items[0]);
     expect(first.kind === 'job' && first.members.map((m) => m.type)).toEqual([
       'topic_extraction_status',
       'summarization_status',
@@ -159,7 +160,7 @@ describe('grouping', () => {
     expect(countUnreadItems(list)).toBe(2);
     expect(countUnreadItems(list.map((n) => ({ ...n, read: true })))).toBe(0);
     // One unread record is enough to make the card unread.
-    expect(countUnreadItems([{ ...list[0], read: true }, list[1]])).toBe(1);
+    expect(countUnreadItems([{ ...defined(list[0]), read: true }, defined(list[1])])).toBe(1);
   });
 });
 
@@ -492,7 +493,7 @@ describe('transcription failures and stage attribution', () => {
       ['transcription', 'failed'],
       ['diarization', 'failed'],
     ]);
-    expect(m.tasks[0].subtasks.map((s) => s.state)).toEqual([
+    expect(defined(m.tasks[0]).subtasks.map((s) => s.state)).toEqual([
       'done',
       'done',
       'failed',
@@ -532,7 +533,7 @@ describe('transcription failures and stage attribution', () => {
     });
     const m = model([tx], false);
 
-    expect(m.tasks[0].subtasks.map((s) => [s.key, s.state])).toEqual([
+    expect(defined(m.tasks[0]).subtasks.map((s) => [s.key, s.state])).toEqual([
       ['prepare', 'done'],
       ['transcribe', 'running'],
       ['diarize', 'pending'],
@@ -556,7 +557,7 @@ describe('transcription failures and stage attribution', () => {
         { p: 100, at: t0 + 100 * S, stage: 'speakers' },
       ],
     });
-    const durations = model([tx], false).tasks[0].subtasks.map((s) => s.durationSeconds);
+    const durations = defined(model([tx], false).tasks[0]).subtasks.map((s) => s.durationSeconds);
     expect(durations).toEqual([10, 30, 5, 15, 40]);
   });
 
@@ -569,7 +570,7 @@ describe('transcription failures and stage attribution', () => {
       ],
       progress: { current: 70, total: 100, percentage: 70 },
     });
-    expect(model([tx], false).tasks[0].subtasks.map((s) => s.state)).toEqual([
+    expect(defined(model([tx], false).tasks[0]).subtasks.map((s) => s.state)).toEqual([
       'running',
       'pending',
       'pending',
@@ -611,7 +612,7 @@ describe('task durations', () => {
 
   it('reports no duration rather than a fabricated one when nothing was observed', () => {
     const m = model([rec('transcription_status', 'completed')], false);
-    expect(m.tasks[0].durationSeconds).toBeNull();
+    expect(defined(m.tasks[0]).durationSeconds).toBeNull();
   });
 });
 
@@ -656,9 +657,9 @@ describe('card actions and identity', () => {
       rec('transcription_status', 'completed'),
     ];
     expect(model(done, false).dismissible).toBe(true);
-    expect(model([rec('summarization_status', 'processing'), done[1]], false).dismissible).toBe(
-      false
-    );
+    expect(
+      model([rec('summarization_status', 'processing'), defined(done[1])], false).dismissible
+    ).toBe(false);
     expect(model(done, false).read).toBe(false);
     expect(
       model(

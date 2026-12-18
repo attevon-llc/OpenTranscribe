@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-ENDPOINTS = Path(__file__).resolve().parents[2] / "app" / "api" / "endpoints"
+ENDPOINTS = Path(__file__).resolve().parents[2] / "app" / "api" / "endpoints" / "summaries"
 MODULES = ("prompts", "prompts_active", "prompts_sharing")
 
 # handler -> the gate names, any one of which must appear in its body

@@ -5,7 +5,7 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 vi.mock('$lib/api/tags');
 

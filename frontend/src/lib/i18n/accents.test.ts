@@ -16,6 +16,7 @@ import es from './locales/es.json';
 import fr from './locales/fr.json';
 import pt from './locales/pt.json';
 import de from './locales/de.json';
+import { defined } from '$testMocks/defined';
 
 type Locale = Record<string, string>;
 
@@ -73,9 +74,12 @@ function offenders(locale: Locale, deny: string[], phrases: RegExp[]): string[] 
     let hit = false;
     for (const m of text.matchAll(token)) {
       // `Gender-Detection` is a proper name, `Re-transcripcion` is a prefixed word.
-      if (/(?:\p{Lu}[\p{L}]*-){2,}$/u.test(text.slice(0, m.index)) && /^\p{Lu}/u.test(m[1]))
+      if (
+        /(?:\p{Lu}[\p{L}]*-){2,}$/u.test(text.slice(0, m.index)) &&
+        /^\p{Lu}/u.test(defined(m[1]))
+      )
         continue;
-      const lower = m[1].toLowerCase();
+      const lower = defined(m[1]).toLowerCase();
       if (lower === strip(lower) && denySet.has(lower)) {
         hit = true;
         break;
@@ -88,7 +92,9 @@ function offenders(locale: Locale, deny: string[], phrases: RegExp[]): string[] 
 
 describe('accent-dropped words (#1222)', () => {
   it.each(Object.keys(BY_LOCALE))('%s has no deny-listed unaccented word', (loc) => {
-    expect(offenders(BY_LOCALE[loc], DENY[loc], DENY_PHRASES[loc] ?? [])).toEqual([]);
+    expect(offenders(defined(BY_LOCALE[loc]), defined(DENY[loc]), DENY_PHRASES[loc] ?? [])).toEqual(
+      []
+    );
   });
 
   it('scan fires on a seeded sample and ignores identifiers and placeholders', () => {
@@ -101,7 +107,7 @@ describe('accent-dropped words (#1222)', () => {
       okPlural: 'Las transcripciones y esta página',
       badSentenceEnd: 'Guardado en la configuracion.',
     };
-    expect(offenders(sample, DENY.es, [])).toEqual([
+    expect(offenders(sample, defined(DENY.es), [])).toEqual([
       'bad',
       'badCap',
       'badPrefixed',

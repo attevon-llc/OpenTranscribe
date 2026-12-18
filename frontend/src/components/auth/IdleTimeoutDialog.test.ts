@@ -37,6 +37,7 @@ vi.mock('$stores/locale', () => ({
 }));
 
 import IdleTimeoutDialog from './IdleTimeoutDialog.svelte';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -58,7 +59,7 @@ describe('IdleTimeoutDialog', () => {
   it('starts the guard with the loaded config and stops it on unmount', async () => {
     const { unmount } = render(IdleTimeoutDialog);
     await vi.waitFor(() => expect(timeouts.startSessionTimeouts).toHaveBeenCalledTimes(1));
-    expect(timeouts.startSessionTimeouts.mock.calls[0][0]).toEqual({
+    expect(defined(timeouts.startSessionTimeouts.mock.calls[0])[0]).toEqual({
       idleMinutes: 15,
       absoluteMinutes: 480,
       authTimeSeconds: null,

@@ -2308,6 +2308,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Registry Settings
+         * @description Every setting moved from ``.env`` to the admin tier, with its source (super admin only).
+         *
+         *     ``source`` is ``database`` (a stored value wins), ``env`` (``.env`` set it and nothing is
+         *     stored) or ``default`` (the coded default). A secret reports only ``is_set``.
+         */
+        get: operations["list_registry_settings_api_admin_settings_registry_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings/registry/{env_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Registry Setting
+         * @description Store a value for a ``system_settings`` registry setting (super admin only).
+         *
+         *     404 for an unknown name, 409 for a setting another page stores (auth config, mail), 422 for
+         *     a value of the wrong type. The stored value wins over ``.env`` from now on.
+         */
+        put: operations["update_registry_setting_api_admin_settings_registry__env_name__put"];
+        post?: never;
+        /**
+         * Clear Registry Setting
+         * @description Remove the stored value, so ``.env`` or the coded default applies (super admin only).
+         */
+        delete: operations["clear_registry_setting_api_admin_settings_registry__env_name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings/retention-config": {
         parameters: {
             query?: never;
@@ -23164,6 +23214,81 @@ export interface components {
             toxicity_languages?: string[];
         };
         /**
+         * RegistrySetting
+         * @description One registry setting and the source of its effective value.
+         */
+        RegistrySetting: {
+            /**
+             * Area
+             * @description The page's top-level area
+             */
+            area: string;
+            /**
+             * Editable
+             * @description An admin can store a value for it
+             */
+            editable: boolean;
+            /**
+             * Env Name
+             * @description The environment variable a deployment may set
+             */
+            env_name: string;
+            /**
+             * Is Set
+             * @description The effective value is not empty
+             */
+            is_set: boolean;
+            /**
+             * Key
+             * @description The stored key, or null when nothing stores it
+             */
+            key: string | null;
+            /**
+             * Page
+             * @description The admin page slug that shows it
+             */
+            page: string;
+            /**
+             * Sensitive
+             * @description A secret: only is_set is reported
+             */
+            sensitive: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "database" | "env" | "default";
+            /**
+             * Store
+             * @enum {string}
+             */
+            store: "auth_config" | "system_settings" | "auth_mail" | "none";
+            /**
+             * Value
+             * @description The effective value; null for a secret
+             */
+            value: boolean | number | string | null;
+        };
+        /**
+         * RegistrySettingUpdate
+         * @description An admin's value for a ``system_settings`` registry setting.
+         */
+        RegistrySettingUpdate: {
+            /**
+             * Value
+             * @description Checked against the setting's type
+             */
+            value: boolean | number | string;
+        };
+        /**
+         * RegistrySettingsResponse
+         * @description Every registry setting, in registry order (a fixed list of under 200 items).
+         */
+        RegistrySettingsResponse: {
+            /** Items */
+            items: components["schemas"]["RegistrySetting"][];
+        };
+        /**
          * ReleaseRequest
          * @description Request to release a quarantined media file.
          */
@@ -32000,6 +32125,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaybackSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_registry_settings_api_admin_settings_registry_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrySettingsResponse"];
+                };
+            };
+        };
+    };
+    update_registry_setting_api_admin_settings_registry__env_name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrySettingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrySetting"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_registry_setting_api_admin_settings_registry__env_name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                env_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrySetting"];
                 };
             };
             /** @description Validation Error */

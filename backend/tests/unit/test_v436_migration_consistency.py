@@ -109,8 +109,10 @@ def test_upgrade_runs_exactly_the_planned_statements():
     tree = ast.parse(textwrap.dedent(inspect.getsource(_module().upgrade)))
     func = tree.body[0]
     assert isinstance(func, ast.FunctionDef)
-    assert len(func.body) == 1
-    loop = func.body[0]
+    # A leading docstring is not a statement (BE-8a gave every revision function one).
+    body = func.body[1:] if ast.get_docstring(func) is not None else func.body
+    assert len(body) == 1
+    loop = body[0]
     assert isinstance(loop, ast.For)
     assert isinstance(loop.iter, ast.Call) and getattr(loop.iter.func, "id", None) == "statements"
 

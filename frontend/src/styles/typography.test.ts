@@ -15,6 +15,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { defined } from '$testMocks/defined';
 
 const FRONTEND = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => fs.readFileSync(path.join(FRONTEND, rel), 'utf8');
@@ -24,18 +25,18 @@ function downloadedFontFiles(): Map<string, string> {
   const src = read('scripts/download-fonts.js');
   const map = new Map<string, string>();
   for (const m of src.matchAll(/(\d{3}):\s*\{\s*name:\s*'([A-Za-z]+)'/g)) {
-    map.set(m[1], `Poppins-${m[2]}.woff2`);
+    map.set(defined(m[1]), `Poppins-${m[2]}.woff2`);
   }
   return map;
 }
 
-/** weight -> file basename, as `app.html`'s @font-face rules reference them. */
+/** weight -> file basename, as `app.html`'s \@font-face rules reference them. */
 function declaredFontFaces(): Map<string, string> {
   const html = read('src/app.html');
   const map = new Map<string, string>();
   for (const block of html.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
-    const weight = block[1].match(/font-weight:\s*(\d{3})/)?.[1];
-    const file = block[1].match(/url\('\/fonts\/([^']+)'\)/)?.[1];
+    const weight = defined(block[1]).match(/font-weight:\s*(\d{3})/)?.[1];
+    const file = defined(block[1]).match(/url\('\/fonts\/([^']+)'\)/)?.[1];
     if (weight && file) map.set(weight, file);
   }
   return map;

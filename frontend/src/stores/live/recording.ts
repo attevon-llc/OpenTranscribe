@@ -54,7 +54,6 @@ export const isRecording = derived(recordingStore, ($store) => $store.isRecordin
 export const hasActiveRecording = derived(recordingStore, ($store) => $store.hasActiveRecording);
 export const recordingDuration = derived(recordingStore, ($store) => $store.recordingDuration);
 export const audioLevel = derived(recordingStore, ($store) => $store.audioLevel);
-export const recordingStartTime = derived(recordingStore, ($store) => $store.recordingStartTime);
 
 // Global recording manager class
 class RecordingManager {

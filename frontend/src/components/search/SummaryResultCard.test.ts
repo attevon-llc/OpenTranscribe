@@ -19,6 +19,7 @@ vi.mock('$stores/locale', async () =>
 
 import SummaryResultCard from './SummaryResultCard.svelte';
 import type { SummaryHit } from '$stores/search/search';
+import { defined } from '$testMocks/defined';
 
 const baseHit: SummaryHit = {
   file_uuid: 'uuid-1',
@@ -63,7 +64,7 @@ describe('SummaryResultCard', () => {
     await fireEvent.click(getByText('Cut travel spend by 20%.').closest('button')!);
 
     expect(openMatch).toHaveBeenCalledTimes(1);
-    expect(openMatch.mock.calls[0][0].detail).toEqual({
+    expect(defined(openMatch.mock.calls[0])[0].detail).toEqual({
       fileUuid: 'uuid-1',
       title: 'Q3 Planning Meeting',
       keyPath: 'major_topics[0].key_points[2]',
@@ -80,7 +81,7 @@ describe('SummaryResultCard', () => {
     await fireEvent.click(getByRole('button', { name: 'View summary' }));
 
     expect(openMatch).toHaveBeenCalledTimes(1);
-    expect(openMatch.mock.calls[0][0].detail.keyPath).toBeNull();
+    expect(defined(openMatch.mock.calls[0])[0].detail.keyPath).toBeNull();
   });
 
   it('renders no match list, only the view-summary fallback, when matches is empty', () => {

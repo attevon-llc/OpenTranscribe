@@ -22,6 +22,7 @@ import {
   clearedNotice,
   notificationRetention,
 } from '$stores/notifications/notificationRetention';
+import { defined } from '$testMocks/defined';
 
 const HOUR = 3_600_000;
 const T0 = new Date('2026-10-11T12:00:00Z');
@@ -48,7 +49,7 @@ function addDone(tag: string) {
     status: 'completed',
     dismissible: true,
   });
-  return list()[0].id;
+  return defined(list()[0]).id;
 }
 
 function addError(tag: string) {
@@ -60,7 +61,7 @@ function addError(tag: string) {
     status: 'error',
     dismissible: true,
   });
-  return list()[0].id;
+  return defined(list()[0]).id;
 }
 
 beforeEach(() => {
@@ -142,7 +143,7 @@ describe('prune on add', () => {
       status: 'processing',
       dismissible: false,
     });
-    const processing = list()[0].id;
+    const processing = defined(list()[0]).id;
     websocketStore.markAsRead(processing);
 
     vi.setSystemTime(new Date(T0.getTime() + 10 * 24 * HOUR));

@@ -11,6 +11,7 @@ vi.mock('$lib/axios', async () =>
   (await import('$testMocks/serviceMocks')).axiosModuleWith(mockInstance)
 );
 import * as tagsApi from './tags';
+import { defined } from '$testMocks/defined';
 
 const TAGS_PATH = '/tags';
 const BULK_ACTION_PATH = '/files/management/bulk-action';
@@ -92,8 +93,10 @@ describe('request shapes not covered elsewhere', () => {
 
   it('repeats file_uuids when listing the tags on a selection', async () => {
     const result = await tagsApi.listTagsOnFiles([TAG_A, TAG_B]);
-    expect(mockInstance.get.mock.calls[0][0]).toBe('/tags/for-files');
-    expect(queryOf(mockInstance.get.mock.calls[0])).toBe(`file_uuids=${TAG_A}&file_uuids=${TAG_B}`);
+    expect(defined(mockInstance.get.mock.calls[0])[0]).toBe('/tags/for-files');
+    expect(queryOf(defined(mockInstance.get.mock.calls[0]))).toBe(
+      `file_uuids=${TAG_A}&file_uuids=${TAG_B}`
+    );
     expect(result).toBe('GET');
   });
 

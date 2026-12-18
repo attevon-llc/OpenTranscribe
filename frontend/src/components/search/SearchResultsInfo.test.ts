@@ -12,6 +12,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).e
 import SearchResultsInfo from './SearchResultsInfo.svelte';
 import { searchStore } from '$stores/search/search';
 import { searchHit } from './searchTestFixtures';
+import { defined } from '$testMocks/defined';
 
 function withHits() {
   searchStore.reset();
@@ -54,7 +55,7 @@ describe('SearchResultsInfo', () => {
     });
     flushSync();
     const buttons = container.querySelectorAll('.mode-btn');
-    await fireEvent.click(buttons[1]!);
+    await fireEvent.click(defined(buttons[1]));
     expect(modes).toEqual(['keyword']);
     expect(container.querySelector('.neural-status.active')).not.toBeNull();
   });

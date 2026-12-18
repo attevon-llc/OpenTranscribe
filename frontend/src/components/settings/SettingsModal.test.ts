@@ -85,15 +85,19 @@ beforeEach(() => {
   setUser('user');
 });
 
-/** Opens on 'recording' — an inline form section with no heavy child component,
- * so the sidebar's own gating/derived-state logic is under test in isolation. */
+/**
+ * Opens on 'recording' — an inline form section with no heavy child component,
+ * so the sidebar's own gating/derived-state logic is under test in isolation.
+ */
 function openModal() {
   settingsModalStore.open('recording');
   return render(SettingsModal);
 }
 
-/** The nav label and the open panel's own heading share the same i18n key, so
- * a plain findByText is ambiguous — wait on the content pane's heading instead. */
+/**
+ * The nav label and the open panel's own heading share the same i18n key, so
+ * a plain findByText is ambiguous — wait on the content pane's heading instead.
+ */
 async function waitForOpen(container: HTMLElement) {
   await waitFor(() =>
     expect(container.querySelector('.settings-content .section-title')).not.toBeNull()

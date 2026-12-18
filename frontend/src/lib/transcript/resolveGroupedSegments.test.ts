@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveGroupedSegments } from './resolveGroupedSegments';
 import type { GroupedTranscriptSegment } from '$lib/types/media';
+import { defined } from '$testMocks/defined';
 
 function group(overrides: Partial<GroupedTranscriptSegment> = {}): GroupedTranscriptSegment {
   return {
@@ -20,8 +21,8 @@ describe('resolveGroupedSegments', () => {
     const groups = resolveGroupedSegments(segments, [group({ segment_uuids: ['a'] })]);
 
     expect(groups).toHaveLength(1);
-    expect(groups[0].segments).toEqual([{ uuid: 'a', text: 'hello' }]);
-    expect(groups[0].isOverlapGroup).toBe(false);
+    expect(defined(groups[0]).segments).toEqual([{ uuid: 'a', text: 'hello' }]);
+    expect(defined(groups[0]).isOverlapGroup).toBe(false);
   });
 
   it('drops a group that resolves to nothing (all referenced segments not loaded yet)', () => {
@@ -37,8 +38,8 @@ describe('resolveGroupedSegments', () => {
 
     expect(groups).toHaveLength(1);
     // A run reduced to one member by the "not loaded" skip is no longer an overlap cluster.
-    expect(groups[0].isOverlapGroup).toBe(false);
-    expect(groups[0].segments).toEqual([{ uuid: 'a', text: 'hi' }]);
+    expect(defined(groups[0]).isOverlapGroup).toBe(false);
+    expect(defined(groups[0]).segments).toEqual([{ uuid: 'a', text: 'hi' }]);
   });
 
   it('enforces that a segment belongs to exactly one group (uuid claimed by the first group wins)', () => {
@@ -60,9 +61,9 @@ describe('resolveGroupedSegments', () => {
       group({ segment_uuids: ['a', 'b'], is_overlap_group: true, overlap_group_id: 'og-1' }),
     ]);
 
-    expect(groups[0].isOverlapGroup).toBe(true);
-    expect(groups[0].overlapGroupId).toBe('og-1');
-    expect(groups[0].segments).toHaveLength(2);
+    expect(defined(groups[0]).isOverlapGroup).toBe(true);
+    expect(defined(groups[0]).overlapGroupId).toBe('og-1');
+    expect(defined(groups[0]).segments).toHaveLength(2);
   });
 
   it('returns an empty array for no groups', () => {

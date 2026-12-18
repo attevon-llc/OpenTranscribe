@@ -361,14 +361,11 @@ function metricLine(label, result, base, allowance) {
 }
 
 /**
- * Run the gate against a built `_app/immutable` directory. Pure apart from reading *root*.
- * @param {{ root: string, env?: Record<string, string | undefined>,
- *   base?: { node: number, closure: number }, manifestPath?: string | null,
- *   localeDir?: string | null, sourceRoot?: string | null, playerRoutes?: string[],
- *   extra?: { entry: number, firstLoad: number, totalJs: number } }} options
- * @returns {{ code: number, stdout: string[], stderr: string[] }}
+ * *options* of `run` with its defaults filled in.
+ * @param {object} options - The caller's options; only `root` is required.
+ * @returns {object} The same options, every optional one set.
  */
-export function run({
+function withRunDefaults({
   root,
   env = process.env,
   base = { node: ROOT_LAYOUT_GZIP_BUDGET, closure: ROOT_LAYOUT_CLOSURE_GZIP_BUDGET },
@@ -382,6 +379,54 @@ export function run({
     totalJs: TOTAL_JS_GZIP_BUDGET,
   },
 }) {
+  return { root, env, base, manifestPath, localeDir, sourceRoot, playerRoutes, extra };
+}
+
+/**
+ * The lines that report an active allowance, or a stray reason with no allowance.
+ * @param {object} state - The allowance and the measured sizes it is judged against.
+ * @returns {string[]} Output lines.
+ */
+function allowanceNotes({ allowance, own, closure, base, env }) {
+  const out = [];
+  if (allowance.reason) {
+    out.push(
+      `check-bundle-budget: ALLOWANCE ACTIVE node +${allowance.nodeBytes} B, closure +${allowance.closureBytes} B. Reason: ${allowance.reason}`
+    );
+    if (allowance.nodeBytes > allowance.closureBytes) {
+      out.push(
+        'check-bundle-budget: WARNING the node allowance exceeds the closure allowance; the closure includes the node, so it cannot be fully used'
+      );
+    }
+    if (allowance.nodeBytes > 0 && own <= base.node) {
+      out.push(
+        `check-bundle-budget: WARNING the node allowance is not needed (${own} B is within the base ${base.node} B); remove it`
+      );
+    }
+    if (allowance.closureBytes > 0 && closure <= base.closure) {
+      out.push(
+        `check-bundle-budget: WARNING the closure allowance is not needed (${closure} B is within the base ${base.closure} B); remove it`
+      );
+    }
+  } else if ((env[ENV_ALLOWANCE_REASON] ?? '').trim() !== '') {
+    out.push(
+      `check-bundle-budget: WARNING ${ENV_ALLOWANCE_REASON} is set but both allowances are 0; it is ignored`
+    );
+  }
+  return out;
+}
+
+/**
+ * Run the gate against a built `_app/immutable` directory. Pure apart from reading *root*.
+ * @param {{ root: string, env?: Record<string, string | undefined>,
+ *   base?: { node: number, closure: number }, manifestPath?: string | null,
+ *   localeDir?: string | null, sourceRoot?: string | null, playerRoutes?: string[],
+ *   extra?: { entry: number, firstLoad: number, totalJs: number } }} options
+ * @returns {{ code: number, stdout: string[], stderr: string[] }}
+ */
+export function run(options) {
+  const { root, env, base, manifestPath, localeDir, sourceRoot, playerRoutes, extra } =
+    withRunDefaults(options);
   const out = [];
   const err = [];
   let allowance;
@@ -424,30 +469,7 @@ export function run({
       allowance.closureBytes
     )
   );
-  if (allowance.reason) {
-    out.push(
-      `check-bundle-budget: ALLOWANCE ACTIVE node +${allowance.nodeBytes} B, closure +${allowance.closureBytes} B. Reason: ${allowance.reason}`
-    );
-    if (allowance.nodeBytes > allowance.closureBytes) {
-      out.push(
-        'check-bundle-budget: WARNING the node allowance exceeds the closure allowance; the closure includes the node, so it cannot be fully used'
-      );
-    }
-    if (allowance.nodeBytes > 0 && own <= base.node) {
-      out.push(
-        `check-bundle-budget: WARNING the node allowance is not needed (${own} B is within the base ${base.node} B); remove it`
-      );
-    }
-    if (allowance.closureBytes > 0 && closure <= base.closure) {
-      out.push(
-        `check-bundle-budget: WARNING the closure allowance is not needed (${closure} B is within the base ${base.closure} B); remove it`
-      );
-    }
-  } else if ((env[ENV_ALLOWANCE_REASON] ?? '').trim() !== '') {
-    out.push(
-      `check-bundle-budget: WARNING ${ENV_ALLOWANCE_REASON} is set but both allowances are 0; it is ignored`
-    );
-  }
+  out.push(...allowanceNotes({ allowance, own, closure, base, env }));
   const manifestResult = manifestChecks({
     root,
     manifestPath,
@@ -477,6 +499,46 @@ function jsFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
     d.isDirectory() ? jsFiles(join(dir, d.name)) : d.name.endsWith('.js') ? [join(dir, d.name)] : []
   );
+}
+
+/**
+ * Each on-demand player route must keep Video.js out of its own static closure (issue #1327).
+ * @param {object} input - The manifest, the source root and the routes to check.
+ * @returns {{ lines: string[], errors: string[] }}
+ */
+function playerRouteChecks({ manifest, sourceRoot, playerRoutes, readChunk, size }) {
+  const lines = [];
+  const errors = [];
+  const readSource = (key) => {
+    try {
+      return readFileSync(join(sourceRoot, key), 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  for (const route of playerRoutes) {
+    const key = routeNodeKey(manifest, readSource, route);
+    if (!key) {
+      errors.push(`check-bundle-budget: could not find the build node for ${route}`);
+      continue;
+    }
+    const routeClosure = manifestClosure(manifest, [key]);
+    const routeFiles = [...new Set(routeClosure.map((k) => manifest[k].file))];
+    const routeVjs = filesContaining(routeFiles, readChunk, VIDEOJS_MARKER);
+    const label = `${route} static closure (${routeFiles.length} chunks)  ${size(
+      routeClosure
+    )} B gzip`;
+    if (routeVjs.length > 0) {
+      errors.push(
+        `check-bundle-budget: FAILED, Video.js code in the ${label}: ${routeVjs
+          .sort()
+          .join(', ')}. The route opens its player on demand; load it with import() (issue #1327).`
+      );
+    } else {
+      lines.push(`check-bundle-budget: ${label}, no Video.js code`);
+    }
+  }
+  return { lines, errors };
 }
 
 /**
@@ -568,37 +630,9 @@ function manifestChecks({
     lines.push('check-bundle-budget: no Video.js code in the first-load closure');
   }
   if (sourceRoot) {
-    const readSource = (key) => {
-      try {
-        return readFileSync(join(sourceRoot, key), 'utf8');
-      } catch {
-        return '';
-      }
-    };
-    for (const route of playerRoutes) {
-      const key = routeNodeKey(manifest, readSource, route);
-      if (!key) {
-        errors.push(`check-bundle-budget: could not find the build node for ${route}`);
-        continue;
-      }
-      const routeClosure = manifestClosure(manifest, [key]);
-      const routeFiles = [...new Set(routeClosure.map((k) => manifest[k].file))];
-      const routeVjs = filesContaining(routeFiles, readChunk, VIDEOJS_MARKER);
-      const label = `${route} static closure (${routeFiles.length} chunks)  ${size(
-        routeClosure
-      )} B gzip`;
-      if (routeVjs.length > 0) {
-        errors.push(
-          `check-bundle-budget: FAILED, Video.js code in the ${label}: ${routeVjs
-            .sort()
-            .join(
-              ', '
-            )}. The route opens its player on demand; load it with import() (issue #1327).`
-        );
-      } else {
-        lines.push(`check-bundle-budget: ${label}, no Video.js code`);
-      }
-    }
+    const routes = playerRouteChecks({ manifest, sourceRoot, playerRoutes, readChunk, size });
+    lines.push(...routes.lines);
+    errors.push(...routes.errors);
   }
   if (localeDir) {
     const bad = localeOffenders(manifest, closure, readChunk, localeSentinels(localeDir));

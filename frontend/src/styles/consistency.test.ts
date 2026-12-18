@@ -20,6 +20,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { SRC, rel, walkSource } from './sourceTree';
+import { defined } from '$testMocks/defined';
 
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '');
 const STYLED = walkSource(SRC, /\.(svelte|css)$/);
@@ -81,8 +82,10 @@ describe('button variants carry the base .btn class', () => {
   /** True when the component's own <style> gives `.cls` padding, which makes `.btn` unnecessary. */
   function definesPadding(css: string, cls: string): boolean {
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const selectors = m[1].split(',').map((s) => s.trim());
-      if (selectors.includes(`.${cls}`) && /(^|[;\s])padding\s*:/.test(m[2])) return true;
+      const selectors = defined(m[1])
+        .split(',')
+        .map((s) => s.trim());
+      if (selectors.includes(`.${cls}`) && /(^|[;\s])padding\s*:/.test(defined(m[2]))) return true;
     }
     return false;
   }
@@ -93,13 +96,13 @@ describe('button variants carry the base .btn class', () => {
       const src = read(f);
       const css = src.slice(Math.max(src.indexOf('<style'), 0));
       for (const m of src.matchAll(/class="([^"]*)"/g)) {
-        const toks = m[1]
+        const toks = defined(m[1])
           .replace(/\{[^}]*\}/g, ' ')
           .split(/\s+/)
           .filter(Boolean);
         if (toks.includes('btn')) continue;
         if (toks.some((x) => VARIANT.test(x)) && !toks.some((x) => definesPadding(css, x))) {
-          bad.push(`${rel(f)}: class="${m[1].trim()}"`);
+          bad.push(`${rel(f)}: class="${defined(m[1]).trim()}"`);
         }
       }
     }

@@ -31,6 +31,7 @@ import type { InternalAxiosRequestConfig, AxiosResponse } from 'axios';
 vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
 
 import axiosInstance, { abortAllRequests, getCsrfToken, isRequestCancelled } from '$lib/axios';
+import { defined } from '$testMocks/defined';
 
 /** One recorded request, as the interceptors left it. */
 interface Seen {
@@ -58,7 +59,7 @@ let alwaysStatus: Record<string, number> = {};
 function nextStatus(url: string): number {
   const scripted = statuses[url];
   if (scripted && scripted.length) return scripted.shift()!;
-  if (url in alwaysStatus) return alwaysStatus[url];
+  if (url in alwaysStatus) return defined(alwaysStatus[url]);
   return 200;
 }
 
@@ -112,7 +113,7 @@ function countSeen(url: string): number {
 /** jsdom keeps cookies until they are expired; assigning '' does nothing. */
 function clearCookies(): void {
   for (const pair of document.cookie.split(';')) {
-    const name = pair.split('=')[0].trim();
+    const name = defined(pair.split('=')[0]).trim();
     if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
   }
 }
@@ -192,7 +193,7 @@ describe('request interceptor — CSRF', () => {
       document.cookie = 'csrf_token=tok';
       await axiosInstance.request({ url: '/files/1', method });
 
-      expect(seen[0].headers['X-CSRF-Token']).toBe('tok');
+      expect(defined(seen[0]).headers['X-CSRF-Token']).toBe('tok');
     }
   );
 
@@ -200,7 +201,7 @@ describe('request interceptor — CSRF', () => {
     document.cookie = 'csrf_token=tok';
     await axiosInstance.get('/files');
 
-    expect(seen[0].headers['X-CSRF-Token']).toBeUndefined();
+    expect(defined(seen[0]).headers['X-CSRF-Token']).toBeUndefined();
   });
 
   it('omits the header entirely when no cookie exists (rather than sending empty)', async () => {
@@ -209,7 +210,7 @@ describe('request interceptor — CSRF', () => {
     // detector exists for.
     await axiosInstance.post('/files', {});
 
-    expect(seen[0].headers['X-CSRF-Token']).toBeUndefined();
+    expect(defined(seen[0]).headers['X-CSRF-Token']).toBeUndefined();
   });
 });
 
@@ -217,14 +218,14 @@ describe('request interceptor — session abort signal', () => {
   it('attaches the session signal to an ordinary request', async () => {
     await axiosInstance.get('/files');
 
-    expect(seen[0].signal).toBeInstanceOf(AbortSignal);
+    expect(defined(seen[0]).signal).toBeInstanceOf(AbortSignal);
   });
 
   it('does not overwrite a caller-provided signal', async () => {
     const own = new AbortController();
     await axiosInstance.get('/files', { signal: own.signal });
 
-    expect(seen[0].signal).toBe(own.signal);
+    expect(defined(seen[0]).signal).toBe(own.signal);
   });
 
   it.each(['/auth/logout', '/auth/token/refresh', '/auth/login'])(
@@ -235,12 +236,12 @@ describe('request interceptor — session abort signal', () => {
       // looks logged out while the refresh cookie stays valid.
       await axiosInstance.post(url, {});
 
-      expect(seen[0].signal).toBeUndefined();
+      expect(defined(seen[0]).signal).toBeUndefined();
     }
   );
 
   it('abortAllRequests cancels a request issued before it, and the next one is fresh', async () => {
-    const signalBefore = await axiosInstance.get('/files').then(() => seen[0].signal!);
+    const signalBefore = await axiosInstance.get('/files').then(() => defined(seen[0]).signal!);
 
     abortAllRequests('User logged out');
     expect(signalBefore.aborted).toBe(true);
@@ -249,7 +250,7 @@ describe('request interceptor — session abort signal', () => {
     // pre-aborted. Without the reset, every request after one logout fails.
     seen = [];
     await axiosInstance.get('/files');
-    expect(seen[0].signal!.aborted).toBe(false);
+    expect(defined(seen[0]).signal!.aborted).toBe(false);
   });
 
   it('a request made while aborted rejects as cancelled, not as an error to toast', async () => {
@@ -276,7 +277,7 @@ describe('response interceptor — 401 auto-refresh', () => {
     expect(response.status).toBe(200);
     expect(urlsSeen()).toEqual(['/files', '/auth/token/refresh', '/files']);
     // The retry carries `_retry`, which is what stops a second 401 looping.
-    expect(seen[2].retryFlag).toBe(true);
+    expect(defined(seen[2]).retryFlag).toBe(true);
   });
 
   it.each([

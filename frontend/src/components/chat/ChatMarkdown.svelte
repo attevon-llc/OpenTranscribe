@@ -79,7 +79,7 @@
    * The copy affordance was once a CSS ::before whose clicks were detected by
    * coordinates — invisible to screen readers and unreachable by keyboard — so a real
    * <button> is used. The header is injected INSIDE the <pre> (never by re-parenting it):
-   * `{@html}` owns its top-level nodes and removes exactly those on the next render, so a
+   * `@html` owns its top-level nodes and removes exactly those on the next render, so a
    * wrapper inserted around them would be orphaned and duplicated on every streaming tick.
    * The sanitized HTML is replaced wholesale per render, so this runs after each one.
    */

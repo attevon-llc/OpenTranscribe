@@ -9,7 +9,7 @@
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { downloadBackup } from '$lib/live/backupDownload';
+  import { downloadBlob } from '$lib/utils/download';
 
   const DOMAINS = ['all', 'medical', 'legal', 'corporate', 'government', 'technical', 'general'];
 
@@ -118,7 +118,7 @@
   async function exportTerms() {
     exporting = true;
     try {
-      downloadBackup(await CustomVocabularyApi.exportVocabulary(), 'custom_vocabulary.json');
+      downloadBlob(await CustomVocabularyApi.exportVocabulary(), 'custom_vocabulary.json');
       toastStore.success($t('settings.customVocabulary.exportSuccess'));
     } catch (err: unknown) {
       toastStore.error(getErrorMessage(err, $t('settings.customVocabulary.exportFailed')), 4000);

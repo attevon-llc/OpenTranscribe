@@ -26,6 +26,7 @@ mockSearchPageModules({
 });
 const { default: Page } = await import('./+page.svelte');
 import { mockAxios } from '$testMocks/serviceMocks';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -64,7 +65,7 @@ describe('search/+page — collection filter', () => {
 
     const searchCalls = mockAxios.get.mock.calls.filter(([url]) => url === '/search');
     expect(searchCalls).toHaveLength(1);
-    const params = searchCalls[0]![1].params as Record<string, unknown>;
+    const params = defined(searchCalls[0])[1].params as Record<string, unknown>;
     expect(params.collection_uuid).toBe(COLLECTION);
     expect(params).not.toHaveProperty('collection_id');
   });

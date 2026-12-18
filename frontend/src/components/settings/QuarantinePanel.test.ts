@@ -13,6 +13,7 @@ import { get as readStore } from 'svelte/store';
 import { settingsModalStore } from '$stores/settingsModalStore';
 import QuarantinePanel from './QuarantinePanel.svelte';
 import { toRows } from './quarantineRows';
+import { defined } from '$testMocks/defined';
 
 const get = vi.mocked(axiosInstance.get);
 const post = vi.mocked(axiosInstance.post);
@@ -61,7 +62,7 @@ describe('QuarantinePanel, organization scope (issue #1253)', () => {
 
     await waitFor(() => expect(screen.getByText('own.wav')).toBeInTheDocument());
     expect(get).toHaveBeenCalledTimes(1);
-    expect(get.mock.calls[0][0]).toBe('/org-admin/files/quarantined');
+    expect(defined(get.mock.calls[0])[0]).toBe('/org-admin/files/quarantined');
     expect(screen.getByText('settings.quarantine.orgTitle')).toBeInTheDocument();
   });
 
@@ -126,7 +127,7 @@ describe('QuarantinePanel, organization scope (issue #1253)', () => {
     await fireEvent.click(button);
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    expect(post.mock.calls[0][0]).toBe('/org-admin/files/file-own/release');
+    expect(defined(post.mock.calls[0])[0]).toBe('/org-admin/files/file-own/release');
     await waitFor(() => expect(toastStore.success).toHaveBeenCalled());
     expect(get).toHaveBeenCalledTimes(2);
   });
@@ -212,7 +213,7 @@ describe('QuarantinePanel, platform scope is unchanged', () => {
     render(QuarantinePanel);
 
     await waitFor(() => expect(screen.getByText('owner@example.com')).toBeInTheDocument());
-    expect(get.mock.calls[0][0]).toBe('/admin/files/quarantined');
+    expect(defined(get.mock.calls[0])[0]).toBe('/admin/files/quarantined');
     expect(screen.getByText('dmca')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'settings.quarantine.release' })).toBeEnabled();
   });
@@ -283,7 +284,8 @@ describe('QuarantinePanel notice records (issue #1254)', () => {
 
 describe('toRows', () => {
   it('withholds the reason only for an operator takedown in the organization queue', () => {
-    const [own, op] = toRows('organization', [orgRow(), operatorRow()] as never);
+    const own = defined(toRows('organization', [orgRow(), operatorRow()] as never)[0]);
+    const op = defined(toRows('organization', [orgRow(), operatorRow()] as never)[1]);
     expect(own.reasonWithheld).toBe(false);
     expect(own.canRelease).toBe(true);
     expect(op.reasonWithheld).toBe(true);
@@ -293,22 +295,24 @@ describe('toRows', () => {
   });
 
   it('never withholds anything from the operator itself', () => {
-    const [row] = toRows('platform', [
-      {
-        uuid: 'f',
-        filename: 'f.wav',
-        title: 'Title',
-        owner_uuid: 'o',
-        owner_email: 'o@example.com',
-        organization_uuid: 'org',
-        quarantine_reason: 'why',
-        quarantined_at: null,
-        quarantined_by_email: 'a@example.com',
-        legal_hold: false,
-        is_quarantined: true,
-        takedown_origin: 'organization',
-      },
-    ] as never);
+    const row = defined(
+      toRows('platform', [
+        {
+          uuid: 'f',
+          filename: 'f.wav',
+          title: 'Title',
+          owner_uuid: 'o',
+          owner_email: 'o@example.com',
+          organization_uuid: 'org',
+          quarantine_reason: 'why',
+          quarantined_at: null,
+          quarantined_by_email: 'a@example.com',
+          legal_hold: false,
+          is_quarantined: true,
+          takedown_origin: 'organization',
+        },
+      ] as never)[0]
+    );
     expect(row).toMatchObject({ reasonWithheld: false, canRelease: true, reason: 'why' });
     expect(row.label).toBe('Title');
   });

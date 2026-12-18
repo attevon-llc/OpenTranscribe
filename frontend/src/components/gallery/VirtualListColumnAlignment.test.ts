@@ -16,6 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { defined } from '$testMocks/defined';
 
 const read = (f: string) => readFileSync(resolve(__dirname, f), 'utf8');
 const list = read('VirtualList.svelte');
@@ -27,7 +28,7 @@ const grid = read('file-list-grid.css');
 function ruleBody(css: string, selector: string): string | null {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(css);
-  return match?.[1] ?? null;
+  return match ? defined(match[1]) : null;
 }
 
 describe('gallery list column alignment', () => {
@@ -115,10 +116,10 @@ describe('gallery list column alignment', () => {
     it('keeps the full template shrinkable so its minimum fits the first breakpoint', () => {
       const full = /--file-list-columns:\s*(48px minmax\(120px[^;]*);/.exec(grid);
       expect(full).not.toBeNull();
-      const fixed = [...full![1]!.matchAll(/(?<![\w(])(\d+)px(?![^()]*\))/g)].map((m) =>
-        Number(m[1])
+      const fixed = [...defined(full![1]).matchAll(/(?<![\w(])(\d+)px(?![^()]*\))/g)].map(
+        (m) => +defined(m[1])
       );
-      const mins = [...full![1]!.matchAll(/minmax\((\d+)px/g)].map((m) => Number(m[1]));
+      const mins = [...defined(full![1]).matchAll(/minmax\((\d+)px/g)].map((m) => +defined(m[1]));
       const tracks = fixed.length + mins.length;
       const pad = 2 * 16;
       const gaps = (tracks - 1) * 8;

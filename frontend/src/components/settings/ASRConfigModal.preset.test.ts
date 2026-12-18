@@ -7,7 +7,7 @@ const asrApi = vi.hoisted(() => ({
   formatPricePerHour: () => '',
 }));
 vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: asrApi }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
 import ASRConfigModal from './ASRConfigModal.svelte';

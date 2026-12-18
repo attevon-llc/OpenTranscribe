@@ -21,6 +21,7 @@ vi.mock('$stores/locale', async () => {
 
 import VideoPlayer from './VideoPlayer.svelte';
 import { fakePlayers } from '$lib/player/fakePlayer';
+import { defined } from '$testMocks/defined';
 
 // The first render in a worker pays for the media-element/Video.js first-use setup, which on a
 // loaded host (seconds) landed inside the first test's 5 s budget. Pay it here, under the
@@ -51,7 +52,7 @@ async function mount(file: Record<string, unknown>) {
   } as never);
   await tick();
   const media = container.querySelector('#player') as HTMLMediaElement;
-  return { media, events, player: fakePlayers[0] };
+  return { media, events, player: defined(fakePlayers[0]) };
 }
 
 const detail = (fn: ReturnType<typeof vi.fn>) => (fn.mock.calls.at(-1)?.[0] as CustomEvent).detail;
@@ -105,7 +106,7 @@ describe('VideoPlayer over the player seam', () => {
     } as never);
     await tick();
     const media = container.querySelector('#player') as HTMLMediaElement;
-    const player = fakePlayers[0];
+    const player = defined(fakePlayers[0]);
 
     unmount();
     expect(player.destroy).toHaveBeenCalledTimes(1);

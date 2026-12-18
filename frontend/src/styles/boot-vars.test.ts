@@ -17,6 +17,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { loadThemeTokens, resolveToken, type Theme } from './themeTokens';
+import { defined } from '$testMocks/defined';
 
 const html = fs.readFileSync(path.resolve(__dirname, '../app.html'), 'utf8');
 const sets = loadThemeTokens();
@@ -27,7 +28,10 @@ function bootBlock(selector: string): Record<string, string> {
   if (start === -1) throw new Error(`${selector} block not found in app.html`);
   const body = html.slice(html.indexOf('{', start) + 1, html.indexOf('}', start));
   return Object.fromEntries(
-    [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().toLowerCase()])
+    [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [
+      m[1],
+      defined(m[2]).trim().toLowerCase(),
+    ])
   );
 }
 

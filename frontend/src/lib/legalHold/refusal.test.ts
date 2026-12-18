@@ -10,7 +10,7 @@ vi.mock('$stores/locale', async () =>
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
-import { isHoldRefusal, onHoldRefused, reportHoldRefusal } from './refusal';
+import { onHoldRefused, reportHoldRefusal } from './refusal';
 
 const refusal = (heldBy: string[]) => ({
   response: {
@@ -20,19 +20,6 @@ const refusal = (heldBy: string[]) => ({
 });
 
 beforeEach(() => vi.clearAllMocks());
-
-describe('isHoldRefusal', () => {
-  it('is true only for a 409 whose detail names the legal-hold code', () => {
-    expect(isHoldRefusal(refusal(['platform']))).toBe(true);
-    expect(isHoldRefusal({ response: { status: 409, data: { detail: 'conflict' } } })).toBe(false);
-    expect(
-      isHoldRefusal({
-        response: { status: 400, data: { detail: { error: 'FILE_UNDER_LEGAL_HOLD' } } },
-      })
-    ).toBe(false);
-    expect(isHoldRefusal(new Error('network'))).toBe(false);
-  });
-});
 
 describe('reportHoldRefusal', () => {
   it('toasts the translated sentence for who holds it, and tells subscribers', () => {

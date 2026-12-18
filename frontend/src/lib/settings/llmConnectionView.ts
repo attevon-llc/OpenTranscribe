@@ -40,11 +40,6 @@ export function healthView(config: UserLLMSettings): HealthView {
   return { kind: 'notTested' };
 }
 
-/** Whether to flag the card: an error, a failed test, or a connection that was never tested. */
-export function needsAttention(view: HealthView): boolean {
-  return view.kind === 'error' || view.kind === 'testFailed' || view.kind === 'notTested';
-}
-
 /**
  * The delete confirmation's text (plan section 9.3): what is deleted and what its tasks fall
  * back to. A task assigned to the connection reverts to the default connection; if the deleted

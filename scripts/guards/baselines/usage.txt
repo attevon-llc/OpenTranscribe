@@ -1,7 +1,6 @@
 endpoint-no-caller::DELETE /api/embeddings/migration/progress	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::DELETE /api/speaker-attributes/migration/progress	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::DELETE /api/tags/cleanup	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
-endpoint-no-caller::GET /api/custom-vocabulary/export	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/embeddings/migration/mode	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/embeddings/migration/progress	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
 endpoint-no-caller::GET /api/files/youtube/quota	1	endpoint or task that no caller or no test reaches when the guard landed; BE-7 deletes it or adds the caller or test, JOB-3 does the same for tasks
@@ -77,7 +76,6 @@ endpoint-no-caller::GET /api/files/{file_uuid}/thumbnail	1	no caller reaches it;
 endpoint-no-caller::GET /api/speaker-clusters/stats	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/speaker-profiles/profiles/{profile_uuid}/occurrences	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/speaker-profiles/speakers/{speaker_uuid}/suggestions	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
-endpoint-no-caller::POST /api/files/{file_uuid}/cancel	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::POST /api/speaker-profiles/profiles	1	no caller reaches it; found when the usage matcher was fixed (G1-G11); BE-7 deletes it or adds the caller
 endpoint-no-caller::GET /api/comments/{comment_uuid}	1	unresolved in BE-7a: the route has no caller but ownership and cross-tenant contract tests (test_ownership_contracts, test_sharing, test_cross_tenant_sharing) read through it; owner decision: keep as REST item read with a caller, or move those checks to the list route
 endpoint-no-caller::GET /api/llm-settings/config/{config_uuid}	1	unresolved in BE-7a: the route has no caller but ownership and cross-tenant contract tests (test_ownership_contracts, test_sharing, test_cross_tenant_sharing) read through it; owner decision: keep as REST item read with a caller, or move those checks to the list route

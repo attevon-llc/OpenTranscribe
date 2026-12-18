@@ -178,6 +178,118 @@ Transfer the package to your air-gapped system using your preferred method:
 - Transfer entire directory or compress first (see manual compression above)
 - For directory transfer: use rsync, network share, or external drive
 
+### Offline package builder script
+
+Create complete offline installation packages for air-gapped deployments.
+
+#### Prerequisites
+
+**Internet-connected build system:**
+- Docker (running) and Docker Compose v2+
+- At least 80 GB free disk space (the script warns and asks to continue below that)
+- `tar`, `xz`, `git` installed
+- An NVIDIA GPU is used for the model-download container by default (`--gpus all`, or
+  `--gpus device=$GPU_DEVICE_ID` when that is set)
+
+#### Usage
+
+```bash
+# Run the builder
+./scripts/build/build-offline-package.sh [version] [--local]
+
+# Example with custom version (no leading "v": the script adds it)
+./scripts/build/build-offline-package.sh 2.0.1
+
+# Without version (uses the git short SHA)
+./scripts/build/build-offline-package.sh
+
+# Use locally built images instead of pulling from Docker Hub
+./scripts/build/build-offline-package.sh 2.0.1 --local
+```
+
+The package carries the engine's pinned model sets (`ops/download-models.sh`), so there is no model
+to choose; the script asks only whether to continue on low disk space and whether to compress the
+package. Set `OT_IMAGE_TAG` to pin which
+application image tag is pulled (default `latest`); the packaged `deploy/compose/docker-compose.offline.yml` is
+rewritten to the same tag. `INCLUDE_PASSWORD_BLOCKLIST=false` skips building the breached-password
+list (otherwise a multi-hour, resumable API-driven step).
+
+**Warning:** the script `rm -rf`s `./offline-package-build/linux` at the start of every run.
+
+#### What It Does
+
+1. **Validates** commands, Docker and disk space
+2. **Pulls** (or, with `--local`, uses) the images:
+   - `davidamacey/opentranscribe-backend`, `-frontend` and `-docs` at `${OT_IMAGE_TAG:-latest}`
+   - the infrastructure images read from `docker-compose.yml` (postgres, redis, minio, opensearch;
+     the pinned versions live there, not here)
+3. **Provisions** the AI models with `scripts/ops/download-models.sh` against the build machine's model
+   cache (the engine's pinned sets via `ot-engine models`, and the NLTK corpora), copies them into
+   the package, and builds the password blocklist
+4. **Packages** configuration (`docker-compose.yml`, the offline/gpu-scale/engine-gpu overlays,
+   `.env.example`, `frontend/nginx.conf`) and the scripts
+5. **Creates** checksums, `package-info.json` and the compressed archive (multi-threaded `xz -9`)
+
+Sizes are dominated by the model sets (the script's own banner estimates 15-20 GB compressed,
+~60 GB uncompressed, and 5-40 GB of models); check `du -sh` on the output. The script asks
+whether to compress at the end; answering no leaves only the directory and the per-file
+`.sha256`.
+
+#### Output
+
+```text
+offline-package-build/linux/
+├── opentranscribe-offline-v{version}/            (uncompressed package directory)
+├── opentranscribe-offline-v{version}.tar.xz      (if you chose to compress)
+├── opentranscribe-offline-v{version}.tar.xz.sha256   (if compressed)
+└── opentranscribe-offline-v{version}.sha256      (per-file checksums; only if you skipped compression)
+```
+
+#### Package Contents
+
+```text
+opentranscribe-offline-v{version}/
+├── install.sh                          # Installation script (install-offline-package.sh)
+├── uninstall.sh                        # uninstall-offline-package.sh
+├── opentr-offline.sh                   # Management wrapper (installed as opentr.sh)
+├── docker-images/                      # one <image>.tar per image ('/' and ':' become '_'), plus metadata.json
+├── models/                             # Pre-downloaded AI models
+│   ├── huggingface/  torch/  nltk_data/  sentence-transformers/
+│   ├── engine/  password-blocklist/
+│   └── model_manifest.json
+├── config/
+│   ├── docker-compose.yml
+│   ├── deploy/compose/docker-compose.offline.yml
+│   ├── deploy/compose/docker-compose.gpu-scale.yml
+│   ├── deploy/compose/docker-compose.engine-gpu.yml
+│   └── nginx.conf
+├── scripts/
+│   └── common.sh
+├── .env.example
+├── checksums.sha256
+├── package-info.json
+└── README-OFFLINE.md
+```
+
+There is no `database/init_db.sql` in the package: the schema is created by Alembic on backend
+startup.
+
+#### Verification
+
+```bash
+cd offline-package-build/linux
+sha256sum -c opentranscribe-offline-v*.tar.xz.sha256
+```
+
+#### Transfer to Air-Gapped System
+
+Transfer the `.tar.xz` file and `.sha256` checksum file to your offline system using:
+- USB drive
+- Network file transfer (if available)
+- Physical media
+
+---
+
 ## Installing on an air-gapped system
 
 ### Pre-Installation Setup
@@ -242,6 +354,60 @@ Transfer the package to your air-gapped system using your preferred method:
 4. **Post-Installation:**
    The installer will display next steps when complete.
 
+### Installation script
+
+Installs OpenTranscribe on air-gapped systems with no internet access.
+
+#### Prerequisites (Target System)
+
+- Ubuntu or Debian (the installer warns on any other distribution)
+- Docker and Docker Compose v2 (`docker compose`)
+- NVIDIA GPU (recommended) with drivers and Container Toolkit; without one it falls back to CPU
+- 80GB free disk space (the installer refuses to continue below that)
+- Root/sudo access
+
+#### Usage
+
+```bash
+# Extract package
+tar -xf opentranscribe-offline-v*.tar.xz
+cd opentranscribe-offline-v*/
+
+# Run installer
+sudo ./install.sh
+```
+
+#### Installation Process
+
+1. **System validation** - Checks Docker, Compose, GPU, disk space
+2. **Package verification** - Validates `checksums.sha256`
+3. **Image loading** - Loads Docker images
+4. **File installation** - Copies files to `/opt/opentranscribe/` (the wrapper becomes `opentr.sh`, plus `uninstall.sh`)
+5. **Model installation** - Copies AI models and chowns them to `1000:999`
+6. **Configuration** - Creates `.env` from `.env.example` with generated secrets, detected GPU settings and `HF_HUB_OFFLINE=1`
+7. **Permissions** - Sets file permissions (`.env` is mode 600)
+
+Image loading and model copying are the slow steps (the installer itself warns the model copy can
+take 10-20 minutes).
+
+#### Post-Installation
+
+1. Edit configuration:
+   ```bash
+   sudo nano /opt/opentranscribe/.env
+   ```
+
+2. Review the generated settings. No Hugging Face token is needed, here or on the build machine:
+   the models are pre-installed, ungated, and the installer sets `HF_HUB_OFFLINE=1`.
+
+3. Start services:
+   ```bash
+   cd /opt/opentranscribe
+   sudo ./opentr.sh start
+   ```
+
+---
+
 ## Offline Configuration
 
 The `deploy/compose/docker-compose.offline.yml` file makes the stack run from what is already on the machine:
@@ -280,6 +446,65 @@ Configure the provider in **Settings > AI & Chat > LLM Provider Configuration** 
 LLM_PROVIDER=vllm  # or ollama
 VLLM_BASE_URL=http://your-server:8000/v1
 ```
+
+## Managing an offline installation
+
+Management script for offline OpenTranscribe installations.
+
+### Location
+
+Installed at: `/opt/opentranscribe/opentr.sh`
+
+### Commands
+
+```bash
+# Basic operations
+sudo ./opentr.sh start [--gpu-scale]    # Start all services (--gpu-scale: multi-GPU workers)
+sudo ./opentr.sh stop               # Stop all services
+sudo ./opentr.sh restart [--gpu-scale]  # Restart all services
+sudo ./opentr.sh status             # Show status
+sudo ./opentr.sh logs [service]     # View logs
+
+# Service management
+sudo ./opentr.sh restart-backend    # Restart backend only
+sudo ./opentr.sh restart-frontend   # Restart frontend only
+sudo ./opentr.sh shell [service]    # Open shell in container
+
+# Maintenance
+sudo ./opentr.sh health             # Check service health
+sudo ./opentr.sh backup             # Create database backup
+sudo ./opentr.sh clean              # DESTRUCTIVE: `down -v`, removes containers AND volumes (database); model cache kept
+```
+
+### Uninstall
+
+`/opt/opentranscribe/uninstall.sh` (source: `ops/uninstall-offline-package.sh`, run with sudo)
+removes the installation. It asks for a typed `yes` first, then prompts separately for a backup,
+removing volumes, removing images and a Docker system cleanup. **Destructive:** the volume
+removal is `docker compose down -v`, and it ends with `rm -rf /opt/opentranscribe` (models
+included).
+
+### Examples
+
+```bash
+cd /opt/opentranscribe
+
+# Start and check status
+sudo ./opentr.sh start
+sudo ./opentr.sh status
+
+# View specific logs
+sudo ./opentr.sh logs backend
+sudo ./opentr.sh logs celery-worker
+
+# Backup before updates
+sudo ./opentr.sh backup
+
+# Restart after config changes
+sudo ./opentr.sh restart-backend
+```
+
+---
 
 ## Updating an offline installation
 
@@ -511,6 +736,104 @@ docker rmi opensearchproject/opensearch:3.10.1
 docker system prune -a
 docker volume prune
 ```
+
+## Windows installer package
+
+This package contains everything needed to install OpenTranscribe on a Windows system with Docker Desktop.
+
+### Prerequisites
+
+Before installation, ensure you have:
+
+1. **Windows 10/11 Pro, Enterprise, or Education** (Home edition requires extra WSL2 setup)
+2. **Docker Desktop for Windows** - Installed and running
+3. **WSL 2** - Enabled (required by Docker Desktop)
+4. **NVIDIA GPU** (Optional but recommended)
+   - NVIDIA drivers installed (version 527.41 or higher; the Windows counterpart of Linux 525.60.13 for CUDA 12)
+   - CUDA support enabled in Docker Desktop settings
+5. **Minimum System Requirements:**
+   - 16GB RAM (32GB recommended)
+   - 100GB free disk space
+   - 4 CPU cores (8 cores recommended)
+
+#### Installation Instructions
+
+##### Step 1: Extract Package on Linux
+
+On your Linux build system, run:
+```bash
+./scripts/build/build-windows-installer.sh
+```
+
+This creates: `windows-installer-build/opentranscribe-windows-v[VERSION]/`
+
+##### Step 2: Transfer to Windows
+
+Transfer the entire folder to your Windows machine using:
+- USB drive (formatted as exFAT or NTFS, NOT FAT32)
+- Network share
+- Cloud storage
+
+##### Step 3: Verify Prerequisites on Windows
+
+Open PowerShell as Administrator and run:
+```powershell
+.\check-prerequisites.ps1
+```
+
+This script checks:
+- Docker Desktop installation and status
+- WSL 2 configuration
+- NVIDIA driver availability
+- Disk space
+- Memory
+
+If any prerequisites are missing, follow the on-screen instructions to install them.
+
+##### Step 4: Run Inno Setup Compiler
+
+1. Install Inno Setup if not already installed: https://jrsoftware.org/isdl.php
+2. Open `installer.iss` in Inno Setup Compiler
+3. Click **Build** → **Compile**
+4. The installer executable will be created in the output directory
+
+##### Step 5: Run the Installer
+
+1. Double-click the generated `.exe` file
+2. Follow the installation wizard
+3. **Automatic prerequisite check** runs before installation:
+   - Verifies Docker Desktop is running
+   - Checks WSL 2 configuration
+   - Confirms system resources (RAM, disk, CPU)
+   - Detects GPU availability
+   - **Installation STOPS if prerequisites fail** (with detailed fix instructions)
+4. If prerequisites pass, the installer will:
+   - Load Docker images
+   - Configure environment variables
+   - Start OpenTranscribe services
+   - Open the application in your browser
+
+#### Model Cache
+
+AI models are stored in the installation directory under `models/`:
+- `models/huggingface/` - faster-whisper weights for the CPU Whisper path
+- `models/engine/` - the engine's verified model sets (transcription, speaker detection,
+  embeddings, redaction); ungated, no Hugging Face account or token needed
+- `models/nltk_data/` - Natural language processing data
+
+Total size: several GB (dominated by the engine's model sets).
+
+#### Uninstallation
+
+To uninstall OpenTranscribe:
+1. Run `uninstall_opentranscribe.bat` from the installation directory
+2. Or use Windows "Add or Remove Programs"
+
+This will:
+- Stop all Docker containers
+- Remove Docker images and volumes
+- Delete configuration files
+- Optionally remove data directories (you will be prompted)
 
 ## Limitations
 

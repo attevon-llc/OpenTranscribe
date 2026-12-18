@@ -104,6 +104,7 @@ fails when it is stale.
 | `scripts/build/generate-platform-access-matrix.py` | Regenerate or verify docs/security/platform-access-matrix.tsv (issue #1281). |
 | `scripts/build/generate-queue-map.py` | Generate the queue map page, and check that it and the queue wiring are current. |
 | `scripts/build/generate-roadmap.py` | Generate docs-site/src/data/roadmap.json from GitHub issues. |
+| `scripts/build/generate-scripts-index.py` | Generate the script index in ``scripts/README.md`` from each script's own header. |
 | `scripts/build/generate-transcript-schema.py` | Generate or verify the published JSON Schema of the transcript export (v0.10.0, plan 11.2). |
 | `scripts/build/setup-remote-builder.sh` | Remote ARM64 Builder Setup Script Configures Mac Studio (or other ARM64 machine) as a remote builder for Docker Buildx This dramatically speeds up ARM64 builds by using native compilation instead of QEMU emulation |
 

@@ -15,8 +15,9 @@ pub mod quality;
 pub mod segments;
 
 pub use fallback::{Attempt, FallbackPlan, Next};
-pub use finish::{Hypothesis, avg_logprob, best_first, final_score, finalize, step_limit};
-pub use options::{DecodeOptions, FallbackOptions, MAX_BEAM_SIZE, MAX_TARGET_POSITIONS};
+pub(crate) use finish::finalize;
+pub use finish::{Hypothesis, avg_logprob, best_first, final_score, step_limit};
+pub use options::{DecodeOptions, FallbackOptions, MAX_BEAM_SIZE};
 pub use quality::{Quality, compression_ratio, py_strip};
 pub use segments::{Segment, Split, WindowSpan, split_by_timestamps};
 

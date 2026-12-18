@@ -75,7 +75,7 @@ pub fn best_first(mut hypotheses: Vec<Hypothesis>, count: usize) -> Vec<Hypothes
 
 /// Final scores of raw `(tokens, cumulative score)` hypotheses, best first, `count` kept: what
 /// CTranslate2 returns for a window once its search has finished.
-pub fn finalize(
+pub(crate) fn finalize(
     raw: impl IntoIterator<Item = (Vec<u32>, f32)>,
     length_penalty: f32,
     count: usize,

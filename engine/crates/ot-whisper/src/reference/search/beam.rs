@@ -65,7 +65,7 @@ pub struct Beam {
 
 /// One candidate of a step: extend alive beam `beam` with `token`, reaching cumulative `score`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Candidate {
+pub(crate) struct Candidate {
     /// Index of the alive beam it extends.
     pub beam: usize,
     /// The token it appends.
@@ -76,7 +76,7 @@ pub struct Candidate {
 
 /// A hypothesis that finished in a step.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Finished {
+pub(crate) struct Finished {
     /// Which of the first `W` candidates it was (`0` is the top one).
     pub slot: usize,
     /// The alive beam whose tokens it continues.
@@ -90,7 +90,7 @@ pub struct Finished {
 
 /// What a window's search has counted so far: the state a device keeps per group.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct BeamCounters {
+pub(crate) struct BeamCounters {
     /// Steps taken (the number of tokens every alive beam holds).
     pub step: usize,
     /// Hypotheses finished so far.
@@ -102,7 +102,7 @@ pub struct BeamCounters {
 /// What one step decides, before it is written to any storage. The host reference
 /// ([`BeamGroup`]) applies it to token vectors, the decode lane to its history table.
 #[derive(Debug, Clone, PartialEq)]
-pub struct BeamStep {
+pub(crate) struct BeamStep {
     /// Hypotheses that finished in this step, in the order they are registered.
     pub finished: Vec<Finished>,
     /// The next alive beams in order: `W` of them, or none once the window is done.
@@ -114,7 +114,7 @@ pub struct BeamStep {
 /// One step of one window's beam search. `scores[b]` is alive beam `b`'s cumulative score and
 /// `log_probs[b]` its processed log-softmax; `counters` is advanced.
 #[must_use]
-pub fn beam_step(
+pub(crate) fn beam_step(
     params: &BeamParams,
     counters: &mut BeamCounters,
     scores: &[f32],
@@ -218,7 +218,7 @@ impl BeamGroup {
 
     /// The selected hypotheses once the window has finished.
     #[must_use]
-    pub fn result(&self) -> Option<&[Hypothesis]> {
+    pub(crate) fn result(&self) -> Option<&[Hypothesis]> {
         self.result.as_deref()
     }
 

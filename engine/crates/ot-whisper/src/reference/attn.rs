@@ -1,7 +1,7 @@
 //! Host reference of the fused encoder self-attention (`wattn_enc_flash_f16`).
 //!
-//! [`plain`] is the oracle: [`super::ops::Attention`] (the host model's, `softmax((q / 8) kᵀ) v` per
-//! head, checked against `transformers`) on each window of the fused QKV. [`tiled`] computes
+//! [`plain`] is the oracle: `super::ops::Attention` (the host model's, `softmax((q / 8) kᵀ) v` per
+//! head, checked against `transformers`) on each window of the fused QKV. `tiled` computes
 //! what the kernel computes, in the kernel's order (sums in f64, so only the order is the
 //! kernel's): keys in tiles of [`KEY_TILE`], an online
 //! softmax that rescales the running sum and output at each tile, keys past the window masked,
@@ -9,14 +9,17 @@
 //! output rounded once. Its tests pin the tiling to the plain softmax, so the kernel leg can
 //! judge the device against [`plain`] alone (tolerance class *fused*).
 
+#[cfg(test)]
 use super::enc::round_f16;
-use super::ops::{Attention, dot};
+use super::ops::Attention;
+#[cfg(test)]
+use super::ops::dot;
 
 /// Keys per tile of the kernel's online softmax.
 pub const KEY_TILE: usize = 64;
 
 /// Head width of every Whisper model.
-pub const HEAD_DIM: usize = 64;
+pub(crate) const HEAD_DIM: usize = 64;
 
 /// One call: `batch` windows of `frames` positions, model width `d` (heads of 64).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +32,7 @@ pub struct EncAttention {
     pub d: usize,
 }
 
-/// Whether [`tiled`] rounds the probabilities and the output to FP16, as the kernel does.
+/// Whether `tiled` rounds the probabilities and the output to FP16, as the kernel does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Probabilities {
     /// FP16 probabilities into `P · V` and an FP16 output: the kernel's arithmetic.
@@ -39,7 +42,7 @@ pub enum Probabilities {
 }
 
 /// The attention of each window of `qkv` (`[batch · frames, 3d]`, Q then K then V) as
-/// `[batch · frames, d]`, by [`Attention`].
+/// `[batch · frames, d]`, by `Attention`.
 #[must_use]
 pub fn plain(qkv: &[f32], shape: EncAttention) -> Vec<f32> {
     let d = shape.d;
@@ -68,8 +71,9 @@ pub fn plain(qkv: &[f32], shape: EncAttention) -> Vec<f32> {
 }
 
 /// The kernel's tiled online softmax; see the module docs.
+#[cfg(test)]
 #[must_use]
-pub fn tiled(qkv: &[f32], shape: EncAttention, probabilities: Probabilities) -> Vec<f32> {
+pub(crate) fn tiled(qkv: &[f32], shape: EncAttention, probabilities: Probabilities) -> Vec<f32> {
     let EncAttention { batch, frames, d } = shape;
     let round = |x: f32| match probabilities {
         Probabilities::Fp16 => round_f16(x),

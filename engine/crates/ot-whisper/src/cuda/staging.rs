@@ -10,7 +10,7 @@
 //! `PinnedHostSlice`, `CudaEvent`).
 //!
 //! The lane's buffers are `i32`, `u32` and `f32`; a packed record carries them all as 32-bit
-//! words ([`words`], [`words_mut`]), copied device to device into one staging range and crossing
+//! words (`words`, `words_mut`), copied device to device into one staging range and crossing
 //! PCIe once.
 
 use std::sync::Arc;
@@ -62,24 +62,12 @@ impl<T: DeviceRepr + ValidAsZeroBits> Staging<T> {
         Ok(Self { buffer, done })
     }
 
-    /// Values the buffer holds.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.buffer.len()
-    }
-
-    /// Whether it holds none (never: [`Self::new`] allocates at least one).
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.buffer.len() == 0
-    }
-
     /// The buffer for the host to fill, once every queued copy from it is done.
     ///
     /// # Errors
     ///
     /// The driver's error when the wait fails.
-    pub fn write(&mut self) -> Result<&mut [T], DeviceError> {
+    pub(crate) fn write(&mut self) -> Result<&mut [T], DeviceError> {
         self.done.synchronize()?;
         Ok(self.buffer.as_mut_slice()?)
     }
@@ -89,7 +77,7 @@ impl<T: DeviceRepr + ValidAsZeroBits> Staging<T> {
     /// # Errors
     ///
     /// The driver's error when the wait fails.
-    pub fn read(&self) -> Result<&[T], DeviceError> {
+    pub(crate) fn read(&self) -> Result<&[T], DeviceError> {
         self.done.synchronize()?;
         Ok(self.buffer.as_slice()?)
     }
@@ -100,7 +88,7 @@ impl<T: DeviceRepr + ValidAsZeroBits> Staging<T> {
     /// # Errors
     ///
     /// [`DeviceError::Shape`] when the range runs past the buffer; the driver's error.
-    pub fn upload(
+    pub(crate) fn upload(
         &mut self,
         stream: &Arc<CudaStream>,
         start: usize,
@@ -163,7 +151,9 @@ impl<T> Drop for Staging<T> {
 ///
 /// [`DeviceError::Shape`] never in practice: the view's bytes always hold its own length in
 /// words.
-pub fn words<'a, T: Word>(view: &'a CudaView<'a, T>) -> Result<CudaView<'a, u32>, DeviceError> {
+pub(crate) fn words<'a, T: Word>(
+    view: &'a CudaView<'a, T>,
+) -> Result<CudaView<'a, u32>, DeviceError> {
     // SAFETY: `T` is a 32-bit plain value type (`Word` is sealed to `i32`, `u32` and `f32`),
     // so the view's bytes are exactly `len` aligned `u32`s and every bit pattern is a valid
     // `u32`; `transmute` checks the length against the view's bytes, so the new view stays in
@@ -177,7 +167,7 @@ pub fn words<'a, T: Word>(view: &'a CudaView<'a, T>) -> Result<CudaView<'a, u32>
 /// # Errors
 ///
 /// As [`words`].
-pub fn words_mut<'a, T: Word>(
+pub(crate) fn words_mut<'a, T: Word>(
     view: &'a mut CudaViewMut<'a, T>,
 ) -> Result<CudaViewMut<'a, u32>, DeviceError> {
     let len = view.len();
@@ -188,14 +178,14 @@ pub fn words_mut<'a, T: Word>(
 }
 
 mod sealed {
-    pub trait Sealed {}
+    pub(crate) trait Sealed {}
     impl Sealed for i32 {}
     impl Sealed for u32 {}
     impl Sealed for f32 {}
 }
 
 /// A 32-bit value a packed record carries as its bits.
-pub trait Word: sealed::Sealed + DeviceRepr + Copy {
+pub(crate) trait Word: sealed::Sealed + DeviceRepr + Copy {
     /// The value's bits.
     fn to_word(self) -> u32;
     /// The value of `bits`.

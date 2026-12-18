@@ -151,7 +151,7 @@ pub enum Mode {
 impl Mode {
     /// Rows the window occupies.
     #[must_use]
-    pub fn rows(&self) -> usize {
+    pub(crate) fn rows(&self) -> usize {
         match self {
             Self::Beam(params) => params.width,
             Self::Rows(choices) => choices.len(),

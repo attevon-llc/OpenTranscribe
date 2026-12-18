@@ -129,7 +129,7 @@ fn next_words_segment(segments: &[WordSegment]) -> Option<&WordSegment> {
 
 /// `get_end`: the end of the last word, else of the last segment.
 #[must_use]
-pub fn last_end(segments: &[WordSegment]) -> Option<f64> {
+pub(crate) fn last_end(segments: &[WordSegment]) -> Option<f64> {
     segments
         .iter()
         .rev()

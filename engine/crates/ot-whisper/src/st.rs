@@ -113,12 +113,6 @@ impl MappedSafetensors {
             .and_then(|m| m.get(key).cloned()))
     }
 
-    /// The file's path.
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
     /// One tensor converted to `f32`, from F32, F16 or BF16 storage (exact for all three).
     ///
     /// # Errors

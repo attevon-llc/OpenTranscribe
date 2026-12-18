@@ -1,8 +1,8 @@
-//! [`AlignKernels`]: the alignment matrix of each replayed window, `walign_norm` then
+//! `AlignKernels`: the alignment matrix of each replayed window, `walign_norm` then
 //! `walign_post` (row 25; section 5.9). Host reference:
 //! [`crate::reference::align::post`].
 //!
-//! The items' records live on the device, written by the caller from [`encode_items`]
+//! The items' records live on the device, written by the caller from `encode_items`
 //! through its pinned staging; the launcher is given the same records on the host to check that
 //! every read and write stays inside the buffers. Each item's matrix is packed at its offset in
 //! `out`, so one copy of `Σ (text + 1) × frames` FP16 values brings every window's matrix home.
@@ -21,7 +21,7 @@ const NORM: &str = "walign_norm";
 const POST: &str = "walign_post";
 
 /// The `walign` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[NORM, POST];
+pub(crate) const ENTRIES: &[&str] = &[NORM, POST];
 
 /// Words of an item record (kernel `walign::item::WORDS`): tokens, first row, frames, output
 /// offset.
@@ -29,7 +29,7 @@ pub const ITEM_WORDS: usize = 4;
 
 /// The capture buffer's geometry: `align` is `[items][positions][heads][pitch]` FP16.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AlignGeometry {
+pub(crate) struct AlignGeometry {
     /// Replay rows `A`, one item each.
     pub items: usize,
     /// Alignment heads captured.
@@ -43,7 +43,7 @@ pub struct AlignGeometry {
 
 /// One alignment launch: the capture's geometry and its items, on the device and on the host.
 #[derive(Debug, Clone, Copy)]
-pub struct AlignBatch<'a> {
+pub(crate) struct AlignBatch<'a> {
     /// The capture buffer's geometry.
     pub geo: AlignGeometry,
     /// [`encode_items`] of `placed`, on the device.
@@ -56,7 +56,7 @@ pub struct AlignBatch<'a> {
 
 /// One item placed in the output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlacedItem {
+pub(crate) struct PlacedItem {
     /// The replayed window.
     pub item: AlignItem,
     /// Where its `[rows][frames]` matrix starts in `out`, in elements.
@@ -65,7 +65,7 @@ pub struct PlacedItem {
 
 /// Places `items` back to back; returns them and the output length.
 #[must_use]
-pub fn pack(items: &[AlignItem]) -> (Vec<PlacedItem>, usize) {
+pub(crate) fn pack(items: &[AlignItem]) -> (Vec<PlacedItem>, usize) {
     let mut offset = 0;
     let placed = items
         .iter()
@@ -86,7 +86,7 @@ pub fn pack(items: &[AlignItem]) -> (Vec<PlacedItem>, usize) {
 /// # Errors
 ///
 /// [`Error::DimensionOverflow`] for a value past `i32::MAX`.
-pub fn encode_items(items: &[PlacedItem]) -> Result<Vec<i32>, Error> {
+pub(crate) fn encode_items(items: &[PlacedItem]) -> Result<Vec<i32>, Error> {
     let word = |value: usize| {
         i32::try_from(value).map_err(|_| Error::DimensionOverflow {
             context: "align item",
@@ -102,7 +102,7 @@ pub fn encode_items(items: &[PlacedItem]) -> Result<Vec<i32>, Error> {
 
 /// The loaded `walign` area.
 #[derive(Debug)]
-pub struct AlignKernels {
+pub(crate) struct AlignKernels {
     norm: CudaFunction,
     post: CudaFunction,
 }
@@ -113,7 +113,7 @@ impl AlignKernels {
     /// # Errors
     ///
     /// cudakit's error when the area is not compiled in or not built for this device.
-    pub fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
+    pub(crate) fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
         let kernels = runtime.load_embedded(WhisperKernels::Align)?;
         Ok(Self {
             norm: kernels.function(NORM)?,
@@ -128,7 +128,7 @@ impl AlignKernels {
     ///
     /// [`Error::BufferLength`] or [`Error::Unsupported`] for a buffer or item that does not fit
     /// `geo`; a launch error.
-    pub fn post(
+    pub(crate) fn post(
         &self,
         stream: &CudaStream,
         align: &mut CudaViewMut<'_, u16>,

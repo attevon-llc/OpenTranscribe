@@ -1,7 +1,7 @@
-//! [`SearchKernels`]: the `wsearch` launches of one decode step, and the token probabilities of
+//! `SearchKernels`: the `wsearch` launches of one decode step, and the token probabilities of
 //! the alignment pass.
 //!
-//! [`SearchKernels::step`] queues, in order, `wsearch_rules`, `wsearch_argmax`,
+//! `SearchKernels::step` queues, in order, `wsearch_rules`, `wsearch_argmax`,
 //! `wsearch_sample`, `wsearch_logsoftmax_topk` and `wsearch_beam_apply`. Each kernel serves the
 //! groups of its own `ctl` mode and returns at once for the rest, so one sequence (one captured
 //! graph) serves any mix of greedy, sampled and beam groups; only the last kernel of a
@@ -24,7 +24,7 @@ const BEAM_APPLY: &str = "wsearch_beam_apply";
 const TOKEN_PROB: &str = "wsearch_token_prob";
 
 /// The `wsearch` entry points the host looks up.
-pub const ENTRIES: &[&str] = &[RULES, ARGMAX, SAMPLE, TOPK, BEAM_APPLY, TOKEN_PROB];
+pub(crate) const ENTRIES: &[&str] = &[RULES, ARGMAX, SAMPLE, TOPK, BEAM_APPLY, TOKEN_PROB];
 
 /// Threads per block of every search kernel; `wsearch_logsoftmax_topk`'s shared lists are sized
 /// for exactly this many (kernel `TOPK_THREADS`).
@@ -32,7 +32,7 @@ pub const THREADS: u32 = 256;
 
 /// The loaded `wsearch` area.
 #[derive(Debug)]
-pub struct SearchKernels {
+pub(crate) struct SearchKernels {
     rules: CudaFunction,
     argmax: CudaFunction,
     sample: CudaFunction,
@@ -101,7 +101,7 @@ impl SearchKernels {
     /// # Errors
     ///
     /// cudakit's error when the area is not compiled in or not built for this device.
-    pub fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
+    pub(crate) fn load(runtime: &WhisperRuntime) -> Result<Self, Error> {
         let kernels = runtime.load_embedded(WhisperKernels::Search)?;
         Ok(Self {
             rules: kernels.function(RULES)?,
@@ -120,7 +120,7 @@ impl SearchKernels {
     ///
     /// [`Error::BufferLength`] or [`Error::Unsupported`] for buffers or rules that do not match
     /// the lane's geometry; a launch error.
-    pub fn step(
+    pub(crate) fn step(
         &self,
         stream: &CudaStream,
         logits: &mut CudaViewMut<'_, f32>,
@@ -140,7 +140,7 @@ impl SearchKernels {
     /// # Errors
     ///
     /// As [`Self::step`].
-    pub fn rules(
+    pub(crate) fn rules(
         &self,
         stream: &CudaStream,
         logits: &mut CudaViewMut<'_, f32>,
@@ -209,42 +209,12 @@ impl SearchKernels {
         Ok(())
     }
 
-    /// `wsearch_argmax`: the greedy groups' choices.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::step`].
-    pub fn argmax(
-        &self,
-        stream: &CudaStream,
-        logits: &CudaView<'_, f32>,
-        bufs: &mut SearchBuffers<'_>,
-        lane: &SearchLane<'_>,
-    ) -> Result<(), Error> {
-        choose(&self.argmax, stream, logits, bufs, lane)
-    }
-
-    /// `wsearch_sample`: the sampled groups' draws.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::step`].
-    pub fn sample(
-        &self,
-        stream: &CudaStream,
-        logits: &CudaView<'_, f32>,
-        bufs: &mut SearchBuffers<'_>,
-        lane: &SearchLane<'_>,
-    ) -> Result<(), Error> {
-        choose(&self.sample, stream, logits, bufs, lane)
-    }
-
     /// `wsearch_logsoftmax_topk`: each alive beam's best `2W` candidates into the workspace.
     ///
     /// # Errors
     ///
     /// As [`Self::step`].
-    pub fn topk(
+    pub(crate) fn topk(
         &self,
         stream: &CudaStream,
         logits: &CudaView<'_, f32>,
@@ -305,7 +275,7 @@ impl SearchKernels {
     /// # Errors
     ///
     /// As [`Self::step`].
-    pub fn beam_apply(
+    pub(crate) fn beam_apply(
         &self,
         stream: &CudaStream,
         bufs: &mut SearchBuffers<'_>,
@@ -390,7 +360,7 @@ impl SearchKernels {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for a buffer that does not match `geo`; a launch error.
-    pub fn token_prob(
+    pub(crate) fn token_prob(
         &self,
         stream: &CudaStream,
         logits: &CudaView<'_, f32>,
@@ -457,7 +427,7 @@ impl SearchKernels {
 /// The rows `wsearch_token_prob` reads, moves and writes: `tok` and `tprob`
 /// `[rows][positions]`, and `pos`, `plen` and `flags` `[rows]`.
 #[derive(Debug)]
-pub struct ForcedRows<'a> {
+pub(crate) struct ForcedRows<'a> {
     /// Each row's forced sequence.
     pub tok: CudaView<'a, i32>,
     /// The fed position; the kernel moves it on.
@@ -472,7 +442,7 @@ pub struct ForcedRows<'a> {
 
 /// The sizes and rules of a `wsearch_token_prob` launch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ForcedGeometry {
+pub(crate) struct ForcedGeometry {
     /// Rows, one block each.
     pub rows: usize,
     /// Positions per row of `tok` and `tprob`.

@@ -105,15 +105,9 @@ impl Dims {
         2 * self.max_source_positions
     }
 
-    /// Width of one encoder attention head.
-    #[must_use]
-    pub fn encoder_head_dim(&self) -> usize {
-        self.d_model / self.encoder_attention_heads.max(1)
-    }
-
     /// Width of one decoder attention head.
     #[must_use]
-    pub fn decoder_head_dim(&self) -> usize {
+    pub(crate) fn decoder_head_dim(&self) -> usize {
         self.d_model / self.decoder_attention_heads.max(1)
     }
 
@@ -202,7 +196,7 @@ pub enum WeightDtype {
     F16,
     /// FP32: the oracle mode.
     F32,
-    /// The encoder's layer products ([`crate::layout::int8_products`]) as INT8 with an FP32
+    /// The encoder's layer products (`crate::layout::int8_products`) as INT8 with an FP32
     /// scale per output row ([`crate::quant`]), every other tensor FP16: the W8A8 encoder of
     /// the quantization plan (the quantization design notes section 5.2). CUDA lane
     /// only.
@@ -261,7 +255,7 @@ impl WordTiming {
 
     /// Whether these are CTranslate2's settings.
     #[must_use]
-    pub fn is_default(&self) -> bool {
+    pub(crate) fn is_default(&self) -> bool {
         *self == Self::default()
     }
 }
@@ -313,7 +307,7 @@ impl Manifest {
     /// # Errors
     ///
     /// [`ManifestError::Invalid`] or [`ManifestError::Vocab`] on the first inconsistency.
-    pub fn validate(&self) -> Result<(), ManifestError> {
+    pub(crate) fn validate(&self) -> Result<(), ManifestError> {
         if self.format != MANIFEST_FORMAT {
             return Err(ManifestError::Invalid(format!(
                 "format is `{}`, expected `{MANIFEST_FORMAT}`",

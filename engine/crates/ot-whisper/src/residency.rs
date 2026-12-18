@@ -139,12 +139,12 @@ pub fn with_groups(shape: &LaneShape, groups: usize) -> LaneShape {
 /// The shape a refused lane retries with: half the groups (at least one), and the capture rows
 /// such a lane needs.
 #[must_use]
-pub fn shrink(shape: &LaneShape) -> LaneShape {
+pub(crate) fn shrink(shape: &LaneShape) -> LaneShape {
     with_groups(shape, shape.groups / 2)
 }
 
 /// Leases every part of a lane of `wanted` (by `footprint`) and builds it with `build`. A refused
-/// lease or an out-of-memory build gives the leases back and retries once at [`shrink`]; a lane
+/// lease or an out-of-memory build gives the leases back and retries once at `shrink`; a lane
 /// of one group has nothing to shrink and fails at once. On any error no lease stays held.
 ///
 /// # Errors
@@ -295,7 +295,7 @@ pub enum LoadStage {
 
 impl LoadStage {
     /// Every stage, in order.
-    pub const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 5] = [
         Self::Upload,
         Self::Tune,
         Self::Eager,

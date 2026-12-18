@@ -1,9 +1,9 @@
-//! [`DeviceAligner`]: a lane's alignment buffers on the device and its post-processing
+//! `DeviceAligner`: a lane's alignment buffers on the device and its post-processing
 //! (5.0 and 5.9).
 //!
 //! - `align` `[G][T][capture heads][pitch]` FP16, one row per group, written by `wdec_cross_pv`
 //!   for a group's first row when it decodes flagged `CAPTURE`
-//!   ([`crate::lane::LaneWindow::capture`]; capture stride `W`); [`DeviceAligner::read_capture`]
+//!   ([`crate::lane::LaneWindow::capture`]; capture stride `W`); `DeviceAligner::read_capture`
 //!   copies a group's first positions home as captured, `positions × heads × pitch × 2` bytes.
 //!   `aslot` maps each decoder `(layer, head)` to its capture head.
 //! - The alignment passes' buffers ([`super::pass`]): a decoded window's sequence runs as one
@@ -35,7 +35,7 @@ use crate::reference::align::AlignPost;
 
 /// FP16 values per captured line: the frames rounded up to 16 bytes (plan F7).
 #[must_use]
-pub fn capture_pitch(frames: usize) -> usize {
+pub(crate) fn capture_pitch(frames: usize) -> usize {
     frames.next_multiple_of(8)
 }
 
@@ -61,7 +61,7 @@ pub(crate) fn decode_capture_len(shape: &LaneShape) -> Result<Option<usize>, Dev
 
 /// The capture buffers, the alignment passes' buffers and the `walign` kernels of one lane.
 #[derive(Debug)]
-pub struct DeviceAligner {
+pub(crate) struct DeviceAligner {
     pub(super) kernels: AlignKernels,
     pub(super) post: AlignPost,
     /// Capture heads per position.
@@ -102,7 +102,7 @@ impl DeviceAligner {
     /// [`DeviceError::Shape`] when `shape` cannot align every group or does not count `heads`,
     /// or a head is outside the decoder; cudakit's error when the `walign` area is not built for
     /// this device or an allocation fails.
-    pub fn new(
+    pub(crate) fn new(
         model: &DeviceModel<'_>,
         shape: &LaneShape,
         heads: &[[usize; 2]],
@@ -163,7 +163,7 @@ impl DeviceAligner {
     ///
     /// [`DeviceError::Shape`] for a group without a capture row or more positions than it
     /// holds; the driver's error when the copy fails.
-    pub fn read_capture(
+    pub(crate) fn read_capture(
         &mut self,
         stream: &Arc<CudaStream>,
         group: usize,

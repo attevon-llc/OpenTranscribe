@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use cudakit::{Gpu, Matmul, MatmulAlgo, MatmulCache, MatmulPlan, Tuning};
 
 use super::gemm::without_bias;
-use crate::tune::{Origin, TuneError, TuneTable};
+use crate::tune::{TuneError, TuneTable};
 
 /// The tune file's algorithm of `spec`, else that of the product with its bias out of the
 /// epilogue: the algorithm it ran with when its bias was written into the output first, so the
@@ -100,29 +100,6 @@ impl TunedPlans {
         let plan = self.cache.insert(gpu, plan)?;
         resolved.insert(spec);
         Ok(plan)
-    }
-
-    /// Products planned so far.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.cache.len()
-    }
-
-    /// Whether no product is planned.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.cache.is_empty()
-    }
-
-    /// How the tune file was found, when there is one.
-    #[must_use]
-    pub fn origin(&self) -> Option<Origin> {
-        self.table.as_ref().map(|t| {
-            t.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .origin()
-                .clone()
-        })
     }
 
     /// Writes the tune file when a product was tuned since it was opened; whether it wrote.

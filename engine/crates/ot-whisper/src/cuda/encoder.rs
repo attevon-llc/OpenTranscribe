@@ -81,7 +81,7 @@ type Int8Buffers = ();
 /// # Errors
 ///
 /// cudakit's `DimensionOverflow` when a size overflows.
-pub fn scratch_lens(dims: &Dims, batch: usize) -> Result<[usize; 4], cudakit::Error> {
+pub(crate) fn scratch_lens(dims: &Dims, batch: usize) -> Result<[usize; 4], cudakit::Error> {
     let (d, frames, positions) = (dims.d_model, dims.input_frames(), dims.max_source_positions);
     let n_mels = dims.num_mel_bins;
     let ffn = dims.encoder_ffn_dim;
@@ -293,7 +293,7 @@ impl DeviceEncoder {
 
     /// Windows one pass takes at most.
     #[must_use]
-    pub fn max_batch(&self) -> usize {
+    pub(crate) fn max_batch(&self) -> usize {
         self.max_batch
     }
 

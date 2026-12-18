@@ -86,7 +86,7 @@ pub struct PcmWindow {
 impl PcmWindow {
     /// Samples of the window.
     #[must_use]
-    pub fn samples(&self) -> usize {
+    pub(crate) fn samples(&self) -> usize {
         self.ranges
             .iter()
             .map(|r| usize::try_from(r.end.saturating_sub(r.start)).unwrap_or(usize::MAX))
@@ -99,7 +99,7 @@ impl PcmWindow {
     ///
     /// [`MelError::WindowTooLong`] above 30 s; [`MelError::OutOfRange`] for an empty range or
     /// one that starts before the previous one ends.
-    pub fn check(&self) -> Result<(), MelError> {
+    pub(crate) fn check(&self) -> Result<(), MelError> {
         let samples = self.samples();
         if samples > WINDOW_SAMPLES {
             return Err(MelError::WindowTooLong { samples });
@@ -124,7 +124,7 @@ impl PcmWindow {
     /// # Errors
     ///
     /// [`LaneError::Model`] when the source keeps no host copy or the window is invalid.
-    pub fn host_features(&self, n_mels: usize) -> Result<Arc<[f32]>, LaneError> {
+    pub(crate) fn host_features(&self, n_mels: usize) -> Result<Arc<[f32]>, LaneError> {
         self.check().map_err(|e| unreadable(&e))?;
         let mut pcm = Vec::with_capacity(self.samples());
         for r in &self.ranges {

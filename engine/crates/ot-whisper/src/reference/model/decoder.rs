@@ -39,18 +39,6 @@ pub struct DecoderCache {
 }
 
 impl DecoderCache {
-    /// Positions held.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    /// Whether no position is held.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-
     /// A cache holding `len` positions: per layer, keys `k[l]` and values `v[l]`, `[len][d]`.
     /// The decode lane's host reference gathers a row's history into one.
     pub(crate) fn from_layers(k: Vec<Vec<f32>>, v: Vec<Vec<f32>>, len: usize) -> Self {
@@ -64,7 +52,7 @@ impl DecoderCache {
     }
 
     /// Keeps the first `len` positions.
-    pub fn truncate(&mut self, len: usize, d: usize) {
+    pub(crate) fn truncate(&mut self, len: usize, d: usize) {
         if len < self.len {
             for layer in self.k.iter_mut().chain(self.v.iter_mut()) {
                 layer.truncate(len * d);
@@ -236,7 +224,7 @@ impl HostModel {
 /// sequence it was asked about and recomputes only past the common prefix, so greedy decoding
 /// costs one step per token and beam search one step per beam per token.
 #[derive(Debug)]
-pub struct HostDecoder<'m> {
+pub(crate) struct HostDecoder<'m> {
     model: &'m HostModel,
     xkv: CrossKv,
     cache: DecoderCache,
@@ -248,7 +236,7 @@ pub struct HostDecoder<'m> {
 impl<'m> HostDecoder<'m> {
     /// A decoder over one window's encoder output.
     #[must_use]
-    pub fn new(model: &'m HostModel, enc_out: &[f32]) -> Self {
+    pub(crate) fn new(model: &'m HostModel, enc_out: &[f32]) -> Self {
         Self {
             model,
             xkv: model.cross_kv(enc_out),
@@ -261,7 +249,7 @@ impl<'m> HostDecoder<'m> {
 
     /// The first error a [`LogitSource::logits`] call met. That trait cannot return one, so a
     /// failed call returns NaN logits and the caller must check here after decoding.
-    pub fn take_error(&mut self) -> Option<ModelError> {
+    pub(crate) fn take_error(&mut self) -> Option<ModelError> {
         self.error.take()
     }
 

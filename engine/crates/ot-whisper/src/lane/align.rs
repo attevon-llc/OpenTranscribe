@@ -6,7 +6,7 @@
 //! per position ([`super::LaneDevice::align`]); the stepwise teacher-forced run is the host reference
 //! ([`crate::reference::replay`]).
 //!
-//! [`plan_passes`] and [`live_chunks`] are the CUDA lane's layout of a pass: each window takes a
+//! `plan_passes` and `live_chunks` are the CUDA lane's layout of a pass: each window takes a
 //! block of `block` rows (its positions, then idle rows), so a row's earlier positions sit at
 //! fixed rows of its block, and the rows run in chunks no larger than the decoder's scratch.
 
@@ -91,7 +91,7 @@ pub(super) fn check_align(request: &AlignRequest, shape: &LaneShape) -> Option<L
 
 /// The rows a device runs alignment passes in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PassGeometry {
+pub(crate) struct PassGeometry {
     /// Rows one pass lays out: its pass buffers' capacity.
     pub capacity: usize,
     /// Rows that share one read of a window's cross K/V: a block and a chunk start on a
@@ -106,7 +106,7 @@ impl PassGeometry {
     /// cross-attention groups hold up to `max_width` rows: the quantum is the largest power of
     /// two at most both.
     #[must_use]
-    pub fn new(capacity: usize, scratch_rows: usize, max_width: usize) -> Self {
+    pub(crate) fn new(capacity: usize, scratch_rows: usize, max_width: usize) -> Self {
         let most = scratch_rows.min(max_width).max(1);
         let quantum = 1usize << most.ilog2();
         Self {
@@ -119,7 +119,7 @@ impl PassGeometry {
 
 /// One alignment pass: windows `windows` of the list planned, each in a block of `block` rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PassPlan {
+pub(crate) struct PassPlan {
     /// The windows, as a range of the planned list.
     pub windows: Range<usize>,
     /// Rows per window: the longest sequence of the pass, rounded up to the quantum.
@@ -129,7 +129,7 @@ pub struct PassPlan {
 impl PassPlan {
     /// Rows the pass lays out.
     #[must_use]
-    pub fn rows(&self) -> usize {
+    pub(crate) fn rows(&self) -> usize {
         self.windows.len() * self.block
     }
 }
@@ -140,7 +140,10 @@ impl PassPlan {
 /// # Errors
 ///
 /// [`LaneError::Fit`] for an empty sequence, or one whose block alone exceeds the capacity.
-pub fn plan_passes(tokens: &[usize], geometry: PassGeometry) -> Result<Vec<PassPlan>, LaneError> {
+pub(crate) fn plan_passes(
+    tokens: &[usize],
+    geometry: PassGeometry,
+) -> Result<Vec<PassPlan>, LaneError> {
     let block_of = |n: usize| n.next_multiple_of(geometry.quantum);
     let mut passes: Vec<PassPlan> = Vec::new();
     for (i, &n) in tokens.iter().enumerate() {
@@ -171,7 +174,11 @@ pub fn plan_passes(tokens: &[usize], geometry: PassGeometry) -> Result<Vec<PassP
 /// block + p` is live when `p < tokens[w]`) rounded out to the quantum; chunks without a live
 /// row are left out. Every live row's earlier positions are in its chunk or an earlier one.
 #[must_use]
-pub fn live_chunks(tokens: &[usize], block: usize, geometry: PassGeometry) -> Vec<Range<usize>> {
+pub(crate) fn live_chunks(
+    tokens: &[usize],
+    block: usize,
+    geometry: PassGeometry,
+) -> Vec<Range<usize>> {
     let live = |row: usize| tokens.get(row / block).is_some_and(|n| row % block < *n);
     let rows = tokens.len() * block;
     let q = geometry.quantum;

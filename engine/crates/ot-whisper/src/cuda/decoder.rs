@@ -9,7 +9,7 @@
 //! fc1, GELU, fc2 and `wenc_add_layernorm` into the next norm (the last is the decoder's final
 //! norm); the logits are the final norm times the tied embedding, in FP32 (the search rounds
 //! them to its arithmetic, `wsearch_rules`). A lane step then chooses
-//! ([`SearchKernels::step`]); an alignment chunk takes each forced token's probability
+//! (`SearchKernels::step`); an alignment chunk takes each forced token's probability
 //! (`wsearch_token_prob`).
 //!
 //! One body, `DeviceDecoder::decode`, runs both: a `Feed` names where each kernel family
@@ -23,8 +23,8 @@
 //! step of a row that fed a token (`ot-whisper-kernels/src/wsearch.rs`), as the host reference
 //! lane does ([`crate::lane::host::search`]).
 //!
-//! Every value that changes between steps is read from [`LaneBuffers`] and every buffer
-//! here is allocated once, so [`DeviceDecoder::enqueue`] is what a step graph captures.
+//! Every value that changes between steps is read from `LaneBuffers` and every buffer
+//! here is allocated once, so `DeviceDecoder::enqueue` is what a step graph captures.
 
 use cudakit::cudarc::driver::{CudaSlice, CudaView, CudaViewMut};
 use cudakit::element_count;
@@ -76,7 +76,7 @@ struct Rules {
 /// What one step reads and writes besides the decoder's own scratch: the lane state, the
 /// windows' cross K/V and, on a lane that captures, the decoding rows' capture buffers.
 #[derive(Debug)]
-pub struct StepBuffers<'a> {
+pub(crate) struct StepBuffers<'a> {
     /// The lane state.
     pub lane: &'a mut LaneBuffers,
     /// The windows' cross K/V slots.
@@ -129,7 +129,7 @@ pub(super) struct Feed<'a> {
 
 /// The decoder and search kernels of a lane, their scratch and the lane's rules.
 #[derive(Debug)]
-pub struct DeviceDecoder {
+pub(crate) struct DeviceDecoder {
     dec: DecoderStep,
     search: SearchKernels,
     scratch: Scratch,
@@ -169,7 +169,7 @@ impl DeviceDecoder {
     /// # Errors
     ///
     /// cudakit's error when an area is not built for this device or an allocation fails.
-    pub fn new(
+    pub(crate) fn new(
         model: &DeviceModel<'_>,
         buffers: &LaneBuffers,
         rules: &LaneRules,
@@ -216,7 +216,7 @@ impl DeviceDecoder {
     /// # Errors
     ///
     /// [`DeviceError::Shape`] for a span outside the lane; cudakit's error when a launch fails.
-    pub fn enqueue(
+    pub(crate) fn enqueue(
         &mut self,
         model: &DeviceModel<'_>,
         step: &mut StepBuffers<'_>,

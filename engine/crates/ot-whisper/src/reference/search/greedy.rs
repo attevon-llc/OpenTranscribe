@@ -27,7 +27,7 @@ pub enum Choice {
 
 /// One greedy or sampled row.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Row {
+pub(crate) struct Row {
     /// Generated tokens, without the end token.
     pub tokens: Vec<u32>,
     /// Summed log probability, end token included.
@@ -40,7 +40,7 @@ pub struct Row {
 impl Row {
     /// A row before its first step.
     #[must_use]
-    pub fn new(choice: Choice, eot: u32, step_limit: usize, arithmetic: Arithmetic) -> Self {
+    pub(crate) fn new(choice: Choice, eot: u32, step_limit: usize, arithmetic: Arithmetic) -> Self {
         Self {
             tokens: Vec::new(),
             score: 0.0,
@@ -58,7 +58,7 @@ impl Row {
     ///
     /// While the row is alive its step index equals the number of tokens it holds, because the
     /// end token, the only one not kept, finishes it.
-    pub fn advance(&mut self, log_probs: &[f32]) {
+    pub(crate) fn advance(&mut self, log_probs: &[f32]) {
         if self.finished {
             return;
         }
@@ -74,7 +74,7 @@ impl Row {
 
 /// One row's decision at one step.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RowStep {
+pub(crate) struct RowStep {
     /// The chosen token (the end token included).
     pub token: u32,
     /// Its log probability, added to the row's score in `f32` (`:919-920`).
@@ -85,7 +85,7 @@ pub struct RowStep {
 
 /// What a row decides with. The host reference ([`Row`]) and the decode lane both apply it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RowRule {
+pub(crate) struct RowRule {
     /// How the token is chosen.
     pub choice: Choice,
     /// The end token.
@@ -99,7 +99,7 @@ pub struct RowRule {
 impl RowRule {
     /// The decision at `step` from the row's processed log-softmax.
     #[must_use]
-    pub fn decide(&self, log_probs: &[f32], step: usize) -> RowStep {
+    pub(crate) fn decide(&self, log_probs: &[f32], step: usize) -> RowStep {
         let token = match self.choice {
             Choice::Best => argmax(log_probs),
             Choice::Sample { temperature, key } => {

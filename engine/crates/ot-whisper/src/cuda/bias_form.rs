@@ -15,8 +15,8 @@
 //! products, split-K ones included, are bit-equal. The algorithm is not the cause, so keeping
 //! it ([`super::invariant`]) cannot be the whole rule.
 //!
-//! **The rule.** The first time a product key with a bias is met, [`probe`] runs both forms on
-//! the layer's weight at [`probe_rows`] rows. The bias of the probe is minus the first row of the
+//! **The rule.** The first time a product key with a bias is met, `probe` runs both forms on
+//! the layer's weight at `probe_rows` rows. The bias of the probe is minus the first row of the
 //! bare product, so every output of that row sits at the edge of cancellation: `acc + b` keeps
 //! only the accumulator's bits below FP16, which an epilogue that adds in another order or
 //! precision rounds differently. The other rows see the same bias over other inputs. The key
@@ -50,7 +50,7 @@ pub enum BiasForm {
 /// `PROBE_MAX_ROWS` (64), else its smallest. The product key's algorithm is accepted at every row
 /// count of the site ([`super::invariant`]), so either is one it runs at.
 #[must_use]
-pub fn probe_rows(rows: &RowSets, site: Site) -> Option<usize> {
+pub(crate) fn probe_rows(rows: &RowSets, site: Site) -> Option<usize> {
     let check = rows.check(site);
     check
         .iter()
@@ -84,7 +84,7 @@ fn negated(values: &[u16]) -> Vec<u16> {
 /// The two plans a probe compares and the layer they run: the epilogue product and the bare one,
 /// each at `rows` rows, over weight `w` `[n][k]`.
 #[derive(Debug, Clone, Copy)]
-pub struct ProbeProducts<'a> {
+pub(crate) struct ProbeProducts<'a> {
     /// The product with the bias in its epilogue.
     pub epilogue: &'a MatmulPlan,
     /// The same product without it, the algorithm of its own key.
@@ -105,7 +105,11 @@ pub struct ProbeProducts<'a> {
 /// # Errors
 ///
 /// The driver's or cudakit's error; during a graph capture the copy home fails.
-pub fn probe(gpu: &Gpu, glue: &EncoderGlue, p: ProbeProducts<'_>) -> Result<BiasForm, DeviceError> {
+pub(crate) fn probe(
+    gpu: &Gpu,
+    glue: &EncoderGlue,
+    p: ProbeProducts<'_>,
+) -> Result<BiasForm, DeviceError> {
     let stream = gpu.stream();
     let (rows, n) = (p.rows, p.outputs);
     let x = stream.clone_htod(&probe_inputs(rows * p.inputs))?;

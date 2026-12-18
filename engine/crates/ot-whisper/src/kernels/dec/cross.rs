@@ -21,7 +21,7 @@ pub(super) const COMBINE: &str = "wdec_cross_combine";
 const CHUNK: usize = 64;
 
 /// Most rows per group the cross-attention kernels hold (the kernels' `MAX_WIDTH`).
-pub const MAX_WIDTH: usize = 8;
+pub(crate) const MAX_WIDTH: usize = 8;
 
 /// The windows' cross K/V: the lane's slots and each group's slot.
 #[derive(Debug, Clone, Copy)]
@@ -99,7 +99,7 @@ impl CrossScratch {
     /// # Errors
     ///
     /// [`Error::DimensionOverflow`] for a size that overflows.
-    pub fn bytes(rows: usize, heads: usize, frames: usize) -> Result<u64, Error> {
+    pub(crate) fn bytes(rows: usize, heads: usize, frames: usize) -> Result<u64, Error> {
         let lens = Self::lens(rows, heads, frames, frames.div_ceil(CHUNK))?;
         Ok(lens.iter().map(|n| *n as u64 * 4).sum())
     }
@@ -154,7 +154,7 @@ fn check_cross(cross: &Cross<'_>, shape: &StepShape) -> Result<usize, Error> {
 /// # Errors
 ///
 /// [`Error::DimensionOverflow`] when the count overflows.
-pub fn capture_len(
+pub(crate) fn capture_len(
     rows: usize,
     positions: usize,
     heads: usize,
@@ -203,7 +203,7 @@ impl DecoderStep {
         clippy::too_many_arguments,
         reason = "the three kernels' inputs, scratch, capture and output; another struct would only rename them"
     )]
-    pub fn cross_attn(
+    pub(crate) fn cross_attn(
         &self,
         stream: &CudaStream,
         call: &StepCall<'_>,

@@ -97,7 +97,7 @@ impl ModelWeights {
     /// # Errors
     ///
     /// [`WeightsError::Mismatch`] for a name the model does not have.
-    pub fn dtype(&self, name: &str) -> Result<Dtype, WeightsError> {
+    pub(crate) fn dtype(&self, name: &str) -> Result<Dtype, WeightsError> {
         let parsed = self.file.tensors()?;
         let view = parsed
             .tensor(name)

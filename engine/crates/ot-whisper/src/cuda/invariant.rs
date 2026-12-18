@@ -7,7 +7,7 @@
 //! <https://docs.nvidia.com/cuda/cublas/index.html>; Thinking Machines, "Defeating Nondeterminism
 //! in LLM Inference", "one kernel configuration for all shapes",
 //! <https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/>). This module
-//! keys a product by [`ProductKey`], which never holds `m`, and gives every row count of that key
+//! keys a product by `ProductKey`, which never holds `m`, and gives every row count of that key
 //! the same [`MatmulAlgo`]. A fixed algorithm fixes the tile, the stages and the split-K count,
 //! and with them each output element's summation order whatever `m` is.
 //!
@@ -20,7 +20,7 @@
 //!    ones the model had;
 //! 2. else the heuristic's first that is accepted at every row count, or, with a [`Tuning`], the
 //!    one that costs least over the site's timing rows by more than the tuning's margin
-//!    ([`choose_invariant`]).
+//!    (`choose_invariant`).
 //!
 //! It is recorded in the tune file. A row count whose plan cuBLASLt rejects is a hard error:
 //! another algorithm there would silently break the contract. Tuning synchronises the stream, so
@@ -49,7 +49,7 @@ const CANDIDATES: usize = 32;
 /// The epilogue is part of the key because it is part of the cuBLASLt matmul descriptor, so the
 /// heuristic's candidates, and which of them accept the product, differ with it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ProductKey {
+pub(crate) struct ProductKey {
     /// Where the product runs.
     pub site: Site,
     /// Columns of `c` (`Matmul::n`).
@@ -67,7 +67,7 @@ pub struct ProductKey {
 impl ProductKey {
     /// The key of `spec` at `site`.
     #[must_use]
-    pub fn of(site: Site, spec: &Matmul) -> Self {
+    pub(crate) fn of(site: Site, spec: &Matmul) -> Self {
         Self {
             site,
             outputs: spec.n,
@@ -82,7 +82,7 @@ impl ProductKey {
     /// into the epilogue, which the tune file may still hold an algorithm for. `None` when the
     /// epilogue adds no bias.
     #[must_use]
-    pub fn without_bias(&self) -> Option<Self> {
+    pub(crate) fn without_bias(&self) -> Option<Self> {
         Some(Self {
             epilogue: without_bias(self.epilogue)?,
             ..self.clone()
@@ -119,7 +119,11 @@ impl fmt::Display for ProductKey {
 /// a cost for the first accepted candidate nothing replaces it. Ties go to the earlier candidate.
 /// `None` when no candidate is accepted.
 #[must_use]
-pub fn choose_invariant(accepted: &[bool], cost: &[Option<f32>], margin: f32) -> Option<usize> {
+pub(crate) fn choose_invariant(
+    accepted: &[bool],
+    cost: &[Option<f32>],
+    margin: f32,
+) -> Option<usize> {
     let first = accepted.iter().position(|a| *a)?;
     let Some(base) = cost.get(first).copied().flatten() else {
         return Some(first);
@@ -141,7 +145,7 @@ struct State {
     plans: HashMap<Matmul, Arc<MatmulPlan>>,
 }
 
-/// The plans of one model on one GPU: one algorithm per [`ProductKey`] (module docs).
+/// The plans of one model on one GPU: one algorithm per `ProductKey` (module docs).
 #[derive(Debug)]
 pub struct InvariantPlans {
     rows: RowSets,
@@ -201,7 +205,7 @@ impl InvariantPlans {
         }
     }
 
-    /// The plan of `spec` at `site`: the algorithm of its [`ProductKey`] at `spec.m` rows.
+    /// The plan of `spec` at `site`: the algorithm of its `ProductKey` at `spec.m` rows.
     ///
     /// # Errors
     ///
@@ -295,7 +299,7 @@ impl InvariantPlans {
 
     /// The row counts the algorithm of a `site` product is accepted at.
     #[must_use]
-    pub fn rows(&self) -> &RowSets {
+    pub(crate) fn rows(&self) -> &RowSets {
         &self.rows
     }
 
@@ -313,7 +317,7 @@ impl InvariantPlans {
 
     /// How the tune file was found, when there is one.
     #[must_use]
-    pub fn origin(&self) -> Option<Origin> {
+    pub(crate) fn origin(&self) -> Option<Origin> {
         self.table.as_ref().map(|t| lock(t).origin().clone())
     }
 
@@ -322,7 +326,7 @@ impl InvariantPlans {
     /// # Errors
     ///
     /// [`TuneError`] when the file cannot be written.
-    pub fn save(&self) -> Result<bool, TuneError> {
+    pub(crate) fn save(&self) -> Result<bool, TuneError> {
         match &self.table {
             Some(t) => lock(t).save(),
             None => Ok(false),

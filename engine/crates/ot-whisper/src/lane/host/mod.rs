@@ -31,7 +31,7 @@ use crate::reference::replay::{AlignHeads, assemble, replay_hist, row_step};
 /// The lane state as host arrays, one field per buffer (the K/V caches
 /// live in the [`RowStepper`]).
 #[derive(Debug, Clone)]
-pub struct LaneArrays {
+pub(crate) struct LaneArrays {
     /// Geometry.
     pub shape: LaneShape,
     /// `tok`, `[R][T]`.
@@ -182,14 +182,16 @@ impl<S: RowStepper> HostLane<S> {
     }
 
     /// Every launch group run so far, in order.
+    #[cfg(test)]
     #[must_use]
-    pub fn launches(&self) -> &[Launch] {
+    pub(crate) fn launches(&self) -> &[Launch] {
         &self.launches
     }
 
     /// The state arrays.
+    #[cfg(test)]
     #[must_use]
-    pub fn arrays(&self) -> &LaneArrays {
+    pub(crate) fn arrays(&self) -> &LaneArrays {
         &self.arrays
     }
 

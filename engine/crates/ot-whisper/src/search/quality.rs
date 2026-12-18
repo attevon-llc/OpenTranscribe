@@ -42,7 +42,7 @@ impl Quality {
     /// Whether faster-whisper would decode the window again at the next temperature
     /// (`transcribe.py:1478-1515`).
     #[must_use]
-    pub fn needs_fallback(&self, rules: &FallbackOptions) -> bool {
+    pub(crate) fn needs_fallback(&self, rules: &FallbackOptions) -> bool {
         let too_repetitive = rules
             .compression_ratio_threshold
             .is_some_and(|t| self.compression_ratio > t);
@@ -66,8 +66,9 @@ impl Quality {
     /// Whether the window's result is dropped as silence (`generate_segments`,
     /// `transcribe.py:1213-1236`): a no-speech probability above the threshold, unless the
     /// average log probability is above the log-probability threshold.
+    #[cfg(test)]
     #[must_use]
-    pub fn skip_as_silence(&self, rules: &FallbackOptions) -> bool {
+    pub(crate) fn skip_as_silence(&self, rules: &FallbackOptions) -> bool {
         let Some(threshold) = rules.no_speech_threshold else {
             return false;
         };

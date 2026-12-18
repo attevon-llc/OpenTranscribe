@@ -12,14 +12,14 @@ use super::launch::{elements, u32_of, words};
 use super::{WhisperArea, WhisperKernels};
 
 /// The activation quantize pass (listed in [`super::enc::ENC_ENTRIES`]).
-pub const ROWS: &str = "wenc_q8_rows";
+pub(crate) const ROWS: &str = "wenc_q8_rows";
 /// The dequantize-with-bias pass (listed in [`super::enc::ENC_ENTRIES`]).
-pub const DEQUANT: &str = "wenc_q8_dequant";
+pub(crate) const DEQUANT: &str = "wenc_q8_dequant";
 
 /// An INT8 product's output side: the per-row activation scales, the weight's per-output scales
 /// and the FP16 bias.
 #[derive(Debug, Clone, Copy)]
-pub struct Dequant<'a> {
+pub(crate) struct Dequant<'a> {
     /// `[rows]`, from [`Q8Glue::quantize_rows`].
     pub sx: &'a CudaView<'a, f32>,
     /// `[outputs]`, the weight's `.qscale`.
@@ -30,7 +30,7 @@ pub struct Dequant<'a> {
 
 /// The two INT8 passes, loaded from the `wenc` area.
 #[derive(Debug)]
-pub struct Q8Glue {
+pub(crate) struct Q8Glue {
     rows: CudaFunction,
     dequant: CudaFunction,
 }
@@ -54,7 +54,7 @@ impl Q8Glue {
     ///
     /// cudakit's error when the area is not compiled in, not built for this device, or lacks
     /// the entries.
-    pub fn load<K: WhisperArea>(runtime: &cudakit::Runtime<K>) -> Result<Self, Error> {
+    pub(crate) fn load<K: WhisperArea>(runtime: &cudakit::Runtime<K>) -> Result<Self, Error> {
         let kernels = runtime.load_embedded(K::whisper(WhisperKernels::Enc))?;
         Ok(Self {
             rows: kernels.function(ROWS)?,
@@ -68,7 +68,7 @@ impl Q8Glue {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for buffers that are not `rows` whole rows; a launch error.
-    pub fn quantize_rows(
+    pub(crate) fn quantize_rows(
         &self,
         stream: &CudaStream,
         x: &CudaView<'_, u16>,
@@ -118,7 +118,7 @@ impl Q8Glue {
     /// # Errors
     ///
     /// [`Error::BufferLength`] for mismatched buffers or an odd width; a launch error.
-    pub fn dequantize(
+    pub(crate) fn dequantize(
         &self,
         stream: &CudaStream,
         acc: &CudaView<'_, i32>,

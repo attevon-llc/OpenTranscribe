@@ -10,7 +10,7 @@ use super::{BINS, MelError, N_FFT, SAMPLE_RATE, check_mel_bins};
 /// The periodic Hann window of 400 taps: `np.hanning(401)[:-1]`, faster-whisper's window
 /// (`feature_extractor.py:211`), equal to `torch.hann_window(400)`.
 #[must_use]
-pub fn hann() -> Vec<f64> {
+pub(crate) fn hann() -> Vec<f64> {
     (0..N_FFT)
         .map(|n| 0.5 - 0.5 * (2.0 * PI * n as f64 / N_FFT as f64).cos())
         .collect()
@@ -19,7 +19,7 @@ pub fn hann() -> Vec<f64> {
 /// `cos` and `sin` of `2π m / 400` for `m` in `0..400`: the DFT's twiddles, indexed by
 /// `(k · n) mod 400`, so no argument grows past one turn.
 #[must_use]
-pub fn twiddles() -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn twiddles() -> (Vec<f64>, Vec<f64>) {
     (0..N_FFT)
         .map(|m| {
             let angle = 2.0 * PI * m as f64 / N_FFT as f64;
@@ -36,7 +36,7 @@ pub fn twiddles() -> (Vec<f64>, Vec<f64>) {
 /// # Errors
 ///
 /// [`MelError::MelBins`] for a count that is not a filterbank.
-pub fn mel_filters(n_mels: usize) -> Result<Vec<f64>, MelError> {
+pub(crate) fn mel_filters(n_mels: usize) -> Result<Vec<f64>, MelError> {
     check_mel_bins(n_mels)?;
     let fft_freqs: Vec<f64> = (0..BINS)
         .map(|k| k as f64 * f64::from(SAMPLE_RATE) / N_FFT as f64)
@@ -79,7 +79,7 @@ pub fn mel_filters(n_mels: usize) -> Result<Vec<f64>, MelError> {
 /// triangle), in f32: the device reads `count[m]` weights from `offset[m]` and multiplies them by
 /// the powers of bins `first[m]..`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SparseMel {
+pub(crate) struct SparseMel {
     /// Mel bins.
     pub n_mels: usize,
     /// First STFT bin of each filter.
@@ -98,7 +98,7 @@ impl SparseMel {
     /// # Errors
     ///
     /// [`MelError::MelBins`] for a count that is not a filterbank.
-    pub fn new(n_mels: usize) -> Result<Self, MelError> {
+    pub(crate) fn new(n_mels: usize) -> Result<Self, MelError> {
         let dense = mel_filters(n_mels)?;
         let mut sparse = Self {
             n_mels,
@@ -121,8 +121,9 @@ impl SparseMel {
     }
 
     /// The filters back as a dense `[n_mels][201]` f32 matrix.
+    #[cfg(test)]
     #[must_use]
-    pub fn dense(&self) -> Vec<f32> {
+    pub(crate) fn dense(&self) -> Vec<f32> {
         let mut dense = vec![0.0; self.n_mels * BINS];
         for (m, row) in dense.chunks_exact_mut(BINS).enumerate() {
             let (first, count, offset) = (
@@ -148,7 +149,7 @@ pub const BASIS_ROWS: usize = N_FFT;
 /// The window is folded in, so a sample meets one rounded constant instead of the rounded window
 /// and then a rounded twiddle.
 #[must_use]
-pub fn dft_basis() -> Vec<f32> {
+pub(crate) fn dft_basis() -> Vec<f32> {
     let window = hann();
     let (cos, sin) = twiddles();
     let mut basis = Vec::with_capacity(BASIS_ROWS * N_FFT);
@@ -165,8 +166,9 @@ pub fn dft_basis() -> Vec<f32> {
 
 /// The power of bin `k` from one row of the frames-times-basis product (`[400]`, laid out as
 /// [`dft_basis`]'s rows): `re² + im²`, with `im = 0` for bins 0 and 200.
+#[cfg(test)]
 #[must_use]
-pub fn bin_power(row: &[f32], k: usize) -> f32 {
+pub(crate) fn bin_power(row: &[f32], k: usize) -> f32 {
     let re = row[k];
     let im = if k == 0 || k == BINS - 1 {
         0.0

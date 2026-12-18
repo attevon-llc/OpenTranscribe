@@ -23,15 +23,15 @@ use crate::reference::scale as reference_scale;
 use crate::xkv::XkvLayout;
 
 /// Turbo's width (20 heads).
-pub const D: usize = 1280;
+pub(crate) const D: usize = 1280;
 /// Positions per row.
 pub const POSITIONS: usize = 448;
 /// Encoder frames per window.
 pub const FRAMES: usize = 1500;
 /// Groups in the lane, and K/V slots.
-pub const GROUPS: usize = 3;
+pub(crate) const GROUPS: usize = 3;
 /// Decoder layers in the caches; the cases run layer 1.
-pub const LAYERS: usize = 2;
+pub(crate) const LAYERS: usize = 2;
 /// The layer the cases run.
 pub const LAYER: usize = 1;
 /// Token embedding rows.
@@ -60,7 +60,7 @@ pub fn fp16_uniform(len: usize, seed: u32, scale: f32) -> Vec<f32> {
 
 /// The history table in which every row holds its own positions, `[lane_rows][positions]`.
 #[must_use]
-pub fn own_history(s: &StepShape) -> Vec<i32> {
+pub(crate) fn own_history(s: &StepShape) -> Vec<i32> {
     (0..s.lane_rows * s.positions)
         .map(|i| (i / s.positions) as i32)
         .collect()
@@ -70,7 +70,7 @@ pub fn own_history(s: &StepShape) -> Vec<i32> {
 /// the way beams share prefixes: `hist[r][j]` for `j < pos[r]` picks a row of `r`'s group
 /// pseudo-randomly, and `hist[r][pos[r]] = r`.
 #[must_use]
-pub fn shared_history(s: &StepShape, pos: &[i32]) -> Vec<i32> {
+pub(crate) fn shared_history(s: &StepShape, pos: &[i32]) -> Vec<i32> {
     let mut hist = own_history(s);
     for (r, p) in pos.iter().enumerate() {
         let group = r / s.width * s.width;
@@ -126,7 +126,7 @@ pub struct SelfInputs {
     /// The step's fused Q, K, V, `[rows][3d]`.
     pub qkv: Vec<f32>,
     /// The history table, earlier positions held by other rows of the group as beams share
-    /// prefixes ([`shared_history`]).
+    /// prefixes (`shared_history`).
     pub hist: Vec<i32>,
 }
 
@@ -538,7 +538,10 @@ impl<'a> Case<'a> {
 /// # Errors
 ///
 /// A device error.
-pub fn rows(runtime: &WhisperRuntime, tolerances: &ToleranceFile) -> Result<Vec<LegRow>, LegError> {
+pub(crate) fn rows(
+    runtime: &WhisperRuntime,
+    tolerances: &ToleranceFile,
+) -> Result<Vec<LegRow>, LegError> {
     let step = DecoderStep::load(runtime)?;
     let stream = runtime.stream();
     let mut out = Vec::new();

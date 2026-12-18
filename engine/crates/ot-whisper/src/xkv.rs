@@ -9,7 +9,7 @@
 use crate::manifest::Dims;
 
 /// Bytes per stored element (FP16).
-pub const ELEMENT_BYTES: usize = 2;
+pub(crate) const ELEMENT_BYTES: usize = 2;
 
 /// The geometry of a lane's K/V slots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,14 +57,8 @@ impl XkvLayout {
     /// Bytes of one slot; a multiple of 16 for every Whisper (head_dim 64), so every slot,
     /// layer and head block starts on the 16-byte boundary cuBLASLt and the kernels need (F7).
     #[must_use]
-    pub fn slot_bytes(&self) -> usize {
+    pub(crate) fn slot_bytes(&self) -> usize {
         self.slot_elements() * ELEMENT_BYTES
-    }
-
-    /// Bytes of all slots.
-    #[must_use]
-    pub fn bytes(&self) -> usize {
-        self.slots * self.slot_bytes()
     }
 
     /// Element offset of one head's `[frames][head_dim]` block of `slot`, `layer` and `half`;
@@ -78,7 +72,7 @@ impl XkvLayout {
 
     /// Packs one layer's xkv GEMM output `[frames][2d]` (K columns then V columns, head-major
     /// within each) into `slot` of `out`: the host reference of `wenc_xkv_pack`.
-    pub fn pack(&self, gemm: &[f32], slot: usize, layer: usize, out: &mut [f32]) {
+    pub(crate) fn pack(&self, gemm: &[f32], slot: usize, layer: usize, out: &mut [f32]) {
         let d = self.heads * self.head_dim;
         for (frame, row) in gemm.chunks_exact(2 * d).enumerate().take(self.frames) {
             for (half, cols) in [(Half::K, &row[..d]), (Half::V, &row[d..])] {

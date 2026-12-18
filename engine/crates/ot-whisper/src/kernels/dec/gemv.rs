@@ -21,7 +21,7 @@ const BLOCK_COLUMNS: usize = 32;
 
 /// One linear layer's FP16 weights: `w` `[outputs][inputs]` and an optional bias `[outputs]`.
 #[derive(Debug, Clone, Copy)]
-pub struct Linear<'a> {
+pub(crate) struct Linear<'a> {
     /// The weight, row-major.
     pub w: &'a CudaView<'a, u16>,
     /// The bias, if the layer has one.
@@ -46,7 +46,7 @@ impl DecoderStep {
     /// [`Error::BufferLength`] for a buffer that does not match `linear` or an input width that
     /// is not a multiple of 8, [`Error::DimensionOverflow`] for more than [`MAX_ROWS`] rows; a
     /// launch error.
-    pub fn gemv(
+    pub(crate) fn gemv(
         &self,
         stream: &CudaStream,
         x: &CudaView<'_, u16>,

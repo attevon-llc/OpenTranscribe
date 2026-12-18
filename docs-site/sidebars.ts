@@ -107,6 +107,7 @@ const sidebars: SidebarsConfig = {
         'operations/production-deployment',
         'operations/deployment-configuration',
         'operations/upgrading',
+        'operations/kubernetes',
         {
           type: 'category',
           label: 'Version notes',

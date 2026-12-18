@@ -34,7 +34,6 @@ FILES = [
     "engine/config/defaults.toml",
     "engine/Dockerfile.prod",
     "backend/Dockerfile.prod",
-    "backend/Dockerfile.lite",
     "backend/app/internal_rpc/server.py",
     "backend/app/engine_client/location.py",
     "backend/app/engine_client/admin_status.py",
@@ -81,7 +80,6 @@ def findings(root: Path) -> dict[str, str]:
     )
     expect("expose:engine", _expose(root, "engine/Dockerfile.prod"), {http, grpc}, "engine EXPOSE")
     api = _expose(root, "backend/Dockerfile.prod")
-    expect("expose:backend-lite", _expose(root, "backend/Dockerfile.lite"), api, "lite EXPOSE")
     expect("expose:frontend", _expose(root, "frontend/Dockerfile.prod"), api, "frontend EXPOSE")
     expect(
         "backend:location",

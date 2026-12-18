@@ -50,8 +50,9 @@ const ffmpegDir = join(__dirname, '../static/ffmpeg');
 const buildDir = join(__dirname, '../ffmpeg-wasm-build');
 const builtDir = join(buildDir, 'dist/dist/esm');
 const STAMP_NAME = '.build-inputs.sha256';
-// Everything ffmpeg-wasm-build/Dockerfile compiles the core from (dist/ is its output).
-const BUILD_INPUTS = ['Dockerfile', 'build-scripts', 'src'];
+// Everything the core is compiled from: frontend/Dockerfile.prod (its WebAssembly stages; dist/
+// is the ffmpeg-wasm-export output) and the scripts and sources under ffmpeg-wasm-build/.
+const BUILD_INPUTS = ['../Dockerfile.prod', 'build-scripts', 'src'];
 // Emscripten emits ignoredModuleProp(<prop>) only in an ASSERTIONS build (the -O0 default) for
 // each Module property outside INCOMING_MODULE_JS_API, and aborts when that property is
 // supplied. @ffmpeg/ffmpeg's worker always supplies mainScriptUrlOrBlob (dist/esm/worker.js), so

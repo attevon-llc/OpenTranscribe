@@ -169,6 +169,7 @@ fails when it is stale.
 | `scripts/guards/check_buf_lint.py` | Ratchet guard: ``buf lint`` findings over ``engine/proto`` may not grow. |
 | `scripts/guards/check_cited_paths.py` | A comment that cites a repo file cites one that exists (ratchet, baselined). |
 | `scripts/guards/check_doc_references.py` | Fail when a living doc names a repo path, module, root file or CLI command that does not exist. |
+| `scripts/guards/check_docs_pages.py` | Docs pages ratchet: published routes keep answering, pages stay short, screen pages show a screen. |
 | `scripts/guards/check_docs_vs_code.py` | Docs name only links, settings and routes that exist (ratchet, baselined). |
 | `scripts/guards/check_docstring_ratchet.py` | Ratchet guard: pydocstyle (``D``) findings per file and rule may not grow. |
 | `scripts/guards/check_duplicates.py` | Ratchet for duplicated code (jscpd), keyed by file. |

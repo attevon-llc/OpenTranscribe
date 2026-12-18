@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # The stack check run-mutation-tests.sh makes before mutating anything. Sourced; needs the caller's
-# colour variables and `port_open`.
+# colour variables.
 #
 # Postgres is the only hard service dependency (MinIO/OpenSearch tests auto-skip). The stack is
 # RESOLVED (scripts/lib/stack_target.py), not assumed to be on 5176/5177: `--fresh NAME` (the
 # caller's FRESH_NAME), else an exported POSTGRES_PORT or COMPOSE_PROJECT_NAME, is honoured, and a schema behind this
 # checkout is refused, because mutants would "survive" against the wrong schema.
 
+# shellcheck source=port.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/port.sh"
 # shellcheck source=stack-target.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/stack-target.sh"
 # shellcheck source=mutation-report.sh

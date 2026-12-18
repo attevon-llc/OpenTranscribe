@@ -3632,9 +3632,14 @@ backend/tests/unit/test_youtube_rate_limiter.py	backend/tests/unit/media_sources
 backend/tests/unit/test_ytdlp_find_downloaded_file.py	backend/tests/unit/media_sources/test_ytdlp_find_downloaded_file.py	move	TST-8	-	no	proposed	rule: imports media_sources x1
 backend/tests/unit/tooling/_catalog_text.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_guard_harness.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/_move_map_tree.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/_tests_move_rule.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/compose_config_golden.json	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_apply_move_map.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_apply_move_map_forms.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_bandit_exclude_dirs.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_catalog_text_canonical.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_compose_config_golden.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_compose_floor.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_docs_heading_id_syntax.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-

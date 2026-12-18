@@ -1,0 +1,220 @@
+"""Rewrite the references to moved files that are visible as text, in any kind of file.
+
+A file's text is cut into path-like tokens and each token is looked up, so the cost does not
+grow with the number of moves. A token names a moved file in one of these forms, and the
+rewritten token keeps the form it had:
+
+==========================  ===================================================================
+form                        example (``backend/app/services/foo.py`` moves to ``.../llm/foo.py``)
+==========================  ===================================================================
+path from the repo root     ``backend/app/services/foo.py``; also ``./x``, ``$ROOT/x``, ``/x``
+path from ``backend/``      ``app/services/foo.py`` (what ``cd backend && pytest ...`` names)
+path from ``frontend/``     ``src/lib/axios.ts`` or, from ``src/``, ``lib/axios.ts``; only in
+                            files under ``frontend/``
+frontend alias              ``$lib/axios``, ``$lib/axios.ts`` (``$lib`` is ``frontend/src/lib``)
+dotted Python module        ``app.services.foo`` and ``app.services.foo.NAME``
+path from the file's folder ``../axios``, ``./Icon.svelte``, ``sub/page.md``: resolved from the
+                            folder of the file that holds it, an import's extension optional;
+                            only in the kinds of file listed in ``FILE_RELATIVE``
+==========================  ===================================================================
+
+A path that follows a plain folder name (``backend/scripts/x.py`` when ``scripts/x.py`` moves)
+is a different file and is never touched. A dotted name needs three parts outside an import
+statement: ``app.state`` is also an attribute of a FastAPI application.
+"""
+
+from __future__ import annotations
+
+import posixpath
+import re
+from dataclasses import dataclass, field
+
+TOKEN = re.compile(r'[A-Za-z0-9_.$@~+/-]+')
+IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+#: Import roots: a Python file under one of these is importable by its dotted path below it.
+PYTHON_ROOTS = ('backend/', '')
+FRONTEND = 'frontend/'
+ALIASES = ('lib', 'components', 'stores', 'styles', 'assets')
+#: Extensions an import may leave off, in the order a bundler tries them.
+IMPORT_SUFFIXES = ('', '.ts', '.js', '.svelte.ts', '/index.ts', '/index.js')
+MIN_DOTTED_PARTS = 3
+#: Kinds of file in which ``./x`` and ``../x`` are read from the file's own folder. Everywhere
+#: else (shell, Python, YAML, a compose overlay, whose paths Compose resolves from the FIRST
+#: ``-f`` file) they are read from the working folder, so they are not re-anchored when the
+#: file moves; ``./x`` is then tried as a path from the repository root.
+FILE_RELATIVE = ('.md', '.mdx', '.ts', '.js', '.mjs', '.cjs', '.svelte', '.css')
+#: Kinds of file in which a bare ``x.md`` or ``sub/x.md`` is a link from the file's own folder.
+BARE_RELATIVE = ('.md', '.mdx')
+
+
+def dotted_names(path: str) -> list[str]:
+    """Dotted module names of a Python file, one per import root it sits under."""
+    if not path.endswith('.py'):
+        return []
+    names = []
+    for root in PYTHON_ROOTS:
+        if not path.startswith(root):
+            continue
+        parts = path[len(root) : -len('.py')].split('/')
+        if parts[-1] == '__init__':
+            parts = parts[:-1]
+        if parts and all(IDENTIFIER.fullmatch(part) for part in parts):
+            names.append('.'.join(parts))
+    return names
+
+
+def _strip_import_suffix(path: str) -> list[str]:
+    """``lib/axios.ts`` -> ``lib/axios``; ``lib/api/index.ts`` -> ``lib/api`` as well."""
+    for suffix in ('.ts', '.js'):
+        if path.endswith(suffix) and not path.endswith('.d.ts'):
+            bare = path[: -len(suffix)]
+            return [bare, bare.removesuffix('/index')] if bare.endswith('/index') else [bare]
+    return []
+
+
+@dataclass
+class Moves:
+    """The moves whose references are rewritten, with every lookup table the passes need."""
+
+    paths: dict[str, str]
+    #: Files being moved by this run: their own folder-relative references are re-anchored.
+    moving: dict[str, str] = field(default_factory=dict)
+    #: Every file that exists, or existed before an applied row moved it (old-tree names).
+    known: frozenset[str] = frozenset()
+
+    @classmethod
+    def of(cls, paths: dict[str, str], moving: dict[str, str], tracked: list[str]) -> Moves:
+        """Moves over a tree: ``tracked`` is what ``git ls-files`` lists now."""
+        return cls(paths, moving, frozenset(tracked) | paths.keys())
+
+    def __post_init__(self) -> None:
+        """Build, once, each form in which a moved path can be written."""
+        self.dotted: dict[str, str] = {}
+        self.backend: dict[str, str] = {}
+        self.frontend: dict[str, str] = {}
+        self.alias: dict[str, str] = {}
+        for old, new in self.paths.items():
+            for before, after in zip(dotted_names(old), dotted_names(new), strict=False):
+                self.dotted[before] = after
+            if old.startswith('backend/') and new.startswith('backend/'):
+                self.backend[old.removeprefix('backend/')] = new.removeprefix('backend/')
+            for root in (FRONTEND, FRONTEND + 'src/'):
+                if old.startswith(root) and new.startswith(root):
+                    self.frontend[old.removeprefix(root)] = new.removeprefix(root)
+            self._add_alias(old, new)
+        self.dotted_heads = frozenset(name.split('.', 1)[0] for name in self.dotted)
+        #: What the syntax-tree pass filters on: packages that hold a moved module, the moved
+        #: modules' own last names, and file name -> the folder names it was seen under.
+        self.parents = frozenset(name.rpartition('.')[0] for name in self.dotted) - {''}
+        self.modules = frozenset(name.rpartition('.')[2] for name in self.dotted)
+        self.leaves: dict[str, set[str]] = {}
+        for old in self.paths:
+            folder, _, leaf = old.rpartition('/')
+            self.leaves.setdefault(leaf, set()).add(folder.rpartition('/')[2])
+        self.folders = frozenset(
+            path[:cut] for path in self.known for cut in range(len(path)) if path[cut] == '/'
+        )
+
+    def _add_alias(self, old: str, new: str) -> None:
+        before, after = _alias_form(old), _alias_form(new)
+        if before is None or after is None:
+            return
+        self.alias[before] = after
+        for short_before, short_after in zip(
+            _strip_import_suffix(before), _strip_import_suffix(after), strict=False
+        ):
+            self.alias[short_before] = short_after
+
+    def target(self, path: str) -> str:
+        """Where a path of the old tree is after the moves."""
+        return self.paths.get(path, path)
+
+
+def _alias_form(path: str) -> str | None:
+    for alias in ALIASES:
+        prefix = f'{FRONTEND}src/{alias}/'
+        if path.startswith(prefix):
+            return f'${alias}/{path[len(prefix) :]}'
+    return None
+
+
+def _split_lead(token: str) -> tuple[str, str]:
+    """Cut ``./``, ``/`` or a ``$VAR/`` anchor off the front: what is left starts at the root."""
+    match = re.match(r'(?:\./|/|\$[A-Za-z_][A-Za-z0-9_]*/)+', token)
+    if match is None or match.group(0).startswith(tuple(f'${alias}/' for alias in ALIASES)):
+        return '', token
+    return match.group(0), token[match.end() :]
+
+
+def _dotted(token: str, moves: Moves) -> str | None:
+    if '/' in token or token.split('.', 1)[0] not in moves.dotted_heads:
+        return None
+    parts = token.split('.')
+    for length in range(len(parts), MIN_DOTTED_PARTS - 1, -1):
+        new = moves.dotted.get('.'.join(parts[:length]))
+        if new is not None:
+            # Already rewritten (a module that became a package of the same name): leave it.
+            already = token == new or token.startswith(new + '.')
+            return None if already else '.'.join([new, *parts[length:]])
+    return None
+
+
+def _relative(token: str, holder: str, moves: Moves) -> str | None:
+    """A token read as a path from its holder's folder, re-anchored after the moves."""
+    old_folder = posixpath.dirname(holder)
+    new_folder = posixpath.dirname(moves.moving.get(holder, holder))
+    resolved = posixpath.normpath(posixpath.join(old_folder, token))
+    if resolved.startswith('..'):
+        return None
+    for suffix in IMPORT_SUFFIXES if holder.startswith(FRONTEND) else ('',):
+        old = resolved + suffix
+        is_folder = '/' in token and old in moves.folders
+        if old not in moves.known and not is_folder:
+            continue
+        if old not in moves.paths and holder not in moves.moving:
+            continue
+        new = moves.target(old)
+        if suffix:
+            new = new[: -len(suffix)] if new.endswith(suffix) else new
+        rewritten = posixpath.relpath(new, new_folder or '.')
+        if token.startswith('./') or (token.startswith('../') and not rewritten.startswith('..')):
+            rewritten = rewritten if rewritten.startswith('..') else f'./{rewritten}'
+        return rewritten
+    return None
+
+
+def rewrite_token(token: str, holder: str, moves: Moves) -> str:
+    """One token of the file ``holder`` (its path before this run), after the moves."""
+    core = token.rstrip('.')
+    tail = token[len(core) :]
+    if not core.strip('./'):
+        return token
+    if core.startswith(('./', '../')):
+        new = _relative(core, holder, moves) if holder.endswith(FILE_RELATIVE) else None
+        if new is None and core.startswith('./') and core[2:] in moves.paths:
+            new = './' + moves.paths[core[2:]]
+        return token if new is None else new + tail
+    lead, rest = _split_lead(core)
+    new = moves.paths.get(rest)
+    if new is None and not lead:
+        new = moves.backend.get(rest) or moves.alias.get(rest) or _dotted(rest, moves)
+        if new is None and holder.startswith(FRONTEND):
+            new = moves.frontend.get(rest)
+        if new is None and holder.endswith(BARE_RELATIVE):
+            new = _relative(rest, holder, moves)
+    return token if new is None else lead + new + tail
+
+
+def rewrite_text(text: str, holder: str, moves: Moves) -> str:
+    """Every token of a file's text, after the moves. ``holder`` is the file's old path."""
+    if not moves.paths:
+        return text
+    tokens = {token for token in TOKEN.findall(text) if '/' in token or '.' in token}
+    changed = {}
+    for token in tokens:
+        new = rewrite_token(token, holder, moves)
+        if new != token:
+            changed[token] = new
+    if not changed:
+        return text
+    return TOKEN.sub(lambda match: changed.get(match.group(0), match.group(0)), text)

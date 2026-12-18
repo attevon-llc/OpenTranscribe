@@ -1,0 +1,244 @@
+"""The four modes of ``apply-move-map.py``; the usage text is the entry script's docstring."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from move_map import globs, ledger, python_refs, self_paths
+from move_map.ledger import Row
+from move_map.refs import MIN_DOTTED_PARTS, Moves, dotted_names, rewrite_text
+
+#: Never rewritten and never checked: the plan and the ledger name old paths on purpose, and
+#: the changelog is history.
+EXCLUDED = ('docs/design/repo-hardening/', 'CHANGELOG.md')
+EXIT_OK, EXIT_FOUND, EXIT_LEDGER = 0, 1, 2
+
+
+@dataclass
+class Tree:
+    """A checkout and its ledger."""
+
+    repo: Path
+    rows: list[Row]
+
+    def tracked(self) -> list[str]:
+        """Every path in the index."""
+        return ledger.tracked(self.repo)
+
+    def read(self, path: str) -> str | None:
+        """A tracked file's text; None for a binary file, a symlink or a missing file."""
+        file = self.repo / path
+        if file.is_symlink() or not file.is_file():
+            return None
+        try:
+            return file.read_bytes().decode('utf-8')
+        except UnicodeDecodeError:
+            return None
+
+    def git(self, *arguments: str) -> None:
+        """Run one git command in the checkout; a failure stops the tool."""
+        subprocess.run(['git', *arguments], cwd=self.repo, check=True)
+
+
+def split_by_state(rows: list[Row], files: set[str]) -> tuple[list[Row], list[Row], list[str]]:
+    """Move rows as (not applied yet, applied, problems).
+
+    Not applied: the old path is tracked and the new one is not. Applied: the reverse. Both or
+    neither is a problem the tool will not guess its way out of.
+    """
+    pending, applied, problems = [], [], []
+    for row in rows:
+        if not row.moves:
+            continue
+        old_there, new_there = row.old in files, row.new in files
+        if old_there and not new_there:
+            pending.append(row)
+        elif new_there and not old_there:
+            applied.append(row)
+        elif old_there:
+            problems.append(f'{row.old}: both it and its new path {row.new} are tracked')
+        else:
+            problems.append(f'{row.old}: neither it nor its new path {row.new} is tracked')
+    return pending, applied, problems
+
+
+def rewritten(tree: Tree, moves: Moves, files: list[str]) -> tuple[dict[str, str], list[str]]:
+    """New text of every tracked file a move changes, and the glob patterns that lose files."""
+    changed: dict[str, str] = {}
+    lost: list[str] = []
+    if not moves.paths:
+        return changed, lost
+    for path in files:
+        if path.startswith(EXCLUDED):
+            continue
+        text = tree.read(path)
+        if text is None:
+            continue
+        new = text
+        if path in moves.moving:
+            new = self_paths.shift(new, path, moves.moving[path])
+        if path.endswith('.py') and python_refs.needs_tree(new, path, moves):
+            new = python_refs.rewrite_python(new, path, moves)
+        new = rewrite_text(new, path, moves)
+        if new != text:
+            changed[path] = new
+        lost += globs.losses(text, path, moves)
+    return changed, lost
+
+
+def select(rows: list[Row], work_item: str | None, under: str | None) -> list[Row]:
+    """The rows of one work item (all when None), narrowed to a path prefix when one is given."""
+    return [
+        row
+        for row in rows
+        if (work_item is None or row.work_item == work_item)
+        and (under is None or row.old.startswith(under) or row.new.startswith(under))
+    ]
+
+
+def apply(tree: Tree, work_item: str, under: str | None, dry_run: bool) -> int:
+    """``--rows``: move what is not moved yet, then rewrite every reference to the rows' old paths.
+
+    Rows that are already applied are not moved again, and references to their old paths are
+    still rewritten: a second run, or a run after a merge brought in a new reference, finishes
+    the job instead of failing.
+    """
+    files = tree.tracked()
+    selected = select(tree.rows, work_item, under)
+    pending, applied, problems = split_by_state(selected, set(files))
+    if problems:
+        print('\n'.join(problems))
+        return EXIT_LEDGER
+    moving = {row.old: row.new for row in pending}
+    paths = moving | {row.old: row.new for row in applied}
+    changed, lost = rewritten(tree, Moves.of(paths, moving, files), files)
+    for path in sorted(changed):
+        print(f'rewrite {path}')
+        if not dry_run:
+            (tree.repo / path).write_bytes(changed[path].encode('utf-8'))
+    for row in pending:
+        print(f'move {row.old} -> {row.new}')
+        if not dry_run:
+            (tree.repo / row.new).parent.mkdir(parents=True, exist_ok=True)
+            tree.git('mv', '--', row.old, row.new)
+    for line in lost:
+        print(f'GLOB {line}')
+    for row in selected:
+        if row.action == 'DELETE' and row.old in files:
+            print(f"NOT DELETED {row.old}: a DELETE row is the work item's to remove (git rm)")
+    for old in sorted(paths):
+        short = [name for name in dotted_names(old) if name.count('.') < MIN_DOTTED_PARTS - 1]
+        if short:
+            print(f'READ BY HAND {short[0]}: a two-part module name is rewritten in imports only')
+    print(
+        f'{work_item}: {len(pending)} moved, {len(applied)} already applied, '
+        f'{len(changed)} files rewritten{" (dry run: nothing written)" if dry_run else ""}'
+    )
+    return EXIT_OK
+
+
+def check(tree: Tree) -> int:
+    """``--check``: no tracked file still names the old path of an applied row.
+
+    A row whose old path still exists is ignored: another lane applies it on its own branch.
+    The same rewriters as ``--rows`` run without writing, so every form the tool can rewrite
+    (the parent import form among them, read from the syntax tree) is a form it reports.
+    """
+    files = tree.tracked()
+    _pending, applied, problems = split_by_state(tree.rows, set(files))
+    paths = {row.old: row.new for row in applied}
+    paths |= {
+        row.old: f'<deleted>/{row.old}'
+        for row in tree.rows
+        if row.action == 'DELETE' and row.old not in files
+    }
+    changed, _lost = rewritten(tree, Moves.of(paths, {}, files), files)
+    for path, new in sorted(changed.items()):
+        old_lines, new_lines = (tree.read(path) or '').splitlines(), new.splitlines()
+        if len(old_lines) != len(new_lines):
+            problems.append(f'{path}: names an old path')
+            continue
+        for number, (before, after) in enumerate(zip(old_lines, new_lines, strict=True), start=1):
+            if before != after:
+                problems.append(f'{path}:{number}: {before.strip()}  ->  {after.strip()}')
+    print(
+        '\n'.join(problems) if problems else f'no leftover reference to {len(paths)} applied rows'
+    )
+    return EXIT_FOUND if problems else EXIT_OK
+
+
+def coverage(tree: Tree, name: str) -> int:
+    """``--coverage TREE``: every tracked path of the tree has exactly one row (L5 rule 2)."""
+    problems = ledger.coverage_problems(tree.rows, tree.repo, name)
+    print('\n'.join(problems) if problems else f'{name}: every tracked path has one row')
+    return EXIT_FOUND if problems else EXIT_OK
+
+
+def list_self_paths(tree: Tree, work_item: str | None, under: str | None) -> int:
+    """``--self-paths``: lines of moving files that find files from the file's own location.
+
+    Only rows whose folder changes. Exit 0 always: the list is for reading, not a gate.
+    """
+    files = set(tree.tracked())
+    for row in select(tree.rows, work_item, under):
+        if not row.moves or Path(row.old).parent == Path(row.new).parent:
+            continue
+        path = row.old if row.old in files else row.new
+        print(
+            '\n'.join(self_paths.listing(path, tree.read(path) or '')) or f'{path}: none',
+            flush=True,
+        )
+    return EXIT_OK
+
+
+def main(argv: list[str] | None, usage: str) -> int:
+    """Parse the command line and run the one mode it names; the return value is the exit code."""
+    parser = argparse.ArgumentParser(
+        description=usage, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument('--rows', metavar='WORK_ITEM', help='apply the move rows of one work item')
+    parser.add_argument(
+        '--check', action='store_true', help='report leftover references to applied rows'
+    )
+    parser.add_argument(
+        '--coverage', metavar='TREE', help='every tracked path under TREE has one row'
+    )
+    parser.add_argument(
+        '--self-paths', action='store_true', help='list own-location lines of moving files'
+    )
+    parser.add_argument(
+        '--under', metavar='PREFIX', help='with --rows: only rows whose old or new path starts so'
+    )
+    parser.add_argument('--dry-run', action='store_true', help='with --rows: print, change nothing')
+    parser.add_argument(
+        '--repo', type=Path, default=Path.cwd(), help='checkout to work in (default: here)'
+    )
+    parser.add_argument(
+        '--inventory', type=Path, help=f'ledger folder (default: REPO/{ledger.INVENTORY})'
+    )
+    options = parser.parse_args(argv)
+    modes = [
+        bool(options.check),
+        options.coverage is not None,
+        options.self_paths or options.rows is not None,
+    ]
+    if sum(modes) != 1:
+        parser.error(
+            'give exactly one of --rows, --check, --coverage, --self-paths (--self-paths may add --rows)'
+        )
+    try:
+        rows = ledger.load(options.inventory or options.repo / ledger.INVENTORY)
+    except ledger.LedgerError as error:
+        print(error)
+        return EXIT_LEDGER
+    tree = Tree(options.repo, rows)
+    if options.check:
+        return check(tree)
+    if options.coverage is not None:
+        return coverage(tree, options.coverage)
+    if options.self_paths:
+        return list_self_paths(tree, options.rows, options.under)
+    return apply(tree, options.rows, options.under, options.dry_run)

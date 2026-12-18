@@ -173,10 +173,7 @@ fn constraints(args: &TuneArgs) -> Result<Constraints, Failure> {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    base16ct::lower::encode_string(&Sha256::digest(bytes))
 }
 
 fn tune(args: &TuneArgs, out: &mut dyn Write) -> Result<(), Failure> {

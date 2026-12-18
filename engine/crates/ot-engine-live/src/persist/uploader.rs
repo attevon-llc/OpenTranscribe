@@ -286,12 +286,7 @@ impl Tally {
             object_prefix: self.prefix,
             total_samples: self.cursor,
             segments: self.segments,
-            pcm_sha256: self
-                .hash
-                .finalize()
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect(),
+            pcm_sha256: base16ct::lower::encode_string(&self.hash.finalize()),
             complete: self.holes.is_empty(),
             holes: self.holes,
         }

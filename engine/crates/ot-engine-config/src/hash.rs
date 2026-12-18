@@ -18,11 +18,5 @@ pub fn canonical(config: &EngineConfig) -> String {
 /// Lower-case hex sha256 of [`canonical`].
 #[must_use]
 pub fn sha256(config: &EngineConfig) -> String {
-    Sha256::digest(canonical(config).as_bytes()).iter().fold(
-        String::with_capacity(64),
-        |mut out, b| {
-            out.push_str(&format!("{b:02x}"));
-            out
-        },
-    )
+    base16ct::lower::encode_string(&Sha256::digest(canonical(config).as_bytes()))
 }

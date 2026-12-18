@@ -29,6 +29,7 @@ rten-simd.workspace = true
 realfft.workspace = true
 prost.workspace = true
 sha2.workspace = true
+base16ct.workspace = true
 # The GPU scan (`[vad] device = "cuda"`, src/silero/device.rs): the CUDA driver and cuBLASLt
 # through cudakit, loaded at run time, so the crate builds and its CPU tests run without a toolkit
 # or GPU; `ot-nn`'s `nlstm_recurrence_head` launcher and host references. Docs:

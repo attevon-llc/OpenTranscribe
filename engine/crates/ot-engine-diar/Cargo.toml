@@ -20,6 +20,7 @@ thiserror.workspace = true
 safetensors.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+base16ct.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
 tokio-util.workspace = true
 tracing.workspace = true

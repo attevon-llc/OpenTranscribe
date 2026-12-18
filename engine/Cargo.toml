@@ -67,6 +67,9 @@ proptest = "=1.12.0"
 protox = "=0.10.0"
 serde = { version = "=1.0.230", features = ["derive"] }
 sha2 = "=0.11.3"
+# Lower-case hex of a digest or id (RustCrypto; already in the lock through the crypto stack).
+# Docs: https://docs.rs/base16ct/1.0.0/base16ct/lower/fn.encode_string.html
+base16ct = { version = "=1.0.0", features = ["alloc"] }
 # zlib's own deflate (bundled, static): Python's `zlib.compress` is what faster-whisper's
 # compression ratio measures, and miniz_oxide and zlib-rs give different lengths.
 # Docs: https://docs.rs/flate2/1.1.11/flate2/#implementation

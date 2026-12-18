@@ -26,6 +26,8 @@ use safetensors::{Dtype, View};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
+/// Lower-case hex of a digest.
+pub use base16ct::lower::encode_string as hex;
 pub use snapshot::{SnapshotError, provenance, snapshot_source};
 pub use tokenizer::TOKENIZER_FILE;
 
@@ -214,12 +216,6 @@ pub fn export_whisper_with_progress(
     })?;
     progress(steps, steps);
     Ok(manifest)
-}
-
-/// Lower-case hex of a digest.
-#[must_use]
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// One converted tensor, as it is written.

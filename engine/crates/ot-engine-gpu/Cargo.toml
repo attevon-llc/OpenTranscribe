@@ -9,6 +9,7 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+base16ct.workspace = true
 cudakit.workspace = true
 # Interval histograms for the live control loop's p95: https://docs.rs/hdrhistogram/7.6.0/hdrhistogram/
 hdrhistogram.workspace = true

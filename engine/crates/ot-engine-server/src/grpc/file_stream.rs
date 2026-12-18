@@ -121,7 +121,7 @@ where
                 Ok(0) => {
                     s.done = true;
                     let hash = std::mem::take(&mut s.hasher).finalize();
-                    let hex = hash.iter().map(|b| format!("{b:02x}")).collect();
+                    let hex = base16ct::lower::encode_string(&hash);
                     let last = R::last(s.total, hex);
                     Some((Ok(last), s))
                 }

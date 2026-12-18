@@ -18,6 +18,7 @@ from app.models.content_hold import ContentHold
 from app.models.content_hold import ContentHoldFile
 from app.models.media import MediaFile
 from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.services.privacy.policy import clear_write_backstop_cache
 from app.services.privacy.purge_file_guard import guard_files_scope
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
@@ -151,15 +152,15 @@ def test_execution_time_guard_narrows_the_scope_to_purgeable_files(db_session, n
     db_session.flush()
     ids = (free.id, platform.id, org_held.id, quarantined.id)
 
-    narrowed = guard_files_scope(db_session, purge.PurgeScope(kind="files", file_ids=ids))
-    nothing = guard_files_scope(db_session, purge.PurgeScope(kind="files", file_ids=ids[1:]))
+    narrowed = guard_files_scope(db_session, purge_scope.PurgeScope(kind="files", file_ids=ids))
+    nothing = guard_files_scope(db_session, purge_scope.PurgeScope(kind="files", file_ids=ids[1:]))
 
     assert narrowed is not None and narrowed.file_ids == (free.id,)
     assert nothing is None
 
 
 def test_guard_passes_non_file_scopes_through(db_session):
-    scope = purge.PurgeScope(kind="instance_all")
+    scope = purge_scope.PurgeScope(kind="instance_all")
 
     assert guard_files_scope(db_session, scope) is scope
 

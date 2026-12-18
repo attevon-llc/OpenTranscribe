@@ -32,12 +32,10 @@ from app.core.queues import NLPPriority
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.speaker import Speaker
-from app.models.speaker import SpeakerProfile
-from app.models.transcript_segment import TranscriptSegment
-from app.services.access.permission_service import org_scope_pred
 from app.services.accounts.user_settings_helpers import get_user_llm_output_language
 from app.services.files.file_provenance import llm_facts
 from app.services.files.file_provenance import record_stage
+from app.services.files.file_route_queries import list_file_speakers
 from app.services.files.post_processing_status import tracks_post_processing
 from app.services.llm.llm_budget import refusal_of
 from app.services.llm.llm_service import LLMConfigurationError
@@ -51,6 +49,11 @@ from app.services.redaction.llm_guard import resolve_llm_masking
 from app.services.speakers.metadata_speaker_extractor import MetadataSpeakerExtractor
 from app.services.speakers.metadata_speaker_extractor import build_cross_reference_context
 from app.services.speakers.metadata_speaker_extractor import cross_reference_attributes
+from app.services.speakers.speaker_task_queries import count_file_speakers
+from app.services.speakers.speaker_task_queries import file_speaker_by_label
+from app.services.speakers.speaker_task_queries import profiles_in_tenant
+from app.services.speakers.speaker_task_queries import segments_with_speakers
+from app.services.speakers.speaker_task_queries import speakers_with_predicted_gender
 from app.services.transcripts.transcript_builders import build_full_transcript
 from app.services.transcripts.transcript_builders import build_speaker_segments
 from app.utils.speaker_identity_detail import llm_detail
@@ -73,14 +76,7 @@ def _get_known_speakers(
     contributes: an organization file lists that organization's profiles, a personal file
     (``organization_id`` None) the user's org-less ones.
     """
-    profiles = (
-        db.query(SpeakerProfile)
-        .filter(
-            SpeakerProfile.user_id == user_id,
-            org_scope_pred(SpeakerProfile.organization_id, organization_id),
-        )
-        .all()
-    )
+    profiles = profiles_in_tenant(db, user_id, organization_id)
     return [
         {
             "name": profile.name,
@@ -186,7 +182,7 @@ def _store_metadata_hints_as_suggestions(db: Session, file_id: int, media_file) 
         # Store all hints in each speaker's attribute_confidence JSONB.
         # Format: {"metadata_hints": [{"name": "Joe Rogan", "role": "host",
         #          "confidence": 0.80, "source": "title"}, ...]}
-        speakers = db.query(Speaker).filter(Speaker.media_file_id == file_id).all()
+        speakers = list_file_speakers(db, file_id)
         if not speakers:
             return
 
@@ -244,7 +240,7 @@ def _store_alignment_results(db: Session, file_id: int, cross_refs: list[dict]) 
         if not best_per_speaker:
             return
 
-        speakers = db.query(Speaker).filter(Speaker.media_file_id == file_id).all()
+        speakers = list_file_speakers(db, file_id)
         speaker_map: dict[str, Speaker] = {str(s.name): s for s in speakers}
 
         for label, ref in best_per_speaker.items():
@@ -340,11 +336,7 @@ def _store_speaker_predictions(
             if confidence < 0.5:
                 continue
 
-            speaker = (
-                db.query(Speaker)
-                .filter(Speaker.media_file_id == file_id, Speaker.name == speaker_label)
-                .first()
-            )
+            speaker = file_speaker_by_label(db, file_id, speaker_label)
 
             # A confident suggestion moves the canonical label, so a name the user
             # unassigned this speaker from must not come back this way (issue #1233).
@@ -417,14 +409,7 @@ def _gender_cross_reference_context(
                 "Gender cross-reference skipped for file %s: gender inference is off", file_id
             )
             return ""
-        speakers_with_attrs = (
-            db.query(Speaker)
-            .filter(
-                Speaker.media_file_id == file_id,
-                Speaker.predicted_gender.isnot(None),
-            )
-            .all()
-        )
+        speakers_with_attrs = speakers_with_predicted_gender(db, file_id)
         if not speakers_with_attrs:
             return ""
 
@@ -487,8 +472,6 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
             be resolved (fail closed).
         RedactionNotReadyError: Detection has not cached spans yet.
     """
-    from sqlalchemy.orm import joinedload
-
     from app.services.access.uuid_helpers import get_file_by_uuid
     from app.services.jobs.task_status import create_task_record
     from app.services.jobs.task_status import update_task_status
@@ -514,22 +497,12 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
 
         # ``joinedload`` rather than a lazy load per row: the transcript builders
         # read ``segment.speaker`` for every segment.
-        transcript_segments = (
-            db.query(TranscriptSegment)
-            .options(joinedload(TranscriptSegment.speaker))
-            .filter(TranscriptSegment.media_file_id == file_id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        transcript_segments = segments_with_speakers(db, file_id)
 
         if not transcript_segments:
             raise ValueError(f"No transcript segments found for file {file_id}")
 
-        speaker_count = db.query(Speaker.id).filter(Speaker.media_file_id == file_id).count()
+        speaker_count = count_file_speakers(db, file_id)
         if not speaker_count:
             logger.info(f"No speakers found for file {file_id}, skipping LLM identification")
             update_task_status(db, task_id, "completed", progress=1.0, completed=True)

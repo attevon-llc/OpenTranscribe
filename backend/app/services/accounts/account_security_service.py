@@ -43,6 +43,7 @@ from app.core.config import settings
 from app.core.exceptions import InvalidInputError
 from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.user import User
+from app.services.accounts import user_queries
 
 logger = logging.getLogger(__name__)
 
@@ -111,16 +112,9 @@ def count_other_active_super_admins(
     the others gives those two transactions disjoint lock sets. ``FOR UPDATE`` is
     not allowed with an aggregate, so the rows are fetched and counted here.
     """
-    locked_ids = (
-        db.query(User.id)
-        .filter(User.role == ROLE_SUPER_ADMIN, User.is_active.is_(True))
-        .order_by(User.id)
-        .with_for_update()
-        .all()
-    )
     return sum(
         1
-        for (locked_id,) in locked_ids
+        for locked_id in user_queries.lock_active_super_admin_ids(db)
         if locked_id != user.id and locked_id not in already_removed
     )
 

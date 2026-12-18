@@ -12,7 +12,6 @@ import logging
 from collections import defaultdict
 from collections.abc import Callable
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.tag import Tag
@@ -21,8 +20,8 @@ from app.schemas.tag import TagClusterSuggestion
 from app.schemas.tag import TagCollisionCluster
 from app.services.tags.tag_scope import TagScope
 from app.services.tags.tag_scope import TagWriteRights
-from app.services.tags.tag_scope import owned_or_system
 from app.services.tags.tag_service import normalize_tag_name
+from app.services.tags.tag_service_queries import tags_in_reach_by_id
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +36,7 @@ def repair_stored_forms(db: Session, scope: TagScope) -> int:
         How many tags were corrected.
     """
     stale = 0
-    for tag in db.scalars(select(Tag).where(owned_or_system(scope.user_id, scope.organization_id))):
+    for tag in tags_in_reach_by_id(db, scope):
         form = normalize_tag_name(tag.name)
         if tag.normalized_name != form:
             tag.normalized_name = form
@@ -54,8 +53,7 @@ class _Vocabulary:
 
     def __init__(self, db: Session, scope: TagScope) -> None:
         repair_stored_forms(db, scope)
-        reach = owned_or_system(scope.user_id, scope.organization_id)
-        self.tags = list(db.scalars(select(Tag).where(reach).order_by(Tag.id)))
+        self.tags = tags_in_reach_by_id(db, scope)
         by_form: dict[str, list[Tag]] = defaultdict(list)
         for tag in self.tags:
             if tag.normalized_name:

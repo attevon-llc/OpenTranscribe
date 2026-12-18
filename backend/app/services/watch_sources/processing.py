@@ -20,7 +20,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import text as sa_text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -31,7 +30,6 @@ from app.models.media import MediaFile
 from app.models.watch_source import WatchSource
 from app.models.watch_source import WatchSourceFile
 from app.services.files.file_hash import check_duplicate_by_imohash
-from app.services.files.file_hash import import_tenant_predicate
 from app.services.files.imohash_service import compute_from_path
 from app.services.notifications.file_created_event import (
     notify_file_created as _notify_file_created,
@@ -39,6 +37,11 @@ from app.services.notifications.file_created_event import (
 from app.services.organizations.tenant_limits import effective_upload_ceiling
 from app.services.watch_sources.base import RemoteFileInfo
 from app.services.watch_sources.local_client import LocalWatchClient
+from app.services.watch_sources.watch_source_queries import find_imported_duplicate
+from app.services.watch_sources.watch_source_queries import find_source_by_id
+from app.services.watch_sources.watch_source_queries import find_tracked_file_by_id
+from app.services.watch_sources.watch_source_queries import find_tracked_file_by_path
+from app.services.watch_sources.watch_source_queries import owner_is_org_member
 from app.utils.bounded_transfer import TransferBudget
 from app.utils.bounded_transfer import TransferLimitError
 from app.utils.file_validation import validate_uploaded_file
@@ -72,14 +75,7 @@ def _get_or_create_tracking_row(
     row (error/pending) for retry; returns None when the path is already in a
     terminal state (so the caller skips it).
     """
-    existing: WatchSourceFile | None = (
-        db.query(WatchSourceFile)
-        .filter(
-            WatchSourceFile.watch_source_id == source.id,
-            WatchSourceFile.remote_path == file_info.path,
-        )
-        .first()
-    )
+    existing = find_tracked_file_by_path(db, source.id, file_info.path)
     if existing:
         if existing.status in TERMINAL_STATUSES:
             return None
@@ -110,17 +106,7 @@ def owner_in_source_tenant(db: Session, source: WatchSource) -> bool:
     """
     if source.organization_id is None:
         return True
-    from app.models.organization import OrganizationMembership
-
-    return (
-        db.query(OrganizationMembership.id)
-        .filter(
-            OrganizationMembership.organization_id == source.organization_id,
-            OrganizationMembership.user_id == source.user_id,
-        )
-        .first()
-        is not None
-    )
+    return owner_is_org_member(db, source.organization_id, source.user_id)
 
 
 def disable_if_owner_left_org(db: Session, source: WatchSource) -> bool:
@@ -170,14 +156,8 @@ def ingest_prepared_file(
     the caller can roll back and record the error. ``row`` is the tracking row
     to finalize (status ``importing``/``downloading``).
 
-    ⚠️ **Known residual session hold** (``app/tasks/CLAUDE.md``, the
-    session-lifetime rule): step 5 below runs a MinIO upload while the caller's
-    session is open, because the object key is derived from the ``MediaFile``
-    primary key and therefore cannot be computed before the row exists. Callers
-    keep that window to ONE file (see :func:`import_single_file`), never a whole
-    scan. Closing it properly means giving this function the phased
-    plain-data signature the rule asks for, which changes its public contract —
-    tracked as a follow-up, not fixed here.
+    The MinIO upload (step 5) runs after the new ``MediaFile`` row is committed and takes plain
+    data only, so no transaction is open across it; a failed upload deletes the row again.
     """
     # The bytes on disk, never the listing's number: a share can list less than it delivers.
     file_size = os.path.getsize(local_path)
@@ -232,20 +212,7 @@ def ingest_prepared_file(
         # that (the caller sets ``importing``/``downloading``), but the guard is what
         # makes the query self-safe rather than dependent on the caller's discipline.
         # Oldest-first so the match is deterministic and names the ORIGINAL import.
-        other = (
-            db.query(WatchSourceFile)
-            .join(WatchSource, WatchSource.id == WatchSourceFile.watch_source_id)
-            .filter(
-                WatchSourceFile.imohash == imohash,
-                WatchSourceFile.id != row.id,
-                WatchSourceFile.status == "imported",
-                import_tenant_predicate(
-                    db, WatchSource.organization_id, WatchSource.user_id, org_id, owner_id
-                ),
-            )
-            .order_by(WatchSourceFile.id)
-            .first()
-        )
+        other = find_imported_duplicate(db, imohash, row.id, org_id, owner_id)
         if other:
             # Same-source and cross-source duplicates need different operator action
             # ("this folder has it twice" vs "another source already brought it in"),
@@ -329,34 +296,23 @@ def _finalize_media_ingest(
     db.add(db_file)
     db.flush()
     db.refresh(db_file)
+    media_id = int(db_file.id)
+    storage_path = get_safe_storage_filename(filename, owner_id, media_id)
+    # The object key comes from the primary key, so the row exists before the upload. Commit it
+    # first: the upload gets plain data and no transaction is open across a transfer that can
+    # take minutes (a 15 GB import over a slow link), so nothing needs the idle-in-transaction
+    # exemption this step used to take.
+    db.commit()
 
     # 5. Upload to MinIO under the standard path.
-    #
-    # Suspend the server-side idle-in-transaction backstop
-    # (DB_IDLE_IN_TRANSACTION_TIMEOUT_MS, default 5 min) for THIS transaction
-    # only. The upload below is the known residual session hold documented in
-    # the docstring, and it is the one place where holding the transaction idle
-    # for minutes is expected rather than a bug: a 15 GB import over a slow link
-    # exceeds the default, and having Postgres terminate the connection would
-    # abort a legitimate ingest. SET LOCAL reverts at commit/rollback, so the
-    # exemption cannot leak to the next transaction on this pooled connection.
-    #
-    # This is scoped narrowly ON PURPOSE. Do not widen it, and delete it when
-    # the phased plain-data signature closes the residual — at that point the
-    # transaction is no longer open across the upload and the exemption is a
-    # silent hole rather than a documented one.
-    db.execute(sa_text("SET LOCAL idle_in_transaction_session_timeout = 0"))
-
-    storage_path = get_safe_storage_filename(filename, owner_id, int(db_file.id))
-    from app.services.storage.objects import upload_file_tuned
-
-    with open(local_path, "rb") as fp:
-        upload_file_tuned(
-            file_content=fp,
-            file_size=file_size,
-            object_name=storage_path,
-            content_type=content_type,
-        )
+    try:
+        _store_ingest_object(local_path, storage_path, file_size, content_type)
+    except Exception:
+        # No object, so no row: the caller's rollback can no longer remove what is committed.
+        db.rollback()
+        db.delete(db_file)
+        db.commit()
+        raise
     db_file.storage_path = storage_path
 
     # 6. Collections + tags (owned by / shared with the source user).
@@ -393,6 +349,21 @@ def _finalize_media_ingest(
     return row
 
 
+def _store_ingest_object(
+    local_path: str, storage_path: str, file_size: int, content_type: str
+) -> None:
+    """Upload the imported file to object storage. Plain data only: it may run for minutes."""
+    from app.services.storage.objects import upload_file_tuned
+
+    with open(local_path, "rb") as fp:
+        upload_file_tuned(
+            file_content=fp,
+            file_size=file_size,
+            object_name=storage_path,
+            content_type=content_type,
+        )
+
+
 def _claim_import(
     source_id: int, file_info: RemoteFileInfo
 ) -> tuple[int, str, bool, int | None] | None:
@@ -404,7 +375,7 @@ def _claim_import(
     download that follows must run with no session open.
     """
     with session_scope() as db:
-        source = db.query(WatchSource).filter(WatchSource.id == source_id).first()
+        source = find_source_by_id(db, source_id)
         if source is None:
             return None
 
@@ -476,8 +447,8 @@ def import_single_file(
         # Phase 3 — ingest (short session, one file). The ORM objects are
         # re-read here because the ones from phase 1 belong to a closed session.
         with session_scope() as db:
-            source = db.query(WatchSource).filter(WatchSource.id == source_id).first()
-            row = db.query(WatchSourceFile).filter(WatchSourceFile.id == row_id).first()
+            source = find_source_by_id(db, source_id)
+            row = find_tracked_file_by_id(db, row_id)
             if source is None or row is None:
                 return None
             result = ingest_prepared_file(db, source, local_path, filename=file_info.name, row=row)
@@ -547,14 +518,7 @@ def _record_too_large(source_id: int, remote_path: str) -> None:
 
     try:
         with session_scope() as db:
-            row = (
-                db.query(WatchSourceFile)
-                .filter(
-                    WatchSourceFile.watch_source_id == source_id,
-                    WatchSourceFile.remote_path == remote_path,
-                )
-                .first()
-            )
+            row = find_tracked_file_by_path(db, source_id, remote_path)
             if row:
                 _mark_skipped(db, row, "too_large")
     except SQLAlchemyError:
@@ -567,14 +531,7 @@ def _record_error(source_id: int, remote_path: str, message: str) -> None:
 
     try:
         with session_scope() as db:
-            row = (
-                db.query(WatchSourceFile)
-                .filter(
-                    WatchSourceFile.watch_source_id == source_id,
-                    WatchSourceFile.remote_path == remote_path,
-                )
-                .first()
-            )
+            row = find_tracked_file_by_path(db, source_id, remote_path)
             if row:
                 row.status = "error"
                 row.error_message = message[:2000]

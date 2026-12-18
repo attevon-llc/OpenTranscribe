@@ -9,7 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.scripts.scale_dataset import dataset_files as df
@@ -18,6 +17,9 @@ from app.scripts.scale_dataset.bundle import SeedBundle
 from app.scripts.scale_dataset.ids import email_regex
 from app.scripts.scale_dataset.verify_checks import Check
 from app.scripts.scale_dataset.verify_checks import sample_every
+from app.scripts.scale_dataset.verify_queries import STAMPED_TABLES
+from app.scripts.scale_dataset.verify_queries import count_unstamped
+from app.scripts.scale_dataset.verify_queries import dataset_file_uuids
 from app.scripts.scale_dataset.writers_os import MARK_FIELD
 
 SPOT_BOTS = 20
@@ -27,13 +29,6 @@ FIDELITY_HINT = (
     "run scripts/bench/perf/load/tools/fidelity_ab.py REAL_RUN_DIR FAST_RUN_DIR "
     "(two load runs, one per path)"
 )
-
-_UNSTAMPED = """
-SELECT count(*) FROM "{table}" t
-JOIN "user" u ON u.id = t.user_id
-LEFT JOIN organization_membership om ON om.user_id = u.id
-WHERE u.email ~ :re AND t.organization_id IS DISTINCT FROM om.organization_id
-"""
 
 
 def os_file_counts(client: Any, index: str, dataset: str) -> dict[str, int]:
@@ -65,16 +60,7 @@ def check_counts(
 ) -> Check:  # fmt: skip
     """Item 1: database files, search documents per file, and orphans on either side."""
     with engine.connect() as conn:
-        db_files = {
-            str(u)
-            for (u,) in conn.execute(
-                text(
-                    'SELECT mf.uuid FROM media_file mf JOIN "user" u ON u.id = mf.user_id '
-                    "WHERE u.email ~ :re"
-                ),
-                {"re": email_regex(dataset)},
-            )
-        }
+        db_files = dataset_file_uuids(conn, email_regex(dataset))
     actual = os_file_counts(client, index, dataset)
     problems = []
     if db_files != expected.keys():
@@ -102,12 +88,10 @@ def check_stamps(engine: Engine, client: Any, index: str, dataset: str, orgs: in
     """Zero unstamped rows: every owned row carries its owner's tenant, in Postgres and in search."""
     bad: dict[str, int] = {}
     with engine.connect() as conn:
-        for table in ("media_file", "speaker", "tag", "collection"):
-            n = conn.execute(
-                text(_UNSTAMPED.format(table=table)), {"re": email_regex(dataset)}
-            ).scalar_one()
+        for table in STAMPED_TABLES:
+            n = count_unstamped(conn, table, email_regex(dataset))
             if n:
-                bad[table] = int(n)
+                bad[table] = n
     if orgs:
         q = {
             "bool": {

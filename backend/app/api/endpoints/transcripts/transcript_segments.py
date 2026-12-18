@@ -207,7 +207,9 @@ def _handle_speaker_change(
     # after the reassignment has already returned, so it blocks no user action.
     if segment_uuid and media_file_uuid and user_id and target_speaker_uuid:
         try:
-            from app.tasks.speaker_tasks import update_speaker_embedding_on_reassignment
+            from app.tasks.speakers.speaker_embedding_reassignment_task import (
+                update_speaker_embedding_on_reassignment,
+            )
 
             update_speaker_embedding_on_reassignment.delay(
                 segment_uuid=segment_uuid,

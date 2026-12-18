@@ -32,6 +32,10 @@ from app.core.exceptions import EmailTransientError
 from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.invitation import EmailVerificationToken
 from app.models.user import User
+from app.services.accounts.user_queries import get_user_by_id
+from app.services.accounts.user_queries import get_user_by_uuid
+from app.services.auth.auth_token_queries import count_verification_tokens_since
+from app.services.auth.auth_token_queries import find_verification_token
 from app.services.auth.email_service import EmailDeliveryError
 from app.services.auth.email_service import email_service
 from app.utils.uuid_parse import parse_uuid_or_none
@@ -86,7 +90,7 @@ def deliver_verification(
     Raises:
         EmailTransientError: The send failed transiently and attempts remain.
     """
-    user = db.query(User).filter(User.id == user_id).first() if user_id is not None else None
+    user = get_user_by_id(db, user_id) if user_id is not None else None
     if user is None:
         logger.debug("Verification mail requested for an unknown address")
         return
@@ -94,14 +98,7 @@ def deliver_verification(
         return
 
     cutoff = datetime.now(UTC) - timedelta(hours=1)
-    recent = (
-        db.query(EmailVerificationToken)
-        .filter(
-            EmailVerificationToken.user_id == user.id,
-            EmailVerificationToken.created_at > cutoff,
-        )
-        .count()
-    )
+    recent = count_verification_tokens_since(db, int(user.id), cutoff)
     if recent >= MAX_TOKENS_PER_HOUR:
         logger.warning("Email-verification rate limit reached for user %s", user.id)
         return
@@ -147,11 +144,7 @@ def verify_email(db: Session, raw_token: str) -> tuple[bool, str | None]:
     if not raw_token:
         return False, GENERIC_INVALID
 
-    record = (
-        db.query(EmailVerificationToken)
-        .filter(EmailVerificationToken.token_hash == _hash(raw_token))
-        .first()
-    )
+    record = find_verification_token(db, _hash(raw_token))
     now = datetime.now(UTC)
     if record is None or record.used_at is not None:
         return False, GENERIC_INVALID
@@ -162,7 +155,7 @@ def verify_email(db: Session, raw_token: str) -> tuple[bool, str | None]:
     if expires_at <= now:
         return False, GENERIC_INVALID
 
-    user = db.query(User).filter(User.id == record.user_id).first()
+    user = get_user_by_id(db, int(record.user_id))
     if user is None:
         return False, GENERIC_INVALID
 
@@ -207,7 +200,7 @@ def assert_email_verified_for_local_login(db: Session, user_uuid: str) -> None:
     if parsed is None:
         return
 
-    user = db.query(User).filter(User.uuid == parsed).first()
+    user = get_user_by_uuid(db, parsed)
     if user is None or user.email_verified:
         return
     # An externally-owned identity reaching this path is a pki/oidc local

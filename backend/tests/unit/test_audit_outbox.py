@@ -43,7 +43,7 @@ def sink(monkeypatch) -> FakeBulkOpenSearch:
     fake = FakeBulkOpenSearch()
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
     monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
-    monkeypatch.setattr(audit_logger, "_get_drain_client", lambda: fake)
+    monkeypatch.setattr(audit_logger.sink, "_get_drain_client", lambda: fake)
     return fake
 
 

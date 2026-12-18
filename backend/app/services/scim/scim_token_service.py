@@ -29,6 +29,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.bearer_secret import sha256_hex
 from app.models.scim_token import SCIMToken
+from app.services.scim.scim_token_queries import find_token_by_hash
+from app.services.scim.scim_token_queries import find_token_by_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +100,7 @@ def verify_token(db: Session, raw_token: str | None) -> SCIMToken | None:
     if not raw_token:
         return None
 
-    row = db.query(SCIMToken).filter(SCIMToken.token_hash == hash_token(raw_token)).first()
+    row = find_token_by_hash(db, hash_token(raw_token))
     if row is None:
         return None
     if row.revoked_at is not None:
@@ -124,7 +126,7 @@ def revoke_token(db: Session, token_uuid: str) -> SCIMToken | None:
     Returns:
         The row, or ``None`` when no such token exists.
     """
-    row = db.query(SCIMToken).filter(SCIMToken.uuid == token_uuid).first()
+    row = find_token_by_uuid(db, token_uuid)
     if row is None:
         return None
     if row.revoked_at is None:

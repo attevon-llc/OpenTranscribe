@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from app.models.transcript_segment import TranscriptSegment
 from app.services.privacy import label_reindex
 from app.services.privacy.label_reindex import ResyncScope
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy.purge_scope import PurgeScope
 from app.services.privacy.purge_voiceprints import VoiceprintTargets
 from app.services.privacy.purge_voiceprints import org_stamp_clause
 from app.services.privacy.purge_voiceprints import purge_voiceprint_docs

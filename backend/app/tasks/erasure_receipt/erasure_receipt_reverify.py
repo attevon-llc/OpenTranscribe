@@ -33,7 +33,7 @@ def erasure_receipt_reverify(
     from app.services.erasure_receipt.receipt import persist_receipt
     from app.services.erasure_receipt.types import Captured
     from app.services.erasure_receipt.types import ErasureScope
-    from app.services.privacy import erasure_ledger_service as ledger
+    from app.services.privacy import ledger
 
     erasure_scope = ErasureScope(
         kind=scope["kind"],

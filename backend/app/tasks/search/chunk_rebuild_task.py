@@ -55,22 +55,10 @@ def _structure_lock(timeout: int, wait: int) -> AbstractContextManager[bool]:
 
 
 def _completed_ids_after(last_id: int, max_id: int, limit: int) -> list[int]:
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import completed_file_ids_after
 
     with session_scope() as db:
-        rows = (
-            db.query(MediaFile.id)
-            .filter(
-                MediaFile.status == FileStatus.COMPLETED,
-                MediaFile.id > last_id,
-                MediaFile.id <= max_id,
-            )
-            .order_by(MediaFile.id)
-            .limit(limit)
-            .all()
-        )
-    return [int(row[0]) for row in rows]
+        return completed_file_ids_after(db, last_id, max_id, limit)
 
 
 def _corpus_bounds() -> tuple[int, int]:
@@ -79,18 +67,10 @@ def _corpus_bounds() -> tuple[int, int]:
     Files completed later are written by the ordinary path and reach the new index through the
     dirty set, so the copy has a fixed size and a fixed batch count.
     """
-    from sqlalchemy import func
-
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import completed_corpus_bounds
 
     with session_scope() as db:
-        max_id, count = (
-            db.query(func.max(MediaFile.id), func.count(MediaFile.id))
-            .filter(MediaFile.status == FileStatus.COMPLETED)
-            .one()
-        )
-    return int(max_id or 0), int(count or 0)
+        return completed_corpus_bounds(db)
 
 
 def _index_metadata(
@@ -126,17 +106,12 @@ def _run_chunking(run: runs.RebuildRun) -> ChunkParams | None:
 
 
 def _load_by_ids(file_ids: list[int]) -> list[tuple[str, dict[str, Any] | None]]:
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import owner_ids_by_file_uuid
     from app.tasks.search.reindex_task import _load_reindex_page
 
     page = _load_reindex_page(file_ids)
     with session_scope() as db:
-        owners: dict[str, int] = {
-            str(uuid_): int(user_id)
-            for uuid_, user_id in db.query(MediaFile.uuid, MediaFile.user_id)
-            .filter(MediaFile.id.in_(file_ids))
-            .all()
-        }
+        owners = owner_ids_by_file_uuid(db, file_ids)
     for file_uuid, metadata in page:
         if metadata is not None:
             metadata["user_id"] = owners[file_uuid]
@@ -154,22 +129,17 @@ def copy_files_into(
     Raises:
         Exception: an indexing failure propagates; the swap that called this aborts.
     """
-    from app.core.enums import FileStatus
-    from app.models.media import MediaFile
     from app.services.search.indexing_service import TranscriptIndexingService
+    from app.services.search.search_task_queries import completed_files_by_uuid
 
     with session_scope() as db:
-        rows = (
-            db.query(MediaFile.id, MediaFile.uuid)
-            .filter(MediaFile.uuid.in_(file_uuids), MediaFile.status == FileStatus.COMPLETED)
-            .all()
-        )
-    found = {str(uuid_) for _, uuid_ in rows}
+        rows = completed_files_by_uuid(db, file_uuids)
+    found = {uuid_ for _, uuid_ in rows}
     gone = set(file_uuids) - found
     service = TranscriptIndexingService(target_index=target)
     for file_uuid in sorted(gone):
         service.delete_transcript_chunks(file_uuid)
-    for file_uuid, metadata in _load_by_ids([int(file_id) for file_id, _ in rows]):
+    for file_uuid, metadata in _load_by_ids([file_id for file_id, _ in rows]):
         if metadata is None:
             service.delete_transcript_chunks(file_uuid)
         else:

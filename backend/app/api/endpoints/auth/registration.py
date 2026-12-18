@@ -25,6 +25,7 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
+from app.auth.user_create import UserCreate
 from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.role_names import ROLE_USER
@@ -32,7 +33,6 @@ from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
-from app.schemas.user import UserCreate
 
 router = APIRouter()
 
@@ -123,8 +123,8 @@ def register(
     if user_exists:
         _refuse_registered_email()
 
-    # Note: Password validation is performed by UserCreate schema's model_validator
-    # which calls validate_password() from password_policy module
+    # Note: Password validation is performed by the model_validator of UserCreate
+    # (app.auth.user_create), which calls password_policy.validate_password()
 
     # Hash the password
     from datetime import datetime

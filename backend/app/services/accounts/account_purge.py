@@ -15,7 +15,7 @@ from typing import Any
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
-from app.models.media import MediaFile
+from app.services.accounts import account_purge_queries as queries
 from app.services.files.file_cleanup_service import _purge_external_copies
 from app.services.privacy.opensearch_erasure import _erase_cluster_docs
 from app.services.privacy.opensearch_erasure import _erase_profile_docs
@@ -98,21 +98,7 @@ def load_account_purge_plans(db: Session, user_id: int) -> AccountPurgePlan:
         An :class:`AccountPurgePlan` naming every object this account's cascade must
         remove from object storage and OpenSearch.
     """
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
-
-    file_rows = (
-        db.query(
-            MediaFile.id,
-            MediaFile.uuid,
-            MediaFile.filename,
-            MediaFile.storage_path,
-            MediaFile.thumbnail_path,
-            MediaFile.playback_path,
-        )
-        .filter(MediaFile.user_id == user_id)
-        .all()
-    )
+    file_rows = queries.media_file_addresses(db, user_id)
     files: list[dict[str, Any]] = [
         {
             "file_id": int(row.id),
@@ -128,25 +114,10 @@ def load_account_purge_plans(db: Session, user_id: int) -> AccountPurgePlan:
         for row in file_rows
     ]
 
-    avatar_rows = (
-        db.query(SpeakerProfile.avatar_path)
-        .filter(SpeakerProfile.user_id == user_id, SpeakerProfile.avatar_path.isnot(None))
-        .all()
-    )
-    avatar_paths = [str(row[0]) for row in avatar_rows if row[0]]
-
-    speaker_rows = db.query(Speaker.uuid).filter(Speaker.user_id == user_id).all()
-    speaker_uuids = [str(row[0]) for row in speaker_rows]
-
-    profile_uuid_rows = (
-        db.query(SpeakerProfile.uuid).filter(SpeakerProfile.user_id == user_id).all()
-    )
-    profile_uuids = [str(row[0]) for row in profile_uuid_rows]
-
-    from app.models.speaker import SpeakerCluster
-
-    cluster_rows = db.query(SpeakerCluster.uuid).filter(SpeakerCluster.user_id == user_id).all()
-    cluster_uuids = [str(row[0]) for row in cluster_rows]
+    avatar_paths = [str(row[0]) for row in queries.avatar_paths(db, user_id) if row[0]]
+    speaker_uuids = [str(row[0]) for row in queries.speaker_uuids(db, user_id)]
+    profile_uuids = [str(row[0]) for row in queries.profile_uuids(db, user_id)]
+    cluster_uuids = [str(row[0]) for row in queries.cluster_uuids(db, user_id)]
 
     return AccountPurgePlan(
         files=files,

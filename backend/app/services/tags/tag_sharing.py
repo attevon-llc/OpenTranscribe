@@ -19,16 +19,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import OpenTranscribeError
-from app.models.group import UserGroup
-from app.models.group import UserGroupMember
 from app.models.sharing import TagShare
 from app.models.tag import Tag
-from app.models.user import User
 from app.services.access.platform_access import TenancyMode
 from app.services.access.platform_access import tenancy_mode
 from app.services.access.tenant_sharing import group_members_in_any_org
 from app.services.access.tenant_sharing import group_members_outside_org
 from app.services.access.tenant_sharing import user_in_tenant
+from app.services.tags.tag_sharing_queries import find_share
+from app.services.tags.tag_sharing_queries import get_share
+from app.services.tags.tag_sharing_queries import group_exists
+from app.services.tags.tag_sharing_queries import is_group_member
+from app.services.tags.tag_sharing_queries import user_exists
 
 logger = logging.getLogger(__name__)
 
@@ -40,31 +42,11 @@ class TagShareError(OpenTranscribeError):
     """A share could not be created as asked."""
 
 
-def get_tag(db: Session, tag_id: int) -> Tag:
-    """The tag row for an id the caller already proved writable (raises if it is gone)."""
-    return db.query(Tag).filter(Tag.id == tag_id).one()
-
-
-def get_share(db: Session, tag_id: int, share_uuid: UUID) -> TagShare | None:
-    """One grant on a tag by its public id, or None."""
-    return db.query(TagShare).filter(TagShare.tag_id == tag_id, TagShare.uuid == share_uuid).first()
-
-
-def list_shares(db: Session, tag_id: int) -> list[TagShare]:
-    """Every grant on a tag, newest first."""
-    return (
-        db.query(TagShare)
-        .filter(TagShare.tag_id == tag_id)
-        .order_by(TagShare.created_at.desc(), TagShare.id.desc())
-        .all()
-    )
-
-
 def _check_user_target(
     db: Session, tag: Tag, target_user_id: int, *, personal_tenant: bool
 ) -> None:
     """Raise :class:`TagShareError` unless ``target_user_id`` may receive ``tag``."""
-    if db.query(User).filter(User.id == target_user_id).first() is None:
+    if not user_exists(db, target_user_id):
         raise TagShareError("Unknown user")
     # Sharing with yourself is a no-op that would otherwise sit in the list
     # looking like a real grant.
@@ -87,17 +69,9 @@ def _check_group_target(
     db: Session, tag: Tag, target_group_id: int, *, shared_by_id: int, personal_tenant: bool
 ) -> None:
     """Raise :class:`TagShareError` unless ``target_group_id`` may receive ``tag``."""
-    if db.query(UserGroup).filter(UserGroup.id == target_group_id).first() is None:
+    if not group_exists(db, target_group_id):
         raise TagShareError("Unknown group")
-    is_member = (
-        db.query(UserGroupMember.id)
-        .filter(
-            UserGroupMember.group_id == target_group_id,
-            UserGroupMember.user_id == shared_by_id,
-        )
-        .first()
-    )
-    if is_member is None:
+    if not is_group_member(db, target_group_id, shared_by_id):
         raise TagShareError("You must be a member of the group to share with it")
     if tag.organization_id is not None:
         outside = group_members_outside_org(db, int(target_group_id), int(tag.organization_id))
@@ -165,15 +139,7 @@ def share_tag(
             db, tag, target_group_id, shared_by_id=shared_by_id, personal_tenant=personal_tenant
         )
 
-    existing = (
-        db.query(TagShare)
-        .filter(
-            TagShare.tag_id == tag.id,
-            TagShare.target_user_id == target_user_id,
-            TagShare.target_group_id == target_group_id,
-        )
-        .first()
-    )
+    existing = find_share(db, tag.id, target_user_id, target_group_id)
     if existing is not None:
         return existing
 
@@ -190,15 +156,7 @@ def share_tag(
     except IntegrityError:
         # Lost the race on `_tag_share_*_uc`; the winner's grant is equivalent.
         db.rollback()
-        winner = (
-            db.query(TagShare)
-            .filter(
-                TagShare.tag_id == tag.id,
-                TagShare.target_user_id == target_user_id,
-                TagShare.target_group_id == target_group_id,
-            )
-            .first()
-        )
+        winner = find_share(db, tag.id, target_user_id, target_group_id)
         if winner is None:
             raise
         return winner

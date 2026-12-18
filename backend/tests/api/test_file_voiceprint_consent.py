@@ -13,8 +13,8 @@ import pytest
 from fastapi import status
 from fixtures.api_responses import ok_json
 
-from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
 from app.models.media import MediaFile
 from app.models.task import Task
 from app.services.privacy import file_consent

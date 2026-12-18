@@ -22,8 +22,8 @@ import pytest
 from fastapi import status
 from starlette.requests import Request
 
-from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
 from app.models.comment import Comment

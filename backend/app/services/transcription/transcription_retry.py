@@ -51,10 +51,15 @@ from app.db.session_utils import end_read_transaction
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.files.file_route_queries import get_file_by_id
 from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.services.transcription.error_categorization_service import FailureClassification
+from app.services.transcription.transcription_task_queries import find_task
+from app.services.transcription.transcription_task_queries import find_task_for_update
+from app.services.transcription.transcription_task_queries import has_newer_transcription
+from app.services.transcription.transcription_task_queries import quiet_active_transcriptions
 from app.utils.error_classification import INFRASTRUCTURE_CATEGORIES
 from app.utils.error_classification import ErrorCategory
 from app.utils.error_classification import is_transient
@@ -96,7 +101,7 @@ def _retire_run(db: Session, task_id: str, file_uuid: str, message: str) -> None
     files in ERROR. The caller sets the file's status explicitly instead.
     """
     supersede_run(task_id, file_uuid)
-    task = db.query(Task).filter(Task.id == task_id).first()
+    task = find_task(db, task_id)
     if task is not None and task.status in ("pending", "in_progress"):
         now = datetime.now(UTC)
         task.status = "failed"
@@ -265,7 +270,7 @@ def finish_failed_run(task_id: str, file_id: int, failure: FailureClassification
         ``CANCELLED`` when the run was being cancelled and is now recorded as cancelled.
     """
     with session_scope() as db:
-        media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+        media_file = get_file_by_id(db, file_id)
         if media_file is None:
             update_task_status(
                 db, task_id, "failed", error_message=failure.user_message, completed=True
@@ -302,11 +307,7 @@ def run_cancel_requested(task_id: str, file_id: int | None) -> bool:
     """
     try:
         with session_scope() as db:
-            media_file = (
-                db.query(MediaFile).filter(MediaFile.id == file_id).first()
-                if file_id is not None
-                else None
-            )
+            media_file = get_file_by_id(db, file_id) if file_id is not None else None
             return _cancel_requested(media_file, task_id)
     except SQLAlchemyError as e:  # see docstring
         logger.warning("Could not read the cancel state of run %s: %s", task_id, e, exc_info=True)
@@ -353,11 +354,7 @@ def recover_overrun_run(db: Session, task: Task) -> RunOutcome | None:
     alive, so this is the run failing, not the run being lost. ``supersede_run`` arms the
     cooperative cancel so the hung stage stands down if it ever reaches a checkpoint.
     """
-    media_file = (
-        db.query(MediaFile).filter(MediaFile.id == task.media_file_id).first()
-        if task.media_file_id is not None
-        else None
-    )
+    media_file = get_file_by_id(db, task.media_file_id) if task.media_file_id is not None else None
     if media_file is None:
         return None
     return _finish(
@@ -402,31 +399,22 @@ def run_status(run_id: str) -> str:
     """
     try:
         with session_scope() as db:
-            task = db.query(Task).filter(Task.id == run_id).first()
+            task = find_task(db, run_id)
             if task is None:
                 return "unknown"
             if task.status not in ("pending", "in_progress"):
                 return "finished"
             media_file = (
-                db.query(MediaFile).filter(MediaFile.id == task.media_file_id).first()
-                if task.media_file_id is not None
-                else None
+                get_file_by_id(db, task.media_file_id) if task.media_file_id is not None else None
             )
             if _cancel_requested(media_file, run_id):
                 return "cancelled"
-            if task.media_file_id is not None and task.created_at is not None:
-                newer = (
-                    db.query(Task.id)
-                    .filter(
-                        Task.media_file_id == task.media_file_id,
-                        Task.task_type == "transcription",
-                        Task.id != run_id,
-                        Task.created_at > task.created_at,
-                    )
-                    .first()
-                )
-                if newer is not None:
-                    return "finished"
+            if (
+                task.media_file_id is not None
+                and task.created_at is not None
+                and has_newer_transcription(db, task.media_file_id, run_id, task.created_at)
+            ):
+                return "finished"
             return "current"
     except SQLAlchemyError as e:  # see docstring
         logger.warning("Could not read the state of run %s: %s", run_id, e, exc_info=True)
@@ -448,10 +436,10 @@ def allow_infra_requeue(file_uuid: str) -> tuple[bool, int]:
 def fail_interrupted_run(task_id: str) -> RunOutcome | None:
     """Fail a run whose infrastructure requeues are used up. None if the run is unknown."""
     with session_scope() as db:
-        task = db.query(Task).filter(Task.id == task_id).first()
+        task = find_task(db, task_id)
         if task is None or task.media_file_id is None:
             return None
-        media_file = db.query(MediaFile).filter(MediaFile.id == task.media_file_id).first()
+        media_file = get_file_by_id(db, task.media_file_id)
         if media_file is None:
             return None
         logger.error(
@@ -504,7 +492,7 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
     lock, so the reaper and the health check can never both dispatch a replacement for the
     same run), or the run is still inside its reclaim grace window (issue #1178).
     """
-    current = db.query(Task).filter(Task.id == task.id).with_for_update().first()
+    current = find_task_for_update(db, task.id)
     if current is None or current.status not in ("pending", "in_progress"):
         return None
     if _within_reclaim_grace(current):
@@ -524,7 +512,7 @@ def recover_lost_run(db: Session, task: Task) -> RunOutcome | None:
         # line, not lost, and re-dispatching it would run it twice. An unreadable broker
         # concludes nothing.
         return None
-    media_file = db.query(MediaFile).filter(MediaFile.id == task.media_file_id).first()
+    media_file = get_file_by_id(db, task.media_file_id)
     if media_file is None:
         return None
     if _cancel_requested(media_file, str(task.id)):
@@ -576,24 +564,14 @@ def recover_lost_runs(exclude: set[str]) -> int:
     """
     from datetime import timedelta
 
-    from sqlalchemy import or_
-
-    from app.core.task_liveness import TRANSCRIPTION_TASK_TYPE
     from app.core.task_liveness import RunState
     from app.core.task_liveness import probe_runs
 
     cutoff = datetime.now(UTC) - timedelta(seconds=task_recovery_config.BROKER_ORPHAN_STALE)
     acted = 0
     with session_scope() as db:
-        candidates = (
-            db.query(Task)
-            .filter(
-                Task.task_type == TRANSCRIPTION_TASK_TYPE,
-                Task.status.in_(["pending", "in_progress"]),
-                or_(Task.updated_at.is_(None), Task.updated_at < cutoff),
-                Task.created_at < _reclaim_cutoff(),
-            )
-            .all()
+        candidates = quiet_active_transcriptions(
+            db, updated_before=cutoff, created_before=_reclaim_cutoff()
         )
         ids = [str(t.id) for t in candidates if str(t.id) not in exclude]
         runs = probe_runs(ids)

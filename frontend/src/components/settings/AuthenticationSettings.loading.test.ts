@@ -21,6 +21,9 @@ vi.mock('$lib/api/authConfig', () => ({
   },
 }));
 
+vi.mock('$lib/api/registrySettings', () => ({
+  listRegistrySettings: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));

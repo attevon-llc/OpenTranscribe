@@ -10,7 +10,9 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.privacy import purge
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy import purge_report
+from app.services.privacy import purge_scope
+from app.services.privacy.purge_scope import PurgeScope
 
 
 def test_files_needs_ids():
@@ -99,29 +101,29 @@ def test_retention_is_the_only_exemption(db_session):
     scope = PurgeScope(kind="files", file_ids=(1,))
     assert (
         purge.targets_still_enabled(
-            db_session, scope, [purge.VOICEPRINTS], purge_reason=purge.RETENTION
+            db_session, scope, [purge_scope.VOICEPRINTS], purge_reason=purge_scope.RETENTION
         )
         == []
     )
     # Without the reason a files scope is never authorised by a privacy switch.
-    assert purge.targets_still_enabled(db_session, scope, [purge.VOICEPRINTS]) == [
-        purge.VOICEPRINTS
+    assert purge.targets_still_enabled(db_session, scope, [purge_scope.VOICEPRINTS]) == [
+        purge_scope.VOICEPRINTS
     ]
     with pytest.raises(ValueError):
-        purge.targets_still_enabled(db_session, scope, [purge.VOICEPRINTS], purge_reason="x")
+        purge.targets_still_enabled(db_session, scope, [purge_scope.VOICEPRINTS], purge_reason="x")
 
 
 def test_audit_event_carries_scope_and_reason(monkeypatch):
     events: list[dict] = []
-    monkeypatch.setattr(purge.audit_logger, "log", lambda **kw: events.append(kw))
-    purge.audit_purge(
+    monkeypatch.setattr(purge_report.audit_logger, "log", lambda **kw: events.append(kw))
+    purge_report.audit_purge(
         scope=PurgeScope(kind="files", file_ids=(4, 5)),
-        targets=[purge.VOICEPRINTS],
+        targets=[purge_scope.VOICEPRINTS],
         phase="pass_1_completed",
         actor_user_id=None,
         actor_username=None,
         task_id="t",
-        purge_reason=purge.RETENTION,
+        purge_reason=purge_scope.RETENTION,
     )
     assert len(events) == 1
     details = events[0]["details"]

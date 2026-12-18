@@ -58,9 +58,9 @@ def legal_acceptance_retention_sweep(self: Any) -> dict:  # bind=True signature
     Returns:
         ``{"status": "ok", "deleted": n, "truncated": bool}``.
     """
-    from app.auth.audit import AuditEventType
-    from app.auth.audit import AuditOutcome
     from app.auth.audit import audit_logger
+    from app.auth.audit_events import AuditEventType
+    from app.auth.audit_events import AuditOutcome
     from app.db.session_utils import session_scope
 
     with session_scope() as db:

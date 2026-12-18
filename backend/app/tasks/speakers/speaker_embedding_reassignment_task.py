@@ -20,9 +20,9 @@ from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
 from app.engine_client.errors import EngineError
 from app.engine_client.errors import Outcome
-from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.transcript_segment import TranscriptSegment
+from app.services.files.file_route_queries import get_file_by_id
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.voiceprint_upgrade import fingerprint as fp_check
@@ -194,7 +194,7 @@ def _load_reassignment_plan(
             )
             return {"skip": {"status": "skipped", "reason": "segment_too_short"}}
 
-        media_file = db.query(MediaFile).filter(MediaFile.id == segment.media_file_id).first()
+        media_file = get_file_by_id(db, segment.media_file_id)
         if not media_file:
             logger.error(f"Media file not found for segment {segment_uuid}")
             return {"skip": {"status": "error", "reason": "media_file_not_found"}}

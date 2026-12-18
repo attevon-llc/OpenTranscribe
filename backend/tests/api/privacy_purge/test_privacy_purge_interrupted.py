@@ -27,6 +27,7 @@ from app.core.celery_beat import BEAT_SCHEDULE
 from app.models.speaker import SpeakerCluster
 from app.models.task import Task
 from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_purge import ME_PURGE
 from tests.fixtures.privacy_purge import REVERIFY_LEASE_KEY
@@ -178,7 +179,7 @@ def _pending_purge(gov, opensearch, *, task_status: str, age_seconds: float) -> 
     gov.db.add(
         PrivacyPurgePending(
             task_id=task_id,
-            scope=purge.PurgeScope(
+            scope=purge_scope.PurgeScope(
                 "user", organization_id=gov.org.id, user_id=gov.alice.id
             ).to_payload(),
             cluster_uuids=[cluster_uuid],

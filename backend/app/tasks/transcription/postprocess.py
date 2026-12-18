@@ -113,11 +113,10 @@ _NO_WORK_STATUSES = frozenset({"error", "cancelled", SUPERSEDED})
 
 def _run_completed(task_id: str) -> bool:
     try:
-        from app.models.task import Task
+        from app.services.transcription.pipeline_run_queries import task_status
 
         with session_scope() as db:
-            row = db.query(Task.status).filter(Task.id == task_id).first()
-            return row is not None and row[0] == "completed"
+            return task_status(db, task_id) == "completed"
     except SQLAlchemyError:  # only decides whether to drop two Redis keys early
         logger.warning("Could not read the status of run %s", task_id, exc_info=True)
         return False
@@ -458,12 +457,12 @@ def _fire_completion_metering(
         success: Whether the run completed successfully.
     """
     try:
-        from app.models.media import MediaFile as _MediaFile
+        from app.services.files.file_route_queries import get_file_by_id
 
         from .hooks import CompletionContext
         from .hooks import fire_transcription_complete
 
-        media_file = db.query(_MediaFile).filter(_MediaFile.id == file_id).first()
+        media_file = get_file_by_id(db, file_id)
         fire_transcription_complete(
             CompletionContext(
                 file_id=file_id,

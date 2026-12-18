@@ -28,7 +28,7 @@ from app.services.tags import tag_service
 from app.services.tags.tag_bulk import ADD_TAG_ACTION
 from app.services.tags.tag_bulk import BulkTagger
 from app.services.tags.tag_bulk import BulkTagOutcome
-from app.services.tags.tag_fold import lock_tags
+from app.services.tags.tag_fold_queries import lock_tags
 from app.services.tags.tag_scope import TagScope
 from app.services.tags.tag_service import TagChange
 

@@ -19,6 +19,7 @@ from app.models.organization_policy import OrganizationPolicy
 from app.models.speaker import Speaker
 from app.models.task import Task
 from app.services.privacy import purge
+from app.services.privacy import purge_scope
 from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_purge import BODY
 from tests.fixtures.privacy_purge import ORG_PURGE
@@ -277,7 +278,7 @@ def test_a_cleared_suggestion_that_was_the_label_refreshes_the_label_and_the_ind
 
 def test_the_policy_is_fail_closed_when_it_cannot_be_read(gov, monkeypatch):
     turn_off(gov.db, gov.org)
-    scope = purge.PurgeScope("organization", organization_id=gov.org.id)
+    scope = purge_scope.PurgeScope("organization", organization_id=gov.org.id)
     assert purge.targets_still_enabled(gov.db, scope, ["voiceprints"]) == []  # control
 
     def broken(*args, **kwargs):
@@ -289,14 +290,14 @@ def test_the_policy_is_fail_closed_when_it_cannot_be_read(gov, monkeypatch):
 
 def test_a_scope_cannot_be_built_without_what_it_needs():
     with pytest.raises(ValueError):
-        purge.PurgeScope("organization")
+        purge_scope.PurgeScope("organization")
     with pytest.raises(ValueError):
-        purge.PurgeScope("user")
+        purge_scope.PurgeScope("user")
     with pytest.raises(ValueError):
-        purge.PurgeScope("instance_all", organization_id=1)
+        purge_scope.PurgeScope("instance_all", organization_id=1)
     with pytest.raises(ValueError):
         # Off-contract kind on purpose: the constructor must refuse a scope it does not know.
-        purge.PurgeScope(cast(purge.ScopeKind, "everyone"))
+        purge_scope.PurgeScope(cast(purge_scope.ScopeKind, "everyone"))
 
 
 # --------------------------------------------------------------------------- #

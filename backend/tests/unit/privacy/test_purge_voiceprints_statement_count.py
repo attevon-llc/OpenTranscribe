@@ -14,7 +14,7 @@ import pytest
 from app_plan import capture
 
 from app.models.speaker import SpeakerProfile
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy.purge_scope import PurgeScope
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
 from tests.fixtures.speaker_cleanup_seams import make_cluster
 from tests.fixtures.speaker_cleanup_seams import make_file

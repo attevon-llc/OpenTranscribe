@@ -99,14 +99,14 @@ def test_without_a_protected_row_the_lowest_id_keeps_the_key(world):
 def test_a_row_held_after_the_plan_was_read_is_left_as_it_stands(world, monkeypatch):
     db, ids, _ = world
     before = _paths(db, ids[1])
-    real = cli._protected_ids
+    real = cli.protected_ids
 
     def stale_plan(session, file_ids):
         found = real(session, file_ids)
         _protect(session, ids[1], "legal_hold")  # the hold lands between the plan and the write
         return found
 
-    monkeypatch.setattr(cli, "_protected_ids", stale_plan)
+    monkeypatch.setattr(cli, "protected_ids", stale_plan)
     report = cli.split_shared_storage_paths(apply=True)
 
     assert _paths(db, ids[1]) == before

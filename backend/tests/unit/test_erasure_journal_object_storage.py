@@ -27,7 +27,8 @@ from typing import Any
 import pytest
 
 from app.models.erasure import ErasureLedgerEntry
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import ledger
+from app.services.privacy import ledger_journal
 from tests.audit_maintenance import audit_maintenance
 
 _S3_ABSENT = os.environ.get("SKIP_S3", "True").lower() == "true"
@@ -93,7 +94,7 @@ def object_journal(request, tmp_path, monkeypatch):
     # Nothing between creating the real bucket and the try that removes it.
     client = _real_store(bucket) if real else _InMemoryObjectStore()
     try:
-        monkeypatch.setattr(ledger, "_journal_storage", lambda: (client, bucket))
+        monkeypatch.setattr(ledger_journal, "_journal_storage", lambda: (client, bucket))
         yield SimpleNamespace(client=client, bucket=bucket)
     finally:
         if real:
@@ -136,12 +137,12 @@ def test_the_journal_lands_in_object_storage_when_the_filesystem_is_read_only(
     )
     assert entry is not None
 
-    record = _read(object_journal, ledger.journal_object_name(str(entry.uuid)))
+    record = _read(object_journal, ledger_journal.journal_object_name(str(entry.uuid)))
 
     assert record["uuid"] == str(entry.uuid)
     assert record["subject_user_id"] == int(user.id)
     assert user.email not in json.dumps(record), "the journal must not copy personal data"
-    assert not ledger.journal_path().exists()
+    assert not ledger_journal.journal_path().exists()
 
 
 def test_restore_reopens_an_entry_the_database_lost_and_is_idempotent(db_session, object_journal):

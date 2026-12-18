@@ -8,21 +8,15 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.savepoint import isolated
 from app.models.tag import FileTag
-from app.models.tag import Tag
 from app.services.holds.hold_guard import assert_content_mutable
+from app.services.tags.tag_files_queries import association
 
 logger = logging.getLogger(__name__)
-
-
-def _association(db: Session, file_id: int, tag_id: int) -> FileTag | None:
-    query = select(FileTag).where(FileTag.media_file_id == file_id, FileTag.tag_id == tag_id)
-    return db.scalars(query).first()
 
 
 def attach(
@@ -58,7 +52,7 @@ def attach(
     """
     if enforce_hold:
         assert_content_mutable(db, [file_id])
-    if _association(db, file_id, tag_id) is not None:
+    if association(db, file_id, tag_id) is not None:
         return False
     link = FileTag(media_file_id=file_id, tag_id=tag_id, source=source, ai_confidence=confidence)
 
@@ -84,19 +78,8 @@ def detach(db: Session, file_id: int, tag_id: int) -> bool:
         HoldRefusedError: The file is under a hold.
     """
     assert_content_mutable(db, [file_id])
-    link = _association(db, file_id, tag_id)
+    link = association(db, file_id, tag_id)
     if link is None:
         return False
     db.delete(link)
     return True
-
-
-def attached_tag_named(db: Session, file_id: int, name: str) -> Tag | None:
-    """The tag on the file whose stored name is exactly ``name`` (lowest id first)."""
-    return db.scalars(
-        select(Tag)
-        .join(FileTag, FileTag.tag_id == Tag.id)
-        .where(FileTag.media_file_id == file_id, Tag.name == name)
-        .order_by(Tag.id)
-        .limit(1)
-    ).first()

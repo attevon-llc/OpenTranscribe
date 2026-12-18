@@ -27,19 +27,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlalchemy import exists
-from sqlalchemy import or_
-from sqlalchemy import select
-
-from app.core.enums import FileStatus
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
-from app.models.transcript_segment import TranscriptSegment
+from app.services.speakers.speaker_label_queries import files_with_stale_speaker_labels
+from app.services.speakers.speaker_label_queries import stale_label_speakers_by_file
 from app.services.system.system_settings_service import get_setting
 from app.services.system.system_settings_service import get_setting_int
 from app.services.system.system_settings_service import set_setting
-from app.utils.speaker_labels import DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD
-from app.utils.speaker_name_rules import EMBEDDING_SUGGESTION_SOURCES
 
 logger = logging.getLogger(__name__)
 
@@ -49,20 +41,6 @@ BATCH_SIZE = 100
 
 COMPLETE_FLAG_KEY = "speaker_label_provenance_backfill_complete"
 CURSOR_KEY = "speaker_label_provenance_backfill_after_id"
-
-
-def _stale_speaker_clause() -> Any:
-    """Speakers whose old canonical label was a non-voiceprint suggestion."""
-    return (
-        Speaker.suggested_name.isnot(None),
-        Speaker.suggested_name != "",
-        Speaker.confidence >= DEFAULT_SUGGESTION_CONFIDENCE_THRESHOLD,
-        or_(Speaker.display_name.is_(None), Speaker.display_name == ""),
-        or_(
-            Speaker.suggestion_source.is_(None),
-            Speaker.suggestion_source.notin_(sorted(EMBEDDING_SUGGESTION_SOURCES)),
-        ),
-    )
 
 
 def backfill_llm_suggested_labels(db: Any, stats: dict[str, Any]) -> None:
@@ -84,24 +62,7 @@ def backfill_llm_suggested_labels(db: Any, stats: dict[str, Any]) -> None:
     from app.tasks.ingest_artifacts.ingest_artifacts_task import dispatch_file_facts
 
     after_id = get_setting_int(db, CURSOR_KEY, 0)
-    has_segments = exists(
-        select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == MediaFile.id)
-    )
-    has_stale_speaker = exists(
-        select(Speaker.id).where(Speaker.media_file_id == MediaFile.id, *_stale_speaker_clause())
-    )
-    files = (
-        db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-        .filter(
-            MediaFile.id > after_id,
-            MediaFile.status == FileStatus.COMPLETED,
-            has_segments,
-            has_stale_speaker,
-        )
-        .order_by(MediaFile.id)
-        .limit(BATCH_SIZE)
-        .all()
-    )
+    files = files_with_stale_speaker_labels(db, after_id, BATCH_SIZE)
     if not files:
         set_setting(
             db,
@@ -114,15 +75,14 @@ def backfill_llm_suggested_labels(db: Any, stats: dict[str, Any]) -> None:
         logger.info("speaker label backfill complete -- flag set, will not run again")
         return
 
+    stale_by_file = stale_label_speakers_by_file(db, [int(f[0]) for f in files])
     handled_through = after_id
     queued = 0
     for file_id, file_uuid, user_id in files:
         # The persisted column the Speaker API echoes was written from the old rule. It
         # describes the data, so it is policy-free (voiceprint_names=True): hiding is decided
         # per read, never written down (#1280 D5).
-        for speaker in (
-            db.query(Speaker).filter(Speaker.media_file_id == file_id, *_stale_speaker_clause())
-        ).all():
+        for speaker in stale_by_file.get(int(file_id), []):
             speaker.resolved_display_name = SpeakerStatusService.compute_speaker_status(
                 speaker, voiceprint_names=True
             )["resolved_display_name"]

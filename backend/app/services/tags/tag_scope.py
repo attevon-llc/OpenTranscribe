@@ -13,24 +13,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Literal
-from uuid import UUID
 
 from sqlalchemy import ColumnElement
-from sqlalchemy import Select
 from sqlalchemy import and_
 from sqlalchemy import or_
-from sqlalchemy import select
 from sqlalchemy.orm import InstrumentedAttribute
-from sqlalchemy.orm import Session
 
-from app.models.group import UserGroupMember
-from app.models.media import MediaFile
-from app.models.sharing import TagShare
-from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.schemas.tag import Tag as TagSchema
-from app.services.access.permission_service import PermissionService
-from app.services.files.file_availability import available_pred
 
 if TYPE_CHECKING:
     from app.services.access.request_context import RequestContext
@@ -95,10 +85,11 @@ def tenant_bound_or_system(organization_id: int | None) -> ColumnElement[bool]:
     Used where the question is "may this tag sit on a file of that tenant", which does not
     depend on the caller.
     """
-    return or_(_in_tenant_of_anyone(organization_id), system_tag())
+    return or_(in_tenant_of_anyone(organization_id), system_tag())
 
 
-def _in_tenant_of_anyone(organization_id: int | None) -> ColumnElement[bool]:
+def in_tenant_of_anyone(organization_id: int | None) -> ColumnElement[bool]:
+    """Rows stamped with ``organization_id`` whoever created them (NULL: every personal row)."""
     if organization_id is not None:
         return Tag.organization_id == organization_id
     return Tag.organization_id.is_(None)
@@ -144,17 +135,6 @@ class TagScope:
     def of(cls, ctx: RequestContext) -> TagScope:
         """The scope of an authenticated request."""
         return cls(user_id=ctx.user.id, organization_id=ctx.org_id)
-
-    def openable_file_ids(self, db: Session) -> Select[tuple[int]]:
-        """``SELECT`` of the files this user may open in this tenant (owned, shared, gated).
-
-        Trash and quarantine are not applied; callers add them where they matter. The
-        permission method is resolved on every call, so a failure inside it reaches the caller.
-        """
-        granted = PermissionService.get_accessible_file_ids_subquery(
-            db, self.user_id, organization_id=self.organization_id
-        )
-        return select(granted)
 
 
 @dataclass(frozen=True)
@@ -223,39 +203,3 @@ def tag_ownership(tag: Tag, user_id: int) -> TagOwnership:
     if tag.user_id == user_id:
         return OWNERSHIP_MINE
     return OWNERSHIP_SHARED_WITH_ME
-
-
-def shared_with(user_id: int) -> Select[tuple[int]]:
-    """Ids of the tags granted to the caller, directly or through a group they belong to."""
-    caller_groups = select(UserGroupMember.group_id).where(UserGroupMember.user_id == user_id)
-    return select(TagShare.tag_id).where(
-        or_(TagShare.target_user_id == user_id, TagShare.target_group_id.in_(caller_groups))
-    )
-
-
-def visible_to(db: Session, user_id: int, organization_id: int | None) -> ColumnElement[bool]:
-    """Every tag the caller can see: their own, system, granted, or on a file they can open.
-
-    The last two arms stay inside the request tenant, and a file only counts while it is
-    neither trashed nor quarantined.
-    """
-    openable = TagScope(user_id, organization_id).openable_file_ids(db)
-    on_open_file = (
-        select(FileTag.tag_id)
-        .join(MediaFile, MediaFile.id == FileTag.media_file_id)
-        .where(FileTag.media_file_id.in_(openable), available_pred())
-    )
-    reached = or_(Tag.id.in_(shared_with(user_id)), Tag.id.in_(on_open_file))
-    return or_(
-        owned_or_system(user_id, organization_id),
-        and_(_in_tenant_of_anyone(organization_id), reached),
-    )
-
-
-def visible_tag_id(
-    db: Session, tag_uuid: UUID, user_id: int, organization_id: int | None
-) -> int | None:
-    """Internal id of the tag with this public id when the caller can see it, else None."""
-    return db.scalar(
-        select(Tag.id).where(Tag.uuid == tag_uuid, visible_to(db, user_id, organization_id))
-    )

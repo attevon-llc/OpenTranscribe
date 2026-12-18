@@ -143,17 +143,31 @@ class ReviewRow:
     candidate_profile_uuid: str | None
 
 
-_REVIEW_SELECT = """
+_REVIEW_COLUMNS = """
     SELECT r.id, r.uuid, r.run_id, r.reason, r.confidence, r.created_at, r.resolved_at,
            r.resolution, r.speaker_id, sp.uuid AS speaker_uuid, r.media_file_id,
            mf.uuid AS media_file_uuid, r.owner_user_id, r.organization_id,
            r.current_profile_id, cp.uuid AS current_profile_uuid,
            r.candidate_profile_id, kp.uuid AS candidate_profile_uuid
-    FROM speaker_identity_review r
+"""
+_REVIEW_JOINS = """
     JOIN speaker sp ON sp.id = r.speaker_id
     JOIN media_file mf ON mf.id = r.media_file_id
     LEFT JOIN speaker_profile cp ON cp.id = r.current_profile_id
     LEFT JOIN speaker_profile kp ON kp.id = r.candidate_profile_id
+"""
+_REVIEW_SELECT = _REVIEW_COLUMNS + "FROM speaker_identity_review r" + _REVIEW_JOINS
+#: Each organization's newest ``:limit`` open reviews in ONE statement: a LATERAL probe of
+#: ``ix_speaker_identity_review_org_open`` per organization id, so no per-organization round trip.
+_ORG_REVIEW_SOURCE = """
+    FROM (
+        SELECT l.* FROM unnest(CAST(:orgs AS integer[])) AS o(org_id)
+        CROSS JOIN LATERAL (
+            SELECT r2.* FROM speaker_identity_review r2
+            WHERE r2.organization_id = o.org_id AND r2.resolved_at IS NULL {after}
+            ORDER BY r2.created_at DESC, r2.id DESC LIMIT :limit
+        ) l
+    ) r
 """
 _REVIEW_PAGE = """
     WHERE {scope} AND r.resolved_at IS NULL {after}
@@ -182,6 +196,23 @@ def _review_scan(
     return [_review_row(r) for r in rows]
 
 
+def _review_scan_orgs(
+    db: Session, org_ids: Sequence[int], after: ReviewCursor | None, limit: int
+) -> list[ReviewRow]:
+    """The newest ``limit`` open reviews across ``org_ids``, newest first (one statement)."""
+    seek = "AND (r2.created_at, r2.id) < (:after_at, :after_id)" if after else ""
+    bound: dict[str, Any] = {"orgs": list(org_ids), "limit": limit}
+    if after:
+        bound.update(after_at=after.created_at, after_id=after.id)
+    sql = (
+        _REVIEW_COLUMNS
+        + _ORG_REVIEW_SOURCE.format(after=seek)
+        + _REVIEW_JOINS
+        + " ORDER BY r.created_at DESC, r.id DESC LIMIT :limit"
+    )
+    return [_review_row(r) for r in db.execute(text(sql), bound).mappings().all()]
+
+
 def list_reviews(
     db: Session, scope: ReviewScope, after: ReviewCursor | None = None, limit: int = 50
 ) -> list[ReviewRow]:
@@ -197,8 +228,8 @@ def list_reviews(
     if scope.owner_user_id is not None:
         owner_sql, owner_params = _owner_clause(scope)
         streams.append(_review_scan(db, owner_sql, owner_params, after, size))
-    for org_id in scope.organization_ids:
-        streams.append(_review_scan(db, "r.organization_id = :org", {"org": org_id}, after, size))
+    if scope.organization_ids:
+        streams.append(_review_scan_orgs(db, scope.organization_ids, after, size))
     merged = heapq.merge(*streams, key=lambda r: (r.created_at, r.id), reverse=True)
     seen: set[int] = set()
     page: list[ReviewRow] = []
@@ -219,15 +250,15 @@ def count_open_reviews(db: Session, scope: ReviewScope) -> int:
         _, owner_params = _owner_clause(scope)
         sql = _COUNT_OWN_IN_TENANT if scope.tenant_scoped else _COUNT_OWN
         total += int(db.execute(text(sql), owner_params).scalar_one())
-    for org_id in scope.organization_ids:
+    if scope.organization_ids:
         total += int(
             db.execute(
                 text(
                     "SELECT count(*) FROM speaker_identity_review "
-                    "WHERE organization_id = :org AND resolved_at IS NULL "
+                    "WHERE organization_id = ANY(:orgs) AND resolved_at IS NULL "
                     "AND owner_user_id IS DISTINCT FROM :owner"
                 ),
-                {"org": org_id, "owner": scope.owner_user_id},
+                {"orgs": list(set(scope.organization_ids)), "owner": scope.owner_user_id},
             ).scalar_one()
         )
     return total

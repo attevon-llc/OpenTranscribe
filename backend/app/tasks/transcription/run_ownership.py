@@ -35,7 +35,8 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session_utils import session_scope
-from app.models.task import Task
+from app.services.jobs.task_endpoint_queries import get_task
+from app.services.transcription.pipeline_run_queries import newer_transcription_task_id
 from app.utils.task_utils import TASK_STATUS_COMPLETED
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import TASK_STATUS_SKIPPED
@@ -101,19 +102,10 @@ def replaced_by_newer_run(task_id: str) -> bool:
     """
     try:
         with session_scope() as db:
-            task = db.query(Task).filter(Task.id == task_id).first()
+            task = get_task(db, task_id)
             if task is None or task.media_file_id is None or task.created_at is None:
                 return False
-            newer = (
-                db.query(Task.id)
-                .filter(
-                    Task.media_file_id == task.media_file_id,
-                    Task.task_type == "transcription",
-                    Task.id != task_id,
-                    Task.created_at > task.created_at,
-                )
-                .first()
-            )
+            newer = newer_transcription_task_id(db, task.media_file_id, task_id, task.created_at)
             return newer is not None
     except _STATE_READ_ERRORS:  # see docstring
         logger.warning("Could not check whether run %s was replaced", task_id, exc_info=True)
@@ -129,7 +121,7 @@ def _read_superseded_reason(task_id: str) -> tuple[str | None, int | None]:
 
 def _read_db_superseded_reason(task_id: str) -> tuple[str | None, int | None]:
     with session_scope() as db:
-        task = db.query(Task).filter(Task.id == task_id).first()
+        task = get_task(db, task_id)
         if task is None:
             return None, None
         file_id = int(task.media_file_id) if task.media_file_id is not None else None
@@ -137,18 +129,9 @@ def _read_db_superseded_reason(task_id: str) -> tuple[str | None, int | None]:
             return f"its Task is already {task.status}", file_id
         if file_id is None or task.created_at is None:
             return None, file_id
-        newer = (
-            db.query(Task.id)
-            .filter(
-                Task.media_file_id == file_id,
-                Task.task_type == "transcription",
-                Task.id != task_id,
-                Task.created_at > task.created_at,
-            )
-            .first()
-        )
+        newer = newer_transcription_task_id(db, file_id, task_id, task.created_at)
         if newer is not None:
-            return f"a newer transcription ({newer[0]}) replaced it", file_id
+            return f"a newer transcription ({newer}) replaced it", file_id
         return None, file_id
 
 

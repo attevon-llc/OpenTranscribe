@@ -19,13 +19,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlalchemy import func
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.transcript_segment import TranscriptSegment
 from app.scripts.corpus_injection import eval_rows
+from app.scripts.corpus_injection import injector_queries as q
 from app.scripts.corpus_injection.model import InjectionRecord
 from app.services.transcript_import import ids
 from app.services.transcript_import import rows as rowbuild
@@ -94,18 +92,12 @@ def _is_unchanged(db: Session, existing: MediaFile, digest: str) -> bool:
     prior = (existing.metadata_important or {}).get(RAG_EVAL_KEY, {})
     if prior.get("content_sha256") != digest:
         return False
-    has_segments = db.scalar(
-        select(TranscriptSegment.id).where(TranscriptSegment.media_file_id == existing.id).limit(1)
-    )
-    return has_segments is not None
+    return q.has_segments(db, existing.id)
 
 
 def _is_protected(db: Session, file_id: int) -> bool:
     """Whether the file is held or quarantined (``purge_file_guard.protected_file_pred``)."""
-    from app.services.privacy.purge_file_guard import protected_file_pred
-
-    query = select(MediaFile.id).where(MediaFile.id == file_id, protected_file_pred())
-    return db.execute(query).first() is not None
+    return q.is_protected_file(db, file_id)
 
 
 def _left_alone(
@@ -113,14 +105,7 @@ def _left_alone(
 ) -> tuple[InjectionRecord, TurnRows]:
     """The record and turn table of a file this run does not rewrite (``action`` says why)."""
     _, turn_rows, nudged = rowbuild.build_segment_rows(doc, seed, media_file_id=existing.id)
-    stored = int(
-        db.scalar(
-            select(func.count(TranscriptSegment.id)).where(
-                TranscriptSegment.media_file_id == existing.id
-            )
-        )
-        or 0
-    )
+    stored = q.count_segments(db, existing.id)
     record = _record(doc, existing, digest, action, stored)
     record.extra["duplicate_spans_nudged"] = nudged
     return record, turn_rows
@@ -147,7 +132,7 @@ def inject_meeting(
     digest = ids.content_sha256(doc.turns)
     file_uuid = ids.file_uuid(doc.corpus, doc.meeting_id, seed)
 
-    existing = db.execute(select(MediaFile).where(MediaFile.uuid == file_uuid)).scalar_one_or_none()
+    existing = q.find_file_by_uuid(db, file_uuid)
     if existing is not None and _is_protected(db, int(existing.id)):
         # A legal hold or a quarantine freezes the file as it stands (``hold_guard``), even an
         # injected one: not even the recorded date is refreshed.

@@ -6,10 +6,12 @@ transaction.
 
 import uuid as uuid_pkg
 from collections.abc import Sequence
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
+from app.models.task import Task
 from app.models.topic import TopicSuggestion
 from app.models.upload_batch import UploadBatch
 
@@ -17,6 +19,21 @@ from app.models.upload_batch import UploadBatch
 def suggestion_for_file(db: Session, media_file_id: int) -> TopicSuggestion | None:
     """The stored AI suggestion row for a file, if one exists."""
     return db.query(TopicSuggestion).filter(TopicSuggestion.media_file_id == media_file_id).first()
+
+
+def topic_extraction_in_flight(db: Session, file_id: int, since: datetime) -> bool:
+    """Whether a topic-extraction task of the file is pending or running and was created at or after ``since``."""
+    row = (
+        db.query(Task.id)
+        .filter(
+            Task.media_file_id == file_id,
+            Task.task_type == "topic_extraction",
+            Task.status.in_(("pending", "in_progress")),
+            Task.created_at >= since,
+        )
+        .first()
+    )
+    return row is not None
 
 
 def link_files_to_new_batch(

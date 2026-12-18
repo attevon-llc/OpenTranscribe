@@ -34,11 +34,11 @@ from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import get_by_uuid
 from app.services.tags.tag_service import TagChange
 from app.services.tags.tag_sharing import TagShareError
-from app.services.tags.tag_sharing import get_share
-from app.services.tags.tag_sharing import get_tag
-from app.services.tags.tag_sharing import list_shares
 from app.services.tags.tag_sharing import revoke_share
 from app.services.tags.tag_sharing import share_tag
+from app.services.tags.tag_sharing_queries import get_share
+from app.services.tags.tag_sharing_queries import get_tag
+from app.services.tags.tag_sharing_queries import list_shares
 
 
 def _audit_tag_share(

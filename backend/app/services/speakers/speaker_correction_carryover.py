@@ -38,6 +38,12 @@ from collections.abc import Iterable
 
 from sqlalchemy.orm import Session
 
+from app.services.speakers.speaker_correction_queries import blacklist_rows
+from app.services.speakers.speaker_correction_queries import cannot_link_rows
+from app.services.speakers.speaker_correction_queries import carryover_rows
+from app.services.speakers.speaker_correction_queries import file_speaker_ids
+from app.services.speakers.speaker_correction_queries import segment_spans
+
 logger = logging.getLogger(__name__)
 
 #: A new speaker inherits a correction when at least this share of its own speech lies
@@ -79,22 +85,9 @@ def spans_overlap(a: Spans, b: Spans) -> float:
 
 def spans_by_speaker(db: Session, media_file_id: int) -> dict[int, Spans]:
     """Each speaker's merged spans of transcribed speech in a file, by speaker id."""
-    from app.models.transcript_segment import TranscriptSegment
-
     raw: dict[int, list[tuple[float, float]]] = defaultdict(list)
-    for speaker_id, start, end in (
-        db.query(
-            TranscriptSegment.speaker_id, TranscriptSegment.start_time, TranscriptSegment.end_time
-        )
-        .filter(
-            TranscriptSegment.media_file_id == media_file_id,
-            TranscriptSegment.speaker_id.isnot(None),
-        )
-        .all()
-    ):
-        if speaker_id is None:
-            continue
-        raw[int(speaker_id)].append((float(start), float(end)))
+    for speaker_id, start, end in segment_spans(db, media_file_id):
+        raw[speaker_id].append((start, end))
     return {sid: merged_spans(spans) for sid, spans in raw.items()}
 
 
@@ -108,46 +101,19 @@ def stash_file_corrections(db: Session, media_file_id: int) -> int:
     Returns:
         The number of corrections carried.
     """
-    from sqlalchemy import or_
-
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerCannotLink
     from app.models.speaker import SpeakerCorrectionCarryover
-    from app.models.speaker import SpeakerProfileBlacklist
 
-    file_speakers = {
-        int(r[0]) for r in db.query(Speaker.id).filter(Speaker.media_file_id == media_file_id)
-    }
+    file_speakers = file_speaker_ids(db, media_file_id)
     if not file_speakers:
         return 0
     ids = sorted(file_speakers)
     # (speaker of this file, profile, partner of another file, reason)
     corrections: list[tuple[int, int | None, int | None, str | None]] = [
-        (int(sid), int(pid), None, reason)
-        for sid, pid, reason in db.query(
-            SpeakerProfileBlacklist.speaker_id,
-            SpeakerProfileBlacklist.profile_id,
-            SpeakerProfileBlacklist.reason,
-        )
-        .filter(SpeakerProfileBlacklist.speaker_id.in_(ids))
-        .all()
+        (sid, pid, None, reason) for sid, pid, reason in blacklist_rows(db, ids)
     ]
     seen_pairs: set[tuple[int, int]] = set()
-    for a, b, reason in (
-        db.query(
-            SpeakerCannotLink.speaker_id,
-            SpeakerCannotLink.cannot_link_speaker_id,
-            SpeakerCannotLink.reason,
-        )
-        .filter(
-            or_(
-                SpeakerCannotLink.speaker_id.in_(ids),
-                SpeakerCannotLink.cannot_link_speaker_id.in_(ids),
-            )
-        )
-        .all()
-    ):
-        mine, partner = (int(a), int(b)) if int(a) in file_speakers else (int(b), int(a))
+    for a, b, reason in cannot_link_rows(db, ids):
+        mine, partner = (a, b) if a in file_speakers else (b, a)
         if partner in file_speakers or (mine, partner) in seen_pairs:
             continue
         seen_pairs.add((mine, partner))
@@ -189,21 +155,13 @@ def reapply_file_corrections(db: Session, media_file_id: int) -> int:
     Returns:
         The number of (speaker, correction) pairs recorded.
     """
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerCorrectionCarryover
     from app.services.speakers.speaker_identity_rules import REASON_UNASSIGNED
     from app.services.speakers.speaker_identity_rules import record_unassignment
 
-    rows = (
-        db.query(SpeakerCorrectionCarryover)
-        .filter(SpeakerCorrectionCarryover.media_file_id == media_file_id)
-        .all()
-    )
+    rows = carryover_rows(db, media_file_id)
     if not rows:
         return 0
-    file_speakers = {
-        int(r[0]) for r in db.query(Speaker.id).filter(Speaker.media_file_id == media_file_id)
-    }
+    file_speakers = file_speaker_ids(db, media_file_id)
     spans = {
         sid: own for sid, own in spans_by_speaker(db, media_file_id).items() if sid in file_speakers
     }

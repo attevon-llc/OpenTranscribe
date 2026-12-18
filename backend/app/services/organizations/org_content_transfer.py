@@ -44,9 +44,9 @@ from kombu.exceptions import OperationalError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.audit import AuditOutcome
 from app.auth.audit_events import TENANT_SCOPE_ORG
 from app.auth.audit_events import AuditEventType
+from app.auth.audit_events import AuditOutcome
 from app.models.collection import Collection
 from app.models.custom_vocabulary import CustomVocabulary
 from app.models.group import UserGroup

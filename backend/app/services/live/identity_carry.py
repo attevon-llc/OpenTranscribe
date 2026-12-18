@@ -31,12 +31,7 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from sqlalchemy import delete
-from sqlalchemy import select
-
-from app.models.media import MediaFile
-from app.models.speaker import Speaker
-from app.models.speaker import SpeakerProfile
+from app.services.live import identity_carry_queries as queries
 from app.services.speakers.speaker_correction_carryover import Spans
 from app.services.speakers.speaker_correction_carryover import spans_by_speaker
 from app.services.speakers.speaker_correction_carryover import spans_length
@@ -83,10 +78,7 @@ def stash_live_draft(db: Session, media_file_id: int) -> DraftState | None:
     Call it while the draft's segments and speaker rows still exist. Only a file that is a live
     recording and already holds segments (the draft) has anything to carry.
     """
-    is_live = db.execute(
-        select(MediaFile.live).where(MediaFile.id == media_file_id)
-    ).scalar_one_or_none()
-    if not is_live:
+    if not queries.file_is_live(db, media_file_id):
         return None
     spans = spans_by_speaker(db, media_file_id)
     if not spans:
@@ -103,7 +95,7 @@ def stash_live_draft(db: Session, media_file_id: int) -> DraftState | None:
             else None,
             spans=spans[int(speaker.id)],
         )
-        for speaker in db.execute(select(Speaker).where(Speaker.id.in_(sorted(spans)))).scalars()
+        for speaker in queries.speakers_by_ids(db, sorted(spans))
         if is_person_verified(speaker)
         and (is_assigned_speaker_name(speaker.display_name) or speaker.profile_id is not None)
     )
@@ -148,7 +140,7 @@ def carry_confirmed_identities(db: Session, media_file_id: int, draft: DraftStat
             _give(db, speaker_id, draft.confirmed[index])
     orphans = sorted(draft.speaker_ids - set(new))
     if orphans:
-        db.execute(delete(Speaker).where(Speaker.id.in_(orphans)))
+        queries.delete_speakers(db, orphans)
     db.flush()
     logger.info(
         "Carried %d of %d confirmed live identities to the batch transcript of file %s",
@@ -161,7 +153,7 @@ def carry_confirmed_identities(db: Session, media_file_id: int, draft: DraftStat
 
 def _clear(db: Session, speaker_id: int) -> None:
     """Take a name the draft's numbering gave this row off it (the batch's row is another voice)."""
-    speaker = db.get(Speaker, speaker_id)
+    speaker = queries.get_speaker(db, speaker_id)
     if speaker is None:
         return
     speaker.display_name = None
@@ -171,14 +163,11 @@ def _clear(db: Session, speaker_id: int) -> None:
 
 
 def _give(db: Session, speaker_id: int, identity: ConfirmedIdentity) -> None:
-    speaker = db.get(Speaker, speaker_id)
+    speaker = queries.get_speaker(db, speaker_id)
     if speaker is None:
         return
-    still_there = identity.profile_id is not None and (
-        db.execute(
-            select(SpeakerProfile.id).where(SpeakerProfile.id == identity.profile_id)
-        ).scalar_one_or_none()
-        is not None
+    still_there = identity.profile_id is not None and queries.profile_exists(
+        db, identity.profile_id
     )
     speaker.display_name = identity.display_name
     speaker.profile_id = identity.profile_id if still_there else None

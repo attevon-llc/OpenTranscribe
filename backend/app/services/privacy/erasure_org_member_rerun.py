@@ -11,7 +11,7 @@ The tables are exactly the ones ``gdpr_erasure_service.erase_org_member_data`` d
 else as ``created_at``. A row whose timestamp is NULL cannot be shown to predate the erasure, so it
 is neither counted as resurrected nor deleted: it is reported (``untimed``) for review.
 
-**"Created" means "acquired by its current owner"** (:func:`owned_since`). An organization content
+**"Created" means "acquired by its current owner"** (:func:`app.services.privacy.erasure_org_member_queries.owned_since`). An organization content
 transfer (``org_content_transfer``) re-owns rows and keeps their creation time; judged by creation
 alone, content handed to the member AFTER their erasure looked restored, and the re-run purged it.
 The transfer stamps ``owner_since`` (v471), and every bound here, in the time-bounded erasure and in
@@ -27,8 +27,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.chat import ChatConversation
@@ -45,6 +43,7 @@ from app.models.speaker import SpeakerProfile
 from app.models.tag import Tag
 from app.models.task import Task
 from app.models.watch_source import WatchSource
+from app.services.privacy import erasure_org_member_queries as queries
 
 #: ``(model, timestamp attribute)`` for every table the org-member erasure touches by
 #: ``(user_id, organization_id)``. ``Comment`` and ``Task`` have no organization column of their
@@ -79,13 +78,6 @@ class RerunState:
 
 #: Ids per ``terms`` clause; OpenSearch refuses more than ``index.max_terms_count`` (65,536).
 _TERMS_CHUNK = 5000
-
-
-def owned_since(model: Any, ts_name: str) -> ColumnElement[Any]:
-    """When the row's CURRENT owner got it: the transfer's ``owner_since``, else its creation."""
-    ts: ColumnElement[Any] = getattr(model, ts_name)
-    stamp = getattr(model, "owner_since", None)
-    return ts if stamp is None else func.coalesce(stamp, ts)
 
 
 @dataclass(frozen=True)
@@ -125,14 +117,7 @@ def acquired_after(
     """What ``user_id`` was handed in ``organization_id`` after ``cutoff``."""
 
     def ids(model: Any, column: Any) -> list[Any]:
-        return [
-            row[0]
-            for row in db.query(column).filter(
-                model.user_id == user_id,
-                model.organization_id == organization_id,
-                model.owner_since > cutoff,
-            )
-        ]
+        return queries.ids_acquired_after(db, model, column, user_id, organization_id, cutoff)
 
     return AcquiredAfter(
         file_ids=tuple(int(i) for i in ids(MediaFile, MediaFile.id)),
@@ -141,32 +126,16 @@ def acquired_after(
     )
 
 
-def _count(db: Session, model: Any, ts_name: str, entry: ErasureLedgerEntry, *, old: bool) -> int:
-    ts = owned_since(model, ts_name)
-    query = db.query(func.count()).select_from(model).filter(model.user_id == entry.subject_user_id)
-    if model in (Comment, Task):
-        org_files = db.query(MediaFile.id).filter(
-            MediaFile.organization_id == entry.subject_organization_id
-        )
-        query = query.filter(model.media_file_id.in_(org_files.scalar_subquery()))
-    else:
-        query = query.filter(model.organization_id == entry.subject_organization_id)
-    query = query.filter(ts <= entry.completed_at if old else ts.is_(None))
-    return int(query.scalar() or 0)
-
-
 def rerun_state(db: Session, entry: ErasureLedgerEntry) -> RerunState:
     """What the member has in the organization that predates (or cannot be dated against) the erasure."""
-    if (
-        entry.subject_user_id is None
-        or entry.subject_organization_id is None
-        or entry.completed_at is None
-    ):
+    user_id = entry.subject_user_id
+    organization_id = entry.subject_organization_id
+    completed_at = entry.completed_at
+    if user_id is None or organization_id is None or completed_at is None:
         return RerunState(0, 0)
-    old = untimed = 0
-    for model, ts_name in TIMED_TABLES:
-        old += _count(db, model, ts_name, entry, old=True)
-        untimed += _count(db, model, ts_name, entry, old=False)
+    old, untimed = queries.count_member_rows(
+        db, TIMED_TABLES, user_id, organization_id, completed_at
+    )
     return RerunState(old, untimed)
 
 

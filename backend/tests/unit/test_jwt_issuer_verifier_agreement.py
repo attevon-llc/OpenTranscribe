@@ -25,7 +25,7 @@ What it would have caught, in the state of the tree before this file existed:
    decodes with ``[settings.JWT_ALGORITHM]`` and so silently revoked nothing.
 2. ``token_service.create_token`` carried a third inline copy of the same branch,
    with a different gate.
-3. ``core.security.verify_token`` — the WebSocket and SAML verifier — accepted
+3. ``auth.token_verify.verify_token`` — the WebSocket and SAML verifier — accepted
    ``[JWT_ALGORITHM_V3]`` and nothing else under ``FIPS_MIGRATION_MODE=strict``,
    while the HTTP verifiers hardcoded ``[settings.JWT_ALGORITHM]``. No issuer in
    this codebase has ever minted ``JWT_ALGORITHM_V3``, so turning strict on refused
@@ -48,13 +48,13 @@ import pytest
 from joserfc.errors import JoseError
 from joserfc.jwk import OctKey
 
+from app.auth.token_verify import verify_token
 from app.core.auth_types import TOKEN_TYPE_ACCESS
 from app.core.auth_types import TOKEN_TYPE_MFA
 from app.core.auth_types import TOKEN_TYPE_REFRESH
 from app.core.config import settings
 from app.core.security import accepted_algorithms
 from app.core.security import signing_algorithm
-from app.core.security import verify_token
 from tests.jwt_compat import jwt
 
 #: HS512 wants a 512-bit key and ``config.py`` warns when ``JWT_SECRET_KEY`` is
@@ -195,7 +195,7 @@ def _verifiers() -> dict[str, tuple[tuple[str, ...], Callable[[str, str], object
         return joserfc_jwt.decode(token, key, algorithms=accepted_algorithms(token_type)).claims
 
     return {
-        "core.security.verify_token": (
+        "auth.token_verify.verify_token": (
             (TOKEN_TYPE_ACCESS, TOKEN_TYPE_REFRESH, TOKEN_TYPE_MFA),
             lambda token, token_type: verify_token(token, expected_type=token_type),
         ),
@@ -353,7 +353,7 @@ class TestRefreshTokensNoLongerCarryTheFipsProfileByDefault:
 class TestStrictModeStillVerifiesItsOwnTokens:
     """The WebSocket regression, pinned.
 
-    ``core.security.verify_token`` is the verifier for WebSocket handshakes and the
+    ``auth.token_verify.verify_token`` is the verifier for WebSocket handshakes and the
     SAML paths. Under ``FIPS_MODE=true`` + ``FIPS_VERSION=140-3`` +
     ``FIPS_MIGRATION_MODE=strict`` it accepted ``[JWT_ALGORITHM_V3]`` only — an
     algorithm no issuer in this codebase produces — so a strict deployment refused

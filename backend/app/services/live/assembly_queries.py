@@ -16,7 +16,10 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from sqlalchemy import func
+from sqlalchemy import literal
 from sqlalchemy import select
+from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models.live_session import LiveSession
 from app.models.media import MediaFile
@@ -122,6 +125,24 @@ def merge_archive(db: Session, live_session_id: int, fields: dict[str, Any]) -> 
     ).scalar_one()
     row.archive = {**(row.archive or {}), **fields}
     db.flush()
+
+
+def merge_archive_many(
+    db: Session, live_session_ids: Sequence[int], fields: dict[str, Any]
+) -> None:
+    """Add ``fields`` to the ``archive`` document of every listed session, in one statement."""
+    if not live_session_ids:
+        return
+    db.execute(
+        update(LiveSession)
+        .where(LiveSession.id.in_(live_session_ids))
+        .values(
+            archive=func.coalesce(LiveSession.archive, literal({}, JSONB)).op("||")(
+                literal(fields, JSONB)
+            )
+        )
+        .execution_options(synchronize_session=False)
+    )
 
 
 @dataclass(frozen=True)

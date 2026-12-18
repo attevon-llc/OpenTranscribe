@@ -13,7 +13,8 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OsConnectionError
 
 from app.auth.audit import AuditLogger
-from app.auth.audit import AuditSinkUnavailableError
+from app.auth.audit_sink import AuditSink
+from app.auth.audit_sink import AuditSinkUnavailableError
 from app.core.config import settings
 from tests.unit.audit_bulk_fakes import FakeBulkOpenSearch
 
@@ -22,7 +23,7 @@ from tests.unit.audit_bulk_fakes import FakeBulkOpenSearch
 def sink(monkeypatch) -> FakeBulkOpenSearch:
     fake = FakeBulkOpenSearch()
     monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
-    monkeypatch.setattr(AuditLogger, "_get_drain_client", lambda self: fake)
+    monkeypatch.setattr(AuditSink, "_get_drain_client", lambda self: fake)
     return fake
 
 

@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session
 import app.core.constants.accounts as accounts_constants
 import app.core.constants.live as live_constants
 import app.core.constants.privacy as privacy_constants
-from app.auth.audit import AuditEventType
 from app.auth.audit import audit_logger
+from app.auth.audit_events import AuditEventType
 from app.core.enums import FileStatus
 from app.engine_client import http_auth
 from app.engine_client._gen import engine_pb2 as pb

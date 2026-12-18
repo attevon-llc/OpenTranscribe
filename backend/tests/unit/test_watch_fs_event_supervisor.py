@@ -383,6 +383,9 @@ def test_load_plans_records_an_error_for_an_unresolvable_path(env, monkeypatch):
         def filter(self, *_a):
             return self
 
+        def order_by(self, *_a):
+            return self
+
         def all(self):
             return [fake_source(id=9, path=None)]
 

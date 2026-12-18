@@ -28,7 +28,7 @@ For a **user** (``erase_user``) or an **organization** (``erase_organization``):
 The ledger (issue #442)
 -----------------------
 Every call opens a row in ``erasure_ledger`` **before** it destroys anything and
-closes it afterwards (``services/erasure_ledger_service``). That row is what makes
+closes it afterwards (``services/privacy/ledger``). That row is what makes
 three otherwise-invisible things work, and none of them existed before:
 
 * **Art. 30 demonstrability.** The erasure used to leave a summary dict and a log
@@ -89,38 +89,21 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.token_service import token_service
-from app.models.chat import ChatConversation
-from app.models.collection import Collection
-from app.models.comment import Comment
-from app.models.custom_vocabulary import CustomVocabulary
 from app.models.erasure import ErasureLedgerEntry
-from app.models.hidden_media import UserHiddenMedia
-from app.models.media import MediaFile
-from app.models.organization import Organization
-from app.models.organization import OrganizationMembership
-from app.models.prompt import SummaryPrompt
-from app.models.prompt import UserSetting
-from app.models.speaker import SpeakerCollection
-from app.models.speaker import SpeakerProfile
-from app.models.tag import Tag
-from app.models.task import Task
-from app.models.user import User
-from app.models.watch_source import WatchSource
 from app.services.erasure_receipt import flow as receipt_flow
 from app.services.erasure_receipt.capture import held_voices
 from app.services.erasure_receipt.destroy_extras import erase_extras
 from app.services.erasure_receipt.measure import Measurement
 from app.services.erasure_receipt.types import Captured
 from app.services.erasure_receipt.types import ErasureScope
-from app.services.privacy import erasure_ledger_service as ledger
+from app.services.privacy import gdpr_erasure_queries as queries
+from app.services.privacy import ledger
 from app.services.privacy.erasure_org_member_rerun import acquired_after
-from app.services.privacy.erasure_org_member_rerun import owned_since
 from app.services.privacy.gdpr_erasure_steps import _actor_kind
 from app.services.privacy.gdpr_erasure_steps import _deletable_profiles
 from app.services.privacy.gdpr_erasure_steps import _delete_comments_deferring_held
@@ -172,16 +155,6 @@ def _void_upgrade_reviews(
             }
         )
         logger.exception("erasure: voiding voiceprint-upgrade reviews failed")
-
-
-def _count_legal_acceptances(db: Session, user_id: int) -> int:
-    """Acceptance rows the user delete will pseudonymise rather than remove (v451)."""
-    from app.models.legal_acceptance import LegalAcceptance
-
-    return int(
-        db.query(func.count(LegalAcceptance.id)).filter(LegalAcceptance.user_id == user_id).scalar()
-        or 0
-    )
 
 
 def _new_summary(subject: str, subject_id: int) -> dict[str, Any]:
@@ -263,7 +236,7 @@ def erase_user(
     """
     summary = _new_summary("user", user_id)
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = queries.user_by_id(db, user_id)
     if user is None:
         summary["already_erased"] = True
         logger.info(f"erase_user: user {user_id} not present — idempotent no-op")
@@ -287,7 +260,7 @@ def erase_user(
     scope = ErasureScope("user", user_id=user_id)
     captured, before = receipt_flow.begin(db, scope)
 
-    files = db.query(MediaFile).filter(MediaFile.user_id == user_id).all()
+    files = queries.files_of_user(db, user_id)
     _purge_files(db, files, summary)
     avatar_paths = _delete_owner_scoped_rows(db, user_id, summary)
     _erase_avatar_objects(avatar_paths, summary["errors"])
@@ -312,7 +285,7 @@ def erase_user(
         ledger_entry_id = ledger_entry.id if ledger_entry is not None else None
         try:
             subject_uuid = str(user.uuid)
-            pseudonymised = _count_legal_acceptances(db, user.id)
+            pseudonymised = queries.count_legal_acceptances(db, user.id)
             db.delete(user)
             db.commit()
             summary["users_deleted"] = 1
@@ -342,11 +315,7 @@ def erase_user(
             # the class of bug this module exists to not have (see its own "Partial
             # erasure" section).
             if ledger_entry_id is not None:
-                ledger_entry = (
-                    db.query(ErasureLedgerEntry)
-                    .filter(ErasureLedgerEntry.id == ledger_entry_id)
-                    .first()
-                )
+                ledger_entry = queries.ledger_entry_by_id(db, ledger_entry_id)
 
     erase_extras(scope, captured, summary["errors"])
     receipt_flow.finish(db, ledger_entry, scope, captured, before, summary)
@@ -438,15 +407,15 @@ def erase_org_member_data(
     rows that existed before the erasure, so the cutoff loses nothing. ``None`` is the direct
     request and erases everything. A time-bounded run takes no erasure receipt: the receipt
     measures the whole scope, which rightly still holds the newer rows. "Created" is when the
-    member got the row (``erasure_org_member_rerun.owned_since``): content an organization handed
+    member got the row (``erasure_org_member_queries.owned_since``): content an organization handed
     to them after the erasure is theirs since then, and its voiceprint documents are kept by id.
     """
     summary = _new_summary("org_member", user_id)
     summary["organization_id"] = org_id
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = queries.user_by_id(db, user_id)
     email = str(user.email) if user else None
-    org = db.query(Organization).filter(Organization.id == org_id).first()
+    org = queries.organization_by_id(db, org_id)
 
     if ledger_entry is None:
         ledger_entry = ledger.record_request(
@@ -466,56 +435,43 @@ def erase_org_member_data(
     if created_before is None:
         captured, before = receipt_flow.begin(db, scope)
 
-    file_query = db.query(MediaFile).filter(
-        MediaFile.user_id == user_id, MediaFile.organization_id == org_id
-    )
-    if created_before is not None:
-        file_query = file_query.filter(owned_since(MediaFile, "upload_time") <= created_before)
-    files = file_query.all()
+    files = queries.member_files(db, user_id, org_id, created_before)
     _purge_files(db, files, summary)
 
-    profile_query = db.query(SpeakerProfile).filter(
-        SpeakerProfile.user_id == user_id, SpeakerProfile.organization_id == org_id
+    profiles = _deletable_profiles(
+        db,
+        queries.profiles_scope(
+            db, user_id=user_id, organization_id=org_id, created_before=created_before
+        ),
+        summary,
     )
-    if created_before is not None:
-        profile_query = profile_query.filter(
-            owned_since(SpeakerProfile, "created_at") <= created_before
-        )
-    profiles = _deletable_profiles(db, profile_query, summary)
     avatar_paths = _delete_profiles(db, profiles, summary)
 
     # The member's collections in this org are the TENANT's, shared by every
     # member and holding colleagues' files (v422): they stay, de-attributed.
-    collection_query = db.query(Collection).filter(
-        Collection.user_id == user_id, Collection.organization_id == org_id
-    )
-    if created_before is not None:
-        collection_query = collection_query.filter(
-            owned_since(Collection, "created_at") <= created_before
-        )
-    collection_query.update({Collection.user_id: None}, synchronize_session=False)
+    queries.deattribute_member_collections(db, user_id, org_id, created_before)
 
-    for model, key in (
-        (SpeakerCollection, "speaker_collections_deleted"),
-        # Only this member's conversations stamped with THIS org — their
-        # personal-scope chats stay, exactly like their personal files.
-        (ChatConversation, "chat_conversations_deleted"),
-        # Added in #442. All four are org-stamped and were only ever reached by the
-        # account-wide path's FK CASCADE off the `user` row — which this path never
-        # deletes, by design. WatchSource carries the encrypted SMB/S3 credentials,
-        # SummaryPrompt and CustomVocabulary are user-authored free text, and
-        # UserSetting is a key/value store the user fills in.
-        (SummaryPrompt, "prompts_deleted"),
-        (UserSetting, "user_settings_deleted"),
-        (CustomVocabulary, "custom_vocabularies_deleted"),
-        (WatchSource, "watch_sources_deleted"),
+    owned = queries.member_owned_rows(db, user_id, org_id, created_before)
+    for key, rows in zip(
+        (
+            "speaker_collections_deleted",
+            # Only this member's conversations stamped with THIS org — their
+            # personal-scope chats stay, exactly like their personal files.
+            "chat_conversations_deleted",
+            # Added in #442. All four are org-stamped and were only ever reached by the
+            # account-wide path's FK CASCADE off the `user` row — which this path never
+            # deletes, by design. WatchSource carries the encrypted SMB/S3 credentials,
+            # SummaryPrompt and CustomVocabulary are user-authored free text, and
+            # UserSetting is a key/value store the user fills in.
+            "prompts_deleted",
+            "user_settings_deleted",
+            "custom_vocabularies_deleted",
+            "watch_sources_deleted",
+        ),
+        owned,
+        strict=True,
     ):
-        row_query = db.query(model).filter(
-            model.user_id == user_id, model.organization_id == org_id
-        )
-        if created_before is not None:
-            row_query = row_query.filter(owned_since(model, "created_at") <= created_before)
-        for row in row_query.all():
+        for row in rows:
             db.delete(row)
             summary[key] += 1
 
@@ -526,32 +482,19 @@ def erase_org_member_data(
     # on other members' org files, which no per-file pass can see.
     # The member's organization tags are the TENANT's vocabulary, on colleagues'
     # files (v420), so they stay — but no longer name the erased member.
-    tag_query = db.query(Tag).filter(Tag.user_id == user_id, Tag.organization_id == org_id)
-    if created_before is not None:
-        tag_query = tag_query.filter(owned_since(Tag, "created_at") <= created_before)
-    tag_query.update({Tag.user_id: None}, synchronize_session=False)
+    queries.deattribute_member_tags(db, user_id, org_id, created_before)
 
-    org_file_ids = db.query(MediaFile.id).filter(MediaFile.organization_id == org_id).subquery()
-    comment_query = db.query(Comment).filter(
-        Comment.user_id == user_id, Comment.media_file_id.in_(org_file_ids.select())
+    summary["comments_deleted"] = _delete_comments_deferring_held(
+        db,
+        queries.comments_scope(db, user_id, organization_id=org_id, created_before=created_before),
+        summary,
     )
-    task_query = db.query(Task).filter(
-        Task.user_id == user_id, Task.media_file_id.in_(org_file_ids.select())
-    )
-    if created_before is not None:
-        comment_query = comment_query.filter(Comment.created_at <= created_before)
-        task_query = task_query.filter(owned_since(Task, "created_at") <= created_before)
-    summary["comments_deleted"] = _delete_comments_deferring_held(db, comment_query, summary)
-    summary["tasks_deleted"] = task_query.delete(synchronize_session=False)
+    summary["tasks_deleted"] = queries.delete_member_tasks(db, user_id, org_id, created_before)
     # The member's hide rows on the tenant's files (v465): which of the organization's
     # recordings they chose not to see is data about them, and their account outlives this.
-    hidden_query = db.query(UserHiddenMedia).filter(
-        UserHiddenMedia.user_id == user_id,
-        UserHiddenMedia.media_file_id.in_(org_file_ids.select()),
+    summary["hidden_media_deleted"] = queries.delete_member_hidden_media(
+        db, user_id, org_id, created_before
     )
-    if created_before is not None:
-        hidden_query = hidden_query.filter(UserHiddenMedia.hidden_at <= created_before)
-    summary["hidden_media_deleted"] = hidden_query.delete(synchronize_session=False)
     db.commit()
     _void_upgrade_reviews(db, summary, user_id=user_id, organization_id=org_id)
     _erase_avatar_objects(avatar_paths, summary["errors"])
@@ -629,7 +572,7 @@ def erase_organization(
     """
     summary = _new_summary("organization", org_id)
 
-    org = db.query(Organization).filter(Organization.id == org_id).first()
+    org = queries.organization_by_id(db, org_id)
     if org is None:
         summary["already_erased"] = True
         logger.info(f"erase_organization: org {org_id} not present — idempotent no-op")
@@ -653,34 +596,26 @@ def erase_organization(
     scope = ErasureScope("organization", organization_id=org_id)
     captured, before = receipt_flow.begin(db, scope)
 
-    files = db.query(MediaFile).filter(MediaFile.organization_id == org_id).all()
+    files = queries.files_of_organization(db, org_id)
     _purge_files(db, files, summary)
 
     # Every document stamped with this org, across ALL members (v399/lane C3/C4).
     # Org-scoped speaker profiles (clear their profile embedding first), then
     # the org's collections — across ALL members of the org.
-    profiles = _deletable_profiles(
-        db, db.query(SpeakerProfile).filter(SpeakerProfile.organization_id == org_id), summary
-    )
+    profiles = _deletable_profiles(db, queries.profiles_scope(db, organization_id=org_id), summary)
     avatar_paths = _delete_profiles(db, profiles, summary)
 
-    speaker_collections = (
-        db.query(SpeakerCollection).filter(SpeakerCollection.organization_id == org_id).all()
-    )
-    for sc in speaker_collections:
+    for sc in queries.organization_speaker_collections(db, org_id):
         db.delete(sc)
         summary["speaker_collections_deleted"] += 1
 
-    collections = db.query(Collection).filter(Collection.organization_id == org_id).all()
-    for coll in collections:
+    for coll in queries.organization_collections(db, org_id):
         db.delete(coll)
         summary["collections_deleted"] += 1
 
     # The org's tag vocabulary (v420). tag.organization_id is a plain FK — the org
     # row delete below fails while any remain. file_tag and tag_share rows CASCADE.
-    summary["tags_deleted"] = (
-        db.query(Tag).filter(Tag.organization_id == org_id).delete(synchronize_session=False)
-    )
+    summary["tags_deleted"] = queries.delete_organization_tags(db, org_id)
     db.commit()
     _erase_avatar_objects(avatar_paths, summary["errors"])
     _void_upgrade_reviews(db, summary, organization_id=org_id)
@@ -690,23 +625,13 @@ def erase_organization(
     )
 
     # Drop the org row (organization_membership rows CASCADE on delete).
-    member_count = (
-        db.query(OrganizationMembership)
-        .filter(OrganizationMembership.organization_id == org_id)
-        .count()
-    )
+    member_count = queries.count_memberships(db, org_id)
     ledger_entry_id = ledger_entry.id if ledger_entry is not None else None
     # An active organization hold means the organization's data is retained for a legal claim
     # (issue #1276). The row delete would cascade the hold's own record away and, on a hold with
     # no file left, nothing else would stop it. Keep the organization and defer the erasure: the
     # sweep retries once the hold is released.
-    from app.models.content_hold import ContentHold
-
-    active_holds = (
-        db.query(ContentHold)
-        .filter(ContentHold.organization_id == org_id, ContentHold.released_at.is_(None))
-        .count()
-    )
+    active_holds = queries.count_active_holds(db, org_id)
     if active_holds:
         summary["legal_holds_skipped"] = max(int(summary["legal_holds_skipped"]), active_holds)
         summary["errors"].append(
@@ -738,11 +663,7 @@ def erase_organization(
         # attribute read every time — an unhandled exception from a function whose
         # docstring promises it never raises.
         if ledger_entry_id is not None:
-            ledger_entry = (
-                db.query(ErasureLedgerEntry)
-                .filter(ErasureLedgerEntry.id == ledger_entry_id)
-                .first()
-            )
+            ledger_entry = queries.ledger_entry_by_id(db, ledger_entry_id)
 
     summary["memberships_removed"] = member_count
     erase_extras(scope, captured, summary["errors"])
@@ -803,7 +724,7 @@ def erase_file(
     is skipped, reported, and retried by the sweep. Idempotent and never raises.
     ``DELETE /files/{uuid}`` is unchanged; this is the erasure-request path.
     """
-    media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+    media_file = queries.file_by_uuid(db, file_uuid)
     summary = _new_summary("file", int(media_file.id) if media_file is not None else 0)
     if media_file is None:
         summary["already_erased"] = True
@@ -815,7 +736,7 @@ def erase_file(
     file_id = int(media_file.id)
     owner_id = int(media_file.user_id)
     org_id = int(media_file.organization_id) if media_file.organization_id is not None else None
-    org = db.query(Organization).filter(Organization.id == org_id).first() if org_id else None
+    org = queries.organization_by_id(db, org_id) if org_id else None
     if ledger_entry is None:
         ledger_entry = ledger.record_request(
             db,

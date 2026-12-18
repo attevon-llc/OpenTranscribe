@@ -34,12 +34,14 @@ from app.core.llm_providers import StreamDialect
 from app.core.llm_providers import spec
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
-from app.models.prompt import UserSetting
 from app.models.topic import TopicSuggestion
 from app.schemas.topic import LLMSuggestionResponse
+from app.services.accounts.user_setting_queries import find_user_setting
 from app.services.files import post_processing_status
 from app.services.files.file_provenance import llm_facts
 from app.services.files.file_provenance import record_stage
+from app.services.files.file_route_queries import list_ordered_segments
+from app.services.jobs.file_job_queries import get_media_file
 from app.services.llm.llm_budget import LLMBudgetExceededError
 from app.services.llm.llm_service import LLMConfigurationError
 from app.services.llm.llm_service import LLMEndpointBlockedError
@@ -47,6 +49,7 @@ from app.services.llm.llm_service import LLMService
 from app.services.llm.llm_types import LLMProvider
 from app.services.redaction.config import EffectiveRedactionConfig
 from app.services.redaction.llm_guard import ensure_prepared_for
+from app.services.summaries.topic_suggestion_queries import suggestion_for_file
 from app.utils.llm_log_safety import describe_llm_text
 from app.utils.llm_log_safety import log_llm_text_excerpt
 
@@ -202,15 +205,7 @@ IMPORTANT GUIDELINES:
         Returns:
             LLM output language code (default: "en")
         """
-        setting = (
-            self._session(db)
-            .query(UserSetting)
-            .filter(
-                UserSetting.user_id == user_id,
-                UserSetting.setting_key == "transcription_llm_output_language",
-            )
-            .first()
-        )
+        setting = find_user_setting(self._session(db), user_id, "transcription_llm_output_language")
 
         if setting:
             return str(setting.setting_value)
@@ -279,16 +274,12 @@ IMPORTANT GUIDELINES:
         extract (missing file or empty transcript).
         """
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
+            media_file = get_media_file(db, media_file_id)
             if not media_file:
                 logger.error(f"Media file {media_file_id} not found")
                 return None
 
-            existing = (
-                db.query(TopicSuggestion)
-                .filter(TopicSuggestion.media_file_id == media_file_id)
-                .first()
-            )
+            existing = suggestion_for_file(db, media_file_id)
             if existing and not force_regenerate:
                 logger.info(
                     f"Topic suggestion already exists for file {media_file_id}, "
@@ -326,7 +317,7 @@ IMPORTANT GUIDELINES:
         opens (``llm_facts`` may resolve a hostname) and recorded with the suggestion.
         """
         with session_scope() as db:
-            media_file = db.query(MediaFile).filter(MediaFile.id == media_file_id).first()
+            media_file = get_media_file(db, media_file_id)
             if media_file is None:
                 logger.error(f"Media file {media_file_id} disappeared during topic extraction")
                 return None
@@ -462,22 +453,11 @@ IMPORTANT GUIDELINES:
             db: Session to read through. Defaults to the one this service was
                 constructed with; the read phase passes its own short one.
         """
-        from app.models.transcript_segment import TranscriptSegment
         from app.services.privacy.gates import voiceprints_allowed
         from app.services.transcripts.transcript_builders import get_speaker_name
         from app.services.transcripts.transcript_builders import mask_segment_text
 
-        segments = (
-            self._session(db)
-            .query(TranscriptSegment)
-            .filter(TranscriptSegment.media_file_id == media_file.id)
-            .order_by(
-                TranscriptSegment.start_time,
-                TranscriptSegment.end_time,
-                TranscriptSegment.id,
-            )
-            .all()
-        )
+        segments = list_ordered_segments(self._session(db), int(media_file.id))
 
         if not segments:
             return None
@@ -677,11 +657,7 @@ IMPORTANT GUIDELINES:
             suggested_collections = [coll.dict() for coll in llm_response.suggested_collections]
 
             # Check if suggestion already exists
-            existing = (
-                session.query(TopicSuggestion)
-                .filter(TopicSuggestion.media_file_id == media_file.id)
-                .first()
-            )
+            existing = suggestion_for_file(session, int(media_file.id))
 
             if existing:
                 # Update existing

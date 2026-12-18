@@ -16,8 +16,8 @@ import uuid as uuid_pkg
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import StorageError
-from app.models.speaker import SpeakerProfile
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speaker_profile_write_queries import profile_for_update
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +33,7 @@ def swap_avatar_path(db: Session, profile_id: int, new_path: str | None) -> str 
     The row lock lives only inside this call: ``SELECT ... FOR UPDATE``, one assignment,
     commit. Raises whatever the database raises; the caller owns the rollback.
     """
-    locked = (
-        db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).with_for_update().one()
-    )
+    locked = profile_for_update(db, profile_id)
     previous = str(locked.avatar_path) if locked.avatar_path else None
     locked.avatar_path = new_path
     touch_profile_interaction(db, profile_id, "human_edit")

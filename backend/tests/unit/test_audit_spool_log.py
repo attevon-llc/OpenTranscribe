@@ -42,7 +42,7 @@ def seen(monkeypatch, writer) -> dict[str, list]:
         calls["indexed"].append(event)
 
     writer.async_recorder = take
-    monkeypatch.setattr(writer, "_index_to_opensearch", index)
+    monkeypatch.setattr(writer.sink, "_index_to_opensearch", index)
     return calls
 
 

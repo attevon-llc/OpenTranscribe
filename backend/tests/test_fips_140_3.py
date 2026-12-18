@@ -437,7 +437,7 @@ class TestAccessTokenAlgorithmInvariant:
     def test_jwt_algorithm_v3_is_a_verifier_setting_only(self, monkeypatch):
         """Setting ``JWT_ALGORITHM_V3`` alone must change no issued token.
 
-        It is read by ``core.security.verify_token``'s dual-accept list and by
+        It is read by ``auth.token_verify.verify_token``'s dual-accept list and by
         ``auth.token_service``; treating it as an issuance knob is exactly the
         confusion that produced the dead code path.
         """
@@ -478,7 +478,7 @@ class TestFIPS140_3JWT:
     def test_jwt_verify_token(self):
         """Test JWT token verification."""
         from app.auth.direct_auth import create_access_token
-        from app.core.security import verify_token
+        from app.auth.token_verify import verify_token
 
         token = create_access_token({"sub": "test-uuid"})
         payload = verify_token(token)

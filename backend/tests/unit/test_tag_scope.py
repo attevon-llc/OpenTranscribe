@@ -34,7 +34,8 @@ from app.services.tags.tag_scope import tag_in_tenant
 from app.services.tags.tag_scope import tag_ownership
 from app.services.tags.tag_scope import tenant_first
 from app.services.tags.tag_scope import tenant_key
-from app.services.tags.tag_scope import visible_to
+from app.services.tags.tag_scope_queries import openable_file_ids
+from app.services.tags.tag_scope_queries import visible_to
 
 # --------------------------------------------------------------------------- #
 # Pure (no database) predicates, on transient Tag rows                         #
@@ -280,7 +281,7 @@ def test_openable_file_ids_applies_the_tenant_gate(db_session):
 
     def ids(organization_id) -> set[int]:
         return {
-            row[0] for row in db.execute(TagScope(me.id, organization_id).openable_file_ids(db))
+            row[0] for row in db.execute(openable_file_ids(db, TagScope(me.id, organization_id)))
         }
 
     personal, in_org = ids(None), ids(org.id)

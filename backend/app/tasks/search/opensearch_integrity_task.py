@@ -57,9 +57,6 @@ _ORPHAN_DELETE_FLOOR_DOCS = 25
 #: pushed over the WebSocket) into megabytes. ``orphan_keys_truncated`` says when it bit.
 _ORPHAN_KEY_LISTING_CAP = 200
 
-#: Postgres ``IN (...)`` batch for the pre-delete re-check.
-_RECHECK_BATCH = 1000
-
 
 # ---------------------------------------------------------------------------
 # Orphan cleanup helpers
@@ -69,21 +66,19 @@ _RECHECK_BATCH = 1000
 def _get_all_file_ids_from_db() -> set[int]:
     """Return all MediaFile IDs that exist in PostgreSQL."""
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import all_file_ids
 
     with session_scope() as db:
-        rows = db.query(MediaFile.id).all()
-        return {int(row[0]) for row in rows}
+        return set(all_file_ids(db))
 
 
 def _get_all_file_uuids_from_db() -> set[str]:
     """Return all MediaFile UUIDs that exist in PostgreSQL."""
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import all_file_uuids
 
     with session_scope() as db:
-        rows = db.query(MediaFile.uuid).all()
-        return {str(row[0]) for row in rows}
+        return set(all_file_uuids(db))
 
 
 def _get_all_speaker_uuids_from_db() -> set[str]:
@@ -94,14 +89,15 @@ def _get_all_speaker_uuids_from_db() -> set[str]:
     cleanup.
     """
     from app.db.session_utils import session_scope
-    from app.models.speaker import Speaker
+    from app.services.search.search_task_queries import all_speaker_uuids
 
     with session_scope() as db:
-        rows = db.query(Speaker.uuid).all()
-        return {str(row[0]) for row in rows}
+        return set(all_speaker_uuids(db))
 
 
-def _present_in_db(column: Any, keys: Iterable[Any]) -> set[str]:
+def _present_in_db(
+    present: Callable[[Session, Iterable[Any]], set[str]], keys: Iterable[Any]
+) -> set[str]:
     """Which of ``keys`` exist in Postgres RIGHT NOW, as strings.
 
     The sweep's valid set is a snapshot taken before the index is aggregated, so a
@@ -113,31 +109,26 @@ def _present_in_db(column: Any, keys: Iterable[Any]) -> set[str]:
     """
     from app.db.session_utils import session_scope
 
-    wanted = list(keys)
-    present: set[str] = set()
     with session_scope() as db:
-        for i in range(0, len(wanted), _RECHECK_BATCH):
-            batch = wanted[i : i + _RECHECK_BATCH]
-            present.update(str(row[0]) for row in db.query(column).filter(column.in_(batch)))
-    return present
+        return present(db, keys)
 
 
 def _file_uuids_present(keys: Iterable[Any]) -> set[str]:
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import present_file_uuids
 
-    return _present_in_db(MediaFile.uuid, keys)
+    return _present_in_db(present_file_uuids, keys)
 
 
 def _file_ids_present(keys: Iterable[Any]) -> set[str]:
-    from app.models.media import MediaFile
+    from app.services.search.search_task_queries import present_file_ids
 
-    return _present_in_db(MediaFile.id, keys)
+    return _present_in_db(present_file_ids, keys)
 
 
 def _speaker_uuids_present(keys: Iterable[Any]) -> set[str]:
-    from app.models.speaker import Speaker
+    from app.services.search.search_task_queries import present_speaker_uuids
 
-    return _present_in_db(Speaker.uuid, keys)
+    return _present_in_db(present_speaker_uuids, keys)
 
 
 def _coerce_bucket_key(key: Any, key_type: type[int] | type[str]) -> int | str | None:
@@ -584,12 +575,11 @@ def get_postgres_counts(db: Session) -> tuple[dict[str, int], str | None]:
     pg_stats: dict[str, int] = {}
     try:
         from app.core.enums import FileStatus
-        from app.models.media import MediaFile
-        from app.models.speaker import Speaker
+        from app.services.search.search_task_queries import count_completed_files
+        from app.services.search.search_task_queries import count_files_not_in
+        from app.services.search.search_task_queries import count_speakers
 
-        pg_stats["completed_files"] = (
-            db.query(MediaFile.id).filter(MediaFile.status == FileStatus.COMPLETED).count()
-        )
+        pg_stats["completed_files"] = count_completed_files(db)
         # "Active" = files with actual media (not failed downloads or cancelled)
         excluded = {
             FileStatus.ERROR,
@@ -597,10 +587,8 @@ def get_postgres_counts(db: Session) -> tuple[dict[str, int], str | None]:
             FileStatus.QUEUED,
             FileStatus.ORPHANED,
         }
-        pg_stats["active_files"] = (
-            db.query(MediaFile.id).filter(MediaFile.status.notin_(excluded)).count()
-        )
-        pg_stats["speakers"] = db.query(Speaker.id).count()
+        pg_stats["active_files"] = count_files_not_in(db, excluded)
+        pg_stats["speakers"] = count_speakers(db)
     except SQLAlchemyError as e:
         db.rollback()  # the request goes on using this session
         logger.exception(f"Failed to get PG counts: {e}")

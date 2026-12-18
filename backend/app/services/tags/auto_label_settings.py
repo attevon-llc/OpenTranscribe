@@ -9,6 +9,7 @@ from app.core.constants.tags import DEFAULT_AUTO_LABEL_CONFIDENCE_THRESHOLD
 from app.models.prompt import UserSetting
 from app.services.llm.auto_llm_settings import TOPIC_USER_KEY
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
+from app.services.tags.auto_label_settings_queries import settings_by_key
 
 logger = logging.getLogger(__name__)
 
@@ -37,14 +38,7 @@ def get_user_auto_label_settings(db: Session, user_id: int) -> dict:
         ),
     }
 
-    settings = (
-        db.query(UserSetting)
-        .filter(
-            UserSetting.user_id == user_id,
-            UserSetting.setting_key.in_(setting_keys.keys()),
-        )
-        .all()
-    )
+    settings = settings_by_key(db, user_id, setting_keys).values()
 
     result = dict(defaults)
     for setting in settings:
@@ -103,6 +97,7 @@ def save_user_auto_label_settings(db: Session, user_id: int, settings_data: dict
         "auto_topic_extraction": TOPIC_USER_KEY,
     }
 
+    existing = settings_by_key(db, user_id, [key_map[f] for f in key_map if f in settings_data])
     for field, db_key in key_map.items():
         if field not in settings_data:
             continue
@@ -112,19 +107,10 @@ def save_user_auto_label_settings(db: Session, user_id: int, settings_data: dict
             else str(settings_data[field])
         )
 
-        existing = (
-            db.query(UserSetting)
-            .filter(UserSetting.user_id == user_id, UserSetting.setting_key == db_key)
-            .first()
-        )
-        if existing:
-            existing.setting_value = value
+        row = existing.get(db_key)
+        if row:
+            row.setting_value = value
         else:
-            new_setting = UserSetting(
-                user_id=user_id,
-                setting_key=db_key,
-                setting_value=value,
-            )
-            db.add(new_setting)
+            db.add(UserSetting(user_id=user_id, setting_key=db_key, setting_value=value))
 
     db.commit()

@@ -119,13 +119,11 @@ def _name_speakers(db, media_file_id: int, names: dict[str, str]) -> None:
     switching voiceprints off must never hide them); no account in this database is the
     curator's, so no user is recorded.
     """
-    from app.models.speaker import Speaker
+    from app.scripts.demo_seed.queries import speakers_named
     from app.utils.speaker_identity_detail import ORIGIN_TYPED
     from app.utils.speaker_identity_source import record_human_identity
 
-    for speaker in db.query(Speaker).filter(
-        Speaker.media_file_id == media_file_id, Speaker.name.in_(names)
-    ):
+    for speaker in speakers_named(db, media_file_id, names):
         speaker.display_name = names[speaker.name]
         speaker.verified = True
         record_human_identity(speaker, user_id=None, origin=ORIGIN_TYPED)
@@ -138,8 +136,8 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
     """
     import app.services.storage.objects as objects_minio_service
     from app.db.base import SessionLocal
-    from app.models.media import MediaFile
     from app.scripts.corpus_injection import injector
+    from app.scripts.demo_seed import queries
 
     with SessionLocal() as db:
         record, _ = injector.inject_meeting(
@@ -151,7 +149,7 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
             force=True,
         )
         _name_speakers(db, record.media_file_id, item.speaker_names())
-        media_file = db.get(MediaFile, record.media_file_id)
+        media_file = queries.get_media_file(db, record.media_file_id)
         if media_file is None:
             raise RuntimeError(f"{item.id}: the injected media row vanished before upload")
         storage_path = media_file.storage_path
@@ -176,8 +174,12 @@ def _seed_item(item: SeedItem, bundle_version: str, user_id: int) -> str:
         objects_minio_service.upload_file(fh, size, storage_path, content_type)
 
     with SessionLocal() as db:
-        db.query(MediaFile).filter(MediaFile.id == record.media_file_id).update(
-            {"filename": item.media.name, "content_type": content_type, "file_size": size}
+        queries.set_upload_facts(
+            db,
+            record.media_file_id,
+            filename=item.media.name,
+            content_type=content_type,
+            file_size=size,
         )
         db.commit()
     _finish_item(item.id, record, user_id, storage_path, content_type)
@@ -255,8 +257,8 @@ def _file_into_collections(
     """One personal collection per named bundle collection, owned by the demo user."""
     from app.models.collection import Collection
     from app.models.collection import CollectionMember
-    from app.models.media import MediaFile
     from app.scripts.demo_seed.bundle import COLLECTIONS
+    from app.scripts.demo_seed.queries import media_id_by_uuid
 
     rows: dict[str, Collection] = {}
     for item in items:
@@ -270,7 +272,7 @@ def _file_into_collections(
             db.add(row)
             db.flush()
             rows[item.collection] = row
-        media_id = db.query(MediaFile.id).filter(MediaFile.uuid == uuid_by_item[item.id]).scalar()
+        media_id = media_id_by_uuid(db, uuid_by_item[item.id])
         db.add(
             CollectionMember(
                 collection_id=rows[item.collection].id, media_file_id=media_id, source="manual"
@@ -280,18 +282,15 @@ def _file_into_collections(
 
 
 def _pending_redactions(db) -> int:
-    from app.core.redaction_defaults import REDACTION_STATUS_PENDING
-    from app.models.media import MediaFile
+    from app.scripts.demo_seed.queries import count_pending_redactions
 
-    return int(
-        db.query(MediaFile).filter(MediaFile.redaction_status == REDACTION_STATUS_PENDING).count()
-    )
+    return count_pending_redactions(db)
 
 
 def _seeded_file_count(db, user_id: int) -> int:
-    from app.models.media import MediaFile
+    from app.scripts.demo_seed.queries import count_user_files
 
-    return int(db.query(MediaFile).filter(MediaFile.user_id == user_id).count())
+    return count_user_files(db, user_id)
 
 
 def _import(bundle: Path, if_empty: bool = False) -> int:

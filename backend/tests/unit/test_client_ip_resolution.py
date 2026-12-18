@@ -235,16 +235,16 @@ def test_audit_source_ip_is_stored_stripped_and_scope_ids_are_rejected(
     monkeypatch, given, indexed, unparsed
 ):
     """The audit index maps ``source_ip`` as ``ip``: a zone id would reject the whole event."""
-    from app.auth.audit import AuditEventType
     from app.auth.audit import AuditLogger
-    from app.auth.audit import AuditOutcome
+    from app.auth.audit_events import AuditEventType
+    from app.auth.audit_events import AuditOutcome
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "AUDIT_LOG_ENABLED", True)
     monkeypatch.setattr(settings, "AUDIT_LOG_TO_OPENSEARCH", True)
     logger = AuditLogger()
     events: list[dict] = []
-    monkeypatch.setattr(logger, "_index_to_opensearch", events.append)
+    monkeypatch.setattr(logger.sink, "_index_to_opensearch", events.append)
 
     logger.log(
         event_type=AuditEventType.AUTH_LOGIN_SUCCESS, outcome=AuditOutcome.SUCCESS, source_ip=given

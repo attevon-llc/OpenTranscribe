@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 import type { MediaFileDetail } from '$lib/types/media';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 vi.mock('$stores/supportAccess/supportSession', async () => {

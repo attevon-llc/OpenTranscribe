@@ -1,8 +1,0 @@
-frontend/src/lib/axios.demoReadOnly.test.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty
-frontend/src/lib/axios.networkRetry.test.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty
-frontend/src/lib/axios.serverBusy.test.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty
-frontend/src/lib/axios.sessionExpired.test.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty
-frontend/src/lib/axios.supportAccess.test.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty
-frontend/src/lib/axios.test.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty
-frontend/src/lib/axios.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty
-frontend/src/lib/edition.ts	1	a flat file or misplaced entry that FE-2 moves into its domain folder; the baseline ends empty

@@ -14,8 +14,8 @@
  */
 import { get } from 'svelte/store';
 import { downloadStore } from '$stores/export/downloads';
-import { t } from '$stores/app/locale';
-import { toastStore } from '$stores/app/toast';
+import { t } from '$stores/locale';
+import { toastStore } from '$stores/toast';
 import axiosInstance from '$lib/axios';
 import { getErrorMessage } from '$lib/utils/apiError';
 

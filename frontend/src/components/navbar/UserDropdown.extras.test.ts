@@ -11,7 +11,7 @@ vi.mock('$lib/edition', () => edition);
 vi.mock('$lib/cloud/components/UserMenuExtras.svelte', async () => ({
   default: (await import('./UserMenuExtrasFixture.svelte')).default,
 }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import UserDropdown from './UserDropdown.svelte';
 

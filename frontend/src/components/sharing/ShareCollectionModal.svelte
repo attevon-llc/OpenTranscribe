@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import BaseModal from '$components/ui/BaseModal.svelte';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { SharingApi } from '$lib/api/sharing';
   import { sharingStore } from '$stores/sharing/sharing';
   import ShareTargetSearch from './ShareTargetSearch.svelte';

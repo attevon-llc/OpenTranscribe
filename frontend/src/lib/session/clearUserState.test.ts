@@ -17,7 +17,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { clearUserState } from '$lib/session/clearUserState';
 import { apiCache, CacheTTL } from '$lib/api/apiCache';
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 import { peekSectionData, setSectionData } from '$lib/settings/sectionData';
 import { loadEffectivePrivacy } from '$stores/privacy/privacyPolicy';
 import { currentLiveSession, dispatchLive } from '$stores/live/liveSession';

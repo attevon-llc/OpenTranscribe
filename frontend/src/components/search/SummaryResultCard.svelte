@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import { createEventDispatcher } from 'svelte';
   import type { SummaryHit, SummarySectionMatch } from '$stores/search/search';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let hit: SummaryHit;
 

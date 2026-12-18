@@ -9,7 +9,7 @@ vi.mock('$lib/api/llmSettings', async () =>
   (await import('$testMocks/llmStepper')).llmSettingsApiMock()
 );
 
-vi.mock('$stores/app/toast', async () => ({
+vi.mock('$stores/toast', async () => ({
   toastStore: (await import('$testMocks/llmStepper')).toast,
 }));
 

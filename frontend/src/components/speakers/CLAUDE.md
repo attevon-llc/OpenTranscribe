@@ -52,7 +52,7 @@ that page. They render the cluster / profile / inbox management UI for cross-fil
 ## How it connects
 
 - Parent/coordinator: `src/routes/speakers/+page.svelte`.
-- API: `$lib/api/speakerClusters`. Stores: `$stores/speakers/audioPlaybackStore`, `$stores/app/locale`.
+- API: `$lib/api/speakerClusters`. Stores: `$stores/speakers/audioPlaybackStore`, `$stores/locale`.
 
 ## Gotchas
 

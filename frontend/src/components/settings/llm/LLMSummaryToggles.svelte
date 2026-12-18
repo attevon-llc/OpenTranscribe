@@ -8,8 +8,8 @@
   import Toggle from '$components/ui/Toggle.svelte';
   import AdminBadge from '$components/settings/AdminBadge.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { UserSettingsApi } from '$lib/api/userSettings';
   import { AdminSettingsApi } from '$lib/api/adminSettings';

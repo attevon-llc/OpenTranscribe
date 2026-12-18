@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
 
@@ -28,7 +28,7 @@ vi.mock('$lib/api/adminHolds', () => ({ AdminHoldsApi: adminApi }));
 const collectionsApi = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('$lib/api/collections', () => ({ CollectionsApi: collectionsApi }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 const fileSearch = vi.hoisted(() => ({ searchAdminFiles: vi.fn() }));
 vi.mock('$lib/api/fileSearch', () => fileSearch);
 

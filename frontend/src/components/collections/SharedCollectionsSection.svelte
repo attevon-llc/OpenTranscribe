@@ -3,7 +3,7 @@
   import { SHARE_PERMISSION_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import SharedByAttribution from '$components/sharing/SharedByAttribution.svelte';
   import type { SharedCollection } from '$lib/types/groups';
 

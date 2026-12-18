@@ -4,7 +4,7 @@
 
 import axiosInstance from '$lib/axios';
 import { get } from 'svelte/store';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import { getErrorMessage } from '$lib/utils/apiError';
 
 export interface LLMStatus {

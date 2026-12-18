@@ -22,8 +22,8 @@
   import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
 
   export let asr: AsrSettingsStore;
   export let isAdmin = false;

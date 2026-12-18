@@ -3,9 +3,9 @@
   import { createEventDispatcher, tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { isLLMAvailable, llmStatusStore } from '$stores/app/llmStatus';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import Spinner from '$components/ui/Spinner.svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import PerFileModelSelect from './PerFileModelSelect.svelte';
@@ -13,7 +13,7 @@
   import ForcedLanguageSelect from './ForcedLanguageSelect.svelte';
   import { ASRSettingsApi } from '$lib/api/asrSettings';
   import { reprocessFile, reprocessFiles } from '$lib/api/reprocess';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import { getErrorMessage } from '$lib/utils/apiError';
   import {
     getTranscriptionSettings,

@@ -4,7 +4,7 @@ import { getErrorMessage, withAsync } from './apiError';
 
 const toastWarning = vi.fn();
 const toastError = vi.fn();
-vi.mock('$stores/app/toast', () => ({
+vi.mock('$stores/toast', () => ({
   toastStore: {
     warning: (...args: unknown[]) => toastWarning(...args),
     error: (...args: unknown[]) => toastError(...args),

@@ -10,7 +10,7 @@ import { render, fireEvent } from '@testing-library/svelte';
 const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import WaveformPlayer from './WaveformPlayer.svelte';
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 const axiosMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));

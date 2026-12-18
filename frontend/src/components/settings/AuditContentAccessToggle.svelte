@@ -9,8 +9,8 @@
   import { onMount } from 'svelte';
   import Toggle from '$components/ui/Toggle.svelte';
   import { AdminApi, type ContentAccessAuditStatus } from '$lib/api/admin';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
 
   let status: ContentAccessAuditStatus | null = null;
   let saving = false;

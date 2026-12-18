@@ -28,8 +28,8 @@
   import { getErrorStatus } from '$lib/utils/apiError';
   import { formatDateTime } from '$lib/utils/formatting';
   import { createPoller } from '$lib/utils/poller';
-  import { locale, t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { locale, t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   const confirmDialog = createConfirmDialog();
   const { isOpen, title, message, confirmText, variant } = confirmDialog;

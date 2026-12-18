@@ -3,7 +3,7 @@
  * page's names, baseline and captions brought in step with what the server accepted.
  */
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { transcriptStore } from '$stores/transcript/transcriptStore';
 import { clearProcessedVideoCache } from './segmentEdit';
 import { renameSpeakersInFile, type SegmentBearingFile } from './segmentSync';

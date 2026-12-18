@@ -22,8 +22,8 @@ vi.mock('$lib/axios', async () =>
 vi.mock('$stores/auth/auth', async () =>
   (await import('$testMocks/settingsModalMocks')).authUserMock()
 );
-vi.mock('$stores/app/toast', () => ({ toastStore: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/toast', () => ({ toastStore: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('$stores/locale', () => ({
   t: { subscribe: (run: (value: (key: string) => string) => void) => (run((k) => k), () => {}) },
   locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
 }));
@@ -48,8 +48,8 @@ vi.mock('$lib/api/userApprovals', async () =>
 
 import SettingsModal from './SettingsModal.svelte';
 import { user as mockUser } from '$stores/auth/auth';
-import { settingsModalStore } from '$stores/settings/settingsModalStore';
-import { capabilities } from '$stores/app/capabilities';
+import { settingsModalStore } from '$stores/settingsModalStore';
+import { capabilities } from '$stores/capabilities';
 import { RECORDING_SETTINGS } from '$testMocks/settingsModalMocks';
 import { resetAppStores } from '$testMocks/app-state.svelte';
 import { sectionLoaders } from '$lib/settings/sectionLoaders';

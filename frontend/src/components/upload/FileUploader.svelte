@@ -8,11 +8,11 @@
   import { uploadsStore } from '$stores/upload/uploads';
   import type { UploadTranscriptionParams } from '$lib/services/uploadService';
   import type { ConsentNoticeRef } from '$lib/services/upload/types';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { loadEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { isCloudEdition } from '$lib/edition';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import { usageStore, isOverLimit, showQuotaExceeded } from '$lib/cloud';
   import { get } from 'svelte/store';
 

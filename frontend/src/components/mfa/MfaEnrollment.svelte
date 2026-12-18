@@ -15,8 +15,8 @@
    */
   import { createEventDispatcher, onMount } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
   import { copyToClipboard } from '$lib/utils/clipboard';
   import {
     setupMfaEnrollment,

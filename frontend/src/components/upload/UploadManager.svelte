@@ -11,7 +11,7 @@
     hasNewActivity,
     uploadStats,
   } from '$stores/upload/uploads';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import UploadProgress from './UploadProgress.svelte';
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import Spinner from '$components/ui/Spinner.svelte';

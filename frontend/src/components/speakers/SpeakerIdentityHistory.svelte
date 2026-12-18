@@ -5,7 +5,7 @@
   change. Rules (which value to show, how to name who acted) are `$lib/speakers/identityHistory`.
 -->
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getSpeakerIdentityHistory } from '$lib/api/speakerHistory';
   import { formatDateTime } from '$lib/utils/formatting';
   import {

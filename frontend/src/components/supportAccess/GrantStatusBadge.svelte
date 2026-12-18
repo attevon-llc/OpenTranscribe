@@ -1,6 +1,6 @@
 <script lang="ts">
   import { SUPPORT_STATUS_KEYS } from '$lib/i18n/keyMaps';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import StatusChip from './StatusChip.svelte';
   import type { GrantStatus } from '$lib/api/supportAccess';
 

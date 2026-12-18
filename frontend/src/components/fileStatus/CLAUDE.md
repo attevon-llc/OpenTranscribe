@@ -16,7 +16,7 @@ file. They render the task/processing-status dashboard (filters, task grid, deta
 
 ## Conventions / patterns
 
-- Import via `$components/fileStatus/...`; i18n via `$t` from `$stores/app/locale`.
+- Import via `$components/fileStatus/...`; i18n via `$t` from `$stores/locale`.
 - Children take props + `createEventDispatcher`; filter state is two-way bound to the parent,
   which holds the source of truth and the refetch reactivity.
 

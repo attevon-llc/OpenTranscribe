@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   const { summary }: { summary: BulkTagSummary } = $props();
 

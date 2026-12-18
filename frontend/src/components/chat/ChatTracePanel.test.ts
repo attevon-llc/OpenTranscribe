@@ -12,7 +12,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import type { TraceState } from '$lib/chat/traceTree';
 import { emptyTraceState, foldTraceFrame, markTruncated } from '$lib/chat/traceTree';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import ChatTracePanel from './ChatTracePanel.svelte';
 // Svelte 5 removed `component.$on(...)`, so a legacy dispatched event is only

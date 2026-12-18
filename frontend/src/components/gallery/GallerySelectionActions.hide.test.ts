@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { openOrganizeMenu } from '$testMocks/organizeMenu';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
 vi.mock('$stores/gallery/gallery', async () =>
@@ -20,7 +20,7 @@ vi.mock('$lib/api/hiddenMedia', () => ({
   HIDDEN_LIMIT_ERROR: 'HIDDEN_LIMIT',
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import GallerySelectionActions from './GallerySelectionActions.svelte';
 

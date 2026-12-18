@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { pageStore } from '$stores/app/pageStore';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   // SvelteKit renders this on load/navigation errors and for unmatched routes.
   $: status = $pageStore.status;

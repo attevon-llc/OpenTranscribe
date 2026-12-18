@@ -6,12 +6,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 const api = vi.hoisted(() => ({ get: vi.fn(), defaults: vi.fn() }));
 vi.mock('$lib/api/redactionSettings', async (importOriginal) => ({

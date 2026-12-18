@@ -3,7 +3,7 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher, tick } from 'svelte';
   import type { SpeakerCluster } from '$lib/types/speakerCluster';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import ClusterHeaderChips from './ClusterHeaderChips.svelte';
 
   export let cluster: SpeakerCluster;

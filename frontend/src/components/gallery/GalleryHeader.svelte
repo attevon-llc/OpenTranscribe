@@ -2,7 +2,7 @@
   import FiltersIcon from '$components/ui/FiltersIcon.svelte';
   import { createEventDispatcher } from 'svelte';
   import { resolve } from '$app/paths';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import SearchBar from '$components/ui/SearchBar.svelte';
   import GalleryCountChip from '$components/gallery/GalleryCountChip.svelte';
   import SortDropdown, { type SortOption } from '$components/ui/SortDropdown.svelte';

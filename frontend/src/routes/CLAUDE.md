@@ -34,7 +34,7 @@ there is no server-side rendering of app data.
 
 - Pages are **coordinators**: they own data fetching (via `$lib/api/*` + `$lib/axios`), WebSocket/SSE,
   and source-of-truth state, and delegate rendering to thin children under `$components/*`.
-- i18n via `$t` from `$stores/app/locale`; import components via `$components`, libs via `$lib`,
+- i18n via `$t` from `$stores/locale`; import components via `$components`, libs via `$lib`,
   stores via `$stores`.
 
 ## How it connects

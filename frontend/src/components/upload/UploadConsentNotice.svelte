@@ -13,7 +13,7 @@
   import { onMount } from 'svelte';
   import { PrivacyApi, type NoticeOut } from '$lib/api/privacy';
   import type { ConsentNoticeRef } from '$lib/services/upload/types';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /** What the upload sends as `voiceprint_consent_notice`; null while none applies. */
   export let notice: ConsentNoticeRef | null = null;

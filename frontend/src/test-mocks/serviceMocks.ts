@@ -1,6 +1,6 @@
 /**
- * Factories for the `$stores/app/toast` and `$lib/axios` module mocks. `vi.mock` is hoisted and must
- * stay in each test file; the factory bodies live here: `vi.mock('$stores/app/toast', async () =>
+ * Factories for the `$stores/toast` and `$lib/axios` module mocks. `vi.mock` is hoisted and must
+ * stay in each test file; the factory bodies live here: `vi.mock('$stores/toast', async () =>
  * (await import('$testMocks/serviceMocks')).toastStoreMock())`.
  */
 import { vi } from 'vitest';

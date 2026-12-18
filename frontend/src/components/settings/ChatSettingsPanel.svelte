@@ -10,7 +10,7 @@
   and the tab strip collapses to nothing, so a normal user sees a plain panel.
 -->
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import ChatSettings from '$components/settings/ChatSettings.svelte';
   import ChatAdminSettings from '$components/settings/ChatAdminSettings.svelte';

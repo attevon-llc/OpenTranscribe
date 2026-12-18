@@ -3,7 +3,7 @@
    * The status affordance of one gallery file, shared by the grid card and the list row.
    */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import FileStatusIndicator from './FileStatusIndicator.svelte';
   import type { MediaFile } from '$lib/types/media';
 

@@ -17,8 +17,8 @@
   import { PrivacyApi, type PurgeTarget, type UserPrivacyPolicy } from '$lib/api/privacy';
   import { getSpeakerAttributeSettings } from '$lib/api/speakerAttributeSettings';
   import { LOCKED_BY_KEYS, privacyErrorKey } from '$lib/settings/privacyPolicy';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   let mine: UserPrivacyPolicy | null = null;
   /** The person's own gender switch; unknown (null) until read, which keeps the purge disabled. */

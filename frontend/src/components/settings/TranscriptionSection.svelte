@@ -13,8 +13,8 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { t } from '$stores/locale';
+  import { settingsModalStore } from '$stores/settingsModalStore';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import TranscriptionLanguageSettings from '$components/settings/TranscriptionLanguageSettings.svelte';
   import TranscriptionAccuracySettings from '$components/settings/TranscriptionAccuracySettings.svelte';

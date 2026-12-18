@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import LiveSpeakerRail from '$components/live/LiveSpeakerRail.svelte';
 import type { SpeakerChip } from '$lib/live/transcriptModel';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const chips: SpeakerChip[] = [
   { speaker: 2, firstHeard: 3, identity: null, suggestion: null },

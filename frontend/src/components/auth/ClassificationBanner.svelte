@@ -18,7 +18,7 @@
    * showed both at once.
    */
 
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { colorsFor } from '$lib/utils/classificationColors';
 
   export let classification:

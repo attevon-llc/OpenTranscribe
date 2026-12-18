@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import {
     getMediaSources,

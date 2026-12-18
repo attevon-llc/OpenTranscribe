@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const stub = vi.hoisted(() => async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,

@@ -4,7 +4,7 @@ import { resolve } from 'path';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
 // The translator echoes the key and any variables so a test can see WHICH copy was chosen.
-vi.mock('$stores/app/locale', () => {
+vi.mock('$stores/locale', () => {
   const t = (key: string, vars?: Record<string, unknown>) =>
     vars ? `${key}${JSON.stringify(vars)}` : key;
   return {

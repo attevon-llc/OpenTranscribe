@@ -6,7 +6,7 @@
    * Renders nothing when the viewer can neither toggle nor rescan.
    */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';

@@ -2,7 +2,7 @@
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import axiosInstance from '$lib/axios';
   import { theme } from '$stores/app/theme.js';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import Spinner from '$components/ui/Spinner.svelte';
   import {

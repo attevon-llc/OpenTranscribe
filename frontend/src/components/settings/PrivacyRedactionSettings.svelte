@@ -11,7 +11,7 @@
   unmounting on a tab switch would silently throw the edits away.
 -->
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ContentRedactionSettings from '$components/settings/ContentRedactionSettings.svelte';

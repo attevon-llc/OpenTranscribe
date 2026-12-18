@@ -4,10 +4,8 @@ const addExtractedAudio = vi.hoisted(() => vi.fn());
 const addFile = vi.hoisted(() => vi.fn());
 const extractAudio = vi.hoisted(() => vi.fn());
 vi.mock('$stores/upload/uploads', () => ({ uploadsStore: { addExtractedAudio, addFile } }));
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 vi.mock('$lib/services/audioExtractionService', () => ({
   audioExtractionService: { extractAudio },
 }));

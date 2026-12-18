@@ -8,7 +8,7 @@
    * PUT it; this component only renders the form and asks for a save.
    */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { GlobalWatchSettings } from '$lib/api/watchSourcesApi';
 
   export let settings: GlobalWatchSettings;

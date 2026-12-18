@@ -9,7 +9,7 @@
  * the store's current value.
  */
 import { get } from 'svelte/store';
-import { locale as appLocale } from '$stores/app/locale';
+import { locale as appLocale } from '$stores/locale';
 
 import type { Translate } from '$lib/i18n';
 

@@ -6,14 +6,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const api = vi.hoisted(() => ({ getEffective: vi.fn() }));
 vi.mock('$lib/api/privacy', () => ({ PrivacyApi: api }));
 
 import SpeakerPrivacyNotice from './SpeakerPrivacyNotice.svelte';
 import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
-import { settingsModalStore } from '$stores/settings/settingsModalStore';
+import { settingsModalStore } from '$stores/settingsModalStore';
 import { get } from 'svelte/store';
 
 const effective = (

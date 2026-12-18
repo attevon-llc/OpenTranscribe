@@ -7,9 +7,9 @@ const mockGetAISuggestions = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/suggestions', () => ({ getAISuggestions: mockGetAISuggestions }));
 
 const mockToast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
 import {

@@ -16,8 +16,8 @@
   import { announceChanges, failureText } from '$lib/settings/asrChangeToasts';
   import { PIPELINE_ISSUE_KEYS } from '$lib/settings/pipelineKeys';
   import type { AsrSettingsStore } from '$lib/settings/asrSettingsState';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import CapabilityBadges from '$components/settings/CapabilityBadges.svelte';
 

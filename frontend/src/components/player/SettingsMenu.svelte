@@ -16,7 +16,7 @@
     isCaptionSize,
     setCaptionSize,
   } from '$lib/player/captionSize';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let audio = false;
   /** Unique id of the trigger button; the menu ids derive from it. */

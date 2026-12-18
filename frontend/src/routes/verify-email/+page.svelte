@@ -17,7 +17,7 @@
    *    reachable with no session.
    */
   import { pageStore } from '$stores/app/pageStore';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import { verifyEmail, resendEmailVerification } from '$lib/api/invitations';
   import { getErrorMessage } from '$lib/utils/apiError';

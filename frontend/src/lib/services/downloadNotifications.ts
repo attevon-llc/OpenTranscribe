@@ -24,7 +24,7 @@
 import { get } from 'svelte/store';
 import { downloadStore, type DownloadState, type DownloadType } from '$stores/export/downloads';
 import { websocketStore } from '$stores/websocket/websocket';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 
 const PROGRESS_ID_PREFIX = 'download-';
 

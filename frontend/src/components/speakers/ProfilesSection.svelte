@@ -1,7 +1,7 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import ProfilesTab from '$components/speakers/ProfilesTab.svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';

@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import type { StageRecord } from '$lib/api/stageTimings';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 const { fetchStageTimings } = vi.hoisted(() => ({ fetchStageTimings: vi.fn() }));
 vi.mock('$lib/api/stageTimings', () => ({ fetchStageTimings }));
 

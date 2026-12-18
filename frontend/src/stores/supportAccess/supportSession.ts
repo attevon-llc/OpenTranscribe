@@ -21,9 +21,9 @@ import {
 import { SUPPORT_SESSION_END_KEYS } from '$lib/i18n/keyMaps';
 import { purgeTenantDataCaches } from '$lib/session/clearUserState';
 import { setActiveSupportGrant } from '$lib/supportAccess/headers';
-import { capabilities } from '$stores/app/capabilities';
-import { t } from '$stores/app/locale';
-import { toastStore } from '$stores/app/toast';
+import { capabilities } from '$stores/capabilities';
+import { t } from '$stores/locale';
+import { toastStore } from '$stores/toast';
 
 const STORAGE_KEY = 'opentr:supportSession';
 

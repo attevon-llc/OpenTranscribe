@@ -5,7 +5,7 @@
  * `state.notifications`.
  */
 import { get, type Writable } from 'svelte/store';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import { generateId } from '$lib/utils/ids';
 import {
   advanceRunTiming,

@@ -15,8 +15,8 @@
   import { onDestroy, onMount } from 'svelte';
   import { createRetryCountdown } from '$lib/utils/retryAfter';
   import { goto } from '$app/navigation';
-  import { t } from '$stores/app/locale';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { t } from '$stores/locale';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import { llmStatusStore, isLLMSettingsUnavailable } from '$stores/app/llmStatus';
   import { chatStore, pinnedModel } from '$stores/chat/chat';
   import { estimateContext, getProject, listProjects } from '$lib/api/chatApi';

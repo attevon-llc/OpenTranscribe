@@ -43,7 +43,7 @@ export function isValidLanguageCode(code: string): boolean {
  * Reading direction for a locale code (#453/ML4 — Arabic RTL support).
  *
  * Falls back to `'ltr'` for an unknown/invalid code rather than throwing: this is read
- * on every locale change (`$stores/app/locale.ts`) to set `<html dir>`, and a diagnostic-only
+ * on every locale change (`$stores/locale.ts`) to set `<html dir>`, and a diagnostic-only
  * failure there must not leave the document direction unset.
  */
 export function getLanguageDirection(code: string): 'ltr' | 'rtl' {

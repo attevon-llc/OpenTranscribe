@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { MediaFileDetail } from '$lib/types/media';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import { demoMode } from '$stores/demo/demo';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
   import FrozenNote from '$components/legalHold/FrozenNote.svelte';

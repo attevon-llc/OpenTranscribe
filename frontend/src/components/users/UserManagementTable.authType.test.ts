@@ -21,11 +21,9 @@ vi.mock('$stores/auth/auth', async () => {
   return { user: writable<{ uuid: string; role: string } | null>(null) };
 });
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 

@@ -16,14 +16,12 @@ vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { authStore: svelteStore.readable({ user: { uuid: 'u1', email: 'me@example.com' } }) };
 });
-vi.mock('$stores/app/locale', async () => {
+vi.mock('$stores/locale', async () => {
   const mocks = await import('$testMocks/galleryToolbarMocks');
   const svelteStore = await import('svelte/store');
   return { ...mocks.englishLocale(), locale: svelteStore.readable('en') };
 });
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 import FrozenContextTestHost from './FrozenContextTestHost.svelte';
 import CommentSection from '$components/comments/CommentSection.svelte';

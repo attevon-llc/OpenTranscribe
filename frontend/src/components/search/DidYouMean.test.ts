@@ -3,7 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
 const get = vi.fn();
 vi.mock('$lib/axios', () => ({ default: { get: (...a: unknown[]) => get(...a) } }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import DidYouMean from './DidYouMean.svelte';
 

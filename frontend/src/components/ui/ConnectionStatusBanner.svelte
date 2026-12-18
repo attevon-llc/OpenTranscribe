@@ -7,7 +7,7 @@
    * silent disconnect doesn't look like a frozen app. Hidden entirely while connected.
    */
   import { connectionStatus, websocketStore } from '$stores/websocket/websocket';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { demoMode } from '$stores/demo/demo';
 
   $: status = $connectionStatus;

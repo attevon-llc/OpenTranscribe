@@ -19,10 +19,8 @@ vi.mock('$lib/api/downloadSettings', () => ({
   getDownloadSettings: vi.fn().mockResolvedValue({}),
   getDownloadSystemDefaults: vi.fn().mockResolvedValue({}),
 }));
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import MediaUrlPanel from './MediaUrlPanel.svelte';
 

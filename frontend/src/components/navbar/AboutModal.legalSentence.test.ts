@@ -19,7 +19,7 @@ const COPY = vi.hoisted(
   })
 );
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, string>) => string) => void) => {
       run((key: string, vars?: Record<string, string>) =>

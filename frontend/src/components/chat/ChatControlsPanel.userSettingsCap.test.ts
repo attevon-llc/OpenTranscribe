@@ -18,7 +18,7 @@ vi.mock('$lib/api/chatApi', async (importOriginal) => ({
 
 import ChatControlsPanel from './ChatControlsPanel.svelte';
 import { LLMSettingsApi } from '$lib/api/llmSettings';
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 
 function setUserLlmSettings(enabled: boolean) {
   capabilities.update((s) => ({

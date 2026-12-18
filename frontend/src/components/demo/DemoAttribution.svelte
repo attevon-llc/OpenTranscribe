@@ -5,7 +5,7 @@
    * on every file page.
    */
   import { demoAttributions } from '$stores/demo/demo';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { SLOT, splitAtSlot } from '$lib/i18n/slots';
 
   export let fileUuid: string | null | undefined = null;

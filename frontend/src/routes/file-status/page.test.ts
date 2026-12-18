@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 // The full status dashboard has its own suite; this file is about the way back to Settings.
 vi.mock('$components/fileStatus/UserFileStatus.svelte', async () => ({
   default: (await import('$testMocks/SlotHost.svelte')).default,
@@ -11,7 +11,7 @@ vi.mock('$components/fileStatus/UserFileStatus.svelte', async () => ({
 import Page from './+page.svelte';
 import { setPage } from '$testMocks/app-state.svelte';
 import { gotoCalls } from '$testMocks/app-navigation';
-import { settingsModalStore } from '$stores/settings/settingsModalStore';
+import { settingsModalStore } from '$stores/settingsModalStore';
 import { stampSettingsReturn } from '$lib/settings/returnToSettings';
 
 beforeEach(() => {

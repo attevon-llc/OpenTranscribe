@@ -4,11 +4,11 @@ const mockAxios = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn(
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const mockToast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 vi.mock('$stores/transcript/transcriptStore', () => ({
   transcriptStore: { loadTranscriptData: vi.fn(), updateSpeakerName: vi.fn() },
 }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { createFileSpeakers } from './fileSpeakers';
 import type { SpeakerItem } from './speakerNames';

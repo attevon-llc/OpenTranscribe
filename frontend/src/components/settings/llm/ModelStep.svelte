@@ -14,7 +14,7 @@
   import FormField from '$components/ui/FormField.svelte';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { ProviderDefaults, UserLLMSettings } from '$lib/api/llmSettings';
   import { connectFields } from '$lib/settings/llmCatalog';
   import type { LLMFormData } from '$lib/settings/llmConfigForm';

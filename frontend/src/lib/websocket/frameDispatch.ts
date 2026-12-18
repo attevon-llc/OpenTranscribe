@@ -5,7 +5,7 @@
  */
 import { get } from 'svelte/store';
 import { downloadStore, type DownloadState } from '$stores/export/downloads';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import axiosInstance from '$lib/axios';
 import { routeFrame } from '$lib/websocket/frameRouting';
 import { frameKind, progressFields } from '$lib/notifications/progressFrame';

@@ -5,8 +5,8 @@
    * published credential. Also says which release the demo runs and when it was upgraded.
    * The login page renders it only when `/auth/methods` reports `demo_mode`. */
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
   import { loginAsDemo } from '$stores/auth/auth';
   import { demoInfo, loadDemoInfo } from '$stores/demo/demo';
   import { getServerVersion } from '$lib/api/version';

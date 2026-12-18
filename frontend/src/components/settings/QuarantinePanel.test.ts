@@ -3,18 +3,16 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { get as readStore } from 'svelte/store';
-import { settingsModalStore } from '$stores/settings/settingsModalStore';
+import { settingsModalStore } from '$stores/settingsModalStore';
 import QuarantinePanel from './QuarantinePanel.svelte';
 import { toRows } from './quarantineRows';
 

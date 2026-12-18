@@ -18,7 +18,7 @@ vi.mock('$lib/axios', () => ({
   },
   abortAllRequests: vi.fn(),
 }));
-vi.mock('$stores/app/locale', async () => {
+vi.mock('$stores/locale', async () => {
   const { readable } = await import('svelte/store');
   return { t: readable((key: string) => key) };
 });

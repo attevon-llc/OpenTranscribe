@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { browser } from '$app/env';
   import type { SpeakerMediaPreviewData } from '$lib/api/speakerClusters';

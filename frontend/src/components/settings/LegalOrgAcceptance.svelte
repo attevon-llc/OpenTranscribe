@@ -7,7 +7,7 @@
 <script lang="ts">
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import {
     OPERATOR_ACK_KEY,
     acknowledgeLegalDocument,

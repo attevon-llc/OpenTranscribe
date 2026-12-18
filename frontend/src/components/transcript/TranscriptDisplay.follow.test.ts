@@ -31,7 +31,7 @@ vi.mock('$lib/axios', () => ({
   isRequestCancelled: () => false,
 }));
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 

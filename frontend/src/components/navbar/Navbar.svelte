@@ -25,18 +25,18 @@
   // Import upload store for background uploads
   import { uploadsStore } from '$stores/upload/uploads';
   import { supportSessionGate } from '$stores/supportAccess/supportSession';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
 
   // Import settings modal store
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { settingsModalStore } from '$stores/settingsModalStore';
 
   // Import i18n
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { liveAvailable, loadLiveAvailability } from '$stores/live/liveAvailability';
   import { prefetchSpeakersData } from '$lib/gallery/prefetch';
 
   // Capability gating (chat surface)
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
 
   // Recording control popup state
   let showRecordingControls = false;

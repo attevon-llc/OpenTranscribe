@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('$lib/edition', () => ({ isCloudEdition: true }));
 
-import type { CapabilitiesState } from '$stores/app/capabilities';
+import type { CapabilitiesState } from '$stores/capabilities';
 import { orgSearchModelOn } from './sidebarSections';
 
 type Audience = CapabilitiesState['audience'][string];

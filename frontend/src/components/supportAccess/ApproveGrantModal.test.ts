@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => (
       run((k, o) => (o ? `${k} ${JSON.stringify(o)}` : k)), () => {}

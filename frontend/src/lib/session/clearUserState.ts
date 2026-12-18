@@ -89,7 +89,7 @@ export async function clearUserState(): Promise<void> {
   // Failures are logged but don't block logout/login.
   await Promise.allSettled([
     // ── Svelte stores ──
-    import('$stores/app/toast').then(({ toastStore }) => toastStore.clear()),
+    import('$stores/toast').then(({ toastStore }) => toastStore.clear()),
     import('$stores/websocket/websocket').then(({ websocketStore }) => websocketStore.clearAll()),
     import('$stores/upload/uploads').then(({ uploadsStore }) => uploadsStore.reset()),
     // Gallery, search, transcript, chat (also aborts an in-flight stream: logging out
@@ -101,7 +101,7 @@ export async function clearUserState(): Promise<void> {
     import('$stores/speakers/speakerAttributePrefs').then(({ resetSpeakerAttributePrefs }) =>
       resetSpeakerAttributePrefs()
     ),
-    import('$stores/settings/settingsModalStore').then(({ settingsModalStore }) =>
+    import('$stores/settingsModalStore').then(({ settingsModalStore }) =>
       settingsModalStore.reset()
     ),
     // A support-access grant must not outlive the login that started it (issue #1122).
@@ -135,7 +135,7 @@ export async function clearUserState(): Promise<void> {
     // has a single call site (routes/+layout.svelte onMount), which an SPA login
     // never re-runs. Without this reset User B inherited User A's enabled-surface
     // map until a hard reload. Each login path re-fetches after setReady(true).
-    import('$stores/app/capabilities').then(({ resetCapabilities }) => resetCapabilities()),
+    import('$stores/capabilities').then(({ resetCapabilities }) => resetCapabilities()),
     // `hosts_with_stored_credentials` in this cache is PER-USER, and `loaded` is a
     // once-only latch, so the next session never re-fetched it.
     import('$lib/services/configService').then(({ resetProtectedMediaAuthConfig }) =>

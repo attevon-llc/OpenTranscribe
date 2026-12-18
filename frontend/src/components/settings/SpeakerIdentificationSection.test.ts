@@ -9,10 +9,8 @@ const mockAxios = vi.hoisted(() => ({
   delete: vi.fn(),
 }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 const api = vi.hoisted(() => ({
   getTranscriptionSettings: vi.fn(),
@@ -36,8 +34,8 @@ vi.mock('$lib/api/speakerAttributeSettings', () => ({
 }));
 
 import SpeakerIdentificationSection from './SpeakerIdentificationSection.svelte';
-import { settingsModalStore } from '$stores/settings/settingsModalStore';
-import { resetCapabilities } from '$stores/app/capabilities';
+import { settingsModalStore } from '$stores/settingsModalStore';
+import { resetCapabilities } from '$stores/capabilities';
 
 const SETTINGS = {
   diarization_source: 'provider',

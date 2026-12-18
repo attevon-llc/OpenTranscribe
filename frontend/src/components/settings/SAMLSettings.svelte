@@ -2,11 +2,11 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { SAMLConfig } from '$lib/api/authConfig';
   import { SAML_FORM_DEFAULTS } from '$lib/settings/authFormDefaults';
   import { withDefaults } from '$lib/utils/withDefaults';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { copyToClipboard } from '$lib/utils/clipboard';
 
   export let config: Partial<SAMLConfig> = {};

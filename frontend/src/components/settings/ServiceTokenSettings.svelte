@@ -9,8 +9,8 @@
   import { ServiceAccountsApi, type ServiceAccount } from '$lib/api/serviceTokens';
   import { formatDateTime } from '$lib/utils/formatting';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { t, locale } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   /**
    * Service accounts and their scoped, revocable tokens (`/api/admin/service-accounts`,

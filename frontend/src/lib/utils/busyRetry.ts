@@ -1,6 +1,6 @@
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { get } from 'svelte/store';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import { retryAfterFromHeaders } from '$lib/utils/retryAfter';
 
 /** The request config carrying the replay-once flag. */

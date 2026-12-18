@@ -10,7 +10,7 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   onMount(() => {
     lockScroll();

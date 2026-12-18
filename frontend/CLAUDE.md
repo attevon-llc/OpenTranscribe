@@ -9,7 +9,7 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
   **client-side SPA** (`fallback: index.html`, no SSR, no `+page.server.ts`). Data is fetched
   client-side (`onMount`/reactive) from the FastAPI backend.
 - i18n via i18next (**12** locales in `src/lib/i18n/locales`: ar de en es fr it ja ko nl pt ru zh
-  — `ar` is RTL, driven by `document.documentElement.dir` from `stores/app/locale.ts`). This said
+  — `ar` is RTL, driven by `document.documentElement.dir` from `stores/locale.ts`). This said
   11 and called `it` the one language the UI lacked; `it.json` exists and `it` is registered in
   `lib/i18n/languages.ts`, so the count and the caveat were both stale.
   Node pinned to 26 (`.nvmrc`).
@@ -222,9 +222,9 @@ second client-side exporter believing this exception still applies.
   this directory at image-build time. Core code imports only `$lib/cloud` (+ its `components/`),
   gates every call site with `isCloudEdition` from `$lib/edition`, and must never name the
   edition's vendors — CI's seam-guard greps `frontend/src` (and `backend/app`) for `clerk|stripe`
-  and fails the build on a match. Its exports and static importers are pinned by
-  `src/lib/cloud/seamContract.test.ts`, and the `index.ts` header lists what an overlay must
-  keep cheap (see "Bundle budget gate" below).
+  and fails the build on a match. Its exports, static importers and the six flat core modules an
+  overlay imports (never move them) are pinned by `src/lib/cloud/seamContract.test.ts`; the
+  `index.ts` header lists what an overlay must keep cheap (see "Bundle budget gate" below).
 
 ## Bundle budget gate (issues #1131, #1255)
 

@@ -20,7 +20,7 @@
  * layout's static chunk, which is budgeted.
  */
 import axiosInstance from '$lib/axios';
-import type { SettingsSection } from '$stores/settings/settingsModalStore';
+import type { SettingsSection } from '$stores/settingsModalStore';
 
 /** Past this a remembered value is treated as absent rather than shown stale. */
 const DEFAULT_MAX_AGE_MS = 10 * 60 * 1000;

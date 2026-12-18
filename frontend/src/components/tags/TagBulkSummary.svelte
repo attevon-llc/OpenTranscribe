@@ -1,6 +1,6 @@
 <script lang="ts">
   import './tag-panels.css';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { TagImpact } from '$lib/types/tag';
   import ImpactConfirm from './ImpactConfirm.svelte';
   import { tagOriginKey, type TagListEntry } from './TagList.svelte';

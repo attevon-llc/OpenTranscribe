@@ -1,5 +1,5 @@
 /**
- * The privacy pieces in a right-to-left UI (`ar`; `stores/app/locale.ts` sets
+ * The privacy pieces in a right-to-left UI (`ar`; `stores/locale.ts` sets
  * `document.documentElement.dir`). jsdom applies no layout and does not load component CSS, so
  * the mirroring contract is checked the way `styles/formFields.test.ts` checks CSS: against the
  * source. Physical `left`/`right` offsets, margins, paddings and alignment would not flip; the
@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ code: 'ar' })
 );
 vi.mock('$lib/api/privacy', async (importOriginal) => {

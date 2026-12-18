@@ -6,12 +6,10 @@ const h = vi.hoisted(() => ({
   searchUsers: vi.fn(),
 }));
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$lib/api/supportAccess', () => ({
   SupportAccessApi: { requestGrant: h.requestGrant, searchOrganizations: h.searchOrganizations },
 }));

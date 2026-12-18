@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const h = vi.hoisted(() => ({
   loginAsDemo: vi.fn(),
@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   getServerVersion: vi.fn(),
 }));
 vi.mock('$stores/auth/auth', () => ({ loginAsDemo: h.loginAsDemo }));
-vi.mock('$stores/app/toast', () => ({ toastStore: { error: h.error } }));
+vi.mock('$stores/toast', () => ({ toastStore: { error: h.error } }));
 vi.mock('$lib/api/version', () => ({ getServerVersion: h.getServerVersion }));
 vi.mock('$lib/demo/demoApi', () => ({
   getDemoInfo: h.getDemoInfo,

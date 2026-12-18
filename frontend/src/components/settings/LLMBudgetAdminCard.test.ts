@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({
   getMyUsage: vi.fn(),
   getLlmBudget: vi.fn(),
@@ -14,7 +12,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/llmUsage', () => api);
 
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import LLMBudgetAdminCard from './LLMBudgetAdminCard.svelte';
 
 const SETTINGS = {

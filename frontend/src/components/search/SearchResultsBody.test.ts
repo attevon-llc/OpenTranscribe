@@ -11,7 +11,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, within } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
+vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
 vi.mock('$lib/gallery/prefetch', () => ({ prefetchFileDetails: vi.fn(), cancelPrefetch: vi.fn() }));
 vi.mock('$components/search/RetrievalQualityNotice.svelte', () => ({ default: () => {} }));
 // jsdom's animate() stub never fires `finish`, so a collapsing section's slide outro would

@@ -16,13 +16,13 @@ import type { TranscriptSegment } from '$lib/types/media';
 const mockScrollLock = vi.hoisted(() => ({ lockScroll: vi.fn(), unlockScroll: vi.fn() }));
 vi.mock('$lib/ui/scrollLock', () => mockScrollLock);
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 const mockAxios = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const mockToast = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
 // `translateSpeakerLabel` maps `SPEAKER_02` through i18next's
 // `speaker.localizedLabel`, and i18next is not initialised under vitest — so the

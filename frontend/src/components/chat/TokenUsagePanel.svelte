@@ -8,7 +8,7 @@
   dropped from the conversation.
 -->
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import type { TokenUsage } from '$lib/types/chat';
 

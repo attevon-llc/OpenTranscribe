@@ -12,8 +12,8 @@
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
-  import { settingsModalStore, type SettingsSection } from '$stores/settings/settingsModalStore';
+  import { t } from '$stores/locale';
+  import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import SpeakerDetectionSettings from '$components/settings/SpeakerDetectionSettings.svelte';

@@ -49,15 +49,13 @@ vi.mock('$lib/axios', () => ({
   },
 }));
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 vi.mock('$lib/api/llmTaskAssignments', () => ({
   LLMTaskAssignmentsApi: { list: vi.fn().mockResolvedValue({ assignments: [] }), assign: vi.fn() },
 }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import LLMSettings from './LLMSettings.svelte';
 import FileActionButtons from '$components/fileDetail/FileActionButtons.svelte';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /** 0-100. */
   export let percent: number;

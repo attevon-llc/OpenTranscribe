@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/bulkActions', () => ({ postBulkAction: h.post }));
 vi.mock('$lib/utils/bulkLlmOutcome', () => ({ bulkLlmFailureKey: h.llmKey }));
-vi.mock('$stores/app/toast', () => ({ toastStore: h.toast }));
+vi.mock('$stores/toast', () => ({ toastStore: h.toast }));
 vi.mock('$lib/axios', () => ({ default: { post: h.axiosPost } }));
 vi.mock('$lib/export/exportJobStream', () => ({ openExportJobStream: h.openStream }));
 vi.mock('$lib/export/anchorDownload', () => ({ triggerAnchorDownload: h.download }));

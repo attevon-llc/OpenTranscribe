@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { get } from 'svelte/store';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 
 /** Duration as `2m 30s`; empty while there is nothing meaningful to show yet. */
 export function formatTimeRemaining(ms: number): string {

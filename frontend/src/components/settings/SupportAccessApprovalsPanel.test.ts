@@ -10,10 +10,10 @@ const h = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
 }));
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', () => ({
+vi.mock('$stores/toast', () => ({
   toastStore: { error: h.toastError, success: h.toastSuccess },
 }));
 vi.mock('$lib/api/supportAccess', () => ({

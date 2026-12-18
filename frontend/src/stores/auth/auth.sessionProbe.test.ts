@@ -8,17 +8,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { get } from 'svelte/store';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/authMocks')).authAxiosMock());
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 vi.mock('$lib/session/clearUserState', async () =>
   (await import('$testMocks/authMocks')).clearUserStateMock()
 );
 vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
-vi.mock('$stores/app/capabilities', async () =>
+vi.mock('$stores/capabilities', async () =>
   (await import('$testMocks/authMocks')).loadCapabilitiesMock()
 );
 
 import axiosInstance from '$lib/axios';
-import { loadCapabilities } from '$stores/app/capabilities';
+import { loadCapabilities } from '$stores/capabilities';
 import { authStore, initAuth, isAuthenticated } from './auth';
 import {
   retrySessionProbeNow,

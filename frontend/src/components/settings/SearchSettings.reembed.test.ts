@@ -3,11 +3,9 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   // Identity translator with interpolation so assertions can match on the i18n key and
   // its params, same pattern as SearchSettings.bootstrap.test.ts / ActiveSessionsPanel.test.ts.
   t: {
@@ -18,7 +16,7 @@ vi.mock('$stores/app/locale', () => ({
 }));
 
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import SearchSettings from './SearchSettings.svelte';
 
 const get = vi.mocked(axiosInstance.get);

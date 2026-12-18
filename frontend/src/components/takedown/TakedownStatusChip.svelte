@@ -1,6 +1,6 @@
 <script lang="ts">
   /** A takedown link's (or a derived notice's) status as a coloured chip, light and dark. */
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { TAKEDOWN_STATUS_KEYS } from '$lib/i18n/keyMaps';
 
   export let status: 'open' | 'counter_notice' | 'upheld' | 'released' | 'resolved';

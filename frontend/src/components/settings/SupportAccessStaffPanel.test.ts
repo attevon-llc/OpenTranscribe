@@ -6,16 +6,14 @@ const h = vi.hoisted(() => ({
   activate: vi.fn(),
 }));
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 vi.mock('$stores/auth/auth', async () => {
   const svelteStore = await import('svelte/store');
   return { user: svelteStore.writable<{ role: string } | null>({ role: 'admin' }) };
 });
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$stores/supportAccess/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   const store = svelteStore.readable({ grantUuid: null as string | null });

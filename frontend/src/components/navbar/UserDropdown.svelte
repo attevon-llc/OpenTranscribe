@@ -9,10 +9,10 @@
 
 <script lang="ts">
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
   import { getFlowerUrl } from '$lib/utils/url';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import { isCloudEdition } from '$lib/edition';
   import { prefetchSettingsModal } from '$lib/settings/settingsModalLoader';
   import UserMenuExtras from '$lib/cloud/components/UserMenuExtras.svelte';

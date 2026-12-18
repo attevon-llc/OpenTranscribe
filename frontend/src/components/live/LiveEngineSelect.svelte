@@ -6,8 +6,8 @@
   The facts come from `GET /api/live/engines`; the rows from `$lib/live/engineChoices`.
 -->
 <script lang="ts">
-  import { t } from '$stores/app/locale';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { t } from '$stores/locale';
+  import { settingsModalStore } from '$stores/settingsModalStore';
   import type { LiveEngineChoice, LiveEngineInfo } from '$lib/api/live';
   import { disabledKey, engineLabelKey, engineRows, latencyKey } from '$lib/live/engineChoices';
 

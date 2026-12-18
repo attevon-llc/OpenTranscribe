@@ -10,7 +10,7 @@ vi.mock('$stores/supportAccess/supportSession', async () =>
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$stores/auth/auth', async () => (await import('$testMocks/navbarMocks')).authMock());
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
+vi.mock('$stores/locale', async () => (await import('$testMocks/navbarMocks')).localeMock());
 vi.mock('$stores/websocket/websocket', async () =>
   (await import('$testMocks/navbarMocks')).websocketMock()
 );
@@ -24,10 +24,8 @@ vi.mock('$stores/live/recording', async () =>
   (await import('$testMocks/navbarMocks')).recordingMock()
 );
 vi.mock('$stores/upload/uploads', () => ({ uploadsStore: {} }));
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
-vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: vi.fn() } }));
 vi.mock('$lib/gallery/prefetch', () => ({
   prefetchSpeakersData: vi.fn(),
 }));

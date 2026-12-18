@@ -1,10 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 vi.mock('$lib/api/admin', () => ({ AdminApi: { quarantineFile: vi.fn() } }));
 vi.mock('$lib/api/takedownNotices', () => ({
   TakedownNoticesApi: { list: vi.fn().mockResolvedValue({ notices: [], total: 0 }) },

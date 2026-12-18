@@ -8,7 +8,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
+vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
 
 import SearchResultInfoCard from './SearchResultInfoCard.svelte';
 import { searchHit } from './searchTestFixtures';

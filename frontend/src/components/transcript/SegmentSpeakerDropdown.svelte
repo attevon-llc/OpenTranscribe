@@ -6,7 +6,7 @@
   import { buildSpeakerMenu, renderProfileMatches } from '$lib/speakers/speakerMenuDom';
   import type { Speaker } from '$lib/types/speaker';
   import type { TranscriptSegment } from '$lib/types/media';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { listProfiles } from '$lib/api/speakerClusters';
   import { apiCache, CacheTTL } from '$lib/api/apiCache';

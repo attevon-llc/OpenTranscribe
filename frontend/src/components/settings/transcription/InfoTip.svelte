@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
 
   // `inline` is the small icon that sits inside a field label; the default is the card-title icon.

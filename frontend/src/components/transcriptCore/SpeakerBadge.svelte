@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { speakerVars } from '$lib/transcriptCore/speakerPalette';
 
   /** Order of first appearance, 1-based. Picks the colour; a rename never changes it. */

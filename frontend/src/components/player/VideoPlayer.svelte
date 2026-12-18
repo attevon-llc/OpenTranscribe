@@ -11,7 +11,7 @@
    * and a stream that fails asks the page for a new session instead of showing a dead player.
    */
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { fetchCaptionTrack } from '$lib/api/captions';
   import { applyMediaSeek, waitForMediaMetadata, HAVE_METADATA } from '$lib/utils/mediaReady';
   import { playableSourceType } from '$lib/utils/mediaType';

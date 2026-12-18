@@ -4,8 +4,8 @@ const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const mockToast = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { createRedactionView } from './redactionView';
 import type { SegmentBearingFile } from './segmentSync';

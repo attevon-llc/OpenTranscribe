@@ -23,7 +23,7 @@ const mockAxios = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const modal = vi.hoisted(() => ({ open: vi.fn() }));
-vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: modal }));
+vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: modal }));
 
 import SummaryActions from './SummaryActions.svelte';
 

@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import Banner from '$components/ui/Banner.svelte';
   import Button from '$components/ui/Button.svelte';
   import LiveEngineSelect from '$components/live/LiveEngineSelect.svelte';

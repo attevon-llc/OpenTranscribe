@@ -12,8 +12,8 @@
   import { HiddenMediaApi } from '$lib/api/hiddenMedia';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { galleryStore } from '$stores/gallery/gallery';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
   import type { MediaFile } from '$lib/types/media';
 
   export let file: MediaFile;

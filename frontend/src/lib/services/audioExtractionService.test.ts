@@ -58,7 +58,7 @@ vi.mock('$stores/websocket/websocket', () => ({
   websocketStore: { addNotification: mockAddNotification },
 }));
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string) => string) => void) => {
       run((key: string) => key);

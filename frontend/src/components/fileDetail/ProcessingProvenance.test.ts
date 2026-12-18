@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import type { ProcessingStep } from '$lib/types/media';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import { step } from '$testMocks/processingSteps';
 import ProcessingProvenance from './ProcessingProvenance.svelte';

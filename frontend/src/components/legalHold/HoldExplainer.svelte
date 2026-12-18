@@ -10,7 +10,7 @@
 <script lang="ts">
   import InfoTip from '$components/settings/transcription/InfoTip.svelte';
   import CollapsibleSection from '$components/ui/ExpandableSection.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /** Start with the disclosure open. */
   export let expanded = false;

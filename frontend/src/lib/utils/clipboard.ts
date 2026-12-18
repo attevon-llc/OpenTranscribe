@@ -4,7 +4,7 @@
  */
 
 import { get } from 'svelte/store';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 
 export interface CopyResult {
   success: boolean;

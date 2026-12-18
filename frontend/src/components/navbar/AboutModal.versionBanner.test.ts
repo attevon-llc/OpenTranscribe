@@ -23,7 +23,7 @@ vi.mock('$lib/utils/clientBuild', () => ({
   },
 }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 const axiosGet = vi.fn();
 vi.mock('$lib/axios', () => ({ default: { get: (...args: unknown[]) => axiosGet(...args) } }));

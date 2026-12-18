@@ -23,8 +23,8 @@ import {
 } from '$lib/api/invitations';
 import type { ConfirmDialog } from '$lib/ui/confirmDialog';
 import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
-import { t } from '$stores/app/locale';
-import { toastStore } from '$stores/app/toast';
+import { t } from '$stores/locale';
+import { toastStore } from '$stores/toast';
 import { ROLE_SUPER_ADMIN } from './rowPermissions';
 
 interface InviteForm {

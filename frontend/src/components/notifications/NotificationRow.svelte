@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { Notification } from '$stores/websocket/websocket';
   import { iconFor, notificationTone, shortenFilename } from '$lib/notifications/display';
   import { formatRelativeTime } from '$lib/utils/formatting';

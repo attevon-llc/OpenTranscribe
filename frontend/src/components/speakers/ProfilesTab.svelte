@@ -1,7 +1,7 @@
 <script lang="ts">
   import { focusOnMount } from '$lib/actions/focusOnMount';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';

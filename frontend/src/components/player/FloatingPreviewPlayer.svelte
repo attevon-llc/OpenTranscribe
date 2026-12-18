@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { formatClock } from '$lib/utils/formatting';
   import MiniPlayer from '$components/player/MiniPlayer.svelte';
   import type { PlayerHandle } from '$lib/player/types';

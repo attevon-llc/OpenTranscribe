@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   caps: null as unknown as import('svelte/store').Writable<Record<string, unknown>>,
 }));
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
 vi.mock('$stores/gallery/gallery', async () =>
@@ -23,7 +23,7 @@ vi.mock('$stores/auth/auth', async () => {
   h.user = svelteStore.writable({ role: 'user' });
   return { user: h.user };
 });
-vi.mock('$stores/app/capabilities', async () => {
+vi.mock('$stores/capabilities', async () => {
   const svelteStore = await import('svelte/store');
   h.caps = svelteStore.writable({ edition: 'cloud', loaded: true, capabilities: {}, audience: {} });
   return {

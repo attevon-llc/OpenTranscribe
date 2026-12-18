@@ -3,7 +3,7 @@
   import type { DiarizationSource } from '$lib/api/transcriptionSettings';
   import type { PipelineView } from '$lib/api/pipeline';
   import type { DiarizerChoice, SavedProviderRow } from '$lib/settings/asrCapabilities';
-  import type { SettingsSection } from '$stores/settings/settingsModalStore';
+  import type { SettingsSection } from '$stores/settingsModalStore';
   import SpeakerDetectionProviderCard from './SpeakerDetectionProviderCard.svelte';
 
   export let diarizationSource: DiarizationSource = 'provider';

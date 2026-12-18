@@ -1,7 +1,7 @@
 /**
  * Bridge from the app's UI language to Video.js 10's player translations.
  *
- * `<media-i18n>` follows the nearest ancestor `lang`, and `$stores/app/locale` already keeps
+ * `<media-i18n>` follows the nearest ancestor `lang`, and `$stores/locale` already keeps
  * `<html lang>` and `dir` in step with the app locale, so labels switch with no remount.
  * The provider would lazy-load the pack itself, but only after first paint, which shows
  * English for a moment; the documented fix is to register the pack before it is needed

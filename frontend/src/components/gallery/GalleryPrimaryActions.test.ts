@@ -10,7 +10,7 @@ vi.mock('$stores/supportAccess/supportSession', async () => {
   const { readable } = await import('svelte/store');
   return { supportSessionGate: readable({ active: false, readOnly: false }) };
 });
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).keyOnlyLocale()
 );
 

@@ -19,8 +19,8 @@
   import GlobalWatchSettingsForm from './watchSources/GlobalWatchSettingsForm.svelte';
   import WatchSourceFilesModal from './watchSources/WatchSourceFilesModal.svelte';
   import WatchSourceEmailLinksModal from './watchSources/WatchSourceEmailLinksModal.svelte';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
   import { user } from '$stores/auth/auth';
   import { getErrorMessage } from '$lib/utils/apiError';
   import {

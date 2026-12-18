@@ -9,7 +9,7 @@
   import { createEventDispatcher } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import ConnectionSummary from './ConnectionSummary.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { ConnectionTestResponse } from '$lib/api/llmSettings';
   import type { LLMFormData } from '$lib/settings/llmConfigForm';
   import LLMTestResult from './LLMTestResult.svelte';

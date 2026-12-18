@@ -9,7 +9,7 @@
   import { websocketStore } from '$stores/websocket/websocket';
   import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
   import { isLLMAvailable } from '$stores/app/llmStatus';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ClearedNotice from './ClearedNotice.svelte';
   import NotificationRetentionSetting from './NotificationRetentionSetting.svelte';

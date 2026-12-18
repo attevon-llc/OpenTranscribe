@@ -32,13 +32,11 @@ vi.mock('$stores/app/llmStatus', () => ({
   },
 }));
 
-vi.mock('$stores/settings/settingsModalStore', () => ({
+vi.mock('$stores/settingsModalStore', () => ({
   settingsModalStore: { setDirty: vi.fn() },
 }));
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 import { getChatAdminSettings } from '$lib/api/chatApi';
 import ChatAdminSettings from './ChatAdminSettings.svelte';

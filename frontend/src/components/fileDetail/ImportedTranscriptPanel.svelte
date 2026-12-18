@@ -6,7 +6,7 @@
   does not look broken. The facts (format name, import date) come from the file detail.
 -->
 <script lang="ts">
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { formatDate } from '$lib/utils/formatting';
   import type { MediaFileDetail } from '$lib/types/media';
 

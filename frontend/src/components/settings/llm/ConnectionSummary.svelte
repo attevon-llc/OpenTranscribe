@@ -1,6 +1,6 @@
 <script lang="ts">
   /** The review list shared by the test and save steps: what is about to be tested or saved. */
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { llmProviderDisplayName } from '$lib/api/llmSettings';
   import type { LLMFormData } from '$lib/settings/llmConfigForm';
 

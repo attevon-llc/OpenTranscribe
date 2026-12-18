@@ -26,8 +26,8 @@
   import { getErrorStatus } from '$lib/utils/apiError';
   import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { locale, t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   export let profileUuid: string;
   export let profileName = '';

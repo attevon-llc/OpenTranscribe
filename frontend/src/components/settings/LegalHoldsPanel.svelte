@@ -38,8 +38,8 @@
   } from '$lib/legalHold/authority';
   import { holdsApiFor } from '$lib/legalHold/holdsApi';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { t, locale } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   /** Whose holds: the caller's organization, or the operator's. */
   export let scope: HoldPlacer = 'organization';

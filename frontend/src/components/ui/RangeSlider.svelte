@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /** Element id; the visible label is associated through `for`/`id`. */
   export let id: string;

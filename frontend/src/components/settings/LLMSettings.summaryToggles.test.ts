@@ -32,7 +32,7 @@ const toast = vi.hoisted(() => ({
   warning: vi.fn(),
   info: vi.fn(),
 }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 vi.mock('$lib/services/llmService', () => ({
   llmService: { getStatus: vi.fn().mockResolvedValue({ available: true }) },
@@ -42,7 +42,7 @@ vi.mock('$lib/api/llmTaskAssignments', () => ({
   LLMTaskAssignmentsApi: { list: vi.fn().mockResolvedValue({ assignments: [] }), assign: vi.fn() },
 }));
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 

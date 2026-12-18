@@ -9,7 +9,7 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';

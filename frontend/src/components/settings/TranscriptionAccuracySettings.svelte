@@ -9,9 +9,9 @@
     type TranscriptionSettingsUpdate,
     type TranscriptionSystemDefaults,
   } from '$lib/api/transcriptionSettings';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { user } from '$stores/auth/auth';
   import Spinner from '$components/ui/Spinner.svelte';
   import TranscriptionDefaultsCard from './TranscriptionDefaultsCard.svelte';

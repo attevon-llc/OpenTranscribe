@@ -7,8 +7,8 @@
  * {@link SpeakerSaveContext}; the dialog queue and bulk decisions are private to this flow.
  */
 import { get } from 'svelte/store';
-import { t } from '$stores/app/locale';
-import { toastStore } from '$stores/app/toast';
+import { t } from '$stores/locale';
+import { toastStore } from '$stores/toast';
 import { reportHoldRefusal } from '$lib/legalHold/refusal';
 import { applySpeakerRename, performSpeakerUpdate } from './speakerRenameWrite';
 import { performBulkSave, type BulkDecisions } from './speakerBulkSave';

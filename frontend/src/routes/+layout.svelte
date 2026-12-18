@@ -32,12 +32,12 @@
     token,
     user,
   } from '$stores/auth/auth';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import { supportSession } from '$stores/supportAccess/supportSession';
   import { isCloudEdition } from '$lib/edition';
   import { startupRedirect } from '$lib/auth/startupRedirect';
   import { theme } from '$stores/app/theme';
-  import { locale, localeReady, t } from '$stores/app/locale';
+  import { locale, localeReady, t } from '$stores/locale';
   import { llmStatusStore } from '$stores/app/llmStatus';
   import { networkStore } from '$stores/app/network';
   import { unregisterServiceWorkers } from '$lib/app/serviceWorkerCleanup';
@@ -45,7 +45,7 @@
   import { initMonitoring } from '$lib/app/monitoring';
   import { initDownloadNotifications } from '$lib/services/downloadNotifications';
   import { runStartup } from '$lib/app/startup';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { settingsModalStore } from '$stores/settingsModalStore';
   import {
     loadSettingsModal,
     loadSettingsModalShell,

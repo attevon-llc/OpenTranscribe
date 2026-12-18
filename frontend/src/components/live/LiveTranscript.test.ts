@@ -5,7 +5,7 @@ import { emptyTranscript, reduceTranscript } from '$lib/live/transcriptModel';
 import { buildTurnBlocks } from '$lib/live/turnBlocks';
 import { frame, word } from '$testMocks/liveFrames';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const generic = (n: number) => `Speaker ${n}`;
 const displays = new Map([[1, { label: 'Speaker 1', state: 'generic' as const }]]);

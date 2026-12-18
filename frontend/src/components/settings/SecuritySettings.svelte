@@ -3,8 +3,8 @@
   import { onMount } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import axiosInstance from '$lib/axios';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { copyToClipboard } from '$lib/utils/clipboard';
   import { getAuthMethods, user as userStore } from '$stores/auth/auth';

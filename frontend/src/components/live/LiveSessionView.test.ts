@@ -5,7 +5,7 @@ import { dispatchLive, idleLiveSession, liveSession } from '$stores/live/liveSes
 import { websocketStore } from '$stores/websocket/websocket';
 import { ready, toLive } from '$testMocks/liveSessionView';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
@@ -59,7 +59,7 @@ vi.mock('$lib/api/liveSpeakers', () => ({
     nameSpeaker: (...a: unknown[]) => nameSpeaker(...(a as [])),
   },
 }));
-vi.mock('$stores/app/toast', () => ({
+vi.mock('$stores/toast', () => ({
   toastStore: {
     success: (...a: unknown[]) => toastSuccess(...a),
     error: (...a: unknown[]) => toastError(...a),

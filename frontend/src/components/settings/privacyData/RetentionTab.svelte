@@ -18,8 +18,8 @@
     type PrivacyPolicyAdmin,
   } from '$lib/api/privacy';
   import { LINKED_ROWS, RETENTION_FIELDS } from '$lib/settings/privacyPolicyFields';
-  import { settingsModalStore, type SettingsSection } from '$stores/settings/settingsModalStore';
-  import { t } from '$stores/app/locale';
+  import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
+  import { t } from '$stores/locale';
 
   let policy: PrivacyPolicyAdmin | null = null;
   let loading = true;

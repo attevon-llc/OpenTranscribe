@@ -3,7 +3,7 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import type { MajorTopic, SummaryData, SummaryTemplateStamp } from '$lib/types/summary';
   import TopicsList from './TopicsList.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { escapeHtml } from '$lib/utils/sanitizeHtml';
   import { isRecord } from '$lib/utils/typeGuards';
   import { orderedSections, type SummarySection } from '$lib/utils/summarySections';

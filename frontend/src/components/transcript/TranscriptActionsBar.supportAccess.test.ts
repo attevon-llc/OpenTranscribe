@@ -8,7 +8,7 @@ vi.mock('$stores/supportAccess/supportSession', async () => {
   h.gate = svelteStore.writable({ active: false, readOnly: false });
   return { supportSessionGate: h.gate };
 });
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import TranscriptActionsBar from './TranscriptActionsBar.svelte';
 

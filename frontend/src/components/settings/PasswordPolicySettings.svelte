@@ -1,7 +1,7 @@
 <script lang="ts">
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { fetchPasswordPolicy, type PasswordPolicy } from '$lib/auth/passwordPolicy';
   import {
     PASSWORD_TIERS,

@@ -4,8 +4,8 @@
  * stores from there would wait on the very mock being built and hang the run.
  */
 import { vi } from 'vitest';
-import { capabilities } from '$stores/app/capabilities';
-import { settingsModalStore } from '$stores/settings/settingsModalStore';
+import { capabilities } from '$stores/capabilities';
+import { settingsModalStore } from '$stores/settingsModalStore';
 import { resetAppStores } from '$testMocks/app-state.svelte';
 
 /** Fresh app stores, a closed modal, and loaded capabilities for `edition` with nothing gated. */

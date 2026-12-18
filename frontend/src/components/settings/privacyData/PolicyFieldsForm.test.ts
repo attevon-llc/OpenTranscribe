@@ -5,12 +5,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({ updatePolicy: vi.fn() }));
 vi.mock('$lib/api/privacy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/api/privacy')>()),
@@ -19,7 +17,7 @@ vi.mock('$lib/api/privacy', async (importOriginal) => ({
 
 import PolicyFieldsForm from './PolicyFieldsForm.svelte';
 import { POLICY_FIELDS, RETENTION_FIELDS } from '$lib/settings/privacyPolicyFields';
-import { toastStore as toast } from '$stores/app/toast';
+import { toastStore as toast } from '$stores/toast';
 
 const settings = {
   profile_consent_required: false,

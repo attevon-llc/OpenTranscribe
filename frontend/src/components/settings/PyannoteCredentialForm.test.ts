@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({
   getPyannoteCredential: vi.fn(),
   savePyannoteCredential: vi.fn(),
@@ -13,7 +11,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('$lib/api/pyannoteCredential', () => api);
 
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import PyannoteCredentialForm from './PyannoteCredentialForm.svelte';
 
 const P = 'settings.speakerIdentification.pyannoteKey';

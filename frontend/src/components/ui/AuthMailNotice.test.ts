@@ -22,7 +22,7 @@ vi.mock('$lib/axios', () => ({
   isRequestCancelled: () => false,
 }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import axiosInstance from '$lib/axios';
 import type { AuthMailDesignation } from '$lib/api/authConfig';

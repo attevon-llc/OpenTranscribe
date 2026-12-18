@@ -23,7 +23,7 @@
    * picker (`FileSearchPicker`, platform scope: every tenant's files), so an administrator never
    * has to find a file's ID. The rest of the form is the one the gallery opens. */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import FileSearchPicker from '$components/ui/FileSearchPicker.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
@@ -31,7 +31,7 @@
   import { TakedownNoticesApi } from '$lib/api/takedownNotices';
   import TakedownBasisPicker from '$components/takedown/TakedownBasisPicker.svelte';
   import { emptyBasis, isBasisValid, toNewNotice } from '$lib/takedown/takedownBasis';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import type { MediaFile } from '$lib/types/media';
   import type { AdminFileHit } from '$lib/api/fileSearch';

@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { lockScroll, unlockScroll } from '$lib/ui/scrollLock';
   import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /**
    * The bell panel's always-mounted shell (mounted once, by routes/+layout.svelte): open state,

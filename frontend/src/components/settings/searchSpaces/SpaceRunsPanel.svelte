@@ -23,8 +23,8 @@
   } from '$lib/settings/searchSpaces';
   import { createPoller } from '$lib/utils/poller';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { locale, t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   const dispatch = createEventDispatcher<{ changed: void }>();
   const confirmDialog = createConfirmDialog();

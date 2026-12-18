@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 vi.mock('$lib/api/tags');
 
 import * as tagsModule from '$lib/api/tags';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
 import type { TagImpact } from '$lib/types/tag';
 import { TagManagerState } from './tagManagerState.svelte';

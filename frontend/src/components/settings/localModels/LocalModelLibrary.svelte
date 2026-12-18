@@ -26,8 +26,8 @@
   } from '$lib/api/localModels';
   import { ASRSettingsApi } from '$lib/api/asrSettings';
   import { apiErrorCode, errorKeyFor, PROFILE_KEYS } from '$lib/settings/localModelView';
-  import { toastStore } from '$stores/app/toast';
-  import { locale, t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { locale, t } from '$stores/locale';
 
   /** An admin who is not a super administrator: read-only, and nothing is requested. */
 

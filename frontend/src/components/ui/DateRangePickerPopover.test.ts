@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, waitFor, screen } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 vi.mock('@svelte-plugins/datepicker', () => ({
   DatePicker: () => ({ $set: () => {}, $destroy: () => {} }),

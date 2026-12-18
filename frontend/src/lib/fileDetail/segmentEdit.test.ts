@@ -4,10 +4,10 @@ const mockAxios = vi.hoisted(() => ({ put: vi.fn(), delete: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 
 const mockToast = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 const mockStore = vi.hoisted(() => ({ updateSegmentText: vi.fn() }));
 vi.mock('$stores/transcript/transcriptStore', () => ({ transcriptStore: mockStore }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import {
   CLOSED_SEGMENT_EDIT,

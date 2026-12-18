@@ -3,7 +3,7 @@
    * Placeholder shown in the transcript column while redaction detection is
    * still running and the transcript is therefore withheld.
    */
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 </script>
 
 <div class="redaction-pending">

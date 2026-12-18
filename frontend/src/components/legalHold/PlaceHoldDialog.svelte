@@ -27,8 +27,8 @@
   import type { Collection } from '$lib/types/collection';
   import type { AdminFileHit } from '$lib/api/fileSearch';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   export let isOpen = false;
   export let placer: HoldPlacer = 'platform';

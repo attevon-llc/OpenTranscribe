@@ -5,10 +5,10 @@ vi.mock('$stores/supportAccess/supportSession', async () => {
   const svelteStore = await import('svelte/store');
   return { supportSessionGate: svelteStore.writable({ active: false, readOnly: false }) };
 });
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import TranscriptActionsBar from './TranscriptActionsBar.svelte';
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 
 const file = { uuid: 'f1', download_url: 'https://minio.example/x' } as never;
 

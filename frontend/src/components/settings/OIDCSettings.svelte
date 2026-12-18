@@ -2,7 +2,7 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import FormField from '$components/ui/FormField.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { OIDCConfig, AuthMethodTestResponse } from '$lib/api/authConfig';
   import { OIDC_FORM_DEFAULTS } from '$lib/settings/authFormDefaults';
   import { withDefaults } from '$lib/utils/withDefaults';

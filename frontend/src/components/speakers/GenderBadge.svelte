@@ -16,7 +16,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import {
     showAttributesOnCards,

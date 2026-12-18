@@ -14,7 +14,7 @@
    */
   import { createEventDispatcher } from 'svelte';
   import type { SearchHit } from '$stores/search/search';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import {
     formatClock,

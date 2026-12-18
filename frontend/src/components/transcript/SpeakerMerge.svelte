@@ -4,11 +4,11 @@
   import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
   import { mergeSpeakers } from '$lib/api/speakerClusters';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';
   import { ordinalsForSpeakers } from '$lib/transcriptCore/speakerPalette';
   import type { Speaker } from '$lib/types/speaker';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { translateSpeakerLabel } from '$lib/i18n';
   import BaseModal from '$components/ui/BaseModal.svelte';

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { isUuid } from '$lib/supportAccess/format';
 
   /**

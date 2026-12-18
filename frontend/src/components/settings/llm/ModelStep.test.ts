@@ -7,7 +7,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import { OPENAI } from '$testMocks/llmCatalog';
 import { formForProvider } from '$lib/settings/llmConfigForm';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const listed = vi.hoisted(() => ({ count: 3 }));
 

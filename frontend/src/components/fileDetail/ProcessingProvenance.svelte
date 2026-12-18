@@ -4,7 +4,7 @@
    * display-ready `processing_steps`. Nothing is derived here: provider names come
    * pre-formatted, and a step the backend could not record says so instead of guessing.
    */
-  import { locale, t } from '$stores/app/locale';
+  import { locale, t } from '$stores/locale';
   import { languageName } from '$lib/fileDetail/audioTracks';
   import type { AsrRoutingReason, ProcessingStep } from '$lib/types/media';
   import Badge from '$components/ui/Badge.svelte';

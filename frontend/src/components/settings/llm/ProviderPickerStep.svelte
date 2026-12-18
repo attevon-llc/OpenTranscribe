@@ -11,7 +11,7 @@
    */
   import { createEventDispatcher } from 'svelte';
   import Badge from '$components/ui/Badge.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import {
     llmProviderDisplayName,
     type LocalEndpointStatus,

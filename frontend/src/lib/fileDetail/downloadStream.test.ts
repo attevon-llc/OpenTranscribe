@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { downloadStore } from '$stores/export/downloads';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 
 vi.mock('$lib/axios', () => ({
   default: { post: vi.fn() },

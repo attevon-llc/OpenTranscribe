@@ -6,7 +6,7 @@
  */
 import axiosInstance from '$lib/axios';
 import { getErrorStatus } from '$lib/utils/apiError';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { transcriptStore } from '$stores/transcript/transcriptStore';
 import { reportHoldRefusal } from '$lib/legalHold/refusal';
 import { renameSpeakersInFile, type SegmentBearingFile } from './segmentSync';

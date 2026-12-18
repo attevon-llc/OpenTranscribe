@@ -14,7 +14,7 @@ import { resolve } from 'path';
 import { getI18nTranslations } from '@videojs/html/i18n';
 import { SUPPORTED_LANGUAGES } from '$lib/i18n/languages';
 import { PLAYER_LOCALE_PACKS } from '$lib/player/i18n';
-import { locale } from '$stores/app/locale';
+import { locale } from '$stores/locale';
 import MiniPlayer from './MiniPlayer.svelte';
 
 // Load every locale pack while the file is collected. The first `it.each` case used to pay for

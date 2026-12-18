@@ -128,7 +128,7 @@ Table, selection-control rules and sources: `notes/settings-standard.md`. Every 
 
 ## How it connects
 
-- Parent: `SettingsModal.svelte`, opened via `$stores/settings/settingsModalStore`. Backend admin/user
+- Parent: `SettingsModal.svelte`, opened via `$stores/settingsModalStore`. Backend admin/user
   settings endpoints through `$lib/api/*`.
 
 ## Authentication panels

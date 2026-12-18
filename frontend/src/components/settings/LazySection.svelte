@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import type { ComponentLoader } from '$lib/settings/sectionLoaders';
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { domId } from '$lib/utils/domId';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { formatClock, parseClock } from '$lib/utils/formatting';
 
   /** The comment's time in seconds. Changes leave through `change`, never by mutation. */

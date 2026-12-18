@@ -22,9 +22,9 @@
     type PurgeTarget,
   } from '$lib/api/privacy';
   import { privacyErrorKey } from '$lib/settings/privacyPolicy';
-  import { capabilities } from '$stores/app/capabilities';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { capabilities } from '$stores/capabilities';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   type Feature = 'voiceprints' | 'gender' | 'consent';
 

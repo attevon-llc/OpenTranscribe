@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   // Skeleton loader for the file detail page.
   // Mirrors the final layout (file header + 2-column grid with video on left,

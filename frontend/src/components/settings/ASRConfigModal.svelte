@@ -13,8 +13,8 @@
     type ASRProviderInfo,
     type ASRProvider,
   } from '$lib/api/asrSettings';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { localWhisperDescription } from '$lib/i18n/backendLabels';
   import { getErrorMessage } from '$lib/utils/apiError';
   import type { DiarizationSource } from '$lib/api/transcriptionSettings';

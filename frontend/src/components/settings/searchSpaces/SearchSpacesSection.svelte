@@ -12,7 +12,7 @@
   import Banner from '$components/ui/Banner.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { SearchSpacesApi, type SearchSpacesOverview } from '$lib/api/searchSpaces';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import AllowListPanel from './AllowListPanel.svelte';
   import PersonalModelPanel from './PersonalModelPanel.svelte';
   import ServedModelsPanel from './ServedModelsPanel.svelte';

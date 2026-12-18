@@ -9,9 +9,9 @@
   } from '$stores/gallery/gallery';
   import { chatStore } from '$stores/chat/chat';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { user as userStore } from '$stores/auth/auth';
-  import { capabilities } from '$stores/app/capabilities';
+  import { capabilities } from '$stores/capabilities';
   import { isCloudEdition } from '$lib/edition';
   import { holdAuthorityForCaller } from '$lib/legalHold/authority';
 
@@ -24,7 +24,7 @@
   /** Mirrors ChatScope.file_uuids max_length in backend/app/schemas/chat.py. */
   const CHAT_MAX_FILES = 100;
   import { goto } from '$app/navigation';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { demoMode } from '$stores/demo/demo';
   import { supportSessionGate } from '$stores/supportAccess/supportSession';
   import MenuIcon from '$components/ui/MenuIcon.svelte';

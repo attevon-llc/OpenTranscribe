@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import axios, { type AxiosProgressEvent, type CancelTokenSource } from 'axios';
-import { t } from '$stores/app/locale';
-import { capabilities } from '$stores/app/capabilities';
+import { t } from '$stores/locale';
+import { capabilities } from '$stores/capabilities';
 import {
   createStallWatchdog,
   DEFAULT_STALL_TIMEOUT_MS,

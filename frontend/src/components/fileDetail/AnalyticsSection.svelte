@@ -1,7 +1,7 @@
 <script lang="ts">
   import { slide } from 'svelte/transition';
   import SpeakerStats from './SpeakerStats.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { OverallAnalytics } from '$lib/types/analytics';
   import { ordinalsForSpeakers, type SegmentSpeakerRef } from '$lib/transcriptCore/speakerPalette';
 

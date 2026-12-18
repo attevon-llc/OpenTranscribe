@@ -14,7 +14,7 @@
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { getErrorStatus } from '$lib/utils/apiError';
   import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let isOpen = false;
   export let profileUuid: string;

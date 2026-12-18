@@ -19,8 +19,8 @@
   } from '$lib/api/selfErasure';
   import { getErrorStatus } from '$lib/utils/apiError';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { locale, t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   let settings: SelfErasureSettings | null = null;
   let items: RemovedMember[] = [];

@@ -1,7 +1,7 @@
 <script lang="ts">
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { createEventDispatcher } from 'svelte';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { formatDateTime, formatRelativeTime } from '$lib/utils/formatting';
   import SpeakerClusterCard from '$components/speakers/SpeakerClusterCard.svelte';
   import ClusterMemberList from '$components/speakers/ClusterMemberList.svelte';

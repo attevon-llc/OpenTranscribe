@@ -13,7 +13,7 @@ import type { HlsAttachment } from '$testMocks/playerMocks';
 vi.mock('$lib/player/videojsPlayer', async () =>
   (await import('$testMocks/playerMocks')).fakeVideojsPlayerModule()
 );
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 

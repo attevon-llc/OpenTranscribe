@@ -14,7 +14,7 @@
   (/login) only the brand mark shows, since the form itself is the next paint.
 -->
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { sessionProbe, retrySessionProbeNow } from '$lib/auth/sessionProbe';
   import logoBanner from '$assets/logo-banner.png';
 

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 const { listLockedAccounts } = vi.hoisted(() => ({ listLockedAccounts: vi.fn() }));
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => (
       run((k, o) => (o && 'count' in o ? `${k}:${String(o.count)}` : k)), () => {}
@@ -11,7 +11,7 @@ vi.mock('$stores/app/locale', () => ({
   },
   locale: { subscribe: (run: (value: string) => void) => (run('en'), () => {}) },
 }));
-vi.mock('$stores/app/toast', () => ({ toastStore: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('$stores/toast', () => ({ toastStore: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('$lib/api/admin', () => ({ AdminApi: { listLockedAccounts } }));
 
 import LockedAccountsPanel from './LockedAccountsPanel.svelte';

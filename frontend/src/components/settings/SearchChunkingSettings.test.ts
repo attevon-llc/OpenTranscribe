@@ -5,13 +5,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 const http = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: http }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import SearchChunkingSettings from './SearchChunkingSettings.svelte';
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { hasMoreFiles, isLoadingMore, galleryViewMode } from '$stores/gallery/gallery';
   import CardGridSkeleton from '$components/ui/CardGridSkeleton.svelte';
   import FileListSkeleton from './FileListSkeleton.svelte';

@@ -52,8 +52,8 @@
   import CommentSection from '$components/comments/CommentSection.svelte';
   import CollectionsSection from '$components/collections/CollectionsSection.svelte';
   import SelectiveReprocessModal from '$components/reprocess/SelectiveReprocessModal.svelte';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { getErrorStatus } from '$lib/utils/apiError';
   import FileSummary from '$components/fileDetail/FileSummary.svelte';
   import TranscriptViewModal from '$components/transcript/TranscriptViewModal.svelte';

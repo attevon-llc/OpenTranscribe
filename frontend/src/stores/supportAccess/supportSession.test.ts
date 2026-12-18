@@ -16,14 +16,14 @@ vi.mock('$lib/api/supportAccess', () => ({
 }));
 vi.mock('$app/navigation', () => ({ goto: h.goto }));
 vi.mock('$lib/session/clearUserState', () => ({ purgeTenantDataCaches: h.purge }));
-vi.mock('$stores/app/toast', () => ({
+vi.mock('$stores/toast', () => ({
   toastStore: { error: h.toastError, success: h.toastSuccess, info: h.toastInfo },
 }));
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 import { getSupportAccessHeaders } from '$lib/supportAccess/headers';
 import { supportSession, supportSessionGate } from './supportSession';
 
@@ -290,7 +290,7 @@ describe('supportSession.restoring (reload hold)', () => {
   // The flag is decided when the module loads, so each case imports a fresh copy.
   async function freshStore() {
     vi.resetModules();
-    const caps = await import('$stores/app/capabilities');
+    const caps = await import('$stores/capabilities');
     caps.capabilities.update((s) => ({ ...s, tenancyMode: 'multi' }));
     const headers = await import('$lib/supportAccess/headers');
     return { ...(await import('./supportSession')), headers };

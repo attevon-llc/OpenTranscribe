@@ -40,8 +40,8 @@
   } from '$lib/fileDetail/segmentSync';
   import axiosInstance from '$lib/axios';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
 
   export let isOpen = false;
   export let mode: 'file' | 'search' = 'file';

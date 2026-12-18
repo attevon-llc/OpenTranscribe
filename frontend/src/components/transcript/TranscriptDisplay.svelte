@@ -9,7 +9,7 @@
   import TranscriptSegmentList from './TranscriptSegmentList.svelte';
   import type { TranscriptSegment, TranscriptSourceFile } from '$lib/types/media';
   import { findNearestSegment } from '$lib/utils/scrollbarCalculations';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { type SearchMatch } from '$lib/utils/searchHighlight';
   import { updateSegmentSpeaker } from '$lib/api/transcripts';
   import { fetchWordTimings, type WordTimings } from '$lib/fileDetail/segmentWords';
@@ -21,7 +21,7 @@
     pickNewSpeaker,
     rollbackPatch,
   } from '$lib/fileDetail/segmentSpeaker';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import FrozenNote from '$components/legalHold/FrozenNote.svelte';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';

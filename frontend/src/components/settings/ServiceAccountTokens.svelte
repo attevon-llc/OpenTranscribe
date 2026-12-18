@@ -17,8 +17,8 @@
     type ServiceTokenRotateRequest,
     type ServiceTokenStatus,
   } from '$lib/api/serviceTokens';
-  import { t, locale } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   /** Token table for one service account. Secrets leave through `onSecret`, once. */
   export let account: ServiceAccount;

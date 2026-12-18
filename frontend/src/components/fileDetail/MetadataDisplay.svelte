@@ -3,11 +3,11 @@
   import { slide } from 'svelte/transition';
   import { formatDate } from '$lib/utils/formatting';
   import { authStore } from '$stores/auth/auth';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import axiosInstance from '$lib/axios';
   import ProvenanceField from './ProvenanceField.svelte';
   import CopyButton from '$components/ui/CopyButton.svelte';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
 
   export let file: MediaFileDetail | null = null;
   export let showMetadata: boolean = false;

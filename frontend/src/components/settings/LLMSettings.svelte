@@ -9,9 +9,9 @@
   import Banner from '$components/ui/Banner.svelte';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { llmStatusStore } from '$stores/app/llmStatus';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import {
     LLMSettingsApi,

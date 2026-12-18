@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 const api = vi.hoisted(() => ({ getMyConsent: vi.fn(), listNotices: vi.fn() }));
 vi.mock('$lib/api/privacy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/api/privacy')>()),

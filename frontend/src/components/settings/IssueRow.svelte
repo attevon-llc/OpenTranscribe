@@ -11,8 +11,8 @@
   import type { PipelineSeverity } from '$lib/api/pipeline';
   import { PIPELINE_SEVERITY_KEYS } from '$lib/settings/pipelineKeys';
   import { fixLinkKey } from '$lib/settings/pipelineIssues';
-  import type { SettingsSection } from '$stores/settings/settingsModalStore';
-  import { t } from '$stores/app/locale';
+  import type { SettingsSection } from '$stores/settingsModalStore';
+  import { t } from '$stores/locale';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import type { MenuIconName } from '$lib/ui/menuIcons';
 

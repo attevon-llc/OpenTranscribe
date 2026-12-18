@@ -18,8 +18,8 @@
     type FileVoiceprintConsentState,
   } from '$lib/api/privacy';
   import { resetEffectivePrivacy } from '$stores/privacy/privacyPolicy';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
 

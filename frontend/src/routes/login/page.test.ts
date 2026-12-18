@@ -73,9 +73,9 @@ vi.mock('$stores/auth/auth', async () => {
 });
 
 const mockToast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 vi.mock('$lib/api/invitations', () => ({ resendEmailVerification: vi.fn() }));
 vi.mock('$lib/auth/passwordPolicy', async () =>

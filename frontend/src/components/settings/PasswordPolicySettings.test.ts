@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   // Identity translator with the params appended, so queries match on key and values.
   t: {
     subscribe: (

@@ -5,7 +5,7 @@
    * shortcuts (WCAG 2.1.4), the button never does.
    */
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { attachShortcutsHotkey } from '$lib/player/hotkeys';
   import { singleKeyShortcuts } from '$lib/player/shortcutPrefs';
   import ShortcutsDialog from './ShortcutsDialog.svelte';

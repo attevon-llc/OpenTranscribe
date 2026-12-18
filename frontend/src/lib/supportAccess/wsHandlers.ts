@@ -18,9 +18,9 @@ const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 export async function handleSupportAccessMessage(message: SupportAccessMessage): Promise<void> {
   const [{ capabilities }, { t, locale }, { toastStore }] = await Promise.all([
-    import('$stores/app/capabilities'),
-    import('$stores/app/locale'),
-    import('$stores/app/toast'),
+    import('$stores/capabilities'),
+    import('$stores/locale'),
+    import('$stores/toast'),
   ]);
   if (get(capabilities).tenancyMode !== 'multi') return;
 
@@ -31,7 +31,7 @@ export async function handleSupportAccessMessage(message: SupportAccessMessage):
   if (type === 'support_access_requested') {
     toastStore.info(tr('supportAccess.notify.requested', { grantee: str(data.grantee_name) }));
   } else if (type === 'support_access_break_glass') {
-    const { settingsModalStore } = await import('$stores/settings/settingsModalStore');
+    const { settingsModalStore } = await import('$stores/settingsModalStore');
     // Persistent (duration 0): a tenant must not miss that platform staff just entered.
     toastStore.warning(
       tr('supportAccess.notify.breakGlass', {

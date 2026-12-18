@@ -1,7 +1,7 @@
 <script lang="ts">
   import BaseModal from '$components/ui/BaseModal.svelte';
   import CopyButton from '$components/ui/CopyButton.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /**
    * Shows a freshly issued service token exactly once. The parent owns the value and

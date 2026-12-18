@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { ContextEstimate } from '$lib/types/chat';
 

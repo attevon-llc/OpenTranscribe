@@ -14,8 +14,8 @@
   import { loadEffectivePrivacy } from '$stores/privacy/privacyPolicy';
   import type { EffectivePrivacy } from '$lib/api/privacy';
   import { LOCKED_BY_KEYS } from '$lib/settings/privacyPolicy';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
-  import { t } from '$stores/app/locale';
+  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { t } from '$stores/locale';
 
   /** The file whose owner and organization decide the policy; omitted means the signed-in user. */
   export let fileUuid: string | undefined = undefined;

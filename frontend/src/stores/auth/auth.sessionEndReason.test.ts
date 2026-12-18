@@ -12,7 +12,7 @@ import { get } from 'svelte/store';
 vi.mock('$lib/axios', async () =>
   (await import('$testMocks/authMocks')).authAxiosMock({ answering: true })
 );
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
 
 import { authStore, logout, sessionEndReason } from './auth';

@@ -6,8 +6,8 @@ const ack = vi.hoisted(() => vi.fn());
 const logoutFn = vi.hoisted(() => vi.fn());
 const toastInfo = vi.hoisted(() => vi.fn());
 vi.mock('$stores/auth/auth', () => ({ acknowledgeBanner: ack, logout: logoutFn }));
-vi.mock('$stores/app/toast', () => ({ toastStore: { info: toastInfo } }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', () => ({ toastStore: { info: toastInfo } }));
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { createLoginBanner } from './loginBanner';
 

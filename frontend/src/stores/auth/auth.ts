@@ -1,9 +1,9 @@
 import { writable, derived, get } from 'svelte/store';
 import axiosInstance, { abortAllRequests } from '$lib/axios';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import { clearUserState } from '$lib/session/clearUserState';
 import { isCloudEdition } from '$lib/edition';
-import { loadCapabilities } from '$stores/app/capabilities';
+import { loadCapabilities } from '$stores/capabilities';
 import { probeSessionWithRetry, SESSION_PROBE_TIMEOUT_MS } from '$lib/auth/sessionProbe';
 import { readAccountLifecycle, type AccountLifecycleState } from '$lib/auth/accountLifecycle';
 import {

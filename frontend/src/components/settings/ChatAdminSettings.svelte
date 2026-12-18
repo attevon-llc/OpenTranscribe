@@ -7,9 +7,9 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { toastStore } from '$stores/toast';
   import { llmStatusStore } from '$stores/app/llmStatus';
   import { getChatAdminSettings, updateChatAdminSettings } from '$lib/api/chatApi';
   import type { ChatAdminSettings } from '$lib/types/chat';

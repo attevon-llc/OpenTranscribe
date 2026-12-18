@@ -5,12 +5,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({
   listMyRequests: vi.fn(),
   createMyRequest: vi.fn(),
@@ -22,7 +20,7 @@ vi.mock('$lib/api/privacyRights', async (importOriginal) => ({
 }));
 
 import MyRequestsPanel from './MyRequestsPanel.svelte';
-import { toastStore as toast } from '$stores/app/toast';
+import { toastStore as toast } from '$stores/toast';
 
 const request = (over: Record<string, unknown> = {}) => ({
   uuid: 'r-1',

@@ -47,7 +47,7 @@ addRecording` → `$lib/services/uploadService`; the progress UI is `UploadManag
 ## How it connects
 
 - Parent: `$components/upload/FileUploader.svelte` (imports these as `./upload/...`). Stores:
-  `$stores/upload/uploads`, `$stores/live/recording`, `$stores/app/network` (offline banner), `$stores/app/toast`.
+  `$stores/upload/uploads`, `$stores/live/recording`, `$stores/app/network` (offline banner), `$stores/toast`.
 - Upload path: `POST /files/prepare` (`use_presigned: true`) → direct `PUT` to the presigned MinIO
   URL → `POST /files/complete`, falling back to legacy multipart `POST /files` if no `upload_url`
   comes back or the PUT throws. No chunking; progress is axios `onUploadProgress`, capped at 99%.
@@ -67,7 +67,7 @@ addRecording` → `$lib/services/uploadService`; the progress UI is `UploadManag
   `styles/primary-contrast.test.ts` reads the rules and fails if any drops under 4.5:1.
 - **Size limits live in `$lib/utils/uploadLimits.ts` — never re-declare one in a component.**
   The hard reject is `getMaxUploadBytes()` — the LIVE, admin-configurable value from
-  `GET /system/capabilities` (`settings.MAX_UPLOAD_BYTES` on the backend, `$stores/app/capabilities`
+  `GET /system/capabilities` (`settings.MAX_UPLOAD_BYTES` on the backend, `$stores/capabilities`
   on the frontend), not a hardcoded literal (issue G10: a hardcoded 15 GB silently went stale
   the moment an admin changed the env var). `DEFAULT_MAX_UPLOAD_BYTES` (15 GB, matching the
   backend's coded default) is only the fallback until that fetch resolves, or if it fails —

@@ -1,7 +1,7 @@
 /**
  * Which privilege tier each Settings section needs, and the tooltip for one a user cannot open.
  */
-import type { SettingsSection } from '$stores/settings/settingsModalStore';
+import type { SettingsSection } from '$stores/settingsModalStore';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 

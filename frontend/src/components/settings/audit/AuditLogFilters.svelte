@@ -13,7 +13,7 @@
     isAuditResourceUuid,
     type AuditFilterState,
   } from '$components/settings/audit/auditFilters';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let filters: AuditFilterState;
   export let eventTypes: { value: string; label: string }[];

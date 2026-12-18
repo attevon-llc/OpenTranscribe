@@ -8,8 +8,8 @@ import {
 } from '$lib/i18n/keyMaps';
 import { SUPPORT_ERROR_TOAST, supportGrantErrorCode } from '$lib/supportAccess/errors';
 import { readAccountLifecycle } from '$stores/auth/auth';
-import { toastStore } from '$stores/app/toast';
-import { t } from '$stores/app/locale';
+import { toastStore } from '$stores/toast';
+import { t } from '$stores/locale';
 
 interface RateLimitedError {
   retryAfterSeconds?: number;
@@ -20,7 +20,7 @@ interface RateLimitedError {
  * ~600 hand-rolled try/catch→toast sites are migrated opportunistically, not en masse.
  *
  * Composes with the shared axios instance ($lib/axios), which already handles CSRF and
- * 401 refresh, and with the toast store ($stores/app/toast).
+ * 401 refresh, and with the toast store ($stores/toast).
  */
 
 interface AxiosLikeError {

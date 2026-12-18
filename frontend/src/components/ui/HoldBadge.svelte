@@ -9,7 +9,7 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import type { HoldSummary } from '$lib/types/hold';
   import { HOLD_BADGE_TITLE_KEYS, holdAuthorityKey, labelFor } from '$lib/i18n/keyMaps';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let hold: HoldSummary | null | undefined = undefined;
 

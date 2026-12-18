@@ -23,14 +23,12 @@ vi.mock('$stores/app/llmStatus', () => ({
 }));
 
 const { setDirty } = vi.hoisted(() => ({ setDirty: vi.fn() }));
-vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { setDirty } }));
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { setDirty } }));
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import AutoLabelSettings from './AutoLabelSettings.svelte';
 
 const SERVER = {

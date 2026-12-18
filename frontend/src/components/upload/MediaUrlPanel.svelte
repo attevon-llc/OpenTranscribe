@@ -1,8 +1,8 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { audioQualityLabel, videoQualityLabel } from '$lib/i18n/backendLabels';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { isOnline } from '$stores/app/network';
   import { getAuthConfigForUrl, type ProtectedMediaAuthConfig } from '$lib/services/configService';
   import {

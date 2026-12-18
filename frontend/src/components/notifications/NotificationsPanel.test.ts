@@ -28,7 +28,7 @@ import { resetReconcileThrottle } from '$lib/notifications/reconcile';
 vi.mock('$lib/axios', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }));
 vi.mock('$stores/auth/auth', () => ({ token: writable(null) }));
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
       run((key: string, vars?: Record<string, unknown>) =>

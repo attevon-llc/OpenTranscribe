@@ -7,7 +7,7 @@
   survive a tab switch. Every panel renders what the server says; none decides policy.
 -->
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import LazySection from './LazySection.svelte';

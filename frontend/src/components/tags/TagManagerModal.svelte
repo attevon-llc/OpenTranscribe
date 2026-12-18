@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { user } from '$stores/auth/auth';
-  import { capabilities } from '$stores/app/capabilities';
+  import { capabilities } from '$stores/capabilities';
   import { clampTagNameInput } from '$lib/utils/tagName';
   import { canWriteSystemTags } from '$lib/types/tag';
   import EmptyState from '$components/ui/EmptyState.svelte';

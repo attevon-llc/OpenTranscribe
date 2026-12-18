@@ -3,7 +3,7 @@
   import ProgressBar from '$components/ui/ProgressBar.svelte';
   import type { UserTask } from '$lib/types/fileStatus';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import CursorPager from '$components/ui/CursorPager.svelte';
   import { taskProgressPercent } from '$lib/utils/formatting';
   import Badge from '$components/ui/Badge.svelte';

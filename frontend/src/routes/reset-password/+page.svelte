@@ -5,7 +5,7 @@
   import { pageStore } from '$stores/app/pageStore';
   import axiosInstance from '$lib/axios';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   import logoBanner from '$assets/logo-banner.png';
   import FormField from '$components/ui/FormField.svelte';

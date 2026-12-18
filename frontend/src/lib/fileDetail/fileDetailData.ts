@@ -16,9 +16,9 @@ import {
   type CollectionSuggestion,
   type TagSuggestion,
 } from '$lib/api/suggestions';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import { getErrorMessage } from '$lib/utils/apiError';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { redactParams } from './segmentPaging';
 
 /**

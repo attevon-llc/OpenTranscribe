@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { SharingApi } from '$lib/api/sharing';
   import { sharingStore } from '$stores/sharing/sharing';
   import PermissionLevelSelect from './PermissionLevelSelect.svelte';

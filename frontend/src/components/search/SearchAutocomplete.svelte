@@ -3,7 +3,7 @@
   import { createEventDispatcher, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
   import axiosInstance from '$lib/axios';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { SEARCH_SUGGESTION_TYPE_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
   import { getErrorCode } from '$lib/utils/apiError';

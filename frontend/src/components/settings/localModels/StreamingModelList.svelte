@@ -13,7 +13,7 @@
   import type { LicensedEntry, StreamingModelEntry } from '$lib/api/localModels';
   import { formatModelBytes } from '$lib/settings/localModelView';
   import { streamingRowView } from '$lib/settings/streamingModelView';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let models: StreamingModelEntry[];
   export let locale = 'en';

@@ -13,13 +13,13 @@ vi.mock('$stores/app/llmStatus', async () => {
 });
 
 const mockToast = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
 vi.mock('$components/summary/SummaryModal.svelte', async () => ({
   default: (await import('./SummaryModalTestStub.svelte')).default,
 }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import FileSummaryTestHost from './FileSummaryTestHost.svelte';
 

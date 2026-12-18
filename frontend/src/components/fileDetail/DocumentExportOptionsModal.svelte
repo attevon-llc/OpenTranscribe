@@ -1,6 +1,6 @@
 <script lang="ts">
   import ExportOptionsModal from './ExportOptionsModal.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { LineNumbering, PageSize } from '$lib/export/documentExportPrefs';
 
   // Visibility (two-way bound by the page)

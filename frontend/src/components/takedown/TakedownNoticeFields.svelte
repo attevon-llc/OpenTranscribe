@@ -5,7 +5,7 @@
    * Deliberately no field for the sender's name or contact details: the record is built to
    * outlive everything, so those stay in the operator's own ticketing system.
    */
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { TAKEDOWN_NOTICE_TYPE_KEYS, labelFor } from '$lib/i18n/keyMaps';
   import {
     BASIS_MAX_LENGTH,

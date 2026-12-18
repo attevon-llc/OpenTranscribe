@@ -5,15 +5,13 @@ vi.mock('$lib/axios', () => {
   const axiosInstance = { get: vi.fn(), post: vi.fn(), patch: vi.fn() };
   return { default: axiosInstance, isRequestCancelled: () => false };
 });
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );
 
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { TakedownNoticesApi } from '$lib/api/takedownNotices';
 import TakedownNoticesPanel from './TakedownNoticesPanel.svelte';
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { domId } from '$lib/utils/domId';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   const panelId = domId('comment-kind-help');
   let open = false;

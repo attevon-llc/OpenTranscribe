@@ -17,11 +17,9 @@ import { render, fireEvent, waitFor } from '@testing-library/svelte';
 const mockAxios = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 const mockUploadsStore = vi.hoisted(() => ({
   addFile: vi.fn(
@@ -80,7 +78,7 @@ import { apiCache } from '$lib/api/apiCache';
 import { listTags } from '$lib/api/tags';
 import { selectFile, selectFiles, sizedFile } from '$testMocks/fileUploaderMocks';
 import { loadProtectedMediaAuthConfig } from '$lib/services/configService';
-import { capabilities, resetCapabilities } from '$stores/app/capabilities';
+import { capabilities, resetCapabilities } from '$stores/capabilities';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 

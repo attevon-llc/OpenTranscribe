@@ -9,7 +9,7 @@
 <script lang="ts">
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { PresetOut } from '$lib/api/privacy';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let isOpen = false;
   export let preset: PresetOut | null = null;

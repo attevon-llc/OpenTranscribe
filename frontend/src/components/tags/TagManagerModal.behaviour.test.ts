@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
 vi.mock('$lib/api/tags');
 
@@ -26,11 +26,11 @@ vi.mock('$stores/auth/auth', async () => {
 import TagManagerModal from './TagManagerModal.svelte';
 import * as tagsModule from '$lib/api/tags';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 
 const tagsApi = looseApiMock(tagsModule);
 const notify = vi.mocked(toastStore);
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 
 const K1 = 'a1000000-0000-4000-8000-0000000000a1';
 const K2 = 'a2000000-0000-4000-8000-0000000000a2';

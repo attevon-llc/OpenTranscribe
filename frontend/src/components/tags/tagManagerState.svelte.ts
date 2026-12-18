@@ -1,4 +1,4 @@
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import {
   createTag,
   deleteTags,

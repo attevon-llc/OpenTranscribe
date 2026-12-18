@@ -21,7 +21,7 @@
   } from '$lib/transcript/matchClassification';
   import type { QueryMatchView } from '$lib/transcript/queryMatcher';
   import { formatClock } from '$lib/utils/formatting';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { demoMode } from '$stores/demo/demo';

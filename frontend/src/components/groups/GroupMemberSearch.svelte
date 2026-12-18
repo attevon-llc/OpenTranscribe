@@ -2,8 +2,8 @@
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { UserSearchResult } from '$lib/types/groups';
   import { GroupsApi } from '$lib/api/groups';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { getErrorMessage, getErrorStatus } from '$lib/utils/apiError';
   import { getInitials } from '$lib/utils/formatting';
   import { createDebouncedHandler } from '$lib/utils/debounce';

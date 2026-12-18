@@ -16,11 +16,11 @@ vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
 
-vi.mock('$stores/app/toast', () => ({
+vi.mock('$stores/toast', () => ({
   toastStore: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   // Identity translator so queries can match on the i18n key.
   t: {
     subscribe: (run: (value: (key: string) => string) => void) => {
@@ -31,7 +31,7 @@ vi.mock('$stores/app/locale', () => ({
 }));
 
 import { AuthConfigApi } from '$lib/api/authConfig';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import AuthenticationSettings from './AuthenticationSettings.svelte';
 import { clearSectionData } from '$lib/settings/sectionData';
 import { authTabLoaders } from '$lib/settings/sectionLoaders';

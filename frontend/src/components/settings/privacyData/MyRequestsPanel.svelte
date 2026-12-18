@@ -21,8 +21,8 @@
     STATUS_VARIANT,
   } from '$lib/settings/privacyRequestView';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { locale, t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   let items: DsrOut[] = [];
   let nextCursor: string | null = null;

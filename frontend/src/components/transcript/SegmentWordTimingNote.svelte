@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 </script>
 
 <!-- Beside, not inside, `.segment-text`: the word highlight and click-to-seek count characters of

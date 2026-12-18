@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import { formatFileSize } from '$lib/utils/formatting';
 import { MEDIA_TYPE_BY_EXTENSION, fileExtension } from '$lib/utils/mediaFormats';
 import {

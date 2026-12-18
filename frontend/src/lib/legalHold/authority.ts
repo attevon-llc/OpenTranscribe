@@ -7,7 +7,7 @@
  * else gets `null` and never sees a place or release control. The server enforces the same on
  * every route; this only decides which control to render and which API the dialog calls.
  */
-import type { CapabilitiesState } from '$stores/app/capabilities';
+import type { CapabilitiesState } from '$stores/capabilities';
 import { orgAdminCapOn } from '$lib/settings/orgAdminAccess';
 
 export type HoldPlacer = 'organization' | 'platform';

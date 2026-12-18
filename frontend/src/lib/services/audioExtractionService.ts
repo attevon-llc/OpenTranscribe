@@ -24,7 +24,7 @@ import { get } from 'svelte/store';
 // main-thread `file.arrayBuffer()` + `crypto.subtle.digest` buffered the whole file
 // into memory and blocked the event loop for its duration (issue #302).
 import { fingerprintFile } from '$lib/services/fileFingerprint';
-import { t } from '$stores/app/locale';
+import { t } from '$stores/locale';
 import { generateId } from '$lib/utils/ids';
 
 // A stream-copy of even a 2 GB video finishes in well under this; it only bounds a wedged run.

@@ -2,7 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   // Visibility (two-way bound by the page)
   export let show = false;

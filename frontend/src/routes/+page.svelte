@@ -16,10 +16,10 @@
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
 
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { isAuthenticated } from '$stores/auth/auth';
   import { galleryStore, galleryState, hasMoreFiles, isLoadingMore } from '$stores/gallery/gallery';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorCode } from '$lib/utils/apiError';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';

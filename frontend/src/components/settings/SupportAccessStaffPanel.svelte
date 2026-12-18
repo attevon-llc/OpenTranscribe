@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { user as userStore } from '$stores/auth/auth';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { supportSession } from '$stores/supportAccess/supportSession';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { settingsModalStore } from '$stores/settingsModalStore';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
   import { SupportAccessApi, type SupportGrant } from '$lib/api/supportAccess';

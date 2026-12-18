@@ -31,7 +31,7 @@ vi.mock('$stores/websocket/websocket', () => ({
 
 // The key stands in for the copy; interpolated values are appended so a
 // filename/error substitution is actually observable in the assertion.
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, vars?: Record<string, unknown>) => string) => void) => {
       run((key: string, vars?: Record<string, unknown>) =>

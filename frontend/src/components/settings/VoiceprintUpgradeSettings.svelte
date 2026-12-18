@@ -29,7 +29,7 @@
     labelFor,
   } from '$lib/i18n/keyMaps';
   import { handleApiError } from '$lib/utils/apiError';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /** An admin (not super admin) sees the explanation, never the data. */
   export let locked = false;

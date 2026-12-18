@@ -5,7 +5,7 @@
  */
 import { vi } from 'vitest';
 import { readable, writable } from 'svelte/store';
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 
 /** The one gate instance behind the mocked `$stores/supportAccess/supportSession`; tests drive it directly. */
 export const supportGate = writable({ active: false, readOnly: false });

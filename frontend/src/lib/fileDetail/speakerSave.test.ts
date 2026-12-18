@@ -7,9 +7,9 @@ const mockStore = vi.hoisted(() => ({ updateSpeakerName: vi.fn(), loadTranscript
 vi.mock('$stores/transcript/transcriptStore', () => ({ transcriptStore: mockStore }));
 
 const mockToast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => {
       run((key: string, o?: Record<string, unknown>) => (o ? `${key}:${JSON.stringify(o)}` : key));

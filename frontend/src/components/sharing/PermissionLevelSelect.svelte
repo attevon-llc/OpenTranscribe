@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { PermissionLevel } from '$lib/types/groups';
 
   export let value: PermissionLevel = 'viewer';

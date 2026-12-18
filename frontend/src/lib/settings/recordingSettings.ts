@@ -9,7 +9,7 @@ import {
   RecordingSettingsHelper,
   type RecordingSettings,
 } from '$lib/api/userSettings';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { getErrorMessage, handleApiError } from '$lib/utils/apiError';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;

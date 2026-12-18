@@ -7,7 +7,7 @@
  * the file, so the page can switch to the frozen view without a reload.
  */
 import { writable } from 'svelte/store';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { getErrorMessage } from '$lib/utils/apiError';
 import type { HoldAuthority } from '$lib/types/hold';
 

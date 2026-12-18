@@ -10,7 +10,7 @@
    */
   import { formatDateTime } from '$lib/utils/formatting';
   import { onMount } from 'svelte';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { getCertificateInfo, type CertificateInfo } from '$lib/api/certificate';
 
   let certificate: CertificateInfo | undefined;

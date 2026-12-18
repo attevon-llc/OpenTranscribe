@@ -1,6 +1,6 @@
 /**
- * Factories for the `$stores/app/locale` module mock. `vi.mock` is hoisted and must stay in each
- * test file; the factory bodies live here: `vi.mock('$stores/app/locale', async () =>
+ * Factories for the `$stores/locale` module mock. `vi.mock` is hoisted and must stay in each
+ * test file; the factory bodies live here: `vi.mock('$stores/locale', async () =>
  * (await import('$testMocks/localeMocks')).englishLocale())`.
  */
 import { readable } from 'svelte/store';

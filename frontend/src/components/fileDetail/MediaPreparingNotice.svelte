@@ -6,7 +6,7 @@
    * action is to ask again. A reader's own opt-in lets them play the original instead, which
    * is the owner's audited reveal and is offered only to the owner by the server.
    */
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
 
   export let forced = false;

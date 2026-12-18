@@ -22,11 +22,9 @@ vi.mock('$stores/auth/auth', async () =>
   (await import('$testMocks/settingsModalMocks')).authUserMock()
 );
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
@@ -68,8 +66,8 @@ vi.mock('$lib/settings/sectionLoaders', async (importOriginal) => {
 
 import SettingsModal from './SettingsModal.svelte';
 import { user as mockUser } from '$stores/auth/auth';
-import { settingsModalStore, type SettingsSection } from '$stores/settings/settingsModalStore';
-import { capabilities } from '$stores/app/capabilities';
+import { settingsModalStore, type SettingsSection } from '$stores/settingsModalStore';
+import { capabilities } from '$stores/capabilities';
 import { RECORDING_SETTINGS } from '$testMocks/settingsModalMocks';
 import { resetSettingsModalState } from '$testMocks/settingsModalState';
 import { sectionLoaders, startIdlePrefetch } from '$lib/settings/sectionLoaders';

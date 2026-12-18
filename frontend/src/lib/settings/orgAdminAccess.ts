@@ -3,7 +3,7 @@
  * for the Settings sidebar and every other place that gates on it (the legal-hold actions in
  * the gallery and on the file page), so the two can never disagree about who is an org admin.
  */
-import { isCapabilityEnabled, type CapabilitiesState } from '$stores/app/capabilities';
+import { isCapabilityEnabled, type CapabilitiesState } from '$stores/capabilities';
 
 /**
  * True when the build is the managed edition, the backend enabled `key` for this request and

@@ -32,8 +32,8 @@
     privacyErrorKey,
   } from '$lib/settings/privacyPolicy';
   import { DEFAULT_REDACTION_SETTINGS } from '$lib/api/redactionSettings';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   type Feature = 'voiceprints' | 'gender';
   type FloorBoolean = 'force_export_redacted' | 'force_redact_before_llm';

@@ -1,5 +1,5 @@
 <script>
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let text = '';
   export let maxLength = 150;

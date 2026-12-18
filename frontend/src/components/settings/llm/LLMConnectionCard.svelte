@@ -12,7 +12,7 @@
   import Chip from '$components/ui/Chip.svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import Toggle from '$components/ui/Toggle.svelte';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { llmProviderDisplayName, type UserLLMSettings } from '$lib/api/llmSettings';
   import { TASK_KEYS } from '$lib/i18n/llmConnectionKeys';
   import { formatEstimatedCost, formatTokens } from '$lib/settings/llmUsageView';

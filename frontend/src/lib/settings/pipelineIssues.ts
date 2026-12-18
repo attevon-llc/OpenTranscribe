@@ -8,7 +8,7 @@
  * or to the generic message when there is none.
  */
 import type { PipelineIssue } from '$lib/api/pipeline';
-import type { SettingsSection } from '$stores/settings/settingsModalStore';
+import type { SettingsSection } from '$stores/settingsModalStore';
 import { PIPELINE_ISSUE_KEYS, POLICY_REFUSAL_KEYS } from '$lib/settings/pipelineKeys';
 import { getErrorStatus } from '$lib/utils/apiError';
 

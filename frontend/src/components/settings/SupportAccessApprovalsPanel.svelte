@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import GrantRequestsPane from '$components/supportAccess/GrantRequestsPane.svelte';
   import type { TenantPerspective } from '$lib/api/supportAccess';

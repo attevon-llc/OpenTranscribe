@@ -6,8 +6,8 @@
   import { fade } from 'svelte/transition';
   import axiosInstance from '$lib/axios';
   import { PromptsApi } from '$lib/api/prompts';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';

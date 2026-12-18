@@ -10,8 +10,8 @@
     type AuthMethodTestResponse,
   } from '$lib/api/authConfig';
   import { getEmailConfigs, type EmailConfig } from '$lib/api/watchSourcesApi';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import Tabs from '$components/ui/Tabs.svelte';
   import { firstRunWizardStore } from '$stores/settings/firstRunWizardStore';
   import LazySection from './LazySection.svelte';

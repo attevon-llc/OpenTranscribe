@@ -2,7 +2,7 @@
   import SanitizedHtml from '$components/ui/SanitizedHtml.svelte';
   import { resolve } from '$app/paths';
   import type { SearchOccurrence } from '$stores/search/search';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { formatClock } from '$lib/utils/formatting';
   import { translateSpeakerLabel } from '$lib/i18n';
 

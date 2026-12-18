@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('axios', () => ({
   default: { isCancel: (e: unknown) => (e as { cancel?: boolean })?.cancel === true },
 }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import {
   formatTimeRemaining,

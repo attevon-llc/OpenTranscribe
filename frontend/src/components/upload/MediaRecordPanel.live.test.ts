@@ -8,7 +8,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 const goto = vi.fn();
 vi.mock('$app/navigation', () => ({ goto: (...a: unknown[]) => goto(...a) }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import MediaRecordPanel from './MediaRecordPanel.svelte';
 import { liveAvailable } from '$stores/live/liveAvailability';

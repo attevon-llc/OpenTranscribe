@@ -1,18 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
-vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
 
 vi.mock('$lib/api/tags');
 
 import TagsEditor from './TagsEditor.svelte';
 import * as tagsModule from '$lib/api/tags';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 
 const api = looseApiMock(tagsModule);
 const toast = vi.mocked(toastStore);

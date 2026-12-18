@@ -15,7 +15,7 @@ const { admin, toast } = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/api/admin', () => ({ AdminApi: admin }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$lib/utils/apiError', () => ({
   getErrorMessage: (_err: unknown, fallback: string) => fallback,
 }));

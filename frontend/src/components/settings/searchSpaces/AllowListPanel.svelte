@@ -11,8 +11,8 @@
   import { SearchSpacesApi } from '$lib/api/searchSpaces';
   import { embeddingModelText } from '$lib/i18n/backendLabels';
   import { moveErrorMessage } from '$lib/settings/searchSpaces';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   export let catalogModels: string[];
   export let allowedModels: string[] | null;

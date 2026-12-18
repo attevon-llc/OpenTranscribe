@@ -1,16 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 const toast = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
   warning: vi.fn(),
   info: vi.fn(),
 }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 const api = vi.hoisted(() => ({
   getTranscriptionSettings: vi.fn(),
@@ -45,7 +43,7 @@ vi.mock('$lib/api/pyannoteCredential', () => ({
 }));
 
 import SpeakerDetectionSettings from './SpeakerDetectionSettings.svelte';
-import { capabilities, resetCapabilities } from '$stores/app/capabilities';
+import { capabilities, resetCapabilities } from '$stores/capabilities';
 import { fullLocalView, liteCloudView } from '$lib/settings/pipelineViewFixtures';
 
 const SETTINGS = {

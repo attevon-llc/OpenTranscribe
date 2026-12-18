@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/app/toast';
-import { t } from '$stores/app/locale';
+import { toastStore } from '$stores/toast';
+import { t } from '$stores/locale';
 import axios from 'axios';
 import type { ExtractedAudioMetadata } from '$lib/types/audioExtraction';
 import { generateId } from '$lib/utils/ids';

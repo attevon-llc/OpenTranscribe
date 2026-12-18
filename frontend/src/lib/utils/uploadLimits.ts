@@ -9,7 +9,7 @@
  * The hard limit is admin-configurable server-side (`MAX_UPLOAD_BYTES` in
  * `backend/app/core/config.py`, enforced by `files/upload.py::validate_file_size_for_tenant`)
  * — it used to be a hardcoded 15 GB literal here that silently went stale the moment an admin
- * changed the env var (issue G10). `GET /api/system/capabilities` (`$stores/app/capabilities`,
+ * changed the env var (issue G10). `GET /api/system/capabilities` (`$stores/capabilities`,
  * fetched at bootstrap and again after sign-in) carries the caller's own effective ceiling: the
  * global value, tightened by a per-organization limit when one applies; this module reads it, falling
  * back to `DEFAULT_MAX_UPLOAD_BYTES` (the backend's own coded default) only before that fetch
@@ -17,7 +17,7 @@
  */
 
 import { get } from 'svelte/store';
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 
 /**
  * Fallback hard-limit, matching the backend's coded default
@@ -36,7 +36,7 @@ export const LARGE_UPLOAD_WARNING_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
 /**
  * The live hard-rejection threshold, in bytes. `null` means the admin explicitly disabled
  * the limit (`MAX_UPLOAD_BYTES=0` server-side) — no file is too large. Falls back to
- * {@link DEFAULT_MAX_UPLOAD_BYTES} until `$stores/app/capabilities` has loaded (or if it failed to).
+ * {@link DEFAULT_MAX_UPLOAD_BYTES} until `$stores/capabilities` has loaded (or if it failed to).
  */
 export function getMaxUploadBytes(): number | null {
   const { maxUploadBytes } = get(capabilities);

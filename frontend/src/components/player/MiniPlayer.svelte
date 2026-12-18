@@ -24,7 +24,7 @@
   import type { audioFeatures } from '@videojs/html/audio';
   import '$components/player/miniPlayerElements';
   import WaveformPlayer from '$components/player/WaveformPlayer.svelte';
-  import { locale } from '$stores/app/locale';
+  import { locale } from '$stores/locale';
   import { applyMediaSeek, waitForMediaMetadata, HAVE_METADATA } from '$lib/utils/mediaReady';
   import { createVideojsHandle } from '$lib/player/videojsHandle';
   import { bindPlayerPrefs } from '$lib/player/prefs';
@@ -245,7 +245,7 @@
     </div>
   {/if}
 
-  <!-- No `lang` on the provider: it follows <html lang>/dir, which $stores/app/locale sets. -->
+  <!-- No `lang` on the provider: it follows <html lang>/dir, which $stores/locale sets. -->
   <media-i18n>
     <svelte:element
       this={isVideo ? 'video-player' : 'audio-player'}

@@ -8,7 +8,7 @@
   import { createEventDispatcher } from 'svelte';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { LocalModelEntry } from '$lib/api/localModels';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let entry: LocalModelEntry | null = null;
 

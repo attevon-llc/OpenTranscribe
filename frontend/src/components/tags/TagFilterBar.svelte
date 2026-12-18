@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Tabs, { type TabItem } from '$components/ui/Tabs.svelte';
   import type { TagScope } from '$lib/types/tag';
 

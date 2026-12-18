@@ -6,10 +6,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 
 vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import UserDropdown from './UserDropdown.svelte';
-import { capabilities, resetCapabilities } from '$stores/app/capabilities';
+import { capabilities, resetCapabilities } from '$stores/capabilities';
 
 async function openAsAdmin() {
   const result = render(UserDropdown, { user: { email: 'a@example.com', role: 'admin' } });

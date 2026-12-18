@@ -10,7 +10,7 @@
    * Presentational: the coordinator owns the list and every call.
    */
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { EmailConfig } from '$lib/api/watchSourcesApi';
 
   export let configs: EmailConfig[] = [];

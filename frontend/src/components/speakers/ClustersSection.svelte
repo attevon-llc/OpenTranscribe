@@ -9,8 +9,8 @@
     type CursorPages,
   } from '$lib/paging/cursorPages';
   import { onMount, onDestroy } from 'svelte';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import ClustersTab from '$components/speakers/ClustersTab.svelte';
   import SpeakerPromoteModal from '$components/speakers/SpeakerPromoteModal.svelte';

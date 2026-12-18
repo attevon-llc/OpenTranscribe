@@ -2,9 +2,9 @@
   import { createEventDispatcher } from 'svelte';
   import type { GroupMember, GroupRole } from '$lib/types/groups';
   import { GroupsApi } from '$lib/api/groups';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { authStore } from '$stores/auth/auth';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { formatDate, getInitials } from '$lib/utils/formatting';
   import GroupRoleBadge from './GroupRoleBadge.svelte';

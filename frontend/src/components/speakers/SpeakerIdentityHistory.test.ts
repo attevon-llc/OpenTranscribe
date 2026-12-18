@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$lib/api/speakerHistory', () => ({ getSpeakerIdentityHistory: vi.fn() }));
 
 // Real English copy with interpolation, so the rendered sentences are the shipped ones.
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 import { getSpeakerIdentityHistory } from '$lib/api/speakerHistory';
 import SpeakerIdentityHistory from './SpeakerIdentityHistory.svelte';

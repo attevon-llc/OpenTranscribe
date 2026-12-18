@@ -33,10 +33,8 @@ vi.mock('$stores/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return { user: writable<{ role: string } | null>(null) };
 });
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 // Modals and the heavy children are covered elsewhere; the shell is what is under test.
 vi.mock('$components/settings/WatchSourceModal.svelte', async () => ({
   default: (await import('$testMocks/EmptyComponent.svelte')).default,
@@ -55,7 +53,7 @@ vi.mock('$components/ui/ConfirmationModal.svelte', async () => ({
 }));
 
 import WatchSourcesSettings from './WatchSourcesSettings.svelte';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import { user } from '$stores/auth/auth';
 
 const setRole = (role: string) => (user as unknown as { set: (v: unknown) => void }).set({ role });

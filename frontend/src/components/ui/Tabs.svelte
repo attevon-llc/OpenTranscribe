@@ -23,7 +23,7 @@
 
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
 
   export let tabs: TabItem[] = [];

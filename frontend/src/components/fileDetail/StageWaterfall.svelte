@@ -6,7 +6,7 @@
    * figure; colour is never the only signal (a failure also reads "Failed").
    */
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { fetchStageTimings } from '$lib/api/stageTimings';
   import {
     buildWaterfall,

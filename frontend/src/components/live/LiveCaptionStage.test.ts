@@ -5,7 +5,7 @@ import { CAPTION_SIZE_KEY } from '$lib/live/captionPrefs';
 import type { SpeakerDisplay } from '$lib/live/speakerDisplay';
 import type { TurnBlock } from '$lib/live/turnBlocks';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 function block(over: Partial<TurnBlock>): TurnBlock {
   return {

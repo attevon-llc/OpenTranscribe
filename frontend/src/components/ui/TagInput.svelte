@@ -1,7 +1,7 @@
 <script lang="ts">
   import './tag-pill.css';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let tags: string[] = [];
   export let placeholder: string | undefined = undefined;

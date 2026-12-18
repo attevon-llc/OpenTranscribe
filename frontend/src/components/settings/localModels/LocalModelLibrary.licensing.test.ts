@@ -3,15 +3,15 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/sve
 
 vi.mock('$lib/api/localModels');
 vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: {} }));
-vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );
 
 import LocalModelLibrary from './LocalModelLibrary.svelte';
 import * as localModelsModule from '$lib/api/localModels';
 import { looseApiMock } from '$testMocks/apiModuleMocks';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 
 const api = looseApiMock(localModelsModule);
 const toast = vi.mocked(toastStore);

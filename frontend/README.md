@@ -127,13 +127,13 @@ relative `../../` paths. They are defined in `kit.config.js` and mirrored in
 ## Internationalization
 
 Twelve locales: `ar de en es fr it ja ko nl pt ru zh`, in `src/lib/i18n/locales/*.json`. `ar` is
-right-to-left; `stores/app/locale.ts` sets `<html lang>` and `<html dir>` from `lib/i18n/languages.ts`.
+right-to-left; `stores/locale.ts` sets `<html lang>` and `<html dir>` from `lib/i18n/languages.ts`.
 Locale files are flat dot-notation key maps, code-split one chunk per language, so never
 static-import a locale JSON.
 
 ```svelte
 <script>
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 </script>
 
 <button>{$t('common.save')}</button>

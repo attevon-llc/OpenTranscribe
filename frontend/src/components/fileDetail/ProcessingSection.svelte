@@ -4,7 +4,7 @@
    * Collapsed by default; the rows come from the page's `file.processing_steps`.
    */
   import { slide } from 'svelte/transition';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { ProcessingStep } from '$lib/types/media';
   import ProcessingProvenance from '$components/fileDetail/ProcessingProvenance.svelte';
   import StageWaterfall from '$components/fileDetail/StageWaterfall.svelte';

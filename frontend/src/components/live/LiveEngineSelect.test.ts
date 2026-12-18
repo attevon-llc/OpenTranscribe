@@ -3,9 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import type { LiveEngineInfo } from '$lib/api/live';
 import LiveEngineSelect from '$components/live/LiveEngineSelect.svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 const open = vi.fn();
-vi.mock('$stores/settings/settingsModalStore', () => ({
+vi.mock('$stores/settingsModalStore', () => ({
   settingsModalStore: { open: (...a: unknown[]) => open(...a) },
 }));
 

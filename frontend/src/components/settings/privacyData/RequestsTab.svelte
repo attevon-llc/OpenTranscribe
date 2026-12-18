@@ -29,7 +29,7 @@
     STATUS_VARIANT,
   } from '$lib/settings/privacyRequestView';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { locale, t } from '$stores/app/locale';
+  import { locale, t } from '$stores/locale';
 
   export let scope: RightsScope = 'admin';
 

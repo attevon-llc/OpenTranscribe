@@ -8,11 +8,11 @@ import { describe, it, expect, vi } from 'vitest';
 const mockAxios = vi.hoisted(() => ({ put: vi.fn(), delete: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: mockAxios }));
 const mockToast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: mockToast }));
+vi.mock('$stores/toast', () => ({ toastStore: mockToast }));
 vi.mock('$stores/transcript/transcriptStore', () => ({
   transcriptStore: { updateSegmentText: vi.fn() },
 }));
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).englishLocale()
 );
 

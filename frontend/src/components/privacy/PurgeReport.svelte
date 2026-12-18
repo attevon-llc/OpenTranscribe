@@ -19,7 +19,7 @@
     purgeStoreTotal,
     purgeVerification,
   } from '$lib/settings/privacyPolicy';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let status: PurgeStatus;
   /** True while the caller is still polling; false once it stopped without a terminal state. */

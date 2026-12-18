@@ -91,7 +91,7 @@ sharing, etc.) that the routes compose. Primitives live in `ui/`.
   the action-items/speaker-analysis sections doing so; it now calls
   `requestSummaryExport.ts` -> `GET /api/files/{uuid}/summary/export`, which renders from the
   same masked copy the summary read endpoint returns.
-- i18n everywhere via `$t(...)` from `$stores/app/locale`. Light/dark parity required.
+- i18n everywhere via `$t(...)` from `$stores/locale`. Light/dark parity required.
 - Prefer `$store` auto-subscription in markup over `get(store)`.
 
 ## How it connects

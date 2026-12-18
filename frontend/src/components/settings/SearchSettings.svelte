@@ -3,10 +3,10 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, onDestroy } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import SearchChunkingProvenance, { type ChunkingReport } from './SearchChunkingProvenance.svelte';
   import SearchChunkingSettings from './SearchChunkingSettings.svelte';

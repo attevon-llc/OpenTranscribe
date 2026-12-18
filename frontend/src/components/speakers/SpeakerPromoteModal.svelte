@@ -1,7 +1,7 @@
 <script lang="ts">
   import { focusOnMount } from '$lib/actions/focusOnMount';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';
 
   export let isOpen = false;

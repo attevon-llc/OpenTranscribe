@@ -19,7 +19,7 @@
   import { settingsReturnQuery, stampSettingsReturn } from '$lib/settings/returnToSettings';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { createPoller } from '$lib/utils/poller';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { formatFileAge } from '$lib/utils/formatting';
   import { translateFileStatus } from '$lib/fileStatus/statusLabel';
   import MenuIcon from '$components/ui/MenuIcon.svelte';

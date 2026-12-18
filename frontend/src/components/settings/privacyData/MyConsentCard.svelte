@@ -11,7 +11,7 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import Badge from '$components/ui/Badge.svelte';
   import { PrivacyApi, type ConsentState, type MyConsentSummary } from '$lib/api/privacy';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   const STATE_KEY: Record<ConsentState, string> = {
     unspecified: 'privacyData.consent.state.unspecified',

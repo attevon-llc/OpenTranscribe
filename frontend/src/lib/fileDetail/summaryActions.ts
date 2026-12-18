@@ -10,8 +10,8 @@ import {
   type SummarizeOptions,
 } from '$lib/api/summarize';
 import { getErrorStatus } from '$lib/utils/apiError';
-import { t } from '$stores/app/locale';
-import { toastStore } from '$stores/app/toast';
+import { t } from '$stores/locale';
+import { toastStore } from '$stores/toast';
 
 /**
  * Queue a summary, then say what happened to the tag/collection suggestions queued

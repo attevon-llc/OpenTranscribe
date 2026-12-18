@@ -32,7 +32,7 @@ are the group-typed share targets used by `$components/sharing/*`.
 
 - Mounted by `$components/settings/GroupsSettings.svelte` (Settings → Groups).
 - API: `$lib/api/groups`. Types: `$lib/types/groups`. Stores: `$stores/groups/groups`, `$stores/auth/auth`
-  (self-detection in the member list), `$stores/app/toast`.
+  (self-detection in the member list), `$stores/toast`.
 
 ## Gotchas
 

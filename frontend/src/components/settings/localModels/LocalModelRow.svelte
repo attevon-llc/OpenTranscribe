@@ -9,7 +9,7 @@
   import LicenceAcceptDialog from './LicenceAcceptDialog.svelte';
   import PrecisionChoice from './PrecisionChoice.svelte';
   import RestrictedDownloadDialog from './RestrictedDownloadDialog.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import {
     FAMILY_KEYS,
     formatModelBytes,

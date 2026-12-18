@@ -8,10 +8,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const caps = vi.hoisted(() => ({ state: null as unknown }));
-vi.mock('$stores/app/capabilities', async () => {
+vi.mock('$stores/capabilities', async () => {
   const { writable: w } = await import('svelte/store');
   caps.state = w({ loaded: true, enabled: {}, audience: {} });
   return {
@@ -26,7 +26,7 @@ vi.mock('$lib/api/orgAdmin', () => ({ OrgAdminApi: api }));
 vi.mock('$lib/api/groups', () => ({ GroupsApi: { searchUsers: vi.fn().mockResolvedValue([]) } }));
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import OrgAuditLogPanel from './OrgAuditLogPanel.svelte';
 

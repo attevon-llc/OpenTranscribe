@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   session: { grantUuid: null as string | null },
 }));
 
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, o?: Record<string, unknown>) => string) => void) => (
       run((k, o) => (o ? `${k} ${JSON.stringify(o)}` : k)), () => {}
@@ -16,8 +16,8 @@ vi.mock('$stores/app/locale', () => ({
   },
   locale: { subscribe: (run: (value: string) => void) => (run('en-GB'), () => {}) },
 }));
-vi.mock('$stores/app/toast', () => ({ toastStore: { info: h.info, warning: h.warning } }));
-vi.mock('$stores/settings/settingsModalStore', () => ({ settingsModalStore: { open: h.open } }));
+vi.mock('$stores/toast', () => ({ toastStore: { info: h.info, warning: h.warning } }));
+vi.mock('$stores/settingsModalStore', () => ({ settingsModalStore: { open: h.open } }));
 vi.mock('$stores/supportAccess/supportSession', async () => {
   const { readable } = await import('svelte/store');
   return {
@@ -29,7 +29,7 @@ vi.mock('$stores/supportAccess/supportSession', async () => {
   };
 });
 
-import { capabilities } from '$stores/app/capabilities';
+import { capabilities } from '$stores/capabilities';
 import { handleSupportAccessMessage } from './wsHandlers';
 import { SUPPORT_ACCESS_EVENT } from './events';
 

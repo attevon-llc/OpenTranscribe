@@ -4,7 +4,7 @@
   import { CollectionsApi } from '$lib/api/collections';
   import { apiCache, cacheKey, CacheTTL } from '$lib/api/apiCache';
   import { latestOnly } from '$lib/utils/latestOnly';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import SearchableMultiSelect from '$components/ui/SearchableMultiSelect.svelte';
 

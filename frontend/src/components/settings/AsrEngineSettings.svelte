@@ -14,8 +14,8 @@
     type TranscriptionSettings,
   } from '$lib/api/transcriptionSettings';
   import { ASR_FAMILY_OPTIONS, pickerState } from '$lib/settings/asrFamily';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import SettingsCard from './transcription/SettingsCard.svelte';
 
   let settings: TranscriptionSettings | null = null;

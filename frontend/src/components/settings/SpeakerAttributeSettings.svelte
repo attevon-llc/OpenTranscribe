@@ -2,7 +2,7 @@
   import Toggle from '$components/ui/Toggle.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount, createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import {
     getSpeakerAttributeSettings,
     updateSpeakerAttributeSettings,

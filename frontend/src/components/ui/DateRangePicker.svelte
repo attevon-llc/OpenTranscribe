@@ -2,7 +2,7 @@
   import { DatePicker } from '@svelte-plugins/datepicker';
   import { format, parseISO, isValid } from 'date-fns';
   import { createEventDispatcher, onDestroy, tick } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { portal } from '$lib/actions/portal';
   import { clickOutside } from '$lib/actions/clickOutside';
   import { escapeKey } from '$lib/actions/escapeKey';

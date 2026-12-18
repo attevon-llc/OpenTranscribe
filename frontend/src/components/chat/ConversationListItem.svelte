@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, tick } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { ConversationSummary } from '$lib/types/chat';
 
   export let conversation: ConversationSummary;

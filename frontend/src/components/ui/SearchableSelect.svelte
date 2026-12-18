@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
   import { createEventDispatcher, onDestroy } from 'svelte';
   import { clickOutside } from '$lib/actions/clickOutside';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
 
   /** Placeholder for the search input. Caller should pass translated text. */

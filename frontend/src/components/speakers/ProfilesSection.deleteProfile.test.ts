@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 vi.mock('$lib/api/speakerClusters', async (importOriginal) => ({
@@ -18,13 +18,11 @@ vi.mock('$lib/api/privacy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/api/privacy')>()),
   PrivacyApi: privacy,
 }));
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 import ProfilesSection from './ProfilesSection.svelte';
 import type { SpeakerProfile } from '$lib/types/speakerCluster';
-import { toastStore as toast } from '$stores/app/toast';
+import { toastStore as toast } from '$stores/toast';
 import { deleteProfile } from '$lib/api/speakerClusters';
 
 const api = { deleteProfile: vi.mocked(deleteProfile) };

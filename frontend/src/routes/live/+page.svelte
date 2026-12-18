@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import LiveSessionView from '$components/live/LiveSessionView.svelte';
 </script>
 

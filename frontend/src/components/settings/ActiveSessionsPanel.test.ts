@@ -3,21 +3,19 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/serviceMocks')).axiosInstanceMock());
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
 vi.mock('$stores/auth/auth', () => ({
   logout: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
 import axiosInstance from '$lib/axios';
 import { logout } from '$stores/auth/auth';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import ActiveSessionsPanel from './ActiveSessionsPanel.svelte';
 
 const get = vi.mocked(axiosInstance.get);

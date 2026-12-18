@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import LiveSpeakerChip from '$components/live/LiveSpeakerChip.svelte';
 import type { SpeakerChip } from '$lib/live/transcriptModel';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const chip: SpeakerChip = { speaker: 2, firstHeard: 0, identity: null, suggestion: null };
 const display = { label: 'Speaker 2', state: 'generic' as const };

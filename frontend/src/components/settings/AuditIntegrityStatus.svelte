@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { AdminApi, type AuditIntegrityStatus } from '$lib/api/admin';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   const DOCS_URL = 'https://docs.opentranscribe.app/docs/operations/audit-integrity';
 

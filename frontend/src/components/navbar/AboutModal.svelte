@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getServerVersion } from '$lib/api/version';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import { SLOT, splitAtSlot } from '$lib/i18n/slots';

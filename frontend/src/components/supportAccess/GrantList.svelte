@@ -30,7 +30,7 @@
   import './support-access.css';
   import { SUPPORT_LEVEL_KEYS } from '$lib/i18n/keyMaps';
   import { createEventDispatcher } from 'svelte';
-  import { locale, t } from '$stores/app/locale';
+  import { locale, t } from '$stores/locale';
   import StatusChip from './StatusChip.svelte';
   import GrantStatusBadge from './GrantStatusBadge.svelte';
   import { durationLabel, grantTargetLabel, userLabel } from '$lib/supportAccess/format';

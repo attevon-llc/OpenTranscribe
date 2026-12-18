@@ -206,7 +206,7 @@ const EXEMPT: Record<string, string> = {
     'The retention choice is a browser UI preference (like theme/locale) and is kept on ' +
     'purpose: it holds no user data. The only per-session value, the cleared-notice count, ' +
     'is reset by websocketStore.clearAll(), which clearUserState already calls.',
-  'stores/app/toast': 'toastCounter is a monotonic id source; toastStore.clear() IS registered.',
+  'stores/toast': 'toastCounter is a monotonic id source; toastStore.clear() IS registered.',
   'stores/live/recording':
     'The module-level `toastStore` binding is an imported reference, not state; the recording ' +
     'blob and tracks ARE cleared via recordingManager, which is registered.',
@@ -243,7 +243,7 @@ function walk(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
-/** `src`-relative, extension-less module id: `src/stores/app/toast.ts` → `stores/app/toast`. */
+/** `src`-relative, extension-less module id: `src/stores/toast.ts` → `stores/toast`. */
 function moduleId(absPath: string): string {
   return relative(SRC, absPath)
     .replace(/\\/g, '/')
@@ -326,7 +326,7 @@ describe('clearUserState completeness', () => {
     // apiCache: User B saw User A's file list/tags/collections for the 5 min TTL.
     expect(registered.has('lib/api/apiCache')).toBe(true);
     // capabilities: cloud User B inherited User A's tier-scoped surface map.
-    expect(registered.has('stores/app/capabilities')).toBe(true);
+    expect(registered.has('stores/capabilities')).toBe(true);
   });
 
   it('registers the privacy-policy cache (issue #1280), which holds the previous tenant’s policy', () => {

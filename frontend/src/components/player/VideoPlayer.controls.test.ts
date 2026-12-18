@@ -13,7 +13,7 @@ import { tick } from 'svelte';
 
 const { uiLocale } = vi.hoisted(() => ({ uiLocale: { code: 'en' } }));
 
-vi.mock('$stores/app/locale', async () => {
+vi.mock('$stores/locale', async () => {
   const svelteStore = await import('svelte/store');
   return {
     t: svelteStore.readable((key: string) => key),

@@ -9,7 +9,7 @@ const { downloadStore, axiosGet, routeFrame } = vi.hoisted(() => ({
 vi.mock('$stores/export/downloads', () => ({ downloadStore }));
 vi.mock('$lib/axios', () => ({ default: { get: axiosGet } }));
 vi.mock('$lib/websocket/frameRouting', () => ({ routeFrame }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import { dispatchMessage, recoverActiveProgress } from './frameDispatch';
 

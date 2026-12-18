@@ -1,7 +1,7 @@
 <script>
   import { speakerVars } from '$lib/transcriptCore/speakerPalette';
   import { formatClock } from '$lib/utils/formatting';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { translateSpeakerLabel } from '$lib/i18n';
   import EmptyState from '$components/ui/EmptyState.svelte';
 

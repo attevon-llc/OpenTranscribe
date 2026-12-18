@@ -2,7 +2,7 @@
   import { domId } from '$lib/utils/domId';
   import { createEventDispatcher } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { formatClock, formatDate } from '$lib/utils/formatting';
   import TruncatedText from '$components/ui/TruncatedText.svelte';
   import CommentTimeField from './CommentTimeField.svelte';

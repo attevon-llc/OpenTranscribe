@@ -14,7 +14,7 @@ vi.mock('$lib/axios', () => ({
   default: { get: vi.fn() },
 }));
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import axiosInstance from '$lib/axios';
 import LoginBanner from './LoginBanner.svelte';

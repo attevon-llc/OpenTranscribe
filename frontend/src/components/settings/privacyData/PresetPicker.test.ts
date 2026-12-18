@@ -6,12 +6,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({ listPresets: vi.fn(), applyPreset: vi.fn() }));
 vi.mock('$lib/api/privacy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/api/privacy')>()),
@@ -19,7 +17,7 @@ vi.mock('$lib/api/privacy', async (importOriginal) => ({
 }));
 
 import PresetPicker from './PresetPicker.svelte';
-import { toastStore as toast } from '$stores/app/toast';
+import { toastStore as toast } from '$stores/toast';
 
 const preset = (name: string, digest: string, diff: unknown[] = []) => ({
   name,

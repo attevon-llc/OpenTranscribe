@@ -8,7 +8,7 @@
  * stay valid so settings search, deep links and fixtures keep working: opening one
  * selects its row and its tab.
  */
-import type { SettingsSection } from '$stores/settings/settingsModalStore';
+import type { SettingsSection } from '$stores/settingsModalStore';
 import type { DataTabId } from './dataManagementTabs';
 import type { StatusTabId } from './fileStatusTabs';
 import type { PrivacyDataTabId } from './privacyDataTabs';

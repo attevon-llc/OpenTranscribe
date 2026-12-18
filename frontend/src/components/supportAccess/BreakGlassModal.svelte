@@ -2,7 +2,7 @@
   import './support-access.css';
   import { BREAK_GLASS_SUMMARY_KEYS } from '$lib/i18n/keyMaps';
   import { createEventDispatcher, tick } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import ModalFrame from '$components/ui/BaseModal.svelte';
   import GrantTargetFields, { type TargetChoice } from './GrantTargetFields.svelte';
   import {

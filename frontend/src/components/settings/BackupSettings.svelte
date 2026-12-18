@@ -6,9 +6,9 @@
   import { onMount, onDestroy } from 'svelte';
   import Spinner from '$components/ui/Spinner.svelte';
   import MediaMirrorSettings from './MediaMirrorSettings.svelte';
-  import { toastStore } from '$stores/app/toast';
-  import { t, locale } from '$stores/app/locale';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { toastStore } from '$stores/toast';
+  import { t, locale } from '$stores/locale';
+  import { settingsModalStore } from '$stores/settingsModalStore';
   import Badge from '$components/ui/Badge.svelte';
   import Banner from '$components/ui/Banner.svelte';
   import {

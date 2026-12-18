@@ -9,9 +9,9 @@
    */
   import { onMount } from 'svelte';
   import { getTelemetryStatus, setTelemetryEnabled } from '$lib/api/telemetry';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
+  import { settingsModalStore } from '$stores/settingsModalStore';
 
   const STORAGE_KEY = 'usage-report-prompt';
 

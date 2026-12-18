@@ -10,7 +10,7 @@
   import type { ServedSlot } from '$lib/api/searchSpaces';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import { embeddingModelText } from '$lib/i18n/backendLabels';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let slots: ServedSlot[];
 

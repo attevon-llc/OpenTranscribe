@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Button from '$components/ui/Button.svelte';
   import { escapeKey } from '$lib/actions/escapeKey';
   import { focusTrap } from '$lib/actions/focusTrap';

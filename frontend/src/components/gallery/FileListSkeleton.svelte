@@ -1,7 +1,7 @@
 <script lang="ts">
   import './file-list-grid.css';
   import '$components/ui/skeleton-shimmer.css';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /**
    * Loading placeholder for the gallery LIST view.

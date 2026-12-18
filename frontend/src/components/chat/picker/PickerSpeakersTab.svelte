@@ -14,7 +14,7 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
   import axiosInstance from '$lib/axios';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import { createDebouncedHandler } from '$lib/utils/debounce';
 

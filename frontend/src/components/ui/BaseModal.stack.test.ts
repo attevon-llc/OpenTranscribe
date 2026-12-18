@@ -11,7 +11,7 @@ import { flushSync } from 'svelte';
 import { render, fireEvent } from '@testing-library/svelte';
 import BaseModal from './BaseModal.svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 const escape = () => fireEvent.keyDown(window, { key: 'Escape' });
 

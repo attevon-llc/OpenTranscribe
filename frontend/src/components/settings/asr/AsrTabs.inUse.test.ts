@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
-vi.mock('$stores/app/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 vi.mock('$lib/api/asrSettings', async () =>
   (await import('$testMocks/asrTabsFixtures')).asrSettingsModule()
 );
@@ -13,7 +11,7 @@ vi.mock('$lib/api/transcriptionSettings', async () =>
 );
 
 import { asrApi, speakerApi, ASR_PROVIDERS, asrConfig } from '$testMocks/asrTabsFixtures';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 
 const toast = vi.mocked(toastStore);

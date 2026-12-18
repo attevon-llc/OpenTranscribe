@@ -26,14 +26,14 @@ const toast = vi.hoisted(() => ({
   warning: vi.fn(),
   info: vi.fn(),
 }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 const clipboard = vi.hoisted(() => ({
   copyToClipboard: vi.fn((_text: string, ok?: () => void) => ok?.()),
 }));
 vi.mock('$lib/utils/clipboard', () => clipboard);
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import PromptSettings from './PromptSettings.svelte';
 

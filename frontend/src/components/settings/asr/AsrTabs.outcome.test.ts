@@ -7,13 +7,11 @@ vi.mock('$lib/api/asrSettings', async () =>
 vi.mock('$lib/api/transcriptionSettings', async () =>
   (await import('$testMocks/asrTabsFixtures')).transcriptionSettingsModule()
 );
-vi.mock('$stores/app/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
-vi.mock('$stores/app/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
 import { asrApi, speakerApi, ASR_PROVIDERS, asrConfig, cardOf } from '$testMocks/asrTabsFixtures';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import AsrTabsHost from './AsrTabsTestHost.svelte';
 import { issue } from '$lib/settings/pipelineViewFixtures';
 

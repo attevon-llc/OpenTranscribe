@@ -6,12 +6,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const api = vi.hoisted(() => ({
   getProfileConsent: vi.fn(),
   listNotices: vi.fn(),
@@ -31,7 +29,7 @@ vi.mock('$lib/api/privacyRights', async (importOriginal) => ({
 }));
 
 import ProfileConsentPanel from './ProfileConsentPanel.svelte';
-import { toastStore as toast } from '$stores/app/toast';
+import { toastStore as toast } from '$stores/toast';
 
 const consent = (over: Record<string, unknown> = {}) => ({
   profile_uuid: 'p-1',

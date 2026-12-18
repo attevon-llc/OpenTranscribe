@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
+vi.mock('$stores/locale', async () => (await import('./searchTestFixtures')).enLocaleMock());
 vi.mock('$lib/i18n', () => ({
   translateSpeakerLabel: (name: string) => name.replace(/^SPEAKER_(\d+)$/, 'Speaker $1'),
 }));

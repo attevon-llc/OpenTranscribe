@@ -14,7 +14,7 @@
   import SpeakerIdentityHistory from '$components/speakers/SpeakerIdentityHistory.svelte';
   import FileVoiceprintConsent from '$components/privacy/FileVoiceprintConsent.svelte';
   import { user } from '$stores/auth/auth';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Spinner from '$components/ui/Spinner.svelte';
   import { translateSpeakerLabel } from '$lib/i18n';
   import { RENAME_PROPAGATION_TIMEOUT_MS } from '$lib/api/speakerClusters';

@@ -5,8 +5,8 @@
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { register, login, getAuthMethods } from '$stores/auth/auth';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
   import {
     loadPasswordPolicy,
     buildPasswordRequirements,

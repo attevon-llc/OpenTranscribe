@@ -6,7 +6,7 @@ import { render } from '@testing-library/svelte';
  * but only an owner (the creator or an org admin) may delete one. The list
  * renders the backend's `my_permission` verdict — it decides nothing itself.
  */
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLookupLocale()
 );
 

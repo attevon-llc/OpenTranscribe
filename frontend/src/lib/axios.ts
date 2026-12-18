@@ -180,8 +180,8 @@ async function handleSupportGrantError(error: {
     const key = SUPPORT_ERROR_TOAST[code];
     if (key) {
       const [{ toastStore }, { t }, { get }] = await Promise.all([
-        import('$stores/app/toast'),
-        import('$stores/app/locale'),
+        import('$stores/toast'),
+        import('$stores/locale'),
         import('svelte/store'),
       ]);
       toastStore.error(get(t)(key));
@@ -202,8 +202,8 @@ async function reportDemoReadOnlyRefusal(error: Parameters<typeof isDemoReadOnly
   if (!isDemoReadOnlyRefusal(error)) return;
   try {
     const [{ toastStore }, { t }, { get }] = await Promise.all([
-      import('$stores/app/toast'),
-      import('$stores/app/locale'),
+      import('$stores/toast'),
+      import('$stores/locale'),
       import('svelte/store'),
     ]);
     toastStore.readOnlyRefusal(get(t)('demo.readOnlyToast'));

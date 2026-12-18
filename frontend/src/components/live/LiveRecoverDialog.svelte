@@ -7,7 +7,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { resolve } from '$app/paths';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import Button from '$components/ui/Button.svelte';
   import type { RecoverOutcome } from '$lib/live/recoverBackup';

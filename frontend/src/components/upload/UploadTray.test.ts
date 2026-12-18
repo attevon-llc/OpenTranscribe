@@ -27,7 +27,7 @@ const mockUploadService = vi.hoisted(() => ({
   reset: vi.fn(),
 }));
 vi.mock('$lib/services/uploadService', () => ({ uploadService: mockUploadService }));
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 function makeUpload(overrides: Partial<UploadItem> = {}): UploadItem {
   return {

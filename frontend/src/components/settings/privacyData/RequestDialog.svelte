@@ -14,7 +14,7 @@
   } from '$lib/api/privacyRights';
   import { privacyDataErrorKey } from '$lib/settings/privacyDataErrors';
   import { DSR_KINDS } from '$lib/settings/privacyRequestView';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let isOpen = false;
   export let scope: RightsScope = 'admin';

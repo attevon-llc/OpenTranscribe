@@ -5,7 +5,7 @@
   import { pageStore } from '$stores/app/pageStore';
   import { goto, beforeNavigate } from '$app/navigation';
   import axiosInstance, { isRequestCancelled } from '$lib/axios';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage, getErrorStatus, searchSyntaxErrorKey } from '$lib/utils/apiError';
   import {
     searchStore,

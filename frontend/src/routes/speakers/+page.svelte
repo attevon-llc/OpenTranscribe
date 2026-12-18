@@ -12,8 +12,8 @@
   import { onMount, onDestroy } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { page } from '$app/state';
-  import { t } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
   import ClustersSection from '$components/speakers/ClustersSection.svelte';
   import ProfilesSection from '$components/speakers/ProfilesSection.svelte';
   import InboxTab from '$components/speakers/InboxTab.svelte';

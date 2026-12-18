@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ code: null })
 );
 
@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({ getContentAccessAudit: vi.fn(), setContentAccess
 vi.mock('$lib/api/admin', () => ({ AdminApi: api }));
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock('$stores/app/toast', () => ({ toastStore: toast }));
+vi.mock('$stores/toast', () => ({ toastStore: toast }));
 
 import AuditContentAccessToggle from './AuditContentAccessToggle.svelte';
 

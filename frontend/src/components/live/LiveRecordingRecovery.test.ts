@@ -4,7 +4,7 @@ import LiveRecordingRecovery from '$components/live/LiveRecordingRecovery.svelte
 import { idleLiveSession, liveSession } from '$stores/live/liveSession';
 import type { LiveRecordingState } from '$lib/api/live';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 const recoverSession = vi.fn();
 vi.mock('$lib/api/live', async (orig) => ({

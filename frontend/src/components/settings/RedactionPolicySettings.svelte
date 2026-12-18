@@ -3,9 +3,9 @@
   import Toggle from '$components/ui/Toggle.svelte';
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
-  import { toastStore } from '$stores/app/toast';
+  import { t } from '$stores/locale';
+  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { toastStore } from '$stores/toast';
   import RangeSlider from '$components/ui/RangeSlider.svelte';
   import {
     getRedactionPolicy,

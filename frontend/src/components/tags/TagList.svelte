@@ -26,7 +26,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Badge from '$components/ui/Badge.svelte';
   import ExpandableSection from '$components/ui/ExpandableSection.svelte';
 

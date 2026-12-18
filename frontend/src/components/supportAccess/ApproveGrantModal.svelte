@@ -1,7 +1,7 @@
 <script lang="ts">
   import './support-access.css';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { SUPPORT_LEVEL_KEYS } from '$lib/i18n/keyMaps';
   import BaseModal from '$components/ui/BaseModal.svelte';
   import type { SupportGrant } from '$lib/api/supportAccess';

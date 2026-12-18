@@ -3,8 +3,8 @@ import { audioContextConstructor, openMicStream, releaseMicStream } from '$lib/a
 
 // Import toast store for error notifications
 // We'll use dynamic import to avoid circular dependencies
-let toastStore: typeof import('$stores/app/toast').toastStore | null = null;
-import('$stores/app/toast')
+let toastStore: typeof import('$stores/toast').toastStore | null = null;
+import('$stores/toast')
   .then((module) => {
     toastStore = module.toastStore;
   })

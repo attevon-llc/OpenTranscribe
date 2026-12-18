@@ -13,7 +13,7 @@ import { estimateAudioSize, estimateDurationFromFileSize } from '$lib/utils/meta
 import { formatFileSize } from '$lib/utils/formatting';
 import { DEFAULT_EXTRACTION_CONFIG } from '$lib/types/audioExtraction';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLookupLocale()
 );
 

@@ -4,8 +4,8 @@
   import { pageStore } from '$stores/app/pageStore';
   import UserFileStatus from '$components/fileStatus/UserFileStatus.svelte';
   import { settingsReturnFromUrl } from '$lib/settings/returnToSettings';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
-  import { t } from '$stores/app/locale';
+  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { t } from '$stores/locale';
 
   // Only present when the user arrived through a Settings panel's "Open full screen" link.
   $: backTarget = settingsReturnFromUrl($pageStore.url);

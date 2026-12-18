@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 const pipelineApi = vi.hoisted(() => ({ getPipelineView: vi.fn() }));
 vi.mock('$lib/api/pipeline', () => pipelineApi);
 const asrApi = vi.hoisted(() => ({
@@ -41,7 +39,7 @@ vi.mock('$lib/api/pyannoteCredential', () => ({
 
 import SpeakerDetectionSettings from './SpeakerDetectionSettings.svelte';
 import { fullLocalView } from '$lib/settings/pipelineViewFixtures';
-import { resetCapabilities } from '$stores/app/capabilities';
+import { resetCapabilities } from '$stores/capabilities';
 
 const SETTINGS = {
   garbage_cleanup_enabled: true,

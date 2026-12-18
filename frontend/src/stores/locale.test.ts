@@ -1,5 +1,5 @@
 /**
- * Tests for `$stores/app/locale` — the i18n locale store. First test file for this
+ * Tests for `$stores/locale` — the i18n locale store. First test file for this
  * module (BC-30 / BC-31).
  *
  * `getInitialLocale()` runs at MODULE EVALUATION time, mirroring the `theme.js`
@@ -56,7 +56,7 @@ vi.mock('$lib/i18n', () => ({
 
 async function loadLocaleStore() {
   vi.resetModules();
-  return import('$stores/app/locale');
+  return import('$stores/locale');
 }
 
 beforeEach(() => {
@@ -241,7 +241,7 @@ describe('t() translation function', () => {
   it('returns the raw key when i18next is not initialized', async () => {
     mockI18next.isInitialized = false;
     await loadLocaleStore();
-    const { t } = await import('$stores/app/locale');
+    const { t } = await import('$stores/locale');
 
     expect(get(t)('greeting.hello')).toBe('greeting.hello');
     expect(mockI18next.t).not.toHaveBeenCalled();
@@ -251,7 +251,7 @@ describe('t() translation function', () => {
     mockI18next.isInitialized = true;
     mockI18next.t.mockReturnValue('Hola');
     await loadLocaleStore();
-    const { t } = await import('$stores/app/locale');
+    const { t } = await import('$stores/locale');
 
     expect(get(t)('greeting.hello')).toBe('Hola');
   });
@@ -260,7 +260,7 @@ describe('t() translation function', () => {
     mockI18next.isInitialized = true;
     mockI18next.t.mockReturnValue('Hello, David');
     await loadLocaleStore();
-    const { t } = await import('$stores/app/locale');
+    const { t } = await import('$stores/locale');
 
     const result = get(t)('greeting.named', { name: 'David' });
 
@@ -277,7 +277,7 @@ describe('t() translation function', () => {
     mockI18next.isInitialized = true;
     mockI18next.t.mockReturnValue('');
     await loadLocaleStore();
-    const { t } = await import('$stores/app/locale');
+    const { t } = await import('$stores/locale');
 
     expect(get(t)('some.emptyValue')).toBe('some.emptyValue');
   });

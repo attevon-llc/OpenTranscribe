@@ -16,7 +16,7 @@ import { getSpeakerAttributeSettings } from '$lib/api/speakerAttributeSettings';
 import { resetSpeakerAttributePrefs } from '$stores/speakers/speakerAttributePrefs';
 
 // Real English copy with interpolation: the tooltip is one translated sentence with placeholders.
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 vi.mock('$lib/api/speakerAttributeSettings', () => ({
   getSpeakerAttributeSettings: vi.fn(),

@@ -23,8 +23,8 @@
     usageReportReasonKeys,
   } from '$lib/settings/usageReport';
   import { formatDateTime } from '$lib/utils/formatting';
-  import { t, locale } from '$stores/app/locale';
-  import { toastStore } from '$stores/app/toast';
+  import { t, locale } from '$stores/locale';
+  import { toastStore } from '$stores/toast';
 
   let status: TelemetryStatus | null = null;
   let loading = true;

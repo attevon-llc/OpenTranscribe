@@ -7,7 +7,7 @@
   import SettingsCard from '$components/settings/transcription/SettingsCard.svelte';
   import { formatDateTime } from '$lib/utils/formatting';
   import { onMount } from 'svelte';
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import LegalDocumentViewer from '$components/legal/LegalDocumentViewer.svelte';
   import LegalProcessingGateCard from '$components/settings/LegalProcessingGateCard.svelte';
   import LegalOrgAcceptance from '$components/settings/LegalOrgAcceptance.svelte';

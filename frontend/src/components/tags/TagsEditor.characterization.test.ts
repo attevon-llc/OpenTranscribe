@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyWithOptionsLocale()
 );
 
@@ -14,7 +14,7 @@ const notify = vi.hoisted(() => ({
   dismiss: vi.fn(),
   clear: vi.fn(),
 }));
-vi.mock('$stores/app/toast', () => ({ toastStore: notify }));
+vi.mock('$stores/toast', () => ({ toastStore: notify }));
 
 const tagsApi = vi.hoisted(() => ({
   listTags: vi.fn(),

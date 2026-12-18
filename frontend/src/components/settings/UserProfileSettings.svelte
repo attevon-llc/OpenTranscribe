@@ -3,10 +3,10 @@
   import EyeIcon from '$components/ui/EyeIcon.svelte';
   import { onMount } from 'svelte';
   import { user as userStore, authStore, fetchUserInfo } from '$stores/auth/auth';
-  import { settingsModalStore } from '$stores/settings/settingsModalStore';
-  import { toastStore } from '$stores/app/toast';
+  import { settingsModalStore } from '$stores/settingsModalStore';
+  import { toastStore } from '$stores/toast';
   import axiosInstance from '$lib/axios';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { isCloudEdition } from '$lib/edition';
   import {

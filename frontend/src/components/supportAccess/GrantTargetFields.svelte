@@ -8,7 +8,7 @@
 <script lang="ts">
   import './support-access.css';
   import { SUPPORT_LEVEL_KEYS } from '$lib/i18n/keyMaps';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import DebouncedSelect from '$components/ui/SearchableSelect.svelte';
   import { SupportAccessApi, type AccessLevel, type TargetKind } from '$lib/api/supportAccess';
   import { AdminApi } from '$lib/api/admin';

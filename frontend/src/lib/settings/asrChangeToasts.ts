@@ -4,7 +4,7 @@
  * refusal, the reason by code (`pipelineFailureKey`) or the caller's generic message.
  * Shared by the Model tab's "Transcribe with" select and the Cloud providers list.
  */
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 import type { ChangeMessage } from '$lib/settings/asrOutcome';
 import { pipelineFailureKey } from '$lib/settings/pipelineIssues';
 import { getErrorMessage } from '$lib/utils/apiError';

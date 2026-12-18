@@ -16,11 +16,11 @@
   } from '$components/comments/commentRequests';
   import { createConfirmDialog } from '$lib/ui/confirmDialog';
   import EmptyState from '$components/ui/EmptyState.svelte';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import { getErrorMessage } from '$lib/utils/apiError';
   import { fileFrozen } from '$lib/legalHold/fileHoldContext';
   import { reportHoldRefusal } from '$lib/legalHold/refusal';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   // The Svelte component is exported by default automatically
 

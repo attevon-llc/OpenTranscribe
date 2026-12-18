@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, tick } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Button from '$components/ui/Button.svelte';
   import SearchableSelect from '$components/ui/SearchableSelect.svelte';
   import SpeakerBadge from '$components/transcriptCore/SpeakerBadge.svelte';

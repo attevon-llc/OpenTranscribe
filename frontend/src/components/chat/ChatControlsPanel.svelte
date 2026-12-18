@@ -10,14 +10,14 @@
   import MenuIcon from '$components/ui/MenuIcon.svelte';
   import { SEARCH_MODE_KEYS } from '$lib/i18n/keyMaps';
   import { createEventDispatcher } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { clickOutside } from '$lib/actions/clickOutside';
   import { focusTrap } from '$lib/actions/focusTrap';
   import ModelSwitcher from './ModelSwitcher.svelte';
   import RangeSlider from '$components/ui/RangeSlider.svelte';
   import { LLMSettingsApi } from '$lib/api/llmSettings';
   import { getAnswerBudget } from '$lib/api/chatApi';
-  import { capabilities, isCapabilityEnabled } from '$stores/app/capabilities';
+  import { capabilities, isCapabilityEnabled } from '$stores/capabilities';
   import type { ReasoningOffSwitch } from '$lib/api/llmSettings';
   import type { AnswerBudget, ConversationSettings, SearchMode } from '$lib/types/chat';
 

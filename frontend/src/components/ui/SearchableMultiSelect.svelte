@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { anchoredPanel } from '$lib/actions/anchoredPanel';
 
   type Option = { id: string | number; name: string; count?: number };

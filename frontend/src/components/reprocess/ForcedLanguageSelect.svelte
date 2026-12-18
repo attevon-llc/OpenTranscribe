@@ -6,7 +6,7 @@
   when the file's detected language disagrees with its audio track's tag.
 -->
 <script lang="ts">
-  import { t, locale } from '$stores/app/locale';
+  import { t, locale } from '$stores/locale';
   import { localizeLanguages } from '$lib/i18n/backendLabels';
   import { languageChoices } from '$lib/fileDetail/reprocessStages';
 

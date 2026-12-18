@@ -11,7 +11,7 @@
   import { GroupsApi } from '$lib/api/groups';
   import type { UserSearchResult } from '$lib/types/groups';
   import { createDebouncedHandler } from '$lib/utils/debounce';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   export let userUuid = '';
   export let userLabel = '';

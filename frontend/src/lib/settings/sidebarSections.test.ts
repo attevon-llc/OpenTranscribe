@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('$lib/edition', () => ({ isCloudEdition: false }));
 
-import type { CapabilitiesState } from '$stores/app/capabilities';
+import type { CapabilitiesState } from '$stores/capabilities';
 import { buildSectionAccess } from './sectionCapabilities';
 import { buildSidebarSections, capOn, type SidebarContext } from './sidebarSections';
 

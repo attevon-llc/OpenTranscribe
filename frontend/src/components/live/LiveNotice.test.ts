@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import LiveNotice from '$components/live/LiveNotice.svelte';
 import type { LiveFailure } from '$stores/live/liveSession';
 
-vi.mock('$stores/app/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
 
 type Reason = 'live_slots' | 'vram' | 'model_loading';
 

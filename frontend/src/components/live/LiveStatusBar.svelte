@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import Button from '$components/ui/Button.svelte';
   import LiveLevelMeter from '$components/live/LiveLevelMeter.svelte';
   import type { LiveEngineName } from '$lib/api/live';

@@ -3,7 +3,7 @@
   import { translateSpeakerLabel } from '$lib/i18n';
   import type { SpeakerInboxItem as InboxItemType } from '$lib/types/speakerCluster';
   import { audioPlaybackStore } from '$stores/speakers/audioPlaybackStore';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import GenderBadge from './GenderBadge.svelte';
 
   export let item: InboxItemType;

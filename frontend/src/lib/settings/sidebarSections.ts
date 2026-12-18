@@ -5,9 +5,9 @@
  * this file keeps the (large, easily-regressed) row table. `SECTION_MIN_ROLE` in `sectionAccess.ts`
  * stays the single source of privilege truth.
  */
-import type { CapabilitiesState } from '$stores/app/capabilities';
-import { isCapabilityEnabled } from '$stores/app/capabilities';
-import type { SettingsSection } from '$stores/settings/settingsModalStore';
+import type { CapabilitiesState } from '$stores/capabilities';
+import { isCapabilityEnabled } from '$stores/capabilities';
+import type { SettingsSection } from '$stores/settingsModalStore';
 import { isCloudEdition } from '$lib/edition';
 import { orgPrivacyVisible } from '$lib/settings/privacyPolicy';
 import { orgAdminCapOn as orgCapOn } from '$lib/settings/orgAdminAccess';

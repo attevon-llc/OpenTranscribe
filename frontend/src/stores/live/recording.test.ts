@@ -1,17 +1,17 @@
 /**
- * Tests for `$stores/live/recording` — narrowly scoped to the dynamic `import('$stores/app/toast')` at
+ * Tests for `$stores/live/recording` — narrowly scoped to the dynamic `import('$stores/toast')` at
  * module top-level.
  *
- * DEFECT THIS CATCHES: the original code wrapped `import('$stores/app/toast'))` in a
- * `try { import('$stores/app/toast').then(...) } catch { ... }` with the comment "Toast store not
+ * DEFECT THIS CATCHES: the original code wrapped `import('$stores/toast'))` in a
+ * `try { import('$stores/toast').then(...) } catch { ... }` with the comment "Toast store not
  * available - errors will only be in console". A dynamic `import()` returns a promise; it
  * essentially never throws SYNCHRONOUSLY, so that `try/catch` could never catch a real
- * load failure. If `$stores/app/toast` genuinely failed to load, the `.then()` callback would never
+ * load failure. If `$stores/toast` genuinely failed to load, the `.then()` callback would never
  * run and the rejection would go unhandled instead of being swallowed as the comment
  * claimed. The fix chains `.catch(() => {})` onto the promise so a failed import is
  * actually swallowed.
  *
- * SCOPE NOTE: `vi.mock('$stores/app/toast', () => Promise.reject(...))` was tried first to force a
+ * SCOPE NOTE: `vi.mock('$stores/toast', () => Promise.reject(...))` was tried first to force a
  * genuine load failure through the real module graph, but Vitest's mocker itself wraps a
  * rejecting factory in its own internal "there was an error when mocking a module" promise
  * that surfaces as an unhandled rejection independent of whether the CONSUMING code (this

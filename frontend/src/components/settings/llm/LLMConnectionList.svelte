@@ -7,7 +7,7 @@
   import { createEventDispatcher } from 'svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import MenuIcon from '$components/ui/MenuIcon.svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import type { UserLLMSettings } from '$lib/api/llmSettings';
   import LLMConnectionCard from './LLMConnectionCard.svelte';
 

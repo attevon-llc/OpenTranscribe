@@ -1,9 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 
-vi.mock('$stores/app/locale', async () =>
-  (await import('$testMocks/localeMocks')).keyWithVarsLocale()
-);
+vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
 import CapabilityBadges from './CapabilityBadges.svelte';
 

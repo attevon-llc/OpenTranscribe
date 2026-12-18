@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('$lib/axios', async () => (await import('$testMocks/authMocks')).authAxiosMock());
-vi.mock('$stores/app/locale', () => ({
+vi.mock('$stores/locale', () => ({
   t: {
     subscribe: (run: (value: (key: string, opts?: Record<string, unknown>) => string) => void) => {
       run((key, opts) => (opts ? `${key}|${JSON.stringify(opts)}` : key));

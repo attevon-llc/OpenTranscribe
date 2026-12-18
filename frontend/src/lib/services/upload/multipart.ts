@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import axiosInstance from '$lib/axios';
-import { toastStore } from '$stores/app/toast';
-import { t } from '$stores/app/locale';
+import { toastStore } from '$stores/toast';
+import { t } from '$stores/locale';
 import type { CancelTokenSource } from 'axios';
 import { fingerprintFile } from '$lib/services/fileFingerprint';
 import { uploadInParts } from '$lib/services/multipartUploader';

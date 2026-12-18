@@ -9,9 +9,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { resolve } from '$app/paths';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import { user } from '$stores/auth/auth';
-  import { toastStore } from '$stores/app/toast';
+  import { toastStore } from '$stores/toast';
   import ConfirmationModal from '$components/ui/ConfirmationModal.svelte';
   import EmptyState from '$components/ui/EmptyState.svelte';
   import ListRowSkeleton from '$components/ui/ListRowSkeleton.svelte';

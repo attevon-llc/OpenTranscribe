@@ -2,8 +2,8 @@
   import SettingsSkeleton from '$components/ui/SettingsSkeleton.svelte';
   import { onMount } from 'svelte';
   import { AdminApi, type AccountStatusReport } from '$lib/api/admin';
-  import { toastStore } from '$stores/app/toast';
-  import { t } from '$stores/app/locale';
+  import { toastStore } from '$stores/toast';
+  import { t } from '$stores/locale';
 
   let report: AccountStatusReport | null = null;
   let loading = false;

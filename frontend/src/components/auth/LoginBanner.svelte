@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
   import axiosInstance from '$lib/axios';
   import { colorsFor } from '$lib/utils/classificationColors';
   import { STANDARD_USG_CONSENT_NOTICE } from '$lib/auth/standardConsentNotice';

@@ -1,6 +1,6 @@
 <script lang="ts">
   import './skeleton-shimmer.css';
-  import { t } from '$stores/app/locale';
+  import { t } from '$stores/locale';
 
   /**
    * Reusable list-row skeleton for vertically-stacked items.

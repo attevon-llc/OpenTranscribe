@@ -15,16 +15,14 @@ const mockAxios = vi.hoisted(() => ({
 }));
 vi.mock('$lib/axios', () => ({ default: mockAxios, isRequestCancelled: () => false }));
 
-vi.mock('$stores/app/toast', async () =>
-  (await import('$testMocks/serviceMocks')).toastStoreMock()
-);
+vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
 
-vi.mock('$stores/app/locale', async () =>
+vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyLocale({ code: 'en' })
 );
 
 import PasswordResetModal from './PasswordResetModal.svelte';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 
 const target = { uuid: 'u-1', email: 'alice@example.com', full_name: 'Alice Example' };
 

@@ -19,7 +19,7 @@ import {
 } from '$lib/i18n/keyMaps';
 import { TEST_REASON_KEYS } from '$lib/i18n/llmConnectionKeys';
 import { getErrorMessage } from '$lib/utils/apiError';
-import { toastStore } from '$stores/app/toast';
+import { toastStore } from '$stores/toast';
 
 export type ProbeToast = {
   level: 'success' | 'info' | 'warning';

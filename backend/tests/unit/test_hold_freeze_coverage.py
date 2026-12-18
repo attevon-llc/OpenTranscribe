@@ -830,7 +830,7 @@ CLI_EXEMPT: dict[str, str] = {
     "scripts/backfill_tenant_stamps.py": (
         "stamps organization_id on speaker_profile, speaker_collection and custom_vocabulary rows "
         "and on organization profiles' voiceprint documents: a profile's or collection's own "
-        "tenant, no file's speaker, segment or object (like tenant_backfill_task)"
+        "tenant, no file's speaker, segment or object"
     ),
     "scripts/sweep_orphan_voiceprints.py": (
         "writes no Postgres row; deletes only speaker-index documents with no speaker, profile or "

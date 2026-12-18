@@ -276,9 +276,7 @@ def _handle_identify_speakers_action(
     awaited from this synchronous dispatch.
     """
 
-    # Via the `speaker_tasks` re-export shim, as every other caller does — it keeps the
-    # legacy task-name routing alive.
-    from app.tasks.speaker_tasks import identify_speakers_llm_task
+    from app.tasks.speakers.speaker_identification_task import identify_speakers_llm_task
 
     unavailable = _llm_unavailable(file_uuid, user_id, LLMTask.SPEAKER_SUGGESTIONS)
     if unavailable is not None:

@@ -186,7 +186,7 @@ ignore_imports = [
   "app.services.takedown.takedown_service -> app.tasks.privacy.erasure_reconciliation",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.files.analytics",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.search.search_indexing_task",  # deliberate late binding: Celery task lookup
-  "app.services.jobs.task_recovery_post_transcription -> app.tasks.speaker_tasks",  # deliberate late binding: Celery task lookup
+  "app.services.jobs.task_recovery_post_transcription -> app.tasks.speakers.speaker_identification_task",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.summarization",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_post_transcription -> app.tasks.summaries.topic_extraction",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_recovery_retry -> app.tasks.media_sources.youtube_processing",  # deliberate late binding: Celery task lookup

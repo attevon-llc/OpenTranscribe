@@ -274,7 +274,6 @@ norecursedirs = ["tests/e2e"]
 source = ["app"]
 branch = true
 omit = [
-    "app/alembic/*",
     "app/scripts/*",
     "tests/*",
 ]

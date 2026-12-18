@@ -24,4 +24,5 @@ Entry point: `scripts/release/release.sh`. Operator guide: `docs-site/docs/devel
 - **Install-path gate (issue #683).** `scripts/guards/verify-install-paths.sh` is the only check that compares the tip's installer against the PUBLISHED releases. Never lower `MIN_SUPPORTED_RELEASE` to silence a red run.
 - **`rehearse` and `smoke` need the live stack stopped** (exit 3 otherwise; `--yes` or `RELEASE_AUTO_STOP_STACK=true` stops and restarts it). `70-tag.sh` refuses unless `test`, `build`, `scan`, `rehearse` are done with a sha that resolves to HEAD.
 - **Version facts are DERIVED, never recorded.** The Alembic head comes from the `down_revision` graph (`scripts/release-tests/lib/alembic-head.py`), FROM/TO from `VERSION` plus Docker Hub; never add a checked-in version table.
+- **Scenario A runs once per footprint** (`standard`, `tiny`, `small`), each its own criterion `footprint-<name>`; a missing record in `.release/<version>/footprints.tsv` fails, it is never a pass.
 - **Direct `scripts/release-tests/test-upgrade.sh` or `scripts/release-tests/test-fresh-install.sh` runs** in a non-interactive shell need `--yes` (the confirmation prompt has no tty).

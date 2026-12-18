@@ -178,7 +178,6 @@ pragma-no-cover::backend/tests/unit/test_internal_rpc_profiles.py	1	suppression-
 pragma-no-cover::backend/tests/unit/test_task_failure_text_not_leaked.py	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/build/build-offline-package.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/build/build-windows-installer.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
-shellcheck-disable::scripts/lib/common.sh	17	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/lib/bench-parity.sh	1	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/lib/component-platforms.sh	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3
 shellcheck-disable::scripts/lib/image-source.sh	2	suppression-reasons: sites that predate the reason rule, each tree owner burns its own in phase 3

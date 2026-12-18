@@ -339,6 +339,10 @@ copy_configuration() {
     # ../lib/common.sh from its own folder, and the installer copies scripts/ as is.
     mkdir -p "${PACKAGE_DIR}/scripts/lib" "${PACKAGE_DIR}/scripts/ops"
     cp scripts/lib/common.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/pg-restore.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/stack-health.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/voiceprint-backup.sh "${PACKAGE_DIR}/scripts/lib/"
+    cp scripts/lib/backup.sh "${PACKAGE_DIR}/scripts/lib/"
     cp scripts/lib/log.sh "${PACKAGE_DIR}/scripts/lib/"
     cp scripts/lib/host.sh "${PACKAGE_DIR}/scripts/lib/"
     # The installer tells the operator to run this when it cannot chown the models folder.

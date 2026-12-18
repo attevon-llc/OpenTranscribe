@@ -72,6 +72,12 @@ nginx/site.conf.template
 
 # --- Scripts the management script and installer call --------------------------
 scripts/lib/common.sh	exec
+# The concerns common.sh sources from beside itself (database restore, stack health, voiceprint backup,
+# backup and restore). A row missing here leaves common.sh unable to load.
+scripts/lib/pg-restore.sh	exec
+scripts/lib/stack-health.sh	exec
+scripts/lib/voiceprint-backup.sh	exec
+scripts/lib/backup.sh	exec
 # Logging helpers (print_*, die) shared by the shipped scripts; errors go to stderr.
 scripts/lib/log.sh	exec
 # command_exists and get_dir_size, shared by the shipped scripts.

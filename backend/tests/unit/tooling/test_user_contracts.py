@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import common_text
+
 ROOT = Path(__file__).resolve().parents[4]
 SNAPSHOTS = ROOT / "backend" / "tests" / "unit" / "snapshots" / "contracts"
 _EXTRACTOR = ROOT / "scripts" / "release-tests" / "lib" / "contract_surface.py"
@@ -48,6 +50,7 @@ def _tree_surface(edit: tuple[str, str] | None = None) -> set[str]:
         "compose": "docker-compose.yml",
     }
     text = {role: _text(path) for role, path in files.items()}
+    text["common"] = common_text()
     if edit:
         old, new = edit
         assert any(old in body for body in text.values()), f"{old!r} is in no file: nothing edited"

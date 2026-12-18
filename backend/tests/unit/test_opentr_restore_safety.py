@@ -33,6 +33,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit._shell_extract import common_text
+
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _OPENTR = _REPO_ROOT / "opentr.sh"
 _COMMON = _REPO_ROOT / "scripts" / "lib" / "common.sh"
@@ -41,6 +43,8 @@ _COMPOSE = _REPO_ROOT / "docker-compose.yml"
 
 
 def _read(path: Path) -> str:
+    if path == _COMMON:
+        return common_text()
     return path.read_text(encoding="utf-8")
 
 

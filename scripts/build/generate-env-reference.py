@@ -114,6 +114,11 @@ def _interpolations(line: str) -> list[tuple[str, str | None]]:
     return found
 
 
+# Set by the invoking shell, never by an operator (PWD is the per-tree default of
+# ENGINE_TARGET_CACHE_ID): not deployment variables.
+_SHELL_PROVIDED = frozenset({'PWD', 'HOME', 'USER'})
+
+
 def compose_names() -> dict[str, str | None]:
     """Every interpolated name and its first default (``None`` when it has none)."""
     found: dict[str, str | None] = {}
@@ -122,6 +127,8 @@ def compose_names() -> dict[str, str | None]:
             if line.lstrip().startswith('#'):
                 continue
             for name, default in _interpolations(line):
+                if name in _SHELL_PROVIDED:
+                    continue
                 if found.get(name) is None:
                     found[name] = default
     return found

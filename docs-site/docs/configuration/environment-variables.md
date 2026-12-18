@@ -1221,7 +1221,7 @@ Quality options include video resolution selection (best, 4K, 1440p, 1080p, 720p
 
 ## Reference: every variable
 
-684 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
+683 names, generated from the settings classes, the settings registry, the backend's direct environment reads and the compose files.
 
 ### Basic: in `.env.example`
 
@@ -1804,7 +1804,6 @@ Read when a container starts or before the database is up. Add a line to `.env` 
 | `PROMETHEUS_MULTIPROC_DIR` |  | backend |
 | `PROMETHEUS_PORT` | `5186` | compose |
 | `PULL_POLICY` | `always` | compose |
-| `PWD` |  | compose, scripts |
 | `RATE_LIMIT_API_PER_MINUTE` | `100` | backend |
 | `RATE_LIMIT_AUTH_METHODS_PER_MINUTE` | `60` | backend |
 | `RATE_LIMIT_DIRECTORY_PER_MINUTE` | `60` | backend |

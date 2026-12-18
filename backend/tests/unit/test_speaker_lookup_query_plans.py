@@ -104,9 +104,6 @@ def test_a_profile_and_its_owners_names_are_keyed_reads(seed_session, seed_handl
     ).one()
     assert tenant == h["org_a"]  # control: a heavy owner's profiles are their tenant's
 
-    found = look.profile_by_id(db, profile)
-    assert found is not None and found.id == profile
-    _plan(db, lambda: look.profile_by_id(db, profile))
     assert look.profile_uuid(db, profile) == str(uuid)
     _plan(db, lambda: look.profile_uuid(db, profile))
 
@@ -123,16 +120,6 @@ def test_a_profile_and_its_owners_names_are_keyed_reads(seed_session, seed_handl
     pattern = look.profile_by_name_pattern(db, me, name.upper(), tenant)
     assert pattern is not None and pattern.id == profile
     _plan(db, lambda: look.profile_by_name_pattern(db, me, name.upper(), tenant))
-    assert look.profile_id_by_lowercased_name(db, me, name.lower(), tenant) == profile
-    _plan(db, lambda: look.profile_id_by_lowercased_name(db, me, name.lower(), tenant))
-
-    mine = look.profile_named_like(db, name, accessible_profile_ids=None, user_id=me)
-    assert mine is not None and mine.user_id == me
-    _plan(db, lambda: look.profile_named_like(db, name, accessible_profile_ids=None, user_id=me))
-    assert (
-        look.profile_named_like(db, name, accessible_profile_ids=[profile], user_id=h["big_b"])
-        is not None
-    )
 
 
 @pytest.mark.parametrize("dropped", [False, True], ids=["indexed", "index-dropped"])

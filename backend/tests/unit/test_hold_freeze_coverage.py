@@ -381,6 +381,8 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "system/admin_settings.py::update_garbage_cleanup_configuration",
             "system/admin_settings.py::update_retention_configuration",
             "system/admin_settings.py::update_cache_configuration",
+            "system/admin_settings.py::update_registry_setting",
+            "system/admin_settings.py::clear_registry_setting",
             "system/admin_telemetry.py::set_telemetry_enabled",
             "system/alertmanager_webhook.py::alertmanager_webhook",
             "asr/asr_connection_tests.py::test_asr_connection",

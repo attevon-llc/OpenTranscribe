@@ -4,6 +4,7 @@
   import { AdminApi, type AccountStatusReport } from '$lib/api/admin';
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
+  import RegistryFields from '$components/settings/RegistryFields.svelte';
 
   let report: AccountStatusReport | null = null;
   let loading = false;
@@ -23,6 +24,7 @@
       loading = false;
     }
   }
+  const REGISTRY_NAMES = ['ACCOUNT_EXPIRATION_ENABLED', 'ACCOUNT_INACTIVE_DAYS'];
 </script>
 
 <div class="account-status-strip">
@@ -54,6 +56,7 @@
       {/if}
     </div>
   {/if}
+  <RegistryFields names={REGISTRY_NAMES} />
 </div>
 
 <style>

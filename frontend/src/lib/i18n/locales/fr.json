@@ -7382,5 +7382,12 @@
   "orgAudit.event.requestReceived": "A reçu une demande d'une personne concernée",
   "orgAudit.event.requestStatusChanged": "A modifié le statut d'une demande d'une personne concernée",
   "orgAudit.event.profileDeleted": "A supprimé un profil de locuteur",
-  "orgAudit.event.profileViewed": "A consulté un profil de locuteur"
+  "orgAudit.event.profileViewed": "A consulté un profil de locuteur",
+  "settings.registry.envSuppliedNote": "Défini dans .env et pas encore enregistré ici : {{names}}. Une valeur enregistrée ici remplace celle de .env.",
+  "settings.registry.saved": "Enregistré.",
+  "settings.registry.saveFailed": "Impossible d'enregistrer le paramètre.",
+  "settings.registry.useDefault": "Utiliser .env ou la valeur par défaut",
+  "settings.registry.source.database": "Enregistré ici",
+  "settings.registry.source.env": "Défini dans .env",
+  "settings.registry.source.default": "Valeur par défaut du code"
 }

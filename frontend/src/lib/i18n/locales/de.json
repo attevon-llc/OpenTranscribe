@@ -7293,5 +7293,12 @@
   "orgAudit.event.requestReceived": "Eine Betroffenenanfrage erhalten",
   "orgAudit.event.requestStatusChanged": "Den Status einer Betroffenenanfrage geändert",
   "orgAudit.event.profileDeleted": "Ein Sprecherprofil gelöscht",
-  "orgAudit.event.profileViewed": "Ein Sprecherprofil angesehen"
+  "orgAudit.event.profileViewed": "Ein Sprecherprofil angesehen",
+  "settings.registry.envSuppliedNote": "In .env gesetzt und hier noch nicht gespeichert: {{names}}. Ein hier gespeicherter Wert ersetzt den Wert aus .env.",
+  "settings.registry.saved": "Gespeichert.",
+  "settings.registry.saveFailed": "Die Einstellung konnte nicht gespeichert werden.",
+  "settings.registry.useDefault": ".env oder Standard verwenden",
+  "settings.registry.source.database": "Hier gespeichert",
+  "settings.registry.source.env": "In .env gesetzt",
+  "settings.registry.source.default": "Standardwert im Code"
 }

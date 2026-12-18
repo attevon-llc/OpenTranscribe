@@ -98,17 +98,17 @@ def corpus() -> _Corpus:
 def index(corpus, monkeypatch):
     from opensearchpy.helpers import bulk
 
-    from app.services.opensearch_service import client as os_client
     from app.services.opensearch_service import clusters
     from app.services.opensearch_service import get_opensearch_client
     from app.services.opensearch_service import matching
     from app.services.opensearch_service import profiles
+    from app.services.opensearch_service import speaker_tenancy
     from app.services.opensearch_service.indices import speaker_index_body
 
     client = get_opensearch_client()
     assert client is not None, "SKIP_OPENSEARCH said a cluster was reachable but it is not"
     name = f"test_knn_parity_{uuid_pkg.uuid4().hex[:12]}"
-    monkeypatch.setattr(os_client, "_org_file_ids_of", lambda _user_ids: [])
+    monkeypatch.setattr(speaker_tenancy, "_org_file_ids_of", lambda _user_ids: [])
     for module in (matching, clusters):
         monkeypatch.setattr(module, "get_active_speaker_index", lambda: name)
         monkeypatch.setattr(module, "ensure_indices_exist", lambda: None)

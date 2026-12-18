@@ -13,8 +13,8 @@ from app.core.embedding_models import get_speaker_index
 from app.services.opensearch_service import client as _client
 from app.services.opensearch_service.aliases import get_active_speaker_index
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from app.services.opensearch_service.client import _is_index_corruption_error
 from app.services.opensearch_service.indices import ensure_indices_exist
+from app.services.opensearch_service.knn_health import _is_index_corruption_error
 from app.services.opensearch_service.repair import request_index_selfheal
 from app.services.search.availability_field import exclude_unavailable_clause
 

@@ -100,6 +100,7 @@ def test_detect_and_mask(seeded_file):
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
     from app.models.media import TranscriptSegment
+    from app.services.redaction import read_mask
     from app.services.redaction.config import resolve_effective_config
     from app.services.redaction.service import RedactionService
 
@@ -133,16 +134,16 @@ def test_detect_and_mask(seeded_file):
         db.commit()
 
         cfg = resolve_effective_config(db, user_id)
-        masked0, _ = RedactionService.mask_segment(seg0.text, seg0.redactions, seg0.words, cfg)
+        masked0, _ = read_mask.mask_segment(seg0.text, seg0.redactions, seg0.words, cfg)
         assert masked0 == expected["0"]
 
         seg5 = segs[5]
-        masked5, _ = RedactionService.mask_segment(seg5.text, seg5.redactions, seg5.words, cfg)
+        masked5, _ = read_mask.mask_segment(seg5.text, seg5.redactions, seg5.words, cfg)
         assert masked5 == expected["5"]
 
         # seg6 Scunthorpe never masked.
         seg6 = segs[6]
-        masked6, _ = RedactionService.mask_segment(seg6.text, seg6.redactions, seg6.words, cfg)
+        masked6, _ = read_mask.mask_segment(seg6.text, seg6.redactions, seg6.words, cfg)
         assert masked6 == expected["6"]
 
         # PII only where an engine is registered; once it is, any failure must surface.
@@ -157,15 +158,13 @@ def test_detect_and_mask(seeded_file):
             # PII spans are detected and cached either way, but `pii` is deliberately not a
             # default MASKING category (core/redaction_defaults.DEFAULT_REDACTION_CATEGORIES):
             # under the default config they must stay in clear, and masking is the opt-in.
-            clear2, _ = RedactionService.mask_segment(seg2.text, seg2.redactions, seg2.words, cfg)
+            clear2, _ = read_mask.mask_segment(seg2.text, seg2.redactions, seg2.words, cfg)
             assert clear2 == seg2.text
             categories = [*redaction_defaults.DEFAULT_REDACTION_CATEGORIES, "pii"]
             upsert_user_setting(db, user_id, "redaction_categories", json.dumps(categories))
             db.commit()
             pii_cfg = resolve_effective_config(db, user_id)
-            masked2, _ = RedactionService.mask_segment(
-                seg2.text, seg2.redactions, seg2.words, pii_cfg
-            )
+            masked2, _ = read_mask.mask_segment(seg2.text, seg2.redactions, seg2.words, pii_cfg)
             assert "[PHONE]" in masked2 or "[SSN]" in masked2
 
 

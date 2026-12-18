@@ -139,7 +139,7 @@ def test_the_voiceprint_knn_runs_in_the_request_tenant(
     """The embedding leg gets the same scope: the org id for its OpenSearch gate, and a
     candidate set that already holds only that org's profiles."""
     from app.services import opensearch_service
-    from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+    from app.services.speakers import profile_similarity
 
     org_a, org_b = two_orgs
     profile_a = _profile(db_session, normal_user, org_a.id, "A")
@@ -155,9 +155,7 @@ def test_the_voiceprint_knn_runs_in_the_request_tenant(
         return []
 
     monkeypatch.setattr(opensearch_service, "get_speaker_embedding", lambda _uuid: [0.1] * 8)
-    monkeypatch.setattr(
-        ProfileEmbeddingService, "calculate_profile_similarity", staticmethod(_record)
-    )
+    monkeypatch.setattr(profile_similarity, "calculate_profile_similarity", _record)
 
     _llm_suggestion(client, user_token_headers, speaker)
 

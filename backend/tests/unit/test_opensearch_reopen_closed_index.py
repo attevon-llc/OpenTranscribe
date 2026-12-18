@@ -90,13 +90,14 @@ class _ClosableOpenSearch:
 @pytest.fixture
 def cluster(monkeypatch):
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
     from app.services.search import index_health as health
 
     def install(fake: _ClosableOpenSearch) -> _ClosableOpenSearch:
         monkeypatch.setattr(os_client, "opensearch_client", fake)
         monkeypatch.setattr(health, "clear_corruption_notice", lambda _index: None)
         monkeypatch.setattr(health, "repair_is_supervised", lambda _index: False)
-        os_client.reset_knn_health_cache()
+        knn_health.reset_knn_health_cache()
         return fake
 
     return install

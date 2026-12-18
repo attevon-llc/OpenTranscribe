@@ -39,7 +39,7 @@ from app.services.search import chunk_index_topology as topology
 from app.services.search.index_admin import ensure_chunks_index_exists
 
 if TYPE_CHECKING:
-    from app.services.opensearch_service.client import KnnProbeResult
+    from app.services.opensearch_service.knn_health import KnnProbeResult
 
 logger = logging.getLogger(__name__)
 

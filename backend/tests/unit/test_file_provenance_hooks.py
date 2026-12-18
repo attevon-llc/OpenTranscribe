@@ -108,7 +108,9 @@ def rediarize_seams(monkeypatch, scope_of):
 
     monkeypatch.setattr(rediarize_task, "session_scope", scope_of)
     for name in ("send_progress_notification", "send_completion_notification"):
-        monkeypatch.setattr(f"app.tasks.transcription.notifications.{name}", lambda *a, **k: None)
+        monkeypatch.setattr(
+            f"app.services.notifications.transcription_notifications.{name}", lambda *a, **k: None
+        )
     monkeypatch.setattr(
         "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
         lambda: False,

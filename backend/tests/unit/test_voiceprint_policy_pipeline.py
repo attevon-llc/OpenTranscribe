@@ -101,7 +101,9 @@ def seams(privacy_world, monkeypatch):
         "app.tasks.transcription.embeddings._update_v4_profile_embeddings", lambda *a, **k: 0
     )
     for name in ("send_progress_notification", "send_completion_notification"):
-        monkeypatch.setattr(f"app.tasks.transcription.notifications.{name}", lambda *a, **k: None)
+        monkeypatch.setattr(
+            f"app.services.notifications.transcription_notifications.{name}", lambda *a, **k: None
+        )
     monkeypatch.setattr(postprocess, "send_progress_notification", lambda *a, **k: None)
 
     published: list[dict] = []

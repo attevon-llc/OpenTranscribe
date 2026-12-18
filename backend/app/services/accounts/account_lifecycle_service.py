@@ -41,9 +41,9 @@ from sqlalchemy.orm import Session
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.config import settings
 from app.core.constants.accounts import ACCOUNT_INACTIVITY_MAX_DISABLES_PER_RUN
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.user import User
 from app.services.accounts.account_security_service import count_other_active_super_admins
 from app.services.accounts.account_security_service import revoke_all_sessions

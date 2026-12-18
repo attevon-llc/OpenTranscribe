@@ -12,9 +12,9 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi import HTTPException
 
-from app.api.endpoints.files import upload_dispatch
 from app.core.exceptions import ASRConfigurationError
 from app.core.exceptions import InvalidInputError
+from app.services.files import upload_dispatch
 
 
 def _db_with_row(row):

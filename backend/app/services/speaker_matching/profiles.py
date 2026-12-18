@@ -14,11 +14,11 @@ from app.models.speaker import Speaker
 from app.services.access.permission_service import org_scope_pred
 from app.services.files.file_availability import exclude_unavailable
 from app.services.privacy.redact_view import PrivacyView
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_ASSIGNED
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_identity_source import record_human_identity
-from app.utils.speaker_labels import canonical_speaker_label_for_row
 
 if TYPE_CHECKING:
     from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService

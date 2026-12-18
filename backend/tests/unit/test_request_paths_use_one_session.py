@@ -82,10 +82,6 @@ SANCTIONED: dict[str, str] = {
         "A WebSocket has no request-scoped session (no get_db); authentication reads in one "
         "short session and releases it before the socket is served."
     ),
-    "app.api.endpoints.speakers.speakers_profile_workflow::_clear_video_cache_for_speaker": (
-        "Only the Celery speaker-update and speaker-merge tasks call it (it lives beside the "
-        "workflow it serves); it reads one filename in a short session before the MinIO deletes."
-    ),
     "app.services.search.space_admin::cancel_move": (
         "Cancelling a move removes the tenant's documents from the target in OpenSearch, which no "
         "transaction may span, and releases the move slot in short commits of its own that are "

@@ -37,13 +37,15 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from app.core.celery import celery_app
-from app.core.task_cancellation import clear_cancel
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.models.media import Task
+from app.services.transcription.cancelled_run import finalize_cancelled_run
+from app.services.transcription.cancelled_run import owns_the_file
+from app.services.transcription.cancelled_run_queries import CANCELLED_BY_USER
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import update_media_file_status
 
@@ -54,10 +56,6 @@ if TYPE_CHECKING:
     from .context import TranscriptionContext
 
 logger = logging.getLogger(__name__)
-
-#: Message recorded on the ``Task`` row, and the string the pre-#823 ``cancel_active_task``
-#: already wrote. Kept identical so existing rows and new ones read the same in the Tasks UI.
-CANCELLED_BY_USER = "Task cancelled by user"
 
 #: How long ``reconcile_cancellation`` waits before resolving a file the worker never answered
 #: for.
@@ -77,31 +75,6 @@ CANCELLED_BY_USER = "Task cancelled by user"
 #: instead of unbounded and silent. The work still stops at the next checkpoint, and
 #: :func:`finish_cancelled` is idempotent when it gets there.
 CANCEL_RECONCILE_DELAY_S = 600
-
-
-def _owns_the_file(media_file: MediaFile, task_id: str) -> bool:
-    """Whether ``task_id`` is still the run this file's status belongs to.
-
-    Two ways a cancelled run can find the file no longer its to write, and both are reachable
-    through documented product flows:
-
-    * The file reached a terminal state on its own. A run that finished before the cancel
-      landed is legitimately ``COMPLETED``; overwriting that with ``CANCELLED`` would discard a
-      transcript the user has.
-    * **A NEW run has claimed the file.** ``POST /files/{uuid}/reprocess`` cancels the active
-      task and immediately dispatches a fresh pipeline (``api/endpoints/files/reprocess.py``),
-      which stamps a new ``active_task_id`` and puts the file back to ``PROCESSING``. The old
-      run's checkpoint then fires — potentially minutes later, mid-decode — and without this
-      check it would mark the file ``CANCELLED`` and null out the *new* run's
-      ``active_task_id``, killing a reprocess the user just asked for.
-
-    ``active_task_id is None`` reads as "not superseded": the run's own terminal bookkeeping
-    clears it, so the file is this run's to finish.
-    """
-    if media_file.status in (FileStatus.COMPLETED, FileStatus.ERROR, FileStatus.CANCELLED):
-        return False
-    active = media_file.active_task_id
-    return active is None or str(active) == task_id
 
 
 def finish_cancelled(
@@ -159,100 +132,6 @@ def finish_cancelled(
     return finalize_cancelled_run(task_id, ctx.file_id, file_uuid, ctx.user_id)
 
 
-def finalize_cancelled_run(task_id: str, file_id: int, file_uuid: str, user_id: int) -> dict:
-    """Record run ``task_id`` as cancelled by its user: the terminal half of a cancellation.
-
-    Shared by the two ways a cancelled run can end (issue #1163): the cooperative checkpoint
-    firing (:func:`finish_cancelled`), and the stage raising something else after the cancel
-    was armed (``transcription_retry.finish_failed_run``, ``pipeline_error.on_pipeline_error``,
-    ``postprocess``'s failure branch). A run whose cancel was requested is a cancellation no
-    matter which exception ended it: a storage fetch torn down mid-read or a model error must
-    not be reported to the user as a failure of their file, nor counted as one.
-
-    **Status convention.** The run's ``Task`` row is written ``status="failed"`` with
-    ``error_message`` :data:`CANCELLED_BY_USER`, as every cancel has been since before #823:
-    there is no ``cancelled`` task status, and the Tasks UI, ``run_ownership`` and the
-    recovery sweeps all treat ``failed`` as terminal. A cancelled run is told apart from a
-    failed one by the file (``CANCELLED``, no ``error_category``, no ``last_error_message``)
-    and by that message -- and by no error notification having been sent.
-
-    Idempotent: a file already ``CANCELLED``/``COMPLETED``/``ERROR`` or owned by a newer run
-    is left alone (see :func:`_owns_the_file`), so this can run after a checkpoint, a failure
-    handler and the chain's ``link_error`` for the same run without repeating anything.
-
-    Returns:
-        The chain payload ``finalize_transcription`` recognises as "stop here".
-    """
-    write_status = False
-    with session_scope() as db:
-        task = db.query(Task).filter(Task.id == task_id).first()
-        if task is not None:
-            task.status = TASK_STATUS_FAILED
-            task.error_message = CANCELLED_BY_USER
-            # The confirmed-stop timestamp: this row is written only once the run has
-            # actually stopped, so "when did it really stop" is answerable rather than inferred.
-            task.completed_at = datetime.now(UTC)
-            task.updated_at = datetime.now(UTC)
-
-        media_file = get_refreshed_object(db, MediaFile, file_id)
-        if media_file is not None:
-            write_status = _owns_the_file(media_file, task_id)
-            if write_status:
-                media_file.active_task_id = None
-                media_file.task_started_at = None
-                media_file.cancellation_requested = False
-                # A transient failure retried earlier in this run left its category behind;
-                # a cancelled file carries none.
-                media_file.error_category = None
-        db.commit()
-
-        if media_file is not None and write_status:
-            # Through update_media_file_status, not a direct assignment: it carries the
-            # quarantine/legal-hold gate (issue #824), and a cancelled file may well be one
-            # that was quarantined mid-processing.
-            update_media_file_status(db, file_id, FileStatus.CANCELLED)
-
-        # Cloud-edition seam, identical to the failure path's: a run that ends without
-        # producing a transcript must still fire the completion hook (success=False) so the
-        # quota layer releases the reservation taken at dispatch. No-op in community.
-        try:
-            from .hooks import CompletionContext
-            from .hooks import fire_transcription_complete
-
-            fire_transcription_complete(
-                CompletionContext(
-                    file_id=file_id,
-                    file_uuid=str(file_uuid),
-                    user_id=user_id,
-                    organization_id=media_file.organization_id if media_file else None,
-                    audio_duration_s=0.0,
-                    run_id=task_id,
-                    provider="local",
-                    success=False,
-                )
-            )
-        except Exception:  # boundary: the hook layer already contains failures
-            logger.exception("Cancellation completion hook raised (contained)")
-
-    # Outside the session on purpose (the package's session-lifetime rule): this reaches Redis
-    # and opens its own session for the file metadata.
-    if write_status:
-        from .notifications import send_notification_via_redis
-
-        send_notification_via_redis(
-            user_id, file_id, FileStatus.CANCELLED, "Processing cancelled", 0
-        )
-
-    clear_cancel(task_id)
-
-    return {
-        "status": "cancelled",
-        "file_uuid": file_uuid,
-        "file_id": file_id,
-        "task_id": task_id,
-    }
-
-
 @celery_app.task(name="transcription.reconcile_cancellation", base=OneShotTask, ignore_result=True)
 def reconcile_cancellation(file_id: int, task_id: str) -> dict:
     """Resolve a file left in ``CANCELLING`` because no worker ever confirmed the stop.
@@ -293,7 +172,7 @@ def reconcile_cancellation(file_id: int, task_id: str) -> dict:
             confirmed = media_file.status == FileStatus.CANCELLED
             return {"outcome": "confirmed" if confirmed else "not_cancelling"}
 
-        if not _owns_the_file(media_file, task_id):
+        if not owns_the_file(media_file, task_id):
             # A reprocess re-dispatched while this file sat in CANCELLING — the status now
             # belongs to that run, not to this backstop. Same guard, same reason, as
             # finish_cancelled's.
@@ -325,7 +204,9 @@ def reconcile_cancellation(file_id: int, task_id: str) -> dict:
         update_media_file_status(db, file_id, FileStatus.CANCELLED)
 
     if outcome == "forced" and user_id is not None:
-        from .notifications import send_notification_via_redis
+        from app.services.notifications.transcription_notifications import (
+            send_notification_via_redis,
+        )
 
         send_notification_via_redis(
             user_id, file_id, FileStatus.CANCELLED, "Processing cancelled", 0

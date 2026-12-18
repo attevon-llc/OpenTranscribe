@@ -63,9 +63,9 @@ from app.auth.ldap_probe import LdapDirectoryUnavailableError
 from app.auth.ldap_probe import LdapProbe
 from app.auth.ldap_probe import ldap_directory_session
 from app.auth.ldap_probe import probe_ldap_user
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.models.group import MAPPING_SOURCE_LDAP
 from app.models.user import User
 from app.services.accounts.account_security_service import revoke_all_sessions

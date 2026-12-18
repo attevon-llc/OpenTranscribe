@@ -6,8 +6,8 @@
 # The official nginx image runs every executable *.sh in /docker-entrypoint.d/ before it
 # starts nginx (docker-library/nginx docker-entrypoint.sh). Its envsubst template step cannot
 # do this job alone: RFC 7617 needs base64(user-id ":" password), which envsubst cannot
-# compute. Writing an include file also keeps nginx.conf and nginx-pki.conf plain configs, so
-# every place that mounts them as conf.d/default.conf keeps working unchanged.
+# compute. Writing an include file keeps the flower credentials out of the nginx templates
+# (nginx.conf, nginx-pki.conf), which the image renders into conf.d/default.conf at start.
 #
 # The secret comes from the container environment at start; nothing is baked into the image.
 # With no FLOWER_PASSWORD the header is cleared, so Flower keeps refusing (fail closed).

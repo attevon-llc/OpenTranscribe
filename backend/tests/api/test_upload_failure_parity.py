@@ -99,7 +99,7 @@ def test_legacy_upload_keeps_the_row_at_error_when_asr_is_refused(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     filename = f"legacy-asr-refused-{uuid.uuid4().hex[:8]}.wav"
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
@@ -124,7 +124,7 @@ def test_legacy_upload_keeps_the_row_at_error_when_asr_is_refused(
 def test_presigned_complete_keeps_the_row_at_error_when_asr_is_refused(
     client, user_token_headers, normal_user, db_session, monkeypatch
 ):
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     seeded = _seed_pending_file_with_storage_path(
         db_session, normal_user.id, f"complete-asr-refused-{uuid.uuid4().hex[:8]}.wav"
@@ -172,7 +172,7 @@ def test_legacy_upload_keeps_the_row_at_error_on_a_generic_dispatch_failure(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     filename = f"legacy-generic-failure-{uuid.uuid4().hex[:8]}.wav"
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
@@ -203,7 +203,7 @@ def test_presigned_complete_keeps_the_row_at_error_on_a_generic_dispatch_failure
     app_for_raising_client, user_token_headers, normal_user, db_session, monkeypatch
 ):
     """This is the test that catches the previously-unfiled PENDING-forever bug."""
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     seeded = _seed_pending_file_with_storage_path(
         db_session, normal_user.id, f"complete-generic-failure-{uuid.uuid4().hex[:8]}.wav"
@@ -243,7 +243,7 @@ def test_both_upload_paths_report_the_same_outcome_for_one_refusal(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     monkeypatch.setattr(upload_mod, "upload_file_to_storage", lambda *a, **k: None)
     monkeypatch.setattr(dispatch_mod, "dispatch_upload_pipeline", _raise_asr_configuration_error)
@@ -357,7 +357,7 @@ def test_dispatch_failure_pushes_a_live_ws_update_and_invalidates_cache(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     ws_mock = mock.Mock(return_value=True)
     cache_mock = mock.Mock()
@@ -404,7 +404,7 @@ def test_dispatch_failure_still_invalidates_cache_when_the_ws_push_fails(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     cache_mock = mock.Mock()
 

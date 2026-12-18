@@ -40,6 +40,7 @@ from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_
 from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
 from app.services.media_sources.media_download_service import MediaDownloadService
 from app.services.media_sources.protected_media_types import MediaCredentials
+from app.services.notifications.file_ws_event import send_ws_event_for_file
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.transcription import dispatch_transcription_pipeline
 from app.utils import benchmark_timing
@@ -50,7 +51,6 @@ from app.utils.task_secret_handoff import discard_task_secret
 from app.utils.task_secret_handoff import fetch_task_secret
 from app.utils.task_secret_handoff import media_credentials_context
 from app.utils.task_utils import update_media_file_status
-from app.utils.websocket_notify import send_ws_event_for_file
 
 logger = logging.getLogger(__name__)
 

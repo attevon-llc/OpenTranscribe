@@ -37,7 +37,7 @@ def _resolve_reindex_speaker_name(row: Any, *, voiceprint_names: bool) -> str:
     ``row`` is one of the ``(id, name, display_name, profile_id,
     suggested_name, confidence)`` tuples :func:`_extract_file_metadata`
     batch-fetches. Delegates to
-    :func:`~app.utils.speaker_labels.canonical_speaker_label_for_row` — the SINGLE
+    :func:`~app.services.privacy.redact_view.canonical_speaker_label_for_row` — the SINGLE
     home for this resolution — instead of this writer's old ``display_name or
     name or "Unknown"`` chain, which emitted a bare ``"Unknown"`` next to
     ``file_facts``'s ``"Unknown Speaker"`` and never considered a confident
@@ -55,7 +55,7 @@ def _resolve_reindex_speaker_name(row: Any, *, voiceprint_names: bool) -> str:
     Returns:
         The canonical display label.
     """
-    from app.utils.speaker_labels import canonical_speaker_label_for_row
+    from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
     return canonical_speaker_label_for_row(row, voiceprint_names=voiceprint_names)
 

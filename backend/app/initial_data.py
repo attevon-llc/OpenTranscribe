@@ -21,8 +21,8 @@ from sqlalchemy.orm import Session
 from app.auth.approval import APPROVAL_APPROVED
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
-from app.auth.roles import ROLE_SUPER_ADMIN
 from app.auth.roles import role_implies_superuser
+from app.core.role_names import ROLE_SUPER_ADMIN
 from app.core.security import get_password_hash
 from app.db.base import get_db
 from app.models.prompt import SummaryPrompt

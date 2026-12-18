@@ -9,6 +9,7 @@
   import { toastStore } from '$stores/toast';
   import { t } from '$stores/locale';
   import { getErrorMessage } from '$lib/utils/apiError';
+  import { downloadBackup } from '$lib/live/backupDownload';
 
   const DOMAINS = ['all', 'medical', 'legal', 'corporate', 'government', 'technical', 'general'];
 
@@ -109,6 +110,20 @@
       toastStore.success($t('settings.vocabulary.termRemoved', { term: term.term }));
     } catch (err: unknown) {
       toastStore.error(getErrorMessage(err, $t('settings.vocabulary.deleteFailed')), 4000);
+    }
+  }
+
+  let exporting = false;
+
+  async function exportTerms() {
+    exporting = true;
+    try {
+      downloadBackup(await CustomVocabularyApi.exportVocabulary(), 'custom_vocabulary.json');
+      toastStore.success($t('settings.customVocabulary.exportSuccess'));
+    } catch (err: unknown) {
+      toastStore.error(getErrorMessage(err, $t('settings.customVocabulary.exportFailed')), 4000);
+    } finally {
+      exporting = false;
     }
   }
 
@@ -315,6 +330,9 @@
       {showBulkImport
         ? $t('settings.customVocabulary.hideBulkImport')
         : $t('settings.customVocabulary.bulkImport')}
+    </button>
+    <button class="btn btn-secondary" on:click={exportTerms} disabled={exporting}>
+      {$t('settings.customVocabulary.export')}
     </button>
 
     {#if showBulkImport}

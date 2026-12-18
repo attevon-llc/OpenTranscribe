@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from app.api.endpoints.speakers import speaker_update
-from app.api.endpoints.speakers import speakers_profile_workflow
+from app.services.speakers import speaker_update
+from app.services.speakers import speakers_profile_workflow
 from app.tasks.clustering import speaker_clustering
 from app.tasks.speakers import speaker_merge_task
 from tests.fixtures.privacy_switches import file_in
@@ -107,9 +107,7 @@ def _moved_out_of_a_profile(db, user, org, seams):
 
 
 def _call_speakers_endpoint(db, speaker, old, new):
-    from app.api.endpoints.speakers.speakers_profile_workflow import (
-        _handle_profile_embedding_updates,
-    )
+    from app.services.speakers.speakers_profile_workflow import _handle_profile_embedding_updates
 
     return _handle_profile_embedding_updates(db, speaker.id, old.id, new.id, False)
 
@@ -204,21 +202,23 @@ def test_the_merge_plan_carries_the_policy_answer_for_the_survivors_file(
 @pytest.fixture
 def merge_downstream(monkeypatch) -> list[str]:
     """Stand in for everything the merge task does after the plan; returns the averaged sources."""
-    from app.api.endpoints.speakers import speakers_merge
+    from app.services.speakers import speaker_merge_steps
 
     averaged: list[str] = []
     monkeypatch.setattr(
-        speakers_merge, "_merge_speaker_embeddings", lambda src, target: averaged.append(src)
+        speaker_merge_steps, "_merge_speaker_embeddings", lambda src, target: averaged.append(src)
     )
     for name in ("_clear_speaker_video_cache", "_update_opensearch_speaker_merge"):
-        monkeypatch.setattr(speakers_merge, name, lambda *a, **k: None)
-    monkeypatch.setattr(speakers_merge, "_reconcile_speakers_after_merge", lambda *a, **k: [])
-    monkeypatch.setattr(speakers_merge, "_refresh_analytics_after_merge", lambda *a, **k: None)
+        monkeypatch.setattr(speaker_merge_steps, name, lambda *a, **k: None)
+    monkeypatch.setattr(speaker_merge_steps, "_reconcile_speakers_after_merge", lambda *a, **k: [])
+    monkeypatch.setattr(speaker_merge_steps, "_refresh_analytics_after_merge", lambda *a, **k: None)
     monkeypatch.setattr(
         speaker_merge_task, "session_scope", lambda: contextlib.nullcontext(object())
     )
     monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", lambda *a, **k: True)
-    monkeypatch.setattr("app.utils.websocket_notify.send_ws_event_for_file", lambda *a, **k: True)
+    monkeypatch.setattr(
+        "app.services.notifications.file_ws_event.send_ws_event_for_file", lambda *a, **k: True
+    )
     return averaged
 
 

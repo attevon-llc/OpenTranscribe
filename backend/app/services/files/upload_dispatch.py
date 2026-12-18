@@ -14,14 +14,20 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.celery import celery_app
 from app.core.env import env_bool
 from app.core.exceptions import DomainError
+from app.core.queues import CPUPriority
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files.file_route_queries import get_file_by_id
-from app.utils.websocket_notify import send_ws_event_for_file
+from app.services.notifications.file_ws_event import send_ws_event_for_file
+from app.services.transcription.pipeline_dispatch import dispatch_transcription_pipeline
 
 logger = logging.getLogger(__name__)
+
+#: Registered name of ``tasks.media.thumbnail.generate_thumbnail_task``, sent by name.
+THUMBNAIL_TASK = "generate_thumbnail"
 
 
 def start_transcription_task(
@@ -54,8 +60,6 @@ def start_transcription_task(
     if not env_bool("SKIP_CELERY"):
         # Dispatch 3-stage pipeline chain: CPU preprocess → GPU transcribe → CPU postprocess
         # Queue routing is auto-resolved inside dispatch_transcription_pipeline
-        from app.tasks.transcription import dispatch_transcription_pipeline
-
         dispatched_task_id = dispatch_transcription_pipeline(
             file_uuid=file_uuid,
             disable_diarization=disable_diarization,
@@ -85,12 +89,14 @@ def dispatch_thumbnail_for_video(db_file: MediaFile, user_id: int) -> None:
     if not (content_type and str(content_type).startswith("video/")):
         return
     try:
-        from app.tasks.media.thumbnail import generate_thumbnail_task
-
-        generate_thumbnail_task.delay(
-            file_id=db_file.id,
-            user_id=int(user_id),
-            storage_path=str(db_file.storage_path),
+        celery_app.send_task(
+            THUMBNAIL_TASK,
+            kwargs={
+                "file_id": db_file.id,
+                "user_id": int(user_id),
+                "storage_path": str(db_file.storage_path),
+            },
+            priority=CPUPriority.PIPELINE_CRITICAL,
         )
         logger.info(f"Dispatched thumbnail generation for video file {db_file.id}")
     except (KombuError, OSError) as thumb_err:
@@ -207,7 +213,7 @@ def _send_dispatch_failed_ws_event(
     updating instantly, unlike every other status transition in the app.
 
     Shape matches the ``file_updated`` event ``send_completion_notification``
-    (``tasks/transcription/notifications.py``) sends on the success path, so the
+    (``services/notifications/transcription_notifications.py``) sends on the success path, so the
     SPA's existing gallery handler needs no new branch — same field set, an ERROR
     status and the sanitized error fields (``error_reason``/``user_message``/
     ``error_suggestions``/``is_retryable``) in place of a completed one.

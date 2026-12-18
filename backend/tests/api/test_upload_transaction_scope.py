@@ -46,7 +46,7 @@ def test_no_transaction_is_open_while_the_object_uploads(
     # The upload closes the shared session, detaching fixture rows; read the id first.
     owner_id = normal_user.id
     from app.api.endpoints.files import upload as upload_mod
-    from app.api.endpoints.files import upload_dispatch as dispatch_mod
+    from app.services.files import upload_dispatch as dispatch_mod
 
     observed: list[bool] = []
 

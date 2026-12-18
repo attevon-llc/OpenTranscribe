@@ -93,8 +93,6 @@ def _make_file(db_session, owner, **overrides) -> MediaFile:
 @contextmanager
 def _stack(*, llm_configured: bool = True, redis=None):
     """LLM available to the caller, owner configured or not, Celery + WS recorded."""
-    from app.tasks.summaries import topic_extraction
-
     fake_redis = redis if redis is not None else _NxRedis()
     delay = MagicMock(return_value=MagicMock(id="topic-task"))
     notify = MagicMock(return_value=True)
@@ -108,8 +106,14 @@ def _stack(*, llm_configured: bool = True, redis=None):
             return_value=llm_configured,
         ),
         patch("app.core.redis.get_request_redis", return_value=fake_redis),
-        patch.object(topic_extraction.extract_topics_task, "delay", delay),
-        patch.object(topic_extraction, "send_topic_extraction_notification", notify),
+        patch(
+            "app.services.summaries.ai_insights_companion.celery_app.send_task",
+            lambda name, **kw: delay(**kw["kwargs"]) if name == "ai.extract_topics" else None,
+        ),
+        patch(
+            "app.services.summaries.ai_insights_companion.send_topic_extraction_notification",
+            notify,
+        ),
     ):
         yield delay, notify
 

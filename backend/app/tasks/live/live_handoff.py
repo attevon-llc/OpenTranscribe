@@ -66,7 +66,7 @@ def _dispatch(file_uuid: str) -> str:
 
 def notify_assembly_failed(user_id: int, file_id: int, message: str) -> None:
     """Tell the owner the live recording could not be assembled (the pipeline's failure toast)."""
-    from app.tasks.transcription.notifications import send_error_notification
+    from app.services.notifications.transcription_notifications import send_error_notification
 
     send_error_notification(user_id, file_id, message)
 

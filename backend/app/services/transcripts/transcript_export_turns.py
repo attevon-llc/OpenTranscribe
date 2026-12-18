@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 from app.models.media import Comment
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
 logger = logging.getLogger(__name__)
 

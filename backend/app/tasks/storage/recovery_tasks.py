@@ -246,9 +246,9 @@ def _tier_a_container_duration(metadata_important: dict[str, Any]) -> float | No
 
 def _tier_b_probe_duration(storage_path: str) -> float | None:
     """Re-probe the MinIO object in the engine. Network I/O — no DB session."""
+    from app.services.media.probe_metadata import container_duration
+    from app.services.media.probe_metadata import probe_source
     from app.services.storage.minio_service import get_internal_presigned_url
-    from app.tasks.transcription.probe_metadata import container_duration
-    from app.tasks.transcription.probe_metadata import probe_source
 
     try:
         url = get_internal_presigned_url(storage_path, expires=3600)

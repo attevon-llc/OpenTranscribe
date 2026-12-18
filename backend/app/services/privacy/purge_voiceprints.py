@@ -51,12 +51,12 @@ from sqlalchemy import update
 from app.services.privacy import purge_pending
 from app.services.speakers.speaker_identity_history import forget_voiceprint_events
 from app.services.speakers.speaker_identity_history import record_bulk_identity_events
+from app.services.speakers.speaker_suggestion_values import cleared_suggestion_values
 from app.utils.speaker_identity_history import ORIGIN_PURGE
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
 from app.utils.speaker_identity_source import VOICEPRINT
 from app.utils.speaker_identity_source import VOICEPRINT_LINK
 from app.utils.speaker_identity_source import cleared_provenance_values
-from app.utils.speaker_identity_source import cleared_suggestion_values
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult

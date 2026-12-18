@@ -189,7 +189,7 @@ def has_other_identity(db: Session, speaker: Speaker, profile_id: int) -> bool:
     that is not this profile's. A voice similarity never outranks an identity the speaker
     already has, so no automatic path takes such a speaker over (issue #1233).
     """
-    from app.utils.speaker_labels import is_assigned_speaker_name
+    from app.utils.speaker_name_rules import is_assigned_speaker_name
 
     if speaker.profile_id is not None:
         return int(speaker.profile_id) != int(profile_id)

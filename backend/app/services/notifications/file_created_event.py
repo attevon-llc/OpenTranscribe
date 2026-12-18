@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from app.models.media import MediaFile
 from app.services.files.formatting_service import FormattingService
-from app.utils.websocket_notify import send_ws_event_for_file
+from app.services.notifications.file_ws_event import send_ws_event_for_file
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

@@ -60,7 +60,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models.speaker import Speaker
-from app.utils.speaker_labels import canonical_speaker_label_for_row
+from app.services.privacy.redact_view import canonical_speaker_label_for_row
 from tests.fixtures.chunks_plane import point_chunks_plane
 from tests.fixtures.opensearch_test_index import create_test_index
 from tests.fixtures.opensearch_test_index import delete_test_index

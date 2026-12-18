@@ -16,10 +16,10 @@ from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.proxy.assertion import REFUSAL_DETAIL
 from app.auth.proxy.assertion import ProxyAssertion
 from app.auth.proxy.config import ProxyConfig
-from app.auth.roles import ROLE_USER
 from app.auth.roles import role_implies_superuser
 from app.core.auth_types import AUTH_TYPE_PROXY
 from app.core.exceptions import AuthenticationError
+from app.core.role_names import ROLE_USER
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

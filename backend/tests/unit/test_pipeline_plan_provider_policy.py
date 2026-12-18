@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.transcription.pipeline_plan import ISSUE_MESSAGES
+from app.core.pipeline_constants import ISSUE_MESSAGES
 from app.services.transcription.pipeline_plan import PlanInputs
 from app.services.transcription.pipeline_plan import resolve_pipeline_plan
 from tests.unit.test_pipeline_plan import _errors

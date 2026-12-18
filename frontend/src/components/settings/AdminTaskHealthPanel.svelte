@@ -1,5 +1,6 @@
 <script context="module" lang="ts">
   import { formatDateTime } from '$lib/utils/formatting';
+  import { taskStatusLabel } from '$lib/fileStatus/statusLabel';
   export interface ConfirmRequest {
     title: string;
     message: string;
@@ -205,23 +206,6 @@
 
   // Narrow screens show a status glyph (named for screen readers) instead of the word.
   const isMobileView = typeof window !== 'undefined' && window.innerWidth < 768;
-
-  function formatStatus(rawStatus: string | null): string {
-    const status = rawStatus ?? '';
-    const statusMap: Record<string, string> = {
-      completed: $t('common.completed'),
-      processing: $t('common.processing'),
-      pending: $t('common.pending'),
-      error: $t('common.error'),
-      failed: $t('fileStatus.failed'),
-      in_progress: $t('fileStatus.inProgress'),
-      success: $t('common.success'),
-    };
-    return (
-      statusMap[status.toLowerCase()] ||
-      status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-    );
-  }
 </script>
 
 <div class="recovery-tab tx-form">
@@ -326,7 +310,7 @@
                       <Badge variant={badgeVariant(task.status)}>
                         <TaskStatusLabel
                           status={task.status}
-                          label={formatStatus(task.status)}
+                          label={taskStatusLabel($t, task.status)}
                           compact={isMobileView}
                         />
                       </Badge>
@@ -370,7 +354,7 @@
                       <Badge variant={badgeVariant(file.status)}>
                         <TaskStatusLabel
                           status={file.status}
-                          label={formatStatus(file.status)}
+                          label={taskStatusLabel($t, file.status)}
                           compact={isMobileView}
                         />
                       </Badge>

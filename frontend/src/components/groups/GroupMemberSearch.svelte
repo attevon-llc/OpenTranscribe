@@ -1,5 +1,4 @@
 <script lang="ts">
-  import '$components/sharing/people-search.css';
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { UserSearchResult } from '$lib/types/groups';
   import { GroupsApi } from '$lib/api/groups';

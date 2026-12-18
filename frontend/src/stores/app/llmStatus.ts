@@ -10,6 +10,7 @@
 import { writable, derived, get } from 'svelte/store';
 import type { LLMStatus } from '$lib/services/llmService';
 import { llmService } from '$lib/services/llmService';
+import { createPoller } from '$lib/utils/poller';
 
 export interface LLMStatusState {
   status: LLMStatus | null;
@@ -33,7 +34,13 @@ const ATTENTION_RECHECK_MIN_MS = 15_000;
 // Main LLM status store with centralized monitoring
 function createLLMStatusStore() {
   const { subscribe, set, update } = writable<LLMStatusState>(initialState);
-  let monitoringTimer: ReturnType<typeof setInterval> | undefined;
+  // The background poll. It pauses while the tab is hidden; coming back is `onAttention`'s job
+  // (it rate-limits the re-check), so the poller does not also run on resume. refreshStatus
+  // catches its own failure and marks the provider unavailable.
+  const monitor = createPoller(
+    () => (get({ subscribe }).checking ? undefined : store.refreshStatus()),
+    { intervalMs: POLL_INTERVAL_MS, runOnResume: false }
+  );
   let initPromise: Promise<void> | null = null;
   let lastAttentionCheck = 0;
 
@@ -106,22 +113,15 @@ function createLLMStatusStore() {
 
     // Start background monitoring: the poll plus the attention re-check.
     startMonitoring() {
-      if (monitoringTimer) clearInterval(monitoringTimer);
+      monitor.stop();
       removeAttentionListeners();
-
-      // refreshStatus catches its own failure and marks the provider unavailable.
-      monitoringTimer = setInterval(() => {
-        if (!get({ subscribe }).checking) void store.refreshStatus();
-      }, POLL_INTERVAL_MS);
+      monitor.start();
       addAttentionListeners();
     },
 
     // Stop monitoring
     stopMonitoring() {
-      if (monitoringTimer) {
-        clearInterval(monitoringTimer);
-        monitoringTimer = undefined;
-      }
+      monitor.stop();
       removeAttentionListeners();
     },
 
@@ -132,7 +132,7 @@ function createLLMStatusStore() {
      * and leave every AI button frozen until a page reload.
      */
     async invalidate() {
-      if (!monitoringTimer) store.startMonitoring();
+      if (!monitor.active) store.startMonitoring();
       return store.refreshStatus();
     },
 

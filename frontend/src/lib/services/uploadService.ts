@@ -9,7 +9,7 @@ import { normalizeMediaType } from '$lib/utils/mediaType';
 import type { MultipartPlan } from '$lib/services/multipartUploader';
 import { reconnectDelayMs } from '$lib/utils/backoff';
 import { putThenCompleteOrFallback } from './upload/completion';
-import { getErrorMessage, getSourceName, isConsentNoticeProblem } from './upload/format';
+import { getSourceName, isConsentNoticeProblem, uploadErrorMessage } from './upload/format';
 import {
   abortMultipart,
   fingerprintOrWarn,
@@ -312,7 +312,7 @@ class UploadService {
       const noticeChanged = isConsentNoticeProblem(error);
       const errorMessage = noticeChanged
         ? get(t)('upload.consentNoticeChanged')
-        : getErrorMessage(error);
+        : uploadErrorMessage(error);
       // The phase text belongs to the attempt that just died ("Calculating file hash…"
       // stayed on failed rows); the error is what the row says now.
       this.updateUpload(uploadId, {

@@ -801,6 +801,20 @@ repos:
       # Prettier owns: scripts/guards/config/yamllint.yaml) over every tracked YAML file, counted per
       # path::rule against baselines/yaml_lint.txt. The guard refuses any yamllint but the
       # backend/requirements-dev.txt pin; language: python gives the hook that pin.
+      # README budget (AUD-2): root README at most 80 lines, every other README at most 60, generated
+      # blocks not counted; the baseline is empty and on ZERO.
+      - id: guard-readme-budget
+        name: README budget (root 80 lines, others 60; generated blocks not counted; baselined)
+        entry: python3 scripts/guards/check_readme_budget.py
+        language: system
+        pass_filenames: false
+        files: (^|/)README[^/]*\.md$|^scripts/guards/(check_readme_budget\.py|check_file_size\.py|baselines/readme_budget\.txt)$
+      - id: scripts-index-current
+        name: scripts/README.md index matches the script headers
+        entry: python3 scripts/build/generate-scripts-index.py --check
+        language: system
+        pass_filenames: false
+        files: ^scripts/[^/]+/[^/_][^/]*\.(sh|py)$|^scripts/README\.md$|^scripts/build/generate-scripts-index\.py$
       - id: guard-yaml-lint
         name: YAML lint ratchet (yamllint, baselined)
         entry: python scripts/guards/check_yaml_lint.py

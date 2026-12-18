@@ -189,9 +189,9 @@ TESTS_LOOSE_ALLOWED = frozenset(
         'conftest.py',
         '__init__.py',
         'shard_manifest.py',
-        '.env.test.example',
+        '.env.test.example',  # move-map: keep (a file name)
         *GUIDES,
-    }  # move-map: keep (a file name)
+    }
 )
 
 _KEBAB = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')

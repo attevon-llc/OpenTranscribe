@@ -29,8 +29,8 @@ from app.auth.lockout import _save_record
 from app.auth.lockout import normalize_identifier
 from app.auth.lockout_store import InMemoryLockoutStore
 from app.auth.lockout_store import _get_store
+from app.auth.process_auth_settings import get_process_auth_settings
 from app.auth.utils import mask_identifier
-from app.core.process_auth_settings import get_process_auth_settings
 
 logger = logging.getLogger(__name__)
 

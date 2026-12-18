@@ -390,7 +390,7 @@ class TestTimeoutsAreDatabaseBacked:
 
         stored = {"session_idle_timeout_minutes": 5, "session_absolute_timeout_minutes": 60}
         monkeypatch.setattr(
-            "app.services.auth.auth_config_service.AuthConfigService.get_effective_config",
+            "app.auth.auth_config_service.AuthConfigService.get_effective_config",
             staticmethod(lambda db, key: stored.get(key)),
         )
 

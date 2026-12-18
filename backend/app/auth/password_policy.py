@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from dataclasses import field
 
 from app.auth import password_blocklist
+from app.auth.process_auth_settings import get_process_auth_settings
 from app.core.config import settings
 from app.core.env import is_truthy
-from app.core.process_auth_settings import get_process_auth_settings
 
 logger = logging.getLogger(__name__)
 

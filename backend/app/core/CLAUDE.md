@@ -160,16 +160,16 @@ should import `app.api` or `app.services` at module scope.
   opensearch-py's default urllib3 transport it is silently ignored and every request
   goes out unsigned (a blanket 403). Don't build a client inline again.
 - `security.py` — password hashing (FIPS-aware PBKDF2 iteration counts), JWT algorithm
-  selection (`accepted_algorithms`, `signing_algorithm`); the WebSocket/SAML verifier `verify_token` is `auth/token_verify.py`. Access tokens are minted by `auth/direct_auth.create_access_token`. `auth_settings.py` layers DB config over `.env` for auth —
+  selection (`accepted_algorithms`, `signing_algorithm`); the WebSocket/SAML verifier `verify_token` is `auth/token_verify.py`. Access tokens are minted by `auth/direct_auth.create_access_token`. `auth/auth_settings.py` layers DB config over `.env` for auth —
   `get_auth_settings(db)` returns a `DynamicAuthSettings` that resolves **DB > .env > coded
   default**. Resolve it **once per request** and pass it down: a handler that resolves it for
   enforcement but reads `settings.*` for the audit record documents a policy nobody applied.
-- `process_auth_settings.py` — `get_process_auth_settings()`, the same `DynamicAuthSettings`
+- `auth/process_auth_settings.py` (in app/auth, beside `AuthConfigService`) — `get_process_auth_settings()`, the same `DynamicAuthSettings`
   rule for enforcement points that hold no session (lockout, password policy, PKI revocation,
   MFA). Process-wide cache, 30 s TTL (infinite under `TESTING`), primed after commit by
   `AuthConfigService.set_config` and cleared per test by the autouse
   `_clear_process_auth_cache` fixture. Prefer `get_auth_settings(db)` whenever a session exists.
-- `auth_settings.py`'s `proxy_*` properties are the layered readers for trusted-header auth;
+- `auth/auth_settings.py`'s `proxy_*` properties are the layered readers for trusted-header auth;
   the `.env` fallbacks (`PROXY_*` in `config.py`) exist mainly so `main.py`'s fail-closed
   boot guard can see `PROXY_ENABLED`/`PROXY_TRUSTED_PROXIES` before a DB session exists.
 - `env.py` — the one reader for env-driven tuning knobs (`env_int/env_float/env_bool/env_str`,

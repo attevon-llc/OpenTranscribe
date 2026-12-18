@@ -20,9 +20,9 @@ import pytest
 from app.auth import lockout
 from app.auth import lockout_admin
 from app.auth import lockout_store
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.mfa import MFAService
 from app.auth.password_policy import validate_password
-from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("auth_config_behaviour")
 

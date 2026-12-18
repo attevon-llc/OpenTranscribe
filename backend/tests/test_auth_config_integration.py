@@ -18,10 +18,10 @@ import uuid
 
 import pytest
 
+from app.auth import auth_config_keys
+from app.auth.auth_config_service import AuthConfigService
 from app.models.auth_config import AuthConfig
 from app.models.auth_config import AuthConfigAudit
-from app.services.auth import auth_config_keys
-from app.services.auth.auth_config_service import AuthConfigService
 
 # Run all tests in this module in the same xdist worker to avoid deadlocks
 # on the shared auth_config table during parallel test execution.

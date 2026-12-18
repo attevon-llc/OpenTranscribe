@@ -17,8 +17,16 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.auth import auth_config_queries
+from app.auth.auth_config_keys import CONFIG_CATEGORIES
+from app.auth.auth_config_keys import DATA_TYPE_MAPPING
+from app.auth.auth_config_keys import ENV_FALLBACK_KEYS
+from app.auth.auth_config_keys import ENV_TO_CONFIG_MAPPING
+from app.auth.auth_config_keys import RESTART_REQUIRED_KEYS
+from app.auth.auth_config_keys import RETIRED_KEYS
+from app.auth.auth_config_keys import SENSITIVE_KEYS
+from app.auth.process_auth_settings import prime_process_auth_settings
 from app.core.config import settings
-from app.core.process_auth_settings import prime_process_auth_settings
 from app.core.request_scope import RequestScope
 from app.db.keyset import Keyset
 from app.db.keyset import split_page
@@ -27,14 +35,6 @@ from app.models.auth_config import AuthConfigAudit
 from app.schemas.auth_config_validation import CROSS_FIELD_KEYS
 from app.schemas.auth_config_validation import coded_default
 from app.schemas.auth_config_validation import validate_category_config
-from app.services.auth import auth_config_queries
-from app.services.auth.auth_config_keys import CONFIG_CATEGORIES
-from app.services.auth.auth_config_keys import DATA_TYPE_MAPPING
-from app.services.auth.auth_config_keys import ENV_FALLBACK_KEYS
-from app.services.auth.auth_config_keys import ENV_TO_CONFIG_MAPPING
-from app.services.auth.auth_config_keys import RESTART_REQUIRED_KEYS
-from app.services.auth.auth_config_keys import RETIRED_KEYS
-from app.services.auth.auth_config_keys import SENSITIVE_KEYS
 from app.utils.client_ip import known_client_ip
 from app.utils.encryption import SecretDecryptionError
 from app.utils.encryption import decrypt_api_key

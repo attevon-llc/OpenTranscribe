@@ -340,9 +340,9 @@ def _enable_ldap(monkeypatch):
     ``authenticators`` is not the one it calls; patching that leaves LDAP "disabled" and
     the login takes the plain HTTPException 401 instead of the LDAP path.
     """
-    from app.core import auth_settings as auth_settings_module
+    from app.auth import auth_settings
 
-    real = auth_settings_module.get_auth_settings
+    real = auth_settings.get_auth_settings
 
     class _LdapOn:
         def __init__(self, inner):
@@ -352,7 +352,7 @@ def _enable_ldap(monkeypatch):
         def __getattr__(self, name):
             return getattr(self._inner, name)
 
-    monkeypatch.setattr(auth_settings_module, "get_auth_settings", lambda db: _LdapOn(real(db)))
+    monkeypatch.setattr(auth_settings, "get_auth_settings", lambda db: _LdapOn(real(db)))
 
 
 def _ldap_login_setup(db_session, monkeypatch):

@@ -380,7 +380,7 @@ backend/app/auth/user_create.py	keep	keep	-	-	-	keep	added after the move map wa
 backend/app/auth/utils.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/CLAUDE.md	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/auth_mail.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/core/auth_settings.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/core/auth_settings.py	backend/app/auth/auth_settings.py	move	BE-2b	-	-	applied	layers contract (BE-2b): core and auth stop importing services for the auth-config reader	BE-2b: checked against the tree
 backend/app/core/auth_settings_checks.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/auth_types.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/backup_metrics.py	backend/app/services/system/backup_metrics.py	move	BE-6	-	-	planned	layering (a): imports five services; fixes 5 core -> services lines	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -431,7 +431,7 @@ backend/app/core/pipeline_constants.py	keep	keep	-	-	-	keep	-	confirmed (old pat
 backend/app/core/pipeline_stages.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/privacy_defaults.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/privacy_env.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/core/process_auth_settings.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/core/process_auth_settings.py	backend/app/auth/process_auth_settings.py	move	BE-2b	-	-	applied	layers contract (BE-2b): core and auth stop importing services for the auth-config reader	BE-2b: checked against the tree
 backend/app/core/prompt_content_types.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/prompt_seeds.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/core/queue_wait.py	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
@@ -850,9 +850,9 @@ backend/app/services/auth/auth_token_queries.py	keep	keep	-	-	-	keep	added after
 backend/app/services/auth/demo_session_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/auth/directory_sync_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
 backend/app/services/auth/session_cap_queries.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-3a: checked against git log on hardening/phase-2
-backend/app/services/auth_config_keys.py	backend/app/services/auth/auth_config_keys.py	move	BE-6	-	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/services/auth_config_queries.py	backend/app/services/auth/auth_config_queries.py	move	BE-6	-	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/app/services/auth_config_service.py	backend/app/services/auth/auth_config_service.py	move	BE-6	-	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
+backend/app/services/auth_config_keys.py	backend/app/auth/auth_config_keys.py	move	BE-2b	-	-	applied	BE-6 to services/auth/, then layers contract (BE-2b): core and auth stop importing services for the auth-config reader	BE-2b: checked against the tree
+backend/app/services/auth_config_queries.py	backend/app/auth/auth_config_queries.py	move	BE-2b	-	-	applied	BE-6 to services/auth/, then layers contract (BE-2b): core and auth stop importing services for the auth-config reader	BE-2b: checked against the tree
+backend/app/services/auth_config_service.py	backend/app/auth/auth_config_service.py	move	BE-2b	-	-	applied	BE-6 to services/auth/, then layers contract (BE-2b): core and auth stop importing services for the auth-config reader	BE-2b: checked against the tree
 backend/app/services/auth_mail_config_service.py	backend/app/services/auth/auth_mail_config_service.py	move	BE-6	-	-	planned	flat module -> domain auth	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/auto_label_service.py	backend/app/services/tags/auto_label_service.py	move	BE-6	-	-	planned	flat module -> domain tags	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/app/services/auto_label_settings.py	backend/app/services/tags/auto_label_settings.py	move	BE-6	-	-	planned	flat module -> domain tags	confirmed (old path tracked, once in the ledger; new path unique and free)

@@ -25,8 +25,8 @@ from sqlalchemy.orm import Session
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.auth_settings import get_auth_settings
 from app.auth.session_ceiling import enforce_session_ceiling
-from app.core.auth_settings import get_auth_settings
 from app.core.constants.auth import SESSION_CAP_SWEEP_MAX_PER_USER
 from app.core.db_overload import OVERLOAD_EXCEPTION_CLASSES
 from app.services.accounts.user_queries import get_email_by_user_id

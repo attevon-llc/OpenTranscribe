@@ -76,7 +76,7 @@ class SAMLConfig:
 
         Uses ``DynamicAuthSettings``, which checks DB > .env > coded default.
         """
-        from app.core.auth_settings import get_auth_settings
+        from app.auth.auth_settings import get_auth_settings
 
         auth = get_auth_settings(db)
 

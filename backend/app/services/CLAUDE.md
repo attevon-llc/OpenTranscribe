@@ -214,8 +214,8 @@ tasks should stay thin and call in here.
   the links in the same commit. Write side `takedown_notice_service` (never commits), reads
   `takedown_notice_queries`, owner email `takedown_notification_service` (recipients from the record only, one
   email per owner per notice, delivery log). Details: `docs/security/abuse-and-takedown.md`.
-- **Identity / account security** — see below. `auth_config_service.py` (DB > .env > coded
-  default, AES-256-GCM at rest), `account_security_service.py`,
+- **Identity / account security** — see below. (The auth-config reader is
+  `app/auth/auth_config_service.py`, below this layer.) `account_security_service.py`,
   `idp_group_mapping_service.py`, `directory_sync_service.py`, `auth_mail_config_service.py`,
   `scim_service.py` + `scim_token_service.py` (the SCIM 2.0 write path and its credential).
   The auth *methods* themselves live in `app/auth/` (its own CLAUDE.md), not here.

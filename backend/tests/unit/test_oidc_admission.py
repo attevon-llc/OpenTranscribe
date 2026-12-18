@@ -18,6 +18,7 @@ import uuid as uuid_pkg
 
 import pytest
 
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.oidc.admission import REASON_BLOCKED
 from app.auth.oidc.admission import REASON_GROUPS_UNKNOWN
 from app.auth.oidc.admission import REASON_NOT_ALLOWED
@@ -28,7 +29,6 @@ from app.auth.oidc.config import OIDCConfig
 from app.auth.oidc.provisioning import LINK_REFUSED_DETAIL
 from app.core.exceptions import AuthenticationError
 from app.models.user import User
-from app.services.auth.auth_config_service import AuthConfigService
 from app.services.auth.idp_login_sync import sync_oidc_user_to_db
 
 pytestmark = pytest.mark.xdist_group("oidc_admission")

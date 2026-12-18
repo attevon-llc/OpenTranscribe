@@ -28,11 +28,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy.orm import Session
 
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.auth.token_service import TokenService
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
-from app.services.auth.auth_config_service import AuthConfigService
 from tests.query_budget import count_statements
 
 pytestmark = pytest.mark.xdist_group("auth_config_behaviour")

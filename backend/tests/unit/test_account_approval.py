@@ -33,9 +33,9 @@ from app.auth.approval import VALID_APPROVAL_STATUSES
 from app.auth.approval import initial_approval_status
 from app.auth.approval import is_pending
 from app.auth.approval import is_rejected
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.oidc.config import OIDCConfig
 from app.models.user import User
-from app.services.auth.auth_config_service import AuthConfigService
 from app.services.auth.idp_login_sync import sync_oidc_user_to_db
 
 pytestmark = pytest.mark.xdist_group("account_approval")
@@ -272,7 +272,7 @@ class TestTheBootstrapAdminIsNeverHeld:
 class TestTheConfigKeyIsLive:
     def test_the_reader_resolves_the_saved_value(self, db_session, super_admin_user):
         """``test_auth_config_has_readers`` demands a reader; this demands it works."""
-        from app.core.auth_settings import get_auth_settings
+        from app.auth.auth_settings import get_auth_settings
 
         _require_approval(db_session, super_admin_user, True)
         assert get_auth_settings(db_session).require_account_approval is True

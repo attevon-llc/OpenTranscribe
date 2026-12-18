@@ -26,6 +26,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth import account_linking
+from app.auth import auth_settings
 from app.auth.account_linking import emails_agree
 from app.auth.account_queries import find_user_by_column
 from app.auth.approval import initial_approval_status
@@ -43,7 +44,6 @@ from app.auth.ldap_directory import _parse_group_list
 from app.auth.ldap_directory import _search_ldap_user
 from app.auth.ldap_directory import _search_recursive_group_membership
 from app.auth.roles import role_implies_superuser
-from app.core import auth_settings as auth_settings_module
 from app.core.auth_types import AUTH_TYPE_LDAP
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.config import resolve_ldap_search_filter
@@ -141,7 +141,7 @@ class LdapConfig:
         (``None``) takes the environment value here. Stored values are coerced to the field's
         type, and a stored integer that does not parse falls back to the environment.
         """
-        stored = auth_settings_module.get_auth_settings(db)
+        stored = auth_settings.get_auth_settings(db)
         env = cls.from_env()
 
         def read(key: str) -> Any:

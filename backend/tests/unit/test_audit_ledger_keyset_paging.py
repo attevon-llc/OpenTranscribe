@@ -14,9 +14,9 @@ from datetime import timedelta
 
 import pytest
 
+from app.auth.auth_config_service import AuthConfigService
 from app.models.auth_config import AuthConfigAudit
 from app.models.erasure import ErasureLedgerEntry
-from app.services.auth.auth_config_service import AuthConfigService
 from app.services.erasure_receipt import read_queries as erq
 from tests.fixtures.cursor_pages import AHEAD
 from tests.fixtures.cursor_pages import LIMIT

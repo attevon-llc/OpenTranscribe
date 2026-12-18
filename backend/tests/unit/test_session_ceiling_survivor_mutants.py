@@ -23,7 +23,7 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-import app.core.auth_settings as auth_settings_module
+from app.auth import auth_settings
 from app.auth.session_ceiling import _session_lifetime_minutes
 from app.auth.session_ceiling import enforce_session_ceiling
 from app.core.config import settings
@@ -91,7 +91,7 @@ def test_an_unreadable_auth_config_falls_back_to_the_env_values_in_order(db_sess
     def _unavailable(db):
         raise RuntimeError("auth settings unavailable")
 
-    monkeypatch.setattr(auth_settings_module, "get_auth_settings", _unavailable)
+    monkeypatch.setattr(auth_settings, "get_auth_settings", _unavailable)
     monkeypatch.setattr(settings, "SESSION_IDLE_TIMEOUT_MINUTES", 17)
     monkeypatch.setattr(settings, "SESSION_ABSOLUTE_TIMEOUT_MINUTES", 431)
     monkeypatch.setattr(settings, "MAX_CONCURRENT_SESSIONS", 6)

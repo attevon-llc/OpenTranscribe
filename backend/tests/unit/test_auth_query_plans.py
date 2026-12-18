@@ -37,10 +37,10 @@ from plan_worlds import index_names_read
 from plan_worlds import indexes_led_by
 from sqlalchemy import text
 
+from app.auth import auth_config_queries
 from app.auth import refresh_token_queries as rq
 from app.services.access import group_queries
 from app.services.accounts import service_token_queries
-from app.services.auth import auth_config_queries
 from app.services.auth import group_mapping_queries
 from app.services.auth import invitation_queries
 from app.services.auth import mfa_queries

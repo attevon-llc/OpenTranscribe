@@ -8,7 +8,7 @@ DB CHECK, `v377`, value set swapped by `v380`, widened by `v383`). The value set
 `VALID_AUTH_TYPES`); the model CHECK bodies are rendered from it and
 `tests/unit/test_auth_type_allowlist_single_source.py` pins the newest migration to it. Configure in the Admin UI
 (Settings → Authentication): **DB `auth_config` wins over `.env`, which wins over the coded
-default** (`services/auth_config_service.py`). Endpoints live in the `api/endpoints/auth/`
+default** (`auth_config_service.py`, with `auth_settings.py` / `process_auth_settings.py`). Endpoints live in the `api/endpoints/auth/`
 package + `auth_config.py`, not here.
 
 > There is **no `AUTH_TYPE` setting**. It appears in older docs and is described there as

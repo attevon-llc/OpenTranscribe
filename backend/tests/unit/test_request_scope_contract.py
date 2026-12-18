@@ -19,7 +19,7 @@ FRAMEWORK_FREE = (
     "utils/client_ip.py",
     "auth/provider_registry.py",
     "services/audit/content_audit.py",
-    "services/auth/auth_config_service.py",
+    "auth/auth_config_service.py",
     "services/accounts/account_security_service.py",
 )
 

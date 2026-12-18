@@ -7,7 +7,7 @@ needs the configured values. They come from the same layered configuration
 can never disagree.
 """
 
-from app.core import auth_settings as auth_settings_module
+from app.auth import auth_settings
 
 
 class TestSessionTimeoutsArePublished:
@@ -19,12 +19,12 @@ class TestSessionTimeoutsArePublished:
 
     def test_values_follow_the_layered_auth_config(self, client, monkeypatch):
         monkeypatch.setattr(
-            auth_settings_module.DynamicAuthSettings,
+            auth_settings.DynamicAuthSettings,
             "session_idle_timeout_minutes",
             property(lambda self: 27),
         )
         monkeypatch.setattr(
-            auth_settings_module.DynamicAuthSettings,
+            auth_settings.DynamicAuthSettings,
             "session_absolute_timeout_minutes",
             property(lambda self: 611),
         )

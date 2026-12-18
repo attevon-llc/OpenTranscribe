@@ -43,7 +43,7 @@ class TestFromDbResolvesUsernameAttrPlaceholder:
                 "ldap_user_search_filter": "({username_attr}={username})",
             }
         )
-        monkeypatch.setattr("app.core.auth_settings.get_auth_settings", lambda db: fake)
+        monkeypatch.setattr("app.auth.auth_settings.get_auth_settings", lambda db: fake)
 
         cfg = LdapConfig.from_db(db=MagicMock(spec=Session))
 
@@ -57,7 +57,7 @@ class TestFromDbResolvesUsernameAttrPlaceholder:
                 "ldap_user_search_filter": "({username_attr}={username})",
             }
         )
-        monkeypatch.setattr("app.core.auth_settings.get_auth_settings", lambda db: fake)
+        monkeypatch.setattr("app.auth.auth_settings.get_auth_settings", lambda db: fake)
 
         cfg = LdapConfig.from_db(db=MagicMock(spec=Session))
 

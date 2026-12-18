@@ -7,13 +7,13 @@ from unittest.mock import patch
 
 from sqlalchemy.orm import Session
 
+from app.auth.auth_config_service import SENSITIVE_SET_SENTINEL
+from app.auth.auth_config_service import AuthConfigService
 from app.models.auth_config import AuthConfig
-from app.services.auth.auth_config_service import SENSITIVE_SET_SENTINEL
-from app.services.auth.auth_config_service import AuthConfigService
 from app.utils.encryption import SecretDecryptionError
 
-_ENCRYPT = "app.services.auth.auth_config_service.encrypt_api_key"
-_DECRYPT = "app.services.auth.auth_config_service.decrypt_api_key"
+_ENCRYPT = "app.auth.auth_config_service.encrypt_api_key"
+_DECRYPT = "app.auth.auth_config_service.decrypt_api_key"
 
 
 def _legacy_row() -> AuthConfig:

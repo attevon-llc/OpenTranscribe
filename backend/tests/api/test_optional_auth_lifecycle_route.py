@@ -27,6 +27,7 @@ from fixtures.media_rows import add_media_file
 
 from app.auth.approval import APPROVAL_PENDING
 from app.auth.approval import APPROVAL_REJECTED
+from app.auth.auth_config_service import AuthConfigService
 from app.auth.direct_auth import create_access_token
 from app.core.security import get_password_hash
 from app.db.base import get_db
@@ -34,7 +35,6 @@ from app.main import app
 from app.models.auth_config import AuthConfig
 from app.models.media import MediaFile
 from app.models.user import User
-from app.services.auth.auth_config_service import AuthConfigService
 
 pytestmark = pytest.mark.xdist_group("account_approval")
 

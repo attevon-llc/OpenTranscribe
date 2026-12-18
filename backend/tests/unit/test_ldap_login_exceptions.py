@@ -26,10 +26,10 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.auth import authenticators
 from app.api.overload_response import SIGN_IN_UNAVAILABLE_DETAIL
 from app.api.overload_response import retry_after_headers
+from app.auth import auth_settings
 from app.auth.ldap_auth import LdapConfig
 from app.auth.ldap_auth import ldap_authenticate
 from app.auth.ldap_directory import LdapDirectoryUnavailableError
-from app.core import auth_settings as auth_settings_module
 from app.core import config as core_config
 from app.core.db_overload import overload_cause
 from app.core.exceptions import DirectoryUnavailableError
@@ -97,7 +97,7 @@ class TestUnexpectedErrorsAreUnavailableNotRefusals:
     def test_the_endpoint_layer_answers_503_with_retry_after_without_the_cause(self, monkeypatch):
         install(monkeypatch)
         monkeypatch.setattr(
-            auth_settings_module,
+            auth_settings,
             "get_auth_settings",
             lambda db: SimpleNamespace(ldap_enabled=True),
         )
@@ -177,7 +177,7 @@ class TestLoginConfigEdges:
     def test_an_unset_key_with_an_empty_env_value_uses_the_per_field_default(self, monkeypatch):
         monkeypatch.setattr(core_config.settings, "LDAP_USERNAME_ATTR", "")
         monkeypatch.setattr(
-            "app.core.auth_settings.get_auth_settings",
+            "app.auth.auth_settings.get_auth_settings",
             lambda db: SimpleNamespace(get=lambda key: None),
         )
 

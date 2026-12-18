@@ -17,6 +17,7 @@ import nl from './locales/nl.json';
 import pt from './locales/pt.json';
 import ru from './locales/ru.json';
 import zh from './locales/zh.json';
+import { defined } from '$testMocks/defined';
 
 const EN = en as Record<string, string>;
 const LOCALES: Record<string, Record<string, string>> = {
@@ -81,7 +82,12 @@ describe('strict mode (non-Latin locales)', () => {
 describe('shipped locales carry no untranslated prose', () => {
   it.each(Object.keys(LOCALES))('%s', (code) => {
     expect(
-      findUntranslated(EN, LOCALES[code], SAME_IN_EVERY_LANGUAGE, NON_LATIN_LOCALES.includes(code))
+      findUntranslated(
+        EN,
+        defined(LOCALES[code]),
+        SAME_IN_EVERY_LANGUAGE,
+        NON_LATIN_LOCALES.includes(code)
+      )
     ).toEqual([]);
   });
 

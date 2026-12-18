@@ -421,9 +421,11 @@
     tagDialogOpen = true;
   };
 
-  /** Opens the takedown modal over every currently-selected file, whatever its
+  /**
+   * Opens the takedown modal over every currently-selected file, whatever its
    * status (issue #576 §B.5 — quarantining a still-downloading file is exactly
-   * the case that matters, so this is NOT gated on completed status). */
+   * the case that matters, so this is NOT gated on completed status).
+   */
   function openQuarantineModal() {
     const selected = $galleryState.selectedFiles;
     quarantineTargetFiles = files.filter((f) => selected.has(f.uuid));

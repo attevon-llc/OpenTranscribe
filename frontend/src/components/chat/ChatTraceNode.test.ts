@@ -36,8 +36,10 @@ function node(over: Partial<TraceNode> = {}): TraceNode {
   };
 }
 
-/** The rendered row's class list — asserted directly, so the check names the
- *  state it means rather than "an element matched". */
+/**
+ * The rendered row's class list — asserted directly, so the check names the
+ *  state it means rather than "an element matched".
+ */
 const rowClass = (container: HTMLElement): string =>
   container.querySelector('[data-testid="trace-node"]')?.className ?? '';
 

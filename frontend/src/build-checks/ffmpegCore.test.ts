@@ -1,5 +1,5 @@
 /**
- * The FFmpeg.wasm core must load under @ffmpeg/ffmpeg's worker, and a stale one must not be
+ * The FFmpeg.wasm core must load under \@ffmpeg/ffmpeg's worker, and a stale one must not be
  * served (2026-12-05).
  *
  * Every browser extraction aborted with "`Module.mainScriptUrlOrBlob` was supplied but

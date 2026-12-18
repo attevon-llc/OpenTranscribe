@@ -14,7 +14,7 @@ This file is the module map. Modules marked *(planned, lane)* do not exist yet.
 - `policy_admin.py` — the org layer, the user switch and starting a purge; its
   `read_instance_policy` is a thin caller of `settings_registry` (the instance write path is
   `settings_registry.write_privacy_settings`, through `settings_admin`).
-- `purge.py`, `purge_voiceprints.py`, `purge_residual.py`, `purge_pending.py`, `purge_file_guard.py`,
+- `purge.py`, `purge_voiceprints.py` (its SQL is `purge_voiceprints_queries.py`: session first, never commits, id lists bound as one `ANY(array)`; plan tests `tests/unit/privacy/test_purge_voiceprints_plans.py`), `purge_residual.py`, `purge_pending.py`, `purge_file_guard.py`,
   `measure.py`, `label_reindex.py`, `identity_reverify.py`, `migration_scope.py`.
 
 ## Settings layer (#1132, L1)

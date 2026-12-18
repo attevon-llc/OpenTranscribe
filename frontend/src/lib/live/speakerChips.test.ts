@@ -5,9 +5,9 @@ import {
   dismissSuggestion,
   emptyTranscript,
   reduceTranscript,
-  transcriptLines,
   type TranscriptState,
 } from '$lib/live/transcriptModel';
+import { transcriptLines } from '$testMocks/transcriptLines';
 import { OTHER_PROFILE, PROFILE, frame, ready, word } from '$testMocks/liveFrames';
 
 function run(frames: ServerFrame[], from: TranscriptState = emptyTranscript()): TranscriptState {

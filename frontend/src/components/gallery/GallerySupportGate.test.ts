@@ -17,7 +17,7 @@ vi.mock('$stores/supportAccess/supportSession', async () => {
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/galleryToolbarMocks')).keyOnlyLocale()
 );
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/chat/chat', () => ({ chatStore: { setPendingContext: vi.fn() } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$stores/auth/auth', async () => {

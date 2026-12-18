@@ -12,6 +12,7 @@ vi.mock('$stores/toast', () => ({ toastStore: toast }));
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyWithVarsLocale());
 
 import CloudProviderPolicy from './CloudProviderPolicy.svelte';
+import { defined } from '$testMocks/defined';
 
 const POLICY = {
   providers: [
@@ -82,7 +83,7 @@ describe('CloudProviderPolicy', () => {
 
   it('sends null when every provider is allowed', async () => {
     const policy = structuredClone(POLICY);
-    policy.providers[1].allowed_for_users = false;
+    defined(policy.providers[1]).allowed_for_users = false;
     api.getProviderPolicy.mockResolvedValue(policy);
     api.updateProviderPolicy.mockResolvedValue(structuredClone(POLICY));
     render(CloudProviderPolicy);

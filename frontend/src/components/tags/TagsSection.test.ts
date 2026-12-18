@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import type { MediaFileDetail } from '$lib/types/media';
 import TagsSection from './TagsSection.svelte';
+import { defined } from '$testMocks/defined';
 
 const axiosMock = vi.hoisted(() => ({
   get: vi.fn(),
@@ -55,7 +56,7 @@ describe('TagsSection (#335 tag update forwarding)', () => {
     await fireEvent.click(removeButton);
 
     await waitFor(() => expect(onTagsUpdated).toHaveBeenCalledTimes(1));
-    expect((onTagsUpdated.mock.calls[0][0] as CustomEvent).detail).toEqual({ tags: [] });
+    expect((defined(onTagsUpdated.mock.calls[0])[0] as CustomEvent).detail).toEqual({ tags: [] });
   });
 
   it('leaves the page-owned `file.tags` untouched — the page applies the update', async () => {

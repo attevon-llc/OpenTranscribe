@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import OIDCSettings from './OIDCSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 /**
  * The generated callback URL is the `redirect_uri` the identity provider navigates the
@@ -54,7 +55,10 @@ describe('OIDC panel — Auto-detect generates the SPA login page', () => {
     await clickAutoDetect();
     await fireEvent.click(screen.getByRole('button', { name: 'settings.oidc.saveConfiguration' }));
 
-    const payload = (onSave.mock.calls[0][0] as CustomEvent).detail as Record<string, unknown>;
+    const payload = (defined(onSave.mock.calls[0])[0] as CustomEvent).detail as Record<
+      string,
+      unknown
+    >;
     expect(payload.oidc_callback_url).toBe(`${window.location.origin}/login`);
   });
 });

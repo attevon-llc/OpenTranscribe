@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).englishLocale());
-vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 const api = vi.hoisted(() => ({
   getUpgradeStatus: vi.fn(),

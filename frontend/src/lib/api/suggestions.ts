@@ -83,15 +83,3 @@ export async function getAISuggestions(fileId: string): Promise<AISuggestions | 
     throw error;
   }
 }
-
-/**
- * Trigger AI suggestion extraction for a file
- */
-export async function extractAISuggestions(
-  fileId: string,
-  forceRegenerate: boolean = false
-): Promise<void> {
-  await axiosInstance.post(`/files/${fileId}/extract`, {
-    force_regenerate: forceRegenerate,
-  });
-}

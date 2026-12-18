@@ -20,7 +20,7 @@ vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ code: null })
 );
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import {
   getSearchOrphanCounts,

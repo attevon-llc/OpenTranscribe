@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import LDAPSettings from './LDAPSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 function renderPanel(config: Record<string, unknown>, onSave = vi.fn(), onTest = vi.fn()) {
   render(LDAPSettings, {
@@ -15,7 +16,7 @@ function renderPanel(config: Record<string, unknown>, onSave = vi.fn(), onTest =
 
 function payload(handler: ReturnType<typeof vi.fn>): Record<string, unknown> {
   expect(handler).toHaveBeenCalledTimes(1);
-  return (handler.mock.calls[0][0] as CustomEvent).detail as Record<string, unknown>;
+  return (defined(handler.mock.calls[0])[0] as CustomEvent).detail as Record<string, unknown>;
 }
 
 describe('LDAP panel: directory certificate verification', () => {

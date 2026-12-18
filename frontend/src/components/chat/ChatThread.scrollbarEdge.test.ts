@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { defined } from '$testMocks/defined';
 
 const page = readFileSync(
   resolve(__dirname, '../../routes/chat/[[conversationId]]/+page.svelte'),
@@ -16,7 +17,7 @@ const thread = readFileSync(resolve(__dirname, './ChatThread.svelte'), 'utf8');
 function rule(src: string, selector: string): string {
   const m = src.match(new RegExp(`(?:^|\\n)\\s*${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`));
   if (!m) throw new Error(`rule ${selector} not found`);
-  return m[1];
+  return defined(m[1]);
 }
 
 describe('chat scrollbar edge', () => {

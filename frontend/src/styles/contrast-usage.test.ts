@@ -33,6 +33,7 @@ import {
   type Theme,
   type TokenSets,
 } from './themeTokens';
+import { defined } from '$testMocks/defined';
 
 const SRC = path.resolve(__dirname, '..');
 const STYLES = path.join(SRC, 'styles');
@@ -70,10 +71,12 @@ const rel = (p: string) => path.relative(SRC, p).split(path.sep).join('/');
 function ruleBodies(file: string): string[] {
   let text = fs.readFileSync(file, 'utf8');
   if (file.endsWith('.svelte')) {
-    text = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+    text = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)]
+      .map((m) => defined(m[1]))
+      .join('\n');
   }
   text = text.replace(/\/\*[\s\S]*?\*\//g, '');
-  return [...text.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]);
+  return [...text.matchAll(/\{([^{}]*)\}/g)].map((m) => defined(m[1]));
 }
 
 /** A background: a token name, or `rgba(var(--x-rgb), a)` as `{ rgb, alpha }`. */
@@ -95,9 +98,9 @@ interface Use {
 
 /** The `[fg, bg]` pairs one rule body sets; a text-role fg with no background gets `null`. */
 function pairsInRule(body: string): [string, Bg | null][] {
-  const fgs = [...body.matchAll(FG_RE)].map((m) => m[1]);
+  const fgs = [...body.matchAll(FG_RE)].map((m) => defined(m[1]));
   const bgs: Bg[] = [...body.matchAll(BG_RE)].map((m) =>
-    m[1] ? { token: m[1] } : { rgb: m[2], alpha: Number(m[3]) }
+    m[1] ? { token: m[1] } : { rgb: defined(m[2]), alpha: Number(defined(m[3])) }
   );
   if (bgs.length) return fgs.flatMap((fg) => bgs.map((bg): [string, Bg] => [fg, bg]));
   return fgs.filter((fg) => TEXT_ROLE.test(fg)).map((fg): [string, null] => [fg, null]);
@@ -233,7 +236,9 @@ function opacityOnText(): string[] {
   for (const file of walk(SRC)) {
     let text = fs.readFileSync(file, 'utf8');
     if (file.endsWith('.svelte')) {
-      text = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+      text = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)]
+        .map((m) => defined(m[1]))
+        .join('\n');
     }
     text = text.replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [, prelude = '', body = ''] of text.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {

@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import type { MediaFile, MediaFileStatus } from './media';
+import { defined } from '$testMocks/defined';
 
 const BACKEND_ENUM_PATH = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -45,7 +46,7 @@ function readBackendFileStatuses(): string[] {
   const nextTopLevel = rest.slice(1).search(/\n(class |def )/);
   const body = nextTopLevel === -1 ? rest : rest.slice(0, nextTopLevel + 1);
 
-  return [...body.matchAll(/^\s{4}[A-Z_]+\s*=\s*"([a-z_]+)"/gm)].map((m) => m[1]);
+  return [...body.matchAll(/^\s{4}[A-Z_]+\s*=\s*"([a-z_]+)"/gm)].map((m) => defined(m[1]));
 }
 
 describe('MediaFileStatus', () => {

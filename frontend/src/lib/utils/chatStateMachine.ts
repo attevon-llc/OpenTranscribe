@@ -23,7 +23,6 @@ const PROGRESSION: readonly StreamStatus[] = [
 
 /**
  * Whether a status change should be applied.
- *
  * @param from - Current stream status.
  * @param to - Status implied by an incoming event.
  * @returns True when the transition is legal; false means the event is stale

@@ -61,6 +61,7 @@ import { selectFile, sizedFile } from '$testMocks/fileUploaderMocks';
 import { recordingStore } from '$stores/live/recording';
 import { DEFAULT_TRANSCRIPTION_SETTINGS } from '$lib/api/transcriptionSettings';
 import { mockAxios } from '$testMocks/serviceMocks';
+import { defined } from '$testMocks/defined';
 
 const PREVIOUS_VALUES_KEY = 'opentr:uploadPreviousValues';
 
@@ -233,7 +234,7 @@ describe('single-file audio extraction', () => {
     await fireEvent.click(container.querySelector('.nav-submit') as HTMLElement);
 
     expect(mockExtractAndQueue).toHaveBeenCalledTimes(1);
-    const [, params, organize] = mockExtractAndQueue.mock.calls[0];
+    const [, params, organize] = defined(mockExtractAndQueue.mock.calls[0]);
     expect(params.voiceprintConsent).toBe('granted');
     expect(organize.tagNames).toEqual(['board']);
   });

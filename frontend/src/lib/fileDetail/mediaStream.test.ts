@@ -18,6 +18,7 @@ const capabilities = vi.hoisted(() => ({ cannotPlay: vi.fn(), cannotDecodeStream
 vi.mock('$lib/player/capabilities', () => capabilities);
 
 import { createMediaStream, createMediaStreamController } from './mediaStream';
+import { defined } from '$testMocks/defined';
 
 const stopFns: Array<ReturnType<typeof vi.fn>> = [];
 
@@ -92,11 +93,11 @@ describe('createMediaStream', () => {
 
     await stream.open('f1', true);
     expect(mocks.clearMediaUrlCache).not.toHaveBeenCalled();
-    expect(mocks.createUrlRefresher.mock.calls[0][2]).toBe(60);
+    expect(defined(mocks.createUrlRefresher.mock.calls[0])[2]).toBe(60);
 
     mocks.getCachedUrlInfo.mockReturnValueOnce(null);
     expect(await stream.open('f1')).toMatchObject({ contentType: '', playbackMode: null });
-    expect(mocks.createUrlRefresher.mock.calls[1][2]).toBe(300);
+    expect(defined(mocks.createUrlRefresher.mock.calls[1])[2]).toBe(300);
     vi.restoreAllMocks();
   });
 

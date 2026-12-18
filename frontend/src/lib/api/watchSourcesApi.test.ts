@@ -20,6 +20,7 @@ import {
   getAvailableEmailConfigs,
   linkEmailConfig,
 } from './watchSourcesApi';
+import { defined } from '$testMocks/defined';
 
 describe('watchSourcesApi', () => {
   it('maps source types to human labels', () => {
@@ -100,7 +101,7 @@ describe('getWatchSourceFiles', () => {
     // The envelope is returned intact — the table pages off `next_cursor`, so a client
     // that sent the right query and dropped the paging field would still break it.
     expect(result.next_cursor).toBe('c3');
-    expect(result.files[0].filename).toBe('2026-board-meeting.mp4');
+    expect(defined(result.files[0]).filename).toBe('2026-board-meeting.mp4');
   });
 });
 
@@ -133,7 +134,7 @@ describe('retryWatchSourceFiles', () => {
     });
     const result = await retryWatchSourceFiles('w1', ['f1', 'f2']);
     expect(result.results.map((r) => r.success)).toEqual([true, false]);
-    expect(result.results[1].error).toContain('cannot be retried');
+    expect(defined(result.results[1]).error).toContain('cannot be retried');
   });
 });
 
@@ -163,8 +164,8 @@ describe('getEmailLinks', () => {
     });
     const links = await getEmailLinks('w1');
     expect(mockInstance.get).toHaveBeenCalledWith('/watch-sources/w1/emails');
-    expect(links[0].notify_on_success).toBe(false);
-    expect(links[0].notify_on_error).toBe(true);
+    expect(defined(links[0]).notify_on_success).toBe(false);
+    expect(defined(links[0]).notify_on_error).toBe(true);
   });
 
   it('answers an empty array when the body is null', async () => {
@@ -192,7 +193,7 @@ describe('getAvailableEmailConfigs', () => {
     });
     const options = await getAvailableEmailConfigs('w1');
     expect(mockInstance.get).toHaveBeenCalledWith('/watch-sources/w1/emails/available');
-    expect(options[0].has_default_recipients).toBe(false);
+    expect(defined(options[0]).has_default_recipients).toBe(false);
   });
 });
 

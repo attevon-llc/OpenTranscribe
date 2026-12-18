@@ -13,7 +13,6 @@ export const MEDIA_URL_REGEX = /^https?:\/\/.+$/;
 
 /**
  * Check one file picked in the single-file wizard.
- *
  * @returns `file: null` with an error when it cannot be used; otherwise the file, plus a
  *   soft warning for very large ones (accepted, just slow).
  */

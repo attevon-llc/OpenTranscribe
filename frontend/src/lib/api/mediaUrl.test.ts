@@ -15,7 +15,6 @@ import {
   getMediaStreamUrl,
   getCachedUrlInfo,
   clearMediaUrlCache,
-  getMediaStreamUrlsBatch,
   createUrlRefresher,
   MediaPreparingError,
   openPlaybackSession,
@@ -119,39 +118,6 @@ describe('getCachedUrlInfo / clearMediaUrlCache', () => {
     clearMediaUrlCache();
 
     expect(getCachedUrlInfo('file-1', 'video')).toBeNull();
-  });
-});
-
-describe('getMediaStreamUrlsBatch', () => {
-  it('serves cached entries and fetches only the uncached ones', async () => {
-    mockInstance.get.mockResolvedValue({
-      data: { url: 'https://s3/cached', expires_in: 3600, content_type: 'image/jpeg' },
-    });
-    await getMediaStreamUrl('file-1', 'thumbnail'); // pre-warm the cache
-    mockInstance.get.mockClear();
-
-    mockInstance.get.mockResolvedValue({
-      data: { url: 'https://s3/fresh', expires_in: 3600, content_type: 'image/jpeg' },
-    });
-    const results = await getMediaStreamUrlsBatch(['file-1', 'file-2'], 'thumbnail');
-
-    expect(mockInstance.get).toHaveBeenCalledTimes(1); // only file-2
-    expect(results.get('file-1')).toBe('https://s3/cached');
-    expect(results.get('file-2')).toBe('https://s3/fresh');
-  });
-
-  it('tolerates one file failing without failing the whole batch', async () => {
-    mockInstance.get.mockImplementation((url: string) => {
-      if (url.includes('bad-file')) return Promise.reject(new Error('403'));
-      return Promise.resolve({
-        data: { url: 'https://s3/good', expires_in: 3600, content_type: 'image/jpeg' },
-      });
-    });
-
-    const results = await getMediaStreamUrlsBatch(['good-file', 'bad-file'], 'thumbnail');
-
-    expect(results.get('good-file')).toBe('https://s3/good');
-    expect(results.has('bad-file')).toBe(false);
   });
 });
 

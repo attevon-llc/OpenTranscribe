@@ -39,6 +39,7 @@ vi.mock('$stores/locale', () => ({
 
 import WatchSourceFilesTable from './WatchSourceFilesTable.svelte';
 import type { WatchSourceFile } from '$lib/api/watchSourcesApi';
+import { defined } from '$testMocks/defined';
 
 function file(overrides: Partial<WatchSourceFile> = {}): WatchSourceFile {
   return {
@@ -165,7 +166,7 @@ describe('events', () => {
     await fireEvent.click(screen.getByText('settings.watchSources.files.retry'));
 
     expect(onRetry).toHaveBeenCalledTimes(1);
-    expect(onRetry.mock.calls[0][0].detail.uuid).toBe('f1');
+    expect(defined(onRetry.mock.calls[0])[0].detail.uuid).toBe('f1');
   });
 
   it('disables both actions while that row is in flight', () => {
@@ -179,6 +180,6 @@ describe('events', () => {
 
     await fireEvent.click(screen.getByLabelText('settings.watchSources.files.selectAll'));
 
-    expect(onToggleAll.mock.calls[0][0].detail).toBe(true);
+    expect(defined(onToggleAll.mock.calls[0])[0].detail).toBe(true);
   });
 });

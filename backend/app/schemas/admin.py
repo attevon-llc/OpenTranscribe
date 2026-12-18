@@ -1,6 +1,4 @@
-"""
-Pydantic schemas for admin settings
-"""
+"""Pydantic schemas for admin settings"""
 
 import re
 import uuid as uuid_pkg

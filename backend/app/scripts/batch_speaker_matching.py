@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Batch process existing speakers to find and store cross-video matches.
+"""Batch process existing speakers to find and store cross-video matches.
 This script can be run manually to process speakers that were added before
 the matching system was implemented.
 """

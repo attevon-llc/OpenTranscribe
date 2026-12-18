@@ -1,5 +1,4 @@
-"""
-SQLAlchemy models for AI-powered tag and collection suggestions
+"""SQLAlchemy models for AI-powered tag and collection suggestions
 
 Simplified model for LLM-powered tag and collection suggestions from transcripts (Issue #79).
 """
@@ -31,8 +30,7 @@ if TYPE_CHECKING:
 
 
 class TopicSuggestion(OwnerSinceMixin, Base):
-    """
-    AI-generated tag and collection suggestions for a media file
+    """AI-generated tag and collection suggestions for a media file
 
     Stores LLM-suggested tags and collections for user review and approval.
     Suggestions are stored as JSONB arrays for simplicity.

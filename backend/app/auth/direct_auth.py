@@ -1,5 +1,4 @@
-"""
-Direct database authentication: the local-password check on a Core connection.
+"""Direct database authentication: the local-password check on a Core connection.
 This bypasses the SQLAlchemy ORM relationships to ensure login works.
 """
 
@@ -187,8 +186,7 @@ def _verify_and_upgrade_password(
 
 
 def direct_authenticate_user(email: str, password: str) -> dict | None:
-    """
-    Directly authenticate a user by email and password using a Core connection.
+    """Directly authenticate a user by email and password using a Core connection.
 
     This function provides a direct database authentication mechanism that bypasses
     the SQLAlchemy ORM, which can sometimes have relationship loading issues.

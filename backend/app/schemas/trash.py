@@ -1,5 +1,6 @@
 """Wire contracts of the trash routes (issue #1101). Ids are uuids; no filename is audited, but
-the list shows the caller the filename of a file they may already restore."""
+the list shows the caller the filename of a file they may already restore.
+"""
 
 from __future__ import annotations
 

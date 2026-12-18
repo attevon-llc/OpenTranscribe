@@ -1,5 +1,4 @@
-"""
-Task recovery and monitoring configuration.
+"""Task recovery and monitoring configuration.
 
 This module centralizes all configuration related to task recovery,
 monitoring thresholds, and recovery policies.

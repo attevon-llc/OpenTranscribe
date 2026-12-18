@@ -150,7 +150,8 @@ def erase_identifier(identifier: str) -> int:
 
 def identifier_has_record(identifier: str) -> bool:
     """Whether a lockout record for ``identifier`` exists (the erasure post-check). Raises if
-    the store cannot be read, so the caller reports unverified rather than absent."""
+    the store cannot be read, so the caller reports unverified rather than absent.
+    """
     key = _lockout_key(_normalize_identifier(identifier))
     store = _get_store()
     present = store.get(key) is not None

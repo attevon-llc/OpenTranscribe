@@ -62,8 +62,7 @@ def _evict_lru_ocsp_cache() -> None:
 
 
 def _get_ocsp_cache(serial_number: str) -> bool | None:
-    """
-    Get cached OCSP result for a certificate.
+    """Get cached OCSP result for a certificate.
 
     Uses LRU eviction - accessed entries are moved to end of cache.
 
@@ -86,8 +85,7 @@ def _get_ocsp_cache(serial_number: str) -> bool | None:
 
 
 def _set_ocsp_cache(serial_number: str, is_revoked: bool, ttl_seconds: int) -> None:
-    """
-    Cache OCSP result for a certificate.
+    """Cache OCSP result for a certificate.
 
     Uses LRU eviction when cache exceeds PKI_OCSP_CACHE_MAX_SIZE.
 
@@ -110,8 +108,7 @@ def _get_ocsp_responder_cert(
     issuer_cert: x509.Certificate,
     serial_str: str,
 ) -> x509.Certificate | None:
-    """
-    Get and validate the OCSP responder certificate.
+    """Get and validate the OCSP responder certificate.
 
     Args:
         ocsp_response: The parsed OCSP response
@@ -144,8 +141,7 @@ def _get_ocsp_responder_cert(
 
 
 def _get_hash_algorithm_for_sig_oid(sig_alg_oid: ObjectIdentifier) -> hashes.HashAlgorithm | None:
-    """
-    Get the hash algorithm for a signature algorithm OID.
+    """Get the hash algorithm for a signature algorithm OID.
 
     Args:
         sig_alg_oid: The signature algorithm OID
@@ -176,8 +172,7 @@ def _verify_signature_by_key_type(
     hash_algorithm: hashes.HashAlgorithm,
     serial_str: str,
 ) -> bool:
-    """
-    Verify a signature using the appropriate method for the key type.
+    """Verify a signature using the appropriate method for the key type.
 
     Args:
         public_key: The public key to verify with
@@ -224,8 +219,7 @@ def _verify_ocsp_signature(
     issuer_cert: x509.Certificate,
     serial_str: str,
 ) -> bool:
-    """
-    Verify the signature on an OCSP response.
+    """Verify the signature on an OCSP response.
 
     The OCSP response must be signed by either:
     1. The issuer CA directly, or
@@ -290,8 +284,7 @@ def _verify_ocsp_signature(
 
 
 def _get_ocsp_url(cert: x509.Certificate) -> str | None:
-    """
-    Extract OCSP responder URL from certificate.
+    """Extract OCSP responder URL from certificate.
 
     Args:
         cert: The certificate to extract URL from
@@ -320,8 +313,7 @@ def _build_ocsp_request(
     cert: x509.Certificate,
     issuer_cert: x509.Certificate,
 ) -> bytes | None:
-    """
-    Build an OCSP request for the given certificate.
+    """Build an OCSP request for the given certificate.
 
     Args:
         cert: The certificate to check
@@ -341,8 +333,7 @@ def _build_ocsp_request(
 
 
 def _send_ocsp_request(ocsp_url: str, ocsp_request_data: bytes) -> bytes | None:
-    """
-    Send an OCSP request and return the response.
+    """Send an OCSP request and return the response.
 
     Args:
         ocsp_url: The OCSP responder URL
@@ -414,8 +405,7 @@ def _parse_ocsp_response(
     issuer_cert: x509.Certificate,
     cert: x509.Certificate,
 ) -> bool | None:
-    """
-    Parse OCSP response and determine revocation status.
+    """Parse OCSP response and determine revocation status.
 
     The answer counts only when its CertID names ``cert`` (serial, issuer name hash and
     issuer key hash) and it is inside its validity window; anything else is
@@ -483,8 +473,7 @@ def _parse_ocsp_response(
 
 
 def _check_ocsp(cert: x509.Certificate, issuer_cert: x509.Certificate) -> bool | None:
-    """
-    Check certificate revocation status via OCSP.
+    """Check certificate revocation status via OCSP.
 
     Args:
         cert: The certificate to check

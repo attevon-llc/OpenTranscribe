@@ -1,5 +1,6 @@
 """Wire contract of the erasure receipt API (issue #1353): counts keyed by store name, never
-personal data. No subject id is exposed; the ledger uuid is the reference."""
+personal data. No subject id is exposed; the ledger uuid is the reference.
+"""
 
 from datetime import datetime
 from uuid import UUID

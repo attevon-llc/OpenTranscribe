@@ -1,7 +1,5 @@
 #!/usr/bin/env python
-"""
-Direct database inspection script to check tag tables
-"""
+"""Direct database inspection script to check tag tables"""
 
 import logging
 

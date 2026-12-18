@@ -1,5 +1,4 @@
-"""
-System Settings SQLAlchemy model.
+"""System Settings SQLAlchemy model.
 
 Provides a key-value store for system-wide configuration settings.
 """
@@ -18,8 +17,7 @@ from app.db.base import Base
 
 
 class SystemSettings(Base):
-    """
-    System-wide key-value settings storage.
+    """System-wide key-value settings storage.
 
     Used for global configuration that applies to all users,
     such as transcription retry limits and garbage cleanup thresholds.

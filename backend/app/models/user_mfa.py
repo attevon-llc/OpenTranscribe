@@ -1,5 +1,4 @@
-"""
-User MFA (Multi-Factor Authentication) SQLAlchemy model.
+"""User MFA (Multi-Factor Authentication) SQLAlchemy model.
 
 Stores TOTP secrets and backup codes for users who have enabled MFA.
 Compliant with FedRAMP IA-2 multi-factor authentication requirements.
@@ -29,8 +28,7 @@ if TYPE_CHECKING:
 
 
 class UserMFA(Base):
-    """
-    Model for storing user MFA configuration.
+    """Model for storing user MFA configuration.
 
     Each user can have at most one MFA record. The TOTP secret is stored
     encrypted and backup codes are stored as hashed values for security.

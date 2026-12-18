@@ -1,5 +1,4 @@
-"""
-Error classification system for media file processing.
+"""Error classification system for media file processing.
 
 Categorizes errors as permanent or retriable to enable smart retry decisions
 and prevent wasting retries on permanent failures like private/removed videos.

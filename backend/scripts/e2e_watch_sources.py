@@ -48,7 +48,8 @@ _results: list[tuple[str, bool, str]] = []
 
 def _settle(path: Path) -> None:
     """Backdate mtime past the file-stability window so the scan treats the file
-    as fully written (otherwise a just-created file is skipped as 'still writing')."""
+    as fully written (otherwise a just-created file is skipped as 'still writing').
+    """
     import os
 
     past = time.time() - 600

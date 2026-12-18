@@ -59,8 +59,7 @@ def _evict_lru_crl_cache() -> None:
 
 
 def _get_crl_cache(url: str) -> x509.CertificateRevocationList | None:
-    """
-    Get cached CRL for a distribution point URL.
+    """Get cached CRL for a distribution point URL.
 
     Uses LRU eviction - accessed entries are moved to end of cache.
 
@@ -83,8 +82,7 @@ def _get_crl_cache(url: str) -> x509.CertificateRevocationList | None:
 
 
 def _set_crl_cache(url: str, crl: x509.CertificateRevocationList) -> None:
-    """
-    Cache CRL for a distribution point URL.
+    """Cache CRL for a distribution point URL.
 
     Uses LRU eviction when cache exceeds PKI_CRL_CACHE_MAX_SIZE.
 
@@ -103,8 +101,7 @@ def _set_crl_cache(url: str, crl: x509.CertificateRevocationList) -> None:
 
 
 def _load_issuer_certificate() -> x509.Certificate | None:
-    """
-    Load the issuer (CA) certificate from the configured path.
+    """Load the issuer (CA) certificate from the configured path.
 
     Returns:
         Issuer certificate or None if not configured or failed to load
@@ -130,8 +127,7 @@ def _verify_crl_signature(
     crl: x509.CertificateRevocationList,
     issuer_cert: x509.Certificate,
 ) -> bool:
-    """
-    Verify the signature on a CRL using the issuer certificate.
+    """Verify the signature on a CRL using the issuer certificate.
 
     Args:
         crl: The CRL to verify
@@ -164,8 +160,7 @@ def _verify_crl_signature(
 
 
 def _get_crl_urls(cert: x509.Certificate) -> list[str] | None:
-    """
-    Extract CRL distribution point URLs from certificate.
+    """Extract CRL distribution point URLs from certificate.
 
     Args:
         cert: The certificate to extract URLs from
@@ -192,8 +187,7 @@ def _get_crl_urls(cert: x509.Certificate) -> list[str] | None:
 
 
 def _download_crl(crl_url: str) -> bytes | None:
-    """
-    Download CRL data from a distribution point.
+    """Download CRL data from a distribution point.
 
     Args:
         crl_url: The CRL distribution point URL
@@ -224,8 +218,7 @@ def _parse_and_verify_crl(
     crl_url: str,
     issuer_cert: x509.Certificate | None,
 ) -> x509.CertificateRevocationList | None:
-    """
-    Parse CRL data and verify its signature.
+    """Parse CRL data and verify its signature.
 
     Args:
         crl_data: Raw CRL data bytes
@@ -290,8 +283,7 @@ def _get_or_download_crl(
     crl_url: str,
     issuer_cert: x509.Certificate | None,
 ) -> x509.CertificateRevocationList | None:
-    """
-    Get CRL from cache or download and cache it.
+    """Get CRL from cache or download and cache it.
 
     Args:
         crl_url: The CRL distribution point URL
@@ -326,8 +318,7 @@ def _check_crl(
     cert: x509.Certificate,
     issuer_cert: x509.Certificate | None = None,
 ) -> bool | None:
-    """
-    Check certificate revocation status via CRL.
+    """Check certificate revocation status via CRL.
 
     Args:
         cert: The certificate to check
@@ -368,8 +359,7 @@ def _check_crl(
 
 
 def _check_revocation(cert: x509.Certificate) -> tuple[bool, str]:
-    """
-    Check certificate revocation status using OCSP (preferred) then CRL fallback.
+    """Check certificate revocation status using OCSP (preferred) then CRL fallback.
 
     Args:
         cert: The certificate to check

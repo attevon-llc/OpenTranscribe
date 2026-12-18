@@ -44,7 +44,8 @@ class GroupMappingCreate(GroupMappingBase):
 
 class GroupMappingUpdate(BaseModel):
     """All-optional patch. ``group_uuid``/``grants_role`` can only be cleared to
-    ``None`` while the other half remains set — the service re-checks the pair."""
+    ``None`` while the other half remains set — the service re-checks the pair.
+    """
 
     claim_value: str | None = Field(None, min_length=1, max_length=1024)
     group_uuid: UUID | None = None

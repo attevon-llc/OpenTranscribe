@@ -83,7 +83,7 @@ class ElitrBenchAdapter(CorpusAdapter):
 
     @cached_property
     def _qa_by_meeting(self) -> dict[str, list[dict[str, str]]]:
-        """meeting id -> its QA records, from both splits (dev + test2)."""
+        """Meeting id -> its QA records, from both splits (dev + test2)."""
         out: dict[str, list[dict[str, str]]] = {}
         for split in ("dev", "test2"):
             path = self.root / "data" / f"elitr-bench-qa_{split}.json"

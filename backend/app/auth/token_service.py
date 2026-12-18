@@ -1,5 +1,4 @@
-"""
-Token service for refresh token management and token revocation.
+"""Token service for refresh token management and token revocation.
 
 Implements FedRAMP AC-12 compliant token management:
 - Refresh token creation and validation
@@ -67,8 +66,7 @@ USER_REVOCATION_EPOCH_PREFIX = "revoked:user:"
 
 
 class TokenService(RefreshTokenOps):
-    """
-    Service for managing refresh tokens and token revocation.
+    """Service for managing refresh tokens and token revocation.
 
     Provides methods for:
     - Creating refresh tokens with database persistence
@@ -177,8 +175,7 @@ class TokenService(RefreshTokenOps):
 
     @staticmethod
     def _hash_token(token: str) -> str:
-        """
-        Hash token using SHA-512 for FIPS 140-3 compliance.
+        """Hash token using SHA-512 for FIPS 140-3 compliance.
 
         Args:
             token: The token string to hash
@@ -189,8 +186,7 @@ class TokenService(RefreshTokenOps):
         return hashlib.sha512(token.encode()).hexdigest()
 
     def verify_token_with_fallback(self, token: str) -> dict:
-        """
-        Verify a refresh token's signature, accepting the dual-algorithm set.
+        """Verify a refresh token's signature, accepting the dual-algorithm set.
 
         The accepted algorithms come from ``core.security.accepted_algorithms`` —
         the single owner of that question, shared with ``auth.token_verify.verify_token``
@@ -222,8 +218,7 @@ class TokenService(RefreshTokenOps):
         return dict(token_obj.claims)
 
     def revoke_token(self, db: Session, jti: str, expires_at: datetime | None = None) -> None:
-        """
-        Revoke a token, recording it in the database first and the cache second.
+        """Revoke a token, recording it in the database first and the cache second.
 
         ``refresh_token.revoked_at`` is the durable record and Redis is a cache of
         it (readers fall back to the row while Redis is unreachable), so the row is
@@ -393,8 +388,7 @@ class TokenService(RefreshTokenOps):
     def revoke_all_user_tokens_in_transaction(
         self, db: Session, user_id: int, user_uuid: str | None = None, reason: str | None = None
     ) -> int:
-        """
-        Revoke all refresh tokens for a user **without** committing.
+        """Revoke all refresh tokens for a user **without** committing.
 
         The caller owns the transaction and MUST commit. Exceptions propagate
         rather than being swallowed, so a caller that is changing credentials in
@@ -480,8 +474,7 @@ class TokenService(RefreshTokenOps):
         user_uuid: str | None = None,
         issued_at: int | None = None,
     ) -> bool:
-        """
-        Check if a token JTI is on the revocation blacklist.
+        """Check if a token JTI is on the revocation blacklist.
 
         Redis is a **cache** here, not the system of record: ``refresh_token``
         carries a durable ``revoked_at``. So when Redis is unreachable this does
@@ -551,8 +544,7 @@ class TokenService(RefreshTokenOps):
         )
 
     def cleanup_expired_tokens(self, db: Session) -> int:
-        """
-        Remove expired refresh tokens from database.
+        """Remove expired refresh tokens from database.
 
         Run daily by the ``auth.cleanup_expired_refresh_tokens`` beat task
         (``tasks/token_cleanup.py``). A failure propagates: returning 0 would make a
@@ -570,8 +562,7 @@ class TokenService(RefreshTokenOps):
         return deleted
 
     def get_user_active_sessions(self, db: Session, user_id: int) -> list[dict]:
-        """
-        Get all active (non-revoked, non-expired) sessions for a user.
+        """Get all active (non-revoked, non-expired) sessions for a user.
 
         Useful for displaying active sessions in user settings.
 

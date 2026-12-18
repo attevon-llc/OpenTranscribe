@@ -105,7 +105,6 @@ def install_audit_maintenance_switch(engine: Engine) -> Engine:
     for the ``SET`` so it is not rolled back with the driver's implicit transaction (psycopg2
     opens one on first execute) and so it persists for the whole session.
     """
-
     event.listen(engine, "connect", set_audit_maintenance_on_connect)
     return engine
 

@@ -1,6 +1,4 @@
-"""
-Pydantic schemas for AI summarization prompt management
-"""
+"""Pydantic schemas for AI summarization prompt management"""
 
 from datetime import datetime
 from uuid import UUID

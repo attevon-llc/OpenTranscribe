@@ -1,5 +1,4 @@
-"""
-Pydantic schemas for organization context settings.
+"""Pydantic schemas for organization context settings.
 
 These schemas define the request/response models for user-level organization
 context that is injected into LLM system prompts during summarization.
@@ -15,8 +14,7 @@ from app.core.constants.summaries import ORG_CONTEXT_MAX_LENGTH
 
 
 class OrganizationContextSettings(BaseModel):
-    """
-    Response schema for user organization context settings.
+    """Response schema for user organization context settings.
 
     Contains the organization context text and toggle preferences.
     """
@@ -59,8 +57,7 @@ class OrganizationContextSettings(BaseModel):
 
 
 class OrganizationContextUpdate(BaseModel):
-    """
-    Request schema for updating organization context settings.
+    """Request schema for updating organization context settings.
 
     All fields are optional - only provided fields will be updated.
     """

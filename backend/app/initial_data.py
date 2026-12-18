@@ -1,5 +1,4 @@
-"""
-Initial data setup for OpenTranscribe.
+"""Initial data setup for OpenTranscribe.
 
 Seeds the database with essential data on first startup:
 - Admin user account

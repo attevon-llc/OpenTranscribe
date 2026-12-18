@@ -1,6 +1,4 @@
-"""
-SQLAlchemy models for user LLM provider settings
-"""
+"""SQLAlchemy models for user LLM provider settings"""
 
 import uuid as uuid_pkg
 from datetime import datetime
@@ -36,8 +34,7 @@ ERROR_CODES: tuple[str, ...] = tuple(c.value for c in LLMErrorCode)
 
 
 class UserLLMSettings(Base):
-    """
-    Model for storing user-specific LLM provider configurations
+    """Model for storing user-specific LLM provider configurations
 
     Each user can have multiple LLM provider configurations. The active configuration
     is tracked via the UserSetting table with key 'active_llm_config_id'.

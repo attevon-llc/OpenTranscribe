@@ -44,8 +44,7 @@ OIDC_STATE_PREFIX = "oidc:state:"
 
 
 def get_redis_client() -> redis.Redis | None:
-    """
-    Get a Redis client connection.
+    """Get a Redis client connection.
 
     Returns:
         Optional[redis.Redis]: Redis client or None if unavailable.
@@ -70,8 +69,7 @@ def get_redis_client() -> redis.Redis | None:
 
 
 class InMemoryStore:
-    """
-    Thread-safe in-memory storage for fallback when Redis is unavailable.
+    """Thread-safe in-memory storage for fallback when Redis is unavailable.
 
     Warning:
         This store does not persist across restarts and does not work
@@ -228,8 +226,7 @@ def _get_store(*, clock: Callable[[], float] | None = None) -> Any:
 
 
 class OIDCStateStore:
-    """
-    Storage for OIDC state parameters during OAuth authorization flow.
+    """Storage for OIDC state parameters during OAuth authorization flow.
 
     Stores state values and associated data (like PKCE code verifiers) during
     the authorization flow. States are single-use and are deleted after retrieval.
@@ -347,8 +344,7 @@ class OIDCStateStore:
         return removed
 
     def store_state(self, state: str, data: dict, expires_seconds: int = 600) -> bool:
-        """
-        Store OIDC state with associated data.
+        """Store OIDC state with associated data.
 
         Args:
             state: Random state parameter for CSRF protection
@@ -393,8 +389,7 @@ class OIDCStateStore:
         return True
 
     def get_state(self, state: str) -> dict | None:
-        """
-        Retrieve and delete OIDC state data (single-use).
+        """Retrieve and delete OIDC state data (single-use).
 
         Args:
             state: State parameter to look up

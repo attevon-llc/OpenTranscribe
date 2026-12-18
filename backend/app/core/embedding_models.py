@@ -62,7 +62,8 @@ SPEAKER_EMBEDDING_DIMENSION = 256
 
 def get_speaker_index_v5() -> str:
     """Get the concrete v5 speaker index name (256-d community-1): the only index the ``speakers``
-    alias points at from v0.8.0, and where every speaker, profile and cluster document is written."""
+    alias points at from v0.8.0, and where every speaker, profile and cluster document is written.
+    """
     return f"{get_speaker_index()}_v5"
 
 

@@ -98,8 +98,7 @@ class RefreshTokenOps:
         enforce_concurrent_limit: bool = True,
         audit_stager: Callable[..., object] | None = None,
     ) -> tuple[str, RefreshToken]:
-        """
-        Create a new refresh token for a user.
+        """Create a new refresh token for a user.
 
         Creates a JWT refresh token with:
         - User UUID in 'sub' claim
@@ -271,8 +270,7 @@ class RefreshTokenOps:
     def verify_refresh_token(
         self, db: Session, token: str
     ) -> tuple[dict | None, RefreshToken | None]:
-        """
-        Verify a refresh token and return its payload.
+        """Verify a refresh token and return its payload.
 
         Validation steps:
         1. Decode and verify JWT signature
@@ -425,8 +423,7 @@ class RefreshTokenOps:
         user_agent: str | None = None,
         ip_address: str | None = None,
     ) -> tuple[str, RefreshToken]:
-        """
-        Rotate a refresh token by revoking the old one and creating a new one.
+        """Rotate a refresh token by revoking the old one and creating a new one.
 
         This implements OAuth 2.1 refresh token rotation best practice:
         - Claims (revokes) the old refresh token with one conditional UPDATE, so a

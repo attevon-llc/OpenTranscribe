@@ -104,7 +104,7 @@ class QMSumAdapter(CorpusAdapter):
 
     @cached_property
     def _ami_channels(self) -> dict[str, dict[str, str]]:
-        """meeting id -> {QMSum speaker label: NXT channel letter}, from AMI.
+        """Meeting id -> {QMSum speaker label: NXT channel letter}, from AMI.
 
         A thin, QMSum-role-keyed projection of :func:`~..nxt.read_meeting_channels` — every
         distractor meeting (:class:`~.ami.AMIDistractorAdapter`) needs the same

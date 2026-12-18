@@ -1,6 +1,4 @@
-"""
-Pydantic schemas for user LLM settings
-"""
+"""Pydantic schemas for user LLM settings"""
 
 import re
 from datetime import datetime

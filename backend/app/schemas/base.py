@@ -1,5 +1,4 @@
-"""
-Base Pydantic schemas for hybrid ID system.
+"""Base Pydantic schemas for hybrid ID system.
 
 Provides automatic UUID exposure for all response schemas.
 Internal database uses integer IDs for fast queries, external API uses UUIDs.
@@ -16,8 +15,7 @@ from pydantic import model_validator
 
 
 class UUIDBaseSchema(BaseModel):
-    """
-    Base schema for models with UUID public identifiers.
+    """Base schema for models with UUID public identifiers.
 
     All response schemas should inherit from this to get automatic
     UUID exposure to the external API.
@@ -75,8 +73,7 @@ class UUIDBaseSchema(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def prepare_uuid_response(cls, data: Any) -> Any:
-        """
-        Prepare model data for API response, ensuring uuid is properly exposed.
+        """Prepare model data for API response, ensuring uuid is properly exposed.
         Also maps foreign key UUIDs (user_id, media_file_id, etc.) from related models.
 
         This runs before Pydantic validation, allowing us to transform

@@ -1,5 +1,4 @@
-"""
-Password policy enforcement module (FedRAMP IA-5 compliant).
+"""Password policy enforcement module (FedRAMP IA-5 compliant).
 
 Implements NIST SP 800-63B password requirements:
 - Minimum length enforcement (default: 12 characters)
@@ -102,8 +101,7 @@ class PasswordValidationResult:
 
 
 class PasswordPolicy:
-    """
-    Password policy enforcement following FedRAMP IA-5 controls.
+    """Password policy enforcement following FedRAMP IA-5 controls.
 
     This class validates passwords against configurable requirements and
     manages password history to prevent reuse.
@@ -171,7 +169,8 @@ class PasswordPolicy:
     @property
     def is_preset(self) -> bool:
         """True under the ``basic`` and ``standard`` presets: fixed rules, no composition,
-        no expiry, history or minimum age, whatever the individual settings say."""
+        no expiry, history or minimum age, whatever the individual settings say.
+        """
         return self.profile in (PROFILE_BASIC, PROFILE_STANDARD)
 
     @property
@@ -292,8 +291,7 @@ class PasswordPolicy:
     def _check_character_requirements(
         self, password: str, mfa_protected: bool = False
     ) -> list[str]:
-        """
-        Check password against character complexity requirements.
+        """Check password against character complexity requirements.
 
         Validates length, uppercase, lowercase, digit, and special character
         requirements based on the configured policy settings.
@@ -346,8 +344,7 @@ class PasswordPolicy:
         email: str | None,
         full_name: str | None,
     ) -> list[str]:
-        """
-        Check that password doesn't contain personal information.
+        """Check that password doesn't contain personal information.
 
         Validates that the password doesn't contain the user's email username
         or parts of their name to prevent easily guessable passwords.
@@ -380,8 +377,7 @@ class PasswordPolicy:
         return errors
 
     def _check_common_patterns(self, password: str) -> list[str]:
-        """
-        Check password against common weak patterns.
+        """Check password against common weak patterns.
 
         Validates that the password doesn't match common patterns that make
         it easily guessable, such as starting with "password", "qwerty",
@@ -446,8 +442,7 @@ class PasswordPolicy:
         full_name: str | None = None,
         mfa_protected: bool = False,
     ) -> PasswordValidationResult:
-        """
-        Validate a password against the configured policy.
+        """Validate a password against the configured policy.
 
         Performs comprehensive validation including character requirements,
         personal information checks, and common pattern detection.
@@ -502,8 +497,7 @@ class PasswordPolicy:
         return result
 
     def get_policy_requirements(self) -> dict:
-        """
-        Get the current password policy requirements.
+        """Get the current password policy requirements.
 
         Returns:
             Dictionary describing current policy settings
@@ -581,8 +575,7 @@ def validate_password(
     full_name: str | None = None,
     mfa_protected: bool = False,
 ) -> PasswordValidationResult:
-    """
-    Validate a password against the configured policy.
+    """Validate a password against the configured policy.
 
     Convenience function that uses the global password policy instance.
 
@@ -599,8 +592,7 @@ def validate_password(
 
 
 def get_policy_requirements() -> dict:
-    """
-    Get the current password policy requirements.
+    """Get the current password policy requirements.
 
     Convenience function that uses the global password policy instance.
 

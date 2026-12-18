@@ -160,7 +160,7 @@ services:
     pull_policy: never
     build:
       context: ./docs-site
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.prod
     ports:
       - "${DOCS_PORT:-5183}:8080"
 

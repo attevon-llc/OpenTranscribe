@@ -814,12 +814,13 @@ CLI_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     # Repoints a file's storage_path and clears its playback_path.
     "scripts/split_shared_storage_paths.py::main": (
         "scripts/split_shared_storage_paths.py::split_shared_storage_paths",
+        "scripts/split_shared_storage_paths_queries.py::repoint_unprotected",
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
     ),
     # Writes match records and name suggestions onto existing speakers.
     "scripts/batch_speaker_matching.py::batch_process_speaker_matches": (
-        "scripts/batch_speaker_matching.py::still_unprotected",
-        "scripts/batch_speaker_matching.py::_on_unprotected_file",
+        "scripts/batch_speaker_matching_queries.py::still_unprotected",
+        "scripts/batch_speaker_matching_queries.py::_on_unprotected_file",
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
     ),
     # A re-run rewrites an injected file's row and segments. Its --purge goes through
@@ -827,6 +828,7 @@ CLI_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     "scripts/corpus_injection/__main__.py::main": (
         "scripts/corpus_injection/injector.py::inject_meeting",
         "scripts/corpus_injection/injector.py::_is_protected",
+        "scripts/corpus_injection/injector_queries.py::is_protected_file",
         "services/privacy/purge_file_guard.py::protected_file_pred",
     ),
 }

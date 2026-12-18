@@ -11,15 +11,14 @@ import json
 import shutil
 from pathlib import Path
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.media import FileStatus
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
-from app.models.speaker import Speaker
 from app.scripts.demo_seed.bundle import BundleError
 from app.scripts.demo_seed.bundle import _inside
+from app.scripts.demo_seed.export_queries import newest_completed_file
+from app.scripts.demo_seed.export_queries import ordered_segments
+from app.scripts.demo_seed.export_queries import speakers_by_id
 
 UNKNOWN_SPEAKER = "UNKNOWN"
 
@@ -28,26 +27,12 @@ def _find_file(db: Session, item: dict) -> MediaFile | None:
     """The newest completed file whose title or filename is the item's (as the chat generator does)."""
     names = {str(item["title"]), Path(str(item.get("media", ""))).name, f"{item['id']}"}
     names |= {f"{item['id']}{Path(str(item.get('media', ''))).suffix}"}
-    stmt = (
-        select(MediaFile)
-        .where(
-            MediaFile.status == FileStatus.COMPLETED,
-            (MediaFile.title.in_(names)) | (MediaFile.filename.in_(names)),
-        )
-        .order_by(MediaFile.id.desc())
-    )
-    return db.scalars(stmt).first()
+    return newest_completed_file(db, names)
 
 
 def _transcript(db: Session, media_file: MediaFile) -> dict:
-    speakers = {
-        s.id: s for s in db.scalars(select(Speaker).where(Speaker.media_file_id == media_file.id))
-    }
-    rows = db.scalars(
-        select(TranscriptSegment)
-        .where(TranscriptSegment.media_file_id == media_file.id)
-        .order_by(TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id)
-    )
+    speakers = speakers_by_id(db, media_file.id)
+    rows = ordered_segments(db, media_file.id)
     segments = []
     for row in rows:
         text = (row.text or "").strip()

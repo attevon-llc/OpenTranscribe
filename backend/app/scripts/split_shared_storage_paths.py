@@ -29,20 +29,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy.exc import SQLAlchemyError
 
 if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
+    pass
 
 logger = logging.getLogger(__name__)
-
-
-def _protected_ids(db: Session, file_ids: list[int]) -> set[int]:
-    """The held or quarantined files among ``file_ids`` (``purge_file_guard``)."""
-    from app.models.media import MediaFile
-    from app.services.privacy.purge_file_guard import protected_file_pred
-
-    if not file_ids:
-        return set()
-    rows = db.query(MediaFile.id).filter(MediaFile.id.in_(file_ids), protected_file_pred())
-    return {int(r[0]) for r in rows}
 
 
 def _rows_to_split(ids: list[int], protected: set[int]) -> tuple[list[int], int]:
@@ -62,8 +51,9 @@ def split_shared_storage_paths(*, apply: bool) -> dict[str, int]:
     from app.core.config import settings
     from app.db import object_key_indexes
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
-    from app.services.privacy.purge_file_guard import unprotected_file_pred
+    from app.scripts.split_shared_storage_paths_queries import filename_and_owner
+    from app.scripts.split_shared_storage_paths_queries import protected_ids
+    from app.scripts.split_shared_storage_paths_queries import repoint_unprotected
     from app.services.storage.minio_service import minio_client
     from app.utils.filename import get_safe_storage_filename
 
@@ -72,7 +62,7 @@ def split_shared_storage_paths(*, apply: bool) -> dict[str, int]:
         groups = object_key_indexes.duplicate_groups(
             db.connection(), object_key_indexes.STORAGE_PATH
         )
-        protected = _protected_ids(db, [i for _, ids in groups for i in ids])
+        protected = protected_ids(db, [i for _, ids in groups for i in ids])
     plan = [(key, _rows_to_split(ids, protected)) for key, ids in groups]
     report["groups"] = len(groups)
     report["rows_to_split"] = sum(len(split) for _, (split, _) in plan)
@@ -85,25 +75,14 @@ def split_shared_storage_paths(*, apply: bool) -> dict[str, int]:
         for file_id in split:
             try:
                 with session_scope() as db:
-                    row = (
-                        db.query(MediaFile.filename, MediaFile.user_id)
-                        .filter(MediaFile.id == file_id)
-                        .one()
-                    )
-                name = str(row[0] or key.rsplit("/", 1)[-1])
-                new_key = get_safe_storage_filename(name, int(row[1]), file_id)
+                    filename, owner_id = filename_and_owner(db, file_id)
+                name = str(filename or key.rsplit("/", 1)[-1])
+                new_key = get_safe_storage_filename(name, owner_id, file_id)
                 # The copy runs with no transaction open.
                 minio_client.copy_object(bucket, new_key, CopySource(bucket, key))
                 with session_scope() as db:
                     # Held or quarantined since the plan was read: leave the row as it stands.
-                    updated = (
-                        db.query(MediaFile)
-                        .filter(MediaFile.id == file_id, unprotected_file_pred())
-                        .update(
-                            {"storage_path": new_key, "playback_path": None},
-                            synchronize_session=False,
-                        )
-                    )
+                    updated = repoint_unprotected(db, file_id, new_key)
                     db.commit()
                 if updated:
                     report["split"] += 1

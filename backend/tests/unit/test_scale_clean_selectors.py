@@ -6,7 +6,7 @@ import re
 
 from sqlalchemy.dialects import postgresql
 
-from app.scripts.scale_dataset import clean as cleaner
+from app.scripts.scale_dataset import clean_queries
 from app.scripts.scale_dataset.ids import org_slug_regex
 
 
@@ -24,7 +24,7 @@ def test_the_dataset_id_is_escaped() -> None:
 
 def test_the_organization_predicate_is_a_regex_match_on_the_exact_pattern() -> None:
     sql = str(
-        cleaner._orgs("a").compile(
+        clean_queries._orgs("a").compile(
             dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
         )
     )

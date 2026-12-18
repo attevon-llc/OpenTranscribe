@@ -31,12 +31,12 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
 
-from app.models.erasure import ErasureLedgerEntry
-from app.models.media import MediaFile
-from app.models.user import User
 from app.services.access.platform_bypass import PlatformBypass
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import hides_voiceprint_suggestion
+from app.services.speakers.speaker_provenance_queries import actor_names
+from app.services.speakers.speaker_provenance_queries import erasure_subjects
+from app.services.speakers.speaker_provenance_queries import file_access_rows
 from app.utils.speaker_identity_source import hides_provenance
 
 if TYPE_CHECKING:
@@ -104,17 +104,9 @@ def _erased_user_ids(session: Session, users: dict[int, dict[str, Any]]) -> set[
     """Which of these accounts an erasure request names (matched on id AND uuid)."""
     if not users:
         return set()
-    rows = (
-        session.query(ErasureLedgerEntry.subject_user_id, ErasureLedgerEntry.subject_user_uuid)
-        .filter(
-            ErasureLedgerEntry.subject_type == "user",
-            ErasureLedgerEntry.subject_user_id.in_(users),
-        )
-        .all()
-    )
     return {
-        int(user_id)
-        for user_id, user_uuid in rows
+        user_id
+        for user_id, user_uuid in erasure_subjects(session, list(users))
         if user_uuid is not None and str(user_uuid) == str(users[int(user_id)]["uuid"])
     }
 
@@ -140,12 +132,7 @@ def visible_actors(
     wanted = {int(u) for u in user_ids}
     if not wanted or not _can_see_actor(viewer, file_row):
         return {}
-    actors = {
-        int(u.id): {"uuid": u.uuid, "name": u.full_name or u.email}
-        for u in session.query(User.id, User.uuid, User.full_name, User.email)
-        .filter(User.id.in_(wanted))
-        .all()
-    }
+    actors = actor_names(session, wanted)
     for erased in _erased_user_ids(session, actors):
         actors[erased] = {"uuid": None, "name": None, "erased": True}
     return actors
@@ -180,14 +167,7 @@ def attach_speaker_provenance(
     session = db
     file_ids = {int(s.media_file_id) for s in rows}
     view.preload_files(file_ids)
-    files = {
-        int(r[0]): (r[1], r[2], r[3])
-        for r in session.query(
-            MediaFile.id, MediaFile.user_id, MediaFile.organization_id, MediaFile.uuid
-        )
-        .filter(MediaFile.id.in_(file_ids))
-        .all()
-    }
+    files = file_access_rows(session, file_ids)
     # Decided lazily, only for a file with a recorded person: asking the platform role
     # whether it reaches a file is itself an audited act.
     show_actor: dict[int, bool] = {}
@@ -202,12 +182,7 @@ def attach_speaker_provenance(
             wanted_actors.add(int(speaker.identity_source_user_id))
     actors: dict[int, dict[str, Any]] = {}
     if wanted_actors:
-        actors = {
-            int(u.id): {"uuid": u.uuid, "name": u.full_name or u.email}
-            for u in session.query(User.id, User.uuid, User.full_name, User.email)
-            .filter(User.id.in_(wanted_actors))
-            .all()
-        }
+        actors = actor_names(session, wanted_actors)
         for erased in _erased_user_ids(session, actors):
             actors[erased] = {"uuid": None, "name": None, "erased": True}
     for speaker in rows:

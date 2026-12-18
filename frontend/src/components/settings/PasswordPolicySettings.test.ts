@@ -34,6 +34,7 @@ function formData(overrides: Record<string, unknown> = {}) {
     password_min_age_hours: 24,
     password_blocklist_enabled: '',
     password_hibp_enabled: false,
+    password_policy_enabled: true,
     ...overrides,
   };
 }

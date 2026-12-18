@@ -8,9 +8,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.constants.speaker_matching import SPEAKER_CONFIDENCE_HIGH
 from app.models.speaker import Speaker
-from app.models.speaker import SpeakerProfile
 from app.services.embeddings import embedding_mode_service
+from app.services.speaker_matching import match_row_queries as rows
 from app.services.speaker_matching.thresholds import MATCHING_ORIGIN_TASK
+from app.services.speakers import speaker_lookup_queries as lookup
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_PROPAGATION
 from app.utils.speaker_identity_detail import voiceprint_detail
@@ -39,7 +40,7 @@ def get_speaker_embedding_for_propagation(
 
     db = next(get_db())
     try:
-        matched_speaker = db.query(Speaker).filter(Speaker.id == matched_speaker_id).first()
+        matched_speaker = lookup.speaker_by_id(db, matched_speaker_id)
         if not matched_speaker:
             logger.warning(f"Speaker {matched_speaker_id} not found, skipping propagation")
             return None, None
@@ -87,7 +88,7 @@ def update_speakers_in_opensearch(
 
     profile_uuid = None
     if profile_id:
-        profile = self.db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first()
+        profile = lookup.profile_by_id(self.db, profile_id)
         if profile:
             profile_uuid = str(profile.uuid)
 
@@ -122,16 +123,10 @@ def propagate_profile_assignment(
         # Propagation stays within the profile's tenant: an org profile is
         # only propagated to that org's speaker docs, a personal profile
         # only to personal (org-less) docs.
-        profile_row = (
-            self.db.query(SpeakerProfile.organization_id, SpeakerProfile.uuid)
-            .filter(SpeakerProfile.id == profile_id)
-            .first()
-        )
+        profile_row = rows.profile_tenant_and_uuid(self.db, profile_id)
         profile_org_id = int(profile_row[0]) if profile_row and profile_row[0] is not None else None
         profile_uuid = str(profile_row[1]) if profile_row else None
-        matched_speaker_uuid = (
-            self.db.query(Speaker.uuid).filter(Speaker.id == matched_speaker_id).scalar()
-        )
+        matched_speaker_uuid = rows.speaker_uuid(self.db, matched_speaker_id)
         if not self._voiceprints_allowed(user_id, profile_org_id):
             return
 
@@ -153,9 +148,7 @@ def propagate_profile_assignment(
             m["speaker_id"]: m["similarity"] for m in similar_matches if m.get("speaker_id")
         }
         candidate_speakers = (
-            self.db.query(Speaker).filter(Speaker.id.in_(match_by_id.keys())).all()
-            if match_by_id
-            else []
+            list(lookup.speakers_by_id(self.db, match_by_id.keys()).values()) if match_by_id else []
         )
 
         from app.services.speakers.speaker_cleanup import SpeakerImpact

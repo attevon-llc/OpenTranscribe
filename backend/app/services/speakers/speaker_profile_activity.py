@@ -21,11 +21,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import func
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.models.speaker import SpeakerProfile
+from app.services.speakers.speaker_profile_write_queries import stamp_last_interaction
 
 INTERACTION_KINDS = frozenset(
     {"human_link", "human_unlink", "human_edit", "suggestion_decision", "auto_link"}
@@ -55,9 +53,4 @@ def touch_profile_interaction(
     ids = sorted({int(p) for p in raw if p is not None})
     if not ids:
         return
-    db.execute(
-        update(SpeakerProfile)
-        .where(SpeakerProfile.id.in_(ids))
-        .values(last_interaction_at=func.now())
-        .execution_options(synchronize_session=False)
-    )
+    stamp_last_interaction(db, ids)

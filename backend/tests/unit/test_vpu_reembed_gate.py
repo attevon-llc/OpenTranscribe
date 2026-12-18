@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-from app.services.privacy.purge import PurgeScope
+from app.services.privacy.purge_scope import PurgeScope
 from app.services.privacy.purge_voiceprints import purge_voiceprints_postgres
 from app.services.voiceprint_upgrade.reembed import ReembedResult
 from app.services.voiceprint_upgrade.reembed import reembed_speaker

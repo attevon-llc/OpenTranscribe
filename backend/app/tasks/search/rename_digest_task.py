@@ -78,7 +78,7 @@ def regenerate_rename_digests(
         propagated to the chunk plane regardless of what happens here.
     """
     from app.db.session_utils import session_scope
-    from app.models.media import MediaFile
+    from app.services.files.file_route_queries import get_file_by_public_uuid
     from app.services.notifications.file_ws_event import send_ws_event_for_file
     from app.services.search.file_index_metadata import FileIndexMetadata
     from app.services.search.indexing_service import TranscriptIndexingService
@@ -97,7 +97,7 @@ def regenerate_rename_digests(
     for file_uuid in uuids:
         try:
             with session_scope() as db:
-                media_file = db.query(MediaFile).filter(MediaFile.uuid == file_uuid).first()
+                media_file = get_file_by_public_uuid(db, file_uuid)
                 if media_file is None:
                     continue
                 file_id = int(media_file.id)

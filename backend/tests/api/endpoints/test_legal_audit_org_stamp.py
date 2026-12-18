@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from app.auth.audit import AuditEventType
+from app.auth.audit_events import AuditEventType
 from app.legal import registry
 from app.models.legal_acceptance import LegalAcceptance
 from app.models.organization import Organization

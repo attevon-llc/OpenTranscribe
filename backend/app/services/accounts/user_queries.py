@@ -9,6 +9,7 @@ rule for every login and provisioning path).
 from __future__ import annotations
 
 from collections.abc import Collection
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import or_
+from sqlalchemy.orm import Query
 from sqlalchemy.orm import Session
 
 from app.core.auth_types import AUTH_TYPE_SERVICE
@@ -193,6 +195,41 @@ def search_users_paginated(
     if is_active is not None:
         q = q.filter(User.is_active == is_active)
     return _users_page(q, USER_ID_KEYSET, cursor, limit)
+
+
+def lock_active_super_admin_ids(db: Session) -> list[int]:
+    """Ids of every active ``super_admin``, in id order, row-locked until the transaction ends."""
+    rows = (
+        db.query(User.id)
+        .filter(User.role == ROLE_SUPER_ADMIN, User.is_active.is_(True))
+        .order_by(User.id)
+        .with_for_update()
+        .all()
+    )
+    return [int(row[0]) for row in rows]
+
+
+def _inactive_users(db: Session, cutoff: datetime) -> Query[User]:
+    return db.query(User).filter(
+        User.is_active.is_(True),
+        User.last_login_at.isnot(None),
+        User.last_login_at < cutoff,
+    )
+
+
+def count_inactive_users(db: Session, cutoff: datetime) -> int:
+    """How many active accounts last logged in before ``cutoff`` (never-logged-in excluded)."""
+    return _inactive_users(db, cutoff).count()
+
+
+def oldest_inactive_users(db: Session, cutoff: datetime, limit: int) -> list[User]:
+    """The ``limit`` active accounts idle longest since before ``cutoff``, oldest login first."""
+    return (
+        _inactive_users(db, cutoff)
+        .order_by(User.last_login_at.asc(), User.id.asc())
+        .limit(limit)
+        .all()
+    )
 
 
 def count_user_accounts(db: Session, expired_filter: ColumnElement[bool]) -> Any:

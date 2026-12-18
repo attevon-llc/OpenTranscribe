@@ -12,8 +12,8 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-from app.scripts.scale_dataset import pg_synthetic as pg
-from app.scripts.scale_dataset.pg_governance import seed_all
+from app.scripts.scale_dataset import pg_synthetic_queries as pg
+from app.scripts.scale_dataset.pg_governance_queries import seed_all
 from tests.fixtures import locust_stub as stub
 
 # Seeds write fixed natural keys (perf-N@loadtest.invalid) into uncommitted rows, so two of

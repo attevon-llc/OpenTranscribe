@@ -93,15 +93,16 @@ def test_detection_stamps_lower_without_the_marker_column(ddl_session):
 
 def test_expiry_still_reads_password_changed_at_not_the_new_column(monkeypatch):
     """Expiry takes only the credential-set time, so a recent self-change cannot rescue it."""
+    from app.auth.password_aging import is_password_expired
+    from app.auth.password_aging import password_min_age_remaining
     from app.auth.password_policy import PasswordPolicy
 
     monkeypatch.setattr(PasswordPolicy, "enabled", property(lambda self: True))
     monkeypatch.setattr(PasswordPolicy, "max_age_days", property(lambda self: 90))
-    policy = PasswordPolicy()
 
     old = datetime.now(UTC) - timedelta(days=400)
     recent = datetime.now(UTC) - timedelta(minutes=1)
-    assert policy.is_password_expired(old) is True
-    assert policy.is_password_expired(recent) is False
+    assert is_password_expired(old) is True
+    assert is_password_expired(recent) is False
     # The minimum-age clock is a different input: NULL there is "change allowed".
-    assert policy.min_age_remaining(None) is None
+    assert password_min_age_remaining(None) is None

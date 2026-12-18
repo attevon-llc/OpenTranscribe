@@ -67,28 +67,21 @@ def _cmd_seed(args: Any) -> int:
 
 
 def _owner_id(engine: Any, email: str) -> int:
-    from sqlalchemy import text
+    from app.scripts.scale_dataset.cli_queries import user_id_by_email
 
     with engine.connect() as conn:
-        return int(
-            conn.execute(text('SELECT id FROM "user" WHERE email = :e'), {"e": email}).scalar_one()
-        )
+        return user_id_by_email(conn, email)
 
 
 def _seed_shapes(engine: Any, args: Any) -> dict[str, Any]:
-    from sqlalchemy import text
-
     from app.scripts.scale_dataset import verify_api
+    from app.scripts.scale_dataset.cli_queries import first_completed_file_uuid
 
     password = env_str("OTLOAD_SEED_OWNER_PASSWORD")
     if not (password and args.owner):
         raise SystemExit("--api-url needs --owner and env OTLOAD_SEED_OWNER_PASSWORD")
     with engine.connect() as conn:
-        file_uuid = conn.execute(
-            text("SELECT mf.uuid FROM media_file mf JOIN \"user\" u ON u.id = mf.user_id "
-                 "WHERE u.email = :e AND mf.status = 'completed' ORDER BY mf.id LIMIT 1"),
-            {"e": args.owner},
-        ).scalar_one()  # fmt: skip
+        file_uuid = first_completed_file_uuid(conn, args.owner)
     session = verify_api.login(args.api_url, args.owner, password)
     return verify_api.capture_shapes(session, args.api_url, str(file_uuid))
 

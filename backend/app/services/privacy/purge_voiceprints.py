@@ -50,7 +50,7 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult
     from sqlalchemy.orm import Session
 
-    from app.services.privacy.purge import PurgeScope
+    from app.services.privacy.purge_scope import PurgeScope
 
 #: Ids per ``IN (...)`` list in :mod:`app.services.privacy.purge`; this module binds one array.
 _CHUNK = 5000

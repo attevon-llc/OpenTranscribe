@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.models.speaker import Speaker
 from app.services.asr.base import normalize_speaker_label as _canonical_normalize_speaker_label
+from app.services.files.file_route_queries import list_file_speakers
+from app.services.speakers.speaker_task_queries import speaker_by_label
 
 logger = logging.getLogger(__name__)
 
@@ -91,15 +93,7 @@ def create_or_get_speaker(
         Speaker object
     """
     # Check if speaker already exists for this user and file
-    speaker = (
-        db.query(Speaker)
-        .filter(
-            Speaker.user_id == user_id,
-            Speaker.media_file_id == media_file_id,
-            Speaker.name == speaker_label,
-        )
-        .first()
-    )
+    speaker = speaker_by_label(db, user_id, media_file_id, speaker_label)
 
     if not speaker:
         try:
@@ -134,15 +128,7 @@ def create_or_get_speaker(
             # again and raise PendingRollbackError uncaught. Roll back and reuse
             # whatever now exists instead.
             db.rollback()
-            speaker = (
-                db.query(Speaker)
-                .filter(
-                    Speaker.user_id == user_id,
-                    Speaker.media_file_id == media_file_id,
-                    Speaker.name == speaker_label,
-                )
-                .first()
-            )
+            speaker = speaker_by_label(db, user_id, media_file_id, speaker_label)
             if not speaker:
                 speaker_uuid = str(uuid_module.uuid4())
                 speaker = Speaker(
@@ -404,7 +390,7 @@ def apply_sidecar_gender(db: Session, media_file_id: int, speaker_gender: dict |
 
     now = datetime.now(UTC)
     updated = 0
-    speakers = db.query(Speaker).filter(Speaker.media_file_id == media_file_id).all()
+    speakers = list_file_speakers(db, media_file_id)
     for speaker in speakers:
         verdict = speaker_gender.get(speaker.name)
         if not verdict:

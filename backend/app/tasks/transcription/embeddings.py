@@ -20,6 +20,7 @@ from app.services.opensearch_service.client import CLUSTER_UNAVAILABLE_ERRORS
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
+from app.services.speakers.speaker_task_queries import speakers_with_profiles
 
 from .context import TranscriptionContext
 
@@ -114,23 +115,22 @@ def _load_v4_profile_batch(
     """
     import numpy as np
 
-    from app.models.speaker import Speaker
-    from app.models.speaker import SpeakerProfile
+    from app.services.speakers.speaker_task_queries import profiles_by_id
+    from app.services.speakers.speaker_task_queries import speaker_ids_by_profile
 
     batch: list[dict] = []
     with session_scope() as db:
+        profiles = profiles_by_id(db, touched_profile_ids)
+        linked_speakers = speaker_ids_by_profile(db, touched_profile_ids)
         for profile_id in touched_profile_ids:
-            profile = db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first()
+            profile = profiles.get(profile_id)
             if not profile:
                 logger.warning(f"v4 staging: Profile {profile_id} not found")
                 continue
 
             # Embeddings from current file's speakers assigned to this profile
             current: list = []
-            speaker_ids = {
-                int(row[0])
-                for row in db.query(Speaker.id).filter(Speaker.profile_id == profile_id).all()
-            }
+            speaker_ids = linked_speakers[profile_id]
             for label, db_id in speaker_mapping.items():
                 if db_id in speaker_ids and label in native_embeddings:
                     emb = native_embeddings[label]
@@ -264,7 +264,6 @@ def _store_native_centroids_in_v4_staging(
 
     Fire-and-forget: failures logged but don't affect main pipeline.
     """
-    from app.models.speaker import Speaker
     from app.services.opensearch_service import bulk_add_speaker_embeddings_v4
     from app.services.opensearch_service import ensure_speaker_index_v5
 
@@ -292,17 +291,8 @@ def _store_native_centroids_in_v4_staging(
     # meeting saves ~200-500 ms of OpenSearch latency.
     with session_scope() as db:
         # Batch-fetch all speakers for this file (avoids N+1 per-label queries)
-        from sqlalchemy.orm import joinedload
-
         needed_ids = [v for v in speaker_mapping.values() if v is not None]
-        speakers_batch = (
-            db.query(Speaker)
-            .options(joinedload(Speaker.profile))
-            .filter(Speaker.id.in_(needed_ids))
-            .all()
-            if needed_ids
-            else []
-        )
+        speakers_batch = speakers_with_profiles(db, needed_ids)
         speaker_by_id = {int(s.id): s for s in speakers_batch}
 
         for label, embedding in native_embeddings.items():

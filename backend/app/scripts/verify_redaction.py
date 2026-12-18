@@ -30,7 +30,9 @@ def main() -> int:
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
     from app.models.media import TranscriptSegment
-    from app.models.user import User
+    from app.scripts.verify_redaction_queries import find_media_file
+    from app.scripts.verify_redaction_queries import first_user
+    from app.scripts.verify_redaction_queries import ordered_segments
     from app.services.redaction import read_mask
     from app.services.redaction.config import resolve_effective_config
     from app.services.redaction.service import RedactionService
@@ -39,7 +41,7 @@ def main() -> int:
     user_id = None
     try:
         with session_scope() as db:
-            user = db.query(User).first()
+            user = first_user(db)
             if not user:
                 print("FAIL: no user in DB to own the test file")
                 return 1
@@ -87,16 +89,7 @@ def main() -> int:
             upsert_user_setting(db, user_id, "redaction_custom_words", json.dumps(["Bluefin"]))
             db.commit()
             cfg = resolve_effective_config(db, user_id)
-            segs = (
-                db.query(TranscriptSegment)
-                .filter(TranscriptSegment.media_file_id == file_id)
-                .order_by(
-                    TranscriptSegment.start_time,
-                    TranscriptSegment.end_time,
-                    TranscriptSegment.id,
-                )
-                .all()
-            )
+            segs = ordered_segments(db, file_id)
             print("Masked output (read-time):")
             print("-" * 70)
             checks = {
@@ -145,7 +138,7 @@ def main() -> int:
     finally:
         if file_id is not None:
             with session_scope() as db:
-                leftover = db.query(MediaFile).filter(MediaFile.id == file_id).first()
+                leftover = find_media_file(db, file_id)
                 if leftover:
                     db.delete(leftover)
                     db.commit()

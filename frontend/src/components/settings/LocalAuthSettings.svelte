@@ -52,6 +52,7 @@
       // '' = the tier's own default; 'true' / 'false' override it.
       password_blocklist_enabled: getVal('password_blocklist_enabled', ''),
       password_hibp_enabled: getVal('password_hibp_enabled', false),
+      password_policy_enabled: getVal('password_policy_enabled', true),
       // MFA
       mfa_enabled: getVal('mfa_enabled', false),
       mfa_required: getVal('mfa_required', false),
@@ -65,6 +66,8 @@
       account_lockout_duration_minutes: getVal('account_lockout_duration_minutes', 15),
       account_lockout_progressive: getVal('account_lockout_progressive', true),
       account_lockout_max_duration_minutes: getVal('account_lockout_max_duration_minutes', 1440),
+      rate_limit_enabled: getVal('rate_limit_enabled', true),
+      rate_limit_auth_per_minute: getVal('rate_limit_auth_per_minute', 10),
       // Login banner (FedRAMP AC-8) — enforced at login, not merely displayed.
       login_banner_enabled: getVal('login_banner_enabled', false),
       login_banner_text: getVal('login_banner_text', ''),
@@ -361,6 +364,38 @@
             />
           </FormField>
         {/if}
+      {/if}
+
+      <label class="checkbox-label">
+        <input
+          type="checkbox"
+          bind:checked={formData.rate_limit_enabled}
+          on:change={handleChange}
+          disabled={!formData.local_enabled}
+        />
+        <span>{$t('settings.localAuth.rateLimitEnabled')}</span>
+      </label>
+      <span class="help-text indented">{$t('settings.localAuth.rateLimitEnabledHelp')}</span>
+
+      {#if formData.rate_limit_enabled}
+        <FormField
+          size="lg"
+          id="rate_limit_auth_per_minute"
+          label={$t('settings.localAuth.rateLimitPerMinute')}
+          hint={$t('settings.localAuth.rateLimitPerMinuteHelp')}
+          let:describedby
+        >
+          <input
+            id="rate_limit_auth_per_minute"
+            aria-describedby={describedby}
+            type="number"
+            bind:value={formData.rate_limit_auth_per_minute}
+            on:input={handleChange}
+            min="1"
+            max="10000"
+            disabled={!formData.local_enabled}
+          />
+        </FormField>
       {/if}
     </SettingsCard>
   </div>

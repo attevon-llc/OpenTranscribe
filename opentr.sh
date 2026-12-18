@@ -12,10 +12,10 @@ set -uo pipefail
 # Source common functions
 # shellcheck source=scripts/lib/common.sh
 source ./scripts/lib/common.sh
-# shellcheck source=scripts/opentr-targets.sh
-source ./scripts/opentr-targets.sh
-# shellcheck source=scripts/opentr-info.sh
-source ./scripts/opentr-info.sh
+# shellcheck source=scripts/cli/opentr-targets.sh
+source ./scripts/cli/opentr-targets.sh
+# shellcheck source=scripts/cli/opentr-info.sh
+source ./scripts/cli/opentr-info.sh
 # shellcheck source=scripts/lib/ldap-test-overlay.sh
 source ./scripts/lib/ldap-test-overlay.sh
 # shellcheck source=scripts/lib/fresh-prod.sh

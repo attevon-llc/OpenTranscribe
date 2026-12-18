@@ -51,8 +51,6 @@ scripts/measure_embedding_window.py	1	a loose or mis-named script that ROOT-3 mo
 scripts/mypy-hook-negative-control.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/mypy_negative_control_fixture.py.txt	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/nemo-parity-refs.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/opentr-info.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
-scripts/opentr-targets.sh	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/overview_content_oracle.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/paper_benchmark.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty
 scripts/parity_gate.py	1	a loose or mis-named script that ROOT-3 moves into its D4 folder; the baseline ends empty

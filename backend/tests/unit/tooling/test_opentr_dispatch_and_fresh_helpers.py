@@ -135,6 +135,8 @@ def test_owned_dir_ownership_fix_gets_an_absolute_bind_source(tmp_path):
     script = "\n".join(
         [
             "stat() { echo 0; }",
+            # scripts/lib/common.sh owns the helper image; the function refuses to run without it.
+            "OT_HELPER_IMAGE=helper-image:test",
             extract_function(OPENTR, "fresh_prepare_owned_dir"),
             "fresh_prepare_owned_dir .fresh/t1/engine",
         ]

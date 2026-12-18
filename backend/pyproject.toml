@@ -191,8 +191,6 @@ ignore_imports = [
   "app.services.watch_sources.fs_events.dispatcher -> app.tasks.watch_sources.watch_source_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
-  "app.utils.task_utils -> app.models.media",  # upward import, module level: removal planned (layering)
-  "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -216,7 +214,6 @@ unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
-  "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
 ]
 
 [tool.pytest.ini_options]

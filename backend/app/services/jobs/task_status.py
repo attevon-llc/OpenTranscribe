@@ -2,8 +2,9 @@
 
 ``create_task_record`` and the ``update_task_status`` pair are the one place a task row's status
 moves; the media file's aggregate status follows from them. The statements are in
-``task_row_queries`` and ``task_row_supersede_queries``; the status vocabulary and
-``update_media_file_status`` stay in ``app.utils.task_utils``.
+``task_row_queries`` and ``task_row_supersede_queries``; the status vocabulary stays in
+``app.utils.task_utils`` and ``update_media_file_status`` is in
+``app.services.files.file_status``.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from app.core.enums import FileStatus
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs import task_row_queries as task_queries
 from app.services.jobs import task_row_supersede_queries as queries
 from app.services.jobs.task_row_supersede import record_superseded
@@ -31,7 +33,6 @@ from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
 from app.utils.task_utils import TASK_STATUS_PENDING
 from app.utils.task_utils import TASK_STATUS_SKIPPED
 from app.utils.task_utils import TASK_STATUS_WAITING
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 

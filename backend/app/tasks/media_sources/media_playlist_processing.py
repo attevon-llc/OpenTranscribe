@@ -23,6 +23,7 @@ from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.accounts.user_queries import get_user_by_id
+from app.services.files.file_status import update_media_file_status
 from app.services.media_sources.download_claim_queries import claim_playlist_dispatch
 from app.services.media_sources.media_download_playlist import DOWNLOAD_DUE_AT_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_OPTIONS_KEY
@@ -33,7 +34,6 @@ from app.services.notifications.file_created_event import notify_file_created
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
 from app.tasks.media_sources.youtube_processing import process_youtube_url_task
 from app.utils.error_classification import categorize_error
-from app.utils.task_utils import update_media_file_status
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

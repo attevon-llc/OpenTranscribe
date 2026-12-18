@@ -19,12 +19,12 @@ from app.core.enums import TranscriptionStage
 from app.core.task_config import TaskRecoveryConfig
 from app.db.session_utils import end_read_transaction
 from app.models.media import MediaFile
+from app.services.files.file_status import update_media_file_status
 from app.services.jobs import file_job_queries
 from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.system import system_settings_service
 from app.services.transcripts.transcript_segment_queries import file_has_transcript
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 

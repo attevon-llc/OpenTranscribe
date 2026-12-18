@@ -28,6 +28,7 @@ from app.db.session_utils import get_refreshed_object
 from app.db.session_utils import session_scope
 from app.models.media import MediaFile
 from app.services.accounts.user_queries import get_user_by_id
+from app.services.files.file_status import update_media_file_status
 from app.services.files.formatting_service import FormattingService
 from app.services.media_sources import youtube_policy
 from app.services.media_sources.download_claim_queries import start_claimed_download
@@ -45,7 +46,6 @@ from app.utils.task_secret_handoff import TaskSecretUnavailableError
 from app.utils.task_secret_handoff import discard_task_secret
 from app.utils.task_secret_handoff import fetch_task_secret
 from app.utils.task_secret_handoff import media_credentials_context
-from app.utils.task_utils import update_media_file_status
 
 logger = logging.getLogger(__name__)
 

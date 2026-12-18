@@ -1500,6 +1500,7 @@ backend/tests/unit/speakers/test_speaker_support_query_plans.py	keep	keep	-	-	-	
 backend/tests/unit/speakers/test_speaker_task_query_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/storage/test_recovery_query_plans.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/storage/test_storage_keys.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/__init__.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/test_summary_statement_plans.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/summaries/test_summary_task_query_plans.py	keep	keep	-	-	-	keep	-
@@ -2614,7 +2615,7 @@ backend/tests/unit/test_migration_progress_service.py	backend/tests/unit/embeddi
 backend/tests/unit/test_migration_sql_has_no_stray_bind_params.py	backend/tests/unit/tooling/test_migration_sql_has_no_stray_bind_params.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_minio_list_objects_lazy_errors.py	backend/tests/unit/storage/test_minio_list_objects_lazy_errors.py	move	TST-8	-	no	proposed	rule: imports storage x2
 backend/tests/unit/test_minio_stale_upload_expiry.py	backend/tests/unit/core/test_minio_stale_upload_expiry.py	move	TST-8	-	yes:parents	proposed	rule: imports core x1; self-paths: parents x1
-backend/tests/unit/test_minio_storage_guards.py	backend/tests/unit/storage/test_minio_storage_guards.py	move	TST-8	-	no	proposed	rule: imports storage x4
+backend/tests/unit/test_minio_storage_guards.py	backend/tests/unit/storage/test_minio_storage_guards.py	move	TST-8	-	no	proposed	rule: imports storage x6
 backend/tests/unit/test_ml_model_deploy_race_guard.py	backend/tests/unit/search/test_ml_model_deploy_race_guard.py	move	TST-8	-	no	proposed	rule: imports search x1
 backend/tests/unit/test_ml_model_duplicate_registration.py	backend/tests/unit/search/test_ml_model_duplicate_registration.py	move	TST-8	-	no	proposed	rule: imports search x1
 backend/tests/unit/test_mock_llm_active_config_lock.py	backend/tests/unit/tooling/test_mock_llm_active_config_lock.py	move	TST-8	-	no	proposed	rule: imports nothing from app
@@ -2867,7 +2868,7 @@ backend/tests/unit/test_precommit_mypy_env_parity.py	backend/tests/unit/tooling/
 backend/tests/unit/test_precommit_stage_ci_parity.py	backend/tests/unit/tooling/test_precommit_stage_ci_parity.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_precommit_tool_pin_parity.py	backend/tests/unit/tooling/test_precommit_tool_pin_parity.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_prepare_upload_extracted_metadata.py	backend/tests/unit/schemas/test_prepare_upload_extracted_metadata.py	move	TST-8	-	no	proposed	rule: imports schemas x2
-backend/tests/unit/test_preprocess_engine_reads_the_object.py	backend/tests/unit/storage/test_preprocess_engine_reads_the_object.py	move	TST-8	-	no	proposed	rule: imports tie storage=transcription x1, first by name
+backend/tests/unit/test_preprocess_engine_reads_the_object.py	backend/tests/unit/storage/test_preprocess_engine_reads_the_object.py	move	TST-8	-	no	proposed	rule: imports storage x2
 backend/tests/unit/test_preprocess_engine_wav_link.py	backend/tests/unit/transcription/test_preprocess_engine_wav_link.py	move	TST-8	-	no	proposed	rule: imports transcription x1
 backend/tests/unit/test_preprocess_lite.py	backend/tests/unit/transcription/test_preprocess_lite.py	move	TST-8	-	no	proposed	rule: imports transcription x2
 backend/tests/unit/test_preprocess_playback_profile.py	backend/tests/unit/transcription/test_preprocess_playback_profile.py	move	TST-8	-	no	proposed	rule: imports transcription x1
@@ -3369,13 +3370,13 @@ backend/tests/unit/test_stats_helpers.py	backend/tests/unit/system/test_stats_he
 backend/tests/unit/test_status_formatting_coverage.py	backend/tests/unit/files/test_status_formatting_coverage.py	move	TST-8	-	no	proposed	rule: imports files x1
 backend/tests/unit/test_stock_port_owners.py	backend/tests/unit/tooling/test_stock_port_owners.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
 backend/tests/unit/test_stop_grace_period_wiring.py	backend/tests/unit/tooling/test_stop_grace_period_wiring.py	move	TST-8	-	yes:parents	proposed	rule: imports nothing from app; self-paths: parents x1
-backend/tests/unit/test_storage_and_llm_typed_errors.py	backend/tests/unit/llm/test_storage_and_llm_typed_errors.py	move	TST-8	-	no	proposed	rule: imports llm x4
+backend/tests/unit/test_storage_and_llm_typed_errors.py	backend/tests/unit/storage/test_storage_and_llm_typed_errors.py	move	TST-8	-	no	proposed	rule: imports tie llm=storage x4, most patch targets
 backend/tests/unit/test_storage_backend.py	backend/tests/unit/storage/test_storage_backend.py	move	TST-8	-	no	proposed	rule: imports storage x1
 backend/tests/unit/test_storage_catches_match_callees.py	backend/tests/unit/media/test_storage_catches_match_callees.py	move	TST-8	-	no	proposed	rule: imports media x1
 backend/tests/unit/test_storage_plane_session_lifetime.py	backend/tests/unit/files/test_storage_plane_session_lifetime.py	move	TST-8	-	no	proposed	rule: imports files x3
 backend/tests/unit/test_storage_recovery.py	backend/tests/unit/storage/test_storage_recovery.py	move	TST-8	-	no	proposed	rule: imports storage x2
 backend/tests/unit/test_storage_recovery_youtube_options.py	backend/tests/unit/media_sources/test_storage_recovery_youtube_options.py	move	TST-8	-	no	proposed	rule: imports media_sources x2
-backend/tests/unit/test_storage_refuses_no_media_keys.py	backend/tests/unit/storage/test_storage_refuses_no_media_keys.py	move	TST-8	-	no	proposed	rule: imports storage x3
+backend/tests/unit/test_storage_refuses_no_media_keys.py	backend/tests/unit/storage/test_storage_refuses_no_media_keys.py	move	TST-8	-	no	proposed	rule: imports storage x5
 backend/tests/unit/test_storage_shared_http_pool.py	backend/tests/unit/storage/test_storage_shared_http_pool.py	move	TST-8	-	no	proposed	rule: imports storage x3
 backend/tests/unit/test_storage_versions.py	backend/tests/unit/storage/test_storage_versions.py	move	TST-8	-	no	proposed	rule: imports storage x1
 backend/tests/unit/test_streaming_model_rows.py	backend/tests/unit/live/test_streaming_model_rows.py	move	TST-8	-	no	proposed	rule: imports live x4

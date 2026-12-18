@@ -3,14 +3,16 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import { t } from '$stores/locale';
   import { fetchPasswordPolicy, type PasswordPolicy } from '$lib/auth/passwordPolicy';
+  import { AuthConfigApi } from '$lib/api/authConfig';
   import {
     PASSWORD_TIERS,
-    effectiveRules,
-    isPreset,
     normalizeTier,
+    previewRules,
     type PasswordTier,
     type PasswordPolicyFormData,
     type PolicyValues,
+    type TierPresets,
+    type TierRules,
   } from '$lib/auth/passwordPolicyTiers';
 
   /** The form object owned by LocalAuthSettings; this panel edits the password_* keys. */
@@ -42,6 +44,8 @@
   const INSTALL_COMMAND = './opentranscribe.sh download-models password-blocklist';
 
   let serverPolicy: PasswordPolicy | null = null;
+  // The rules of every tier, from the server: the preview holds no copy of them.
+  let tierPresets: TierPresets = {};
 
   async function loadServerPolicy() {
     try {
@@ -51,70 +55,80 @@
     }
   }
 
-  onMount(loadServerPolicy);
-  $: if (refreshKey) void loadServerPolicy();
+  async function loadTierPresets() {
+    try {
+      tierPresets = await AuthConfigApi.getPasswordTierPresets();
+    } catch {
+      tierPresets = {};
+    }
+  }
+
+  onMount(() => {
+    void loadServerPolicy();
+    void loadTierPresets();
+  });
+  $: if (refreshKey) {
+    void loadServerPolicy();
+    void loadTierPresets();
+  }
 
   // An earlier install may hold `nist` / `stig`; show (and save) the tier it maps to.
   $: tier = normalizeTier(data.password_policy_profile) as PasswordTier;
-  $: preset = isPreset(tier);
+  $: preset = tierPresets[tier]?.is_preset ?? false;
   $: editable = tier === 'custom' && !disabled;
-  $: rules = effectiveRules(tier, data as PolicyValues);
+  $: rules = previewRules(tierPresets[tier], data as PolicyValues);
   $: lengthConflict =
     data.password_max_length > 0 && data.password_max_length < data.password_min_length;
 
   // Without an installed list the check is skipped, so the preview must not promise it.
   $: listMissing = serverPolicy?.blocklist_status?.installed === false;
-  $: ruleLines = buildRuleLines(rules, tier, data.password_hibp_enabled, listMissing);
+  $: ruleLines = rules ? buildRuleLines(rules, data.password_hibp_enabled, listMissing) : [];
 
-  function compositionList(): string {
+  function compositionList(r: TierRules): string {
     const parts: string[] = [];
-    if (rules.uppercase) parts.push($t('settings.localAuth.uppercase'));
-    if (rules.lowercase) parts.push($t('settings.localAuth.lowercase'));
-    if (rules.digit) parts.push($t('settings.localAuth.numbers'));
-    if (rules.special) parts.push($t('settings.localAuth.specialChars'));
+    if (r.require_uppercase) parts.push($t('settings.localAuth.uppercase'));
+    if (r.require_lowercase) parts.push($t('settings.localAuth.lowercase'));
+    if (r.require_digit) parts.push($t('settings.localAuth.numbers'));
+    if (r.require_special) parts.push($t('settings.localAuth.specialChars'));
     return parts.join(', ');
   }
 
-  function buildRuleLines(
-    r: typeof rules,
-    _tier: PasswordTier,
-    online: boolean,
-    missing: boolean
-  ): string[] {
+  function buildRuleLines(r: TierRules, online: boolean, missing: boolean): string[] {
     const lines: string[] = [];
     lines.push(
-      r.minLengthWithMfa !== r.minLength
+      r.min_length_with_mfa !== r.min_length
         ? $t('settings.passwordTier.rule.minLengthMfa', {
-            single: r.minLength,
-            withMfa: r.minLengthWithMfa,
+            single: r.min_length,
+            withMfa: r.min_length_with_mfa,
           })
-        : $t('settings.passwordTier.rule.minLength', { min: r.minLength })
+        : $t('settings.passwordTier.rule.minLength', { min: r.min_length })
     );
-    if (r.maxLength > 0)
-      lines.push($t('settings.passwordTier.rule.maxLength', { max: r.maxLength }));
-    const composition = r.uppercase || r.lowercase || r.digit || r.special;
+    if (r.max_length > 0)
+      lines.push($t('settings.passwordTier.rule.maxLength', { max: r.max_length }));
+    const composition =
+      r.require_uppercase || r.require_lowercase || r.require_digit || r.require_special;
     lines.push(
       composition
-        ? $t('settings.passwordTier.rule.composition', { list: compositionList() })
+        ? $t('settings.passwordTier.rule.composition', { list: compositionList(r) })
         : $t('settings.passwordTier.rule.noComposition')
     );
     lines.push(
-      r.maxAgeDays > 0
-        ? $t('settings.passwordTier.rule.expiry', { days: r.maxAgeDays })
+      r.max_age_days > 0
+        ? $t('settings.passwordTier.rule.expiry', { days: r.max_age_days })
         : $t('settings.passwordTier.rule.noExpiry')
     );
     lines.push(
-      r.historyCount > 0
-        ? $t('settings.passwordTier.rule.history', { count: r.historyCount })
+      r.history_count > 0
+        ? $t('settings.passwordTier.rule.history', { count: r.history_count })
         : $t('settings.passwordTier.rule.noHistory')
     );
     lines.push(
-      r.minAgeHours > 0
-        ? $t('settings.passwordTier.rule.minAge', { hours: r.minAgeHours })
+      r.min_age_hours > 0
+        ? $t('settings.passwordTier.rule.minAge', { hours: r.min_age_hours })
         : $t('settings.passwordTier.rule.noMinAge')
     );
     lines.push(
-      r.blocklist && !missing
+      r.blocklist_enabled && !missing
         ? $t('settings.passwordTier.rule.blocklistOn')
         : $t('settings.passwordTier.rule.blocklistOff')
     );

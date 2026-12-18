@@ -36,7 +36,7 @@ import random
 import sys
 import types
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import golden_io
 import numpy as np
@@ -326,7 +326,7 @@ def build(refs_dir: Path) -> dict[str, dict[str, Any]]:
 
 def main(argv: list[str] | None = None) -> int:
     """Generates or checks the goldens; returns the exit code."""
-    return golden_io.main(__doc__ or '', OUT, build, COMMAND, argv)
+    return cast(int, golden_io.main(__doc__ or '', OUT, build, COMMAND, argv))
 
 
 if __name__ == '__main__':

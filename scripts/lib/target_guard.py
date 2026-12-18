@@ -76,6 +76,11 @@ def _ip_literal(host: str) -> str | None:
 
 
 def default_resolve(host: str, port: int) -> list[str]:
+    """Resolve a host to its IP addresses.
+
+    Raises:
+        UnusableError: If the name does not resolve.
+    """
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError) as exc:
@@ -84,6 +89,7 @@ def default_resolve(host: str, port: int) -> list[str]:
 
 
 def default_local_addresses() -> set[str]:
+    """Return the IP addresses configured on this machine."""
     found: set[str] = set()
     try:
         out = subprocess.run(
@@ -151,6 +157,7 @@ def assert_not_live(
 
 
 def main(argv: list[str]) -> int:
+    """Refuse a target that resolves to this machine unless it is explicitly allowed."""
     args = [a for a in argv if a != '--allow-live-dev']
     if len(args) != 1:
         print('usage: target_guard.py <url> [--allow-live-dev]', file=sys.stderr)

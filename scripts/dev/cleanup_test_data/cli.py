@@ -56,6 +56,7 @@ def _parse_planes(value: str) -> tuple[str, ...]:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser for the test-data cleanup CLI."""
     parser = argparse.ArgumentParser(
         description=cleanup_test_data.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -199,6 +200,7 @@ def _sweep_records(args: argparse.Namespace, cutoff: int, report: dict[str, Any]
 
 
 def main() -> int:
+    """Run the tiered test-data cleanup and return the process exit code."""
     args = build_parser().parse_args()
 
     backend_url = _backend_url()

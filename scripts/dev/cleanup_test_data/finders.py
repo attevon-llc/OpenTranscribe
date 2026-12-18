@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, NamedTuple
 
-from sqlalchemy import text
+from sqlalchemy import column as sa_column
+from sqlalchemy import func, select, text
+from sqlalchemy import table as sa_table
 
 from cleanup_test_data.shapes import (
     INJECTED_TEST_SEED_SHAPE,
@@ -21,6 +23,8 @@ from cleanup_test_data.shapes import (
 
 
 class Candidate(NamedTuple):
+    """A resource that looks like leftover test data, with the owner for reporting."""
+
     resource: str  # "media_file" | "collection" | "tag" | "watch_source" | "speaker_profile"
     #                 | "chat_conversation" | "organization"
     uuid: str
@@ -29,6 +33,12 @@ class Candidate(NamedTuple):
 
 
 def find_media_by_filename(conn: Any, cutoff: int) -> list[Candidate]:
+    """Find media files whose filename matches a registered test shape and is older than the cutoff.
+
+    Args:
+        conn: Open database connection.
+        cutoff: Epoch seconds; newer rows are never candidates.
+    """
     found: list[Candidate] = []
     for spec in MEDIA_FILENAME_SPECS:
         rows = conn.execute(
@@ -90,37 +100,48 @@ def find_media_by_tier_a_owner(
     """
     if not unambiguous_email_patterns:
         return []
-    where = ' OR '.join(f"u.email LIKE '{p}' ESCAPE '\\'" for p in unambiguous_email_patterns)
     rows = conn.execute(
         text(
-            f"""
+            """
             SELECT m.uuid, m.filename, u.email
             FROM media_file m
             JOIN "user" u ON u.id = m.user_id
-            WHERE ({where})
+            WHERE u.email LIKE ANY(:patterns)
               AND m.upload_time < to_timestamp(:cutoff)
             """
         ),
-        {'cutoff': cutoff},
+        {'patterns': unambiguous_email_patterns, 'cutoff': cutoff},
     ).fetchall()
     return [Candidate('media_file', str(row.uuid), row.filename or '', row.email) for row in rows]
 
 
 def find_named_resources(conn: Any, cutoff: int) -> dict[str, list[Candidate]]:
+    """Find collections, tags and similar resources whose name carries a test prefix.
+
+    Args:
+        conn: Open database connection.
+        cutoff: Epoch seconds; newer rows are never candidates.
+
+    Returns:
+        Candidates grouped by resource kind.
+    """
     results: dict[str, list[Candidate]] = {}
-    for resource, (table, column) in NAME_PREFIX_SPECS.items():
-        time_col = 'upload_time' if table == 'media_file' else 'created_at'
-        rows = conn.execute(
-            text(
-                f"""
-                SELECT r.uuid, r.{column} AS label, u.email
-                FROM "{table}" r
-                LEFT JOIN "user" u ON u.id = r.user_id
-                WHERE r.{time_col} < to_timestamp(:cutoff)
-                """
-            ),
-            {'cutoff': cutoff},
-        ).fetchall()
+    user = sa_table('user', sa_column('id'), sa_column('email'))
+    for resource, (table_name, column_name) in NAME_PREFIX_SPECS.items():
+        time_col = 'upload_time' if table_name == 'media_file' else 'created_at'
+        res = sa_table(
+            table_name,
+            sa_column('uuid'),
+            sa_column(column_name),
+            sa_column('user_id'),
+            sa_column(time_col),
+        )
+        query = (
+            select(res.c.uuid, res.c[column_name].label('label'), user.c.email)
+            .select_from(res.outerjoin(user, user.c.id == res.c.user_id))
+            .where(res.c[time_col] < func.to_timestamp(cutoff))
+        )
+        rows = conn.execute(query).fetchall()
         matches = [
             Candidate(resource, str(row.uuid), row.label or '', row.email)
             for row in rows

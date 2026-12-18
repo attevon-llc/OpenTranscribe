@@ -34,6 +34,7 @@ from dotenv import dotenv_values
 
 
 def main(argv: list[str]) -> int:
+    """Read the named variables from the environment file and print them."""
     if len(argv) not in (2, 4):
         print(
             'usage: env_reader.py <env-file> <KEY> [--default DEFAULT]',

@@ -61,7 +61,7 @@ def held_profiles_page(db: Session, after_profile_id: int, limit: int) -> list[t
 def held_clusters_page(db: Session, after_cluster_id: int, limit: int) -> list[tuple[int, str]]:
     """``(cluster_id, uuid)`` of clusters keeping a held voice, keyset on id.
 
-    The same rule erasure keeps a centroid by (``erasure_receipt.capture.held_voices``): a
+    The same rule erasure keeps a centroid by (``erasure_receipt.capture_queries.held_voices``): a
     speaker of a held file is a member, or points at the cluster, or the cluster was promoted
     to a profile that holds one. The three are a UNION under ``IN`` so each is a hashed
     semi-join, the shape ``held_file_ids`` documents (issue #1337, G8).

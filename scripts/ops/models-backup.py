@@ -365,10 +365,10 @@ def render_readme(summaries: list[dict]) -> str:
         '| Set | Task | Precision | Revisions | Size | Licence | Card |',
         '|---|---|---|---|---|---|---|',
     ]
-    for s in sorted(summaries, key=lambda x: x['name']):
-        out.append(
-            f'| {s["name"]} | {s["task"]} | {s["precision"]} | {s["revisions"]} | {s["size_gb"]:.2f} GB | {s["licence"]} | [MODEL_CARD.md]({s["name"]}/MODEL_CARD.md) |'
-        )
+    out.extend(
+        f'| {s["name"]} | {s["task"]} | {s["precision"]} | {s["revisions"]} | {s["size_gb"]:.2f} GB | {s["licence"]} | [MODEL_CARD.md]({s["name"]}/MODEL_CARD.md) |'
+        for s in sorted(summaries, key=lambda x: x['name'])
+    )
     out += [
         '',
         '## Re-running',

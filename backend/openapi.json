@@ -1033,6 +1033,200 @@
         "title": "AdminPurgeRequest",
         "type": "object"
       },
+      "AdminUser": {
+        "description": "An account as the admin user list shows it, with what the caller may do to it.",
+        "properties": {
+          "account_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Expires At"
+          },
+          "allow_local_fallback": {
+            "default": false,
+            "title": "Allow Local Fallback",
+            "type": "boolean"
+          },
+          "allowed_actions": {
+            "items": {
+              "enum": [
+                "change_role",
+                "toggle_local_fallback",
+                "reset_password",
+                "lock",
+                "force_logout",
+                "reset_mfa",
+                "link_identity",
+                "edit_expiration",
+                "delete"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
+          },
+          "approval_status": {
+            "default": "approved",
+            "title": "Approval Status",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "auth_type": {
+            "title": "Auth Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "email_verified": {
+            "default": false,
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "email_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Verified At"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_superuser": {
+            "title": "Is Superuser",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "ldap_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Uid"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "oidc_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oidc Subject"
+          },
+          "password_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Changed At"
+          },
+          "pki_subject_dn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pki Subject Dn"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "email",
+          "role",
+          "created_at",
+          "updated_at",
+          "is_active",
+          "is_superuser",
+          "auth_type"
+        ],
+        "title": "AdminUser",
+        "type": "object"
+      },
       "AiSummaryPreference": {
         "description": "The caller's auto-summary preference and the deployment-wide switch above it.",
         "properties": {
@@ -9028,19 +9222,6 @@
         "title": "ExportPage",
         "type": "object"
       },
-      "ExtractTopicsRequest": {
-        "description": "Request to extract AI suggestions from transcript\n\nAttributes:\n    force_regenerate: Force re-extraction even if suggestions exist",
-        "properties": {
-          "force_regenerate": {
-            "default": false,
-            "description": "Force re-extraction",
-            "title": "Force Regenerate",
-            "type": "boolean"
-          }
-        },
-        "title": "ExtractTopicsRequest",
-        "type": "object"
-      },
       "FacetBucket": {
         "description": "One facet value and the number of distinct FILES (not chunks) that carry it.",
         "properties": {
@@ -16476,7 +16657,7 @@
                 "type": "null"
               }
             ],
-            "description": "User ID whose shared context this user is using (null = own)",
+            "description": "UUID of the user whose shared context this user is using (null = own)",
             "title": "Using Shared From"
           }
         },
@@ -16593,7 +16774,7 @@
           "talk_time": {
             "$ref": "#/components/schemas/SpeakerTimeStats",
             "default": {
-              "by_speaker": {},
+              "by_speaker": [],
               "total": 0.0
             }
           },
@@ -16913,6 +17094,105 @@
           }
         },
         "title": "PasswordResetRequestBody",
+        "type": "object"
+      },
+      "PasswordTierPresetsResponse": {
+        "description": "The rules of every tier, so the admin panel previews a tier without a copy of them.",
+        "properties": {
+          "tier_presets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PasswordTierRules"
+            },
+            "propertyNames": {
+              "enum": [
+                "basic",
+                "standard",
+                "hardened",
+                "custom"
+              ]
+            },
+            "title": "Tier Presets",
+            "type": "object"
+          }
+        },
+        "required": [
+          "tier_presets"
+        ],
+        "title": "PasswordTierPresetsResponse",
+        "type": "object"
+      },
+      "PasswordTierRules": {
+        "description": "What one password tier enforces with the stored settings (``auth.password_policy``).",
+        "properties": {
+          "blocklist_default": {
+            "title": "Blocklist Default",
+            "type": "boolean"
+          },
+          "blocklist_enabled": {
+            "title": "Blocklist Enabled",
+            "type": "boolean"
+          },
+          "history_count": {
+            "title": "History Count",
+            "type": "integer"
+          },
+          "is_preset": {
+            "title": "Is Preset",
+            "type": "boolean"
+          },
+          "max_age_days": {
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "max_length": {
+            "title": "Max Length",
+            "type": "integer"
+          },
+          "min_age_hours": {
+            "title": "Min Age Hours",
+            "type": "integer"
+          },
+          "min_length": {
+            "title": "Min Length",
+            "type": "integer"
+          },
+          "min_length_with_mfa": {
+            "title": "Min Length With Mfa",
+            "type": "integer"
+          },
+          "require_digit": {
+            "title": "Require Digit",
+            "type": "boolean"
+          },
+          "require_lowercase": {
+            "title": "Require Lowercase",
+            "type": "boolean"
+          },
+          "require_special": {
+            "title": "Require Special",
+            "type": "boolean"
+          },
+          "require_uppercase": {
+            "title": "Require Uppercase",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_preset",
+          "min_length",
+          "min_length_with_mfa",
+          "max_length",
+          "require_uppercase",
+          "require_lowercase",
+          "require_digit",
+          "require_special",
+          "history_count",
+          "max_age_days",
+          "min_age_hours",
+          "blocklist_enabled",
+          "blocklist_default"
+        ],
+        "title": "PasswordTierRules",
         "type": "object"
       },
       "PendingAccount": {
@@ -24369,13 +24649,13 @@
             "title": "Owner Role",
             "type": "string"
           },
-          "user_id": {
-            "title": "User Id",
+          "user_uuid": {
+            "title": "User Uuid",
             "type": "string"
           }
         },
         "required": [
-          "user_id",
+          "user_uuid",
           "owner_name",
           "owner_role",
           "context_text"
@@ -25057,35 +25337,6 @@
         "title": "SpeakerAttributeSettingsUpdate",
         "type": "object"
       },
-      "SpeakerAttributeSystemDefaults": {
-        "description": "System-level defaults for speaker attribute settings.",
-        "properties": {
-          "auto_llm_speaker_identification": {
-            "title": "Auto Llm Speaker Identification",
-            "type": "boolean"
-          },
-          "detection_enabled": {
-            "title": "Detection Enabled",
-            "type": "boolean"
-          },
-          "gender_detection_enabled": {
-            "title": "Gender Detection Enabled",
-            "type": "boolean"
-          },
-          "show_attributes_on_cards": {
-            "title": "Show Attributes On Cards",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "detection_enabled",
-          "gender_detection_enabled",
-          "show_attributes_on_cards",
-          "auto_llm_speaker_identification"
-        ],
-        "title": "SpeakerAttributeSystemDefaults",
-        "type": "object"
-      },
       "SpeakerClusterUpdate": {
         "description": "Schema for updating a speaker cluster.",
         "properties": {
@@ -25580,15 +25831,40 @@
         "title": "SpeakerSuggestion",
         "type": "object"
       },
+      "SpeakerTalkTime": {
+        "description": "One speaker's talk time and its share of the total, in percent.",
+        "properties": {
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "seconds",
+          "percent"
+        ],
+        "title": "SpeakerTalkTime",
+        "type": "object"
+      },
       "SpeakerTimeStats": {
+        "description": "Talk time per speaker, most talk time first (ties by speaker key), and the total.\n\nRows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is\nranked on read, so every row answers in the one shape.",
         "properties": {
           "by_speaker": {
-            "additionalProperties": {
-              "type": "number"
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SpeakerTalkTime"
             },
-            "default": {},
             "title": "By Speaker",
-            "type": "object"
+            "type": "array"
           },
           "total": {
             "default": 0.0,
@@ -30100,6 +30376,26 @@
         "title": "UsePage",
         "type": "object"
       },
+      "UseSharedOrganizationContext": {
+        "description": "Request to adopt another user's shared context, or to stop using one.",
+        "properties": {
+          "user_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the user whose shared context to use; null reverts to your own",
+            "title": "User Uuid"
+          }
+        },
+        "title": "UseSharedOrganizationContext",
+        "type": "object"
+      },
       "User": {
         "properties": {
           "account_expires_at": {
@@ -31627,7 +31923,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/User"
+              "$ref": "#/components/schemas/AdminUser"
             },
             "title": "Items",
             "type": "array"
@@ -34722,6 +35018,33 @@
         ]
       }
     },
+    "/api/admin/auth-config/password-policy/tiers": {
+      "get": {
+        "description": "The rules each password tier enforces with the stored settings.\n\nThe password-policy panel previews a tier from this before the admin saves it.",
+        "operationId": "get_password_tier_presets_api_admin_auth_config_password_policy_tiers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordTierPresetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Password Tier Presets",
+        "tags": [
+          "auth-config"
+        ]
+      }
+    },
     "/api/admin/auth-config/{category}": {
       "get": {
         "description": "Get configuration for a specific category.\n\nArgs:\n    category: Configuration category (ldap, oidc, pki, etc.)\n\nReturns:\n    Dictionary of configuration key-value pairs for the category\n\nRaises:\n    HTTPException: If category is not valid",
@@ -35377,7 +35700,7 @@
     },
     "/api/admin/data-integrity/counts": {
       "get": {
-        "description": "Quick dry-run scan to count orphaned documents without deleting.",
+        "description": "Quick dry-run scan to count orphaned documents without deleting.\n\nBesides the per-index stats it carries ``removable_docs`` and ``held_docs``, the\ntotals the admin panel shows and confirms, so the panel does not re-derive them.",
         "operationId": "get_data_integrity_counts_api_admin_data_integrity_counts_get",
         "responses": {
           "200": {
@@ -41147,7 +41470,7 @@
     },
     "/api/admin/users": {
       "get": {
-        "description": "Get users for the admin panel, by name, one keyset page at a time.\n\nPass ``next_cursor`` back as ``cursor`` until it is ``null``.",
+        "description": "Get users for the admin panel, by name, one keyset page at a time.\n\nPass ``next_cursor`` back as ``cursor`` until it is ``null``. ``q`` searches the whole\ndirectory on the server, so a search is never limited to the pages already loaded.",
         "operationId": "get_admin_users_api_admin_users_get",
         "parameters": [
           {
@@ -41180,6 +41503,25 @@
               ],
               "description": "Opaque cursor from the previous next_cursor",
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Keep the accounts whose name or email contains this, ignoring case",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the accounts whose name or email contains this, ignoring case",
+              "title": "Q"
             }
           }
         ],
@@ -45225,6 +45567,19 @@
             }
           },
           {
+            "description": "'id' (creation order, default) or 'usage' (most visible files first)",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "description": "'id' (creation order, default) or 'usage' (most visible files first)",
+              "pattern": "^(id|usage)$",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
             "description": "Opaque cursor from the previous next_cursor",
             "in": "query",
             "name": "cursor",
@@ -49057,70 +49412,6 @@
         ]
       }
     },
-    "/api/files/{file_uuid}/extract": {
-      "post": {
-        "description": "Extract AI suggestions from a transcript (or regenerate existing)\n\nThis endpoint triggers the Celery task for extraction.\nResults will be delivered via WebSocket notification.\n\nArgs:\n    file_uuid: Media file UUID\n    request_data: Extraction request parameters\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Acknowledgment that extraction has been triggered",
-        "operationId": "extract_topics_api_files__file_uuid__extract_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExtractTopicsRequest",
-                "default": {
-                  "force_regenerate": false
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Extract Topics Api Files  File Uuid  Extract Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Extract Topics",
-        "tags": [
-          "topics"
-        ]
-      }
-    },
     "/api/files/{file_uuid}/force": {
       "delete": {
         "description": "Move a file to the trash even while a task is running on it (admin only).\n\nSince issue #1101 every delete is reversible, so this is the same move to the trash as\n``DELETE /files/{uuid}`` (whose in-flight refusal is gone too); it no longer destroys\nanything. ``DELETE /files/{uuid}/purge`` is the explicit destroy, from the trash only.",
@@ -50299,45 +50590,6 @@
       }
     },
     "/api/files/{file_uuid}/suggestions": {
-      "delete": {
-        "description": "Dismiss/reject AI suggestions\n\nUpdates suggestion status to 'rejected' but keeps the data for\nfuture analysis and improvement.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user",
-        "operationId": "dismiss_topic_suggestions_api_files__file_uuid__suggestions_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Dismiss Topic Suggestions",
-        "tags": [
-          "topics"
-        ]
-      },
       "get": {
         "description": "Get AI tag and collection suggestions for a media file\n\nAnswers 204 (no body) when the file has no suggestions yet, so the file page's routine\nprobe is not a failed request; 404 is reserved for a file that does not exist.\n\nArgs:\n    file_uuid: Media file UUID\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Tag and collection suggestions from AI",
         "operationId": "get_topic_suggestions_api_files__file_uuid__suggestions_get",
@@ -60909,45 +61161,6 @@
       }
     },
     "/api/speakers/{speaker_uuid}": {
-      "delete": {
-        "description": "Delete one speaker row from a media file's diarization result.\n\nConsumed by the file-detail speaker panel. Authorization is broader than\nownership: the owner or an admin always passes, and a non-owner needs\n``editor`` on the underlying media file via ``PermissionService`` — a ``viewer``\non a shared file gets 403, since deleting a speaker rewrites the transcript's\nattribution for everyone the file is shared with.\n\nThis removes the per-file speaker, not the cross-media ``SpeakerProfile`` it may\nbe assigned to; the profile and its other occurrences survive. After the row\ndelete commits, ``speaker_cleanup`` removes every copy of the voice (issue #1214):\nthe speaker's voiceprint from every speaker index (verified), its clusters'\ncentroids rebuilt from the remaining members (an emptied cluster is deleted with\nits centroid), its profile's embedding rebuilt from the remaining members, and the\nfile re-indexed so no index plane still names the speaker. An aggregate that can be\nneither rebuilt nor erased answers 503 with a fixed message — the delete itself has\ncommitted — and is logged at ERROR for repair.",
-        "operationId": "delete_speaker_api_speakers__speaker_uuid__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Delete Speaker",
-        "tags": [
-          "speakers"
-        ]
-      },
       "get": {
         "description": "Get details of a specific speaker with computed status",
         "operationId": "get_speaker_api_speakers__speaker_uuid__get",
@@ -61046,67 +61259,6 @@
           }
         ],
         "summary": "Update Speaker",
-        "tags": [
-          "speakers"
-        ]
-      }
-    },
-    "/api/speakers/{speaker_uuid}/confirm-gender": {
-      "post": {
-        "description": "Confirm or set the predicted gender for a speaker.",
-        "operationId": "confirm_speaker_gender_api_speakers__speaker_uuid__confirm_gender_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Gender value: 'male' or 'female'",
-            "in": "query",
-            "name": "gender",
-            "required": true,
-            "schema": {
-              "description": "Gender value: 'male' or 'female'",
-              "title": "Gender",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Confirm Speaker Gender Api Speakers  Speaker Uuid  Confirm Gender Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Confirm Speaker Gender",
         "tags": [
           "speakers"
         ]
@@ -63747,33 +63899,6 @@
       }
     },
     "/api/user-settings/chat": {
-      "delete": {
-        "description": "Reset the caller's chat preferences to defaults.",
-        "operationId": "reset_chat_user_settings_api_user_settings_chat_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reset Chat User Settings Api User Settings Chat Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Reset Chat User Settings",
-        "tags": [
-          "chat-settings"
-        ]
-      },
       "get": {
         "description": "Return the caller's chat preferences (coded defaults for unset fields).",
         "operationId": "get_chat_user_settings_api_user_settings_chat_get",
@@ -64430,9 +64555,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/UseSharedOrganizationContext"
               }
             }
           },
@@ -64819,33 +64942,6 @@
           }
         ],
         "summary": "Update Speaker Attribute Settings",
-        "tags": [
-          "user-settings"
-        ]
-      }
-    },
-    "/api/user-settings/speaker-attributes/system-defaults": {
-      "get": {
-        "description": "Get system-level speaker attribute defaults.",
-        "operationId": "get_speaker_attribute_system_defaults_api_user_settings_speaker_attributes_system_defaults_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpeakerAttributeSystemDefaults"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Speaker Attribute System Defaults",
         "tags": [
           "user-settings"
         ]

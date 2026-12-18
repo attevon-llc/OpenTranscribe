@@ -83,10 +83,11 @@ def _static_nonempty(
     else:
         name = getattr(func, 'id', '')
     if name == 'range':
-        bounds = [a.value for a in node.args if isinstance(a, ast.Constant)]
-        if len(bounds) != len(node.args) or not bounds:
+        raw_bounds = [a.value for a in node.args if isinstance(a, ast.Constant)]
+        if len(raw_bounds) != len(node.args) or not raw_bounds:
             return False
-        if not all(isinstance(b, int) for b in bounds):
+        bounds = [b for b in raw_bounds if isinstance(b, int)]
+        if len(bounds) != len(raw_bounds):
             return False
         return bounds[0] > 0 if len(bounds) == 1 else bounds[1] > bounds[0]
     if name in ('enumerate', 'reversed', 'sorted', 'list', 'tuple', 'set', 'dict'):

@@ -36,6 +36,7 @@ import struct
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any, cast
 
 # Scenario models, selected per-job via the `custom_vocabulary`-sibling field
 # `?scenario=` query param on POST /v2/transcription (not a server-start env
@@ -69,7 +70,7 @@ FIXTURE_PATH = Path(
 
 # A rare, made-up token injected into the canned transcript text so a search
 # test can assert this specific mock-transcribed file (and no other) is found.
-DISTINCTIVE_TOKEN = 'Zylofenix'
+DISTINCTIVE_WORD = 'Zylofenix'
 
 # In-memory job/audio state. Fine for a test-only single-process server; never
 # meant to survive a restart.
@@ -86,7 +87,7 @@ def _load_canned_utterances() -> list[dict]:
         return [
             {
                 'speaker': 0,
-                'text': f'Fallback transcript, fixture missing. {DISTINCTIVE_TOKEN}.',
+                'text': f'Fallback transcript, fixture missing. {DISTINCTIVE_WORD}.',
                 'start': 0.0,
                 'end': 1.0,
                 'confidence': 0.9,
@@ -104,7 +105,7 @@ def _load_canned_utterances() -> list[dict]:
         if i == len(segments) - 1:
             # Append the distinctive token to the LAST utterance so it is
             # unambiguous which segment a search hit should resolve to.
-            text = f'{text} {DISTINCTIVE_TOKEN}.'
+            text = f'{text} {DISTINCTIVE_WORD}.'
         utterances.append(
             {
                 'speaker': speaker_index[seg['speaker']],
@@ -126,7 +127,9 @@ def _load_canned_utterances() -> list[dict]:
     return utterances
 
 
-CANNED_UTTERANCES = None  # populated in main() so a fixture read error doesn't kill import
+CANNED_UTTERANCES: list[dict[str, Any]] | None = (
+    None  # populated in main() so a fixture read error doesn't kill import
+)
 
 
 def _parse_wav(body: bytes) -> dict | None:
@@ -194,9 +197,12 @@ def _parse_multipart(body: bytes, content_type: str) -> dict[str, bytes]:
 
 
 class Handler(BaseHTTPRequestHandler):
+    """HTTP handler serving canned ASR responses and recording the last request."""
+
     protocol_version = 'HTTP/1.1'
 
     def log_message(self, fmt, *args):  # quieter console
+        """Print request log lines to stdout instead of stderr."""
         print(f'  {self.address_string()} {fmt % args}')
 
     def _json(self, payload: dict, status: int = 200) -> None:
@@ -208,10 +214,14 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _self_base(self) -> str:
-        host = self.headers.get('Host') or f'localhost:{self.server.server_address[1]}'
+        host = (
+            self.headers.get('Host')
+            or f'localhost:{cast(tuple[str, int], self.server.server_address)[1]}'
+        )
         return f'http://{host}'
 
     def do_GET(self) -> None:
+        """Serve the liveness probe and the recorded-request endpoint."""
         if self.path.rstrip('/') == '/v2/live':
             self._json({'status': 'ok'})
             return
@@ -274,13 +284,14 @@ class Handler(BaseHTTPRequestHandler):
         if parts.get('file') is None:
             self._json({'error': {'message': 'file is required'}}, 400)
             return
+        utterances = CANNED_UTTERANCES or []
         segments = [
             {'id': i, 'text': u['text'], 'start': u['start'], 'end': u['end']}
-            for i, u in enumerate(CANNED_UTTERANCES)
+            for i, u in enumerate(utterances)
         ]
         words = [
             {'word': w['word'], 'start': w['start'], 'end': w['end']}
-            for u in CANNED_UTTERANCES
+            for u in utterances
             for w in u['words']
         ]
         self._json(
@@ -295,6 +306,7 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self) -> None:
+        """Serve the mock transcription endpoints."""
         length = int(self.headers.get('Content-Length') or 0)
         raw = self.rfile.read(length) if length else b''
 
@@ -369,6 +381,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    """Start the mock ASR server."""
     global CANNED_UTTERANCES
 
     parser = argparse.ArgumentParser(description=__doc__)

@@ -42,23 +42,24 @@ beforeEach(() => {
   setCurrentUser('me-uuid', 'super_admin');
 });
 
-describe('search filtering', () => {
-  it('filters by name or email, case-insensitively, and clears back to all on empty input', async () => {
+describe('search', () => {
+  it('asks the server for the matching accounts, trimmed and debounced, and renders what it gets', async () => {
+    const onSearch = vi.fn();
     const users = [
       makeUser({ uuid: 'u-1', full_name: 'Alice Example', email: 'alice@x.com' }),
       makeUser({ uuid: 'u-2', full_name: 'Bob Jones', email: 'bob@x.com' }),
     ];
-    const { container, getByPlaceholderText } = render(UserManagementTable, { props: { users } });
-
-    expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
+    const { container, getByPlaceholderText } = render(UserManagementTable, {
+      props: { users, onSearch },
+    });
 
     const search = getByPlaceholderText('userManagement.searchPlaceholder');
-    await fireEvent.input(search, { target: { value: 'ALICE' } });
-    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
-    expect(container.querySelector('tbody tr')?.textContent).toContain('Alice Example');
-
-    await fireEvent.input(search, { target: { value: '' } });
+    await fireEvent.input(search, { target: { value: 'AL' } });
+    await fireEvent.input(search, { target: { value: ' ALICE ' } });
+    // The table no longer filters on its own: both rows stay until the server answers.
     expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
+    await waitFor(() => expect(onSearch).toHaveBeenCalledTimes(1));
+    expect(onSearch).toHaveBeenCalledWith('ALICE');
   });
 });
 

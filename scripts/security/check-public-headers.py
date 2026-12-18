@@ -113,12 +113,14 @@ class Response:
     headers: list[tuple[str, str]] = field(default_factory=list)
 
     def get(self, name: str) -> str | None:
+        """Return the first value of a header (case-insensitive), or None."""
         for key, value in self.headers:
             if key.lower() == name.lower():
                 return value
         return None
 
     def get_all(self, name: str) -> list[str]:
+        """Return every value of a header (case-insensitive)."""
         return [v for k, v in self.headers if k.lower() == name.lower()]
 
 
@@ -258,6 +260,12 @@ def csp_problems(policy: str) -> set[str]:
 
 
 def check_csp(resp: Response, label: str) -> list[str]:
+    """Report a missing or weak Content-Security-Policy.
+
+    Args:
+        resp: Response to inspect.
+        label: Response label used in messages.
+    """
     values = resp.get_all('Content-Security-Policy')
     if not values:
         return [f'{label}: Content-Security-Policy missing']
@@ -266,6 +274,7 @@ def check_csp(resp: Response, label: str) -> list[str]:
 
 
 def check_hsts(resp: Response, label: str) -> list[str]:
+    """Report a missing or too-short Strict-Transport-Security header."""
     value = resp.get('Strict-Transport-Security')
     if value is None:
         return [f'{label}: Strict-Transport-Security missing']
@@ -285,6 +294,7 @@ def check_hsts(resp: Response, label: str) -> list[str]:
 
 
 def check_frame_protection(resp: Response, label: str) -> list[str]:
+    """Report a response that can be framed by any origin (no frame-ancestors or X-Frame-Options)."""
     for value in resp.get_all('Content-Security-Policy'):
         ancestors = parse_csp(value).get('frame-ancestors')
         if ancestors and '*' not in ancestors:
@@ -298,6 +308,7 @@ def check_frame_protection(resp: Response, label: str) -> list[str]:
 
 
 def check_simple_headers(resp: Response, label: str) -> list[str]:
+    """Report missing nosniff, Referrer-Policy and similar one-value headers."""
     found: list[str] = []
     if (resp.get('X-Content-Type-Options') or '').strip().lower() != 'nosniff':
         found.append(f'{label}: X-Content-Type-Options is not nosniff')
@@ -326,6 +337,7 @@ def check_simple_headers(resp: Response, label: str) -> list[str]:
 
 
 def check_cookies(resp: Response, label: str, https: bool) -> list[str]:
+    """Report cookies missing HttpOnly, SameSite or (over HTTPS) Secure."""
     found: list[str] = []
     for raw in resp.get_all('Set-Cookie'):
         attrs = [a.strip() for a in raw.split(';')]
@@ -341,6 +353,7 @@ def check_cookies(resp: Response, label: str, https: bool) -> list[str]:
 
 
 def check_response(resp: Response, label: str, https: bool) -> list[str]:
+    """Run every header check on one response and return the problems found."""
     found: list[str] = []
     expected = EXPECTED_STATUS.get(label)
     if expected is not None and resp.status != expected:
@@ -355,6 +368,7 @@ def check_response(resp: Response, label: str, https: bool) -> list[str]:
 
 
 def check_redirect(resp: Response, label: str, host: str) -> list[str]:
+    """Report a redirect that leaves the host or downgrades to plain HTTP."""
     location = resp.get('Location') or ''
     try:
         target = urlsplit(location)
@@ -375,6 +389,13 @@ def check_redirect(resp: Response, label: str, host: str) -> list[str]:
 
 
 def check_tls(info: TlsInfo, now: float, label: str) -> list[str]:
+    """Report weak TLS versions, legacy protocol support, and invalid or expiring certificates.
+
+    Args:
+        info: Handshake results.
+        now: Current epoch seconds.
+        label: Response label used in messages.
+    """
     found: list[str] = []
     if info.version not in ('TLSv1.2', 'TLSv1.3'):
         found.append(f'{label}: TLS version {info.version!r} is below TLSv1.2')
@@ -472,6 +493,7 @@ def _on_deadline(_signum: int, _frame: FrameType | None) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Probe the target and print every header problem; return non-zero when there are any."""
     ap = argparse.ArgumentParser(description=(__doc__ or '').split('\n\n')[0])
     ap.add_argument('base_url', help='e.g. https://opentranscribe.example.com')
     ap.add_argument('--http-url', help='plain-HTTP URL expected to redirect to https')

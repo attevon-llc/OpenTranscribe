@@ -174,7 +174,7 @@ items = items if isinstance(items, list) else []
 print(items[0].get("name", "") if items else "")
 ' 2>/dev/null || echo "")"
             new_name="rollback-damage-rename-$(date +%s)"
-            if ac_curl -X PATCH "$API_BASE/speakers/$speaker_uuid" \
+            if ac_curl -X PUT "$API_BASE/speakers/$speaker_uuid" \
                 -H "Content-Type: application/json" \
                 -d "{\"name\":\"$new_name\"}" >/dev/null 2>&1; then
                 printf '%s\n%s\n%s\n' "$speaker_uuid" "$old_name" "$new_name" >"$TEST_ROOT/damage-speaker.txt"

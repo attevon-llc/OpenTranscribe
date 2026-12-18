@@ -41,6 +41,7 @@ def segments_match(pre: list[dict[str, Any]], post: list[dict[str, Any]], *, exa
 
 
 def main(argv: list[str]) -> int:
+    """Compare two transcripts and return non-zero when they differ beyond the allowed tolerance."""
     if len(argv) != 4 or argv[1] not in ('prefix', 'exact'):
         print(__doc__, file=sys.stderr)
         return 2

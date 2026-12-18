@@ -50,6 +50,8 @@ SUBJECT_FILES=(
     scripts/security/security-scan.sh
     scripts/lib/manifest_platform_check.py
     scripts/lib/component-builds.sh
+    scripts/lib/docker-build-push/platforms.sh
+    scripts/lib/docker-build-push/build-args.sh
     scripts/release/80-publish.sh
     scripts/release/85-smoke.sh
     scripts/release/90-promote.sh
@@ -497,10 +499,10 @@ echo "== 20. every Dockerfile handed the identity build args DECLARES all three 
 #
 # Derived from the script, not transcribed: the arg names come out of the real function
 # body, so adding a fourth identity arg without declaring it anywhere fails here.
-identity_args="$(grep -A6 'build_backend_identity_args()' "$REPO_ROOT/scripts/build/docker-build-push.sh" |
+identity_args="$(grep -A6 'build_backend_identity_args()' "$REPO_ROOT/scripts/lib/docker-build-push/build-args.sh" |
     grep -oE '"--build-arg" "[A-Z_]+=' | grep -oE '[A-Z_]+' | grep -v BUILD_ARG | sort -u)"
 if [ -z "$identity_args" ]; then
-    bad "could not extract the identity build args from docker-build-push.sh (cannot check)"
+    bad "could not extract the identity build args from build-args.sh (cannot check)"
 else
     ok "extracted identity build args from the real function: $(echo "$identity_args" | tr '\n' ' ')"
     for df in Dockerfile.prod Dockerfile.lite; do
@@ -570,7 +572,7 @@ else
 fi
 # MUST-STAY-CLEAN: with PLATFORMS unset, local mode must still follow the daemon, or
 # pointing DOCKER_CONTEXT at a native arm64 builder would stop working.
-if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/build/docker-build-push.sh" |
+if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/lib/docker-build-push/platforms.sh" |
     grep -c "docker version --format")" -gt 0 ]; then
     ok "with PLATFORMS unset, local mode still derives the arch from the daemon it is pointed at"
 else

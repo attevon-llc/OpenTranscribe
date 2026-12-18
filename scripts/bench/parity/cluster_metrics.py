@@ -75,7 +75,7 @@ def f_measure(precision: float | None, recall: float | None) -> float | None:
     return 2.0 * precision * recall / (precision + recall)
 
 
-def _codes(labels: Sequence[Any]) -> np.ndarray:
+def _codes(labels: Sequence[Any] | np.ndarray) -> np.ndarray:
     return np.unique(np.asarray(labels, dtype=object).astype(str), return_inverse=True)[1]
 
 

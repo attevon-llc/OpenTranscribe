@@ -23,7 +23,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from parity import asr_metrics, report
 from parity.normalize import Token, tokenize
@@ -229,4 +229,4 @@ def compare(arm: Run, base: Run, name: str, base_name: str) -> dict[str, Any]:
     )
     if not measured:
         doc['not_measured'] = {f'{k}_pooled_minus_a0': NO_TURNS_REASON for k in SPEAKER_KEYS}
-    return doc
+    return cast(dict[str, Any], doc)

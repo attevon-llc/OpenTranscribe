@@ -80,8 +80,9 @@ EXCLUDED_PREFIXES = (
 
 
 def tracked_files(repo_root: Path) -> list[str]:
+    """List the files git tracks under ``repo_root``."""
     try:
-        out = subprocess.run(  # fixed argv, git from PATH  # nosec B603 B607
+        out = subprocess.run(  # nosec B603 B607 -- fixed argv, git from PATH
             ['git', 'ls-files', '-z'],
             cwd=repo_root,
             capture_output=True,
@@ -168,6 +169,7 @@ def scan(repo_root: Path, files: list[str] | None = None) -> tuple[dict[str, int
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check file sizes against the soft and hard limits and the baseline."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline', type=Path, default=BASELINE_PATH)
     parser.add_argument('--allowlist', type=Path, default=None, help='allowlist file')

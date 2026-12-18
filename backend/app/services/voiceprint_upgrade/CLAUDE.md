@@ -55,7 +55,7 @@ block a retired copy that exists. Never add a second re-embed path for a recipe 
   **P6** trashed and quarantined files are included and stamped.
 - **Legal holds (O-2 pending, fail closed):** `held.unmigrated_held_voices` covers held speakers,
   held profile centroids AND held cluster centroids (`cluster_<uuid>`, the rule erasure keeps by,
-  `erasure_receipt.capture.held_voices`); any gap pauses with `held_voiceprints_unmigrated` and the
+  `erasure_receipt.capture_queries.held_voices`); any gap pauses with `held_voiceprints_unmigrated` and the
   legacy indexes stay.
 - An erasure closes the subject's open reviews, and the erasure receipt counts the ones left
   (`pg.speaker_identity_review.open`), so a survivor keeps the erasure deferred and retried.

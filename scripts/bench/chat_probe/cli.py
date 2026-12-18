@@ -9,7 +9,7 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from chat_probe.config import logger
 from chat_probe.conversation import run_question
@@ -53,7 +53,7 @@ def _parse_chat_flags(raw: list[str]) -> dict[str, bool]:
 
 def _resolve_questions(args: argparse.Namespace) -> list[Question]:
     if args.question_set:
-        return load_question_set(Path(args.question_set))
+        return cast(list[Question], load_question_set(Path(args.question_set)))
     if not args.scope:
         raise SystemExit('--question requires --scope (comma-separated file uuids)')
     return [
@@ -67,6 +67,7 @@ def _resolve_questions(args: argparse.Namespace) -> list[Question]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse arguments, run the chat probe and return the process exit code."""
     args = build_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format='%(levelname)s %(message)s'
@@ -115,8 +116,11 @@ def _run(
     records: list[dict[str, Any]],
     requests: Any,
 ) -> int:
-    """The probe proper. Appends each finished record to ``records`` as it goes, so the
-    caller's cleanup sees every conversation even when a later question raises."""
+    """Run the probe proper.
+
+    Appends each finished record to ``records`` as it goes, so the
+    caller's cleanup sees every conversation even when a later question raises.
+    """
     if not args.skip_llm_config:
         config_uuid = ensure_llm_config(
             session,
@@ -150,11 +154,10 @@ def _run(
             result.retrieved,
             len(result.files_consulted_uuids),
         )
-        return result_to_record(result)
+        return cast(dict[str, Any], result_to_record(result))
 
     if args.concurrency <= 1:
-        for item in enumerate(questions):
-            records.append(run_one(item, session))
+        records.extend(run_one(item, session) for item in enumerate(questions))
     else:
         # One Session per worker THREAD, not one shared: requests.Session is not
         # thread-safe, and each carries its own auth + CSRF cookie pair (see the

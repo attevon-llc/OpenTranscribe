@@ -82,21 +82,21 @@ def vbx_weighted(
     train = np.asarray(embeddings, dtype=np.float64)[train_chunk_idx, train_speaker_idx]
     kept = np.flatnonzero(np.asarray(vbx_pi) > keep_pi)
     gamma = np.asarray(vbx_gamma, dtype=np.float64)[:, kept]
-    return (gamma.T @ train) / np.maximum(gamma.sum(axis=0), 1e-8)[:, None]
+    return np.asarray((gamma.T @ train) / np.maximum(gamma.sum(axis=0), 1e-8)[:, None])
 
 
 def clean_frames(segmentation_u8: np.ndarray) -> np.ndarray:
     """``[chunks, slots]`` count of frames where that slot is the only active speaker."""
     seg = np.asarray(segmentation_u8)
     single = seg.sum(axis=2, keepdims=True) == 1
-    return (seg * single).sum(axis=1)
+    return np.asarray((seg * single).sum(axis=1))
 
 
 def slot_weights(variant: str, segmentation_u8: np.ndarray) -> np.ndarray:
     """Weights of a P-B variant: ``floor`` keeps slots with enough clean frames, ``clean`` weighs by them."""
     clean = clean_frames(segmentation_u8)
     if variant == 'floor':
-        return (clean >= MIN_ACTIVE_RATIO * segmentation_u8.shape[1]).astype(np.float64)
+        return np.asarray((clean >= MIN_ACTIVE_RATIO * segmentation_u8.shape[1]).astype(np.float64))
     if variant == 'clean':
         return clean.astype(np.float64)
     raise ValueError(f'unknown P-B variant {variant!r}')

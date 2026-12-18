@@ -35,9 +35,12 @@ def _setting(name: str, default: str) -> str:
 
 
 def _host_setting() -> str:
-    """See ``cleanup-test-users.py``'s identical helper — same reasoning, duplicated
+    """Return the host setting, as ``cleanup-test-users.py``'s identical helper does.
+
+    Same reasoning, duplicated
     rather than imported, so this script has no import-time dependency on that one
-    (it invokes it as a subprocess instead, at the very end of the sweep)."""
+    (it invokes it as a subprocess instead, at the very end of the sweep).
+    """
     return os.environ.get('POSTGRES_HOST', 'localhost')
 
 
@@ -62,8 +65,11 @@ def _admin_password() -> str:
 
 
 def _load_cleanup_users_module() -> ModuleType:
-    """Load ``cleanup-test-users.py`` by path (hyphenated filename blocks a normal
-    import) — same pattern as its own unit test's ``_load_script``."""
+    """Load ``cleanup-test-users.py`` by path.
+
+    A hyphenated filename blocks a normal
+    import; same pattern as its own unit test's ``_load_script``.
+    """
     spec = importlib.util.spec_from_file_location('cleanup_test_users', _CLEANUP_USERS_SCRIPT)
     assert spec is not None and spec.loader is not None, f'cannot load {_CLEANUP_USERS_SCRIPT}'
     module = importlib.util.module_from_spec(spec)

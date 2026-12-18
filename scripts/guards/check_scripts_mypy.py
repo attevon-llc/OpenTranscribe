@@ -29,7 +29,7 @@ import _baseline
 import check_hidden_mypy as hidden
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PACKAGES = ('guards', 'lib', 'ops/model_download', 'dev/cleanup_test_data')
+PACKAGES = ('.',)
 
 
 def _mypy_env(root: Path) -> dict[str, str]:
@@ -91,6 +91,7 @@ def scripts_errors(root: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run mypy over the scripts and compare against the baseline."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--root', type=Path, default=REPO_ROOT)
     parser.add_argument('--baseline', type=Path, default=None)

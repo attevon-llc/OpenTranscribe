@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Search-embedding oracle: sentence-transformers on the CPU in FP32 at the 128-token window.
+r"""Search-embedding oracle: sentence-transformers on the CPU in FP32 at the 128-token window.
 
-    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_embed.py \\
+    CUDA_VISIBLE_DEVICES= HF_HUB_OFFLINE=1 python -I scripts/bench/model_parity/oracle_embed.py \
         --model embed-minilm-l6 [--limit N]
 
 Each catalog model (``core/embedding_models.py``) is loaded with its own ``modules.json`` (pooling,
@@ -24,11 +24,12 @@ import oracle_common as oc
 MODELS = [
     'embed-minilm-l6', 'embed-minilm-l12', 'embed-multiqa-minilm', 'embed-paraphrase-multi',
     'embed-mpnet', 'embed-distilroberta', 'embed-distiluse',
-]  # fmt: skip
+]  # fmt: skip # hand-aligned literal layout
 WINDOW_TOKENS = 128
 
 
 def main() -> int:
+    """Compute the embedding oracle outputs for the chosen model and return the exit status."""
     parser = oc.base_parser(__doc__ or '')
     parser.add_argument('--model', required=True, choices=MODELS)
     args = parser.parse_args()
@@ -63,7 +64,7 @@ def main() -> int:
     oc.run_cached(
         oracle='embed', model_id=args.model, inputs=paths, script=__file__, args=args,
         compute=compute,
-    )  # fmt: skip
+    )  # fmt: skip # hand-wrapped call kept readable
     return 0
 
 

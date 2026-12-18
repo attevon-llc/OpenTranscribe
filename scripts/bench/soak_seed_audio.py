@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed `benchmark/test_audio/` with a tier-distributed subset of production audio.
+r"""Seed `benchmark/test_audio/` with a tier-distributed subset of production audio.
 
 Pulls original audio files from a running OpenTranscribe instance via the API
 and writes them to `benchmark/test_audio/` so the bench-stack soak has a
@@ -12,7 +12,7 @@ bring up the bench stack, and start the soak — the bench stack mounts
 
 Usage:
     source backend/venv/bin/activate
-    BENCHMARK_EMAIL=admin@example.com BENCHMARK_PASSWORD=password \\
+    BENCHMARK_EMAIL=admin@example.com BENCHMARK_PASSWORD=password \
         python scripts/bench/soak_seed_audio.py --total 20
 
     # Per-tier counts (defaults: 5 short / 5 medium / 5 long / 5 extra-long):
@@ -37,10 +37,10 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import requests
-from bench_common import backend_url, postgres_container
+from bench_common import backend_url, postgres_container, sql_fill
 
 logger = logging.getLogger(__name__)
 
@@ -59,13 +59,14 @@ TIER_BOUNDS = {
 
 
 def authenticate(backend_url: str, email: str, password: str) -> str:
+    """Log in and return a bearer access token."""
     r = requests.post(
         f'{backend_url}/api/auth/token',
         data={'username': email, 'password': password},
         timeout=15,
     )
     r.raise_for_status()
-    return r.json()['access_token']
+    return cast(str, r.json()['access_token'])
 
 
 def db_query(sql: str, container: str | None = None) -> list[list[str]]:
@@ -99,30 +100,32 @@ def db_query(sql: str, container: str | None = None) -> list[list[str]]:
 def pick_files_for_tier(tier: int, count: int, exclude_uuids: set[str]) -> list[dict[str, Any]]:
     """Pick `count` random completed files in the duration range for this tier."""
     lo, hi = TIER_BOUNDS[tier]
-    excl = " AND uuid NOT IN ('" + "','".join(exclude_uuids) + "')" if exclude_uuids else ''
-    sql = (
-        f'SELECT uuid, filename, duration, file_size, content_type '
-        f'FROM media_file '
-        f"WHERE status='completed' AND duration BETWEEN {lo} AND {hi} "
-        f'AND file_size > 0{excl} '
-        f'ORDER BY RANDOM() LIMIT {count};'
+    sql = sql_fill(
+        'SELECT uuid, filename, duration, file_size, content_type FROM media_file '
+        "WHERE status='completed' AND duration BETWEEN ${lo} AND ${hi} "
+        'AND file_size > 0 AND (${n_excl} = 0 OR uuid NOT IN (${excl})) '
+        'ORDER BY RANDOM() LIMIT ${count};',
+        lo=lo,
+        hi=hi,
+        n_excl=len(exclude_uuids),
+        excl=sorted(exclude_uuids) or [''],
+        count=count,
     )
     rows = db_query(sql)
-    out = []
-    for r in rows:
-        out.append(
-            {
-                'uuid': r[0].strip(),
-                'filename': r[1].strip(),
-                'duration': float(r[2].strip()),
-                'size': int(r[3].strip()),
-                'content_type': r[4].strip() if len(r) > 4 else '',
-            }
-        )
-    return out
+    return [
+        {
+            'uuid': r[0].strip(),
+            'filename': r[1].strip(),
+            'duration': float(r[2].strip()),
+            'size': int(r[3].strip()),
+            'content_type': r[4].strip() if len(r) > 4 else '',
+        }
+        for r in rows
+    ]
 
 
 def sanitize(name: str) -> str:
+    """Make a filename safe by replacing odd characters and capping its length."""
     name = re.sub(r'[^\w\-.]+', '_', name)
     return name[:80]
 
@@ -164,6 +167,7 @@ def resolve_ext(fname: str, content_type: str = '', default: str = 'mp4') -> str
 def download_one(
     backend_url: str, token: str, f: dict[str, Any], dest_dir: Path, tier: int
 ) -> Path:
+    """Download one file into ``dest_dir`` under a canonical name and return its path."""
     uuid = f['uuid']
     fname = sanitize(f['filename'])
     ext = resolve_ext(fname, f.get('content_type', ''))
@@ -184,7 +188,7 @@ def download_one(
     r.raise_for_status()
     # String-append the .part suffix (Path.with_suffix mangles names with dots).
     tmp = dest.parent / (dest.name + '.part')
-    with open(tmp, 'wb') as fh:
+    with Path(tmp).open('wb') as fh:
         for chunk in r.iter_content(chunk_size=4 * 1024 * 1024):
             if chunk:
                 fh.write(chunk)
@@ -231,6 +235,7 @@ def download_many(
 
 
 def main() -> int:
+    """Seed the bench audio corpus from the backend across the duration tiers."""
     ap = argparse.ArgumentParser(description='Seed bench audio corpus from production')
     ap.add_argument('--backend-url', default=DEFAULT_BACKEND)
     ap.add_argument(

@@ -220,16 +220,17 @@ const ADMIN_USERS_PAGE = 500;
 const ADMIN_USERS_MAX_PAGES = 100;
 
 /**
- * Every account, by name. The user table filters and sorts client-side, so it needs them all;
- * the server pages by keyset cursor, and this follows `next_cursor` to the end (a fixed 200
- * used to cut a larger directory off silently).
+ * The accounts, by name; with `query`, only those whose name or email contains it. The server
+ * searches the whole directory (`q`), so a search is not limited to the pages loaded here. It
+ * pages by keyset cursor, and this follows `next_cursor` to the end.
  */
-export async function fetchAdminUsers(): Promise<AdminUserRow[]> {
+export async function fetchAdminUsers(query = ''): Promise<AdminUserRow[]> {
   const users: AdminUserRow[] = [];
   let cursor: string | undefined;
+  const q = query.trim() || undefined;
   for (let page = 0; page < ADMIN_USERS_MAX_PAGES; page += 1) {
     const response = await axiosInstance.get('/admin/users', {
-      params: { limit: ADMIN_USERS_PAGE, cursor },
+      params: { limit: ADMIN_USERS_PAGE, cursor, q },
     });
     users.push(...response.data.items);
     if (!response.data.next_cursor) break;

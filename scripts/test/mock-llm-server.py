@@ -38,6 +38,7 @@ import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 MODEL_ID = 'mock-gpt'
 
@@ -58,7 +59,7 @@ MODEL_ID = 'mock-gpt'
 #                   same [1]/[2] answer as mock-gpt — exercises the collapsible
 #                   reasoning display end to end with no GPU or real model.
 #                   Reasoning only SEPARATES when the request asked for thinking;
-#                   see THINKING_END_TOKEN below for why that condition is real
+#                   see THINKING_END_MARKER below for why that condition is real
 #   mock-summary-json   a constant, schema-valid BLUF summary (the default summary prompt's
 #   mock-topics-json    output format), a constant tag/collection suggestion, and a constant
 #   mock-speakers-json  speaker-identification answer. Each is the exact JSON shape the
@@ -172,7 +173,7 @@ SPEAKERS_BODY = {
     'analysis_notes': 'Canned analysis from the mock LLM.',
 }
 
-JSON_SCENARIO_BODIES = {
+JSON_SCENARIO_BODIES: dict[str, dict[str, Any]] = {
     'mock-summary-json': SUMMARY_BODY,
     'mock-topics-json': TOPICS_BODY,
     'mock-speakers-json': SPEAKERS_BODY,
@@ -191,7 +192,7 @@ JSON_SCENARIO_BODIES = {
 # embedded in it. Its non-streaming parser recovers from a lone closer, so only
 # the streaming shape below is conditional; that asymmetry is the real server's,
 # not an invention of this mock.
-THINKING_END_TOKEN = '<channel|>'
+THINKING_END_MARKER = '<channel|>'
 
 # Long enough to trip DEFAULT_CHAT_FIRST_TOKEN_TIMEOUT_S without hanging a suite.
 SLOW_FIRST_TOKEN_DELAY_S = 45
@@ -296,9 +297,12 @@ def _reply_text(model: str, messages: list[dict], system_sha256: str) -> str:
 
 
 class Handler(BaseHTTPRequestHandler):
+    """HTTP handler serving scripted OpenAI-style chat responses."""
+
     protocol_version = 'HTTP/1.1'
 
     def log_message(self, fmt, *args):  # quieter console
+        """Print request log lines to stdout instead of stderr."""
         print(f'  {self.address_string()} {fmt % args}')
 
     def _json(self, payload: dict, status: int = 200) -> None:
@@ -311,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         # Model discovery — the app lists models for OpenAI-compatible providers.
+        """Serve the model list and request log endpoints."""
         if self.path.rstrip('/').endswith('/models'):
             self._json(
                 {
@@ -327,6 +332,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json({'status': 'ok', 'model': MODEL_ID})
 
     def do_POST(self) -> None:
+        """Serve chat completions according to the selected scenario, plus the request-log reset."""
         length = int(self.headers.get('Content-Length') or 0)
         try:
             body = json.loads(self.rfile.read(length) or b'{}')
@@ -398,7 +404,7 @@ class Handler(BaseHTTPRequestHandler):
             # chain-of-thought inlined ahead of the answer and the boundary token
             # left in the content as literal text. An app that does not activate
             # thinking renders all of this as the answer.
-            text = f'{reasoning}{THINKING_END_TOKEN}{text}'
+            text = f'{reasoning}{THINKING_END_MARKER}{text}'
             reasoning = None
 
         self.send_response(200)
@@ -496,6 +502,7 @@ def _exit_when_gone(pid: int, interval: float = 0.5) -> None:
 
 
 def main() -> None:
+    """Start the mock LLM server."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=5199)
     # Loopback by DEFAULT: this server answers every prompt with no

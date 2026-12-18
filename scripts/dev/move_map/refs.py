@@ -152,6 +152,7 @@ class Moves:
         self.folders = frozenset(
             path[:cut] for path in self.known for cut in range(len(path)) if path[cut] == '/'
         )
+        self._folders_moved: dict[str, str] = {}
 
     def _add_alias(self, old: str, new: str) -> None:
         before, after = self.alias_form(old), self.alias_form(new)
@@ -190,8 +191,38 @@ class Moves:
         return None
 
     def target(self, path: str) -> str:
-        """Where a path of the old tree is after the moves."""
-        return self.paths.get(path, path)
+        """Where a path of the old tree is after the moves.
+
+        A folder whose every file moved to one new folder is that folder; any other folder
+        (one that keeps a file, or whose files went to different places) stays where it is.
+        """
+        new = self.paths.get(path)
+        if new is not None:
+            return new
+        return self._folder_target(path) if path in self.folders else path
+
+    def _folder_target(self, folder: str) -> str:
+        cached = self._folders_moved.get(folder)
+        if cached is not None:
+            return cached
+        below = folder + '/'
+        inside = [old for old in self.paths if old.startswith(below)]
+        stays = any(path.startswith(below) and path not in self.paths for path in self.known)
+        found = {
+            self.paths[old][: len(self.paths[old]) - len(old) + len(folder)]
+            for old in inside
+            if self.paths[old].endswith(old[len(folder) :])
+        }
+        whole = (
+            bool(inside)
+            and not stays
+            and len(found) == 1
+            and len(inside)
+            == len([old for old in inside if self.paths[old].endswith(old[len(folder) :])])
+        )
+        target = found.pop() if whole else folder
+        self._folders_moved[folder] = target
+        return target
 
 
 def _split_lead(token: str, moves: Moves) -> tuple[str, str]:

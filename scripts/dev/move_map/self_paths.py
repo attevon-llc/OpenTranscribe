@@ -141,10 +141,62 @@ def _form_depth(node: cst.CSTNode, names: Names) -> int | None:
     return depth(node, names, through=1)
 
 
-def _shifted(node: cst.CSTNode, old: str, new: str, levels: int) -> cst.CSTNode | None:
-    """The form pointing at the same folder from the file's new place, or None to leave it."""
+def _joined_parts(module: cst.Module) -> dict[cst.CSTNode, list[str]]:
+    """Each expression with names joined onto it (``x / "a" / "b.py"``), and those names."""
+    found: dict[cst.CSTNode, list[str]] = {}
+    for node in walk(module):
+        parts: list[str] = []
+        left = node
+        while (
+            isinstance(left, cst.BinaryOperation)
+            and isinstance(left.operator, cst.Divide)
+            and isinstance(left.right, cst.SimpleString)
+        ):
+            parts.insert(0, left.right.evaluated_value)
+            left = left.left
+        if parts and left not in found:
+            found[left] = [part for name in parts for part in str(name).split('/') if part]
+    return found
+
+
+def _with_target(old: str, new: str, levels: int, parts: list[str], paths: dict[str, str]) -> int:
+    """How far above its new place the file reaches a joined path that moved with it.
+
+    ``Path(__file__).parents[1] / "bench_common.py"`` names a file; when that file moved too,
+    the line must reach it where it is now, and its depth follows the target, not the folder.
+    -1 when the joined names do not name a moved file (the folder is then kept).
+    """
+    base = folder_above(old, levels)
+    if base is None:
+        return -1
+    for count in range(len(parts), 0, -1):
+        named = '/'.join(parts[:count])
+        target = f'{base}/{named}' if base else named
+        moved = paths.get(target)
+        if moved is None:
+            continue
+        if moved != named and not moved.endswith('/' + named):
+            return -1
+        above = moved[: -len(named) - 1].split('/') if moved != named else []
+        below = new.split('/')[:-1]
+        if below[: len(above)] != above:
+            return -1
+        return len(below) - len(above) + 1
+    return -1
+
+
+def _shifted(
+    node: cst.CSTNode, old: str, new: str, levels: int, reach: int = -1
+) -> cst.CSTNode | None:
+    """The form pointing at the same folder from the file's new place, or None to leave it.
+
+    ``reach``: the depth the form must have after the move because what it names moved with
+    the file (``_with_target``); -1 keeps the folder it names.
+    """
     moved = new_index(old, new, levels - 1)
     change = 0 if moved is None else moved - (levels - 1)
+    if reach >= 0:
+        change = reach - levels
     if not change:
         return None
     index = _parents_index(node)
@@ -163,8 +215,12 @@ def _shifted(node: cst.CSTNode, old: str, new: str, levels: int) -> cst.CSTNode 
     return base
 
 
-def shift(source: str, old: str, new: str) -> str:
-    """Python source of a file moving from ``old`` to ``new``, the exact forms rewritten."""
+def shift(source: str, old: str, new: str, paths: dict[str, str] | None = None) -> str:
+    """Python source of a file moving from ``old`` to ``new``, the exact forms rewritten.
+
+    ``paths``: every move of the run (old -> new), so a line that names a file moving with
+    this one keeps reaching that file.
+    """
     if '__file__' not in source or not old.endswith('.py'):
         return source
     try:
@@ -173,10 +229,15 @@ def shift(source: str, old: str, new: str) -> str:
         return source
     names = Names(module)
     moved: dict[cst.CSTNode, cst.CSTNode] = {}
+    joined = _joined_parts(module) if paths else {}
 
     def stop(node: cst.CSTNode) -> bool:
         levels = _form_depth(node, names)
-        after = None if levels is None else _shifted(node, old, new, levels)
+        parts = joined.get(node)
+        reach = -1
+        if levels is not None and parts and paths:
+            reach = _with_target(old, new, levels, parts, paths)
+        after = None if levels is None else _shifted(node, old, new, levels, reach)
         if after is not None:
             moved[node] = after
         return levels is not None

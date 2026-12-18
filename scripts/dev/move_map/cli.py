@@ -22,6 +22,12 @@ EXCLUDED = (
     'scripts/dev/move_map/',
     'backend/tests/unit/tooling/test_apply_move_map',
     'backend/tests/unit/tooling/_move_map_tree.py',
+    # Kernel sources are hash-pinned (`cargo xtask kernels check`): a comment edit changes the
+    # hash. Their old script paths are updated at the next PTX rebuild.
+    'engine/kernels/',
+    # Vendored legal documents, held byte for byte to MANIFEST.json's sha256 (they change only
+    # through a new vendored version, never by a path rewrite).
+    'backend/app/legal/documents/',
 )
 EXIT_OK, EXIT_FOUND, EXIT_LEDGER = 0, 1, 2
 
@@ -146,7 +152,7 @@ def rewritten(
             continue
         new = text
         if path in moves.moving:
-            new = self_paths.shift(new, path, moves.moving[path])
+            new = self_paths.shift(new, path, moves.moving[path], moves.paths)
         from_tree = None
         if path.endswith('.py') and python_refs.needs_tree(new, path, moves):
             from_tree = python_refs.rewrite_python(new, path, moves)

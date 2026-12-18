@@ -4,7 +4,8 @@ A parenthesized import that ruff formats over several lines keeps its shape and 
 changes nothing; a slash path that leaves off ``.py`` before an attribute is rewritten; a link
 pinned to a commit names the file as it was in that commit and is never rewritten; a path
 written right after a ``\\t`` or ``\\n`` escape is still a path, and so is a pattern that
-escapes its hyphens.
+escapes its hyphens. A folder or a sibling that moves with the file is still reached the
+same way from it, and the hash-pinned kernel sources are left as written.
 """
 
 from __future__ import annotations
@@ -107,3 +108,50 @@ def test_a_pattern_that_escapes_its_hyphens_is_rewritten(tmp_path: Path) -> None
     after = "exclude: ^(opentr\\.sh|scripts/build/docker\\-build\\-push\\.sh|scripts/x\\.sh)$\n"
 
     assert after_move(tmp_path, moves, {holder: before}, holder) == after
+
+
+OWN_DIR = 'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\n'
+
+
+def test_a_folder_that_moves_with_the_script_is_still_reached_from_its_folder(
+    tmp_path: Path,
+) -> None:
+    moves = {
+        "scripts/perf/review/explain.sh": "scripts/bench/perf/review/explain.sh",
+        "scripts/perf/review/queries/a.sql": "scripts/bench/perf/review/queries/a.sql",
+    }
+    holder = "scripts/perf/review/explain.sh"
+    before = OWN_DIR + 'for query in "${SCRIPT_DIR}/queries/"*.sql; do :; done\n'
+
+    assert after_move(tmp_path, moves, {holder: before}, holder) == before
+
+
+def test_a_parents_line_whose_target_moved_with_the_file_keeps_its_depth(tmp_path: Path) -> None:
+    moves = {
+        "scripts/bench_parallel/cli.py": "scripts/bench/bench_parallel/cli.py",
+        "scripts/bench_common.py": "scripts/bench/bench_common.py",
+    }
+    holder = "scripts/bench_parallel/cli.py"
+    before = (
+        "from pathlib import Path\n"
+        'COMMON = Path(__file__).resolve().parents[1] / "bench_common.py"\n'
+        'NOTES = Path(__file__).resolve().parents[1] / "notes" / "x.md"\n'
+        "ROOT = Path(__file__).resolve().parents[2]\n"
+    )
+    after = (
+        "from pathlib import Path\n"
+        'COMMON = Path(__file__).resolve().parents[1] / "bench_common.py"\n'
+        'NOTES = Path(__file__).resolve().parents[2] / "notes" / "x.md"\n'
+        "ROOT = Path(__file__).resolve().parents[3]\n"
+    )
+    files = {holder: before, "scripts/notes/x.md": ""}
+
+    assert after_move(tmp_path, moves, files, holder) == after
+
+
+def test_hash_pinned_kernel_sources_are_never_rewritten(tmp_path: Path) -> None:
+    moves = {"scripts/kernel-builder.sh": "scripts/engine/kernel-builder.sh"}
+    holder = "engine/kernels/ot-nn-kernels/Cargo.toml"
+    before = '# built by scripts/kernel-builder.sh\n[package]\nname = "ot-nn-kernels"\n'
+
+    assert after_move(tmp_path, moves, {holder: before}, holder) == before

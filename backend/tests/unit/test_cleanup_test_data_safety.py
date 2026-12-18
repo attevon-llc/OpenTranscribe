@@ -20,7 +20,7 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SCRIPT = _REPO_ROOT / "scripts" / "cleanup-test-data.py"
-_PACKAGE = _REPO_ROOT / "scripts" / "cleanup_test_data"
+_PACKAGE = _REPO_ROOT / "scripts" / "dev" / "cleanup_test_data"
 _TESTS_DIR = _REPO_ROOT / "backend" / "tests"
 
 

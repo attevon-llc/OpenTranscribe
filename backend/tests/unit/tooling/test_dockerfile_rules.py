@@ -49,12 +49,7 @@ _IGNORE_SUFFIX = ".dockerignore"
 
 #: A Dockerfile that breaks the rule and is already scheduled to go, with the reason. An entry
 #: whose file is gone fails `test_every_exemption_still_names_a_tracked_dockerfile`.
-EXEMPT = {
-    "frontend/ffmpeg-wasm-build/Dockerfile": (
-        "the WebAssembly core build; it becomes the ffmpeg-wasm-export target of "
-        "frontend/Dockerfile.prod and this file is deleted"
-    ),
-}
+EXEMPT: dict[str, str] = {}
 
 
 def is_dockerfile(path: str) -> bool:
@@ -171,8 +166,7 @@ TARGETS: dict[str, tuple[str, ...]] = {
     "engine/Dockerfile.kernel-builder": ("kernel-builder",),
     "engine/Dockerfile.prod": ("runtime", "runtime-cpu", "ffmpeg-test-export"),
     "frontend/Dockerfile.dev": ("dev",),
-    "frontend/Dockerfile.prod": ("runtime",),
-    "frontend/ffmpeg-wasm-build/Dockerfile": ("exportor",),
+    "frontend/Dockerfile.prod": ("runtime", "ffmpeg-wasm-export"),
 }
 
 #: Dockerfile -> its build context relative to the repo, where that is not the file's folder.

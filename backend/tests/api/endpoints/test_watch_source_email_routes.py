@@ -501,7 +501,7 @@ def test_available_configs_are_readable_by_an_ordinary_source_owner(
     response = client.get(f"{BASE}/{source.uuid}/emails/available", headers=user_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
-    assert str(config.uuid) in [c["uuid"] for c in response.json()]
+    assert str(config.uuid) in [c["uuid"] for c in response.json()["items"]]
 
 
 def test_available_configs_exclude_what_is_already_linked(
@@ -519,7 +519,7 @@ def test_available_configs_exclude_what_is_already_linked(
 
     response = client.get(f"{BASE}/{source.uuid}/emails/available", headers=user_token_headers)
 
-    uuids = [c["uuid"] for c in response.json()]
+    uuids = [c["uuid"] for c in response.json()["items"]]
     assert str(unlinked.uuid) in uuids
     assert str(linked.uuid) not in uuids
 
@@ -542,7 +542,7 @@ def test_available_configs_expose_exactly_the_minimal_projection(
     response = client.get(f"{BASE}/{source.uuid}/emails/available", headers=user_token_headers)
 
     assert response.status_code == status.HTTP_200_OK
-    assert set(response.json()[0]) == {
+    assert set(response.json()["items"][0]) == {
         "uuid",
         "name",
         "provider",
@@ -564,7 +564,7 @@ def test_available_configs_report_whether_recipients_exist_without_naming_them(
 
     response = client.get(f"{BASE}/{source.uuid}/emails/available", headers=user_token_headers)
 
-    option = response.json()[0]
+    option = response.json()["items"][0]
     assert option["has_default_recipients"] is False
     assert "default_recipients" not in option
 

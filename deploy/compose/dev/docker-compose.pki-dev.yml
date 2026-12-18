@@ -26,6 +26,7 @@
 # host-port collision. The mTLS entrypoint is the HTTPS port above.
 #
 
+---
 services:
   # Override frontend to add PKI/mTLS support
   frontend:

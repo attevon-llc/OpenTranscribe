@@ -44,6 +44,7 @@
 #   pg_dump still succeeds. The shipped OpenSearch image has NO repository-s3 plugin,
 #   so snapshots always use this fs repo (even for the S3 dump destination).
 
+---
 services:
   backend:
     volumes:

@@ -28,6 +28,10 @@ from app.db.session_utils import session_scope
 from app.engine_client.embed import Priority
 from app.services.embeddings.migration_admin_notify import notify_migration_admin
 from app.services.embeddings.migration_progress_service import MigrationProgressService
+from app.services.embeddings.migration_task_queries import completed_files_with_speakers
+from app.services.embeddings.migration_task_queries import completed_files_with_unpredicted_speakers
+from app.services.embeddings.migration_task_queries import reset_predicted_attributes
+from app.services.embeddings.migration_task_queries import speakers_of_file
 from app.services.jobs.progress_tracker import ProgressTracker
 from app.services.jobs.progress_tracker import emit_progress_notification
 from app.services.speakers.speaker_gender import classify_speakers
@@ -50,45 +54,6 @@ attribute_migration_progress = MigrationProgressService(key_prefix="speaker_attr
 # ---------------------------------------------------------------------------
 
 
-def _get_files_needing_attribute_detection(db: Session) -> list:
-    """Query completed files with speakers that have never had attributes predicted."""
-    from sqlalchemy import exists
-
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-
-    return list(
-        db.query(MediaFile)
-        .filter(
-            MediaFile.status == FileStatus.COMPLETED,
-            exists().where(
-                (Speaker.media_file_id == MediaFile.id)
-                & (Speaker.attributes_predicted_at.is_(None))
-            ),
-        )
-        .all()
-    )
-
-
-def _get_all_files_with_speakers(db: Session) -> list:
-    """Query all completed files that have speakers (for force reprocess)."""
-    from sqlalchemy import exists
-
-    from app.models.media import FileStatus
-    from app.models.media import MediaFile
-    from app.models.speaker import Speaker
-
-    return list(
-        db.query(MediaFile)
-        .filter(
-            MediaFile.status == FileStatus.COMPLETED,
-            exists().where(Speaker.media_file_id == MediaFile.id),
-        )
-        .all()
-    )
-
-
 def _reset_all_speaker_attributes(
     db: Session, exclude_file_ids: frozenset[int] = frozenset()
 ) -> int:
@@ -104,25 +69,9 @@ def _reset_all_speaker_attributes(
     Returns the number of speakers reset.
     """
 
-    from app.models.speaker import Speaker
     from app.services.holds.hold_guard import unheld_file_ids
 
-    query = db.query(Speaker).filter(
-        Speaker.attributes_predicted_at.isnot(None),
-        # A held file's speakers keep what they hold (legal-hold freeze).
-        Speaker.media_file_id.in_(unheld_file_ids()),
-    )
-    if exclude_file_ids:
-        query = query.filter(Speaker.media_file_id.notin_(exclude_file_ids))
-    count = query.update(
-        {
-            Speaker.attributes_predicted_at: None,
-            Speaker.predicted_gender: None,
-            Speaker.predicted_age_range: None,
-            Speaker.attribute_confidence: None,
-        },
-        synchronize_session=False,
-    )
+    count = reset_predicted_attributes(db, unheld_file_ids(), exclude_file_ids)
     db.commit()
     return int(count)
 
@@ -191,7 +140,6 @@ def write_prepared_gender(prepared: PreparedFile) -> int:
     from datetime import datetime
 
     from app.core.config import settings
-    from app.models.speaker import Speaker
     from app.services.speakers.speaker_attribute_settings import (
         resolve_speaker_attribute_flags_for_file,
     )
@@ -225,7 +173,7 @@ def write_prepared_gender(prepared: PreparedFile) -> int:
     )
 
     with session_scope() as db:
-        speakers = db.query(Speaker).filter(Speaker.media_file_id == prepared.media_file_id).all()
+        speakers = speakers_of_file(db, prepared.media_file_id)
         predicted_count = store_verdicts(
             speakers, verdicts, now=datetime.now(UTC), clear_unclassified=True
         )
@@ -308,14 +256,14 @@ def _orchestrate_attributes(user_id: int, task_id: str, force: bool) -> dict[str
         # session_scope's exit commit is then a harmless no-op. Reads use the same scope.
         with session_scope() as db:
             if force:
-                candidates = _get_all_files_with_speakers(db)
+                candidates = completed_files_with_speakers(db)
                 files_to_process, forbidden = _partition_by_gender_policy(db, candidates)
                 reset_count = _reset_all_speaker_attributes(
                     db, frozenset(int(f.id) for f in forbidden)
                 )
                 logger.info("Force mode: reset %d speaker attributes", reset_count)
             else:
-                candidates = _get_files_needing_attribute_detection(db)
+                candidates = completed_files_with_unpredicted_speakers(db)
                 files_to_process, forbidden = _partition_by_gender_policy(db, candidates)
             skipped_by_policy = len(forbidden)
             if skipped_by_policy:

@@ -1,8 +1,7 @@
 """Cross-process embedding-mode cache invalidation (issue #657, defect 3).
 
 Before this fix, ``EmbeddingModeService._cached_mode`` was a plain classvar,
-cleared only inside ``finalize_v4_migration_task``'s ``finally`` block — on
-whichever single worker process ran finalize. Every OTHER API process and
+cleared only in the one worker process that finished the migration. Every OTHER API process and
 Celery worker kept a stale in-memory value until it happened to restart,
 writing at the wrong embedding dimension in the meantime.
 

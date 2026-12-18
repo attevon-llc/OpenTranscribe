@@ -337,7 +337,7 @@ def test_revoking_a_token_stamps_it_and_the_listing_agrees(
 
     listed = client.get(TOKENS, headers=super_admin_token_headers)
     assert listed.status_code == status.HTTP_200_OK
-    row = next(r for r in listed.json() if r["uuid"] == issued_token["uuid"])
+    row = next(r for r in listed.json()["items"] if r["uuid"] == issued_token["uuid"])
     assert row["revoked_at"] == body["revoked_at"]
 
 

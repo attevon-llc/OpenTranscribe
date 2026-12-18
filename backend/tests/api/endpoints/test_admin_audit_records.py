@@ -286,8 +286,8 @@ def test_erasure_sequence_is_queryable_through_the_real_audit_log_endpoint(
     monkeypatch.setattr(audit_query, "_build_audit_opensearch_client", lambda: fake)
     monkeypatch.setattr(audit_module.settings, "AUDIT_LOG_TO_OPENSEARCH", True)
 
-    target_id = int(normal_user.id)
-    actor_id = int(super_admin_user.id)
+    target_id, target_uuid = int(normal_user.id), str(normal_user.uuid)
+    actor_uuid = str(super_admin_user.uuid)
     decoy_actor_id = -998
     decoy_target_id = -999
     fake.docs.append(
@@ -308,16 +308,20 @@ def test_erasure_sequence_is_queryable_through_the_real_audit_log_endpoint(
     # 3 real records + the 1 decoy planted above.
     assert len(fake.docs) == 4, f"expected 3 erasure records plus the decoy, got {fake.docs}"
 
-    by_subject = client.get(
+    # The erased subject's account row is gone, so the route can no longer resolve their uuid
+    # (BE-10: integer keys are not accepted on the wire): asking by uuid matches nothing.
+    gone = client.get(
         "/api/admin/audit-logs",
-        params={
-            "target_user_id": target_id,
-            "event_type": AuditEventType.ADMIN_USER_DELETE.value,
-        },
+        params={"target_user_uuid": target_uuid},
         headers=super_admin_token_headers,
     )
-    assert by_subject.status_code == status.HTTP_200_OK, by_subject.text
-    subject_data = by_subject.json()
+    assert gone.status_code == status.HTTP_200_OK, gone.text
+    assert gone.json()["total"] == 0
+    # The subject filter itself still reaches OpenSearch: the read the route makes for a
+    # resolved uuid, called with the stored integer key.
+    subject_data = audit_query.query_audit_logs(
+        target_user_id=target_id, event_type=AuditEventType.ADMIN_USER_DELETE.value
+    )
     # Non-vacuity: the equality below would also pass at 0 == 0.
     assert subject_data["total"] > 0, f"query by subject returned nothing at all: {subject_data}"
     assert subject_data["total"] == 3, (
@@ -331,7 +335,7 @@ def test_erasure_sequence_is_queryable_through_the_real_audit_log_endpoint(
 
     by_actor = client.get(
         "/api/admin/audit-logs",
-        params={"user_id": actor_id, "event_type": AuditEventType.ADMIN_USER_DELETE.value},
+        params={"user_uuid": actor_uuid, "event_type": AuditEventType.ADMIN_USER_DELETE.value},
         headers=super_admin_token_headers,
     )
     assert by_actor.status_code == status.HTTP_200_OK, by_actor.text
@@ -341,8 +345,11 @@ def test_erasure_sequence_is_queryable_through_the_real_audit_log_endpoint(
         f"query by user_id did not return exactly the erasure's own three records: {actor_data}"
     )
     assert len(actor_data["logs"]) == 3
-    assert all(log["user_id"] == actor_id for log in actor_data["logs"])
-    assert not any(log["user_id"] == decoy_actor_id for log in actor_data["logs"])
+    # BE-10: the route names people by uuid; the stored integer keys stay on the server, and
+    # the erased subject (no row left) maps to None.
+    assert all(log["user_uuid"] == actor_uuid for log in actor_data["logs"])
+    assert all(log["target_user_uuid"] is None for log in actor_data["logs"])
+    assert not any("user_id" in log or "target_user_id" in log for log in actor_data["logs"])
 
     subject_actions = {log["details"]["action"] for log in subject_data["logs"]}
     actor_actions = {log["details"]["action"] for log in actor_data["logs"]}

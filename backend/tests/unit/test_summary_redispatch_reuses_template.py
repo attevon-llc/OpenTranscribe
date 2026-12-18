@@ -16,12 +16,27 @@ APP = Path(__file__).resolve().parents[2] / "app"
 #: Every place ``app/`` dispatches the task, and how it names its template.
 EXPECTED_SITES = {
     "api/endpoints/files/bulk_action_handlers.py": 1,
-    "api/endpoints/files/reprocess_dispatch.py": 1,
     "api/endpoints/summaries/summarization.py": 1,
     "services/jobs/task_recovery_post_transcription.py": 1,
+    "services/transcription/stage_dispatch.py": 1,
     "tasks/summaries/summary_retry.py": 1,
     "tasks/transcription/downstream.py": 1,
 }
+
+
+#: The task's registered name, and the constant ``stage_dispatch`` sends it by.
+TASK_NAME = "ai.generate_summary"
+TASK_NAME_CONSTANT = "SUMMARIZATION_TASK"
+
+
+def _sends_by_name(node: ast.Call) -> bool:
+    """A ``send_task``-style call (or a wrapper of one) whose first argument names the task."""
+    if not node.args:
+        return False
+    first = node.args[0]
+    return (isinstance(first, ast.Constant) and first.value == TASK_NAME) or (
+        isinstance(first, ast.Name) and first.id == TASK_NAME_CONSTANT
+    )
 
 
 def _dispatches(tree: ast.AST) -> list[ast.Call]:
@@ -29,10 +44,15 @@ def _dispatches(tree: ast.AST) -> list[ast.Call]:
         node
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr in {"delay", "apply_async"}
-        and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == "summarize_transcript_task"
+        and (
+            (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr in {"delay", "apply_async"}
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "summarize_transcript_task"
+            )
+            or _sends_by_name(node)
+        )
     ]
 
 
@@ -60,6 +80,9 @@ def test_the_scanner_tells_a_named_template_from_a_bare_dispatch():
     assert _scan("summarize_transcript_task.apply_async(kwargs={'file_uuid': u})") == [False]
     assert _scan("summarize_transcript_task.apply_async(kwargs={'prompt_uuid': p})") == [True]
     assert _scan("other_task.delay(file_uuid=u)") == []
+    assert _scan("celery_app.send_task('ai.generate_summary', kwargs={'file_uuid': u})") == [False]
+    assert _scan("_send(SUMMARIZATION_TASK, 5, kwargs={'prompt_uuid': p})") == [True]
+    assert _scan("celery_app.send_task('ai.extract_topics', kwargs={'file_uuid': u})") == []
 
 
 def _found_sites() -> dict[str, list[bool]]:

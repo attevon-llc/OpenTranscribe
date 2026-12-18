@@ -55,7 +55,7 @@
   $: storageBytes = storageRemovable > 0 ? storage?.orphan_bytes ?? 0 : 0;
   $: heldFiles = storageHeld ? storage?.orphan_files ?? 0 : 0;
   $: heldBytes = storageHeld ? storage?.orphan_bytes ?? 0 : 0;
-  $: shownFileIds = (storage?.orphans ?? []).slice(0, LISTED_FILE_IDS).map((o) => o.file_id);
+  $: shownFileIds = (storage?.orphans ?? []).slice(0, LISTED_FILE_IDS).map((o) => o.key_prefix);
   $: moreFiles = Math.max(0, (storage?.orphan_files ?? 0) - shownFileIds.length);
 
   function describe(docs: number, files: number, objects: number, bytes: number): string {

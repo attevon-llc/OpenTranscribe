@@ -20,6 +20,7 @@ from uuid import UUID
 from app.core.celery import celery_app
 from app.core.task_policy import TransientTask
 from app.db.session_utils import session_scope
+from app.services.files.file_route_queries import get_file_by_id
 from app.services.transcript_import import staging
 from app.services.transcript_import.parsers.base import TranscriptParseError
 from app.services.transcript_import.service import ImportOutcome
@@ -97,7 +98,6 @@ def ingest_transcript_task(
 
 def _after_commit(outcome: ImportOutcome, user_id: int) -> None:
     """Announce the file and start its enrichment; the rows are committed and readable."""
-    from app.models.media import MediaFile
     from app.services.notifications.file_created_event import notify_file_created
     from app.tasks.transcription.enrich import enrich_and_dispatch
 
@@ -109,8 +109,9 @@ def _after_commit(outcome: ImportOutcome, user_id: int) -> None:
         media=False,
     )
     with session_scope() as db:
-        media_file = db.query(MediaFile).filter(MediaFile.id == outcome.file_id).one()
-        notify_file_created(user_id, media_file)
+        media_file = get_file_by_id(db, outcome.file_id)
+        if media_file is not None:
+            notify_file_created(user_id, media_file)
 
 
 def _fail(

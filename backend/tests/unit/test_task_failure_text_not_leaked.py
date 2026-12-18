@@ -122,7 +122,11 @@ def download_events(monkeypatch):
 @pytest.fixture
 def download_file_lookup(monkeypatch):
     monkeypatch.setattr(media_download, "session_scope", _fake_scope)
-    monkeypatch.setattr(media_download, "exclude_unavailable", lambda q, **_k: q)
+    monkeypatch.setattr(
+        media_download,
+        "download_source",
+        lambda *_a, **_k: (uuid_module.uuid4(), "clip.mp4", "user_7/clip.mp4", False),
+    )
     monkeypatch.setattr(media_download, "is_review_admin", lambda *_a: False)
 
 

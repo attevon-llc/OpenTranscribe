@@ -36,7 +36,7 @@ const event = (over: Record<string, unknown> = {}) => ({
   id: 1,
   timestamp: '2026-10-25T12:00:00Z',
   event_type: 'content.file.view',
-  user_id: 4,
+  user_uuid: 'u-4',
   username: 'bob@example.com',
   outcome: 'success',
   source_ip: '10.0.0.4',

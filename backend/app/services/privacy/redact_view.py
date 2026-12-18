@@ -38,6 +38,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from app.core.exceptions import ConflictError
 from app.db.savepoint import isolated
 from app.services.privacy import policy
+from app.services.privacy import redact_view_queries
 from app.services.privacy.consent import has_voiceprint_consent_hooks
 from app.services.privacy.policy import Decision
 from app.utils.speaker_identity_source import MACHINE_IDENTITY_SOURCES
@@ -99,8 +100,6 @@ class PrivacyView:
 
     def preload_files(self, file_ids: Iterable[int]) -> None:
         """Read the scope of every not-yet-known file in one query. Unreadable = unknown."""
-        from app.models.media import MediaFile
-
         wanted = {int(f) for f in file_ids if f is not None} - set(self._file_scope)
         if not wanted:
             return
@@ -108,14 +107,7 @@ class PrivacyView:
             # A SAVEPOINT: this read runs inside the caller's transaction, and a failed
             # statement aborts the whole transaction on PostgreSQL. Rolled back to the
             # savepoint, the files read as off and the caller can still issue queries.
-            rows = isolated(
-                self._db,
-                lambda: (
-                    self._db.query(MediaFile.id, MediaFile.user_id, MediaFile.organization_id)
-                    .filter(MediaFile.id.in_(wanted))
-                    .all()
-                ),
-            )
+            rows = isolated(self._db, lambda: redact_view_queries.file_scope_rows(self._db, wanted))
         except Exception:
             logger.exception("privacy view: could not read file scopes; denying")
             rows = []
@@ -456,25 +448,10 @@ def _in_off_file(
     otherwise) AND ``user_id IN (owners)``, never ``tuple_(...).in_(...)``: ``(user, NULL) IN
     (...)`` is NULL in SQL and would silently let every personal-workspace row through.
     """
-    from sqlalchemy import and_
-    from sqlalchemy import or_
-    from sqlalchemy import select
-
-    from app.models.media import MediaFile
     from app.models.speaker import Speaker
 
     view = view if isinstance(view, PrivacyView) else PrivacyView(view)
-    scopes = view._db.execute(
-        select(MediaFile.user_id, MediaFile.organization_id)
-        .where(
-            MediaFile.id.in_(file_ids_select),
-            MediaFile.id.in_(select(Speaker.media_file_id).where(carries)),
-        )
-        .distinct()
-    ).all()
-    candidates = [
-        (int(user_id), int(org_id) if org_id is not None else None) for user_id, org_id in scopes
-    ]
+    candidates = redact_view_queries.scopes_carrying(view._db, file_ids_select, carries)
     view.preload_voiceprint_scopes(candidates)
     off = [
         (user_id, org_id)
@@ -483,25 +460,12 @@ def _in_off_file(
     ]
     if not off:
         return None
-    # One arm per organization (None = personal) with its owners as an IN list, not one arm
-    # per scope: at 980 off scopes the per-scope OR cost more to plan than to run.
+    # One arm per organization with its owners as an IN list, not one arm per scope: at 980 off
+    # scopes the per-scope OR cost more to plan than to run.
     owners_by_org: dict[int | None, set[int]] = {}
     for user_id, org_id in off:
         owners_by_org.setdefault(org_id, set()).add(user_id)
-    in_off_scope = or_(
-        *(
-            and_(
-                MediaFile.organization_id.is_(None)
-                if org_id is None
-                else MediaFile.organization_id == org_id,
-                MediaFile.user_id.in_(sorted(owners)),
-            )
-            for org_id, owners in sorted(
-                owners_by_org.items(), key=lambda item: (item[0] is not None, item[0] or 0)
-            )
-        )
-    )
-    off_files = select(MediaFile.id).where(MediaFile.id.in_(file_ids_select), in_off_scope)
+    off_files = redact_view_queries.files_of_off_scopes(file_ids_select, owners_by_org)
     return Speaker.media_file_id.in_(off_files)
 
 
@@ -530,10 +494,6 @@ def derived_profile_genders(db: Session, profiles: Iterable[Any]) -> dict[int, s
     person confirmed only; any other profile uses every inferred value as before. Returns
     ``profile_id -> gender`` for profiles that have one.
     """
-    from sqlalchemy import func
-
-    from app.models.speaker import Speaker
-
     rows = list(profiles)
     if not rows:
         return {}
@@ -544,29 +504,14 @@ def derived_profile_genders(db: Session, profiles: Iterable[Any]) -> dict[int, s
         for p in rows
         if not view.gender_for_scope(int(p.user_id), p.organization_id).enabled
     ]
-    result: dict[int, str] = {}
-    for confirmed_only, ids in (
-        (False, [int(p.id) for p in rows if int(p.id) not in set(off_ids)]),
-        (True, off_ids),
-    ):
-        if not ids:
-            continue
-        query = db.query(
-            Speaker.profile_id,
-            Speaker.predicted_gender,
-            func.count().label("cnt"),
-            func.row_number()
-            .over(partition_by=Speaker.profile_id, order_by=func.count().desc())
-            .label("rn"),
-        ).filter(Speaker.profile_id.in_(ids), Speaker.predicted_gender.isnot(None))
-        if confirmed_only:
-            query = query.filter(Speaker.gender_confirmed_by_user.is_(True))
-        sub = query.group_by(Speaker.profile_id, Speaker.predicted_gender).subquery()
-        for pid, gender in (
-            db.query(sub.c.profile_id, sub.c.predicted_gender).filter(sub.c.rn == 1).all()
-        ):
-            result[int(pid)] = str(gender)
-    return result
+    off = set(off_ids)
+    open_ids = [int(p.id) for p in rows if int(p.id) not in off]
+    if not open_ids and not off_ids:
+        return {}
+    return {
+        int(pid): str(gender)
+        for pid, gender in redact_view_queries.majority_gender_rows(db, open_ids, off_ids)
+    }
 
 
 def organizations_with_voiceprints_off(

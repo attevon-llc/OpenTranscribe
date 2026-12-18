@@ -319,27 +319,6 @@ class MigrationProgressService:
             logger.error(f"Error completing migration: {e}", exc_info=True)
             return False
 
-    def clear_status(self) -> bool:
-        """Clear the migration status from Redis.
-
-        Returns:
-            True if the status was cleared successfully.
-        """
-        if not self.redis_client:
-            return False
-
-        try:
-            status_key = self._get_key("status")
-            self.redis_client.delete(status_key)
-            self.redis_client.delete(self._get_key("completed"))
-            self.redis_client.delete(self._get_key("progress"), self._get_key("failed"))
-            logger.info("Migration status cleared")
-            return True
-
-        except RedisError as e:
-            logger.error(f"Error clearing migration status: {e}", exc_info=True)
-            return False
-
     def force_stop(self) -> bool:
         """Force stop a running migration by marking it as not running.
 

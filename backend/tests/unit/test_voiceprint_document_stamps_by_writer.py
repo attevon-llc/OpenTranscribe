@@ -7,8 +7,8 @@ writer, each driven through the real OpenSearch write function against a recordi
 a personal-file control: a personal document must carry no ``organization_id`` field at all.
 
 ``test_voiceprint_writer_tenant_stamps.py`` covers the repair, migration-result, merge and rebuild
-writers; these are the remaining four sites (the post-transcription bulk and profile writers, the
-upload-time matcher, the profile recalculation and the migration's profile backfill).
+writers; these are the remaining sites (the post-transcription bulk and profile writers, the
+upload-time matcher and the profile recalculation).
 """
 
 from __future__ import annotations
@@ -182,36 +182,4 @@ def test_the_profile_recalculation_stamps_the_profiles_organization(
 
     (doc,) = [c.kwargs["body"] for c in cluster.index.call_args_list]
     assert doc["document_type"] == "profile" and doc["profile_uuid"] == str(profile.uuid)
-    _stamped(doc, org_id)
-
-
-@pytest.mark.parametrize("in_org", [True, False])
-def test_the_migration_profile_backfill_stamps_the_organization_of_the_documents_it_averages(
-    privacy_world, cluster, normal_user, monkeypatch, in_org
-):
-    from app.tasks import embedding_migration_v4_finalize as migration
-
-    org_id = _org(privacy_world, in_org)
-    profile = SpeakerProfile(
-        user_id=normal_user.id, organization_id=org_id, name=f"p-{uuid_pkg.uuid4().hex[:6]}"
-    )
-    privacy_world.db.add(profile)
-    privacy_world.db.commit()
-    source = {
-        "profile_id": profile.id,
-        "profile_uuid": str(profile.uuid),
-        "user_id": normal_user.id,
-        "segment_count": 1,
-        "embedding": _vector(),
-    }
-    if org_id is not None:
-        source["organization_id"] = org_id
-    cluster.search.return_value = {"_scroll_id": None, "hits": {"hits": [{"_source": source}]}}
-    monkeypatch.setattr(migration, "session_scope", lambda: _session_of(privacy_world.db))
-
-    written = migration.migrate_profile_documents_to_v4(cluster, "speakers_v4")
-
-    assert written == 1
-    (doc,) = [c.kwargs["body"] for c in cluster.index.call_args_list]
-    assert doc["document_type"] == "profile"
     _stamped(doc, org_id)

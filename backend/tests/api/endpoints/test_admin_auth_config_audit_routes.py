@@ -125,6 +125,8 @@ def test_audit_records_the_change_with_its_value_and_its_author(
     assert entry["changed_by_email"] == super_admin_user.email
     assert entry["change_type"] in {"create", "update"}
     assert entry["created_at"] is not None
+    # BE-10: the entry is named by its uuid; no integer key reaches the wire.
+    assert "id" not in entry and entry["uuid"]
 
 
 def test_audit_does_not_leak_a_change_into_a_sibling_category(client, super_admin_token_headers):

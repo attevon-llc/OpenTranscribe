@@ -271,9 +271,7 @@ def _run_preprocess(
                 # Only runs for files that don't already have waveform_data
                 # (skips reprocess runs).
                 if engine_route is None:
-                    _dispatch_waveform_if_missing(
-                        file_id, file_uuid, task_id, local_wav_path=local_wav_path
-                    )
+                    _dispatch_waveform_if_missing(file_id, task_id, local_wav_path=local_wav_path)
 
         with session_scope() as db:
             update_task_status(db, task_id, "in_progress", progress=0.20)
@@ -420,7 +418,6 @@ def _extract_metadata_best_effort(
 
 def _dispatch_waveform_if_missing(
     file_id: int,
-    file_uuid: str,
     task_id: str,
     local_wav_path: str = "",
 ) -> None:
@@ -436,11 +433,10 @@ def _dispatch_waveform_if_missing(
             media_file = get_file_by_id(db, file_id)
             if media_file is None or media_file.waveform_data:
                 return
-        from app.tasks.media.waveform import generate_waveform_task
+        from app.tasks.media.waveform_generation import generate_waveform_data_task
 
-        generate_waveform_task.delay(
+        generate_waveform_data_task.delay(
             file_id=file_id,
-            file_uuid=file_uuid,
             task_id=task_id,
             local_wav_path=local_wav_path or None,
         )

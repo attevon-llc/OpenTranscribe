@@ -96,7 +96,7 @@ from app.auth.audit_events import AuditEventType
 from app.auth.token_service import token_service
 from app.models.erasure import ErasureLedgerEntry
 from app.services.erasure_receipt import flow as receipt_flow
-from app.services.erasure_receipt.capture import held_voices
+from app.services.erasure_receipt.capture_queries import held_voices
 from app.services.erasure_receipt.destroy_extras import erase_extras
 from app.services.erasure_receipt.measure import Measurement
 from app.services.erasure_receipt.types import Captured

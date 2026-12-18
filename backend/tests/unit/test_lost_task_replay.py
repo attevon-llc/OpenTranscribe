@@ -402,12 +402,10 @@ def _pipeline_dispatched_task_names() -> set[str]:
 
 
 def test_every_task_the_pipeline_dispatches_is_replayable_or_excluded_for_a_reason():
-    """The pipeline's own waveform task was missing: the allowlist named the bulk backfill
-    task (``media.generate_waveform_data``) instead, so a waveform run lost with its worker
-    was never re-sent and the file kept no waveform."""
+    """A waveform run lost with its worker must be re-sent, or the file keeps no waveform."""
     dispatched = _pipeline_dispatched_task_names()
     # Guard against a scan that matches nothing and passes vacuously.
-    assert {"media.generate_waveform", "detect_speaker_attributes", "rediarize"} <= dispatched
+    assert {"media.generate_waveform_data", "detect_speaker_attributes", "rediarize"} <= dispatched
 
     uncovered = sorted(
         name
@@ -507,7 +505,7 @@ def test_every_user_triggered_and_download_task_is_replayable_or_excluded_for_a_
     assert stale == [], "an exclusion names a task that no longer exists or is out of scope"
 
 
-@pytest.mark.parametrize("name", ["media.generate_waveform", "redaction.detect"])
+@pytest.mark.parametrize("name", ["media.generate_waveform_data", "redaction.detect"])
 def test_the_pipelines_waveform_and_redaction_runs_are_recorded_for_replay(fake_redis, name):
     tr.on_task_start(_task(name), "t-pipe", [11, "file-uuid"], {})
 

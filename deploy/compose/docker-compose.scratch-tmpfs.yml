@@ -23,6 +23,7 @@
 # job — rather than the host paging or the OOM killer picking a victim process, which is
 # why disk stays the default and this stays opt-in rather than becoming the default.
 # No `services:` section — this overlay touches nothing but the volume driver below.
+---
 volumes:
   pipeline_scratch:
     driver: local

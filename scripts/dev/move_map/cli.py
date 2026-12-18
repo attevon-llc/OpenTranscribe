@@ -21,7 +21,6 @@ EXCLUDED = (
     'docs/design/repo-hardening/',
     'CHANGELOG.md',
     'backend/tests/parity/ledger/',
-    'backend/app/legal/documents/',
     'scripts/dev/apply-move-map.py',
     'scripts/dev/move_map/',
     'backend/tests/unit/tooling/test_apply_move_map',
@@ -32,6 +31,10 @@ EXCLUDED = (
     # Vendored legal documents, held byte for byte to MANIFEST.json's sha256 (they change only
     # through a new vendored version, never by a path rewrite).
     'backend/app/legal/documents/',
+    # The owner's Claude Code permission files: their allow/deny rules name script paths, and
+    # only the owner edits them (ROOT-3's run rewrote .claude/settings.json).
+    '.claude/settings.json',
+    '.claude/settings.local.json',
 )
 EXIT_OK, EXIT_FOUND, EXIT_LEDGER = 0, 1, 2
 

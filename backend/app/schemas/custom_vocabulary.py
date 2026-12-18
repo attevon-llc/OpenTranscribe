@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel
 from pydantic import field_validator
@@ -103,8 +104,7 @@ class CustomVocabularyUpdate(BaseModel):
 class CustomVocabularyResponse(BaseModel):
     """A term as the API returns it (no input validators: stored rows are not re-judged)."""
 
-    id: int
-    user_id: int | None = None
+    uuid: UUID
     term: str
     domain: str
     category: str | None = None

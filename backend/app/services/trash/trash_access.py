@@ -32,8 +32,10 @@ from app.services.access.delete_permissions import can_delete_file
 from app.services.access.platform_bypass import Need
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import _resource_in_tenant_scope
+from app.services.accounts.user_setting_queries import users_by_id
 from app.services.files.file_availability import unavailable_list_exempt
-from app.utils.db_helpers import org_stamp_is
+from app.services.trash.trash_queries import file_by_uuid
+from app.services.trash.trash_queries import trash_files_query
 from app.utils.uuid_parse import parse_uuid_or_none
 
 #: 403 detail for an organization member asking to delete forever.
@@ -73,7 +75,7 @@ def get_trashed_file(db: Session, file_uuid: Any, ctx: RequestContext) -> MediaF
     the trash is not a share surface, so a non-owner learns nothing about another's trash.
     """
     parsed = parse_uuid_or_none(file_uuid)
-    file = db.query(MediaFile).filter(MediaFile.uuid == parsed).first() if parsed else None
+    file = file_by_uuid(db, parsed) if parsed else None
     if file is None or file.deleted_at is None:
         raise ResourceNotFoundError(_NOT_FOUND)
     # Issue #1393: a service account reaches only its own trash.
@@ -123,14 +125,12 @@ def _sees_whole_trash(ctx: RequestContext) -> bool:
 
 def trash_query(db: Session, ctx: RequestContext) -> Query[MediaFile]:
     """Every trashed file the caller may list in the active tenant (never the gallery query)."""
-    query = db.query(MediaFile).filter(
-        MediaFile.deleted_at.is_not(None), org_stamp_is(MediaFile.organization_id, ctx.org_id)
+    return trash_files_query(
+        db,
+        org_id=ctx.org_id,
+        owner_id=None if _sees_whole_trash(ctx) else ctx.user.id,
+        hide_quarantined=not unavailable_list_exempt(ctx.bypass),
     )
-    if not _sees_whole_trash(ctx):
-        query = query.filter(MediaFile.user_id == ctx.user.id)
-    if not unavailable_list_exempt(ctx.bypass):
-        query = query.filter(MediaFile.is_quarantined.is_(False))
-    return query
 
 
 def people_of(db: Session, files: list[MediaFile]) -> dict[int, User]:
@@ -140,7 +140,7 @@ def people_of(db: Session, files: list[MediaFile]) -> dict[int, User]:
     }
     if not ids:
         return {}
-    return {int(u.id): u for u in db.query(User).filter(User.id.in_(ids))}
+    return users_by_id(db, ids)
 
 
 def require_may_empty(ctx: RequestContext) -> None:

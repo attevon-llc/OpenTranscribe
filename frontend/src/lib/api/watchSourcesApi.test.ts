@@ -181,18 +181,23 @@ describe('getAvailableEmailConfigs', () => {
     // Linking is owner-level while `/email-configs` is super_admin, so an ordinary
     // owner can only populate this picker from the source-scoped route.
     mockInstance.get.mockResolvedValue({
-      data: [
-        {
-          uuid: 'e1',
-          name: 'Ops mailer',
-          provider: 'smtp',
-          is_enabled: true,
-          has_default_recipients: false,
-        },
-      ],
+      data: {
+        items: [
+          {
+            uuid: 'e1',
+            name: 'Ops mailer',
+            provider: 'smtp',
+            is_enabled: true,
+            has_default_recipients: false,
+          },
+        ],
+        next_cursor: null,
+      },
     });
     const options = await getAvailableEmailConfigs('w1');
-    expect(mockInstance.get).toHaveBeenCalledWith('/watch-sources/w1/emails/available');
+    expect(mockInstance.get).toHaveBeenCalledWith('/watch-sources/w1/emails/available', {
+      params: { limit: 100 },
+    });
     expect(defined(options[0]).has_default_recipients).toBe(false);
   });
 });

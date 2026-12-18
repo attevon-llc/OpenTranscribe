@@ -124,41 +124,27 @@ def pending_suggestion_ids(
     labels files that belong to another. Suggestions on held files are never returned.
     """
 
-    from app.models.media import MediaFile
-    from app.models.topic import TopicSuggestion
     from app.services.holds.hold_guard import unheld_file_ids
-    from app.utils.db_helpers import org_stamp_is
+    from app.services.tags.auto_label_task_queries import pending_suggestion_ids as read_pending
 
-    query = db.query(TopicSuggestion.id).filter(
-        TopicSuggestion.user_id == user_id,
-        TopicSuggestion.auto_apply_completed_at.is_(None),
-        # A held file's labels are preserved as they were (legal-hold freeze).
-        TopicSuggestion.media_file_id.in_(unheld_file_ids()),
+    # A held file's labels are preserved as they were (legal-hold freeze).
+    return read_pending(
+        db,
+        user_id,
+        unheld_file_ids=unheld_file_ids(),
+        file_uuids=file_uuids,
+        tenant_scoped=tenant_scoped,
+        organization_id=organization_id,
     )
-    if tenant_scoped:
-        query = query.join(MediaFile, MediaFile.id == TopicSuggestion.media_file_id).filter(
-            org_stamp_is(MediaFile.organization_id, organization_id)
-        )
-    if file_uuids:
-        file_ids = [r[0] for r in db.query(MediaFile.id).filter(MediaFile.uuid.in_(file_uuids))]
-        query = query.filter(TopicSuggestion.media_file_id.in_(file_ids))
-    return [r[0] for r in query.all()]
 
 
 def _file_refs_for_suggestions(
     db: Session, suggestion_ids: list[int]
 ) -> list[post_processing_status.FileRef]:
     """The files the given suggestions belong to, one entry per file, as plain data."""
-    from app.models.media import MediaFile
-    from app.models.topic import TopicSuggestion
+    from app.services.tags.auto_label_task_queries import file_refs_for_suggestions
 
-    rows = (
-        db.query(MediaFile.id, MediaFile.uuid, MediaFile.user_id)
-        .join(TopicSuggestion, TopicSuggestion.media_file_id == MediaFile.id)
-        .filter(TopicSuggestion.id.in_(suggestion_ids))
-        .distinct()
-        .all()
-    )
+    rows = file_refs_for_suggestions(db, suggestion_ids)
     return [
         post_processing_status.FileRef(id=int(fid), uuid=str(fuuid), owner_id=int(owner))
         for fid, fuuid, owner in rows
@@ -311,10 +297,10 @@ def auto_label_batch_task(
     }
 
     with session_scope() as db:
-        from app.models.media import MediaFile
-        from app.models.topic import TopicSuggestion
+        from app.services.jobs.file_job_queries import media_files_by_id
         from app.services.tags.auto_label_service import AutoLabelService
         from app.services.tags.auto_label_settings import get_user_auto_label_settings
+        from app.services.tags.auto_label_task_queries import suggestions_by_id
 
         service = AutoLabelService(db)
         user_settings = get_user_auto_label_settings(db, user_id)
@@ -322,17 +308,10 @@ def auto_label_batch_task(
         apply_collections = user_settings.get("collections_enabled", True)
 
         # Batch-fetch all suggestions and their media files (avoids N+1)
-        suggestions_batch = (
-            db.query(TopicSuggestion).filter(TopicSuggestion.id.in_(suggestion_ids)).all()
+        suggestion_by_id = suggestions_by_id(db, suggestion_ids)
+        media_file_by_id = media_files_by_id(
+            db, {s.media_file_id for s in suggestion_by_id.values() if s.media_file_id}
         )
-        suggestion_by_id = {s.id: s for s in suggestions_batch}
-        media_file_ids_needed = {s.media_file_id for s in suggestions_batch if s.media_file_id}
-        media_files_batch = (
-            db.query(MediaFile).filter(MediaFile.id.in_(media_file_ids_needed)).all()
-            if media_file_ids_needed
-            else []
-        )
-        media_file_by_id = {mf.id: mf for mf in media_files_batch}
 
         for suggestion_id in suggestion_ids:
             try:

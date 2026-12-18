@@ -42,6 +42,7 @@ from app.core.constants.audit import ORG_AUDIT_EXPORT_RATE_LIMIT
 from app.db.base import get_db
 from app.middleware.audit import get_request_context
 from app.services.access.request_context import RequestContext
+from app.services.audit.audit_public_ids import with_public_ids
 from app.services.audit.org_audit_view import with_display_fields
 
 logger = logging.getLogger(__name__)
@@ -58,9 +59,7 @@ def export_org_audit_logs(
     start_date: datetime | None = Query(None, description="Start date for the export"),
     end_date: datetime | None = Query(None, description="End date for the export"),
     event_type: str | None = Query(None, description="Filter by event type"),
-    user_id: int | None = Query(None, description="Filter by actor user ID (an org member)"),
     user_uuid: UUID | None = Query(None, description="Filter by actor uuid (an org member)"),
-    target_user_id: int | None = Query(None, description="Filter by subject user ID (a member)"),
     target_user_uuid: UUID | None = Query(None, description="Filter by subject uuid (a member)"),
     outcome: str | None = Query(None, description="Filter by outcome"),
     resource_type: str | None = Query(None, max_length=64, description="Filter by resource type"),
@@ -82,9 +81,7 @@ def export_org_audit_logs(
             start_date=start_date,
             end_date=end_date,
             event_type=event_type,
-            user_id=user_id,
             user_uuid=user_uuid,
-            target_user_id=target_user_id,
             target_user_uuid=target_user_uuid,
             outcome=outcome,
             resource_type=resource_type,
@@ -97,7 +94,7 @@ def export_org_audit_logs(
         # query_audit_logs words the failure generically; nothing of it is echoed.
         raise HTTPException(status_code=503, detail="Audit log export is unavailable.")
 
-    logs = with_display_fields(db, org_id, int(ctx.user.id), result["logs"])
+    logs = with_public_ids(db, with_display_fields(db, org_id, int(ctx.user.id), result["logs"]))
     truncated = int(result["total"]) > len(logs)
 
     ctx_info = get_request_context(request)

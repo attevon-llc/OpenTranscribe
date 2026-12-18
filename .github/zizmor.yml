@@ -1,12 +1,13 @@
 # zizmor configuration. Every entry is an exception and needs a written reason.
 # Entries are scoped to individual lines so a NEW finding in a fenced file is not hidden.
 # They go stale if the file is edited above them: re-run zizmor and move or delete them.
+---
 rules:
   excessive-permissions:
     ignore:
       # Fenced: docker-publish.yml is a retired stub owned by the release workstream;
       # its top-level permissions: {} lands after the release.
-      - docker-publish.yml:61
+      - docker-publish.yml:62
   dangerous-triggers:
     ignore:
       # docs-live-check.yml must run AFTER a Deploy Documentation run has finished, which only
@@ -15,7 +16,7 @@ rules:
       # in the job's `if:` (master pushes of this repository only, never a pull_request or fork
       # run), the check job checks out that run's commit with read-only permissions and no
       # persisted credentials, and the alert job checks out nothing.
-      - docs-live-check.yml:16
+      - docs-live-check.yml:17
   self-repository:
     ignore:
       # zizmor wants `uses: $/.github/actions/...` for the local composite actions, but the

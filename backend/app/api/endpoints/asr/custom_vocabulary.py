@@ -10,6 +10,7 @@ Supported domains: medical, legal, corporate, government, technical, general
 
 import logging
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -61,9 +62,9 @@ _MAX_BULK_IMPORT_ITEMS = 1000
 # personal scope, so nothing changes there.
 
 
-def _get_term_in_tenant(db: Session, term_id: int, ctx: RequestContext) -> Any:
+def _get_term_in_tenant(db: Session, term_uuid: UUID, ctx: RequestContext) -> Any:
     """Fetch a term visible in the active tenant, else 404."""
-    term = find_vocabulary_term(db, term_id)
+    term = find_vocabulary_term(db, term_uuid)
     if not term:
         raise HTTPException(status_code=404, detail="Vocabulary term not found")
     if term.user_id is None:
@@ -83,8 +84,7 @@ def _get_term_in_tenant(db: Session, term_id: int, ctx: RequestContext) -> Any:
 def _term_to_dict(term: Any) -> dict:
     """Serialize a CustomVocabulary row to a public dict."""
     return {
-        "id": term.id,
-        "user_id": term.user_id,
+        "uuid": str(term.uuid),
         "term": term.term,
         "domain": term.domain,
         "category": term.category,
@@ -175,16 +175,16 @@ def create_vocabulary_term(
     return _term_to_dict(term)
 
 
-@router.put("/{term_id}", response_model=CustomVocabularyResponse)
+@router.put("/{term_uuid}", response_model=CustomVocabularyResponse)
 def update_vocabulary_term(
-    term_id: int,
+    term_uuid: UUID,
     body: CustomVocabularyUpdate,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
     """Update a custom vocabulary term (users can only modify their own terms)."""
     current_user = ctx.user
-    term = _get_term_in_tenant(db, term_id, ctx)
+    term = _get_term_in_tenant(db, term_uuid, ctx)
 
     # Ownership check: system terms (user_id=None) are read-only for non-admins
     if term.user_id is None:
@@ -215,15 +215,15 @@ def update_vocabulary_term(
     return _term_to_dict(term)
 
 
-@router.delete("/{term_id}", status_code=204)
+@router.delete("/{term_uuid}", status_code=204)
 def delete_vocabulary_term(
-    term_id: int,
+    term_uuid: UUID,
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> None:
     """Delete a custom vocabulary term (users can only delete their own terms)."""
     current_user = ctx.user
-    term = _get_term_in_tenant(db, term_id, ctx)
+    term = _get_term_in_tenant(db, term_uuid, ctx)
 
     if term.user_id is None:
         raise HTTPException(

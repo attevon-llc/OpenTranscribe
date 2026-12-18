@@ -8,6 +8,7 @@
 import axiosInstance from '$lib/axios';
 import { apiCache, CacheTTL, cacheKey } from '$lib/api/apiCache';
 import { getMediaStreamUrl } from '$lib/api/mediaUrl';
+import { listProfiles } from '$lib/api/speakerClusters';
 
 /** Track in-flight prefetch UUIDs to avoid duplicate requests */
 const inflight = new Set<string>();
@@ -89,13 +90,7 @@ export function prefetchSpeakersData(): void {
     )
     .catch(() => {});
 
-  apiCache
-    .getOrFetch(
-      'speakers:profiles',
-      () => axiosInstance.get('/speaker-profiles/profiles').then((r) => r.data),
-      CacheTTL.SPEAKERS
-    )
-    .catch(() => {});
+  apiCache.getOrFetch('speakers:profiles', () => listProfiles(), CacheTTL.SPEAKERS).catch(() => {});
 
   apiCache
     .getOrFetch(

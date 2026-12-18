@@ -6,7 +6,7 @@ measurement and the sharing resolvers read the ledger on every tick or request, 
 deployment nearly every row is ``complete``, so these must stay on their partial indexes.
 ``completed_entries`` and ``index_check_entries`` read the ``complete`` rows, which no index
 serves (forced, the plan is still a sequential scan): they are not covered here. Needs Postgres:
-run with ``scripts/run-backend-tests.sh --throwaway-db``.
+run with ``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

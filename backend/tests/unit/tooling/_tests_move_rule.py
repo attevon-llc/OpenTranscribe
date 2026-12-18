@@ -96,8 +96,8 @@ _SELF = re.compile(r"(?<![\w.])__file__")
 def moved_in() -> frozenset[str]:
     """Paths another ledger file moves INTO the tree: that file's row covers them (L5 rule 1).
 
-    ROOT-3 moved ``.env.test.example`` into ``backend/tests``; a second row here would name, as
-    its old path, the new path of the root ledger's row, which the move tool refuses.
+    ROOT-3 moved the root env example to ``backend/tests/.env.test.example``; a second row would
+    name, as its old path, the new path of the root ledger's row, which the move tool refuses.
     """
     paths: set[str] = set()
     for ledger in sorted(INVENTORY.glob("move-map*.tsv")):

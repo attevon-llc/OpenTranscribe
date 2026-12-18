@@ -1,4 +1,4 @@
-"""``scripts/audit-route-coverage.py`` resolves the URL shapes the backend tests really use (G8).
+"""``scripts/guards/audit-route-coverage.py`` resolves the URL shapes the backend tests really use (G8).
 
 Each case is a test-source snippet and the route it must (or must not) cover. The first five
 are the shapes that read as "no test" before: an f-string whose base is a fixture value, a

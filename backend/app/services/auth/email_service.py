@@ -99,16 +99,14 @@ def load_auth_mail_config(db: Session) -> EmailNotificationConfig | None:
     Returns:
         The designated, enabled config, or ``None`` to fall back to env SMTP.
     """
-    from app.models.email_notification_config import EmailNotificationConfig
+    from app.services.auth.auth_mail_queries import find_email_config
     from app.services.system.system_settings_service import get_setting
 
     designated = get_setting(db, AUTH_EMAIL_CONFIG_SETTING_KEY, DEFAULT_AUTH_EMAIL_CONFIG_UUID)
     if not designated:
         return None
 
-    config = (
-        db.query(EmailNotificationConfig).filter(EmailNotificationConfig.uuid == designated).first()
-    )
+    config = find_email_config(db, designated)
     if config is None:
         logger.error(
             "%s designates email config %s, which does not exist — falling back to env SMTP.",

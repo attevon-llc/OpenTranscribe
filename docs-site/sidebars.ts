@@ -215,6 +215,8 @@ const sidebars: SidebarsConfig = {
         'configuration/audit-event-types',
         'configuration/metrics',
         'configuration/workers-and-queues',
+        'configuration/api-overview',
+        'configuration/cli-reference',
       ],
     },
   ],

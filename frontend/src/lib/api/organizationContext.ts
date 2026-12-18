@@ -20,7 +20,7 @@ export interface OrganizationContextUpdate {
 }
 
 export interface SharedOrganizationContext {
-  user_id: string;
+  user_uuid: string;
   owner_name: string;
   owner_role: string;
   context_text: string;
@@ -57,10 +57,10 @@ export async function getSharedOrganizationContexts(): Promise<SharedOrganizatio
 }
 
 export async function useSharedOrganizationContext(
-  userId: string | null
+  userUuid: string | null
 ): Promise<OrganizationContextSettings> {
   const response = await axiosInstance.post('/user-settings/organization-context/use-shared', {
-    user_id: userId,
+    user_uuid: userUuid,
   });
   return response.data;
 }

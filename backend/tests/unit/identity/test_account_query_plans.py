@@ -16,6 +16,7 @@ statements however many files the account owns.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from datetime import UTC
 from datetime import datetime
@@ -105,6 +106,7 @@ def _calls(db: Any, h: Any) -> dict[str, Callable[[], object]]:
         "delete_settings_holding_value": lambda: usq.delete_settings_holding_value(db, "k", "v"),
         "list_user_ids_holding_value": lambda: usq.list_user_ids_holding_value(db, "k", "v"),
         "users_by_id": lambda: usq.users_by_id(db, [uid]),
+        "user_id_by_uuid": lambda: usq.user_id_by_uuid(db, uuid.UUID(int=1)),
         "list_user_settings_for_users": lambda: usq.list_user_settings_for_users(db, [uid], "k"),
         "list_shared_org_context_flags": lambda: usq.list_shared_org_context_flags(
             db, uid, h["org_a"]
@@ -159,6 +161,7 @@ CASE_NAMES = [
     "delete_settings_holding_value",
     "list_user_ids_holding_value",
     "users_by_id",
+    "user_id_by_uuid",
     "list_user_settings_for_users",
     "list_shared_org_context_flags",
     "find_shared_org_context_flag",

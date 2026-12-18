@@ -16463,7 +16463,7 @@
                 "type": "null"
               }
             ],
-            "description": "User ID whose shared context this user is using (null = own)",
+            "description": "UUID of the user whose shared context this user is using (null = own)",
             "title": "Using Shared From"
           }
         },
@@ -24356,13 +24356,13 @@
             "title": "Owner Role",
             "type": "string"
           },
-          "user_id": {
-            "title": "User Id",
+          "user_uuid": {
+            "title": "User Uuid",
             "type": "string"
           }
         },
         "required": [
-          "user_id",
+          "user_uuid",
           "owner_name",
           "owner_role",
           "context_text"
@@ -30056,6 +30056,26 @@
           "server_time"
         ],
         "title": "UsePage",
+        "type": "object"
+      },
+      "UseSharedOrganizationContext": {
+        "description": "Request to adopt another user's shared context, or to stop using one.",
+        "properties": {
+          "user_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the user whose shared context to use; null reverts to your own",
+            "title": "User Uuid"
+          }
+        },
+        "title": "UseSharedOrganizationContext",
         "type": "object"
       },
       "User": {
@@ -64158,9 +64178,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
+                "$ref": "#/components/schemas/UseSharedOrganizationContext"
               }
             }
           },

@@ -20097,7 +20097,7 @@ export interface components {
             is_shared: boolean;
             /**
              * Using Shared From
-             * @description User ID whose shared context this user is using (null = own)
+             * @description UUID of the user whose shared context this user is using (null = own)
              */
             using_shared_from?: string | null;
         };
@@ -23546,8 +23546,8 @@ export interface components {
             owner_name: string;
             /** Owner Role */
             owner_role: string;
-            /** User Id */
-            user_id: string;
+            /** User Uuid */
+            user_uuid: string;
         };
         /**
          * SharedOrganizationContextList
@@ -26236,6 +26236,17 @@ export interface components {
              * Format: date-time
              */
             server_time: string;
+        };
+        /**
+         * UseSharedOrganizationContext
+         * @description Request to adopt another user's shared context, or to stop using one.
+         */
+        UseSharedOrganizationContext: {
+            /**
+             * User Uuid
+             * @description UUID of the user whose shared context to use; null reverts to your own
+             */
+            user_uuid?: string | null;
         };
         /** User */
         User: {
@@ -45301,9 +45312,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["UseSharedOrganizationContext"];
             };
         };
         responses: {

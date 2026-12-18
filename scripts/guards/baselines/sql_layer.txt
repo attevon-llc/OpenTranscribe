@@ -1,5 +1,4 @@
 backend/app/api/endpoints/files/upload.py (orm_query)	2	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
-backend/app/api/endpoints/summaries/summarization.py (orm_query)	1	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes
 backend/app/db/roles.py (connection)	1	psycopg2 encrypt_password needs the DBAPI connection to build a SCRAM verifier; inside app/db, outside the engine modules
 backend/app/models/content_hold.py (execute)	1	reasoned exemption, K11 (BE-9c.2): the CollectionMember after_insert mapper hook must write content_hold_file on the flush connection in the same transaction (SQLAlchemy mapper events receive a Connection, not a Session); it cannot call a session repository
 backend/app/services/files/analytics_service.py (orm_query)	4	pre-existing SQL outside the repository layer, 2026-12 inventory; burns down via DB-B lanes

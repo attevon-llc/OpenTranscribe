@@ -543,6 +543,6 @@ def test_saml_logout_with_an_unverifiable_access_cookie_is_still_a_clean_success
 
 
 def test_websocket_token_authentication_returns_none_for_an_invalid_token(db_session):
-    from app.api.websockets import _try_authenticate_token
+    from app.api.websockets.handshake import _try_authenticate_token
 
     assert _try_authenticate_token("not-a-jwt", db_session, fake_websocket()) is None

@@ -18,7 +18,9 @@ import pytest
 from fastapi import WebSocket
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.api import websockets as ws_module
+import app.api.websockets.connection_manager as connection_manager_websockets
+import app.api.websockets.endpoint as endpoint_websockets
+import app.api.websockets.redis_bridge as redis_bridge_websockets
 from app.auth.session import InMemoryStore
 from app.auth.token_service import USER_REVOCATION_EPOCH_PREFIX
 from app.auth.token_service import TokenService
@@ -121,14 +123,14 @@ class _Socket:
 
 
 @pytest.fixture
-def mgr(monkeypatch) -> ws_module.ConnectionManager:
-    manager = ws_module.ConnectionManager()
-    monkeypatch.setattr(ws_module, "manager", manager)
+def mgr(monkeypatch) -> connection_manager_websockets.ConnectionManager:
+    manager = connection_manager_websockets.ConnectionManager()
+    monkeypatch.setattr(connection_manager_websockets, "manager", manager)
     return manager
 
 
 def _connect(
-    manager: ws_module.ConnectionManager,
+    manager: connection_manager_websockets.ConnectionManager,
     user_id: int,
     uuid: str,
     at: int,
@@ -138,7 +140,7 @@ def _connect(
 ) -> _Socket:
     sock = _Socket()
     manager.connect(cast(WebSocket, sock), user_id, user_uuid=uuid)
-    manager.socket_owners[cast(WebSocket, sock)] = ws_module.SocketAuth(
+    manager.socket_owners[cast(WebSocket, sock)] = connection_manager_websockets.SocketAuth(
         user_uuid=uuid, authenticated_at=at, jti=jti, issued_at=issued_at
     )
     return sock
@@ -146,10 +148,12 @@ def _connect(
 
 async def _dispatch(user_uuid: Any, epoch: Any) -> None:
     payload = {"type": "session_revoked", "user_uuid": user_uuid, "data": {"epoch": epoch}}
-    await ws_module._dispatch_notification({"type": "message", "data": json.dumps(payload)})
+    await redis_bridge_websockets._dispatch_notification(
+        {"type": "message", "data": json.dumps(payload)}
+    )
 
 
-REVOKED = (ws_module.SESSION_REVOKED_CLOSE, "Session revoked")
+REVOKED = (connection_manager_websockets.SESSION_REVOKED_CLOSE, "Session revoked")
 
 
 class TestTheSubscribeSide:
@@ -231,7 +235,9 @@ class TestTheTokenIsWhatCounts:
 
 async def _dispatch_jti(user_uuid: Any, jti: Any) -> None:
     payload = {"type": "session_revoked", "user_uuid": user_uuid, "data": {"jti": jti}}
-    await ws_module._dispatch_notification({"type": "message", "data": json.dumps(payload)})
+    await redis_bridge_websockets._dispatch_notification(
+        {"type": "message", "data": json.dumps(payload)}
+    )
 
 
 class TestSingleSessionLogout:
@@ -288,19 +294,29 @@ class TestTheTokenBoundsTheSocket:
     async def test_a_socket_is_closed_when_its_token_expires(self):
         sock = _SilentSocket()
 
-        frame = await ws_module._receive_until(cast(WebSocket, sock), int(time.time()) + 1)
+        frame = await endpoint_websockets._receive_until(
+            cast(WebSocket, sock), int(time.time()) + 1
+        )
 
         assert frame is None
-        assert sock.closed_with == (ws_module.SESSION_REVOKED_CLOSE, "Session expired")
+        assert sock.closed_with == (
+            connection_manager_websockets.SESSION_REVOKED_CLOSE,
+            "Session expired",
+        )
 
     @pytest.mark.asyncio
     async def test_an_already_expired_token_closes_at_once(self):
         sock = _ChattySocket()
 
-        frame = await ws_module._receive_until(cast(WebSocket, sock), int(time.time()) - 1)
+        frame = await endpoint_websockets._receive_until(
+            cast(WebSocket, sock), int(time.time()) - 1
+        )
 
         assert frame is None
-        assert sock.closed_with == (ws_module.SESSION_REVOKED_CLOSE, "Session expired")
+        assert sock.closed_with == (
+            connection_manager_websockets.SESSION_REVOKED_CLOSE,
+            "Session expired",
+        )
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("offset", [None, 600])
@@ -308,5 +324,5 @@ class TestTheTokenBoundsTheSocket:
         sock = _ChattySocket()
         expires_at = None if offset is None else int(time.time()) + offset
 
-        assert await ws_module._receive_until(cast(WebSocket, sock), expires_at) == "ping"
+        assert await endpoint_websockets._receive_until(cast(WebSocket, sock), expires_at) == "ping"
         assert sock.closed_with is None

@@ -36,7 +36,7 @@ import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
 
-from app.api import websockets as ws_module
+import app.api.websockets.handshake as handshake_websockets
 from app.api.endpoints.auth import dependencies as deps_module
 from app.api.endpoints.auth import external_token as external_token_module
 from app.auth import external_session
@@ -241,12 +241,15 @@ class TestTheOtherTwoCallSites:
     def test_the_websocket_refuses_an_expired_session(self, db_session):
         register_verifier(PROVIDER, _Verifier(_identity(auth_time=_stale())))
 
-        assert ws_module._try_authenticate_token(TOKEN, db_session, fake_websocket()) is None
+        assert (
+            handshake_websockets._try_authenticate_token(TOKEN, db_session, fake_websocket())
+            is None
+        )
 
     def test_the_websocket_accepts_a_fresh_session(self, db_session):
         identity = _register(auth_time=_fresh())
 
-        user = ws_module._try_authenticate_token(TOKEN, db_session, fake_websocket())
+        user = handshake_websockets._try_authenticate_token(TOKEN, db_session, fake_websocket())
 
         assert user is not None and user.external_id == identity.external_id
 

@@ -341,7 +341,7 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     ("media_collections/media_collections_membership.py", "add_media_to_collection"),
     ("media_collections/media_collections_membership.py", "remove_media_from_collection"),
     ("summaries/summarization.py", "_summarize_preconditions"),
-    ("summaries/summarization.py", "delete_summary"),
+    ("summaries/summary_access.py", "delete_summary"),
     # Distinct from files/management.py's and files/user_files.py's same-named endpoints —
     # the module is half the key, so the three never collapse into one row.
     ("jobs/tasks_file_repair.py", "retry_file_processing"),

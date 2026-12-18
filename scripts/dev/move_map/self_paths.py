@@ -19,7 +19,7 @@ import re
 
 import libcst as cst
 
-from move_map.tree import replace_all, walk
+from move_map.tree import Names, replace_all, walk
 
 #: Per file suffix: the pattern of a line that finds files from the file's own location.
 _SHELL = re.compile(r'BASH_SOURCE|dirname\s+"?\$0|\$\{?SCRIPT_DIR|^\s*(?:source|\.)\s+\S')
@@ -49,6 +49,58 @@ def new_index(old: str, new: str, index: int) -> int | None:
     if target[: len(ancestor)] != ancestor:
         return None
     return len(target) - len(ancestor)
+
+
+#: Calls that return the path they were given: the folder count does not change through them.
+_SAME_PATH_METHODS = frozenset({'resolve', 'absolute', 'expanduser'})
+_SAME_PATH_CALLS = frozenset({'Path', 'PurePath', 'PurePosixPath', 'abspath', 'realpath', 'str'})
+#: A chain of names longer than this is a loop (``A = B.parent`` and ``B = A.parent``).
+_MAX_NAMES = 20
+
+
+def depth(node: cst.CSTNode, names: Names | None = None, through: int | None = None) -> int | None:
+    """How far above the file an expression is: 0 the file, 1 its folder, 2 the folder above.
+
+    None for an expression that is not built on ``__file__``. A name counts as what it was
+    assigned (``HERE = Path(__file__).parent``) when ``names`` is given; with ``through``, only
+    a name that is at most that far above the file.
+    """
+    return _depth(node, names, through, _MAX_NAMES)
+
+
+def _depth(node: cst.CSTNode, names: Names | None, through: int | None, left: int) -> int | None:
+    below: int | None
+    if isinstance(node, cst.Attribute) and node.attr.value == 'parent':
+        below = _depth(node.value, names, through, left)
+        return None if below is None else below + 1
+    index = _parents_index(node)
+    if isinstance(node, cst.Subscript) and index is not None:
+        below = _depth(cst.ensure_type(node.value, cst.Attribute).value, names, through, left)
+        return None if below is None else below + index + 1
+    if isinstance(node, cst.Name) and node.value != '__file__':
+        value = names.value(node) if names is not None and left else None
+        below = None if value is None else _depth(value, names, through, left - 1)
+        return below if below is not None and (through is None or below <= through) else None
+    if isinstance(node, cst.Call) and len(node.args) <= 1:
+        func = node.func
+        called = func.attr.value if isinstance(func, cst.Attribute) else ''
+        called = func.value if isinstance(func, cst.Name) else called
+        if not node.args and isinstance(func, cst.Attribute) and called in _SAME_PATH_METHODS:
+            return _depth(func.value, names, through, left)
+        if node.args and called == 'dirname':
+            below = _depth(node.args[0].value, names, through, left)
+            return None if below is None else below + 1
+        if node.args and called in _SAME_PATH_CALLS:
+            return _depth(node.args[0].value, names, through, left)
+    return 0 if _mentions_file(node) else None
+
+
+def folder_above(path: str, levels: int) -> str | None:
+    """The folder ``levels`` above the file ``path`` (1 is its own); None above the root."""
+    folders = path.split('/')[:-1]
+    if levels < 1 or levels - 1 > len(folders):
+        return None
+    return '/'.join(folders[: len(folders) - (levels - 1)])
 
 
 def _mentions_file(node: cst.CSTNode) -> bool:

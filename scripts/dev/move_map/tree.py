@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 
 import libcst as cst
+from libcst.metadata import Assignment, MetadataWrapper, Scope, ScopeProvider
 
 #: (the node as parsed, the same node with its children rewritten) -> the node to put there.
 NewFor = Callable[[cst.CSTNode, cst.CSTNode], cst.CSTNode]
@@ -64,3 +65,40 @@ def replace_all(module: cst.Module, new_nodes: dict[cst.CSTNode, cst.CSTNode]) -
     another key: the inner one would be lost.
     """
     return swap(module, lambda original, updated: new_nodes.get(original, updated))
+
+
+class Names:
+    """The expression a name was assigned, for a name with exactly one binding in its scope.
+
+    Scope analysis is LibCST's ("Scope Metadata",
+    https://libcst.readthedocs.io/en/latest/metadata.html#scope-metadata): a parameter or a
+    second assignment that shadows the name makes it unknown. Computed on first use, because
+    most files never ask. The module must be a freshly parsed one (no node in it twice).
+    """
+
+    def __init__(self, module: cst.Module) -> None:
+        """Keep the module; its scopes are read when a name is first asked for."""
+        self.module = module
+        self._scopes: dict[cst.CSTNode, Scope | None] | None = None
+        self._values: dict[cst.CSTNode, cst.BaseExpression] = {}
+
+    def _load(self) -> dict[cst.CSTNode, Scope | None]:
+        wrapper = MetadataWrapper(self.module, unsafe_skip_copy=True)
+        for node in walk(self.module):
+            if isinstance(node, cst.Assign) and len(node.targets) == 1:
+                self._values[node.targets[0].target] = node.value
+            elif isinstance(node, cst.AnnAssign) and node.value is not None:
+                self._values[node.target] = node.value
+        return dict(wrapper.resolve(ScopeProvider))
+
+    def value(self, name: cst.Name) -> cst.BaseExpression | None:
+        """What ``name`` (a use of it) was assigned; None when that is not one plain assignment."""
+        if self._scopes is None:
+            self._scopes = self._load()
+        scope = self._scopes.get(name)
+        if scope is None:
+            return None
+        bindings = list(scope[name.value])
+        if len(bindings) != 1 or not isinstance(bindings[0], Assignment):
+            return None
+        return self._values.get(bindings[0].node)

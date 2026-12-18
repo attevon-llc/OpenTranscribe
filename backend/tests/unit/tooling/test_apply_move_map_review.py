@@ -173,3 +173,101 @@ def test_a_failed_git_mv_undoes_the_run_and_a_second_run_shifts_once(
     shifted = "ROOT = Path(__file__).resolve().parents[2]\n"
     assert (tree.read("a/b/one.py"), tree.read("a/b/two.py")) == (shifted, shifted)
     assert tree.read("run.sh") == "python a/b/one.py\n"
+
+
+# --- rewrites that would change what a line means ------------------------------------------
+
+SCRIPT = {"scripts/foo.py": "scripts/dev/foo.py"}
+
+
+def test_a_joined_path_is_matched_from_the_folder_its_base_names(tmp_path: Path) -> None:
+    """``BACKEND / "scripts" / "foo.py"`` is ``backend/scripts/foo.py``: not the root script."""
+    holder = "backend/tests/unit/test_holder.py"
+    before = (
+        "BACKEND = Path(__file__).resolve().parents[2]\n"
+        "ROOT = BACKEND.parent\n"
+        "SCRIPTS = ROOT / 'scripts'\n"
+        'UNDER_BACKEND = BACKEND / "scripts" / "foo.py"\n'
+        'UNDER_ROOT = ROOT / "scripts" / "foo.py"\n'
+        'LONGER = ROOT / "backend" / "scripts" / "foo.py"\n'
+        "ONE_PART = SCRIPTS / 'foo.py'\n"
+        'UNKNOWN_BASE = somewhere / "scripts" / "foo.py"\n'
+        "def use(ROOT):\n"
+        '    return os.path.join(ROOT, "scripts", "foo.py")\n'
+    )
+    after = (
+        before.replace(
+            'UNDER_ROOT = ROOT / "scripts" / "foo.py"',
+            'UNDER_ROOT = ROOT / "scripts" / "dev" / "foo.py"',
+        )
+        .replace("ONE_PART = SCRIPTS / 'foo.py'", "ONE_PART = SCRIPTS / 'dev' / 'foo.py'")
+        .replace(
+            'UNKNOWN_BASE = somewhere / "scripts" / "foo.py"',
+            'UNKNOWN_BASE = somewhere / "scripts" / "dev" / "foo.py"',
+        )
+        .replace('join(ROOT, "scripts", "foo.py")', 'join(ROOT, "scripts", "dev", "foo.py")')
+    )
+    others = {"backend/scripts/foo.py": ""}
+    assert after_move(tmp_path, SCRIPT, others | {holder: before}, holder) == after
+
+
+def test_a_moving_page_re_anchors_its_links_and_never_its_commands(tmp_path: Path) -> None:
+    """``./opentr.sh`` in a code block is typed in the repository root wherever the page is."""
+    moves = {"SETUP.md": "docs/guide/SETUP.md", "scripts/foo.sh": "scripts/dev/foo.sh"}
+    before = (
+        "Run `./opentr.sh start dev`, then read CONTRIBUTING.md.\n\n"
+        "```bash\n./opentr.sh status\n./scripts/foo.sh\n[not a link](./opentr.sh)\n```\n\n"
+        "See [the launcher](./opentr.sh), [the script](scripts/foo.sh) and [rules](CONTRIBUTING.md).\n\n"
+        "[ref]: ./CONTRIBUTING.md\n"
+    )
+    after = (
+        "Run `./opentr.sh start dev`, then read CONTRIBUTING.md.\n\n"
+        "```bash\n./opentr.sh status\n./scripts/dev/foo.sh\n[not a link](./opentr.sh)\n```\n\n"
+        "See [the launcher](../../opentr.sh), [the script](../../scripts/dev/foo.sh) and "
+        "[rules](../../CONTRIBUTING.md).\n\n"
+        "[ref]: ../../CONTRIBUTING.md\n"
+    )
+    others = {"opentr.sh": "", "CONTRIBUTING.md": "", "SETUP.md": before}
+    assert after_move(tmp_path, moves, others, "SETUP.md") == after
+
+
+KEPT = [
+    pytest.param(
+        "opentr.sh",
+        "bash scripts/foo.py  # move-map: keep (the old name, on purpose)\nbash scripts/foo.py\n",
+        "bash scripts/foo.py  # move-map: keep (the old name, on purpose)\nbash scripts/dev/foo.py\n",
+        id="a text reference",
+    ),
+    pytest.param(
+        "docs/page.md",
+        "Was `scripts/foo.py`. <!-- move-map: keep -->\n",
+        "Was `scripts/foo.py`. <!-- move-map: keep -->\n",
+        id="markdown",
+    ),
+    pytest.param(
+        "backend/tests/unit/test_holder.py",
+        'OLD = ROOT / "scripts" / "foo.py"  # move-map: keep\n'
+        "import scripts.foo  # move-map: keep\n"
+        "from scripts import foo  # move-map: keep\n"
+        "from scripts import foo\n",
+        'OLD = ROOT / "scripts" / "foo.py"  # move-map: keep\n'
+        "import scripts.foo  # move-map: keep\n"
+        "from scripts import foo  # move-map: keep\n"
+        "from scripts.dev import foo\n",
+        id="python: a joined path and imports",
+    ),
+]
+
+
+@pytest.mark.parametrize(("holder", "before", "after"), KEPT)
+def test_a_line_marked_move_map_keep_is_never_rewritten_and_never_reported(
+    tmp_path: Path, holder: str, before: str, after: str
+) -> None:
+    tree = Tree(tmp_path)
+    tree.write(dict.fromkeys(SCRIPT, "") | {holder: before})
+    tree.ledger(SCRIPT)
+
+    tree.run("--rows", ITEM)
+
+    assert tree.read(holder) == after
+    assert tree.run("--check") == (0, "no leftover reference to 1 applied rows\n")

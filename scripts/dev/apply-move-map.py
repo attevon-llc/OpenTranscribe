@@ -27,6 +27,11 @@ The ledger is every ``docs/design/repo-hardening/inventory/move-map*.tsv`` read 
 ``--self-paths [--rows WORK_ITEM]``
     List the lines of moving files that find other files from the file's own location.
 
+Keeping an old path on purpose: write ``move-map: keep`` on the line, in a comment of the
+file's kind (``# move-map: keep``, ``<!-- move-map: keep -->``, ``// move-map: keep``). The
+line is then never rewritten and never reported by ``--check``. In Python the comment ends a
+simple statement and covers all of it. No file uses the marker yet.
+
 Exit codes: 0 done or clean, 1 findings (``--check``, ``--coverage``), 2 the ledger breaks a
 rule or a row is in a state the tool will not guess about (both paths tracked, or neither).
 

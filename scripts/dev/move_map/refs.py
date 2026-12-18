@@ -199,49 +199,69 @@ def _relative(token: str, holder: str, moves: Moves) -> str | None:
     return None
 
 
-def rewrite_token(token: str, holder: str, moves: Moves) -> str:
-    """One token of the file ``holder`` (its path before this run), after the moves."""
+def rewrite_token(token: str, holder: str, moves: Moves, from_folder: bool = True) -> str:
+    """One token of the file ``holder`` (its path before this run), after the moves.
+
+    ``from_folder``: the token may be a path from the holder's own folder, when the holder is
+    a kind of file that writes such paths. False for the text of a Markdown page outside its
+    link targets.
+    """
     core = token.rstrip('.')
     tail = token[len(core) :]
     if not core.strip('./'):
         return token
     if core.startswith(('./', '../')):
-        new = _relative(core, holder, moves) if holder.endswith(FILE_RELATIVE) else None
+        relative = from_folder and holder.endswith(FILE_RELATIVE)
+        new = _relative(core, holder, moves) if relative else None
         if new is None and core.startswith('./') and core[2:] in moves.paths:
             new = './' + moves.paths[core[2:]]
         return token if new is None else new + tail
     lead, rest = _split_lead(core)
-    new = moves.paths.get(rest)
+    # A bare link target of a page is a path from the page's folder before it is anything else.
+    linked = from_folder and not lead and holder.endswith(BARE_RELATIVE)
+    new = _relative(rest, holder, moves) if linked else None
+    new = new or moves.paths.get(rest)
     if new is None and not lead:
         new = moves.backend.get(rest) or moves.alias.get(rest) or _dotted(rest, moves)
         if new is None and holder.startswith(FRONTEND):
             new = moves.frontend.get(rest)
-        if new is None and holder.endswith(BARE_RELATIVE):
-            new = _relative(rest, holder, moves)
     return token if new is None else lead + new + tail
+
+
+def _changed(tokens: set[str], holder: str, moves: Moves, from_folder: bool) -> dict[str, str]:
+    changed = {}
+    for token in tokens:
+        new = rewrite_token(token, holder, moves, from_folder)
+        if new != token:
+            changed[token] = new
+    return changed
 
 
 def rewrite_text(text: str, holder: str, moves: Moves, skip_imports: bool = False) -> str:
     """Every token of a file's text, after the moves. ``holder`` is the file's old path.
 
     ``skip_imports``: the syntax-tree pass has rewritten this Python file's import statements,
-    so the tokens inside them are left as that pass wrote them.
+    so the tokens inside them are left as that pass wrote them. A line marked
+    ``move-map: keep`` is left as well. In a Markdown page only a link target is read from the
+    page's folder; a path anywhere else on the page is read from the repository root.
     """
     if not moves.paths:
         return text
     tokens = {token for token in TOKEN.findall(text) if '/' in token or '.' in token}
-    changed = {}
-    for token in tokens:
-        new = rewrite_token(token, holder, moves)
-        if new != token:
-            changed[token] = new
-    if not changed:
+    page = holder.endswith(BARE_RELATIVE)
+    changed = _changed(tokens, holder, moves, from_folder=not page)
+    in_links = _changed(tokens, holder, moves, from_folder=True) if page else {}
+    if not changed and not in_links:
         return text
-    skip = spans.python_imports(text) if skip_imports else []
+    skip = spans.merged(
+        (spans.python_imports(text) if skip_imports else []) + spans.kept_lines(text)
+    )
+    links = spans.markdown_links(text) if page else []
 
     def after(match: re.Match[str]) -> str:
         token = match.group(0)
-        new = changed.get(token)
+        table = in_links if links and spans.inside(links, match.start()) else changed
+        new = table.get(token)
         if new is None or (skip and spans.inside(skip, match.start())):
             return token
         return new

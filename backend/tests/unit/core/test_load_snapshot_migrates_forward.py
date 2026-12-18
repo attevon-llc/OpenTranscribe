@@ -133,7 +133,9 @@ def test_seed_still_receives_activity_only_after_migrate(tmp_path, flag):
 
 def test_run_profile_prepares_statement_statistics_itself_and_never_in_a_shipped_compose_file():
     run_profile = (SCRIPT.parent / "run_profile.sh").read_text()
-    readme = (ROOT / "scripts" / "bench" / "perf" / "load" / "README.md").read_text()
+    readme = (
+        ROOT / "docs-site" / "docs" / "developer-guide" / "performance-testing.md"
+    ).read_text()
 
     assert "ext:pg_stat_statements+prepare" in run_profile
     assert "set -euo pipefail" in run_profile

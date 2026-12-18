@@ -1,4 +1,4 @@
-"""Tests for ``app/tasks/backup_tasks.py`` (issue #474).
+"""Tests for ``app/tasks/backup/backup_tasks.py`` (issue #474).
 
 Four Celery tasks, all thin wrappers whose own logic — not
 ``backup_service``/``media_mirror_service``'s, already covered by
@@ -54,7 +54,7 @@ from app.services.backup import backup_config
 from app.services.backup import backup_cron
 from app.services.backup import backup_service as bs
 from app.services.backup import media_mirror_service as mm
-from app.tasks import backup_tasks
+from app.tasks.backup import backup_tasks
 from app.utils.task_lock import TaskLockManager
 from tests.docker_ops import remove_container
 from tests.docker_ops import run_container

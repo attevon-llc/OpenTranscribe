@@ -63,7 +63,7 @@ class DocumentExportHarness:
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, db_session: Any) -> None:
         from app.services.storage import minio_service
-        from app.tasks import transcript_document as task_module
+        from app.tasks.transcript_document import transcript_document as task_module
 
         self.redis = FakeRedis()
         self.uploaded: dict[str, bytes] = {}
@@ -121,7 +121,9 @@ class DocumentExportHarness:
 
     def run_dispatched(self) -> dict[str, Any]:
         """Run the most recently dispatched task body in this process."""
-        from app.tasks.transcript_document import prepare_transcript_document_task
+        from app.tasks.transcript_document.transcript_document import (
+            prepare_transcript_document_task,
+        )
 
         assert self.dispatched, "the route dispatched nothing"
         result: dict[str, Any] = prepare_transcript_document_task.run(**self.dispatched[-1])

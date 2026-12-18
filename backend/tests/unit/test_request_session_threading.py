@@ -40,7 +40,7 @@ def test_dispatch_reindex_reads_the_owner_list_through_the_given_session():
     task.delay.return_value.id = "t"
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task", task),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task", task),
         patch("app.services.search.model_switch.record_fanout"),
     ):
         result = dispatch_reindex_for_every_owner(3, db=db)

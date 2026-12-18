@@ -45,7 +45,7 @@ from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
 from app.services.summaries.topic_extraction_service import TopicExtractionService
 from app.services.summaries.topic_suggestion_queries import link_files_to_new_batch
 from app.services.summaries.topic_suggestion_queries import suggestion_for_file
-from app.tasks.topic_extraction import extract_topics_task
+from app.tasks.summaries.topic_extraction import extract_topics_task
 from app.utils.db_helpers import file_has_transcript
 
 logger = logging.getLogger(__name__)
@@ -84,7 +84,7 @@ def batch_extract_topics(
     """
     # Import here to avoid circular imports
     from app.services.holds.hold_guard import hold_states
-    from app.tasks.topic_extraction import batch_extract_topics_task
+    from app.tasks.summaries.topic_extraction import batch_extract_topics_task
 
     # Verify all files exist and belong to user
     verified_uuids = []
@@ -220,7 +220,7 @@ def retroactive_auto_label(
     ctx: RequestContext = Depends(get_current_context),
 ) -> dict:
     """Apply auto-labeling to the caller's files in the active tenant with pending suggestions."""
-    from app.tasks.auto_labeling import retroactive_auto_label_task
+    from app.tasks.tags.auto_labeling import retroactive_auto_label_task
 
     task = retroactive_auto_label_task.delay(
         user_id=ctx.user.id,

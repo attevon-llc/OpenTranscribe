@@ -92,7 +92,9 @@ def _call(client, method: str, path: str, body: dict | None, source_uuid: str):
         source_uuid=source_uuid, file_uuid=_ANY_UUID, config_uuid=_ANY_UUID
     )
     dispatched = SimpleNamespace(id="gate-test-task")
-    with patch("app.tasks.watch_source_tasks.scan_single.delay", return_value=dispatched):
+    with patch(
+        "app.tasks.watch_sources.watch_source_tasks.scan_single.delay", return_value=dispatched
+    ):
         return client.request(method, url, json=body)
 
 

@@ -17,9 +17,9 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.tasks import media_download
-from app.tasks import media_playlist_processing as playlists
-from app.tasks import speaker_clustering
+from app.tasks.clustering import speaker_clustering
+from app.tasks.files import media_download
+from app.tasks.media_sources import media_playlist_processing as playlists
 
 SECRET = "/secret/path/cookies.txt on db-internal.local"
 

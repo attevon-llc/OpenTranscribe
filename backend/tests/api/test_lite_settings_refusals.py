@@ -493,7 +493,7 @@ def test_lite_manual_re_detection_with_pyannote_ai_is_published_on_cloud_asr(
     """The post stage a lite re-detection publishes: pyannote.ai on cloud-asr, never cpu."""
     from app.api.endpoints.files import reprocess_dispatch
     from app.core.queues import CeleryQueues
-    from app.tasks.rediarize_task import rediarize_task
+    from app.tasks.diarization.rediarize_task import rediarize_task
 
     pipeline_env("lite")
     world.add_asr_config("deepgram", "nova-3", active=True)

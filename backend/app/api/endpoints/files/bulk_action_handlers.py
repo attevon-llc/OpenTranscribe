@@ -35,7 +35,7 @@ from app.services.llm.llm_settings_outage import LLM_SETTINGS_UNREADABLE_MESSAGE
 from app.services.summaries.summary_template_resolution import template_for_redispatch
 from app.services.tags.tag_bulk import BulkTagOutcome
 from app.services.tags.tag_bulk import BulkTagResult
-from app.tasks.summarization import summarize_transcript_task
+from app.tasks.summaries.summarization import summarize_transcript_task
 from app.utils.db_helpers import file_has_transcript
 from app.utils.stuck_file_recovery import recover_stuck_file
 from app.utils.task_cancel import cancel_active_task

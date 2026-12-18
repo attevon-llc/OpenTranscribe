@@ -36,7 +36,7 @@ def _reset_ceiling():
 
 @pytest.fixture
 def summarization_inputs(monkeypatch, db_session):
-    from app.tasks import summarization_inputs
+    from app.tasks.summaries import summarization_inputs
 
     @contextlib.contextmanager
     def scope():

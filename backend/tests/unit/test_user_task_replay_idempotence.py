@@ -95,7 +95,7 @@ def _assert_second_run_repeats_the_first(
 
 def test_access_index_update_is_a_pure_overwrite(client, monkeypatch):
     from app.services.access.permission_service import PermissionService
-    from app.tasks.search_file_field_tasks import update_file_access_index
+    from app.tasks.search.search_file_field_tasks import update_file_access_index
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _scope([(3,)]))
     monkeypatch.setattr(
@@ -111,7 +111,7 @@ def test_access_index_update_is_a_pure_overwrite(client, monkeypatch):
 
 
 def test_tag_index_update_is_a_pure_overwrite(client, monkeypatch):
-    from app.tasks.search_file_field_tasks import update_file_tags_index
+    from app.tasks.search.search_file_field_tasks import update_file_tags_index
 
     monkeypatch.setattr("app.db.session_utils.session_scope", _scope([(7, "alpha"), (7, "beta")]))
 
@@ -123,7 +123,7 @@ def test_tag_index_update_is_a_pure_overwrite(client, monkeypatch):
 
 
 def _patch_rename_context(monkeypatch, *, current_name=None, current_title=None):
-    from app.tasks import rename_propagation_task as rp
+    from app.tasks.search import rename_propagation_task as rp
 
     monkeypatch.setattr(rp, "_current_speaker_name", lambda _sid: current_name)
     monkeypatch.setattr(rp, "_current_file_title", lambda _uuid: current_title)
@@ -171,7 +171,7 @@ def test_a_replayed_rename_writes_the_name_current_at_replay_time(client, monkey
 def test_digest_regeneration_replay_issues_the_same_index_calls(monkeypatch):
     from app.services.search import indexing_service as idx
     from app.services.search.file_index_metadata import FileIndexMetadata
-    from app.tasks.rename_digest_task import regenerate_rename_digests
+    from app.tasks.search.rename_digest_task import regenerate_rename_digests
 
     calls: list[tuple[str, int, str]] = []
 
@@ -577,7 +577,7 @@ def _dispatch_with(monkeypatch, *, claimed: bool) -> tuple[bool, list[str], list
     from sqlalchemy.orm import Session
 
     from app.models.media import MediaFile
-    from app.tasks import media_playlist_processing as mpp
+    from app.tasks.media_sources import media_playlist_processing as mpp
 
     events: list[str] = []
     statements: list[Any] = []
@@ -627,7 +627,7 @@ def test_dispatching_one_placeholder_twice_sends_one_download(db_session, normal
 
     from app.models.media import FileStatus
     from app.models.media import MediaFile
-    from app.tasks import media_playlist_processing as mpp
+    from app.tasks.media_sources import media_playlist_processing as mpp
 
     sent: list[Any] = []
     monkeypatch.setattr(

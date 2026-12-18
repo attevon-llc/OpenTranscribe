@@ -17,7 +17,7 @@ import pytest
 from app.core.exceptions import EmailTransientError
 from app.models.invitation import EmailVerificationToken
 from app.models.password_reset import PasswordResetToken
-from app.tasks import auth_mail_tasks
+from app.tasks.auth import auth_mail_tasks
 
 RESET_PATH = "/api/auth/password-reset/request"
 RESEND_PATH = "/api/auth/verify-email/resend"

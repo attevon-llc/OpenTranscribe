@@ -309,7 +309,7 @@ class TestKnownSpeakersAreListedForTheFilesTenant:
     """Profile names sent to the LLM provider come only from the file's tenant."""
 
     def _names(self, world, organization_id) -> set[str]:
-        from app.tasks.speaker_identification_task import _get_known_speakers
+        from app.tasks.speakers.speaker_identification_task import _get_known_speakers
 
         return {
             k["name"] for k in _get_known_speakers(world["db"], world["owner"].id, organization_id)

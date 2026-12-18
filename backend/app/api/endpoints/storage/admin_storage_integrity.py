@@ -94,7 +94,7 @@ def get_storage_orphan_counts(
     Deletes nothing. The refusals a real run would apply (``empty_valid_set``,
     ``ratio_guard``) are evaluated and reported in ``refused``.
     """
-    from app.tasks.storage_orphan_sweep_task import get_storage_orphan_counts as scan
+    from app.tasks.storage.storage_orphan_sweep_task import get_storage_orphan_counts as scan
 
     return scan()
 
@@ -121,7 +121,7 @@ def get_storage_sweep_status(
     current_user: User = Depends(get_current_admin_user),
 ) -> dict:
     """Whether a storage sweep is running, and the result of the last one."""
-    from app.tasks.storage_orphan_sweep_task import get_storage_sweep_status as read
+    from app.tasks.storage.storage_orphan_sweep_task import get_storage_sweep_status as read
 
     return read()
 
@@ -151,8 +151,8 @@ def start_storage_orphan_sweep(
     request, and again on completion with counters).
     """
     ctx.bypass.require_deployment_scope("The storage orphan sweep")
-    from app.tasks.storage_orphan_sweep_task import get_storage_sweep_status as read
-    from app.tasks.storage_orphan_sweep_task import storage_orphan_sweep_task
+    from app.tasks.storage.storage_orphan_sweep_task import get_storage_sweep_status as read
+    from app.tasks.storage.storage_orphan_sweep_task import storage_orphan_sweep_task
 
     if not confirm:
         raise HTTPException(

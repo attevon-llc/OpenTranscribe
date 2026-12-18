@@ -10,7 +10,7 @@ See ``tests/unit/_session_lifetime_trackers.py`` for the depth-tracking scope st
 and the measured incident behind this family of tests.
 """
 
-from app.tasks import media_download as mdl
+from app.tasks.files import media_download as mdl
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file
@@ -122,7 +122,7 @@ def test_cleanup_expired_files_purges_each_file_in_its_own_session(
     from app.models.media import FileStatus
     from app.services.files import file_cleanup_service as fcs
     from app.services.system import system_settings_service as sss
-    from app.tasks import cleanup as cl
+    from app.tasks.files import cleanup as cl
 
     tracker = ScopeTracker(db_session)
     monkeypatch.setattr(cl, "session_scope", tracker.scope)
@@ -196,7 +196,7 @@ def test_cleanup_expired_selection_returns_plain_data(db_session, normal_user, m
     import datetime as dt
 
     from app.models.media import FileStatus
-    from app.tasks import cleanup as cl
+    from app.tasks.files import cleanup as cl
 
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
     media_file.status = FileStatus.COMPLETED.value

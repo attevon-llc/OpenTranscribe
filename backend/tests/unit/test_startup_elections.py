@@ -52,7 +52,7 @@ class _Task:
 @pytest.mark.parametrize("win", [True, False])
 def test_startup_recovery_dispatch_is_elected(election, monkeypatch, win):
     sent: list[str] = []
-    monkeypatch.setattr("app.tasks.recovery.startup_recovery_task", _Task(sent, "recovery"))
+    monkeypatch.setattr("app.tasks.jobs.recovery.startup_recovery_task", _Task(sent, "recovery"))
     election.state["win"] = win
 
     asyncio.run(maintenance._run_startup_recovery())
@@ -65,12 +65,12 @@ def test_startup_recovery_dispatch_is_elected(election, monkeypatch, win):
 def test_thumbnail_dispatch_is_elected(election, monkeypatch, win):
     sent: list[str] = []
     monkeypatch.setattr(
-        "app.tasks.thumbnail_migration.migrate_thumbnails_to_webp", _Task(sent, "webp")
+        "app.tasks.media.thumbnail_migration.migrate_thumbnails_to_webp", _Task(sent, "webp")
     )
     monkeypatch.setattr(
-        "app.tasks.thumbnail_migration.backfill_missing_thumbnails", _Task(sent, "backfill")
+        "app.tasks.media.thumbnail_migration.backfill_missing_thumbnails", _Task(sent, "backfill")
     )
-    monkeypatch.setattr("app.tasks.thumbnail_migration.one_time_pass_done", lambda key: False)
+    monkeypatch.setattr("app.tasks.media.thumbnail_migration.one_time_pass_done", lambda key: False)
     election.state["win"] = win
 
     asyncio.run(maintenance._run_thumbnail_migration())

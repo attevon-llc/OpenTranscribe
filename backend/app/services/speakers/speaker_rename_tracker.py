@@ -93,7 +93,7 @@ class SpeakerRenameTracker:
 
         try:
             from app.models.media import MediaFile
-            from app.tasks.rename_propagation_task import dispatch_speaker_rename
+            from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
             file_ids = {file_id for file_id, _, _ in pending}
             uuids = {

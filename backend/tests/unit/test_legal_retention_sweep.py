@@ -40,7 +40,7 @@ def _exists(db, row_id: int) -> bool:
 
 
 def test_nothing_due_is_a_no_op(db_session):
-    from app.tasks.legal_retention import delete_due_acceptances
+    from app.tasks.accounts.legal_retention import delete_due_acceptances
 
     db_session.execute(text("SET LOCAL session_replication_role = replica"))
     db_session.execute(text("DELETE FROM legal_acceptance WHERE retain_until <= now()"))
@@ -51,7 +51,7 @@ def test_nothing_due_is_a_no_op(db_session):
 
 
 def test_the_batch_is_bounded_and_honours_retain_until(db_session):
-    from app.tasks.legal_retention import delete_due_acceptances
+    from app.tasks.accounts.legal_retention import delete_due_acceptances
 
     due = [_pseudonymised_row(db_session, due=True) for _ in range(3)]
     future = _pseudonymised_row(db_session, due=False)
@@ -64,7 +64,7 @@ def test_the_batch_is_bounded_and_honours_retain_until(db_session):
 
 def test_the_task_is_routed_and_scheduled():
     from app.core.celery import celery_app
-    from app.tasks.legal_retention import TASK_NAME
+    from app.tasks.accounts.legal_retention import TASK_NAME
 
     assert celery_app.conf.task_routes[TASK_NAME] == {"queue": "utility"}
     beat = {v["task"]: v for v in celery_app.conf.beat_schedule.values()}

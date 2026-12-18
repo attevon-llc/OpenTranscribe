@@ -104,9 +104,9 @@ PLANTS = [
     ),
     pytest.param(
         "app/db/_probe.py",
-        "def f():\n    from app.tasks.thumbnail import generate_thumbnail_task\n"
+        "def f():\n    from app.tasks.media.thumbnail import generate_thumbnail_task\n"
         "    return generate_thumbnail_task\n",
-        "app/tasks/thumbnail.py",
+        "app/tasks/media/thumbnail.py",
         {C_TASKS, C_LAYERS},
         id="db-to-tasks",
     ),

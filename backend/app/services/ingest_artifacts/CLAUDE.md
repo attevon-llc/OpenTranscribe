@@ -44,7 +44,7 @@ directory, you have misread the stage.
   dicts. Defined here in Stage 2, **applied by Stage 3** (`_INDEX_VERSION = 6`); Stage 3
   imports every name in it rather than restating any of them.
 
-Task: `app/tasks/ingest_artifacts_task.py` (`artifacts.generate_file_facts`, **nlp** queue),
+Task: `app/tasks/ingest_artifacts/ingest_artifacts_task.py` (`artifacts.generate_file_facts`, **nlp** queue),
 dispatched fire-and-forget from `transcription/enrich.enrich_and_dispatch`.
 Model + migration: `app/models/file_facts.py`, `alembic/versions/v390_add_file_facts.py`.
 

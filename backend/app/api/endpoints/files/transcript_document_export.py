@@ -130,7 +130,9 @@ def request_document_export(
 
     job_id, guard_key, is_new = _claim_or_existing_job(current_user.id, media_file.id, body)
     if is_new:
-        from app.tasks.transcript_document import prepare_transcript_document_task
+        from app.tasks.transcript_document.transcript_document import (
+            prepare_transcript_document_task,
+        )
 
         prepare_transcript_document_task.delay(
             file_id=media_file.id,

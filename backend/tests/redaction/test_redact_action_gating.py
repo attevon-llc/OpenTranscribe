@@ -26,7 +26,7 @@ def celery_is_live(monkeypatch):
 
 @pytest.fixture
 def broker(monkeypatch):
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     published: list[dict] = []
 

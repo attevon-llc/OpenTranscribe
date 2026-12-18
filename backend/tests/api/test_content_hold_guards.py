@@ -259,7 +259,7 @@ def test_deleting_an_account_that_owns_an_org_held_file_is_refused(gov):
 
 def test_retention_does_not_select_an_org_held_file(gov):
     from app.core.tenant_limits import resolve_retention_days
-    from app.tasks import cleanup
+    from app.tasks.files import cleanup
 
     old = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=400)
     held = gov.file(gov.alice, upload_time=old, completed_at=old)
@@ -310,7 +310,7 @@ def test_erasing_an_organization_keeps_the_row_while_a_hold_is_active(gov):
 
 
 def test_the_duration_backfill_leaves_an_org_held_file_alone(gov, monkeypatch):
-    from app.tasks import recovery_tasks
+    from app.tasks.storage import recovery_tasks
 
     @contextlib.contextmanager
     def _scope():

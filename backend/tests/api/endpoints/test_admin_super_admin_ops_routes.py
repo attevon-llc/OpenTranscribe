@@ -264,7 +264,7 @@ def lease_redis(monkeypatch):
     Wave W0 run 3: with no stand-in the claim went to the unit environment's unreachable Redis
     (127.0.0.1:1) and both tests below failed with ``ConnectionError``.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
     from tests.unit._fake_liveness_redis import FakeRedis
 
     fake = FakeRedis()
@@ -279,7 +279,7 @@ def test_reindex_defaults_to_the_stale_only_sweep(client, super_admin_token_head
     the deployment, a full pass over the corpus on the redaction worker. A default
     flipped to ``False`` turns a routine click into a whole-corpus rebuild.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     with patch.object(redaction_task.redaction_reindex_all_task, "delay") as delay:
         delay.return_value = MagicMock(id="test-task-id")
@@ -302,7 +302,7 @@ def test_reindex_full_scope_is_requestable_and_reaches_the_task(
     queued, so a detector-model upgrade would never reach the already-detected
     corpus it was meant to refresh.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     with patch.object(redaction_task.redaction_reindex_all_task, "delay") as delay:
         delay.return_value = MagicMock(id="test-task-id")

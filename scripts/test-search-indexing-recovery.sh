@@ -50,7 +50,7 @@ echo
 echo "2. Checking normal indexing flow..."
 
 # Verify search indexing task exists and creates Task records
-if grep -q 'create_task_record.*"search_indexing"' backend/app/tasks/search_indexing_task.py; then
+if grep -q 'create_task_record.*"search_indexing"' backend/app/tasks/search/search_indexing_task.py; then
     echo "✓ Normal flow: search_indexing task creates Task records"
 else
     echo "✗ Normal flow: Task record creation missing"

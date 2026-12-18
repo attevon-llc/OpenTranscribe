@@ -19,7 +19,7 @@ from app.models.speaker import Speaker
 from app.services.speakers.speaker_attribute_settings import resolve_speaker_attribute_flags
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.services.system import system_settings_service
-from app.tasks import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_attribute_task as sat
 from app.tasks.transcription.speaker_processor import apply_sidecar_gender_for_user
 
 

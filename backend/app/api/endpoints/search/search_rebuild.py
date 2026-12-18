@@ -116,7 +116,7 @@ def _start_copy(user_id: int, db: Session) -> dict[str, Any]:
     from app.services.search.model_switch import UnknownEmbeddingModelError
     from app.services.search.model_switch import validate_switch
     from app.services.search.settings_service import get_search_embedding_model
-    from app.tasks.chunk_rebuild_task import start_chunk_rebuild_task
+    from app.tasks.search.chunk_rebuild_task import start_chunk_rebuild_task
 
     try:
         if runs.active_run_id() is not None:
@@ -169,7 +169,7 @@ def rollback_rebuild(
 ) -> dict[str, Any]:
     """Queue a swap back to the previous index (inside the rollback window only)."""
     ctx.bypass.require_deployment_scope("Rebuilding the search index")
-    from app.tasks.chunk_rebuild_task import rollback_chunk_rebuild_task
+    from app.tasks.search.chunk_rebuild_task import rollback_chunk_rebuild_task
 
     run = _require_run(RebuildState.SWAPPED, db)
     try:

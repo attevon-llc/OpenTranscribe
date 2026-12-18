@@ -2,7 +2,7 @@
 
 Before this router existed there was **no way to reach ``directory_sync.*`` SystemSettings
 from the API at all** — the periodic LDAP deprovisioning sweep
-(``app/tasks/directory_sync_task.py``) could only ever be turned on by an operator writing
+(``app/tasks/auth/directory_sync_task.py``) could only ever be turned on by an operator writing
 directly to the database, so `directory_sync.enabled` stayed at its coded ``False`` default
 in every real deployment. See the issue for the full gap analysis.
 

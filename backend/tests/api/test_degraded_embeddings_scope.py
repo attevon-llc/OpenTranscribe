@@ -146,7 +146,7 @@ def test_a_single_tenant_admin_gets_the_deployment_wide_counts(support_world, mo
 
 REEMBED = "/api/search/reembed-degraded"
 LOCK = "app.utils.task_lock.task_lock_manager.is_locked"
-DISPATCH = "app.tasks.search_reembed_task.reembed_degraded_files_task.apply_async"
+DISPATCH = "app.tasks.search.search_reembed_task.reembed_degraded_files_task.apply_async"
 
 
 def _reembed(w, headers, *files):

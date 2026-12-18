@@ -140,7 +140,7 @@ def test_the_purge_records_file_purge_with_no_person_as_actor(
 
 
 def test_the_beat_task_runs_the_purge(normal_user, db_session, destroyed):
-    from app.tasks.trash import purge_trash
+    from app.tasks.trash.trash import purge_trash
 
     media_file = make_file(db_session, normal_user)
     trash(db_session, normal_user, media_file, overdue=True)

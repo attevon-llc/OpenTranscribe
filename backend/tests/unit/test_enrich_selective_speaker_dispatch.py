@@ -7,7 +7,7 @@ import pytest
 from app.core.enums import PostProcessingState
 from app.tasks.transcription.enrich import _dispatch_speaker_attributes
 
-_TARGET = "app.tasks.speaker_attribute_task.dispatch_speaker_attribute_pipeline"
+_TARGET = "app.tasks.speakers.speaker_attribute_task.dispatch_speaker_attribute_pipeline"
 
 
 @pytest.mark.parametrize(

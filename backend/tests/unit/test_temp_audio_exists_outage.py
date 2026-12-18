@@ -16,7 +16,7 @@ from urllib3.exceptions import MaxRetryError
 from urllib3.response import HTTPResponse
 
 from app.services.media import temp_audio_probe
-from app.tasks import rediarize_task
+from app.tasks.diarization import rediarize_task
 from app.utils import scratch_volume
 
 FILE_UUID = "55555555-5555-5555-5555-555555555555"

@@ -292,7 +292,7 @@ def _propagate_speaker_rename_to_chunks(
     if not new_display_name:
         return
     try:
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         renames: list[tuple[str | None, str | None]] = list(profile_renames)
         if file_uuid and previous_chunk_name:
@@ -397,7 +397,7 @@ def update_speaker(
     # Rewrite the speaker name the transcript chunks were indexed with. Without
     # this, chat's speaker scope (an exact `terms` match on the CURRENT name) and
     # the search facet dropdown keep working off the pre-rename snapshot — see
-    # app/tasks/rename_propagation_task.py (issue #405).
+    # app/tasks/search/rename_propagation_task.py (issue #405).
     #
     # Keyed on the CANONICAL indexed label (`canonical_speaker_label_for_row`,
     # the SAME resolver `search_indexing_task`/`reindex_task` use), not on

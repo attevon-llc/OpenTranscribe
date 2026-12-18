@@ -50,7 +50,7 @@ def _make_file_with_segment(db_session, owner, *, text: str) -> tuple[MediaFile,
 @pytest.fixture
 def queued_analytics(monkeypatch) -> list[dict]:
     """Every ``analyze_transcript`` the request queued, by its kwargs."""
-    from app.tasks.analytics import analyze_transcript_task
+    from app.tasks.files.analytics import analyze_transcript_task
 
     calls: list[dict] = []
     monkeypatch.setattr(

@@ -22,7 +22,7 @@ import pytest
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.user import User
-from app.tasks.thumbnail import generate_thumbnail_task
+from app.tasks.media.thumbnail import generate_thumbnail_task
 
 
 def _mk_user(db) -> User:
@@ -70,12 +70,14 @@ def thumbnail_pipeline_seams(monkeypatch, db_session):
     """Patch every seam the task touches BEFORE the notify block, real DB write included."""
     fake_minio = MagicMock()
     fake_minio.client.presigned_get_object.return_value = "http://minio/fake-presigned"
-    monkeypatch.setattr("app.tasks.thumbnail.MinIOService", lambda: fake_minio)
+    monkeypatch.setattr("app.tasks.media.thumbnail.MinIOService", lambda: fake_minio)
     monkeypatch.setattr(
-        "app.tasks.thumbnail.generate_thumbnail_from_url", lambda **_kw: b"fake-webp-bytes"
+        "app.tasks.media.thumbnail.generate_thumbnail_from_url", lambda **_kw: b"fake-webp-bytes"
     )
-    monkeypatch.setattr("app.tasks.thumbnail.upload_file", lambda **_kw: None)
-    monkeypatch.setattr("app.tasks.thumbnail.session_scope", lambda: _yield_session(db_session))
+    monkeypatch.setattr("app.tasks.media.thumbnail.upload_file", lambda **_kw: None)
+    monkeypatch.setattr(
+        "app.tasks.media.thumbnail.session_scope", lambda: _yield_session(db_session)
+    )
 
 
 def test_no_presigned_url_is_minted_for_a_quarantined_file(

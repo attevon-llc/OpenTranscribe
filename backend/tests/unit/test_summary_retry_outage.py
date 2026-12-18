@@ -30,7 +30,7 @@ def _settings_read_fails(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_summary_retry_skips_an_outage_without_touching_the_file(monkeypatch):
     _settings_read_fails(monkeypatch)
-    from app.tasks import summary_retry
+    from app.tasks.summaries import summary_retry
 
     touched: list[str] = []
     monkeypatch.setattr(
@@ -55,7 +55,7 @@ def test_summary_retry_skips_an_outage_without_touching_the_file(monkeypatch):
 
 def test_check_llm_availability_does_not_swallow_an_outage(monkeypatch):
     _settings_read_fails(monkeypatch)
-    from app.tasks.summary_retry import check_llm_availability
+    from app.tasks.summaries.summary_retry import check_llm_availability
 
     with pytest.raises(OperationalError):
         asyncio.run(check_llm_availability(7))

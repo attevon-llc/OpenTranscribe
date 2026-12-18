@@ -292,7 +292,7 @@ def defer_for_redaction(task: Any, exc: RedactionNotReadyError, *, countdown: in
 def _dispatch_detection(file_id: int) -> None:
     """Queue the scan this file never got. Best-effort — the deferral stands either way."""
     try:
-        from app.tasks.redaction_task import redaction_detect_task
+        from app.tasks.redaction.redaction_task import redaction_detect_task
 
         redaction_detect_task.delay(file_id=file_id)
         logger.info("Dispatched missing redaction detection for file %s", file_id)

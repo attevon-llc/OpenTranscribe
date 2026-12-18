@@ -86,8 +86,8 @@ def recovery_tasks():
     startup = _RecordingTask("stand-in-startup-id")
     user_files = _RecordingTask("stand-in-user-files-id")
     with (
-        patch("app.tasks.recovery.startup_recovery_task", startup),
-        patch("app.tasks.recovery.recover_user_files_task", user_files),
+        patch("app.tasks.jobs.recovery.startup_recovery_task", startup),
+        patch("app.tasks.jobs.recovery.recover_user_files_task", user_files),
     ):
         yield {"startup": startup, "user_files": user_files}
 

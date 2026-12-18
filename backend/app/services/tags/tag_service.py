@@ -341,7 +341,7 @@ class TagChange:
 
     @staticmethod
     def _queue_reindex(files: list[int]) -> None:
-        from app.tasks import search_file_field_tasks
+        from app.tasks.search import search_file_field_tasks
 
         try:
             search_file_field_tasks.update_file_tags_index.delay(files)

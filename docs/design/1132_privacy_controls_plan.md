@@ -851,7 +851,7 @@ resolves by regenerating after each merge, never by hand-merging.
 Shared one-line registrations (anchored, so hunks are not adjacent): `backend/app/api/router.py`
 (L2 after the `self_erasure.router` include; L3 after the `privacy.admin_router` include; L4 after
 the `privacy.user_router` include), `backend/app/core/celery.py` include list (L2 after
-`"app.tasks.voiceprint_retention",`; L4 after `"app.tasks.chat_retention",`),
+`"app.tasks.privacy.voiceprint_retention",`; L4 after `"app.tasks.chat.chat_retention",`),
 `backend/app/core/celery_routing.py` (L2 after `"privacy.voiceprint_retention_sweep"`; L4 at the end
 of the utility block).
 
@@ -895,7 +895,7 @@ query plans, API test, `./opentr.sh reset dev`-path and restart-path migration (
 **L2 - Profile lifecycle, deletion, retention, access log**
 
 Creates: `backend/app/services/privacy/profile_lifecycle.py`, `.../retention_steps.py`,
-`backend/app/tasks/privacy_retention.py`, `backend/app/api/endpoints/privacy/speaker_profile_privacy.py`,
+`backend/app/tasks/privacy/privacy_retention.py`, `backend/app/api/endpoints/privacy/speaker_profile_privacy.py`,
 `backend/app/schemas/profile_privacy.py`, tests: `tests/unit/test_privacy_purge_profile_scope.py`,
 `tests/unit/test_privacy_retention_steps.py`, `tests/unit/test_audit_index_retention.py`,
 `tests/unit/test_profile_access_log.py`, `tests/api/test_profile_withdraw_restrict.py`,
@@ -904,10 +904,10 @@ Creates: `backend/app/services/privacy/profile_lifecycle.py`, `.../retention_ste
 `tests/integration/test_privacy_retention_sweep.py`.
 
 Edits: `backend/app/services/privacy/purge.py`, `purge_voiceprints.py`, `purge_residual.py`,
-`backend/app/tasks/privacy_purge_task.py` (only if scope serialization needs it),
+`backend/app/tasks/privacy/privacy_purge_task.py` (only if scope serialization needs it),
 `backend/app/api/endpoints/speakers/speaker_profiles.py` (delete route -> lifecycle service, 202; view
 events), the other `speaker_profiles_*.py` read routes (view events only),
-`backend/app/services/audit/content_audit.py` (`GATED_EVENTS`), `backend/app/tasks/audit_retention.py`,
+`backend/app/services/audit/content_audit.py` (`GATED_EVENTS`), `backend/app/tasks/audit/audit_retention.py`,
 `backend/app/core/celery_beat.py`, `backend/app/core/celery.py`, `backend/app/core/celery_routing.py`,
 `backend/app/services/erasure_receipt/stores_external.py`, `destroy_extras.py`,
 `backend/app/api/router.py`, `backend/app/tasks/CLAUDE.md`,
@@ -950,7 +950,7 @@ API and integration files above, live e2e.
 
 Creates: `backend/app/services/privacy/dsr_service.py`,
 `backend/app/services/privacy/export/__init__.py`, `archive_schema.py`, `collect.py`,
-`writer.py`, `service.py`, `backend/app/tasks/privacy_export_task.py`,
+`writer.py`, `service.py`, `backend/app/tasks/privacy/privacy_export_task.py`,
 `backend/app/api/endpoints/privacy/privacy_rights.py` (self, admin and org-admin routers for exports and
 requests), `backend/app/schemas/privacy_rights.py`, tests:
 `tests/unit/test_dsr_transitions.py`, `tests/unit/test_export_archive_roundtrip.py`,

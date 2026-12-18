@@ -85,7 +85,7 @@ def dispatch_thumbnail_for_video(db_file: MediaFile, user_id: int) -> None:
     if not (content_type and str(content_type).startswith("video/")):
         return
     try:
-        from app.tasks.thumbnail import generate_thumbnail_task
+        from app.tasks.media.thumbnail import generate_thumbnail_task
 
         generate_thumbnail_task.delay(
             file_id=db_file.id,

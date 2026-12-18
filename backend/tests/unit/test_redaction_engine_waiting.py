@@ -100,7 +100,7 @@ def _world(db_session, normal_user, monkeypatch, error: Exception):
         yield db_session
         db_session.commit()
 
-    from app.tasks.redaction_task import redaction_detect_task
+    from app.tasks.redaction.redaction_task import redaction_detect_task
     from app.utils import task_utils
 
     real_create = task_utils.create_task_record
@@ -192,7 +192,7 @@ def test_task_retries_parks_waiting_and_a_redrive_completes_it(
     db_session, normal_user, monkeypatch
 ):
     from app.services.engine_roles.redrive import redrive_waiting
-    from app.tasks.engine_role_targets import redrive_targets
+    from app.tasks.engine_roles.engine_role_targets import redrive_targets
 
     engine, media, patches, task = _world(db_session, normal_user, monkeypatch, _unavailable())
     task_id = f"rw-{uuid_pkg.uuid4()}"

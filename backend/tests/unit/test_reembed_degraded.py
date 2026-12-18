@@ -240,7 +240,7 @@ def test_task_dispatches_one_reindex_call_per_owner_with_two_users():
     """TWO users, not one — a single-user fixture could pass a broken implementation
     that never actually grouped by owner.
     """
-    from app.tasks import search_reembed_task as task_mod
+    from app.tasks.search import search_reembed_task as task_mod
 
     files = [
         prov.DegradedFile(user_id=1, file_uuid="aaaa"),
@@ -248,7 +248,7 @@ def test_task_dispatches_one_reindex_call_per_owner_with_two_users():
         prov.DegradedFile(user_id=2, file_uuid="cccc"),
     ]
 
-    scope_patch, fake_db = _patch_session_scope("app.tasks.search_reembed_task")
+    scope_patch, fake_db = _patch_session_scope("app.tasks.search.search_reembed_task")
     fake_task = MagicMock(id="task-123")
 
     with (
@@ -259,7 +259,7 @@ def test_task_dispatches_one_reindex_call_per_owner_with_two_users():
             "app.services.search.embedding_provenance.survey_degraded_files",
             return_value=(files, False),
         ),
-        patch("app.tasks.reindex_task.reindex_transcripts_task") as mocked_reindex,
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task") as mocked_reindex,
     ):
         self_stub = MagicMock()
         self_stub.request.id = "celery-task-id"
@@ -288,7 +288,7 @@ def test_task_reports_skipped_with_a_real_completed_task_row_on_empty_population
     from app.core.security import get_password_hash
     from app.models.media import Task
     from app.models.user import User
-    from app.tasks import search_reembed_task as task_mod
+    from app.tasks.search import search_reembed_task as task_mod
 
     user = User(
         email="reembed-empty-fixture@example.com",
@@ -302,7 +302,7 @@ def test_task_reports_skipped_with_a_real_completed_task_row_on_empty_population
     db_session.refresh(user)
 
     with (
-        patch("app.tasks.search_reembed_task.session_scope") as mock_scope,
+        patch("app.tasks.search.search_reembed_task.session_scope") as mock_scope,
         patch(
             "app.services.search.embedding_provenance.survey_degraded_files",
             return_value=([], False),
@@ -335,7 +335,7 @@ def test_task_lock_already_held_prevents_dispatch(monkeypatch):
     """
     import contextlib
 
-    from app.tasks import search_reembed_task as task_mod
+    from app.tasks.search import search_reembed_task as task_mod
     from app.utils import task_lock
 
     @contextlib.contextmanager
@@ -344,7 +344,7 @@ def test_task_lock_already_held_prevents_dispatch(monkeypatch):
 
     monkeypatch.setattr(task_lock.task_lock_manager, "acquire_lock", _busy)
 
-    with patch("app.tasks.reindex_task.reindex_transcripts_task") as mocked_reindex:
+    with patch("app.tasks.search.reindex_task.reindex_transcripts_task") as mocked_reindex:
         result = task_mod.reembed_degraded_files_task(triggered_by=1)
 
     assert result["skipped"] is True
@@ -355,14 +355,14 @@ def test_task_isolates_a_per_owner_dispatch_failure():
     """User A's apply_async raises; user B must still be dispatched, and the failure
     must be recorded rather than silently swallowed or aborting the whole run.
     """
-    from app.tasks import search_reembed_task as task_mod
+    from app.tasks.search import search_reembed_task as task_mod
 
     files = [
         prov.DegradedFile(user_id=1, file_uuid="aaaa"),
         prov.DegradedFile(user_id=2, file_uuid="bbbb"),
     ]
 
-    scope_patch, _fake_db = _patch_session_scope("app.tasks.search_reembed_task")
+    scope_patch, _fake_db = _patch_session_scope("app.tasks.search.search_reembed_task")
     fake_task = MagicMock(id="task-456")
 
     with (
@@ -373,7 +373,7 @@ def test_task_isolates_a_per_owner_dispatch_failure():
             "app.services.search.embedding_provenance.survey_degraded_files",
             return_value=(files, False),
         ),
-        patch("app.tasks.reindex_task.reindex_transcripts_task") as mocked_reindex,
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task") as mocked_reindex,
     ):
 
         def _apply_async(*, args, priority):
@@ -468,7 +468,7 @@ def test_trigger_reembed_degraded_dispatches_when_files_found(client, admin_toke
             "app.services.search.embedding_provenance.survey_degraded_files",
             return_value=(files, False),
         ),
-        patch("app.tasks.search_reembed_task.reembed_degraded_files_task") as mocked_task,
+        patch("app.tasks.search.search_reembed_task.reembed_degraded_files_task") as mocked_task,
     ):
         mocked_task.apply_async.return_value = MagicMock(id="dispatched-task-id")
         response = client.post("/api/search/reembed-degraded", headers=admin_token_headers)

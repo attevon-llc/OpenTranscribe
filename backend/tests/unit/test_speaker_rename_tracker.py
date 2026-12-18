@@ -28,7 +28,7 @@ import pytest
 from app.models.media import MediaFile
 from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 
-_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
+_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
 
 
 def _media_file(db_session, user, name: str) -> MediaFile:
@@ -171,7 +171,7 @@ class TestFlush:
         tracker.record(int(media_file.id), "SPEAKER_00", "Dana")
 
         with patch(
-            "app.tasks.rename_propagation_task.dispatch_speaker_rename",
+            "app.tasks.search.rename_propagation_task.dispatch_speaker_rename",
             side_effect=OSError("broker unreachable"),
         ):
             assert tracker.flush(db_session) == 0

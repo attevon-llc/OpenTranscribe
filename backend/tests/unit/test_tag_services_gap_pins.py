@@ -189,7 +189,7 @@ def test_an_unexpected_cache_error_propagates(db_session, monkeypatch):
 
 
 def test_an_unexpected_broker_error_propagates(db_session, monkeypatch):
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     class _Task:
         def delay(self, file_ids):

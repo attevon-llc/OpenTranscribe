@@ -33,7 +33,7 @@ from app.services.live import sweeper_queries as sq
 from app.services.live.archive_keys import archive_key
 from app.services.live.archive_keys import wav_archive_key
 from app.services.live.draft import DraftSegment
-from app.tasks.live_handoff import PORTS
+from app.tasks.live.live_handoff import PORTS
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

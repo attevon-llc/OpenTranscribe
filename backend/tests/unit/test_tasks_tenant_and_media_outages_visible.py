@@ -60,7 +60,7 @@ def test_speaker_index_existence_outage_is_not_skipped_silently():
 
 
 def test_failed_summary_reset_returns_false_with_traceback(caplog):
-    from app.tasks import summary_retry as mod
+    from app.tasks.summaries import summary_retry as mod
 
     media_file = MagicMock(status="completed", id=3)
     db = MagicMock()

@@ -128,7 +128,7 @@ def _never_acquire(_key, timeout=0, blocking_timeout=0):
 
 
 def test_task_skips_entirely_when_the_lock_is_held(monkeypatch):
-    from app.tasks import session_cap as task_mod
+    from app.tasks.auth import session_cap as task_mod
 
     monkeypatch.setattr(task_mod.task_lock_manager, "acquire_lock", _never_acquire, raising=False)
 

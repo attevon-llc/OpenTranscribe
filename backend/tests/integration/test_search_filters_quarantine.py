@@ -288,7 +288,7 @@ def test_a_collection_membership_change_reaches_the_collection_facet(chunk_index
     from app.models.collection import Collection
     from app.models.collection import CollectionMember
     from app.services.search.hybrid_search_service import HybridSearchService
-    from app.tasks.search_file_field_tasks import update_file_access_index
+    from app.tasks.search.search_file_field_tasks import update_file_access_index
 
     user = _user(db_session)
     media_file = _index(chunk_index, db_session, user, speaker="Ann", tag="t", texts=["budget"])

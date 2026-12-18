@@ -38,9 +38,9 @@ from app.services.speakers.speaker_attribute_settings import (
     resolve_speaker_attribute_flags_for_file,
 )
 from app.services.speakers.speaker_gender import GenderVerdict
-from app.tasks import speaker_attribute_migration_task as migration
-from app.tasks import speaker_attribute_task as sat
-from app.tasks import speaker_identification_task as sid
+from app.tasks.embeddings import speaker_attribute_migration_task as migration
+from app.tasks.speakers import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_identification_task as sid
 from app.tasks.transcription.speaker_processor import apply_sidecar_gender_for_user
 from tests.helpers import StoreBackedTaskLocks
 
@@ -497,7 +497,7 @@ def test_a_batch_that_waited_in_the_queue_skips_a_file_forbidden_since(
     monkeypatch.setattr(migration, "ProgressTracker", MagicMock())
     monkeypatch.setattr(migration, "_emit_attr_progress", lambda *a, **kw: None)
     prepared = MagicMock(side_effect=AssertionError("a forbidden file must not be prepared"))
-    monkeypatch.setattr("app.tasks.migration_pipeline.prepare_file", prepared)
+    monkeypatch.setattr("app.tasks.embeddings.migration_pipeline.prepare_file", prepared)
 
     result = migration.detect_speaker_attributes_batch_task.run([str(media_file.uuid)])
 

@@ -124,7 +124,7 @@ def _trash_purge(gov, f: MediaFile) -> bool:
 
 def _retention(gov, f: MediaFile) -> bool:
     from app.core.tenant_limits import resolve_retention_days
-    from app.tasks import cleanup
+    from app.tasks.files import cleanup
 
     cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=30)
     return f.id in {

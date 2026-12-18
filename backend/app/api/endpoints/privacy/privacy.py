@@ -69,8 +69,8 @@ from app.services.privacy.purge import purge_audit_event_types
 from app.services.privacy.purge import read_record
 from app.services.privacy.settings_registry import ChangeRecord
 from app.services.privacy.settings_registry import PrivacySettingError
-from app.tasks.privacy_purge_task import TASK_TYPE
-from app.tasks.privacy_purge_task import privacy_purge_reverify_task
+from app.tasks.privacy.privacy_purge_task import TASK_TYPE
+from app.tasks.privacy.privacy_purge_task import privacy_purge_reverify_task
 
 logger = logging.getLogger(__name__)
 

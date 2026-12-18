@@ -304,7 +304,7 @@ def _remote_service() -> MagicMock:
 
 
 def test_summarization_refuses_to_send_local_prepared_text_to_a_remote_provider():
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     service = _remote_service()
     inputs = {
@@ -325,7 +325,7 @@ def test_summarization_refuses_to_send_local_prepared_text_to_a_remote_provider(
 
 
 def test_speaker_identification_refuses_to_send_local_prepared_text_to_a_remote_provider():
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     service = _remote_service()
     with (

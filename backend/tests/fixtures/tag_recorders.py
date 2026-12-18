@@ -35,7 +35,7 @@ class ReindexRecorder:
 
 def record_reindex(monkeypatch) -> ReindexRecorder:
     """Swap ``update_file_tags_index`` for a recorder where the announcement looks it up."""
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     stand_in = ReindexRecorder()
     monkeypatch.setattr(search_file_field_tasks, "update_file_tags_index", stand_in)

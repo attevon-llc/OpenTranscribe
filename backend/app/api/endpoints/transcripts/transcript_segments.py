@@ -196,7 +196,7 @@ def _handle_speaker_change(
 
     # Analytics are recomputed by the CPU-queue task, never inline in the request.
     if media_file_uuid:
-        from app.tasks.analytics_dispatch import dispatch_analytics
+        from app.tasks.files.analytics_dispatch import dispatch_analytics
 
         dispatch_analytics(media_file_uuid)
 

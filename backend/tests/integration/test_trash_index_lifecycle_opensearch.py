@@ -128,7 +128,7 @@ def test_a_document_written_before_the_field_existed_stays_visible(
 def test_a_reindex_of_a_trashed_file_writes_trashed_documents(availability_indices, db_session):
     from app.core.config import settings
     from app.services.search.indexing_service import TranscriptIndexingService
-    from app.tasks.reindex_task import _extract_file_metadata
+    from app.tasks.search.reindex_task import _extract_file_metadata
 
     user = make_user(db_session)
     media_file = make_media_file(db_session, user)
@@ -192,7 +192,7 @@ def test_a_trashed_files_voice_is_not_matched_and_comes_back_on_restore(
 
 def test_the_orphan_sweep_keeps_a_trashed_files_documents(availability_indices, db_session):
     from app.core.config import settings
-    from app.tasks import opensearch_integrity_task as integrity
+    from app.tasks.search import opensearch_integrity_task as integrity
 
     user = make_user(db_session)
     media_file = make_media_file(db_session, user)
@@ -222,7 +222,7 @@ def test_a_failed_stamp_converges_through_the_reconcile(
 ):
     from app.core.config import settings
     from app.services.search import availability_stamp
-    from app.tasks import search_availability_task
+    from app.tasks.search import search_availability_task
 
     user = make_user(db_session)
     media_file = make_media_file(db_session, user)

@@ -68,7 +68,7 @@ from app.services.privacy import rights_audit
 from app.services.privacy.dsr_service import DsrError
 from app.services.privacy.export import service as export_service
 from app.services.privacy.export.service import ExportError
-from app.tasks.privacy_export_task import privacy_export_build_task
+from app.tasks.privacy.privacy_export_task import privacy_export_build_task
 
 user_router = APIRouter(dependencies=[Depends(refuse_under_support_grant)])
 admin_router = APIRouter()

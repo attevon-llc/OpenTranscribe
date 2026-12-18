@@ -49,7 +49,7 @@ else
     exit 1
 fi
 
-if grep -q "FileStatus.DOWNLOADING" backend/app/tasks/youtube_processing.py; then
+if grep -q "FileStatus.DOWNLOADING" backend/app/tasks/media_sources/youtube_processing.py; then
     echo "✓ YouTube processing uses DOWNLOADING status"
 else
     echo "✗ YouTube processing does not use DOWNLOADING status"

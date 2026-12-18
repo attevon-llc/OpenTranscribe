@@ -31,7 +31,7 @@ from unittest.mock import MagicMock
 import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 
-from app.tasks import search_file_field_tasks
+from app.tasks.search import search_file_field_tasks
 from tests.fixtures.space_handles import original_space
 
 pytestmark = pytest.mark.unit

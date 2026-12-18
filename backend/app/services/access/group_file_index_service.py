@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.models.collection import CollectionMember
 from app.models.sharing import CollectionShare
-from app.tasks.search_file_field_tasks import update_file_access_index
+from app.tasks.search.search_file_field_tasks import update_file_access_index
 
 
 def get_group_shared_file_ids(db: Session, group_id: int) -> list[int]:

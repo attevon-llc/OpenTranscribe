@@ -220,7 +220,7 @@ def dispatch_indexing(record: InjectionRecord, user_id: int, mode: str = "celery
     """
     if mode == "none":
         return None
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     args = [record.media_file_id, record.file_uuid, user_id]
     if mode == "eager":
@@ -311,7 +311,7 @@ def dispatch_redaction(
         )
         return None
 
-    from app.tasks.redaction_task import redaction_detect_task
+    from app.tasks.redaction.redaction_task import redaction_detect_task
 
     kwargs = {"file_id": record.media_file_id, "user_id": user_id}
     if mode == "eager":

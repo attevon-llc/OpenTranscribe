@@ -53,7 +53,7 @@ from app.services.media_collections.collection_queries import organization_membe
 from app.services.media_collections.collection_queries import share_target_user_ids
 from app.services.media_collections.collection_queries import share_to_group_exists
 from app.services.media_collections.collection_queries import share_to_user_exists
-from app.tasks.search_file_field_tasks import update_file_access_index_for_collection
+from app.tasks.search.search_file_field_tasks import update_file_access_index_for_collection
 from app.utils.websocket_notify import send_ws_event
 
 router = APIRouter()

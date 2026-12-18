@@ -269,7 +269,7 @@ def test_watch_import_is_refused_and_source_disabled_after_owner_leaves_org(worl
 
 
 def test_scan_plan_disables_source_whose_owner_left_org(world):
-    from app.tasks import watch_source_tasks
+    from app.tasks.watch_sources import watch_source_tasks
 
     w = world
     source = _mk_source(w.db, w.bob, w.org_a.id)

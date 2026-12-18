@@ -149,7 +149,7 @@ def test_a_celery_worker_does_not_install_the_spool(monkeypatch):
     connection budget (test_db_connection_budget)."""
     import importlib
 
-    import app.tasks.audit_outbox_relay as relay_task
+    import app.tasks.audit.audit_outbox_relay as relay_task
     from app.auth.audit import audit_logger
 
     monkeypatch.setattr(audit_logger, "async_recorder", None)

@@ -60,7 +60,7 @@ from app.services.media_collections.collection_queries import files_in_scope
 from app.services.media_collections.collection_queries import remove_members
 from app.services.media_collections.collection_queries import resolve_file_ids
 from app.services.privacy.redact_view import PrivacyView
-from app.tasks.search_file_field_tasks import update_file_access_index
+from app.tasks.search.search_file_field_tasks import update_file_access_index
 
 router = APIRouter()
 

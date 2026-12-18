@@ -194,7 +194,7 @@ dbs_active_connections() {
 #   Polls until the speaker table has SETTLED for the given media_file uuid(s) — three
 #   independent predicates, all of which must hold:
 #
-#   1. backend/app/tasks/speaker_attribute_task.py's fire-and-forget
+#   1. backend/app/tasks/speakers/speaker_attribute_task.py's fire-and-forget
 #      detect_speaker_attributes_task has finished for every speaker belonging to these
 #      files — i.e. every speaker row has attributes_predicted_at IS NOT NULL, the same
 #      predicate the app itself uses (_attributes_already_predicted) to decide "already
@@ -203,7 +203,7 @@ dbs_active_connections() {
 #      EXISTING rows only, not "at least one row exists".
 #   2. No speaker_identification Task row for these files is still 'pending' or
 #      'in_progress' — closes issue #617's second write path (LLM speaker-suggestion
-#      writes at backend/app/tasks/speaker_identification_task.py:~309-311), which
+#      writes at backend/app/tasks/speakers/speaker_identification_task.py:~309-311), which
 #      dispatches AFTER the gender-attribute detection above and so can still be running
 #      once predicate 1 is already satisfied.
 #   3. The speaker-table content digest for these files (same shape as dbs_fingerprint,

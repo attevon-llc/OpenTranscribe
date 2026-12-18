@@ -323,7 +323,7 @@ def request_label_resync(
 def _dispatch_task() -> bool:
     """Hand the pending record to the ``privacy.label_resync`` task. False when it could not."""
     try:
-        from app.tasks.privacy_label_resync_task import privacy_label_resync_task
+        from app.tasks.privacy.privacy_label_resync_task import privacy_label_resync_task
 
         privacy_label_resync_task.delay()
         return True
@@ -355,7 +355,7 @@ def _resolve_dispatchers(
 
         reindex = queue_transcript_reindex
     if facts is None:
-        from app.tasks.ingest_artifacts_task import dispatch_file_facts
+        from app.tasks.ingest_artifacts.ingest_artifacts_task import dispatch_file_facts
 
         facts = dispatch_file_facts
     return reindex, facts

@@ -84,7 +84,7 @@ class TestBulkExportQuarantineRace:
     """``prepare_bulk_subtitles_task`` — the batch ZIP export."""
 
     def _run(self, db_session, monkeypatch, *, file_specs, user_id):
-        from app.tasks import media_download as mdl
+        from app.tasks.files import media_download as mdl
 
         @contextlib.contextmanager
         def _scope():
@@ -206,7 +206,7 @@ class TestBurnInAndAudioExtractQuarantineRace:
     """``prepare_media_download_task`` — burn-in video and the three audio modes."""
 
     def _run(self, db_session, monkeypatch, *, file_id, user_id, mode, service_cls):
-        from app.tasks import media_download as mdl
+        from app.tasks.files import media_download as mdl
 
         @contextlib.contextmanager
         def _scope():

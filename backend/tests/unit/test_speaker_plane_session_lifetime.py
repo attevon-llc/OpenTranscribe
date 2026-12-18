@@ -74,8 +74,8 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 from app.services.speakers import smart_speaker_suggestion_service as smart
-from app.tasks import speaker_merge_task as smt
-from app.tasks import speaker_update_task as spt
+from app.tasks.speakers import speaker_merge_task as smt
+from app.tasks.speakers import speaker_update_task as spt
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 

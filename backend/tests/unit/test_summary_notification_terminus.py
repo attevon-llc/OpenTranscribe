@@ -42,7 +42,7 @@ class TestSummaryNotificationTerminus:
         self, db_session, normal_user, transcribed_file
     ):
         """The defect: three processing frames went out, none of them resolved."""
-        from app.tasks import summarization
+        from app.tasks.summaries import summarization
 
         sent: list[tuple[str, int]] = []
 
@@ -78,7 +78,7 @@ class TestSummaryNotificationTerminus:
         test would pass while the live bug survived — so it asserts the order
         directly rather than the outcome.
         """
-        from app.tasks import summarization
+        from app.tasks.summaries import summarization
 
         order: list[str] = []
 
@@ -105,7 +105,7 @@ class TestSummaryNotificationTerminus:
 
     def test_a_configured_provider_still_reports_progress(self, db_session, normal_user):
         """The control: same probe, opposite answer, so the check discriminates."""
-        from app.tasks import summarization
+        from app.tasks.summaries import summarization
 
         service = MagicMock()
         with patch.object(

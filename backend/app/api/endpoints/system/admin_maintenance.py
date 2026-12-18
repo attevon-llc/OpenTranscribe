@@ -125,8 +125,8 @@ def start_data_integrity_check(
     side is refused outright, force or not.
     """
     ctx.bypass.require_deployment_scope("The orphan sweep")
-    from app.tasks.opensearch_integrity_task import get_integrity_status
-    from app.tasks.opensearch_integrity_task import opensearch_orphan_cleanup_task
+    from app.tasks.search.opensearch_integrity_task import get_integrity_status
+    from app.tasks.search.opensearch_integrity_task import opensearch_orphan_cleanup_task
 
     if force and not confirm:
         raise HTTPException(
@@ -167,9 +167,9 @@ def get_data_integrity_status(
     current_user: User = Depends(get_current_admin_user),
 ) -> dict:
     """Get data integrity check status, last run results, and index overview."""
-    from app.tasks.opensearch_integrity_task import get_index_overview
-    from app.tasks.opensearch_integrity_task import get_integrity_status
-    from app.tasks.opensearch_integrity_task import get_postgres_counts
+    from app.tasks.search.opensearch_integrity_task import get_index_overview
+    from app.tasks.search.opensearch_integrity_task import get_integrity_status
+    from app.tasks.search.opensearch_integrity_task import get_postgres_counts
 
     status = get_integrity_status()
     pg_stats, pg_error = get_postgres_counts(db)
@@ -184,7 +184,7 @@ def get_data_integrity_counts(
     current_user: User = Depends(get_current_admin_user),
 ) -> dict:
     """Quick dry-run scan to count orphaned documents without deleting."""
-    from app.tasks.opensearch_integrity_task import get_integrity_counts
+    from app.tasks.search.opensearch_integrity_task import get_integrity_counts
 
     return get_integrity_counts()
 
@@ -199,10 +199,10 @@ def start_media_duration_backfill(
     Restores the container duration on rows the pre-#969 pipeline overwrote with
     the transcript's speech extent. ``dry_run=true`` (the default) reports what
     would change without writing anything or dispatching a reindex — see
-    ``app.tasks.recovery_tasks.media_duration_backfill`` for the full tiering,
+    ``app.tasks.storage.recovery_tasks.media_duration_backfill`` for the full tiering,
     safety guarantees, and why quarantined/legal-hold rows are never touched.
     """
-    from app.tasks.recovery_tasks import media_duration_backfill
+    from app.tasks.storage.recovery_tasks import media_duration_backfill
 
     result = media_duration_backfill.delay(user_id=None, dry_run=dry_run)
     return {"status": "started", "task_id": str(result.id), "dry_run": dry_run}

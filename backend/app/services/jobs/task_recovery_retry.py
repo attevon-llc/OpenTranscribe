@@ -117,7 +117,7 @@ class TaskRecoveryRetryMixin:
             # Dispatched after the session is closed: the dispatch opens its own, and a worker's
             # pool is two connections (WORKER_DB_POOL_SIZE) that a caller may already be using.
             if source_url and not storage_path:
-                from app.tasks.youtube_processing import process_youtube_url_task
+                from app.tasks.media_sources.youtube_processing import process_youtube_url_task
 
                 yt_result = process_youtube_url_task.delay(
                     url=source_url,

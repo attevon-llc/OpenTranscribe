@@ -178,8 +178,8 @@ def test_every_writer_and_reader_plane_agrees_on_an_llm_speaker():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
     from app.services.files.formatting_service import FormattingService
     from app.services.speakers.speaker_status_service import SpeakerStatusService
-    from app.tasks.reindex_task import _resolve_reindex_speaker_name
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
+    from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
     from app.utils.transcript_builders import get_speaker_name
 
     speaker = _llm(0.95)
@@ -197,8 +197,8 @@ def test_every_plane_names_a_voiceprint_matched_speaker():
     from app.api.endpoints.files.crud import _resolve_segment_speaker_name
     from app.services.files.formatting_service import FormattingService
     from app.services.speakers.speaker_status_service import SpeakerStatusService
-    from app.tasks.reindex_task import _resolve_reindex_speaker_name
-    from app.tasks.search_indexing_task import resolve_chunk_speaker_name
+    from app.tasks.search.reindex_task import _resolve_reindex_speaker_name
+    from app.tasks.search.search_indexing_task import resolve_chunk_speaker_name
     from app.utils.transcript_builders import get_speaker_name
 
     speaker = _row(suggested_name="Priya Patel", confidence=0.8, suggestion_source="voice_match")
@@ -260,7 +260,7 @@ def test_the_reindex_writer_reads_the_provenance_column(db_session, normal_user)
     reaches the resolver as 'unknown source'. Drive the real batch fetch: an LLM speaker
     stays on the placeholder and a voiceprint speaker is named."""
     from app.models.media import TranscriptSegment
-    from app.tasks import reindex_task
+    from app.tasks.search import reindex_task
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
     media_file, llm_speaker = _file_and_speakers(
@@ -306,7 +306,7 @@ def test_the_rename_propagation_task_resolves_the_label_with_the_provenance(
     that read, or the update_by_query it narrows would target a label nothing was indexed with."""
     from contextlib import contextmanager
 
-    from app.tasks import rename_propagation_task as rpt
+    from app.tasks.search import rename_propagation_task as rpt
 
     _, llm_speaker = _file_and_speakers(
         db_session,
@@ -434,7 +434,7 @@ def test_the_llm_task_stores_a_suggestion_without_moving_the_label(
 ):
     from contextlib import contextmanager
 
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     media_file, speaker = _file_and_speakers(db_session, normal_user, name="SPEAKER_00")
 
@@ -468,7 +468,7 @@ def test_the_llm_task_does_not_overwrite_a_voiceprint_suggestion(
     """Replacing a voice match with a guess would take away the label the voice earned."""
     from contextlib import contextmanager
 
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     media_file, speaker = _file_and_speakers(
         db_session,
@@ -513,7 +513,7 @@ def backfill_world(db_session, normal_user, speaker_os_seams, monkeypatch):
 
     facts: list[int] = []
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id, **kwargs: facts.append(file_id),
     )
     top = db_session.query(MediaFile.id).order_by(MediaFile.id.desc()).limit(1).scalar() or 0

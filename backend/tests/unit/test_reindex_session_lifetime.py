@@ -15,7 +15,7 @@ import pytest
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
-from app.tasks import reindex_task as rix
+from app.tasks.search import reindex_task as rix
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file

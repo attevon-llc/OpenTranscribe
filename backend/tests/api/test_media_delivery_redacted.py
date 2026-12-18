@@ -60,7 +60,9 @@ def _storage(monkeypatch):
 
 @pytest.fixture
 def dispatched():
-    with mock.patch("app.tasks.redaction_media_task.render_masked_media_task.delay") as delay:
+    with mock.patch(
+        "app.tasks.redaction.redaction_media_task.render_masked_media_task.delay"
+    ) as delay:
         yield delay
 
 

@@ -27,7 +27,7 @@ from app.core.celery_beat import BEAT_SCHEDULE
 from app.models.media import Task
 from app.models.speaker import SpeakerCluster
 from app.services.privacy import purge
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.privacy_purge import ME_PURGE
 from tests.fixtures.privacy_purge import REVERIFY_LEASE_KEY
 from tests.fixtures.privacy_purge import purge_via_api
@@ -198,7 +198,7 @@ def _row(gov, task_id: str):
 
 
 def _reverify(**kwargs) -> dict[str, int]:
-    from app.tasks.privacy_purge_task import privacy_purge_reverify_task
+    from app.tasks.privacy.privacy_purge_task import privacy_purge_reverify_task
 
     summary: dict[str, int] = privacy_purge_reverify_task.apply(kwargs=kwargs).get(propagate=True)
     return summary
@@ -286,7 +286,7 @@ def test_a_reverify_that_overlaps_a_running_one_takes_nothing(
     assert not [e for e in events if e["details"].get("phase") == "reverify"]
 
     reverify_lease.delete(REVERIFY_LEASE_KEY)
-    import app.tasks.privacy_purge_task as task_module
+    import app.tasks.privacy.privacy_purge_task as task_module
 
     assert task_module.REVERIFY_LOCK_KEY == REVERIFY_LEASE_KEY, "the test holds the real lease"
     assert _reverify(grace_seconds=0)["interrupted"] == 1

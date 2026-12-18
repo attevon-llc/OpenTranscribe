@@ -459,7 +459,7 @@ def _lock_held(*_args, **_kwargs):
 
 
 def _run_health_check(db_session, sweep) -> list[str]:
-    from app.tasks import recovery
+    from app.tasks.jobs import recovery
     from app.utils import task_lock
 
     order: list[str] = []

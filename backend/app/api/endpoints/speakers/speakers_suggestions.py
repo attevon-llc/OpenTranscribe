@@ -325,7 +325,7 @@ def _reject_speaker_suggestion(
 
     if before != after:
         try:
-            from app.tasks.rename_propagation_task import dispatch_speaker_rename
+            from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
             file_uuid = _get_media_file_uuid(speaker, db)
             dispatch_speaker_rename([(file_uuid, before)], after, speaker_id=speaker_id)

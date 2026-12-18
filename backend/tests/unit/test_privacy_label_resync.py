@@ -76,11 +76,11 @@ def seams(monkeypatch) -> dict[str, Any]:
         return outcome(file_id) if callable(outcome) else outcome
 
     monkeypatch.setattr(
-        "app.tasks.privacy_label_resync_task.privacy_label_resync_task.delay", task_delay
+        "app.tasks.privacy.privacy_label_resync_task.privacy_label_resync_task.delay", task_delay
     )
     monkeypatch.setattr("app.services.search.reindex_dispatch.queue_transcript_reindex", reindex)
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id: rec["facts"].append(int(file_id)),
     )
     return rec
@@ -232,7 +232,7 @@ def test_a_request_for_a_scope_already_pending_replaces_it_instead_of_adding_one
 def test_a_pending_scope_survives_a_failed_dispatch_and_the_maintenance_arm_finishes_it(
     db_session, normal_user, seams
 ):
-    from app.tasks.search_maintenance_task import _run_label_resync_arm
+    from app.tasks.search.search_maintenance_task import _run_label_resync_arm
 
     org = make_org(db_session)
     build_world(db_session, normal_user, organization=org)
@@ -514,8 +514,8 @@ def test_drift_resumes_from_its_cursor_and_wraps(db_session, normal_user, seams)
 
 
 def test_the_task_is_registered_included_and_routed_to_the_cpu_queue():
-    importlib.import_module("app.tasks.privacy_label_resync_task")  # registers the task
+    importlib.import_module("app.tasks.privacy.privacy_label_resync_task")  # registers the task
 
     assert "privacy.label_resync" in celery_app.tasks
-    assert "app.tasks.privacy_label_resync_task" in celery_app.conf.include
+    assert "app.tasks.privacy.privacy_label_resync_task" in celery_app.conf.include
     assert celery_app.conf.task_routes["privacy.label_resync"]["queue"] == CeleryQueues.CPU

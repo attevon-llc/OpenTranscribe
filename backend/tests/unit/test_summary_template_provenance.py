@@ -19,7 +19,7 @@ from app.services.summaries.summary_envelope import ENVELOPE_KEYS
 
 @pytest.fixture
 def persist(monkeypatch, db_session):
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     @contextmanager
     def _scope():

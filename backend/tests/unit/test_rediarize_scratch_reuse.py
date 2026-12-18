@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from app.tasks import rediarize_task
+from app.tasks.diarization import rediarize_task
 from app.utils import scratch_volume
 
 

@@ -60,7 +60,7 @@ from app.services.media import video_processing_service as vps
 from app.services.media_sources import media_download_service as mds
 from app.services.system import cache_management_service as cms
 from app.tasks import imohash_recompute as imo
-from app.tasks import thumbnail_migration as thumb
+from app.tasks.media import thumbnail_migration as thumb
 
 _ORM_TYPES = (Session, MediaFile, Speaker)
 

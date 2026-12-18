@@ -50,7 +50,7 @@ else
     exit 1
 fi
 
-if grep -q "stuck_downloading_found" backend/app/tasks/recovery.py; then
+if grep -q "stuck_downloading_found" backend/app/tasks/jobs/recovery.py; then
     echo "✓ Health check: Calls stuck download recovery"
 else
     echo "✗ Health check not calling recovery"

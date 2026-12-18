@@ -193,7 +193,7 @@ def test_the_boot_reconcile_stamps_a_takedown_that_predates_the_field(
     """A file taken down before the index carried quarantine has documents with no value; the
     unscoped reconcile (beat and once per boot) stamps it."""
     from app.core.config import settings
-    from app.tasks import search_availability_task
+    from app.tasks.search import search_availability_task
 
     user = make_user(db_session)
     media_file = make_media_file(db_session, user)

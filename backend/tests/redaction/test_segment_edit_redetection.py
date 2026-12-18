@@ -66,7 +66,7 @@ def queued_rescans(monkeypatch):
     Edits queue it with ``apply_async`` and a debounce ``countdown``
     (``RedactionService.queue_rescan``); only the task kwargs are recorded.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     calls: list[dict] = []
 

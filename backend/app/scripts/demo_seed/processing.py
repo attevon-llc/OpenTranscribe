@@ -49,7 +49,7 @@ def generate_import_thumbnail(
     """
     if not content_type.startswith("video/"):
         return True
-    from app.tasks.thumbnail import generate_thumbnail_task
+    from app.tasks.media.thumbnail import generate_thumbnail_task
 
     result = generate_thumbnail_task.apply(
         kwargs={"file_id": media_file_id, "user_id": user_id, "storage_path": storage_path}

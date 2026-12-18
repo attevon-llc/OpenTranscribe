@@ -1,4 +1,4 @@
-"""Tests for ``app/tasks/directory_sync_task.py`` (issue #474).
+"""Tests for ``app/tasks/auth/directory_sync_task.py`` (issue #474).
 
 Two Celery tasks. ``services/directory_sync_service.py`` (own tests in
 ``test_directory_sync.py``) owns the actual policy — fail closed on ambiguity
@@ -59,7 +59,7 @@ from app.auth.ldap_probe import LdapProbe
 from app.core.queues import CeleryQueues
 from app.core.queues import CPUPriority
 from app.services.auth import directory_sync_service as svc
-from app.tasks import directory_sync_task as task_mod
+from app.tasks.auth import directory_sync_task as task_mod
 
 pytestmark = pytest.mark.xdist_group("directory_sync_task_system_settings")
 

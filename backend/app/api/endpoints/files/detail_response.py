@@ -250,7 +250,7 @@ def _get_or_compute_analytics(
         # every publish, so queueing here would turn the GET into a 500.
         return None
 
-    from app.tasks.analytics_dispatch import dispatch_analytics
+    from app.tasks.files.analytics_dispatch import dispatch_analytics
 
     logger.info(f"Queueing missing analytics for file {file_id}")
     dispatch_analytics(file_uuid)

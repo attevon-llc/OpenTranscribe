@@ -504,7 +504,7 @@ def test_bulk_export_prepare_skips_a_refused_file_and_exports_the_rest(
     mine = _file(db_session, other_user)
     captured: dict = {}
 
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     monkeypatch.setattr(
         media_download.prepare_bulk_subtitles_task, "delay", lambda **kw: captured.update(kw)
@@ -536,7 +536,10 @@ def test_batch_extract_topics_skips_a_refused_file_and_keeps_the_rest(
             "app.api.endpoints.summaries.topics.TopicExtractionService.create_from_settings",
             return_value=MagicMock(),
         ),
-        patch("app.tasks.topic_extraction.batch_extract_topics_task.delay", return_value=task),
+        patch(
+            "app.tasks.summaries.topic_extraction.batch_extract_topics_task.delay",
+            return_value=task,
+        ),
     ):
         response = client.post(
             "/api/files/batch-extract",

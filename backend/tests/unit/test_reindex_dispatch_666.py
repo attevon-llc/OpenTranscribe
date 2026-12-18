@@ -59,7 +59,7 @@ def fake_redis():
 def _patched(fake_redis, task_mock):
     return (
         patch("app.core.redis.get_request_redis", return_value=fake_redis),
-        patch("app.tasks.search_indexing_task.index_transcript_search_task", task_mock),
+        patch("app.tasks.search.search_indexing_task.index_transcript_search_task", task_mock),
     )
 
 

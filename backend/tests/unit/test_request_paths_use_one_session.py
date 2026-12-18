@@ -105,11 +105,11 @@ SANCTIONED: dict[str, str] = {
         "Runs as a BackgroundTask after the response, when the request's session is already "
         "closed; it queues debounced follow-ups and owns its own short reads for their lifetime."
     ),
-    "app.tasks.opensearch_integrity_task::get_integrity_counts": (
+    "app.tasks.search.opensearch_integrity_task::get_integrity_counts": (
         "The dry run of the orphan sweep, run inline for the admin page: it reads whole id sets "
         "in short sessions so no transaction spans the OpenSearch scan between them."
     ),
-    "app.tasks.storage_orphan_sweep_task::get_storage_orphan_counts": (
+    "app.tasks.storage.storage_orphan_sweep_task::get_storage_orphan_counts": (
         "The dry run of the storage sweep, run inline for the admin page; it shares the sweep's "
         "short id-set reads so no transaction spans the object-store listing."
     ),

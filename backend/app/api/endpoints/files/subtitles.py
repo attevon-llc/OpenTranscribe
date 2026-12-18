@@ -356,7 +356,7 @@ def prepare_bulk_export(
             detail="No accessible completed files to export.",
         )
 
-    from app.tasks.media_download import prepare_bulk_subtitles_task
+    from app.tasks.files.media_download import prepare_bulk_subtitles_task
 
     # One event per file, so "everything that happened to this file" finds a bulk export; the
     # archive is built on a worker, so the request IS the event.

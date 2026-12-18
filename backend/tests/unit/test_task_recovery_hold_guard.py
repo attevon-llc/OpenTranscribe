@@ -44,7 +44,7 @@ def _media_present_and_no_dispatch(monkeypatch):
     """Media resolves and the summary-plane prune is not published, unless a test says otherwise."""
     monkeypatch.setattr("app.utils.file_retry.media_object_is_resolvable", lambda mf: True)
     monkeypatch.setattr(
-        "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a: None
+        "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a: None
     )
 
 

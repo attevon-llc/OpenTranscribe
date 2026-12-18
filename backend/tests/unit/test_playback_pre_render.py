@@ -25,7 +25,7 @@ from app.services.playback import settings as playback_settings
 from app.services.playback.decision import PlaybackRoute
 from app.services.storage import minio_service
 from app.services.system import system_settings_service
-from app.tasks import playback_pre_render as tasks
+from app.tasks.playback import playback_pre_render as tasks
 
 pytestmark = pytest.mark.unit
 

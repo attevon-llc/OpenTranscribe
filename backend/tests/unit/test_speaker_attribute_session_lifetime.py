@@ -24,7 +24,7 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.speakers.speaker_gender import GenderVerdict
-from app.tasks import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_attribute_task as sat
 from tests.fixtures.speaker_attribute_tracking import add_file_with_speakers
 
 

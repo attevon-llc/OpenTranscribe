@@ -46,8 +46,8 @@ from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
-_RENAME_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
-_UPDATE_TASK = "app.tasks.speaker_update_task.process_speaker_update_background.delay"
+_RENAME_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
+_UPDATE_TASK = "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
 _MODEL = "pyannote/test-embedding"
 
 
@@ -454,7 +454,7 @@ def test_merging_two_speakers_leaves_the_survivors_record_alone(as_owner):
     as_owner.db.commit()
 
     with (
-        patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
+        patch("app.tasks.speakers.speaker_merge_task.process_speaker_merge_background.delay"),
         patch("app.services.search.reindex_dispatch.dispatch_transcript_reindex"),
     ):
         response = as_owner.post(
@@ -742,7 +742,7 @@ def test_propagation_records_the_link_and_the_profile_it_came_from(
 
 def _one_speaker_for_the_llm_task(db_session, normal_user, monkeypatch):
     """One file with one speaker, and the speaker-identification task bound to the test session."""
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     media_file = make_file(db_session, normal_user)
     speaker = make_speaker(db_session, normal_user, media_file, "SPEAKER_00")

@@ -44,7 +44,7 @@ from app.services.transcript_import.reasons import ImportReason
 from app.services.transcript_import.reasons import refusal
 from app.services.transcript_import.service import ImportRequest
 from app.services.transcript_import.submit import submit_import
-from app.tasks.transcript_import_task import ingest_transcript_task
+from app.tasks.transcript_import.transcript_import_task import ingest_transcript_task
 from app.utils.filename import sanitize_filename
 
 router = APIRouter()

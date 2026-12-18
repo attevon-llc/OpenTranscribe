@@ -23,7 +23,7 @@ from app.services.holds import content_hold_queries as chq
 from app.services.holds.hold_guard import held_file_ids
 from app.services.media_collections import collection_queries as cq
 from app.services.search import collection_file_index
-from app.tasks import search_file_field_tasks as tasks
+from app.tasks.search import search_file_field_tasks as tasks
 
 pytestmark = pytest.mark.unit
 

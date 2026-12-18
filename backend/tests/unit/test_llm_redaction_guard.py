@@ -305,7 +305,7 @@ def test_unscanned_file_gets_detection_dispatched():
     """
     task = _task()
     exc = RedactionNotReadyError("wait", retryable=True, file_id=5, never_started=True)
-    with patch("app.tasks.redaction_task.redaction_detect_task") as detect:
+    with patch("app.tasks.redaction.redaction_task.redaction_detect_task") as detect:
         with pytest.raises(RuntimeError, match="retry-signal"):
             defer_for_redaction(task, exc)
 
@@ -316,7 +316,7 @@ def test_detection_is_dispatched_only_on_the_first_attempt():
     """Re-dispatching every 60s would pile up duplicate CPU scans."""
     task = _task(retries=1)
     exc = RedactionNotReadyError("wait", retryable=True, file_id=5, never_started=True)
-    with patch("app.tasks.redaction_task.redaction_detect_task") as detect:
+    with patch("app.tasks.redaction.redaction_task.redaction_detect_task") as detect:
         with pytest.raises(RuntimeError, match="retry-signal"):
             defer_for_redaction(task, exc)
 
@@ -327,7 +327,7 @@ def test_dispatch_failure_still_defers():
     """Best-effort: a broker hiccup must not turn a deferral into a leak or a crash."""
     task = _task()
     exc = RedactionNotReadyError("wait", retryable=True, file_id=5, never_started=True)
-    with patch("app.tasks.redaction_task.redaction_detect_task") as detect:
+    with patch("app.tasks.redaction.redaction_task.redaction_detect_task") as detect:
         detect.delay.side_effect = RuntimeError("broker down")
         with pytest.raises(RuntimeError, match="retry-signal"):
             defer_for_redaction(task, exc)

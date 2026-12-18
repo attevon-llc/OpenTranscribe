@@ -49,7 +49,7 @@ def test_active_speaker_index_lookup_outage_is_recorded_in_the_summary(caplog):
 
 
 def test_predicted_check_db_outage_runs_detection_and_logs_traceback(caplog):
-    from app.tasks import speaker_attribute_task as mod
+    from app.tasks.speakers import speaker_attribute_task as mod
 
     with (
         patch.object(mod, "session_scope", side_effect=OperationalError("s", {}, Exception("x"))),
@@ -62,7 +62,7 @@ def test_predicted_check_db_outage_runs_detection_and_logs_traceback(caplog):
 
 
 def test_non_database_error_in_task_tracking_is_not_swallowed():
-    from app.tasks import speaker_attribute_task as mod
+    from app.tasks.speakers import speaker_attribute_task as mod
 
     boom = RuntimeError("programming error, not an outage")
     with patch.object(mod, "session_scope", side_effect=boom):

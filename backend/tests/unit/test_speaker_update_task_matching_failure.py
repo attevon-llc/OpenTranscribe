@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.endpoints.speakers import speakers_profile_workflow as spk
 from app.models.speaker import Speaker
-from app.tasks import speaker_update_task as spt
+from app.tasks.speakers import speaker_update_task as spt
 
 
 @pytest.fixture

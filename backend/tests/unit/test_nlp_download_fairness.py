@@ -29,7 +29,7 @@ from tests.fixtures.ws_handshake import make_user
 @pytest.fixture
 def published(monkeypatch) -> list[dict[str, Any]]:
     """Every summary publish, in order, with the priority it was given."""
-    from app.tasks.summarization import summarize_transcript_task
+    from app.tasks.summaries.summarization import summarize_transcript_task
 
     sent: list[dict[str, Any]] = []
     default = summarize_transcript_task.priority  # what a bare .delay() is published at

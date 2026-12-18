@@ -19,7 +19,7 @@ from app.core.task_cancellation import cancellation_scope
 from app.core.task_cancellation import stand_down_if_requested
 from app.core.task_liveness import run_heartbeat
 from app.core.worker_shutdown import TranscriptionAbortedError
-from app.tasks.waveform import _save_waveform_data
+from app.tasks.media.waveform import _save_waveform_data
 from app.transcription.engine.job import EngineResult
 
 from .cancellation import finish_cancelled
@@ -126,6 +126,6 @@ def _store_waveform(ctx: TranscriptionContext, peaks: dict | None) -> None:
 
 
 def _dispatch_waveform_fallback(ctx: TranscriptionContext) -> None:
-    from app.tasks.waveform import generate_waveform_task
+    from app.tasks.media.waveform import generate_waveform_task
 
     generate_waveform_task.delay(file_id=ctx.file_id, file_uuid=ctx.file_uuid, task_id=ctx.task_id)

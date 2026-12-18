@@ -7,9 +7,9 @@ import pytest
 from opensearchpy.exceptions import ConnectionError as OpenSearchConnectionError
 from sqlalchemy.exc import OperationalError
 
-from app.tasks import recovery
-from app.tasks import recovery_tasks
-from app.tasks import redaction_task
+from app.tasks.jobs import recovery
+from app.tasks.redaction import redaction_task
+from app.tasks.storage import recovery_tasks
 
 
 def _traceback_logged(caplog, fragment: str) -> bool:

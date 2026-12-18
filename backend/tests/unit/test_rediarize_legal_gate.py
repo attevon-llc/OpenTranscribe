@@ -38,7 +38,7 @@ def owner_file(db_session, normal_user):
 @pytest.fixture
 def published(monkeypatch, db_session):
     """Record every publish."""
-    from app.tasks.rediarize_task import rediarize_task
+    from app.tasks.diarization.rediarize_task import rediarize_task
 
     calls: list[dict] = []
     monkeypatch.setattr(rediarize_task, "apply_async", lambda *a, **kw: calls.append(kw))

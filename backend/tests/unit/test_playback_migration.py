@@ -17,7 +17,7 @@ from app.engine_client.errors import EngineMediaError
 from app.models.media import MediaFile
 from app.services.playback import decision
 from app.services.playback import queries
-from app.tasks import playback_migration as migration
+from app.tasks.playback import playback_migration as migration
 
 pytestmark = pytest.mark.unit
 
@@ -246,7 +246,7 @@ def startup(monkeypatch):
         return type("R", (), {"id": "x"})()
 
     monkeypatch.setattr(
-        "app.tasks.thumbnail_migration.one_time_pass_done", lambda k: k in state.done
+        "app.tasks.media.thumbnail_migration.one_time_pass_done", lambda k: k in state.done
     )
     monkeypatch.setattr("app.utils.boot_once.run_once_per_boot", lambda _s: state.claimed)
     monkeypatch.setattr("app.engine_client.playback.playback_available", lambda: state.engine)

@@ -30,7 +30,7 @@ from app.models.user import User
 from app.services.access.request_context import RequestContext
 from app.services.files.file_route_queries import waveform_candidates
 from app.services.files.file_route_queries import waveform_counts
-from app.tasks.waveform_generation import trigger_waveform_generation
+from app.tasks.media.waveform_generation import trigger_waveform_generation
 
 from .crud import get_media_file_by_uuid
 

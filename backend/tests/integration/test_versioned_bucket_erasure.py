@@ -151,7 +151,7 @@ def test_a_files_derived_cache_is_removed_every_version(versioned_media_bucket):
 
 def test_the_orphan_sweep_removes_every_version(versioned_media_bucket):
     from app.services.storage.minio_service import minio_client
-    from app.tasks.storage_orphan_sweep_task import _remove_group
+    from app.tasks.storage.storage_orphan_sweep_task import _remove_group
 
     names = ["user_1/file_999999901/a.wav", "user_1/file_999999901/thumbnail.webp"]
     for key in names:

@@ -20,7 +20,7 @@ from app.core import constants
 from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
-from app.tasks import speaker_merge_task
+from app.tasks.speakers import speaker_merge_task
 from tests.fixtures.speaker_cleanup_seams import make_file
 from tests.fixtures.speaker_cleanup_seams import make_profile
 from tests.fixtures.speaker_cleanup_seams import make_speaker

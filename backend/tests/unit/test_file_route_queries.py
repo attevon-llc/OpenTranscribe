@@ -296,7 +296,7 @@ def test_attach_tags_to_file_skips_tags_already_attached(db_session, no_commit):
 def test_reprocess_clear_keeps_its_single_commit_per_clear(db_session, monkeypatch):
     """Transaction boundary: the clear commits once, after the deletes, as it did inline."""
     from app.api.endpoints.files import reprocess_clear
-    from app.tasks import search_file_field_tasks
+    from app.tasks.search import search_file_field_tasks
 
     monkeypatch.setattr(search_file_field_tasks.index_file_summary, "delay", lambda *_a: None)
     monkeypatch.setattr(reprocess_clear, "reconcile_speaker_impact", lambda *_a: [])

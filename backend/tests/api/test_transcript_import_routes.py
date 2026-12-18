@@ -22,7 +22,7 @@ from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.transcript_import import staging
-from app.tasks import transcript_import_task
+from app.tasks.transcript_import import transcript_import_task
 
 pytestmark = pytest.mark.unit
 

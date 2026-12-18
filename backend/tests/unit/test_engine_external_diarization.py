@@ -147,7 +147,7 @@ def test_a_deployment_with_no_engine_refuses_local_detection(families, monkeypat
 
 
 def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine):
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
     detection = rediarize_task._detect(
         "local",
@@ -164,7 +164,7 @@ def test_the_post_stage_detects_through_the_engine_without_staging_audio(engine)
 
 
 def test_the_job_reference_names_the_file_and_never_the_owner_id(monkeypatch):
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
     meta = {
         "storage_path": "user_7/file_9.mp3",

@@ -115,8 +115,8 @@ def queue_topic_extraction_with_summary(
     Returns:
         The outcome, sent to the client so it can say what happened.
     """
-    from app.tasks.topic_extraction import extract_topics_task
-    from app.tasks.topic_extraction import send_topic_extraction_notification
+    from app.tasks.summaries.topic_extraction import extract_topics_task
+    from app.tasks.summaries.topic_extraction import send_topic_extraction_notification
 
     file_id = int(media_file.id)
     owner_id = int(media_file.user_id)

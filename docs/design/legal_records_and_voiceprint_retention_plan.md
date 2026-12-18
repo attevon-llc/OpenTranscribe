@@ -109,7 +109,7 @@ org audit stamp is a one-line change in `legal.py`.
   `PRIVACY_*` block around line 1850).
 - Refusal convention: `HTTPException(detail={"code": "<snake_case>", ...})`. See
   `api/endpoints/privacy.py` (`policy_locked`, `purge_scope_not_allowed`).
-- Retention job pattern **exists**: `backend/app/tasks/chat_retention.py` (`chat.retention_sweep`).
+- Retention job pattern **exists**: `backend/app/tasks/chat/chat_retention.py` (`chat.retention_sweep`).
   It is driven by a DB setting (`chat.retention_days`, default 0 = off), deletes a bounded batch
   per tick (`MAX_DELETIONS_PER_RUN`), runs on the `UTILITY` queue, and is scheduled daily in
   `backend/app/core/celery.py` `beat_schedule` (04:10; 04:25/04:40/04:55 are also taken).
@@ -481,14 +481,14 @@ the same reasoning as v389's CHECK-keyed arm.
   lifecycle columns `user_id→NULL, ip_address→NULL, user_agent→NULL, subject_erased_at,
   retain_until, organization_id→NULL`.
 
-### 4.4 Retention sweep `backend/app/tasks/legal_retention.py`
+### 4.4 Retention sweep `backend/app/tasks/accounts/legal_retention.py`
 
 Modelled on `chat_retention.py`:
 - Task `legal.acceptance_retention_sweep` on the `UTILITY` queue, `UtilityPriority.BACKGROUND`.
 - `MAX_DELETIONS_PER_RUN = 500`. Delete `WHERE retain_until IS NOT NULL AND retain_until <=
   now()` under `SET LOCAL opentranscribe.legal_retention_sweep = 'on'`, ordered by
   `retain_until`, bounded.
-- Route it in `core/celery.py` `task_routes`, add `"app.tasks.legal_retention"` to includes
+- Route it in `core/celery.py` `task_routes`, add `"app.tasks.accounts.legal_retention"` to includes
   (around line 263), and add a beat entry daily at **05:10** (04:10–04:55 are taken).
 - Setting `legal.acceptance_retention_days`: coded default in `core/constants.py`. **David picks
   the default (Q2).** Proposal: `2190` (6 years, a common limitation-period horizon). `0` would
@@ -690,7 +690,7 @@ the extension's documents. An extension that runs its own acceptance flow outsid
 - `audit_purge`: event details include `scope.kind="files"`, `file_count`, and
   `reason="retention"`. Do not include file names.
 
-### 6.2 Sweep `backend/app/tasks/voiceprint_retention.py`
+### 6.2 Sweep `backend/app/tasks/privacy/voiceprint_retention.py`
 
 Following `chat_retention.py`, task `privacy.voiceprint_retention_sweep` (UTILITY queue, beat
 daily at **05:25**):

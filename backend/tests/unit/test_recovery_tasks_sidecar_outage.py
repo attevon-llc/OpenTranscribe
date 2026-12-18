@@ -11,7 +11,7 @@ import pytest
 
 from app.core.exceptions import StorageUnavailableError
 from app.services.storage import storage_recovery_service as real
-from app.tasks import recovery_tasks
+from app.tasks.storage import recovery_tasks
 
 
 class _InMemoryMinio:

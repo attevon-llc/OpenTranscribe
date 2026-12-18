@@ -22,7 +22,7 @@ from app.models.media import Task as TaskModel
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.models.topic import TopicSuggestion
-from app.tasks import speaker_identification_task as _sid_module
+from app.tasks.speakers import speaker_identification_task as _sid_module
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file
@@ -89,16 +89,18 @@ def summarization_env(db_session, monkeypatch):
     ``media_file.summary_data`` and nothing else since ``transcript_summaries``
     was retired (#67).
     """
-    from app.tasks import summarization as summ
+    from app.tasks.summaries import summarization as summ
 
     tracker = ScopeTracker(db_session)
     recorded: dict = {}
     monkeypatch.setattr(summ, "session_scope", tracker.scope)
-    monkeypatch.setattr("app.tasks.summarization_inputs.session_scope", tracker.scope)
-    monkeypatch.setattr("app.tasks.summarization_inputs.resolve_llm_masking", lambda *a, **k: None)
+    monkeypatch.setattr("app.tasks.summaries.summarization_inputs.session_scope", tracker.scope)
+    monkeypatch.setattr(
+        "app.tasks.summaries.summarization_inputs.resolve_llm_masking", lambda *a, **k: None
+    )
     # The fake service below stands for a remote provider; phase 1 plans for one.
     monkeypatch.setattr(
-        "app.tasks.summarization_inputs.planned_llm_egress", lambda *_a, task: "remote"
+        "app.tasks.summaries.summarization_inputs.planned_llm_egress", lambda *_a, task: "remote"
     )
     monkeypatch.setattr(
         summ,
@@ -128,7 +130,7 @@ def test_summarization_calls_the_llm_outside_the_session(
     db_session, normal_user, summarization_env
 ):
     """The regression: the provider round trip must run with zero scopes open."""
-    from app.tasks import summarization as summ
+    from app.tasks.summaries import summarization as summ
 
     tracker = summarization_env
     media_file, _ = make_transcribed_file(db_session, normal_user)
@@ -160,7 +162,7 @@ def test_summarization_calls_the_llm_outside_the_session(
 
 def test_summarization_read_phase_returns_plain_data(db_session, normal_user, summarization_env):
     """``_load_summarization_inputs`` must not hand back live ORM instances."""
-    from app.tasks import summarization as summ
+    from app.tasks.summaries import summarization as summ
 
     tracker = summarization_env
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
@@ -182,7 +184,7 @@ def test_summarization_releases_the_scope_when_the_provider_fails(
     db_session, normal_user, summarization_env, monkeypatch
 ):
     """A provider failure must not leave a scope open — and must mark the file failed."""
-    from app.tasks import summarization as summ
+    from app.tasks.summaries import summarization as summ
 
     tracker = summarization_env
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
@@ -204,7 +206,7 @@ def test_summarization_releases_the_scope_when_the_provider_fails(
 # --------------------------------------------------------------------------- #
 @pytest.fixture
 def identification_env(db_session, monkeypatch):
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     tracker = ScopeTracker(db_session)
     recorded: dict = {}
@@ -233,7 +235,7 @@ def identification_env(db_session, monkeypatch):
 def test_speaker_identification_calls_the_llm_outside_the_session(
     db_session, normal_user, identification_env
 ):
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     tracker = identification_env
     media_file, speakers = make_transcribed_file(db_session, normal_user)
@@ -267,7 +269,7 @@ def test_speaker_identification_calls_the_llm_outside_the_session(
 def test_speaker_identification_read_phase_returns_plain_data(
     db_session, normal_user, identification_env
 ):
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     tracker = identification_env
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
@@ -290,7 +292,7 @@ def test_speaker_identification_skips_quietly_without_an_llm(
     It must skip the way ai.extract_topics does — no ERROR, no traceback — and still
     close out the task record so the file's enrichment doesn't look stuck.
     """
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     # Undo the fixture's fake so the REAL resolution runs, with no provider behind it.
     monkeypatch.setattr(sid, "_create_llm_service", _REAL_CREATE_LLM_SERVICE)
@@ -359,7 +361,7 @@ class _FakeTopicLLMService:
 def topic_extraction_env(db_session, monkeypatch):
     """Patch topic extraction's LLM/notification seams; keep the DB real."""
     from app.services.summaries import topic_extraction_service as tes
-    from app.tasks import topic_extraction as tex
+    from app.tasks.summaries import topic_extraction as tex
 
     tracker = ScopeTracker(db_session)
     recorded: dict = {}
@@ -396,7 +398,7 @@ def test_topic_extraction_calls_the_llm_outside_the_session(
     db_session, normal_user, topic_extraction_env
 ):
     """The regression: the provider round trip must run with zero scopes open."""
-    from app.tasks import topic_extraction as tex
+    from app.tasks.summaries import topic_extraction as tex
 
     tracker = topic_extraction_env
     media_file, _ = make_transcribed_file(db_session, normal_user)
@@ -469,7 +471,7 @@ def test_topic_extraction_releases_the_scope_when_the_provider_fails(
     db_session, normal_user, topic_extraction_env
 ):
     """A provider failure must not leave a scope open — and must report failure."""
-    from app.tasks import topic_extraction as tex
+    from app.tasks.summaries import topic_extraction as tex
 
     tracker = topic_extraction_env
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)
@@ -488,7 +490,7 @@ def test_topic_extraction_defers_for_redaction_with_no_session_open(
 ):
     """``defer_for_redaction`` dispatches a Celery task — never inside a transaction."""
     from app.services.redaction.llm_guard import RedactionNotReadyError
-    from app.tasks import topic_extraction as tex
+    from app.tasks.summaries import topic_extraction as tex
 
     tracker = topic_extraction_env
     media_file, _ = make_transcribed_file(db_session, normal_user, speakers=1)

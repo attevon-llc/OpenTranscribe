@@ -79,7 +79,7 @@ def media(db_session) -> MediaFile:
 def voiceprint_seams(monkeypatch, scope_of):
     """The seams every voiceprint stage shares: its session factory (pointed at the test
     session), profile matching (an OpenSearch kNN plane), the GPU sync and the task row."""
-    from app.tasks import speaker_embedding_task
+    from app.tasks.speakers import speaker_embedding_task
     from app.tasks.transcription import embeddings
     from app.tasks.transcription import postprocess
 
@@ -104,21 +104,22 @@ def voiceprint_seams(monkeypatch, scope_of):
 def rediarize_seams(monkeypatch, scope_of):
     """The post stage's seams: session factory, notifications and the attribute/LLM chain it
     dispatches. Its voiceprint stage dispatch is a Celery publish (patched suite-wide)."""
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
     monkeypatch.setattr(rediarize_task, "session_scope", scope_of)
     for name in ("send_progress_notification", "send_completion_notification"):
         monkeypatch.setattr(f"app.tasks.transcription.notifications.{name}", lambda *a, **k: None)
     monkeypatch.setattr(
-        "app.tasks.speaker_attribute_task._is_speaker_attribute_detection_enabled", lambda: False
+        "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
+        lambda: False,
     )
 
 
 @pytest.fixture
 def summary_seams(monkeypatch, scope_of):
     """The summary task's seams: session factory, notifications and the task row."""
-    from app.tasks import summarization
-    from app.tasks import summarization_inputs
+    from app.tasks.summaries import summarization
+    from app.tasks.summaries import summarization_inputs
 
     monkeypatch.setattr(summarization, "session_scope", scope_of)
     monkeypatch.setattr(summarization_inputs, "session_scope", scope_of)
@@ -240,7 +241,7 @@ class _FakeDetector:
 def test_the_post_stage_records_the_engine_that_served(
     db_session, media, rediarize_seams, engine, provider, expected
 ):
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     labels = _speakers(db_session, media, labels=("SPEAKER_00",))
     db_session.add(
@@ -326,7 +327,7 @@ def test_the_cpu_embedding_stage_records_the_extractor_that_ran(
 ):
     from app.engine_client import embed as embed_mod
     from app.engine_client._gen import engine_pb2 as pb
-    from app.tasks import speaker_embedding_task as mod
+    from app.tasks.speakers import speaker_embedding_task as mod
 
     revision = "avencera/speakrs-models@test"
     labels = _speakers(db_session, media)
@@ -374,7 +375,7 @@ def _llm(provider: LLMProvider, base_url: str | None, model: str) -> MagicMock:
 
 
 def test_the_summary_records_its_llm_and_never_its_endpoint(db_session, media, summary_seams):
-    from app.tasks import summarization as mod
+    from app.tasks.summaries import summarization as mod
 
     service = _llm(LLMProvider.VLLM, "http://127.0.0.1:8012/v1", "gemma-4-e4b")
     service.generate_summary.return_value = {"bluf": "b", "metadata": {}}
@@ -433,7 +434,7 @@ def test_topics_record_their_llm(db_session, media, scope_of):
 
 
 def test_speaker_name_suggestions_record_their_llm(db_session, media, scope_of):
-    from app.tasks import speaker_identification_task as mod
+    from app.tasks.speakers import speaker_identification_task as mod
 
     _speakers(db_session, media, labels=("SPEAKER_00",))
     service = _llm(LLMProvider.ANTHROPIC, None, "claude-x")
@@ -466,7 +467,7 @@ def test_speaker_name_suggestions_record_their_llm(db_session, media, scope_of):
 
 
 def test_a_failed_speaker_name_run_records_nothing(db_session, media, scope_of):
-    from app.tasks import speaker_identification_task as mod
+    from app.tasks.speakers import speaker_identification_task as mod
 
     _speakers(db_session, media, labels=("SPEAKER_00",))
     service = _llm(LLMProvider.ANTHROPIC, None, "claude-x")

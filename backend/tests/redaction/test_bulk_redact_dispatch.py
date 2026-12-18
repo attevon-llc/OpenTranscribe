@@ -127,7 +127,7 @@ def broker(monkeypatch):
     An unreachable broker is the only condition that produces the permanent
     withholding, and there is no way to reach it through a working stack.
     """
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     class _Task:
         id = "test-task-id"

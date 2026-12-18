@@ -337,7 +337,7 @@ def run_backup_now(
     current_user: models.User = Depends(get_current_active_superuser),
 ) -> BackupRunResponse:
     """Dispatch a backup immediately (bypasses the schedule)."""
-    from app.tasks.backup_tasks import run_backup
+    from app.tasks.backup.backup_tasks import run_backup
 
     task = run_backup.apply_async(queue=CeleryQueues.UTILITY, priority=UtilityPriority.ROUTINE)
     logger.info("Manual backup triggered by admin %s (task %s)", current_user.email, task.id)

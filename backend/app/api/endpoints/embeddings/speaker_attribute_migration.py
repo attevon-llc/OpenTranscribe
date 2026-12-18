@@ -21,7 +21,7 @@ from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.user import User
 from app.services.embeddings.migration_file_queries import attribute_migration_counts
-from app.tasks.speaker_attribute_migration_task import attribute_migration_progress
+from app.tasks.embeddings.speaker_attribute_migration_task import attribute_migration_progress
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -82,7 +82,9 @@ def start_attribute_migration(
     Args:
         force: If True, reset all speaker attributes and reprocess all files.
     """
-    from app.tasks.speaker_attribute_migration_task import migrate_speaker_attributes_task
+    from app.tasks.embeddings.speaker_attribute_migration_task import (
+        migrate_speaker_attributes_task,
+    )
 
     # Guard: THIS migration type already running
     if attribute_migration_progress.is_running():

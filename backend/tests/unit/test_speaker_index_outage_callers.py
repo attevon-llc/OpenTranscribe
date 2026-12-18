@@ -22,7 +22,7 @@ from app.services.opensearch_service import profiles
 from app.services.opensearch_service import speaker_read
 from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.speaker_matching import match_handling
-from app.tasks import speaker_embedding_reassignment_task as reassign
+from app.tasks.speakers import speaker_embedding_reassignment_task as reassign
 
 _CLIENT_PATH = "app.services.opensearch_service.client.opensearch_client"
 

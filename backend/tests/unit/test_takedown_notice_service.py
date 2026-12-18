@@ -40,7 +40,9 @@ def _no_side_effects(monkeypatch):
     monkeypatch.setattr("app.services.takedown.takedown_service.notify_owner_takedown", MagicMock())
     monkeypatch.setattr("app.services.takedown.takedown_service.notify_owner_release", MagicMock())
     monkeypatch.setattr("app.services.takedown.takedown_service.audit_takedown", MagicMock())
-    monkeypatch.setattr("app.tasks.erasure_reconciliation.notify_hold_released", MagicMock())
+    monkeypatch.setattr(
+        "app.tasks.privacy.erasure_reconciliation.notify_hold_released", MagicMock()
+    )
 
 
 def _file(db, owner, organization_id=None) -> MediaFile:

@@ -203,7 +203,7 @@ def claim_and_dispatch_redaction_scan(
         return RedactionScanDispatch(queued=False, task_id=None)
 
     try:
-        from app.tasks.redaction_task import redaction_detect_task
+        from app.tasks.redaction.redaction_task import redaction_detect_task
 
         task = redaction_detect_task.delay(file_id=int(db_file.id), user_id=int(db_file.user_id))
     except (KombuError, OSError) as e:

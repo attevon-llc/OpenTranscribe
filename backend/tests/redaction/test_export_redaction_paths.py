@@ -256,7 +256,7 @@ class TestBulkExportWorker:
     def test_the_worker_masks_using_the_requesting_user(
         self, db_session, sample_user, owned_file, monkeypatch
     ):
-        from app.tasks import media_download as mdl
+        from app.tasks.files import media_download as mdl
 
         _enable_redaction(db_session, sample_user)
 
@@ -304,7 +304,7 @@ class TestBulkExportWorker:
 
     def test_a_job_with_no_requesting_user_refuses_to_build(self, monkeypatch):
         """Version skew (a message queued before #85) must fail closed, not export raw."""
-        from app.tasks import media_download as mdl
+        from app.tasks.files import media_download as mdl
 
         events: list[dict] = []
         monkeypatch.setattr(

@@ -14,7 +14,7 @@ from unittest import mock
 
 import pytest
 
-from app.tasks import summarization as summ
+from app.tasks.summaries import summarization as summ
 
 pytestmark = pytest.mark.unit
 

@@ -310,7 +310,7 @@ def finish_hold_change(
     for path in change.unlock_paths:
         set_object_legal_hold(path, False)
     if change.unheld_files:
-        from app.tasks.erasure_reconciliation import notify_hold_released
+        from app.tasks.privacy.erasure_reconciliation import notify_hold_released
 
         for freed in change.unheld_files:
             notify_hold_released(freed)

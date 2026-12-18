@@ -569,7 +569,7 @@ def release_file(
     # finishable, and it runs on a schedule regardless, so a failed dispatch delays the
     # completion rather than losing it.
     if clear_legal_hold:
-        from app.tasks.erasure_reconciliation import notify_hold_released
+        from app.tasks.privacy.erasure_reconciliation import notify_hold_released
 
         notify_hold_released(file)
     return file

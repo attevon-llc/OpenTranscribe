@@ -460,7 +460,7 @@ def test_the_startup_maintenance_dispatch_is_elected(monkeypatch):
     import asyncio
 
     from app.startup import maintenance as startup_maintenance
-    from app.tasks import search_maintenance_task as smt
+    from app.tasks.search import search_maintenance_task as smt
 
     dispatched: list[str] = []
     monkeypatch.setattr(smt.search_index_maintenance_task, "delay", lambda: dispatched.append("x"))
@@ -484,7 +484,7 @@ def test_the_startup_maintenance_dispatch_is_elected(monkeypatch):
 
 def test_the_maintenance_task_declines_when_the_lock_is_held(monkeypatch):
     """``with_task_lock`` replaces a hand-rolled SET NX that let Redis errors escape."""
-    from app.tasks import search_maintenance_task as smt
+    from app.tasks.search import search_maintenance_task as smt
     from app.utils import task_lock
 
     ran: list[bool] = []
@@ -516,7 +516,7 @@ def test_the_structural_index_calls_are_taken_under_a_lock():
     together could have one delete the other's freshly created index. Asserted over
     the AST so the guard cannot be silently unwrapped.
     """
-    source = (BACKEND / "app" / "tasks" / "reindex_task.py").read_text()
+    source = (BACKEND / "app" / "tasks" / "search" / "reindex_task.py").read_text()
     tree = ast.parse(source)
 
     guarded: set[str] = set()
@@ -540,7 +540,7 @@ def test_the_structural_index_calls_are_taken_under_a_lock():
 def test_the_structure_lock_is_scoped_to_the_index_name():
     """A lock keyed on anything coarser serialises unrelated work."""
     from app.core.config import settings
-    from app.tasks import reindex_index_ops
+    from app.tasks.search import reindex_index_ops
 
     captured: list[str] = []
 

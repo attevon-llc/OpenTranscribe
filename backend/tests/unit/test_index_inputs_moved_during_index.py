@@ -85,7 +85,7 @@ def _nothing(db, world) -> None:
 
 def _run_index_task(monkeypatch, db, world, user, during: Callable[[Any, Any], None]) -> None:
     from app.services.search import indexing_service
-    from app.tasks import search_indexing_task
+    from app.tasks.search import search_indexing_task
 
     def fake_chunks(self, **kwargs):
         during(db, world)
@@ -102,7 +102,7 @@ def _run_index_task(monkeypatch, db, world, user, during: Callable[[Any, Any], N
 
 
 def _run_reindex_batch(monkeypatch, db, world, user, during: Callable[[Any, Any], None]) -> None:
-    from app.tasks import reindex_task as rix
+    from app.tasks.search import reindex_task as rix
 
     @contextlib.contextmanager
     def scope():

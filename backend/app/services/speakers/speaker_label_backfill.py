@@ -81,7 +81,7 @@ def backfill_llm_suggested_labels(db: Any, stats: dict[str, Any]) -> None:
     from app.services.search.reindex_dispatch import ReindexDispatch
     from app.services.search.reindex_dispatch import queue_transcript_reindex
     from app.services.speakers.speaker_status_service import SpeakerStatusService
-    from app.tasks.ingest_artifacts_task import dispatch_file_facts
+    from app.tasks.ingest_artifacts.ingest_artifacts_task import dispatch_file_facts
 
     after_id = get_setting_int(db, CURSOR_KEY, 0)
     has_segments = exists(

@@ -76,7 +76,7 @@ engine_scale_configure() {
         echo "   ot-engine-$slot on GPU ${cards[$i]}"
     done
     export COMPOSE_PROFILES="$profiles"
-    # The admin GPU panel reports one card per engine, in engine order (backend/app/tasks/utility.py).
+    # The admin GPU panel reports one card per engine, in engine order (backend/app/tasks/system/utility.py).
     ENGINE_GPU_CARDS="$(
         IFS=,
         echo "${cards[*]}"

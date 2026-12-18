@@ -18,7 +18,7 @@ from app.models.media import Task
 from app.models.speaker import SpeakerProfile
 from app.models.voiceprint_consent_record import VoiceprintConsentRecord
 from app.services.live import voiceprint_events
-from app.tasks.privacy_purge_task import privacy_purge_task
+from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 WITHDRAW = {"confirm": "WITHDRAW"}

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
-from app.tasks import recovery
+from app.tasks.jobs import recovery
 from app.utils import task_lock
 
 
@@ -62,7 +62,7 @@ def _run(det, rec, *, oom_enabled=True):
         ),
         patch.object(task_lock.task_lock_manager, "acquire_lock", _lock_held),
         patch(
-            "app.tasks.media_playlist_processing.resend_stranded_playlist_downloads",
+            "app.tasks.media_sources.media_playlist_processing.resend_stranded_playlist_downloads",
             return_value=1,
         ),
     ):

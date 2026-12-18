@@ -93,7 +93,7 @@ def _make_file(db_session, owner, **overrides) -> MediaFile:
 @contextmanager
 def _stack(*, llm_configured: bool = True, redis=None):
     """LLM available to the caller, owner configured or not, Celery + WS recorded."""
-    from app.tasks import topic_extraction
+    from app.tasks.summaries import topic_extraction
 
     fake_redis = redis if redis is not None else _NxRedis()
     delay = MagicMock(return_value=MagicMock(id="topic-task"))

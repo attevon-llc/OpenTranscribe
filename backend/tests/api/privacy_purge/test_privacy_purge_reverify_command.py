@@ -15,7 +15,7 @@ import pytest
 from fastapi import status
 
 from app.services.privacy import purge_pending
-from app.tasks.privacy_purge_task import privacy_purge_reverify_task
+from app.tasks.privacy.privacy_purge_task import privacy_purge_reverify_task
 
 REVERIFY = "/api/admin/privacy-policy/purge-reverify"
 

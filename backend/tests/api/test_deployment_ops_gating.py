@@ -117,12 +117,12 @@ OPS = (
     Op(
         "POST",
         "/api/admin/data-integrity",
-        "app.tasks.opensearch_integrity_task.get_integrity_status",
+        "app.tasks.search.opensearch_integrity_task.get_integrity_status",
     ),
     Op(
         "POST",
         "/api/admin/data-integrity/storage",
-        "app.tasks.storage_orphan_sweep_task.get_storage_sweep_status",
+        "app.tasks.storage.storage_orphan_sweep_task.get_storage_sweep_status",
         kwargs={"params": {"confirm": "true"}},
     ),
     Op(

@@ -18,7 +18,7 @@ from app.core.enums import FileStatus
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
-from app.tasks import voiceprint_retention as vr
+from app.tasks.privacy import voiceprint_retention as vr
 
 _NOW = datetime(2030, 1, 1, tzinfo=UTC)
 _OLD = _NOW - timedelta(days=900)

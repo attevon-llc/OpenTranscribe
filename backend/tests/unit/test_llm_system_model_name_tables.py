@@ -43,7 +43,7 @@ def _started_model() -> str:
     request = SummaryTaskRequest(force_regenerate=False)
     with (
         patch("app.api.endpoints.summaries.summarization.summarize_transcript_task") as task,
-        patch("app.tasks.summarization.send_summary_notification"),
+        patch("app.tasks.summaries.summarization.send_summary_notification"),
         patch(
             "app.api.endpoints.summaries.summarization._queue_topic_companion",
             return_value="skipped",

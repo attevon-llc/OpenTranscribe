@@ -31,7 +31,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-INDEXING_TASK = REPO_ROOT / "backend" / "app" / "tasks" / "search_indexing_task.py"
+INDEXING_TASK = REPO_ROOT / "backend" / "app" / "tasks" / "search" / "search_indexing_task.py"
 
 pytestmark = pytest.mark.skipif(
     not INDEXING_TASK.exists(), reason="search_indexing_task.py not present in this checkout"

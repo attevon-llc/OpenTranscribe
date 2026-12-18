@@ -32,8 +32,8 @@ from app.services.media_sources.media_download_playlist import DOWNLOAD_DUE_AT_K
 from app.services.media_sources.media_download_playlist import DOWNLOAD_OPTIONS_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_STARTED_KEY
 from app.services.media_sources.media_download_playlist import DOWNLOAD_TASK_ID_KEY
-from app.tasks import media_playlist_processing as mpp
-from app.tasks import youtube_processing
+from app.tasks.media_sources import media_playlist_processing as mpp
+from app.tasks.media_sources import youtube_processing
 
 
 def _session(statements: list[Any], *, returns: int | None) -> Any:

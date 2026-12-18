@@ -13,7 +13,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.services.files.download_events import DOCUMENT_EXPORT_ERRORS
-from app.tasks import transcript_document
+from app.tasks.transcript_document import transcript_document
 
 
 def test_export_audit_failure_is_logged_and_swallowed(monkeypatch, caplog):

@@ -151,7 +151,9 @@ def test_a_reindex_dispatch_reports_its_status_through_the_given_session(monkeyp
     redis = MagicMock()
     redis.set.return_value = True
     monkeypatch.setattr("app.core.redis.get_request_redis", lambda: redis)
-    monkeypatch.setattr("app.tasks.search_indexing_task.index_transcript_search_task", MagicMock())
+    monkeypatch.setattr(
+        "app.tasks.search.search_indexing_task.index_transcript_search_task", MagicMock()
+    )
     monkeypatch.setattr(
         "app.services.files.post_processing_status.report",
         lambda *_a, db=None, **_k: seen.append(db),

@@ -51,21 +51,21 @@ def _no_work(monkeypatch, module, name):
 
 
 def test_summary_is_skipped(refused_file, monkeypatch):
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     _no_work(monkeypatch, summarization, "_load_summarization_inputs")
     assert summarization.summarize_transcript_task.run(str(refused_file.uuid)) == SKIPPED
 
 
 def test_speaker_identification_is_skipped(refused_file, monkeypatch):
-    from app.tasks import speaker_identification_task as task
+    from app.tasks.speakers import speaker_identification_task as task
 
     _no_work(monkeypatch, task, "_load_identification_inputs")
     assert task.identify_speakers_llm_task.run(str(refused_file.uuid)) == SKIPPED
 
 
 def test_topic_extraction_is_skipped(refused_file, monkeypatch):
-    from app.tasks import topic_extraction
+    from app.tasks.summaries import topic_extraction
 
     _no_work(monkeypatch, topic_extraction, "_load_file_context")
     assert topic_extraction.extract_topics_task.run(str(refused_file.uuid)) == SKIPPED
@@ -73,7 +73,7 @@ def test_topic_extraction_is_skipped(refused_file, monkeypatch):
 
 def test_redaction_detection_is_skipped(refused_file, monkeypatch):
     from app.services.redaction import service as redaction_service
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     def _fail(*a, **kw):
         raise AssertionError("redaction detection ran for a refused file")
@@ -83,14 +83,14 @@ def test_redaction_detection_is_skipped(refused_file, monkeypatch):
 
 
 def test_manual_rediarize_is_skipped(refused_file, monkeypatch):
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
     _no_work(monkeypatch, rediarize_task, "_start")
     assert rediarize_task.rediarize_task.run(str(refused_file.uuid)) == SKIPPED
 
 
 def test_url_import_is_refused_before_download(refused_file, monkeypatch, db_session):
-    from app.tasks import youtube_processing
+    from app.tasks.media_sources import youtube_processing
 
     @contextlib.contextmanager
     def _scope():
@@ -115,7 +115,7 @@ def test_url_import_is_refused_before_download(refused_file, monkeypatch, db_ses
 
 
 def test_playlist_import_is_refused_before_extraction(refused_file, monkeypatch, db_session):
-    from app.tasks import media_playlist_processing
+    from app.tasks.media_sources import media_playlist_processing
 
     @contextlib.contextmanager
     def _scope():

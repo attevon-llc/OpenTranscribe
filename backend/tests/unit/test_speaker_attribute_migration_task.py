@@ -1,4 +1,4 @@
-"""Tests for ``app/tasks/speaker_attribute_migration_task.py`` (issue #445).
+"""Tests for ``app/tasks/embeddings/speaker_attribute_migration_task.py`` (issue #445).
 
 Four things pinned here:
 
@@ -43,8 +43,8 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.services.embeddings import migration_admin_notify
 from app.services.speakers.speaker_gender import GenderVerdict
-from app.tasks import speaker_attribute_migration_task as sat
-from app.tasks.migration_pipeline import PreparedFile
+from app.tasks.embeddings import speaker_attribute_migration_task as sat
+from app.tasks.embeddings.migration_pipeline import PreparedFile
 from tests.helpers import StoreBackedTaskLocks
 
 # --------------------------------------------------------------------------------------
@@ -228,7 +228,7 @@ def test_an_engine_failure_fails_the_file_in_the_batch_and_the_batch_carries_on(
 
     monkeypatch.setattr(sat, "classify_speakers", fake)
     monkeypatch.setattr(
-        "app.tasks.migration_pipeline.prepare_file",
+        "app.tasks.embeddings.migration_pipeline.prepare_file",
         lambda fuuid: {str(mf_bad.uuid): bad, str(mf_good.uuid): good}[fuuid],
     )
 

@@ -99,7 +99,9 @@ def main() -> int:
                     # Reset file for retry (clears error state, sets PENDING)
                     if reset_file_for_retry(db, int(file.id), reset_retry_count=True):
                         # Dispatch YouTube download task
-                        from app.tasks.youtube_processing import process_youtube_url_task
+                        from app.tasks.media_sources.youtube_processing import (
+                            process_youtube_url_task,
+                        )
 
                         process_youtube_url_task.delay(
                             url=str(file.source_url),

@@ -28,8 +28,8 @@ def _dispatch_automatic_summary(
     """
     from app.core.queues import NLPPriority
     from app.services.jobs.dispatch_priority import nlp_priority
-    from app.tasks.summarization import send_summary_notification
-    from app.tasks.summarization import summarize_transcript_task
+    from app.tasks.summaries.summarization import send_summary_notification
+    from app.tasks.summaries.summarization import summarize_transcript_task
     from app.utils.summary_settings import get_summary_disable_reason
 
     with session_scope() as db:
@@ -152,7 +152,7 @@ def trigger_automatic_summarization(
     try:
         # Analytics computation
         if tasks_to_run is None or "analytics" in tasks_to_run:
-            from app.tasks.analytics import analyze_transcript_task
+            from app.tasks.files.analytics import analyze_transcript_task
 
             analytics_task = analyze_transcript_task.delay(file_uuid=file_uuid)
             decisions[PostProcessingTask.ANALYTICS] = PostProcessingState.QUEUED
@@ -186,7 +186,7 @@ def trigger_automatic_summarization(
         if "topic_extraction" in (tasks_to_run or []) or (
             tasks_to_run is None and _auto_topic_extraction_enabled(file_uuid)
         ):
-            from app.tasks.topic_extraction import extract_topics_task
+            from app.tasks.summaries.topic_extraction import extract_topics_task
 
             topic_task = extract_topics_task.delay(file_uuid=file_uuid, force_regenerate=False)
             logger.info(
@@ -216,7 +216,9 @@ def trigger_automatic_summarization(
 
                         if "speaker_clustering" in tasks_to_run:
                             try:
-                                from app.tasks.speaker_clustering import cluster_speakers_for_file
+                                from app.tasks.clustering.speaker_clustering import (
+                                    cluster_speakers_for_file,
+                                )
 
                                 cluster_speakers_for_file.delay(file_uuid, _uid)
                                 decisions[PostProcessingTask.SPEAKER_CLUSTERING] = (

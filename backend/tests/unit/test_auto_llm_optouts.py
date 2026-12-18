@@ -29,7 +29,7 @@ from app.services.jobs.task_detection_service import TaskDetectionService
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags
 from app.services.llm.auto_llm_settings import resolve_auto_llm_flags_for_users
 from app.services.llm.llm_service import LLMService
-from app.tasks import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_attribute_task as sat
 from app.tasks.transcription import downstream
 
 SPEAKER_KEY = "auto_llm_speaker_identification"
@@ -92,8 +92,10 @@ def queued(db_session, monkeypatch):
     monkeypatch.setattr(
         "app.tasks.speaker_tasks.identify_speakers_llm_task.delay", rec("llm_speaker_id")
     )
-    monkeypatch.setattr("app.tasks.topic_extraction.extract_topics_task.delay", rec("topics"))
-    monkeypatch.setattr("app.tasks.analytics.analyze_transcript_task.delay", rec("analytics"))
+    monkeypatch.setattr(
+        "app.tasks.summaries.topic_extraction.extract_topics_task.delay", rec("topics")
+    )
+    monkeypatch.setattr("app.tasks.files.analytics.analyze_transcript_task.delay", rec("analytics"))
     monkeypatch.setattr(downstream, "_dispatch_automatic_summary", lambda *a, **k: None)
     monkeypatch.setattr(downstream, "_get_collection_prompt_uuid", lambda *a, **k: None)
     return sent

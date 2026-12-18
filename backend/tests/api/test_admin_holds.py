@@ -67,7 +67,8 @@ def events(monkeypatch) -> list[dict]:
 def freed(monkeypatch) -> list:
     notified: list = []
     monkeypatch.setattr(
-        "app.tasks.erasure_reconciliation.notify_hold_released", lambda f: notified.append(f.uuid)
+        "app.tasks.privacy.erasure_reconciliation.notify_hold_released",
+        lambda f: notified.append(f.uuid),
     )
     return notified
 

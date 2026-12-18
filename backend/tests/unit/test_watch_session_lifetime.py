@@ -19,7 +19,7 @@ from fixtures.media_rows import add_watch_source
 from app.models.email_notification_config import EmailNotificationConfig
 from app.models.email_notification_config import WatchSourceEmail
 from app.models.watch_source import WatchSource
-from app.tasks import watch_source_tasks as wst
+from app.tasks.watch_sources import watch_source_tasks as wst
 from tests.unit._session_lifetime_trackers import ScopeTracker
 from tests.unit._session_lifetime_trackers import leak
 from tests.unit._session_lifetime_trackers import make_transcribed_file

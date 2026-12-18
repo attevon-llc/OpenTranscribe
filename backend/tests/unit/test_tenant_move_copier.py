@@ -13,7 +13,7 @@ import pytest
 
 from app.services.search.chunk_index_topology import ChunkIndexTarget
 from app.services.search.tenant_move_queries import FileStanding
-from app.tasks import tenant_move_task
+from app.tasks.search import tenant_move_task
 from tests.unit._tenant_move_world import MPNET
 from tests.unit._tenant_move_world import ORG
 from tests.unit._tenant_move_world import OTHER_ORG

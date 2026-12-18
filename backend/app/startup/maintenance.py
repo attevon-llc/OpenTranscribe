@@ -305,7 +305,7 @@ async def _run_startup_recovery() -> None:
     """
     try:
         await asyncio.sleep(10)
-        from app.tasks.recovery import startup_recovery_task
+        from app.tasks.jobs.recovery import startup_recovery_task
         from app.utils.boot_once import run_once_per_boot
 
         if not run_once_per_boot("startup_recovery_dispatch"):
@@ -329,7 +329,7 @@ async def _run_search_maintenance() -> None:
     """
     try:
         await asyncio.sleep(30)
-        from app.tasks.search_maintenance_task import search_index_maintenance_task
+        from app.tasks.search.search_maintenance_task import search_index_maintenance_task
         from app.utils.boot_once import run_once_per_boot
 
         if not run_once_per_boot("search_index_maintenance_dispatch"):
@@ -409,9 +409,9 @@ def _dispatch_thumbnail_passes() -> None:
     """Blocking half of the startup step (DB read, Redis election, broker publish)."""
     from app.core import constants
     from app.core.queues import CPUPriority
-    from app.tasks.thumbnail_migration import backfill_missing_thumbnails
-    from app.tasks.thumbnail_migration import migrate_thumbnails_to_webp
-    from app.tasks.thumbnail_migration import one_time_pass_done
+    from app.tasks.media.thumbnail_migration import backfill_missing_thumbnails
+    from app.tasks.media.thumbnail_migration import migrate_thumbnails_to_webp
+    from app.tasks.media.thumbnail_migration import one_time_pass_done
     from app.utils.boot_once import run_once_per_boot
 
     pending = [
@@ -456,9 +456,9 @@ def _dispatch_playback_passes() -> None:
     from app.core import constants
     from app.core.queues import CPUPriority
     from app.engine_client.playback import playback_available
-    from app.tasks.playback_migration import backfill_playback_profiles
-    from app.tasks.playback_migration import retire_legacy_playback_renditions
-    from app.tasks.thumbnail_migration import one_time_pass_done
+    from app.tasks.media.thumbnail_migration import one_time_pass_done
+    from app.tasks.playback.playback_migration import backfill_playback_profiles
+    from app.tasks.playback.playback_migration import retire_legacy_playback_renditions
     from app.utils.boot_once import run_once_per_boot
 
     retire_done = one_time_pass_done(constants.PLAYBACK_LEGACY_RETIRE_DONE_KEY)

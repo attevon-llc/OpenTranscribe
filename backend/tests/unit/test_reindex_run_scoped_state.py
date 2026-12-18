@@ -165,9 +165,9 @@ class _FakeTracker:
 @pytest.fixture
 def redis(monkeypatch) -> _FakeRedis:
     """One fake Redis shared by every seam in `reindex_task`."""
-    from app.tasks import reindex_completion
-    from app.tasks import reindex_run_state
-    from app.tasks import reindex_task
+    from app.tasks.search import reindex_completion
+    from app.tasks.search import reindex_run_state
+    from app.tasks.search import reindex_task
 
     fake = _FakeRedis()
     monkeypatch.setattr(reindex_task, "get_redis", lambda: fake)
@@ -184,7 +184,7 @@ def redis(monkeypatch) -> _FakeRedis:
 @pytest.fixture
 def dispatched(monkeypatch, redis) -> list[list[Any]]:
     """Capture the ``args`` of every `reindex_batch_task` the coordinator queues."""
-    from app.tasks import reindex_task
+    from app.tasks.search import reindex_task
 
     calls: list[list[Any]] = []
 
@@ -205,7 +205,7 @@ def dispatched(monkeypatch, redis) -> list[list[Any]]:
 @pytest.fixture
 def swept(monkeypatch, redis) -> list[set[str]]:
     """Record every call the completion handler makes to the destructive sweep."""
-    from app.tasks import reindex_completion
+    from app.tasks.search import reindex_completion
 
     calls: list[set[str]] = []
 
@@ -225,8 +225,8 @@ def swept(monkeypatch, redis) -> list[set[str]]:
 
 def _run_coordinator(monkeypatch, file_ids: list[int], run_id: str | None) -> dict[str, Any]:
     """Drive the real coordinator with a chosen Celery task id."""
-    from app.tasks import reindex_task
-    from app.tasks.reindex_task import reindex_transcripts_task
+    from app.tasks.search import reindex_task
+    from app.tasks.search.reindex_task import reindex_transcripts_task
 
     @contextlib.contextmanager
     def _scope():
@@ -247,7 +247,7 @@ def _run_coordinator(monkeypatch, file_ids: list[int], run_id: str | None) -> di
 
 def _run_batch(monkeypatch, file_ids: list[int], *args: Any) -> dict[str, Any]:
     """Drive the real batch worker over `file_ids`, indexing 7 chunks per file."""
-    from app.tasks import reindex_task
+    from app.tasks.search import reindex_task
 
     def _page(ids: list[int]) -> list[tuple[str, dict[str, Any]]]:
         return [
@@ -486,7 +486,7 @@ def test_the_coordinator_cannot_ttl_a_set_that_does_not_exist_yet(
 
 
 def _complete(redis_client: Any, run_id: str | None, state: str, uuids: str) -> None:
-    from app.tasks.reindex_completion import _handle_reindex_completion
+    from app.tasks.search.reindex_completion import _handle_reindex_completion
 
     _handle_reindex_completion(redis_client, USER_ID, state, uuids, run_id)
 
@@ -570,6 +570,6 @@ def test_a_second_run_after_a_zero_file_run_proceeds(monkeypatch, redis, dispatc
 
 
 def reindex_task_module():
-    from app.tasks import reindex_task
+    from app.tasks.search import reindex_task
 
     return reindex_task

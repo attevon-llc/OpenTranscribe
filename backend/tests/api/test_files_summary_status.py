@@ -181,7 +181,7 @@ def test_retry_summary_with_llm_available_actually_queues(
     nothing caught it.
     """
     import app.api.endpoints.files.summary_status as summary_status_module
-    import app.tasks.summary_retry as summary_retry_module
+    import app.tasks.summaries.summary_retry as summary_retry_module
 
     async def _available(*args, **kwargs):
         return True

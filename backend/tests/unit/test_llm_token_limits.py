@@ -113,7 +113,7 @@ def _own_sessions_are_the_test_session(db_session, monkeypatch):
     monkeypatch.setattr("app.db.session_utils.session_scope", scope)
     # The task module binds the name at import, so patching the origin alone leaves it on the
     # real engine: its "mark failed" write never reached the test's rows.
-    monkeypatch.setattr("app.tasks.summarization.session_scope", scope)
+    monkeypatch.setattr("app.tasks.summaries.summarization.session_scope", scope)
     monkeypatch.setattr("app.db.base.SessionLocal", lambda: _SavepointSession(db_session))
     monkeypatch.setattr(
         "app.utils.prompt_manager.SessionLocal", lambda: _SavepointSession(db_session)
@@ -178,7 +178,7 @@ def org_file(db_session, normal_user):
 
 
 def _summary(mf: MediaFile, svc: LLMService) -> str | None:
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     inputs = {
         "file_id": mf.id,
@@ -206,7 +206,7 @@ def _summary(mf: MediaFile, svc: LLMService) -> str | None:
 
 
 def _speaker_id(mf: MediaFile, svc: LLMService) -> str | None:
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     with patch.object(sit, "_create_llm_service", return_value=svc):
         predictions = sit._generate_predictions(
@@ -223,7 +223,7 @@ def _speaker_id(mf: MediaFile, svc: LLMService) -> str | None:
 
 
 def _topics(mf: MediaFile, svc: LLMService) -> str | None:
-    from app.tasks import topic_extraction as te
+    from app.tasks.summaries import topic_extraction as te
 
     class SwallowingExtraction:
         """Like the real extractor, it catches a failed call and returns None."""

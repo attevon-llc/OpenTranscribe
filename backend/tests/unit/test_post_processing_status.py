@@ -408,7 +408,8 @@ class TestPlan:
         )
         monkeypatch.setattr(enrich, "_index_transcript", lambda *a, **k: PostProcessingState.QUEUED)
         monkeypatch.setattr(
-            "app.tasks.ingest_artifacts_task.dispatch_file_facts", lambda *a, **k: True
+            "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
+            lambda *a, **k: True,
         )
         monkeypatch.setattr(
             enrich, "_dispatch_redaction", lambda *a, **k: PostProcessingState.SKIPPED
@@ -422,11 +423,11 @@ class TestPlan:
             },
         )
         monkeypatch.setattr(
-            "app.tasks.speaker_attribute_task.dispatch_speaker_attribute_pipeline",
+            "app.tasks.speakers.speaker_attribute_task.dispatch_speaker_attribute_pipeline",
             lambda *a, **k: "attributes",
         )
         monkeypatch.setattr(
-            "app.tasks.speaker_clustering.cluster_speakers_for_file.delay",
+            "app.tasks.clustering.speaker_clustering.cluster_speakers_for_file.delay",
             lambda *a, **k: SimpleNamespace(id="x"),
         )
         return enrich, plans
@@ -458,9 +459,11 @@ class TestPlan:
             raise ConnectionError("broker down")
 
         monkeypatch.setattr(
-            "app.tasks.speaker_attribute_task.dispatch_speaker_attribute_pipeline", broken
+            "app.tasks.speakers.speaker_attribute_task.dispatch_speaker_attribute_pipeline", broken
         )
-        monkeypatch.setattr("app.tasks.speaker_clustering.cluster_speakers_for_file.delay", broken)
+        monkeypatch.setattr(
+            "app.tasks.clustering.speaker_clustering.cluster_speakers_for_file.delay", broken
+        )
 
         enrich.enrich_and_dispatch(file_id=42, file_uuid="uuid-1", user_id=7)
 
@@ -473,7 +476,7 @@ class TestPlan:
     def test_detection_off_plans_attributes_as_skipped(self, fanout, monkeypatch):
         enrich, plans = fanout
         monkeypatch.setattr(
-            "app.tasks.speaker_attribute_task.dispatch_speaker_attribute_pipeline",
+            "app.tasks.speakers.speaker_attribute_task.dispatch_speaker_attribute_pipeline",
             lambda *a, **k: "llm_only",
         )
         enrich.enrich_and_dispatch(file_id=42, file_uuid="uuid-1", user_id=7)
@@ -493,9 +496,9 @@ class TestDownstreamDecisions:
         monkeypatch.setattr(downstream, "session_scope", scope)
         monkeypatch.setattr(downstream, "_get_collection_prompt_uuid", lambda *a, **k: None)
         for target in (
-            "app.tasks.analytics.analyze_transcript_task.delay",
-            "app.tasks.topic_extraction.extract_topics_task.delay",
-            "app.tasks.summarization.summarize_transcript_task.apply_async",
+            "app.tasks.files.analytics.analyze_transcript_task.delay",
+            "app.tasks.summaries.topic_extraction.extract_topics_task.delay",
+            "app.tasks.summaries.summarization.summarize_transcript_task.apply_async",
         ):
             monkeypatch.setattr(target, lambda *a, **k: SimpleNamespace(id="x"))
         return downstream
@@ -568,7 +571,7 @@ def test_attribute_detection_declares_the_llm_step_before_its_own_outcome(
     from datetime import datetime
 
     from app.models.speaker import Speaker
-    from app.tasks import speaker_attribute_task as sat
+    from app.tasks.speakers import speaker_attribute_task as sat
 
     owner = _mk_user(bridged)
     f = _mk_file(bridged, owner)
@@ -609,7 +612,7 @@ def test_attribute_detection_declares_the_llm_step_before_its_own_outcome(
 def test_the_llm_step_is_reported_skipped_when_the_owner_turned_it_off(
     bridged, frames, no_redis, monkeypatch
 ):
-    from app.tasks import speaker_attribute_task as sat
+    from app.tasks.speakers import speaker_attribute_task as sat
 
     owner = _mk_user(bridged)
     f = _mk_file(bridged, owner)
@@ -621,7 +624,7 @@ def test_the_llm_step_is_reported_skipped_when_the_owner_turned_it_off(
 
 
 def test_a_no_llm_summary_reports_skipped_and_never_started(bridged, frames, no_redis, monkeypatch):
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     owner = _mk_user(bridged)
     f = _mk_file(bridged, owner)
@@ -724,7 +727,7 @@ def test_retroactive_auto_label_reports_each_file_and_keeps_one_batch_row(
     bridged, frames, local_model_redis, monkeypatch
 ):
     from app.models.topic import TopicSuggestion
-    from app.tasks import auto_labeling
+    from app.tasks.tags import auto_labeling
 
     owner = _mk_user(bridged)
     files = [_mk_file(bridged, owner) for _ in range(3)]

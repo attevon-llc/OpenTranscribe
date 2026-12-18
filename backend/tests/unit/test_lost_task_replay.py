@@ -315,7 +315,7 @@ def test_the_health_check_leaves_a_replay_tracked_task_to_the_sweep(
 
 
 def test_the_speaker_attribute_guard_is_taken_over_from_a_dead_holder(fake_redis):
-    from app.tasks.speaker_attribute_task import _take_over_guard
+    from app.tasks.speakers.speaker_attribute_task import _take_over_guard
 
     fake_redis.set("speaker_attr_detect:f", "1")  # written by a worker that was OOM-killed
     assert _take_over_guard(fake_redis, "speaker_attr_detect:f", "replay") is True
@@ -368,11 +368,11 @@ _PIPELINE_DISPATCH_MODULES = (
     "app/tasks/transcription/postprocess.py",
     "app/tasks/transcription/enrich.py",
     # The speaker-detection post stage hands off to the voiceprint stage (issue #1225).
-    "app/tasks/rediarize_task.py",
+    "app/tasks/diarization/rediarize_task.py",
     "app/tasks/transcription/downstream.py",
-    "app/tasks/ingest_artifacts_task.py",
+    "app/tasks/ingest_artifacts/ingest_artifacts_task.py",
     # The shared attribute/LLM-speaker-ID dispatcher the three completion paths call.
-    "app/tasks/speaker_attribute_task.py",
+    "app/tasks/speakers/speaker_attribute_task.py",
 )
 
 
@@ -476,7 +476,7 @@ def _user_triggered_and_download_task_names() -> set[str]:
         if getattr(task, "priority", None) == CPUPriority.USER_TRIGGERED
         or name.startswith("download.")
         or (
-            getattr(task, "__module__", "") == "app.tasks.search_file_field_tasks"
+            getattr(task, "__module__", "") == "app.tasks.search.search_file_field_tasks"
             and name.startswith("update_file_")
         )
     }

@@ -129,7 +129,7 @@ def trigger_recluster(
     require_no_upgrade(db)
     try:
         from app.core import queues
-        from app.tasks import speaker_clustering
+        from app.tasks.clustering import speaker_clustering
 
         threshold = data.threshold if data and data.threshold is not None else None
         user_id = current_user.id
@@ -141,7 +141,7 @@ def trigger_recluster(
 
         # Send immediate "queued" notification so the UI shows status while
         # the task waits for a worker to pick it up.
-        from app.tasks.speaker_clustering import _send_clustering_progress
+        from app.tasks.clustering.speaker_clustering import _send_clustering_progress
 
         # Logs its own delivery failures and never raises.
         _send_clustering_progress(

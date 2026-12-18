@@ -401,7 +401,7 @@ on. Deleted flag: `chat.rag.map_tier_hybrid`.
   voiceprint wrote is replaced by the diarizer label in every response, export, caption, prompt, roster
   and the search index (chunks, digest, facts, summary leaves), and the profile link a voiceprint added is
   not shown or indexed. A switch change queues the `privacy.label_resync` task (register
-  `app.tasks.privacy_label_resync_task` in your Celery `include=` if you override it) and writes a
+  `app.tasks.privacy.privacy_label_resync_task` in your Celery `include=` if you override it) and writes a
   `privacy.labels.resync` audit event with file counts. A summary generated earlier is stored as written
   and may still name a person; its INDEXED copy does not.
 - Images no longer contain `pip`; anything that installed packages into a running container

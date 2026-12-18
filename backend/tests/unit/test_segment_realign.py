@@ -21,7 +21,7 @@ from app.engine_client._gen import engine_pb2 as pb
 from app.services.redaction.spans import strict_word_offsets
 from app.services.transcripts.transcript_realign import realign as realign_mod
 from app.services.transcripts.transcript_realign.repository import Target
-from app.tasks import segment_realign_task as task_mod
+from app.tasks.transcripts import segment_realign_task as task_mod
 from tests.unit._engine_fakes import FakeEngine
 from tests.unit._engine_fakes import serve
 
@@ -255,6 +255,6 @@ def test_a_text_edit_queues_the_realignment_of_that_segment(monkeypatch):
     monkeypatch.setattr(
         "app.services.search.reindex_dispatch.dispatch_transcript_reindex", lambda **_: None
     )
-    monkeypatch.setattr("app.tasks.analytics_dispatch.dispatch_analytics", lambda *_: None)
+    monkeypatch.setattr("app.tasks.files.analytics_dispatch.dispatch_analytics", lambda *_: None)
     crud.publish_text_edit_followups(1, "file-uuid", 2, False, "seg-uuid")
     assert queued == ["seg-uuid"]

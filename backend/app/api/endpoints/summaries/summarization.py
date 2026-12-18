@@ -69,7 +69,7 @@ from app.services.summaries.summary_in_flight import mark_summary_queued
 from app.services.summaries.summary_in_flight import summary_in_flight
 from app.services.summaries.summary_template_resolution import template_is_outdated
 from app.tasks.speaker_tasks import identify_speakers_llm_task
-from app.tasks.summarization import summarize_transcript_task
+from app.tasks.summaries.summarization import summarize_transcript_task
 from app.utils.content_disposition import attachment_header
 from app.utils.db_helpers import file_has_transcript
 from app.utils.download_names import download_base_name
@@ -234,7 +234,7 @@ def _start_summarization(
         )
 
         # Send queued notification immediately
-        from app.tasks.summarization import send_summary_notification
+        from app.tasks.summaries.summarization import send_summary_notification
 
         send_summary_notification(
             user_id,
@@ -743,7 +743,7 @@ def delete_summary(
 
     # Prune the OpenSearch summary plane to match the now-cleared column
     # (issue #963) — after commit, never from inside the transaction above.
-    from app.tasks.search_file_field_tasks import index_file_summary
+    from app.tasks.search.search_file_field_tasks import index_file_summary
 
     index_file_summary.delay(file_id)
 

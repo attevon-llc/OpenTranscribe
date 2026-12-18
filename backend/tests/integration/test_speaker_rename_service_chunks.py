@@ -95,10 +95,10 @@ def chunk_index(monkeypatch):
 @pytest.fixture
 def run_propagation_inline():
     """Execute the queued task in-process — the task body itself is under test."""
-    from app.tasks.rename_propagation_task import propagate_speaker_rename
+    from app.tasks.search.rename_propagation_task import propagate_speaker_rename
 
     with patch(
-        "app.tasks.rename_propagation_task.propagate_speaker_rename.delay",
+        "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay",
         side_effect=lambda **kwargs: propagate_speaker_rename.apply(kwargs=kwargs),
     ) as delay_mock:
         yield delay_mock

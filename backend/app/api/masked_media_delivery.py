@@ -104,8 +104,8 @@ def _enqueue_render(
     """Queue the render at most once per file and interval set (the download dispatch guard)."""
     from app.core.redis import get_request_redis
     from app.services.files.download_events import download_prep_guard_key
-    from app.tasks.redaction_media_task import GUARD_MODE
-    from app.tasks.redaction_media_task import render_masked_media_task
+    from app.tasks.redaction.redaction_media_task import GUARD_MODE
+    from app.tasks.redaction.redaction_media_task import render_masked_media_task
 
     guard_key = download_prep_guard_key(int(db_file.id), GUARD_MODE, plan.fingerprint)
     try:

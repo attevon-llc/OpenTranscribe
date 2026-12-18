@@ -114,7 +114,7 @@ def test_the_prepare_task_releases_the_guard_even_when_it_fails(fake_redis, monk
     A failed prepare that kept the guard would block every retry for 15 minutes --
     turning one transient ffmpeg error into a quarter-hour outage for that download.
     """
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     key = download_events.download_prep_guard_key(5, "audio_mp3")
     fake_redis.set(key, "1", nx=True, ex=900)

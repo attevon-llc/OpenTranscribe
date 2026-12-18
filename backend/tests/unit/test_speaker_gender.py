@@ -25,7 +25,7 @@ from app.services.speakers import speaker_gender
 from app.services.speakers.speaker_gender import GenderVerdict
 from app.services.speakers.speaker_gender import classify_speakers
 from app.services.speakers.speaker_gender import store_verdicts
-from app.tasks import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_attribute_task as sat
 from tests.unit._engine_fakes import FakeEngine
 from tests.unit._engine_fakes import serve
 
@@ -163,7 +163,7 @@ def test_store_verdicts_for_the_migration_clears_what_it_could_not_classify():
 def stubbed_task(monkeypatch):
     """The outer task with every DB- and Redis-facing helper stubbed; its status rows recorded."""
     statuses: list[str] = []
-    monkeypatch.setattr("app.tasks.hold_skip.file_is_frozen", lambda **kw: False)
+    monkeypatch.setattr("app.tasks.holds.hold_skip.file_is_frozen", lambda **kw: False)
     monkeypatch.setattr(sat, "_resolve_file_id_for_tracking", lambda uuid: None)
     monkeypatch.setattr(sat, "_attributes_already_predicted", lambda uuid: False)
     monkeypatch.setattr(sat, "_is_speaker_attribute_detection_enabled", lambda uid: True)

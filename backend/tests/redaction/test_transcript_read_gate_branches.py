@@ -140,7 +140,7 @@ class _Task:
 @pytest.fixture
 def broker(monkeypatch):
     """Stand in for ``redaction_detect_task.delay``; an unreachable broker raises."""
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     class _Broker:
         def __init__(self) -> None:

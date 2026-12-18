@@ -315,7 +315,7 @@ def test_delayed_reverify_catches_a_racing_write(world):
     from app.services.erasure_receipt.types import Captured
     from app.services.erasure_receipt.types import ErasureScope
     from app.services.opensearch_service import get_opensearch_client
-    from app.tasks.erasure_receipt_reverify import erasure_receipt_reverify
+    from app.tasks.erasure_receipt.erasure_receipt_reverify import erasure_receipt_reverify
 
     opensearch_client = get_opensearch_client()
     assert opensearch_client is not None

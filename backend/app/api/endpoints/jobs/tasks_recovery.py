@@ -133,7 +133,7 @@ def trigger_startup_recovery(
         # Schedule startup recovery in background
         def run_recovery() -> None:
             try:
-                from app.tasks.recovery import startup_recovery_task
+                from app.tasks.jobs.recovery import startup_recovery_task
 
                 result = startup_recovery_task.delay()
                 logger.info(f"Manual startup recovery triggered: {result.id}")
@@ -174,7 +174,7 @@ def trigger_all_user_file_recovery(
         # Schedule recovery for all users in background
         def run_all_user_recovery() -> None:
             try:
-                from app.tasks.recovery import recover_user_files_task
+                from app.tasks.jobs.recovery import recover_user_files_task
 
                 result = recover_user_files_task.delay()  # No user_id means all users
                 logger.info(f"All user file recovery triggered: {result.id}")
@@ -218,7 +218,7 @@ def trigger_user_file_recovery(
 
         def run_user_recovery() -> None:
             try:
-                from app.tasks.recovery import recover_user_files_task
+                from app.tasks.jobs.recovery import recover_user_files_task
 
                 result = recover_user_files_task.delay(user_id)
                 logger.info(f"User file recovery triggered for user {user_id}: {result.id}")

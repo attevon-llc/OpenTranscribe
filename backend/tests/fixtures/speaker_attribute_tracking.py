@@ -16,7 +16,7 @@ from app.models.media import Task
 from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.speakers.speaker_gender import GenderVerdict
-from app.tasks import speaker_attribute_task as sat
+from app.tasks.speakers import speaker_attribute_task as sat
 
 
 @contextmanager

@@ -313,8 +313,8 @@ def trigger_reembed_degraded(
     knows is already held.
     """
     ctx.bypass.require_deployment_scope("Re-embedding degraded files")
-    from app.tasks.search_reembed_task import REEMBED_LOCK_KEY
-    from app.tasks.search_reembed_task import reembed_degraded_files_task
+    from app.tasks.search.search_reembed_task import REEMBED_LOCK_KEY
+    from app.tasks.search.search_reembed_task import reembed_degraded_files_task
     from app.utils.task_lock import task_lock_manager
 
     if task_lock_manager.is_locked(REEMBED_LOCK_KEY):

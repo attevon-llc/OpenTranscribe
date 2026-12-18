@@ -27,7 +27,7 @@ from app.services.privacy.redact_view import PrivacyView
 from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.services.speaker_matching.thresholds import ConfidenceLevel
 from app.services.speakers import speaker_lookup_queries
-from app.tasks.speaker_update_task import process_speaker_update_background
+from app.tasks.speakers.speaker_update_task import process_speaker_update_background
 
 logger = logging.getLogger(__name__)
 

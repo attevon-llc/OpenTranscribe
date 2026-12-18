@@ -1,4 +1,4 @@
-"""The three live sweep Celery shells (``app/tasks/live_sweeper.py``).
+"""The three live sweep Celery shells (``app/tasks/live/live_sweeper.py``).
 
 What each sweep does is covered where it lives (``test_live_sweeper.py`` and the service
 modules). These tests cover what the shell adds: the setting it reads, what it passes on, and the
@@ -18,7 +18,7 @@ from app.core import constants
 from app.services.live import archive_orphans
 from app.services.live import assembly_redispatch
 from app.services.live import sweeper
-from app.tasks import live_sweeper
+from app.tasks.live import live_sweeper
 
 
 @pytest.fixture

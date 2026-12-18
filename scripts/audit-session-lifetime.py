@@ -19,7 +19,7 @@ tests started failing with ``psycopg2.errors.LockNotAvailable`` and the suite we
 138.9 s → 224.8 s.
 
 The rule and the three-phase fix pattern live in ``backend/app/tasks/CLAUDE.md``;
-``backend/app/tasks/speaker_attribute_task.py`` is the worked example.
+``backend/app/tasks/speakers/speaker_attribute_task.py`` is the worked example.
 
 Detectors
     session-subprocess

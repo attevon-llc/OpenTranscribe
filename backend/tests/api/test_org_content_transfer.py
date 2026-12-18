@@ -171,7 +171,7 @@ def test_the_transfer_queues_one_restamp_with_the_moved_ids(gov, search):
 
 
 def test_the_restamp_task_retries_a_failed_first_attempt_and_then_succeeds(monkeypatch, dispatched):
-    from app.tasks.org_content_transfer_task import restamp
+    from app.tasks.organizations.org_content_transfer_task import restamp
 
     fake = FakeOpenSearch(fail_first=1)
     monkeypatch.setattr("app.services.opensearch_service.get_opensearch_client", lambda: fake)
@@ -184,7 +184,7 @@ def test_the_restamp_task_retries_a_failed_first_attempt_and_then_succeeds(monke
 
 
 def test_the_restamp_task_declares_its_retry_policy():
-    from app.tasks.org_content_transfer_task import restamp
+    from app.tasks.organizations.org_content_transfer_task import restamp
 
     assert restamp.acks_late is True
     assert restamp.max_retries and restamp.retry_backoff

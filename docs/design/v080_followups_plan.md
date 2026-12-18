@@ -130,7 +130,7 @@ conflicts with the requirement that diarization finds any number of speakers; §
   TEI embeddings, each listed with its reason) reserve a device. Prove first that nothing under
   `backend/app` opens a device. Docs: https://docs.docker.com/compose/how-tos/gpu-support/.
 - `REDACTION_MODEL_VERSION`: the detectors moved from Python to the engine's text roles. Bump to `"v2"`
-  (library-wide re-detection, `backend/app/tasks/redaction_task.py:245-261`) unless every detector's
+  (library-wide re-detection, `backend/app/tasks/redaction/redaction_task.py:245-261`) unless every detector's
   parity row is exact (`engine/crates/ot-engine-text/tests/gliner_parity.rs`,
   `engine/crates/ot-pii/tests/golden_patterns.rs`, the spaCy parity tests). The evidence is written beside
   the constant either way.

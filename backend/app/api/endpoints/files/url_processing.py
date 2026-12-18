@@ -37,7 +37,7 @@ from app.services.access.request_context import RequestContext
 from app.services.local_models.model_choice import require_servable_whisper_model
 from app.services.media_sources.protected_media_types import MediaRequest
 from app.services.notifications.file_created_event import notify_file_created
-from app.tasks.media_playlist_processing import process_youtube_playlist_task
+from app.tasks.media_sources.media_playlist_processing import process_youtube_playlist_task
 from app.tasks.transcription.requested_options import apply_requested_options
 
 logger = logging.getLogger(__name__)

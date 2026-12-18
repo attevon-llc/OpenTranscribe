@@ -129,36 +129,36 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "Stage 3 is CPU finalize/index/dispatch — it consumes an already-produced result and "
         "runs no engine stage, so no checkpoint is reachable."
     ),
-    "app.tasks.recovery::system.startup_recovery": (
+    "app.tasks.jobs.recovery::system.startup_recovery": (
         "Reclaims files stuck in PROCESSING by querying Postgres and the celery inspect API; "
         "runs no engine stage, so no checkpoint is reachable."
     ),
-    "app.tasks.recovery::system.recover_user_files": (
+    "app.tasks.jobs.recovery::system.recover_user_files": (
         "Same DB-only reclamation as system.startup_recovery, scoped to one user; runs no "
         "engine stage."
     ),
-    "app.tasks.recovery::system.health_check": (
+    "app.tasks.jobs.recovery::system.health_check": (
         "Periodic DB sweep for orphaned PROCESSING rows; runs no engine stage."
     ),
-    "app.tasks.speaker_clustering::speaker.cluster_for_file": (
+    "app.tasks.clustering.speaker_clustering::speaker.cluster_for_file": (
         "Clusters already-persisted speaker embeddings via OpenSearch kNN; it never loads an "
         "ASR/diarization model and runs no engine stage, so no checkpoint is reachable."
     ),
-    "app.tasks.playback_purge::media.purge_playback_cache": (
+    "app.tasks.playback.playback_purge::media.purge_playback_cache": (
         "One HTTP DELETE to the engine's playback cache; it never constructs an Engine stage, "
         "so no checkpoint is reachable."
     ),
-    "app.tasks.playback_pre_render::media.pre_render_playback": (
+    "app.tasks.playback.playback_pre_render::media.pre_render_playback": (
         "One short step per run (register, poll, store a finished render) through "
         "services/playback/pre_render_service.advance; the engine renders out of process, the "
         "task constructs no Engine stage, has no generic except and never sets a file's status, "
         "so no checkpoint is reachable and an interrupted run is simply redelivered."
     ),
-    "app.tasks.speaker_clustering::speaker.recluster_all": (
+    "app.tasks.clustering.speaker_clustering::speaker.recluster_all": (
         "Corpus-wide variant of speaker.cluster_for_file — same embedding/OpenSearch-only call "
         "graph, no engine stage."
     ),
-    "app.tasks.org_content_transfer_task::org_content_transfer.restamp": (
+    "app.tasks.organizations.org_content_transfer_task::org_content_transfer.restamp": (
         "Re-points search documents at a new owner with OpenSearch update_by_query calls "
         "(services/org_content_transfer.restamp_documents); it touches no media file's status, "
         "has no generic except, and never constructs an Engine stage, so no checkpoint is "
@@ -172,7 +172,7 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "one except re-raises (leaving the lease to lapse for the watchdog), so nothing is acked "
         "as an ERROR."
     ),
-    "app.tasks.privacy_export_task::privacy.export_build": (
+    "app.tasks.privacy.privacy_export_task::privacy.export_build": (
         "Builds one data-subject export archive (services/privacy/export/runner.run_export): "
         "Postgres pages, local zip CPU and one object-store upload; no engine_client import and "
         "no Engine stage anywhere in services/privacy/export, so no raise_if_shutting_down "
@@ -180,7 +180,7 @@ _ABORT_HANDLING_EXEMPT: dict[str, str] = {
         "EXPORT row failed, never a media file's status, and the build is idempotent (a rerun "
         "overwrites the same object key), so reject_on_worker_lost redelivers a killed run."
     ),
-    "app.tasks.live_assembly::live.assemble_archive": (
+    "app.tasks.live.live_assembly::live.assemble_archive": (
         "Reads a finished session's parts from the object store and has the engine encode them "
         "through the unary MediaService Render call (engine_client/media.py), never "
         "engine_client/stream.py or an Engine stage, so no raise_if_shutting_down checkpoint "

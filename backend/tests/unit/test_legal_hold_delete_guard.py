@@ -34,7 +34,7 @@ from fastapi import HTTPException
 from app.models.media import FileStatus
 from app.models.media import MediaFile
 from app.services.files import file_cleanup_service
-from app.tasks import cleanup
+from app.tasks.files import cleanup
 from tests.helpers import detail_dict
 
 #: The sweep window every test in this module measures against: a file whose

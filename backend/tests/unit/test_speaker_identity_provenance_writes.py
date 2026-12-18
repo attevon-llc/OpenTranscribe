@@ -36,8 +36,8 @@ from tests.fixtures.speaker_cleanup_seams import make_speaker
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams", "speaker_assignment_seams")
 
-_RENAME_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
-_UPDATE_TASK = "app.tasks.speaker_update_task.process_speaker_update_background.delay"
+_RENAME_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
+_UPDATE_TASK = "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
 
 
 def _fresh(db, speaker_id: int) -> Speaker:
@@ -303,7 +303,7 @@ def _assign_profile(actor, speaker, profile):
     actor.db.commit()
     with (
         patch(_RENAME_DELAY),
-        patch("app.tasks.speaker_update_task.process_speaker_update_background.delay"),
+        patch("app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"),
     ):
         return actor.post(
             f"/api/speaker-profiles/speakers/{speaker.uuid}/assign-profile",
@@ -576,7 +576,7 @@ def test_merging_two_speakers_leaves_the_survivors_identity_as_it_was(
     as_owner.db.commit()
 
     with (
-        patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
+        patch("app.tasks.speakers.speaker_merge_task.process_speaker_merge_background.delay"),
         patch("app.services.search.reindex_dispatch.dispatch_transcript_reindex"),
     ):
         response = as_owner.post(f"/api/speakers/{source.uuid}/merge/{target.uuid}")

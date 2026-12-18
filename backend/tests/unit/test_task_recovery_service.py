@@ -218,7 +218,7 @@ def test_abandoned_file_with_an_unfinished_transcription_is_reset_and_cleaned(
     # The reset refuses a file whose media is gone (#872); this fixture's media is present.
     monkeypatch.setattr("app.utils.file_retry.media_object_is_resolvable", lambda mf: True)
     monkeypatch.setattr(
-        "app.tasks.search_file_field_tasks.index_file_summary.delay", lambda *a: None
+        "app.tasks.search.search_file_field_tasks.index_file_summary.delay", lambda *a: None
     )
     media_file = _file(db_session, normal_user)
     _segments(db_session, media_file, count=3)
@@ -467,7 +467,7 @@ def test_a_long_pending_file_is_requeued_only_when_no_task_is_active(
 
 def _wire_recovery(monkeypatch, locks, problem_files_by_user, recovered):
     """Point the task at in-memory locks, no database, and a per-user file finder."""
-    from app.tasks import recovery
+    from app.tasks.jobs import recovery
 
     def _find(_db, user_id, organization_id):
         if user_id:

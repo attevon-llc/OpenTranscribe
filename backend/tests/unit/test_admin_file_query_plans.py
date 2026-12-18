@@ -440,7 +440,7 @@ def test_an_organizations_files_by_uuid_are_index_reads(seed_session, seed_handl
 def test_the_retention_preview_counts_once_and_lists_a_bounded_sample(seed_session):
     """``GET /admin/settings/retention-config/preview`` used to load every eligible file with
     its speakers to count them; now one aggregate over the library and the oldest hundred."""
-    from app.tasks.cleanup import retention_guard_pred
+    from app.tasks.files.cleanup import retention_guard_pred
 
     db = seed_session
     eligible = afq.retention_eligible_pred(30, False, retention_guard_pred())

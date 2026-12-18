@@ -192,7 +192,7 @@ class _Redis:
 @pytest.fixture
 def dispatch(monkeypatch) -> dict[str, Any]:
     from app.core import redis as core_redis
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     state: dict[str, Any] = {"redis": _Redis(), "calls": []}
 

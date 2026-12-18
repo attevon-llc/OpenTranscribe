@@ -24,7 +24,7 @@ from app.models.user import User
 from app.services.access.request_context import RequestContext
 from app.services.llm.llm_service import is_llm_available
 from app.services.llm.llm_settings_outage import llm_settings_outage_as_503
-from app.tasks.summary_retry import retry_summary_if_available
+from app.tasks.summaries.summary_retry import retry_summary_if_available
 
 logger = logging.getLogger(__name__)
 

@@ -335,7 +335,7 @@ def dispatch_purge(file_ids: Sequence[int]) -> None:
     """Queue the purge of files already made due. The hourly beat tick is the guarantee."""
     if not file_ids:
         return
-    from app.tasks.trash import purge_trash_now
+    from app.tasks.trash.trash import purge_trash_now
 
     try:
         purge_trash_now.delay(file_ids=[int(i) for i in file_ids])

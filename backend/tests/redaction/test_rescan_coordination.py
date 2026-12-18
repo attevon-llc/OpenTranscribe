@@ -68,7 +68,7 @@ class _Query:
 
 @pytest.fixture
 def queued(monkeypatch):
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     calls: list[dict] = []
 
@@ -115,7 +115,7 @@ def test_the_rescan_is_queued_with_the_debounce_countdown(queued):
 
 
 def test_a_failed_publish_never_raises(monkeypatch):
-    from app.tasks import redaction_task
+    from app.tasks.redaction import redaction_task
 
     def _boom(**_kw):
         raise ConnectionError("broker down")

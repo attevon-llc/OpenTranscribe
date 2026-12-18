@@ -435,7 +435,7 @@ def scan_watch_source(
     ``last_scan_*`` fields) for the outcome. Refuses with 400 on a disabled source,
     since a scan would import into a source the user has switched off.
     """
-    from app.tasks.watch_source_tasks import scan_single
+    from app.tasks.watch_sources.watch_source_tasks import scan_single
 
     source = _get_source_or_404(db, source_uuid, ctx)
     require_processing_allowed(

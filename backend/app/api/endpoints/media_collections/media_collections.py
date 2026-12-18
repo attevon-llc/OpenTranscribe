@@ -56,7 +56,7 @@ from app.services.holds.content_hold_queries import held_member_file_ids
 from app.services.media_collections.collection_queries import collection_name_taken_for_creator
 from app.services.media_collections.collection_queries import collection_name_taken_in_tenant_of
 from app.services.media_collections.collection_visibility import members_without_access
-from app.tasks.search_file_field_tasks import update_file_access_index_for_collection
+from app.tasks.search.search_file_field_tasks import update_file_access_index_for_collection
 from app.utils.websocket_notify import send_ws_event
 
 logger = logging.getLogger(__name__)

@@ -548,7 +548,7 @@ def test_retention_purge_leaves_no_residue(engine, admin_id, created):
     In-process only: ``POST /admin/settings/retention-config/run`` sweeps every expired
     file on the stack, which on a shared stack would destroy real data.
     """
-    from app.tasks.cleanup import _purge_expired_files
+    from app.tasks.files.cleanup import _purge_expired_files
 
     sf = _seed(engine, created, admin_id)
     reached, edge_rows = _assert_seed_reaches_every_store(engine, sf, include_owner=False)
@@ -625,7 +625,7 @@ def test_surviving_cluster_centroid_forgets_a_deleted_file(api, engine, admin_id
 
 
 def test_surviving_cluster_centroid_forgets_a_retention_purged_file(engine, admin_id, created):
-    from app.tasks.cleanup import _purge_expired_files
+    from app.tasks.files.cleanup import _purge_expired_files
 
     a, b, cluster = _seed_shared_pair(engine, created, admin_id)
     remaining = _assert_centroid_still_averages_both(cluster, a, b)

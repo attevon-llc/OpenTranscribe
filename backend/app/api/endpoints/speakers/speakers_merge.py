@@ -61,7 +61,7 @@ def merge_speakers(
     profile, clearing the MinIO video cache and refreshing analytics for both files — is
     handed to ``process_speaker_merge_background`` (issue #284 A2.6).
     """
-    from app.tasks.speaker_merge_task import process_speaker_merge_background
+    from app.tasks.speakers.speaker_merge_task import process_speaker_merge_background
 
     source_speaker = require_speaker_access(
         db,

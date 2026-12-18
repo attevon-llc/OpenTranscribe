@@ -1,4 +1,4 @@
-"""``app/tasks/summary_retry.py`` -- the failed-AI-summary retry helpers.
+"""``app/tasks/summaries/summary_retry.py`` -- the failed-AI-summary retry helpers.
 
 ``reset_summary_for_retry`` / ``retry_summary_if_available`` are called from
 ``POST /files/{file_uuid}/retry-summary`` (``api/endpoints/files/summary_status.py``).
@@ -53,8 +53,8 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.enums import FileStatus
 from app.models.media import MediaFile
-from app.tasks import summarization
-from app.tasks import summary_retry
+from app.tasks.summaries import summarization
+from app.tasks.summaries import summary_retry
 
 
 @pytest.fixture

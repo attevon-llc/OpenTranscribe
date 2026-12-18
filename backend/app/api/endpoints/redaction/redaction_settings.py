@@ -296,9 +296,9 @@ def trigger_redaction_reindex(
     One run at a time: while a run holds the reindex lease the answer is
     ``already_running`` and nothing is queued, so a double click cannot scan every file twice.
     """
-    from app.tasks.redaction_task import claim_reindex_run
-    from app.tasks.redaction_task import redaction_reindex_all_task
-    from app.tasks.redaction_task import release_reindex_claim
+    from app.tasks.redaction.redaction_task import claim_reindex_run
+    from app.tasks.redaction.redaction_task import redaction_reindex_all_task
+    from app.tasks.redaction.redaction_task import release_reindex_claim
 
     lease_id = claim_reindex_run()
     if lease_id is None:

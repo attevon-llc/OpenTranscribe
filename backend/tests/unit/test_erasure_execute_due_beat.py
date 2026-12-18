@@ -37,7 +37,7 @@ def test_the_tick_runs_the_scheduled_erasure_executor_and_sends_due_reminders(mo
     from app.db import session_utils
     from app.services.privacy import erasure_notifications
     from app.services.privacy import scheduled_erasure_service
-    from app.tasks.erasure_reconciliation import erasure_execute_due
+    from app.tasks.privacy.erasure_reconciliation import erasure_execute_due
 
     monkeypatch.setattr(
         scheduled_erasure_service,

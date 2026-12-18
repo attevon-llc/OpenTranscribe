@@ -572,7 +572,7 @@ def seed_complete_file(  # one linear recipe; splitting it hides the inventory
 
     # OpenSearch: the real indexing task writes the transcript doc and the chunk,
     # digest and summary planes, and creates the Task row and file_facts row on the way.
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     result = index_transcript_search_task.apply(args=(fid, seeded.file_uuid, owner_id)).get()
     if result.get("status") != "success":

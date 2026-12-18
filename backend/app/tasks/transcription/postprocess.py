@@ -369,7 +369,7 @@ def _dispatch_post_stage(gpu_result: dict, plan: PipelinePlan) -> bool:
     metering terminus. Returns True when queued: it then owns the temp WAV.
     """
     from app.services.transcription.pipeline_plan import post_stage_engine
-    from app.tasks.rediarize_task import rediarize_task
+    from app.tasks.diarization.rediarize_task import rediarize_task
 
     file_id, user_id = gpu_result["file_id"], gpu_result["user_id"]
     send_progress_notification(
@@ -410,7 +410,7 @@ def _dispatch_embedding_stage(gpu_result: dict) -> bool:
     beside it (``parallel_cloud``). It completes, notifies and meters the run. Returns True
     when queued: it then owns the temp WAV.
     """
-    from app.tasks.speaker_embedding_task import extract_speaker_embeddings_task
+    from app.tasks.speakers.speaker_embedding_task import extract_speaker_embeddings_task
 
     file_id, user_id = gpu_result["file_id"], gpu_result["user_id"]
     if not voiceprints_allowed(file_id):

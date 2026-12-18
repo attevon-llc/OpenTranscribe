@@ -206,7 +206,9 @@ async def _lifespan_body(app: FastAPI) -> AsyncIterator[None]:
     # Sync speaker profile data from PostgreSQL to OpenSearch. A worker task, once per boot
     # window: at scale the sync takes minutes and must not hold up API health (#1337).
     try:
-        from app.tasks.speaker_profile_sync_task import speaker_profile_opensearch_sync_task
+        from app.tasks.speakers.speaker_profile_sync_task import (
+            speaker_profile_opensearch_sync_task,
+        )
         from app.utils.boot_once import run_once_per_boot
 
         if run_once_per_boot("speaker_profile_sync_dispatch"):

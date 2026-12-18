@@ -101,7 +101,7 @@ def existing_file(engine) -> Iterator[int]:
 @pytest.fixture
 def old_clock(monkeypatch):
     """Make everything in the bucket look older than the grace period."""
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     real_now = sweeper._now
     monkeypatch.setattr(
@@ -162,7 +162,7 @@ def _put_out_of_scope(bucket: str) -> set[str]:
 def test_dry_run_lists_orphans_with_counts_and_bytes_and_deletes_nothing(
     bucket, existing_file, orphan_ids, old_clock
 ):
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     kept_bytes = _put_file(bucket, existing_file)
     orphan_bytes = {fid: _put_file(bucket, fid) for fid in orphan_ids}
@@ -188,7 +188,7 @@ def test_dry_run_lists_orphans_with_counts_and_bytes_and_deletes_nothing(
 def test_confirmed_sweep_removes_orphans_and_never_the_objects_of_an_existing_file(
     bucket, existing_file, orphan_ids, old_clock
 ):
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     _put_file(bucket, existing_file)
     for fid in orphan_ids:
@@ -211,7 +211,7 @@ def test_confirmed_sweep_removes_orphans_and_never_the_objects_of_an_existing_fi
 
 
 def test_force_never_overrides_an_empty_postgres_side(bucket, orphan_ids, old_clock, monkeypatch):
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     for fid in orphan_ids:
         _put_file(bucket, fid)
@@ -228,7 +228,7 @@ def test_force_never_overrides_an_empty_postgres_side(bucket, orphan_ids, old_cl
 def test_ratio_guard_refuses_a_large_share_and_force_overrides_it(
     bucket, existing_file, engine, old_clock
 ):
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     _put_file(bucket, existing_file)
     # 30 single-object orphans: above the 25-object floor and ~86% of the 35 file-shaped
@@ -255,7 +255,7 @@ def test_ratio_guard_refuses_a_large_share_and_force_overrides_it(
 
 def test_recent_objects_are_skipped(bucket, existing_file, orphan_ids):
     """No ``old_clock``: everything just uploaded is inside the grace period."""
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     _put_file(bucket, existing_file)
     _put_file(bucket, orphan_ids[0])
@@ -298,7 +298,7 @@ def test_a_file_whose_row_appears_after_the_snapshot_is_kept(
     bucket, engine, anchor_file_id, old_clock, monkeypatch
 ):
     """The window the pre-delete re-check closes: row created after the valid-id snapshot."""
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     with engine.begin() as conn:
         owner = conn.execute(text('SELECT id FROM "user" ORDER BY id LIMIT 1')).scalar_one()
@@ -353,7 +353,7 @@ def test_a_file_whose_row_appears_after_the_snapshot_is_kept(
 def real_redis_restored() -> Iterator[object]:
     """The stack's real Redis; the sweep's last-run key is put back as it was found."""
     from app.core.redis import get_redis
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     r = get_redis()
     before = r.get(sweeper._REDIS_LAST_RUN_KEY)
@@ -373,7 +373,7 @@ def test_the_task_audits_counters_only(
 ):
     from app.auth import audit as audit_module
     from app.auth.audit_events import AuditEventType
-    from app.tasks import storage_orphan_sweep_task as sweeper
+    from app.tasks.storage import storage_orphan_sweep_task as sweeper
 
     for fid in orphan_ids:
         _put_file(bucket, fid)

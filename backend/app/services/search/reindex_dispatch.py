@@ -110,7 +110,7 @@ def queue_transcript_reindex(
     claimed = False
     try:
         from app.core.redis import get_request_redis
-        from app.tasks.search_indexing_task import index_transcript_search_task
+        from app.tasks.search.search_indexing_task import index_transcript_search_task
 
         redis = get_request_redis()
         claimed = bool(redis.set(key, "1", nx=True, ex=TRANSCRIPT_REINDEX_DEBOUNCE_SECONDS))

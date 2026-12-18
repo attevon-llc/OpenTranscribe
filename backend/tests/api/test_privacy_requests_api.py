@@ -29,7 +29,7 @@ from app.models.speaker import SpeakerProfile
 from app.services.privacy import dsr_queries
 from app.services.privacy import export_queries
 from app.services.system.system_settings_service import set_setting
-from app.tasks import privacy_export_task
+from app.tasks.privacy import privacy_export_task
 from tests.fixtures.tag_world import make_user
 
 ME = "/api/privacy/me/requests"

@@ -436,7 +436,7 @@ def _dispatch_waveform_if_missing(
             media_file = db.query(MediaFile).filter(MediaFile.id == file_id).first()
             if media_file is None or media_file.waveform_data:
                 return
-        from app.tasks.waveform import generate_waveform_task
+        from app.tasks.media.waveform import generate_waveform_task
 
         generate_waveform_task.delay(
             file_id=file_id,

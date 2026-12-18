@@ -17,7 +17,7 @@ from app.legal.acceptance import record_acceptance
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 from app.models.watch_source import WatchSource
-from app.tasks import watch_source_tasks
+from app.tasks.watch_sources import watch_source_tasks
 
 pytestmark = pytest.mark.xdist_group("legal_processing_gate_settings")
 

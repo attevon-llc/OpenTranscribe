@@ -25,8 +25,8 @@ from app.core.queues import CPUPriority
 from app.models.media import MediaFile
 from app.models.system_settings import SystemSettings
 from app.startup import maintenance
-from app.tasks import thumbnail as thumbnail_tasks
-from app.tasks import thumbnail_migration as tm
+from app.tasks.media import thumbnail as thumbnail_tasks
+from app.tasks.media import thumbnail_migration as tm
 
 pytestmark = pytest.mark.unit
 

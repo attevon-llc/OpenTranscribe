@@ -1651,7 +1651,7 @@ export interface paths {
          *     Restores the container duration on rows the pre-#969 pipeline overwrote with
          *     the transcript's speech extent. ``dry_run=true`` (the default) reports what
          *     would change without writing anything or dispatching a reindex — see
-         *     ``app.tasks.recovery_tasks.media_duration_backfill`` for the full tiering,
+         *     ``app.tasks.storage.recovery_tasks.media_duration_backfill`` for the full tiering,
          *     safety guarantees, and why quarantined/legal-hold rows are never touched.
          */
         post: operations["start_media_duration_backfill_api_admin_media_duration_backfill_post"];

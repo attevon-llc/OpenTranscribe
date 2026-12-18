@@ -16,7 +16,7 @@ from fixtures.media_rows import add_media_file
 from sqlalchemy.exc import IntegrityError
 
 from app.models.media import MediaFile
-from app.tasks import thumbnail_migration as tm
+from app.tasks.media import thumbnail_migration as tm
 
 
 def _row(db_session, user, *, thumbnail_path: str, source_url: str | None) -> MediaFile:

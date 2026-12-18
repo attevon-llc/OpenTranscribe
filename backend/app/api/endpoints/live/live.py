@@ -43,7 +43,7 @@ from app.services.live import session_queries
 from app.services.live import sessions as service
 from app.services.live.errors import LiveSessionError
 from app.services.live.errors import SessionNotFoundError
-from app.tasks.live_handoff import PORTS
+from app.tasks.live.live_handoff import PORTS
 
 router = APIRouter()
 

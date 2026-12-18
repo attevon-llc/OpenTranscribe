@@ -314,7 +314,7 @@ def _dispatch_profile_rename_propagation(
     if not renames or not new_name:
         return
     try:
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         dispatch_speaker_rename(renames, new_name)
     except (KombuError, OSError) as exc:  # a committed rename must not 500 on dispatch

@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from app.core.constants import AUDIT_RETENTION_FLOOR_DAYS
 from app.db.roles import reconcile_app_role
-from app.tasks.audit_retention import prune_audit_tables
+from app.tasks.audit.audit_retention import prune_audit_tables
 from tests.unit._audit_rows import assert_refused
 from tests.unit._audit_rows import seed_audit_rows
 
@@ -72,7 +72,7 @@ def test_tables_outside_the_prunable_list_are_refused(db_session, normal_user):
 
 def test_the_sweep_task_does_nothing_while_retention_is_keep_forever(monkeypatch):
     from app.core.config import settings
-    from app.tasks.audit_retention import audit_retention_sweep
+    from app.tasks.audit.audit_retention import audit_retention_sweep
 
     monkeypatch.setattr(settings, "AUDIT_LOG_RETENTION_DAYS", 0)
     # The OpenSearch audit indices are pruned by the same setting since #1132: nothing either.

@@ -120,7 +120,7 @@ class TestProfileRenameOffloading:
 
         headers = {"Authorization": user_token_headers["Authorization"]}
         with patch(
-            "app.tasks.speaker_update_task.process_speaker_update_background.delay"
+            "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
         ) as delay_mock:
             resp = client.put(
                 f"/api/speakers/{edited.uuid}",
@@ -157,7 +157,7 @@ class TestProfileRenameOffloading:
 
         headers = {"Authorization": user_token_headers["Authorization"]}
         with patch(
-            "app.tasks.speaker_update_task.process_speaker_update_background.delay"
+            "app.tasks.speakers.speaker_update_task.process_speaker_update_background.delay"
         ) as delay_mock:
             resp = client.put(
                 f"/api/speakers/{speaker.uuid}",
@@ -209,7 +209,7 @@ class TestMergeOffloading:
 
         headers = {"Authorization": user_token_headers["Authorization"]}
         with patch(
-            "app.tasks.speaker_merge_task.process_speaker_merge_background.delay"
+            "app.tasks.speakers.speaker_merge_task.process_speaker_merge_background.delay"
         ) as delay_mock:
             resp = client.post(f"/api/speakers/{source_uuid}/merge/{target.uuid}", headers=headers)
 
@@ -249,7 +249,7 @@ class TestMergeOffloading:
         """Celery kwargs must survive the JSON broker serializer."""
         import json
 
-        from app.tasks.speaker_merge_task import process_speaker_merge_background
+        from app.tasks.speakers.speaker_merge_task import process_speaker_merge_background
 
         assert process_speaker_merge_background.name == "process_speaker_merge_background"
         json.dumps(
@@ -270,4 +270,4 @@ class TestMergeOffloading:
 
         routes = celery_app.conf.task_routes
         assert "process_speaker_merge_background" in routes
-        assert "app.tasks.speaker_merge_task" in celery_app.conf.include
+        assert "app.tasks.speakers.speaker_merge_task" in celery_app.conf.include

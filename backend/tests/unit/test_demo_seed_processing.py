@@ -53,7 +53,7 @@ def test_a_video_goes_through_the_production_thumbnail_task(monkeypatch):
         seen.append(kwargs)
         return SimpleNamespace(result={"success": True})
 
-    from app.tasks import thumbnail
+    from app.tasks.media import thumbnail
 
     monkeypatch.setattr(thumbnail.generate_thumbnail_task, "apply", apply)
 
@@ -62,7 +62,7 @@ def test_a_video_goes_through_the_production_thumbnail_task(monkeypatch):
 
 
 def test_a_failed_thumbnail_is_reported_and_audio_is_skipped(monkeypatch):
-    from app.tasks import thumbnail
+    from app.tasks.media import thumbnail
 
     monkeypatch.setattr(
         thumbnail.generate_thumbnail_task,

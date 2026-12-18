@@ -206,7 +206,7 @@ def run_mirror_now(
     """
     from app.core.queues import CeleryQueues
     from app.core.queues import DownloadPriority
-    from app.tasks.backup_tasks import run_media_mirror
+    from app.tasks.backup.backup_tasks import run_media_mirror
 
     task = run_media_mirror.apply_async(
         queue=CeleryQueues.DOWNLOAD, priority=DownloadPriority.PLAYLIST

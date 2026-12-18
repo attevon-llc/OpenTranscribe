@@ -143,7 +143,7 @@ def update_garbage_cleanup_configuration(
 
 def _retention_eligible(retention_days: int, delete_error_files: bool) -> ColumnElement[bool]:
     """Files a retention run would delete, under the sweep's own never-take guard."""
-    from app.tasks.cleanup import retention_guard_pred
+    from app.tasks.files.cleanup import retention_guard_pred
 
     return retention_eligible_pred(retention_days, delete_error_files, retention_guard_pred())
 

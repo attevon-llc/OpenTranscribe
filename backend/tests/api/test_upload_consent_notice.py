@@ -153,7 +153,7 @@ def test_a_decline_is_recorded_and_needs_no_notice_even_when_consent_is_required
 
 
 def test_the_owner_changing_the_state_later_adds_one_record_per_change(as_owner, monkeypatch):
-    from app.tasks.privacy_purge_task import privacy_purge_task
+    from app.tasks.privacy.privacy_purge_task import privacy_purge_task
 
     monkeypatch.setattr(privacy_purge_task, "apply_async", lambda *a, **k: None)
     file_uuid = _prepare(as_owner, voiceprint_consent="granted").json()["file_id"]

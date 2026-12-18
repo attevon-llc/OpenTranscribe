@@ -15,7 +15,7 @@ from app.services.jobs.dispatch_priority import download_priority
 from app.services.media_sources.media_download_service import MediaDownloadService
 from app.services.media_sources.protected_media_types import MediaRequest
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
-from app.tasks.youtube_processing import process_youtube_url_task
+from app.tasks.media_sources.youtube_processing import process_youtube_url_task
 from app.utils.task_secret_handoff import discard_task_secret
 from app.utils.task_secret_handoff import media_credentials_context
 from app.utils.task_secret_handoff import stash_task_secret

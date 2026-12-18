@@ -1,4 +1,4 @@
-"""Tests for ``app/tasks/utility.py`` — the periodic GPU-stats task.
+"""Tests for ``app/tasks/system/utility.py`` — the periodic GPU-stats task.
 
 ``system.update_gpu_stats`` runs from beat every 5 minutes on the CPU worker, parses
 ``nvidia-smi`` output, and is the **only** producer of the ``gpu_stats`` Redis key and the
@@ -42,7 +42,7 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.config import settings
-from app.tasks import utility
+from app.tasks.system import utility
 from app.utils import gpu_stats as gpu_stats_module
 from app.utils.gpu_stats import _safe_float
 from app.utils.gpu_stats import query_gpu_stats

@@ -1,4 +1,4 @@
-"""Tests for ``app/tasks/recovery_tasks.py`` — the post-data-loss re-ingestion tasks.
+"""Tests for ``app/tasks/storage/recovery_tasks.py`` — the post-data-loss re-ingestion tasks.
 
 These two tasks exist because this deployment lost its Postgres and OpenSearch volumes
 while 484 GB of media survived in MinIO. They run against the *irreplaceable* remainder, and
@@ -37,8 +37,8 @@ from typing import cast
 import pytest
 
 from app.models.media import MediaFile
-from app.tasks import recovery_tasks
-from app.tasks.recovery_tasks import _looks_unenriched
+from app.tasks.storage import recovery_tasks
+from app.tasks.storage.recovery_tasks import _looks_unenriched
 
 
 class _Row:
@@ -704,7 +704,7 @@ def test_quarantined_or_legal_hold_rows_are_never_touched(
 def test_updated_files_are_dispatched_for_reindexing(monkeypatch, db_session, normal_user):
     """Issue #969: duration is indexed and copied into every chunk's metadata."""
     import app.services.storage.minio_service as minio_service
-    import app.tasks.search_indexing_task as search_indexing_task
+    import app.tasks.search.search_indexing_task as search_indexing_task
 
     monkeypatch.setattr(
         minio_service, "get_internal_presigned_url", lambda path, expires=3600: f"https://x/{path}"

@@ -114,7 +114,7 @@ class TestSpeakerAttributeTaskWiring:
     ):
         from app.models.media import TranscriptSegment
         from app.models.speaker import Speaker
-        from app.tasks import speaker_attribute_task as sat
+        from app.tasks.speakers import speaker_attribute_task as sat
 
         db = bridge_session
         owner = _mk_user(db)
@@ -167,7 +167,7 @@ class TestSpeakerAttributeTaskWiring:
 
 class TestSpeakerClusteringWiring:
     def test_cluster_speakers_for_file_complete_uses_file_uuid(self, bridge_session, monkeypatch):
-        from app.tasks import speaker_clustering as sc
+        from app.tasks.clustering import speaker_clustering as sc
 
         db = bridge_session
         owner = _mk_user(db)
@@ -249,7 +249,7 @@ class TestFileCreatedSite:
 def _run_speaker_merge(db, monkeypatch, *, quarantined: bool) -> list[tuple]:
     """Run the real merge background task for one file; return the WS events it sent."""
     from app.models.speaker import Speaker
-    from app.tasks import speaker_merge_task as smt
+    from app.tasks.speakers import speaker_merge_task as smt
 
     owner = _mk_user(db)
     file = _mk_file(db, owner=owner, quarantined=quarantined)
@@ -308,7 +308,7 @@ class TestSpeakerMergeDisplayNameLeak:
 def _run_speaker_update(db, monkeypatch, *, quarantined: bool) -> list[tuple]:
     """Run the real speaker-update background task for one file; return the WS events it sent."""
     from app.models.speaker import Speaker
-    from app.tasks import speaker_update_task as sut
+    from app.tasks.speakers import speaker_update_task as sut
 
     owner = _mk_user(db)
     file = _mk_file(db, owner=owner, quarantined=quarantined)
@@ -384,7 +384,7 @@ class TestRenamePropagationMultiFile:
         stopped regenerating in this test. The real reader keeps the contract in sync.
         ``stamped`` (file_uuid -> {plane: availability}) records what each plane was told.
         """
-        from app.tasks import rename_digest_task as rpt
+        from app.tasks.search import rename_digest_task as rpt
 
         record: dict[str, dict[str, str]] = {} if stamped is None else stamped
 

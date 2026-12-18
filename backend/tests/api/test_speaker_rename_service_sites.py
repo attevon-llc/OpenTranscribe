@@ -42,7 +42,7 @@ from app.models.speaker import SpeakerProfile
 # behaviour is covered by test_deletion_residue_live.
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")
 
-_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
+_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
 
 
 def _media_file(db_session, user, name: str) -> MediaFile:

@@ -224,7 +224,7 @@ def _summary_inputs(mf: MediaFile) -> dict[str, Any]:
 
 
 def _run_summary(mf: MediaFile, svc: LLMService):
-    from app.tasks import summarization
+    from app.tasks.summaries import summarization
 
     with patch.object(LLMService, "create_from_user_settings", return_value=svc):
         return summarization._generate_llm_summary(_summary_inputs(mf))
@@ -256,7 +256,7 @@ def test_summary_failure_still_records_spent_tokens(db_session, org_file):
 
 
 def _run_speaker(mf: MediaFile, svc: LLMService):
-    from app.tasks import speaker_identification_task as sit
+    from app.tasks.speakers import speaker_identification_task as sit
 
     with patch.object(sit, "_create_llm_service", return_value=svc):
         return sit._generate_predictions(
@@ -292,7 +292,7 @@ def test_speaker_id_failure_still_records(db_session, org_file):
 
 
 def _run_topics(mf: MediaFile, svc: LLMService):
-    from app.tasks import topic_extraction as te
+    from app.tasks.summaries import topic_extraction as te
 
     class FakeExtraction:
         """Stands in for the DB-heavy extractor; makes one real provider call."""

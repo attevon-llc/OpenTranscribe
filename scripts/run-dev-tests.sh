@@ -426,7 +426,7 @@ if [[ "$RUN_BACKEND" == "true" || "$RUN_E2E" == "true" || "$WITH_GPU_DIARIZATION
     # worker leaves /health green for hours while every task dispatched to the cpu queue sits
     # forever; that produced a 51-minute run of confusing test failures with no clear cause.
     # Cheapest honest check: dispatch the existing, already-lightweight system.update_gpu_stats
-    # task (backend/app/tasks/utility.py, routed to the "cpu" queue, already fired every 5
+    # task (backend/app/tasks/system/utility.py, routed to the "cpu" queue, already fired every 5
     # minutes by celery beat) and require it completes within a few seconds, not the 300s
     # file-processing timeout — this must fail FAST, not eventually.
     CPU_WORKER_CONTAINER="$(overlay_container_name celery-cpu-worker)"

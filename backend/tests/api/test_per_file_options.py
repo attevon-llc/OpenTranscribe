@@ -69,7 +69,7 @@ def dispatch_calls(monkeypatch):
 
 @pytest.fixture
 def rediarize_calls(monkeypatch):
-    from app.tasks import rediarize_task
+    from app.tasks.diarization import rediarize_task
 
     calls: list[tuple[tuple, dict]] = []
     monkeypatch.setenv("SKIP_CELERY", "False")

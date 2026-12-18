@@ -33,7 +33,7 @@ from app.models.media import TranscriptSegment
 from app.models.user import User
 from app.services.chat.mapreduce import DigestScopeHits
 from app.services.chat.mapreduce import scope_digest_hits
-from app.tasks.search_maintenance_task import _dispatch_facts_backfill
+from app.tasks.search.search_maintenance_task import _dispatch_facts_backfill
 
 
 def _make_user(db_session) -> User:
@@ -124,7 +124,7 @@ def test_a_completed_file_with_no_facts_row_is_dispatched(db_session, monkeypatc
 
     dispatched: list[int] = []
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id, pipeline_task_id=None, priority=None: dispatched.append(file_id),
     )
 
@@ -147,7 +147,7 @@ def test_a_file_that_already_has_facts_is_not_dispatched(db_session, monkeypatch
 
     dispatched: list[int] = []
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id, pipeline_task_id=None, priority=None: dispatched.append(file_id),
     )
 
@@ -169,7 +169,7 @@ def test_a_completed_file_with_no_segments_is_not_dispatched(db_session, monkeyp
 
     dispatched: list[int] = []
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id, pipeline_task_id=None, priority=None: dispatched.append(file_id),
     )
 
@@ -189,7 +189,7 @@ def test_the_batch_size_bounds_dispatch_to_the_most_recently_completed_files(
 
     dispatched: list[int] = []
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id, pipeline_task_id=None, priority=None: dispatched.append(file_id),
     )
 
@@ -210,7 +210,7 @@ def test_a_zero_batch_size_dispatches_nothing_even_with_a_real_backlog(db_sessio
     must still report the backlog while ``facts_backfill_dispatched`` stays 0."""
     dispatched: list[int] = []
     monkeypatch.setattr(
-        "app.tasks.ingest_artifacts_task.dispatch_file_facts",
+        "app.tasks.ingest_artifacts.ingest_artifacts_task.dispatch_file_facts",
         lambda file_id, pipeline_task_id=None, priority=None: dispatched.append(file_id),
     )
     user = _make_user(db_session)

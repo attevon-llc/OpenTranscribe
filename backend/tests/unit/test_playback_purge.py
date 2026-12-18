@@ -19,7 +19,7 @@ from app.core.celery_routing import TASK_ROUTES
 from app.engine_client import playback as engine_playback
 from app.services.files import file_cleanup_service as cleanup
 from app.services.playback import purge_service
-from app.tasks import playback_purge
+from app.tasks.playback import playback_purge
 
 pytestmark = pytest.mark.unit
 

@@ -253,7 +253,7 @@ def test_problem_file_sweep_for_a_user_request_stays_in_its_tenant(
 
 
 def test_request_recovery_passes_the_active_tenant(client, world, monkeypatch):
-    from app.tasks import recovery
+    from app.tasks.jobs import recovery
 
     w = world
     captured: dict = {}
@@ -414,7 +414,7 @@ def test_transcription_vocabulary_comes_from_the_files_tenant(world):
 def test_retroactive_auto_label_only_picks_files_of_the_active_tenant(
     world, relation, stamped, visible
 ):
-    from app.tasks.auto_labeling import pending_suggestion_ids
+    from app.tasks.tags.auto_labeling import pending_suggestion_ids
 
     w = world
     media_file = _mk_file(w.db, w.alice, _row_org(w, stamped))
@@ -429,7 +429,7 @@ def test_retroactive_auto_label_only_picks_files_of_the_active_tenant(
 
 
 def test_retroactive_auto_label_endpoint_passes_the_active_tenant(client, world, monkeypatch):
-    from app.tasks import auto_labeling
+    from app.tasks.tags import auto_labeling
 
     w = world
     captured: dict = {}
@@ -607,7 +607,7 @@ def test_bulk_export_job_is_bound_to_the_user_who_prepared_it(client, world):
 
 def test_bulk_export_prepare_issues_a_job_bound_to_the_caller(client, world, monkeypatch):
     from app.api.endpoints.files.subtitles import bulk_job_owned_by
-    from app.tasks import media_download
+    from app.tasks.files import media_download
 
     w = world
     media_file = _mk_file(w.db, w.alice, w.org_a.id)

@@ -111,7 +111,7 @@ def test_dispatch_reindex_dispatches_the_triggering_user_even_with_no_files(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
@@ -133,7 +133,7 @@ def test_dispatch_reindex_covers_every_owner_of_a_completed_file_not_just_the_ca
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
@@ -157,7 +157,7 @@ def test_dispatch_reindex_triggering_user_is_dispatched_first(db_session, normal
         return MagicMock(id=f"task-{kwargs['user_id']}")
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", side_effect=_record),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", side_effect=_record),
     ):
         # Use the higher-numbered user as the trigger so "first" cannot be
         # explained by ascending id order alone.
@@ -181,7 +181,7 @@ def test_dispatch_reindex_deduplicates_multiple_completed_files_from_the_same_ow
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
@@ -204,7 +204,7 @@ def test_dispatch_reindex_ignores_owners_whose_files_are_not_completed(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(triggered_by=normal_user.id, db=db_session)
 
@@ -227,7 +227,7 @@ def test_dispatch_reindex_with_a_named_scope_covers_exactly_those_owners(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(
             triggered_by=normal_user.id,
@@ -253,7 +253,7 @@ def test_dispatch_reindex_drops_a_named_owner_with_an_empty_file_list(
     fake_delay = MagicMock(side_effect=lambda **kw: MagicMock(id=f"task-{kw['user_id']}"))
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", fake_delay),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", fake_delay),
     ):
         result = dispatch_reindex_for_every_owner(
             triggered_by=normal_user.id,
@@ -291,7 +291,7 @@ def test_dispatch_reindex_raises_when_delay_fails_and_message_reports_partial_pr
         raise RuntimeError("Retry limit exceeded while trying to reconnect to the broker")
 
     with (
-        patch("app.tasks.reindex_task.reindex_transcripts_task.delay", side_effect=_boom),
+        patch("app.tasks.search.reindex_task.reindex_transcripts_task.delay", side_effect=_boom),
         caplog.at_level(logging.ERROR),
     ):
         with pytest.raises(ReindexDispatchError) as exc_info:

@@ -81,7 +81,7 @@ store or *destroy* it (`reset()`), and the store has no self-healing path once d
 - `POST /api/files/{uuid}/summarize` (`backend/app/api/endpoints/summaries/summarization.py:61-202`)
   dispatches **only** `summarize_transcript_task`. Nothing else.
 - Tags and collections come from a different step: `extract_topics_task`
-  (`backend/app/tasks/topic_extraction.py:251`, `ai.extract_topics`) writes a `TopicSuggestion`
+  (`backend/app/tasks/summaries/topic_extraction.py:251`, `ai.extract_topics`) writes a `TopicSuggestion`
   row and, inside the same write, `AutoLabelService.auto_apply_suggestions` applies the
   high-confidence ones as `source="auto_ai"` tags/collection memberships
   (`services/topic_extraction_service.py:726-747`). Auto-apply is **additive only**

@@ -41,7 +41,7 @@ def _allow_the_loopback_mock(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def identify(db_session, normal_user, monkeypatch: pytest.MonkeyPatch, mock_llm_url: str):
     """Run the real task against the mock; returns ``(run, calls)``."""
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     root = mock_llm_url.removesuffix("/v1")
     requests.post(f"{root}/_mock/requests/clear", timeout=10)

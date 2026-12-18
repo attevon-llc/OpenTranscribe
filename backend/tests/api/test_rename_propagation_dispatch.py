@@ -21,9 +21,9 @@ from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerProfile
 
-_DELAY = "app.tasks.rename_propagation_task.propagate_speaker_rename.delay"
-_TITLE_DELAY = "app.tasks.rename_propagation_task.propagate_title_rename.delay"
-_DIGEST_DELAY = "app.tasks.rename_propagation_task.regenerate_rename_digests.delay"
+_DELAY = "app.tasks.search.rename_propagation_task.propagate_speaker_rename.delay"
+_TITLE_DELAY = "app.tasks.search.rename_propagation_task.propagate_title_rename.delay"
+_DIGEST_DELAY = "app.tasks.search.rename_propagation_task.regenerate_rename_digests.delay"
 
 
 def _make_media_file(db_session, user, name: str) -> MediaFile:
@@ -667,7 +667,7 @@ class TestDispatchHelper:
         Four separate tasks would each rewrite the same file-level ``speakers``
         array and lose to the next on version conflict.
         """
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         file_a, file_b = str(uuid_mod.uuid4()), str(uuid_mod.uuid4())
         with patch(_DELAY) as delay_mock:
@@ -688,7 +688,7 @@ class TestDispatchHelper:
         }
 
     def test_incomplete_and_already_current_entries_are_dropped(self):
-        from app.tasks.rename_propagation_task import dispatch_speaker_rename
+        from app.tasks.search.rename_propagation_task import dispatch_speaker_rename
 
         file_uuid = str(uuid_mod.uuid4())
         with patch(_DELAY) as delay_mock:
@@ -869,7 +869,7 @@ class TestSpeakerIdentificationPredictionPropagation:
     ):
         from contextlib import contextmanager
 
-        from app.tasks.speaker_identification_task import _store_speaker_predictions
+        from app.tasks.speakers.speaker_identification_task import _store_speaker_predictions
 
         media_file = _make_media_file(db_session, normal_user, "llm-prediction")
         speaker = _make_speaker(db_session, normal_user, media_file, "SPEAKER_01")
@@ -890,7 +890,7 @@ class TestSpeakerIdentificationPredictionPropagation:
 
         with (
             patch(
-                "app.tasks.speaker_identification_task.session_scope",
+                "app.tasks.speakers.speaker_identification_task.session_scope",
                 _yield_test_session,
             ),
             patch(_DELAY) as delay_mock,
@@ -913,7 +913,7 @@ class TestSpeakerIdentificationPredictionPropagation:
         LLM identification run, not just extra noise."""
         from contextlib import contextmanager
 
-        from app.tasks.speaker_identification_task import _store_speaker_predictions
+        from app.tasks.speakers.speaker_identification_task import _store_speaker_predictions
 
         media_file = _make_media_file(db_session, normal_user, "llm-weak-prediction")
         speaker = _make_speaker(db_session, normal_user, media_file, "SPEAKER_01")
@@ -934,7 +934,7 @@ class TestSpeakerIdentificationPredictionPropagation:
 
         with (
             patch(
-                "app.tasks.speaker_identification_task.session_scope",
+                "app.tasks.speakers.speaker_identification_task.session_scope",
                 _yield_test_session,
             ),
             patch(_DELAY) as delay_mock,
@@ -955,7 +955,7 @@ class TestTaskWiring:
         """A task with no ``task_routes`` entry raises at dispatch."""
         from app.core.celery import celery_app
 
-        assert "app.tasks.rename_propagation_task" in celery_app.conf.include
+        assert "app.tasks.search.rename_propagation_task" in celery_app.conf.include
         for name in ("propagate_speaker_rename", "propagate_title_rename"):
             assert name in celery_app.conf.task_routes
             assert celery_app.conf.task_routes[name] == {"queue": "cpu"}
@@ -963,8 +963,8 @@ class TestTaskWiring:
     def test_task_arguments_survive_the_json_broker_serializer(self):
         import json
 
-        from app.tasks.rename_propagation_task import propagate_speaker_rename
-        from app.tasks.rename_propagation_task import propagate_title_rename
+        from app.tasks.search.rename_propagation_task import propagate_speaker_rename
+        from app.tasks.search.rename_propagation_task import propagate_title_rename
 
         assert propagate_speaker_rename.name == "propagate_speaker_rename"
         assert propagate_title_rename.name == "propagate_title_rename"

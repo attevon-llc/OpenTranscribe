@@ -16,7 +16,7 @@ import pytest
 
 from app.scripts.corpus_injection import injector
 from app.services.search import index_retry
-from app.tasks import search_indexing_task
+from app.tasks.search import search_indexing_task
 
 pytestmark = pytest.mark.unit
 

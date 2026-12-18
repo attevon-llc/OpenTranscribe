@@ -175,7 +175,7 @@ def redrive_waiting(
 
     Args:
         db: The session.
-        targets: Task type -> how to re-send it (``app.tasks.engine_role_targets``).
+        targets: Task type -> how to re-send it (``app.tasks.engine_roles.engine_role_targets``).
         batch: Rows re-sent (or given up) at most per pass.
         spacing_s: Seconds between two dispatches of the pass.
         max_redrives: Re-drives of one row before it is failed for good.

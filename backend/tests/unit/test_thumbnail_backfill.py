@@ -6,7 +6,7 @@ import contextlib
 import uuid as uuid_pkg
 
 from app.models.media import MediaFile
-from app.tasks import thumbnail_migration
+from app.tasks.media import thumbnail_migration
 
 
 def _file(db, owner, *, content_type="video/mp4", status="completed", thumb=None):
@@ -42,7 +42,7 @@ def test_only_completed_video_files_without_a_thumbnail_are_dispatched(
     dispatched: list[tuple] = []
     monkeypatch.setattr(thumbnail_migration, "session_scope", scope)
     monkeypatch.setattr(
-        "app.tasks.thumbnail.generate_thumbnail_task.apply_async",
+        "app.tasks.media.thumbnail.generate_thumbnail_task.apply_async",
         lambda args, **kw: dispatched.append(args),
     )
 

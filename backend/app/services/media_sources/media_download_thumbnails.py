@@ -192,7 +192,7 @@ def _get_thumbnail_with_fallback(
         logger.exception(f"Error downloading media thumbnail: {e}")
 
     try:
-        from app.tasks.thumbnail import generate_thumbnail_task
+        from app.tasks.media.thumbnail import generate_thumbnail_task
 
         generate_thumbnail_task.delay(
             file_id=media_file_id,

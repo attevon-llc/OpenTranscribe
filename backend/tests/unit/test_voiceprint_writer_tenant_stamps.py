@@ -22,7 +22,7 @@ import pytest
 
 from app.core.embedding_models import PYANNOTE_EMBEDDING_DIMENSION_V4
 from app.services.opensearch_service import speaker_write
-from app.tasks import speaker_merge_task
+from app.tasks.speakers import speaker_merge_task
 
 DIM = PYANNOTE_EMBEDDING_DIMENSION_V4
 
@@ -160,7 +160,7 @@ def test_a_prepared_file_carries_the_organization_of_its_media_file_row(
     privacy_world, normal_user, monkeypatch, in_org
 ):
     from app.models.media import TranscriptSegment
-    from app.tasks import migration_pipeline
+    from app.tasks.embeddings import migration_pipeline
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
     org_id = privacy_world.new_org().id if in_org else None

@@ -134,7 +134,7 @@ def _ours(incomplete, media_file):
 def test_skipped_topic_extraction_leaves_no_in_progress_row(
     db_session, normal_user, system_llm, monkeypatch
 ):
-    from app.tasks import topic_extraction as tex
+    from app.tasks.summaries import topic_extraction as tex
 
     system_llm(LLM_PROVIDER="anthropic")  # provider named, no API key
 

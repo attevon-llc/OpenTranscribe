@@ -16,7 +16,7 @@ from datetime import datetime
 import pytest
 
 from app.services.system import system_settings_service
-from app.tasks import cleanup
+from app.tasks.files import cleanup
 
 pytestmark = pytest.mark.xdist_group("retention_system_settings")
 

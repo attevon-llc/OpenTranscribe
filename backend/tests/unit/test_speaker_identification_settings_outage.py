@@ -19,7 +19,7 @@ LEAK_MARKER = "SELECT secret_column FROM user_llm_settings"
 
 @pytest.fixture
 def identification_task(db_session, monkeypatch):
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     tracker = ScopeTracker(db_session)
     monkeypatch.setattr(sid, "session_scope", tracker.scope)
@@ -57,7 +57,7 @@ def test_a_failed_redaction_deferral_records_a_database_error_by_class_name(
     db_session, normal_user, identification_task, monkeypatch
 ):
     """The not-ready branch re-reports whatever the deferral raised; SQL text must not leak."""
-    from app.tasks import speaker_identification_task as sid
+    from app.tasks.speakers import speaker_identification_task as sid
 
     media_file, _ = make_transcribed_file(db_session, normal_user)
 

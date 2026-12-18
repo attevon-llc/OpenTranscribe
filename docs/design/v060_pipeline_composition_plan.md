@@ -566,7 +566,7 @@ def rediarize_task(self, file_uuid, min_speakers=None, max_speakers=None, num_sp
   failure of a configured engine stays non-fatal (transcript kept, no speakers), matching
   `cloud_asr.py:166-169`, and records `diarization_provider=None` so the UI shows nothing ran.
 - Routing: `queue = gpu_preferred_queue()` for `local`, `CeleryQueues.CLOUD_ASR` otherwise.
-  Confirm `celery-cloud-asr-worker`'s import list includes `app.tasks.rediarize_task`
+  Confirm `celery-cloud-asr-worker`'s import list includes `app.tasks.diarization.rediarize_task`
   (`core/celery.py` include) and that the module has no model-loading top-level import.
 - Manual "rediarize" reprocess stage (`api/endpoints/files/reprocess.py`): uses the user's current
   plan engine (decided Q9; `asr` -> `local` on the full image; on lite `asr`/`local` -> 409

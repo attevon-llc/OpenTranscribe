@@ -27,7 +27,7 @@ async def _initialize_neural_search() -> None:
 
     Waits for OpenSearch to come up, then runs the same idempotent
     :func:`~app.services.search.neural_bootstrap.ensure_neural_search_bootstrap` that
-    ``app.tasks.search_maintenance_task.neural_search_bootstrap_task`` runs every 10 minutes
+    ``app.tasks.search.search_maintenance_task.neural_search_bootstrap_task`` runs every 10 minutes
     from Celery beat. This is no longer the only attempt: a cold or slow OpenSearch boot that
     outlasts this one shot self-heals on the next beat tick instead of losing neural search
     permanently. All the actual bootstrap logic (adopting the registered ML Commons model,
@@ -51,7 +51,7 @@ async def _initialize_neural_search() -> None:
         await asyncio.sleep(NEURAL_BOOTSTRAP_STARTUP_DELAY_SECONDS)
 
         from app.services.search.neural_bootstrap import ensure_neural_search_bootstrap
-        from app.tasks.search_maintenance_task import NEURAL_BOOTSTRAP_LOCK_KEY
+        from app.tasks.search.search_maintenance_task import NEURAL_BOOTSTRAP_LOCK_KEY
         from app.utils.task_lock import task_lock_manager
 
         # `run_once_per_boot` above only stops N replicas booting together from

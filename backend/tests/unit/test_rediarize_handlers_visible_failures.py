@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.tasks import rediarize_task
+from app.tasks.diarization import rediarize_task
 
 
 def _traceback_logged(caplog, fragment: str) -> bool:

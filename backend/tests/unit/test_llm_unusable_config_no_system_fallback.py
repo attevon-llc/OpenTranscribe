@@ -191,7 +191,7 @@ class TestControls:
 
 class TestTaskPathsSendNothing:
     def test_summary_task_does_not_touch_system_provider_or_send_text(self, cloud_system_provider):
-        from app.tasks import summarization
+        from app.tasks.summaries import summarization
 
         inputs = {
             "user_id": 1,
@@ -213,7 +213,7 @@ class TestTaskPathsSendNothing:
         send.assert_not_called()
 
     def test_summary_availability_probe_is_false(self, cloud_system_provider):
-        from app.tasks import summarization
+        from app.tasks.summaries import summarization
 
         probe = summarization._llm_is_configured
         with (
@@ -224,7 +224,7 @@ class TestTaskPathsSendNothing:
         system.assert_not_called()
 
     def test_speaker_task_helper_skips(self, cloud_system_provider):
-        from app.tasks import speaker_identification_task as sit
+        from app.tasks.speakers import speaker_identification_task as sit
 
         with (
             patch("app.db.base.SessionLocal", return_value=_db(_pointer("7"), None)),

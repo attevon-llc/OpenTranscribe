@@ -17,8 +17,8 @@ import pytest
 
 from app.api.endpoints.speakers import speaker_update
 from app.api.endpoints.speakers import speakers_profile_workflow
-from app.tasks import speaker_clustering
-from app.tasks import speaker_merge_task
+from app.tasks.clustering import speaker_clustering
+from app.tasks.speakers import speaker_merge_task
 from tests.fixtures.privacy_switches import file_in
 from tests.fixtures.privacy_switches import make_org
 from tests.fixtures.privacy_switches import note

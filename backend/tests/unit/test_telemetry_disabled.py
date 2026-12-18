@@ -469,7 +469,7 @@ def report_sends(monkeypatch):
 
 
 def _run_report_task() -> str:
-    from app.tasks.telemetry import usage_report_task
+    from app.tasks.system.telemetry import usage_report_task
 
     result: dict[str, str] = usage_report_task.run()
     return result["status"]

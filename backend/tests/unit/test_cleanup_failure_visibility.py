@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.tasks import cleanup
+from app.tasks.files import cleanup
 
 
 def _has_traceback(caplog, fragment: str) -> bool:

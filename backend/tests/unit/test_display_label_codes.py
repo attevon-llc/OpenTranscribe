@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from sqlalchemy.exc import OperationalError
 
-from app.tasks import opensearch_integrity_task as integrity
+from app.tasks.search import opensearch_integrity_task as integrity
 
 
 def test_index_overview_entries_carry_a_kind_code():

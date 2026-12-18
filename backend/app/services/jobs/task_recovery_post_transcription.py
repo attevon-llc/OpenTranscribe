@@ -61,7 +61,7 @@ class TaskRecoveryPostTranscriptionMixin:
             # 1. Analytics (no LLM needed)
             if incomplete.missing_analytics:
                 try:
-                    from app.tasks.analytics import analyze_transcript_task
+                    from app.tasks.files.analytics import analyze_transcript_task
 
                     result = analyze_transcript_task.delay(file_uuid=file_uuid)
                     stats["analytics_dispatched"] += 1
@@ -107,7 +107,7 @@ class TaskRecoveryPostTranscriptionMixin:
                     from app.services.summaries.summary_template_resolution import (
                         template_for_redispatch,
                     )
-                    from app.tasks.summarization import summarize_transcript_task
+                    from app.tasks.summaries.summarization import summarize_transcript_task
 
                     media_file = db.get(MediaFile, incomplete.media_file_id)
                     result = summarize_transcript_task.delay(
@@ -134,7 +134,7 @@ class TaskRecoveryPostTranscriptionMixin:
             # 4. Topic extraction
             if incomplete.missing_topics:
                 try:
-                    from app.tasks.topic_extraction import extract_topics_task
+                    from app.tasks.summaries.topic_extraction import extract_topics_task
 
                     result = extract_topics_task.delay(file_uuid=file_uuid, force_regenerate=False)
                     stats["topics_dispatched"] += 1
@@ -155,7 +155,7 @@ class TaskRecoveryPostTranscriptionMixin:
             # 5. Search indexing (chunk-level embeddings for neural search)
             if incomplete.missing_search_indexing:
                 try:
-                    from app.tasks.search_indexing_task import index_transcript_search_task
+                    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
                     result = index_transcript_search_task.delay(
                         file_id=incomplete.media_file_id,

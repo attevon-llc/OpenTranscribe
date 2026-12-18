@@ -32,7 +32,7 @@ _DEPLOYMENT_MAX_WAIT = 120  # 2 minutes max wait for deployment
 #:
 #: The race exists because #625 gave neural-search bootstrap TWO independent
 #: callers -- the one-shot startup path (``app.startup.warmups._initialize_neural_search``)
-#: and the beat self-heal (``app.tasks.search_maintenance_task.neural_search_bootstrap_task``,
+#: and the beat self-heal (``app.tasks.search.search_maintenance_task.neural_search_bootstrap_task``,
 #: every 10 minutes) -- and `find_model_by_name` matches a model the instant ML
 #: Commons creates its meta document (state REGISTERING), long before it is
 #: actually deployable. Whichever caller runs second used to see "registered but

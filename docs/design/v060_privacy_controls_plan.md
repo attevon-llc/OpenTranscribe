@@ -214,7 +214,7 @@ New:
 - `app/schemas/privacy.py`: `PrivacyDecision`, `EffectivePrivacy`, `InstancePrivacyPolicy(+Update)`,
   `OrgPolicy`, `OrgPolicyUpdate`, `RedactionFloorIn/Out`, `PurgeRequest`, `PurgeAccepted`.
 - `app/api/endpoints/privacy/privacy.py` (`user_router`, `admin_router`) and `app/api/endpoints/organizations/org_admin_policy.py`.
-- `app/tasks/privacy_purge_task.py`: `privacy.purge_voiceprints` (CPU queue, registered via `include=`
+- `app/tasks/privacy/privacy_purge_task.py`: `privacy.purge_voiceprints` (CPU queue, registered via `include=`
   in `core/celery.py`; see commit `e397819f` for why a missing include is silent).
 
 Changed:

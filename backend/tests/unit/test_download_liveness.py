@@ -107,7 +107,7 @@ def url_task_seams(monkeypatch, db_session) -> Any:
     """The URL task against the test's savepoint, with no network, jitter or pipeline."""
     import contextlib
 
-    from app.tasks import youtube_processing
+    from app.tasks.media_sources import youtube_processing
     from tests.helpers import set_youtube_policy
 
     @contextlib.contextmanager

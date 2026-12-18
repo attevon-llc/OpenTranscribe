@@ -319,7 +319,7 @@ def test_the_request_timeout_is_short():
 def test_the_task_reports_instead_of_raising_on_a_database_error(monkeypatch):
     from sqlalchemy.exc import OperationalError
 
-    from app.tasks import telemetry as task_module
+    from app.tasks.system import telemetry as task_module
 
     def broken(_db):
         raise OperationalError("SELECT 1", {}, Exception("db down"))
@@ -340,7 +340,7 @@ def test_the_report_is_scheduled_routed_and_classified():
     from app.core.task_replay import is_replayable
 
     celery_app.loader.import_default_modules()
-    assert "app.tasks.telemetry" in celery_app.conf.include
+    assert "app.tasks.system.telemetry" in celery_app.conf.include
     assert "telemetry.usage_report" in celery_app.tasks
     assert BEAT_SCHEDULE["usage-report"]["task"] == "telemetry.usage_report"
     assert BEAT_SCHEDULE["usage-report"]["options"]["queue"] == "utility"

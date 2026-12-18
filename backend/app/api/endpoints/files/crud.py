@@ -238,7 +238,7 @@ def update_media_file(
         # dispatched it; `test_title_change_queues_the_chunk_rewrite` was asserting
         # a design that had never been wired.
         try:
-            from app.tasks.rename_propagation_task import propagate_title_rename
+            from app.tasks.search.rename_propagation_task import propagate_title_rename
 
             propagate_title_rename.delay(file_uuid=str(db_file.uuid), new_title=new_title)
         except (KombuError, OSError) as exc:  # dispatch failure must not break the rename
@@ -342,8 +342,8 @@ def publish_text_edit_followups(
     """
     from app.services.redaction.service import RedactionService
     from app.services.search.reindex_dispatch import dispatch_transcript_reindex
-    from app.tasks.analytics_dispatch import dispatch_analytics
-    from app.tasks.segment_realign_task import realign_edited_segment
+    from app.tasks.files.analytics_dispatch import dispatch_analytics
+    from app.tasks.transcripts.segment_realign_task import realign_edited_segment
 
     for name, publish in (
         # The edit cleared the word timings; the engine re-times the new text (E-2).

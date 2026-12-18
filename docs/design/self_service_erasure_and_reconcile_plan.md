@@ -32,7 +32,7 @@ file and chain after whatever is actually there**; the name in this plan is
 - Erasure: `backend/app/services/privacy/gdpr_erasure_service.py` `erase_user`, `erase_org_member_data`,
   `erase_organization`, each taking `ledger_entry=`. Speaker-index enumeration lives in ONE place:
   `_speaker_index_names` / `delete_speaker_docs_by_query` (alias, v3, v4, v3_backup).
-- Reconcile: `backend/app/tasks/erasure_reconciliation.py`, task `gdpr.erasure_reconcile`
+- Reconcile: `backend/app/tasks/privacy/erasure_reconciliation.py`, task `gdpr.erasure_reconcile`
   (UTILITY queue, beat in `backend/app/core/celery.py`). Phase 1 short session decides work; phase 2
   one session per entry. `_subject_is_alive` checks **Postgres only** (user/org row by id AND uuid);
   `org_member` is never auto-re-erased (`manual_review += 1`).
@@ -192,7 +192,7 @@ for `org_member`). Before coding, verify every index mapping carries `user_id` (
 <index>/_mapping`); a store without it is listed as `unverified` for index checks and named in
 the docs. `os.audit` is retained by design (receipt plan D3) and excluded.
 
-### 4.2 Algorithm (`backend/app/tasks/erasure_reconciliation.py`, new helper module
+### 4.2 Algorithm (`backend/app/tasks/privacy/erasure_reconciliation.py`, new helper module
 `backend/app/services/privacy/erasure_index_reconcile.py` to keep the task file cohesive)
 
 1. Phase 1 (short session) selects up to `MAX_INDEX_CHECK_ENTRIES = 500` completed entries ordered

@@ -678,14 +678,14 @@ def run_auth_mail_inline(monkeypatch, db_session):
 
     from app.core.celery import celery_app
 
-    importlib.import_module("app.tasks.auth_mail_tasks")  # registers the tasks on celery_app
+    importlib.import_module("app.tasks.auth.auth_mail_tasks")  # registers the tasks on celery_app
 
     @contextlib.contextmanager
     def shared_scope():
         yield db_session
         db_session.commit()
 
-    monkeypatch.setattr("app.tasks.auth_mail_tasks.session_scope", shared_scope)
+    monkeypatch.setattr("app.tasks.auth.auth_mail_tasks.session_scope", shared_scope)
 
     other = celery_app.send_task
 

@@ -158,7 +158,7 @@ def run_directory_sync_now(
     """
     from app.core.queues import CeleryQueues
     from app.core.queues import CPUPriority
-    from app.tasks.directory_sync_task import run_directory_sync
+    from app.tasks.auth.directory_sync_task import run_directory_sync
 
     task = run_directory_sync.apply_async(queue=CeleryQueues.CPU, priority=CPUPriority.MAINTENANCE)
     logger.info(

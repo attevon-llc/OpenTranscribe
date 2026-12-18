@@ -64,7 +64,7 @@ def queue(task: Any, *args: Any, **kwargs: Any) -> str:
 
 def start(db: Session, organization_id: int | None, model_name: str, user_id: int) -> MoveAccepted:
     """Validate a move (409 on a refusal, 503 when the cluster or the broker is down), queue it."""
-    from app.tasks.tenant_move_task import start_tenant_move_task
+    from app.tasks.search.tenant_move_task import start_tenant_move_task
 
     try:
         space_admin.plan_start(db, organization_id, model_name, user_id)
@@ -86,7 +86,7 @@ def start(db: Session, organization_id: int | None, model_name: str, user_id: in
 
 def roll_back(run_uuid: uuid_pkg.UUID, user_id: int) -> MoveActionAccepted:
     """Claim a rollback (409 on a refusal) and queue it (503 when the broker is down)."""
-    from app.tasks.tenant_move_task import rollback_tenant_move_task
+    from app.tasks.search.tenant_move_task import rollback_tenant_move_task
 
     try:
         run_id = space_admin.claim_rollback(run_uuid, user_id, served=space_admin.served_registry())

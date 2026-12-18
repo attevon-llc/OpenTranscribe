@@ -482,7 +482,7 @@ def request_user_recovery(
         # Schedule user-specific recovery
         def run_user_recovery() -> None:
             try:
-                from app.tasks.recovery import recover_user_files_task
+                from app.tasks.jobs.recovery import recover_user_files_task
 
                 result = recover_user_files_task.delay(
                     current_user.id, tenant_scoped=True, organization_id=org_id

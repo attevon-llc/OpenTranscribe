@@ -153,7 +153,7 @@ def sweep(db_session, quiet_stores, tmp_path, monkeypatch):
         db_session.commit()
 
     def _run():
-        from app.tasks.erasure_reconciliation import erasure_reconciliation_sweep
+        from app.tasks.privacy.erasure_reconciliation import erasure_reconciliation_sweep
 
         with patch("app.db.session_utils.session_scope", _test_session_scope):
             return erasure_reconciliation_sweep.run()
@@ -293,7 +293,9 @@ def test_releasing_a_legal_hold_dispatches_the_sweep(db_session):
     db_session.commit()
 
     with (
-        patch("app.tasks.erasure_reconciliation.erasure_reconciliation_sweep.delay") as dispatch,
+        patch(
+            "app.tasks.privacy.erasure_reconciliation.erasure_reconciliation_sweep.delay"
+        ) as dispatch,
         patch("app.services.takedown.takedown_notices.audit_logger"),
         patch("app.services.takedown.takedown_service.notify_owner_release"),
         patch("app.services.storage.minio_service.set_object_legal_hold", return_value=True),
@@ -317,7 +319,9 @@ def test_releasing_without_clearing_the_hold_does_not_dispatch(db_session):
     db_session.commit()
 
     with (
-        patch("app.tasks.erasure_reconciliation.erasure_reconciliation_sweep.delay") as dispatch,
+        patch(
+            "app.tasks.privacy.erasure_reconciliation.erasure_reconciliation_sweep.delay"
+        ) as dispatch,
         patch("app.services.takedown.takedown_notices.audit_logger"),
         patch("app.services.takedown.takedown_service.notify_owner_release"),
     ):

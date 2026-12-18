@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.tasks import opensearch_integrity_task as sweeper
+from app.tasks.search import opensearch_integrity_task as sweeper
 
 _SUMMARY_INDEX = "transcript_summaries"
 _TRANSCRIPT_INDEX = "transcripts"

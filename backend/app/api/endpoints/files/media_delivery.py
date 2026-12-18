@@ -263,7 +263,7 @@ def _ensure_prepare_enqueued(
     """
     from app.core.redis import get_request_redis
     from app.services.files.download_events import download_prep_guard_key
-    from app.tasks.media_download import prepare_media_download_task
+    from app.tasks.files.media_download import prepare_media_download_task
 
     # Shared with the worker, which RELEASES this key when it finishes -- the expiry
     # below is only a backstop. See release_download_prep_guard().

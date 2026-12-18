@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.tasks import migration_pipeline as pipeline_mod
+from app.tasks.embeddings import migration_pipeline as pipeline_mod
 
 
 def _make_query_db(speakers, segments):

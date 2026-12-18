@@ -153,8 +153,8 @@ class _NoProfileMatching:
 @pytest.fixture
 def stage_seams(db_session, monkeypatch):
     """The out-of-process seams of postprocess and the post stage, recorded."""
-    from app.tasks import rediarize_task as rdz
-    from app.tasks import speaker_embedding_task
+    from app.tasks.diarization import rediarize_task as rdz
+    from app.tasks.speakers import speaker_embedding_task
     from app.tasks.transcription import embeddings
     from app.tasks.transcription import hooks
     from app.tasks.transcription import notifications
@@ -481,7 +481,7 @@ class _FakeDetector:
 
 
 def _run_post_stage(monkeypatch, media, run, plan, detector) -> dict:
-    from app.tasks import rediarize_task as rdz
+    from app.tasks.diarization import rediarize_task as rdz
 
     monkeypatch.setattr(rdz, "_build_detector", lambda *a, **k: detector)
     result: dict = rdz.rediarize_task.apply(
@@ -582,7 +582,7 @@ def test_a_segment_timed_post_stage_gives_the_segment_its_dominant_speaker(
 def test_a_cloud_detector_failure_keeps_the_transcript_and_records_why(
     db_session, normal_user, stage_seams, monkeypatch
 ):
-    from app.tasks.rediarize_task import CLOUD_DIARIZATION_FAILED_MESSAGE
+    from app.tasks.diarization.rediarize_task import CLOUD_DIARIZATION_FAILED_MESSAGE
 
     class _VendorDown:
         def diarize(self, *a, **k):
@@ -649,7 +649,7 @@ def test_local_whisper_with_another_providers_speakers_runs_end_to_end(
     vendor's turns survive: its text is never stored."""
     from app.models import UserSetting
     from app.models.user_asr_settings import UserASRSettings
-    from app.tasks import rediarize_task as rdz
+    from app.tasks.diarization import rediarize_task as rdz
     from app.tasks.transcription.postprocess import finalize_transcription
     from app.utils.encryption import encrypt_api_key
     from tests.helpers import stub_public_dns

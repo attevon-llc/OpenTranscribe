@@ -221,7 +221,7 @@ def _task_kwargs(dispatch_kwargs: dict[str, Any]) -> dict[str, Any]:
 
 def _run_real_reindex(dispatch_mock) -> None:
     """Run the SAME task the mocked dispatch would have queued, synchronously."""
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     assert dispatch_mock.called, "the mutation path never called dispatch_transcript_reindex"
     _, kwargs = dispatch_mock.call_args
@@ -344,7 +344,7 @@ def test_speaker_merge_reaches_the_chunk_plane(throwaway_indices, real_db):
 
     with (
         patch(_DISPATCH) as dispatch_mock,
-        patch("app.tasks.speaker_merge_task.process_speaker_merge_background.delay"),
+        patch("app.tasks.speakers.speaker_merge_task.process_speaker_merge_background.delay"),
     ):
         # `merge_speakers` wraps its own cache-invalidation call in a
         # try/except and only logs on failure (see the endpoint), so an
@@ -375,7 +375,7 @@ def test_speaker_merge_reaches_the_chunk_plane(throwaway_indices, real_db):
 
 
 def _run_real_reindex_for_call(call) -> None:
-    from app.tasks.search_indexing_task import index_transcript_search_task
+    from app.tasks.search.search_indexing_task import index_transcript_search_task
 
     _, kwargs = call
     result = index_transcript_search_task.apply(kwargs=_task_kwargs(kwargs))
@@ -417,7 +417,7 @@ def test_rediarize_always_dispatches_a_reindex_even_with_no_downstream_tasks_req
         ]
     )
 
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     with (
         patch(_DISPATCH) as dispatch_mock,
@@ -436,7 +436,7 @@ def test_rediarize_always_dispatches_a_reindex_even_with_no_downstream_tasks_req
         patch("app.tasks.transcription.notifications.send_progress_notification"),
         patch("app.tasks.transcription.notifications.send_completion_notification"),
         patch(
-            "app.tasks.speaker_attribute_task._is_speaker_attribute_detection_enabled",
+            "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
             return_value=False,
         ),
     ):

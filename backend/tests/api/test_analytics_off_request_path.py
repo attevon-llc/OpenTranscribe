@@ -26,7 +26,7 @@ pytestmark = pytest.mark.usefixtures("speaker_os_seams")
 def dispatched(monkeypatch):
     """Record analytics task dispatches (file uuids are unique per test, so keys never collide)."""
     calls: list[dict] = []
-    from app.tasks.analytics import analyze_transcript_task
+    from app.tasks.files.analytics import analyze_transcript_task
 
     def _record(**kw) -> None:
         calls.append(kw)

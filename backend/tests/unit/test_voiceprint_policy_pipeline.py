@@ -54,9 +54,9 @@ def _speakers(db, media_file, labels=("SPEAKER_00", "SPEAKER_01")) -> dict[str, 
 @pytest.fixture
 def seams(privacy_world, monkeypatch):
     """Recorders for everything a voiceprint stage reaches that is not Postgres or policy."""
-    from app.tasks import rediarize_task
-    from app.tasks import speaker_embedding_reassignment_task
-    from app.tasks import speaker_embedding_task
+    from app.tasks.diarization import rediarize_task
+    from app.tasks.speakers import speaker_embedding_reassignment_task
+    from app.tasks.speakers import speaker_embedding_task
     from app.tasks.transcription import embeddings
     from app.tasks.transcription import postprocess
 
@@ -110,7 +110,8 @@ def seams(privacy_world, monkeypatch):
         published.append({"args": args, "kwargs": kwargs})
 
     monkeypatch.setattr(
-        "app.tasks.speaker_embedding_task.extract_speaker_embeddings_task.apply_async", _publish
+        "app.tasks.speakers.speaker_embedding_task.extract_speaker_embeddings_task.apply_async",
+        _publish,
     )
     return type("Seams", (), {"matching": matching, "staged": staged, "published": published})
 
@@ -235,7 +236,7 @@ def test_the_embedding_stage_is_dispatched_only_when_allowed(
 @pytest.fixture
 def voiceprint_task(monkeypatch):
     """The voiceprint stage task with its slow phases replaced by recorders."""
-    from app.tasks import speaker_embedding_task as mod
+    from app.tasks.speakers import speaker_embedding_task as mod
 
     record = SimpleNamespace(extracted=[], completions=[])
     monkeypatch.setattr(
@@ -261,7 +262,7 @@ def voiceprint_task(monkeypatch):
 def test_the_voiceprint_stage_task_extracts_nothing_when_policy_forbids_it(
     privacy_world, seams, voiceprint_task, normal_user, scope
 ):
-    from app.tasks import speaker_embedding_task as mod
+    from app.tasks.speakers import speaker_embedding_task as mod
 
     media_file = _file_in_scope(privacy_world, normal_user, scope)
     labels = _speakers(privacy_world.db, media_file)
@@ -295,7 +296,7 @@ def test_the_voiceprint_stage_task_extracts_nothing_when_policy_forbids_it(
 def test_the_post_stage_voiceprint_step_dispatches_only_when_allowed(
     privacy_world, seams, normal_user, scope
 ):
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     media_file = _file_in_scope(privacy_world, normal_user, scope)
     labels = _speakers(privacy_world.db, media_file)
@@ -326,7 +327,7 @@ def test_the_post_stage_voiceprint_step_dispatches_only_when_allowed(
 def test_the_post_stage_stages_its_own_centroids_only_when_allowed(
     privacy_world, seams, normal_user, monkeypatch, scope
 ):
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     media_file = _file_in_scope(privacy_world, normal_user, scope)
     labels = _speakers(privacy_world.db, media_file)
@@ -359,7 +360,7 @@ def _run_post_stage(world, seams, user, media_file, monkeypatch):
     """Run the real post stage over one stored segment and return the DiarizeConfig the
     local detector was handed."""
     from app.services.diarization.types import DiarizeResult
-    from app.tasks import rediarize_task as mod
+    from app.tasks.diarization import rediarize_task as mod
 
     world.db.add(
         TranscriptSegment(
@@ -386,7 +387,8 @@ def _run_post_stage(world, seams, user, media_file, monkeypatch):
     monkeypatch.setattr(mod, "cleanup_temp_audio", lambda *a, **k: None)
     monkeypatch.setattr(mod, "_after_speakers_changed", lambda *a, **k: None)
     monkeypatch.setattr(
-        "app.tasks.speaker_attribute_task._is_speaker_attribute_detection_enabled", lambda: False
+        "app.tasks.speakers.speaker_attribute_task._is_speaker_attribute_detection_enabled",
+        lambda: False,
     )
     result = mod.rediarize_task.apply(
         kwargs={"file_uuid": str(media_file.uuid), "engine": "local", "merge": "segment"}
@@ -433,7 +435,7 @@ def test_the_post_stage_asks_for_gender_only_when_gender_is_allowed(
 def test_a_segment_reassignment_leaves_voiceprints_alone_when_policy_forbids_them(
     privacy_world, seams, normal_user, scope
 ):
-    from app.tasks import speaker_embedding_reassignment_task as mod
+    from app.tasks.speakers import speaker_embedding_reassignment_task as mod
 
     media_file = _file_in_scope(privacy_world, normal_user, scope)
     labels = _speakers(privacy_world.db, media_file)
@@ -501,7 +503,7 @@ def test_speaker_clustering_is_dispatched_only_when_voiceprints_are_allowed(
     media_file = _file_in_scope(privacy_world, normal_user, scope)
     queued: list[tuple] = []
     monkeypatch.setattr(
-        "app.tasks.speaker_clustering.cluster_speakers_for_file.delay",
+        "app.tasks.clustering.speaker_clustering.cluster_speakers_for_file.delay",
         lambda *a, **k: queued.append(a),
     )
 

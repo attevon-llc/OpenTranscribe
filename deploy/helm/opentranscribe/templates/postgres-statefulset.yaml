@@ -1,0 +1,71 @@
+{{- if .Values.postgres.enabled }}
+{{- $defaults := dict
+  "shared_buffers" "256MB" "effective_cache_size" "1GB" "work_mem" "16MB" "maintenance_work_mem" "128MB"
+  "random_page_cost" "1.1" "effective_io_concurrency" "200" "max_connections" "200" "wal_buffers" "16MB"
+  "checkpoint_completion_target" "0.9" "default_statistics_target" "100" -}}
+{{- $config := merge (dict) .Values.postgres.config $defaults -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "opentranscribe.fullname" . }}-postgres
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" . "component" "postgres") | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: postgres
+  {{- include "opentranscribe.retention" . | nindent 2 }}
+  selector:
+    matchLabels:
+      {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentranscribe.labels" (dict "root" . "component" "postgres") | nindent 8 }}
+      {{- include "opentranscribe.podAnnotations" . | nindent 6 }}
+    spec:
+      {{- include "opentranscribe.podCommon" (dict "root" . "placement" true) | nindent 6 }}
+      securityContext:
+        {{- include "opentranscribe.podSecurity" (dict "user" 70 "group" 70 "fsGroup" 70) | nindent 8 }}
+      containers:
+        - name: postgres
+          image: {{ .Values.image.postgres | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - postgres
+            {{- range $k, $v := $config }}
+            - -c
+            - {{ printf "%s=%s" $k ($v | toString) | quote }}
+            {{- end }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "POSTGRES_USER" "key" "POSTGRES_USER") | nindent 12 }}
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "POSTGRES_PASSWORD" "key" "POSTGRES_PASSWORD") | nindent 12 }}
+            {{- include "opentranscribe.secretEnv" (dict "root" . "name" "POSTGRES_DB" "key" "POSTGRES_DB") | nindent 12 }}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          {{- include "opentranscribe.probes" (dict "start" 60 "period" 5 "timeout" 5 "retries" 10 "handler" (dict "exec" (dict "command" (list "sh" "-c" "pg_isready -U \"$POSTGRES_USER\"")))) | nindent 10 }}
+          securityContext:
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          {{- with index .Values.resources "postgres" }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "opentranscribe.selectorLabels" (dict "root" . "component" "postgres") | nindent 10 }}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgres.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.persistence.size }}
+{{- end }}

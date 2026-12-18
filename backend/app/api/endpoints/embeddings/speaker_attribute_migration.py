@@ -1,5 +1,4 @@
-"""
-API endpoints for bulk speaker attribute detection migration.
+"""API endpoints for bulk speaker attribute detection migration.
 
 Allows admins to trigger bulk processing of existing files for
 speaker gender/age detection.
@@ -81,6 +80,8 @@ def start_attribute_migration(
 
     Args:
         force: If True, reset all speaker attributes and reprocess all files.
+        current_user: The authenticated user.
+        db: Database session.
     """
     from app.tasks.embeddings.speaker_attribute_migration_task import (
         migrate_speaker_attributes_task,

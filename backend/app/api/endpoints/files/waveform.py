@@ -1,5 +1,4 @@
-"""
-Audio waveform generation endpoints.
+"""Audio waveform generation endpoints.
 
 This module provides endpoints for generating waveform visualization data
 from audio and video files for use in the frontend player interface.
@@ -40,8 +39,7 @@ _ENQUEUE_WINDOW_S = 120
 
 
 def _validate_media_file_for_waveform(db_file: MediaFile) -> None:
-    """
-    Validate that a media file is suitable for waveform generation.
+    """Validate that a media file is suitable for waveform generation.
 
     Args:
         db_file: The media file to validate

@@ -1,4 +1,4 @@
-"""Per-user LLM usage — "what have I been using?"
+"""Per-user LLM usage — "what have I been using?".
 
 A core, open-source surface. Anyone paying an LLM bill wants to see where it
 went, and that is as true for a self-hoster with an OpenAI key as for a hosted

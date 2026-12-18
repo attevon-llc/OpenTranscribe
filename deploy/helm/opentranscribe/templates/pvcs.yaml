@@ -1,0 +1,33 @@
+{{- /* One claim per row. Shared claims need sharedStorage.accessMode; engine and flower claims are single-writer. */ -}}
+{{- $shared := .Values.sharedStorage -}}
+{{- $claims := list
+  (dict "volume" "scratch" "component" "shared" "size" $shared.scratchSize "class" $shared.storageClass "mode" $shared.accessMode "enabled" true)
+  (dict "volume" "models" "component" "shared" "size" $shared.modelsSize "class" $shared.storageClass "mode" $shared.accessMode "enabled" (not $shared.modelsExistingClaim))
+  (dict "volume" "app-data" "component" "shared" "size" $shared.appDataSize "class" $shared.storageClass "mode" $shared.accessMode "enabled" true)
+  (dict "volume" "audit-logs" "component" "shared" "size" $shared.auditLogsSize "class" $shared.storageClass "mode" $shared.accessMode "enabled" true)
+  (dict "volume" "engine-spool" "component" "engine" "size" .Values.engine.persistence.spoolSize "class" .Values.engine.persistence.storageClass "mode" "ReadWriteOnce" "enabled" true)
+  (dict "volume" "playback-cache" "component" "engine" "size" .Values.engine.persistence.playbackSize "class" .Values.engine.persistence.storageClass "mode" "ReadWriteOnce" "enabled" true)
+  (dict "volume" "flower-data" "component" "flower" "size" .Values.flower.persistence.size "class" .Values.flower.persistence.storageClass "mode" "ReadWriteOnce" "enabled" .Values.flower.enabled) -}}
+{{- range $claims }}
+{{- if .enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "opentranscribe.fullname" $ }}-{{ .volume }}
+  labels:
+    {{- include "opentranscribe.labels" (dict "root" $ "component" .component) | nindent 4 }}
+  {{- if $.Values.persistence.keepOnUninstall }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
+spec:
+  accessModes: [{{ .mode }}]
+  {{- with .class }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .size }}
+{{- end }}
+{{- end }}

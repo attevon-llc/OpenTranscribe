@@ -1,5 +1,6 @@
-"""Admin control of the versioned chunk-index rebuild (#1232): status, start, cancel,
-roll back, finish.
+"""Admin control of the versioned chunk-index rebuild (#1232).
+
+Status, start, cancel, roll back, finish.
 
 Thin handlers over ``services/search/chunk_rebuild*.py``; the long work (copying the corpus,
 catch-up, verify, swap, rollback) is Celery work in ``tasks/chunk_rebuild_task.py``. The gate is

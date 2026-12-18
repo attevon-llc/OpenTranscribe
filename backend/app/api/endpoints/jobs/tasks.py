@@ -242,8 +242,7 @@ def list_tasks(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> PaginatedTaskResponse:
-    """
-    List tasks for the current user with server-side filtering, one keyset page at a time.
+    """List tasks for the current user with server-side filtering, one keyset page at a time.
 
     Scoped to the caller's own files in the ACTIVE tenant (an org's files never
     appear in personal scope, nor another org's in org context).

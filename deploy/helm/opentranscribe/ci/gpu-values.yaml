@@ -1,0 +1,35 @@
+---
+# Test install (gpu). The claims named here are created by the test harness (deploy/helm/tests,
+# K8S-3): "ot-models" is a writable claim, "ot-models-ro" a read-only claim of provisioned models.
+testSecret:
+  create: true
+sharedStorage:
+  accessMode: "ReadWriteOnce"
+  scratchSize: "5Gi"
+  modelsSize: "5Gi"
+  modelsExistingClaim: "ot-models"
+persistence:
+  keepOnUninstall: false
+flower:
+  enabled: false
+docs:
+  enabled: false
+engine:
+  models:
+    sharedExistingClaim: "ot-models-ro"
+  persistence:
+    spoolSize: "2Gi"
+    playbackSize: "2Gi"
+opensearch:
+  javaOpts: "-Xms2g -Xmx2g"
+  persistence:
+    size: "5Gi"
+postgres:
+  persistence:
+    size: "2Gi"
+minio:
+  persistence:
+    size: "10Gi"
+gpu:
+  enabled: true
+  runtimeClassName: "nvidia"

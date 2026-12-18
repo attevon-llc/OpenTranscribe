@@ -119,6 +119,10 @@ TEST_SAMPLE_WAV="$REPO_ROOT/backend/tests/fixtures/media/sample_short.wav"
 DO_CLEANUP=0
 DO_FORCE=0
 
+# Defines functions only: the usage text below needs scenario_usage_head.
+# shellcheck source=lib/scenario.sh
+source "$LIB_DIR/scenario.sh"
+
 # ─── Argument parsing ───────────────────────────────────────────────────────
 while (( $# > 0 )); do
     case "$1" in
@@ -126,13 +130,8 @@ while (( $# > 0 )); do
         --force)     DO_FORCE=1 ;;
         --yes)       export OT_RELEASE_TEST_YES=1 ;;
         --help|-h)
+            scenario_usage_head "$0"
             cat <<EOF
-Usage: $0 [--cleanup] [--force] [--yes]
-
-Prerequisite: stop the live deployment first with \`./opentr.sh stop\`.
-After the test, restart it with \`./opentr.sh start dev\` (or whichever
-mode you were using).
-
 Env:
   TEST_PROJECT_NAME      default ot-reltest-lite  (used as label namespace)
   TEST_ROOT              default $OT_TEST_RUNS_DIR/<name>-<ts>
@@ -197,8 +196,6 @@ mkdir -p "$PHASE_DIR"
 TEST_ASSERT_LEDGER="$PHASE_DIR/assertions.ledger"
 export TEST_ASSERT_LEDGER
 (( DO_FORCE == 0 )) || rm -f "$TEST_ASSERT_LEDGER"
-# shellcheck source=lib/scenario.sh
-source "$LIB_DIR/scenario.sh"
 
 # ─── Phase implementations ──────────────────────────────────────────────────
 

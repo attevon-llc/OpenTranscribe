@@ -3,6 +3,19 @@
 # (test-fresh-install.sh, test-lite-mode.sh, test-upgrade.sh). Sourced after lib/guardrails.sh, lib/test-secrets.sh and
 # lib/test-runs-dir.sh; needs PHASE_DIR and DO_FORCE set by the scenario.
 
+# scenario_usage_head SCRIPT: the usage line and the live-deployment prerequisite that every scenario's
+# --help opens with.
+scenario_usage_head() {
+    cat <<EOF
+Usage: $1 [--cleanup] [--force] [--yes]
+
+Prerequisite: stop the live deployment first with \`./opentr.sh stop\`.
+After the test, restart it with \`./opentr.sh start dev\` (or whichever
+mode you were using).
+
+EOF
+}
+
 # phase N CMD...: run a phase once, skipping it when its .done marker exists (unless --force);
 # phase_done and phase_check are its two halves.
 phase_done() {

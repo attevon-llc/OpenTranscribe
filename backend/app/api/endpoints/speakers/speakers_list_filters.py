@@ -96,8 +96,7 @@ def _get_unique_speakers_for_filter(
     include_unnamed: bool = False,
     bypass: PlatformBypass = PlatformBypass.none(),
 ) -> list[dict[str, Any]]:
-    """
-    Get unique speakers by display name for filter use with media file counts.
+    """Get unique speakers by display name for filter use with media file counts.
 
     Includes speakers from both owned and shared files so that shared-collection
     speakers appear in the filter sidebar. ``organization_id`` tenant-gates the
@@ -130,6 +129,10 @@ def _get_unique_speakers_for_filter(
         include_unnamed: Also offer speakers **no human has named** — see the
             note below. Off by default, so every existing caller (the chat
             file-scope picker included) keeps a people-only roster.
+        bypass: Whether the caller may see across tenant scope.
+        current_user: The authenticated user.
+        db: Database session.
+        organization_id: Tenant the request is scoped to.
 
     Returns:
         List of dicts with uuid, name, display_name, media_count, is_unnamed,

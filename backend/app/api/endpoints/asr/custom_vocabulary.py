@@ -1,5 +1,4 @@
-"""
-API endpoints for custom vocabulary management.
+"""API endpoints for custom vocabulary management.
 
 Custom vocabulary provides domain-specific keyword boosting for ASR providers that
 support it (e.g. Deepgram, AssemblyAI, Speechmatics) as well as faster-whisper
@@ -115,8 +114,7 @@ def list_vocabulary(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    List vocabulary terms visible to the current user.
+    """List vocabulary terms visible to the current user.
 
     Returns the user's own terms in the active tenant and the shared terms
     (user_id IS NULL) visible there. Optionally filter by domain.
@@ -148,7 +146,6 @@ def create_vocabulary_term(
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
     """Create a new custom vocabulary term for the current user in the active tenant."""
-
     current_user = ctx.user
 
     # Duplicate check: per user + domain inside the active tenant, the same rule as
@@ -244,15 +241,13 @@ def bulk_import_vocabulary(
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
-    """
-    Bulk import vocabulary terms into the active tenant.
+    """Bulk import vocabulary terms into the active tenant.
 
     Expected body: { "terms": [ {"term": str, "domain": str, "category": str|null}, ... ] }
 
     Duplicate terms (same term + domain for this user) are silently skipped.
     Returns counts of created and skipped terms.
     """
-
     current_user = ctx.user
     raw_terms = body.terms
     if not isinstance(raw_terms, list):
@@ -338,7 +333,6 @@ def export_vocabulary(
     ctx: RequestContext = Depends(get_current_context),
 ) -> Any:
     """Export the user's custom vocabulary terms in the active tenant as JSON."""
-
     current_user = ctx.user
     if domain and domain not in SUPPORTED_DOMAINS:
         raise HTTPException(

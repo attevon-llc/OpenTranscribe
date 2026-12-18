@@ -60,6 +60,10 @@ CLUSTER_UNAVAILABLE_ERRORS = (
     OSError,  # builtin socket/DNS failures raised below opensearch-py
 )
 
+# What a caller of the client or of a service helper can catch: the cluster could not answer, or
+# the helper said so.
+OPENSEARCH_CALL_ERRORS = (*CLUSTER_UNAVAILABLE_ERRORS, OpenSearchUnavailableError)
+
 
 # Initialize the OpenSearch client (skipped when OPENSEARCH_ENABLED=false)
 opensearch_client: OpenSearch | None

@@ -14,7 +14,7 @@ import pytest
 from opensearchpy.exceptions import TransportError
 
 from app.services.opensearch_service.client import OpenSearchUnavailableError
-from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
+from app.services.speakers import profile_similarity
 
 
 class _Indices:
@@ -64,9 +64,7 @@ def test_returns_matches_above_the_raw_cosine_threshold(cluster):
             ]
         )
     )
-    matches = ProfileEmbeddingService.calculate_profile_similarity(
-        [0.1, 0.2], user_id=7, threshold=0.75
-    )
+    matches = profile_similarity.calculate_profile_similarity([0.1, 0.2], user_id=7, threshold=0.75)
     assert [m["profile_id"] for m in matches] == [1, 4]
     assert matches[0] == {
         "profile_id": 1,
@@ -86,9 +84,7 @@ def test_returns_matches_above_the_raw_cosine_threshold(cluster):
 
 def test_shared_scope_filters_by_profile_ids(cluster):
     fake = cluster(_FakeCluster([]))
-    ProfileEmbeddingService.calculate_profile_similarity(
-        [0.1], user_id=7, accessible_profile_ids={5}
-    )
+    profile_similarity.calculate_profile_similarity([0.1], user_id=7, accessible_profile_ids={5})
     knn_filters = fake.bodies[-1]["query"]["knn"]["embedding"]["filter"]["bool"]["filter"]
     assert {"terms": {"profile_id": [5]}} in knn_filters
     assert {"term": {"user_id": 7}} not in knn_filters
@@ -96,14 +92,14 @@ def test_shared_scope_filters_by_profile_ids(cluster):
 
 def test_knn_failure_is_empty_unless_strict(cluster):
     cluster(_FakeCluster([], fail_knn=True))
-    assert ProfileEmbeddingService.calculate_profile_similarity([0.1], user_id=7) == []
+    assert profile_similarity.calculate_profile_similarity([0.1], user_id=7) == []
     with pytest.raises(OpenSearchUnavailableError):
-        ProfileEmbeddingService.calculate_profile_similarity([0.1], user_id=7, strict=True)
+        profile_similarity.calculate_profile_similarity([0.1], user_id=7, strict=True)
 
 
 def test_no_client_is_empty_unless_strict(cluster, monkeypatch):
     cluster(None)
     monkeypatch.setattr("app.core.config.settings.OPENSEARCH_ENABLED", True)
-    assert ProfileEmbeddingService.calculate_profile_similarity([0.1], user_id=7) == []
+    assert profile_similarity.calculate_profile_similarity([0.1], user_id=7) == []
     with pytest.raises(OpenSearchUnavailableError):
-        ProfileEmbeddingService.calculate_profile_similarity([0.1], user_id=7, strict=True)
+        profile_similarity.calculate_profile_similarity([0.1], user_id=7, strict=True)

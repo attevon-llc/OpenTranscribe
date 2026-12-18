@@ -107,7 +107,7 @@ def test_the_known_knn_readers_are_all_found():
         "services/opensearch_service/clusters.py::find_matching_clusters",
         "services/speakers/similarity_service.py::opensearch_similarity_search",
         "services/speaker_matching/match_storage.py::build_speaker_match_query",
-        "services/speakers/profile_embedding_service.py::_execute_knn_search",
+        "services/speakers/profile_similarity.py::_execute_knn_search",
     ):
         assert expected in sites, (expected, sorted(sites))
 

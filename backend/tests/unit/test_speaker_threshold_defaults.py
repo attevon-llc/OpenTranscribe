@@ -48,8 +48,8 @@ _SITES = [
         "SPEAKER_CONFIDENCE_HIGH",
     ),
     (
-        "app.services.speakers.profile_embedding_service",
-        "ProfileEmbeddingService.calculate_profile_similarity",
+        "app.services.speakers.profile_similarity",
+        "calculate_profile_similarity",
         "threshold",
         0.7,
         "SPEAKER_PROFILE_MATCH_THRESHOLD",

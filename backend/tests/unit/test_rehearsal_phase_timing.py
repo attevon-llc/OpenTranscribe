@@ -1,7 +1,7 @@
 """Rehearsal phases print their UTC start and `duration_s` (LOOP_SPEED_PLAN M1), and the scenario
 library names the right compose project.
 
-The REAL `phase`/`phase_done`/`phase_check` definitions are extracted from each scenario script and
+The REAL `phase`/`phase_done`/`phase_check` definitions are loaded from each scenario script and
 run with a no-op phase body, so a rewrite that drops the clock fails here.
 """
 
@@ -21,9 +21,11 @@ SCENARIOS = ("test-fresh-install.sh", "test-lite-mode.sh", "test-upgrade.sh")
 
 
 def _definitions(script: str) -> str:
-    # fresh-install and lite-mode share lib/scenario.sh; test-upgrade.sh still carries its own.
-    source = TESTS / script if script == "test-upgrade.sh" else TESTS / "lib" / "scenario.sh"
-    text = source.read_text(encoding="utf-8")
+    # fresh-install and lite-mode share lib/scenario.sh, which only defines functions: source it.
+    # test-upgrade.sh is a whole scenario, so its own copy is cut out of it.
+    if script != "test-upgrade.sh":
+        return f'source "{TESTS / "lib" / "scenario.sh"}"'
+    text = (TESTS / script).read_text(encoding="utf-8")
     start = text.index("phase_done()")
     end = text.index("\n              }\n", start) + len("\n              }\n")
     return text[start:end]

@@ -61,7 +61,6 @@ from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
 from app.services.privacy import identity_reverify_queries as queries
-from app.services.speakers.speaker_identity_history import record_bulk_identity_events
 from app.utils.speaker_identity_detail import ORIGIN_V449_BACKFILL
 
 logger = logging.getLogger(__name__)
@@ -184,19 +183,15 @@ def _clear(db: Session, speaker_ids: list[int], *, reason: str) -> list[tuple[in
     """
     if not speaker_ids:
         return []
-    cleared = queries.clear_backfill_stamps(db, speaker_ids)
-    record_bulk_identity_events(
+    return queries.clear_backfill_stamps(
         db,
-        [speaker_id for speaker_id, _ in cleared],
-        kind="confirmed",
-        user_id=None,
+        speaker_ids,
         detail={
             "origin": ORIGIN_IDENTITY_REVERIFY,
             "previous_origin": ORIGIN_V449_BACKFILL,
             "reason": reason,
         },
     )
-    return cleared
 
 
 def _queue_reindexes(files: list[tuple[int, str, int]]) -> list[str]:

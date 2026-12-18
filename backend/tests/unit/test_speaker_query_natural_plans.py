@@ -43,6 +43,7 @@ from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import text
 
+from app.db.keyset import PAGE_LIMIT_MAX
 from app.models.media import MediaFile
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
@@ -299,8 +300,15 @@ def test_owners_profiles_and_the_promoted_clusters_are_keyed_reads(seed_session,
     assert len(spq.profile_ids_owned_by(db, h["big_a"])) == pw.PROFILES_BIG
     plan_of(db, lambda: spq.profile_ids_owned_by(db, h["big_a"]))
     own = SpeakerProfile.user_id == h["big_a"]
-    assert len(spq.list_profiles(db, own)) == pw.PROFILES_BIG
-    plan_of(db, lambda: spq.list_profiles(db, own))
+    listed: list[SpeakerProfile] = []
+    cursor: str | None = None
+    while True:
+        page, cursor = spq.list_profiles(db, own, limit=PAGE_LIMIT_MAX, cursor=cursor)
+        listed += page
+        if cursor is None:
+            break
+    assert len({p.id for p in listed}) == pw.PROFILES_BIG
+    plan_of(db, lambda: spq.list_profiles(db, own, limit=PAGE_LIMIT_MAX))
 
     promoted = sql_one(
         db, "SELECT promoted_to_profile_id FROM speaker_cluster WHERE id = :c", c=h["cluster_a"]
@@ -325,8 +333,9 @@ def test_speaker_collections_of_a_tenant_and_their_member_counts(seed_session, s
 
     assert [c.id for c in spq.user_collections(db, me, cast(Any, ctx))] == [mine.id]
     plan_of(db, lambda: spq.user_collections(db, me, cast(Any, ctx)))
-    in_set = spq.list_profiles(db, None, collection_id=mine.id)
+    in_set, next_cursor = spq.list_profiles(db, None, collection_id=mine.id)
     assert sorted(p.id for p in in_set) == profiles
+    assert next_cursor is None
     plan_of(db, lambda: spq.list_profiles(db, None, collection_id=mine.id))
 
 

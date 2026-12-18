@@ -53,7 +53,6 @@ def _params(**overrides: Any):
             "date_from",
             "date_to",
             "file_type",
-            "collection_id",
             "collection_uuid",
             "min_duration",
             "max_duration",

@@ -56,11 +56,9 @@ long::faq	508	Debt when the guard landed: pages over 200 lines and screen pages 
 long::features/bring-your-own-model	233	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::features/content-redaction	209	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::features/llm-integration	263	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::features/pipeline-optimization	202	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::features/speaker-diarization	404	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::features/transcription	276	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::getting-started/first-transcription	269	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
-long::getting-started/screenshots	541	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::installation/deployment-variants	271	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::installation/docker-compose	487	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots
 long::installation/gpu-setup	296	Debt when the guard landed: pages over 200 lines and screen pages with no image; AUD-4 to AUD-8 shorten and add screenshots

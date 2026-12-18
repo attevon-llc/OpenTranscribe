@@ -320,7 +320,7 @@ variable is documented in `.env.example` and [Environment variables](../configur
 - **Redaction can mask audio** (mute or tone) in what a person plays and downloads, when the user
   turns on **Mask the audio too** or an administrator mandates it.
 - **Embedding migration v3 to v4** can no longer be started; the voiceprint upgrade below replaces
-  it. See [Speaker voiceprint upgrade](../configuration/embedding-migration.md).
+  it. See [Speaker voiceprint upgrade](#voiceprint-upgrade).
 
 ### Local models the engine does not run
 

@@ -356,7 +356,7 @@ Track identification confidence:
 
 ### Processing time
 
-Matching speaker turns to words is fast; see [Pipeline Optimization](./pipeline-optimization.md) for
+Matching speaker turns to words is fast; see [Pipeline Optimization](../developer-guide/architecture.md) for
 the measured timings and the benchmark conditions. With the built-in GPU model, diarization runs in
 the same task right after transcription, and the transcription model's GPU memory is released first.
 
@@ -369,7 +369,7 @@ the same task right after transcription, and the transcription model's GPU memor
 
 The clustering algorithm choice, cosine thresholds, embedding dimension and gender-model selection are
 in [Diarization internals](../developer-guide/diarization-internals.md). The measured speedups for
-matching speaker turns to words are in [Pipeline Optimization](./pipeline-optimization.md).
+matching speaker turns to words are in [Pipeline Optimization](../developer-guide/architecture.md).
 
 ## Troubleshooting
 

@@ -63,7 +63,7 @@ impl PcmRing {
 
     /// Capacity in samples.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub(crate) fn capacity(&self) -> usize {
         self.read_lock().buf.len()
     }
 

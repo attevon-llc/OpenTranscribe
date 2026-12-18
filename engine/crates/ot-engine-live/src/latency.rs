@@ -36,7 +36,7 @@ struct WordRows {
 
 /// Measures the events of one session as its sink queues them.
 #[derive(Debug)]
-pub struct LatencyProbe {
+pub(crate) struct LatencyProbe {
     ring: Arc<PcmRing>,
     words: Option<WordRows>,
     label: Histogram,
@@ -51,7 +51,11 @@ pub struct LatencyProbe {
 impl LatencyProbe {
     /// A probe over `ring` into `metrics`; `engine` is the session's ASR engine (`None`: no words).
     #[must_use]
-    pub fn new(ring: Arc<PcmRing>, metrics: &LiveMetrics, engine: Option<LiveEngine>) -> Self {
+    pub(crate) fn new(
+        ring: Arc<PcmRing>,
+        metrics: &LiveMetrics,
+        engine: Option<LiveEngine>,
+    ) -> Self {
         let words = engine.map(|engine| {
             let row = |kind| {
                 metrics
@@ -81,7 +85,7 @@ impl LatencyProbe {
     }
 
     /// Observes `event`, queued at `now`.
-    pub fn observe(&mut self, event: &ServerEvent, now: Instant) {
+    pub(crate) fn observe(&mut self, event: &ServerEvent, now: Instant) {
         match event {
             ServerEvent::Partial { utt, words, .. } => {
                 let base = self.final_to.get(utt).copied().unwrap_or(0);

@@ -8,7 +8,7 @@
 //! changes (protocol §3.4), so the segments carry the numbers the client ended with.
 //!
 //! **What a checkpoint carries:** only finished utterances (their last `final` had `eou`) whose
-//! time the diarizer has settled (or that waited [`LABEL_WAIT_MAX_S`] for it), in utterance
+//! time the diarizer has settled (or that waited `LABEL_WAIT_MAX_S` for it), in utterance
 //! order, and only the run that follows the last one sent: it stops at the first utterance not
 //! ready, so the API's checkpoints stay in time order.
 //!
@@ -28,7 +28,7 @@ use crate::word_speakers::Diarization;
 /// How long a finished utterance waits for the diarizer to settle its time before a checkpoint
 /// carries it anyway, session seconds. The diarizer runs about 1.5 s behind the audio; a longer
 /// lag means it is failing, and the tail corrects the speakers once its turns arrive.
-pub const LABEL_WAIT_MAX_S: f64 = 5.0;
+pub(crate) const LABEL_WAIT_MAX_S: f64 = 5.0;
 
 /// One segment of an utterance: its words and the generic speaker number, when known.
 #[derive(Debug, Clone, PartialEq)]
@@ -71,7 +71,7 @@ struct Utterance {
 /// Folds `final`, `turn` and `speaker_relabel` events into segments, and tracks which a
 /// checkpoint carried.
 #[derive(Debug, Default)]
-pub struct SegmentLog {
+pub(crate) struct SegmentLog {
     utterances: BTreeMap<u64, Utterance>,
     diar: Diarization,
 }
@@ -79,7 +79,7 @@ pub struct SegmentLog {
 impl SegmentLog {
     /// Gives the settled words of a `final` their speakers (`Diarization::label_final`), and
     /// the `final` its own when every word has one. Anything else is left as it is.
-    pub fn label(&self, event: &mut ServerEvent) {
+    pub(crate) fn label(&self, event: &mut ServerEvent) {
         if let ServerEvent::Final { words, speaker, .. } = event
             && let Some(s) = self.diar.label_final(words)
         {
@@ -88,7 +88,7 @@ impl SegmentLog {
     }
 
     /// Takes note of `event`; anything but `final`, `turn` and `speaker_relabel` is ignored.
-    pub fn record(&mut self, event: &ServerEvent) {
+    pub(crate) fn record(&mut self, event: &ServerEvent) {
         match event {
             ServerEvent::Final {
                 utt,
@@ -125,7 +125,7 @@ impl SegmentLog {
     }
 
     /// The diarizer has run up to session second `t`; `f64::INFINITY` once it has finished.
-    pub fn diarized_to(&mut self, t: f64) {
+    pub(crate) fn diarized_to(&mut self, t: f64) {
         self.diar.diarized_to(t);
     }
 
@@ -137,7 +137,7 @@ impl SegmentLog {
     /// speakers the diarizer has not settled yet (for at most [`LABEL_WAIT_MAX_S`] past `now`,
     /// session seconds); they are in flight from now on. An utterance with no words is passed
     /// over (it has no segment).
-    pub fn take_checkpoint(&mut self, now: f64) -> Vec<FinalSegment> {
+    pub(crate) fn take_checkpoint(&mut self, now: f64) -> Vec<FinalSegment> {
         let mut out = Vec::new();
         let ready: Vec<u64> = self
             .utterances
@@ -164,7 +164,7 @@ impl SegmentLog {
     }
 
     /// The API stored the checkpoint in flight.
-    pub fn ack_checkpoint(&mut self) {
+    pub(crate) fn ack_checkpoint(&mut self) {
         for u in self.utterances.values_mut() {
             if u.sent == Sent::InFlight {
                 u.sent = Sent::Acked;
@@ -176,7 +176,7 @@ impl SegmentLog {
     /// checkpoint carried, or from the first sent one whose segments changed since (a relabel,
     /// a late `final`, turns that arrived after it was sent), whichever comes first.
     #[must_use]
-    pub fn tail(&self) -> Vec<FinalSegment> {
+    pub(crate) fn tail(&self) -> Vec<FinalSegment> {
         let from = self
             .utterances
             .iter()

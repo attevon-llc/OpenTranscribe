@@ -86,12 +86,6 @@ impl UnitQuery {
         }
         Ok(Self(unit))
     }
-
-    /// The unit vector.
-    #[must_use]
-    pub const fn as_slice(&self) -> &[f32; DIM] {
-        &self.0
-    }
 }
 
 /// One matched profile.
@@ -230,14 +224,15 @@ impl VoiceprintIndex {
 
     /// The same index, keeping a device copy as `placement` says (`None`: host only).
     #[must_use]
-    pub fn placed(mut self, placement: Option<DevicePlacement>) -> Self {
+    pub(crate) fn placed(mut self, placement: Option<DevicePlacement>) -> Self {
         self.device = DeviceCopy::new(placement);
         self
     }
 
     /// Whether lookups go through a device copy now.
+    #[cfg(test)]
     #[must_use]
-    pub fn on_device(&self) -> bool {
+    pub(crate) fn on_device(&self) -> bool {
         self.device.held()
     }
 
@@ -260,7 +255,7 @@ impl VoiceprintIndex {
     }
 
     /// Replaces the bands (a later fetch of the same scope version carries the current ones).
-    pub const fn set_bands(&mut self, bands: Bands) {
+    pub(crate) const fn set_bands(&mut self, bands: Bands) {
         self.bands = bands;
     }
 
@@ -284,7 +279,7 @@ impl VoiceprintIndex {
 
     /// Some held profile, for asking Python about this scope with a one-profile request.
     #[must_use]
-    pub fn any_profile(&self) -> Option<Uuid> {
+    pub(crate) fn any_profile(&self) -> Option<Uuid> {
         self.by_uuid.keys().next().copied()
     }
 

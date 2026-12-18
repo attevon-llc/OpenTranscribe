@@ -144,7 +144,7 @@ impl LiveService {
     }
 
     /// Counts a `busy` answer.
-    pub fn count_busy(&self, reason: BusyReason) {
+    pub(crate) fn count_busy(&self, reason: BusyReason) {
         let reason = match reason {
             BusyReason::LiveSlots => BusyLabel::LiveSlots,
             BusyReason::Vram => BusyLabel::Vram,
@@ -160,7 +160,7 @@ impl LiveService {
 
 /// The metric label of an engine kind.
 #[must_use]
-pub const fn engine_label(kind: LiveEngineKind) -> LiveEngine {
+pub(crate) const fn engine_label(kind: LiveEngineKind) -> LiveEngine {
     match kind {
         LiveEngineKind::NvidiaStreaming => LiveEngine::NvidiaStreaming,
         LiveEngineKind::Parakeet => LiveEngine::Parakeet,

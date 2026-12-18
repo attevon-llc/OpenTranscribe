@@ -141,7 +141,7 @@ impl Commit {
 
 /// One span of the ring to decode.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Window {
+pub(crate) struct Window {
     /// The utterance it belongs to.
     pub utt: u64,
     /// First ring sample.
@@ -160,7 +160,7 @@ pub struct Window {
 
 /// What a poll or an answer produced.
 #[derive(Debug, Default)]
-pub struct Step {
+pub(crate) struct Step {
     /// The window to decode now, if any.
     pub window: Option<Window>,
     /// Events to send, each stamped with its session time.
@@ -182,7 +182,7 @@ struct Utterance {
 
 /// One session's re-decode state.
 #[derive(Debug)]
-pub struct SessionCore {
+pub(crate) struct SessionCore {
     cfg: RedecodeConfig,
     sep: &'static str,
     next_utt: u64,
@@ -194,7 +194,7 @@ pub struct SessionCore {
 impl SessionCore {
     /// A session with no utterance yet; `sep` is the decoder's word separator.
     #[must_use]
-    pub const fn new(cfg: RedecodeConfig, sep: &'static str) -> Self {
+    pub(crate) const fn new(cfg: RedecodeConfig, sep: &'static str) -> Self {
         Self {
             cfg,
             sep,
@@ -207,7 +207,7 @@ impl SessionCore {
 
     /// New audio is in the ring up to `now`: starts and ends utterances as `speech` says and
     /// returns the next window if one is due.
-    pub fn poll(&mut self, speech: SpeechPoll, now: SessionTime) -> Step {
+    pub(crate) fn poll(&mut self, speech: SpeechPoll, now: SessionTime) -> Step {
         match (speech.started_at, speech.ended_at) {
             // The open utterance ended, then another began.
             (Some(start), Some(end)) if end.0 <= start.0 => {
@@ -228,18 +228,18 @@ impl SessionCore {
 
     /// Nothing is open, closing or being decoded: every `final` this session owes is out.
     #[must_use]
-    pub fn is_idle(&self) -> bool {
+    pub(crate) fn is_idle(&self) -> bool {
         !self.in_flight && self.closing.is_empty() && self.current.is_none()
     }
 
     /// The session is stopping at `now`: the open utterance ends there.
-    pub fn stop(&mut self, now: SessionTime) -> Step {
+    pub(crate) fn stop(&mut self, now: SessionTime) -> Step {
         self.end_current(now.0);
         self.dispatch(now)
     }
 
     /// The decoder answered `window`; `None` is a failed decode.
-    pub fn apply(&mut self, window: &Window, answer: Option<&Decoded>) -> Step {
+    pub(crate) fn apply(&mut self, window: &Window, answer: Option<&Decoded>) -> Step {
         self.in_flight = false;
         let mut events = Vec::new();
         if window.endpoint {

@@ -3,8 +3,8 @@
 //! (LocalAgreement-2, [`super::agreement`]).
 //!
 //! The engine owns one OS thread, so device work never runs on a tokio worker. A session's
-//! `on_audio` runs the pure per-session logic ([`SessionCore`]), copies the due window out of
-//! the ring and queues it on the [`OldestFormer`]; the thread forms batches (at most one window
+//! `on_audio` runs the pure per-session logic (`SessionCore`), copies the due window out of
+//! the ring and queues it on the `OldestFormer`; the thread forms batches (at most one window
 //! per session, oldest deadline first, no waiting for a fuller batch), decodes them through the
 //! [`FamilyDecoder`] and sends the events. A window whose deadline passed before it was
 //! dispatched is dropped and counted, except an utterance's last: finals are delayed, never
@@ -337,12 +337,6 @@ impl RedecodeEngine {
     #[must_use]
     pub fn windows_decoded(&self) -> u64 {
         self.engine.decoded.load(Ordering::Relaxed)
-    }
-
-    /// Windows dropped so far: a late deadline, or audio the ring no longer held.
-    #[must_use]
-    pub fn windows_dropped(&self) -> u64 {
-        self.engine.dropped.load(Ordering::Relaxed) + lock(&self.engine.queue).former.dropped()
     }
 }
 

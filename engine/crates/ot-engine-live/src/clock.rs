@@ -44,27 +44,27 @@ impl SessionTime {
 
 /// Estimates the offset between the client's clock and the server's, both Unix µs.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct ClockEstimator {
+pub(crate) struct ClockEstimator {
     min_one_way_us: Option<i64>,
     min_rtt_us: Option<u64>,
 }
 
 impl ClockEstimator {
     /// Records a client `clock` probe: sent at `t0_us` (client clock), received at `t1_us`.
-    pub fn observe_probe(&mut self, t0_us: u64, t1_us: u64) {
+    pub(crate) fn observe_probe(&mut self, t0_us: u64, t1_us: u64) {
         let d = signed(t1_us) - signed(t0_us);
         self.min_one_way_us = Some(self.min_one_way_us.map_or(d, |m| m.min(d)));
     }
 
     /// Records a Ping round trip measured by the server.
-    pub fn observe_rtt(&mut self, rtt_us: u64) {
+    pub(crate) fn observe_rtt(&mut self, rtt_us: u64) {
         self.min_rtt_us = Some(self.min_rtt_us.map_or(rtt_us, |m| m.min(rtt_us)));
     }
 
     /// Server clock minus client clock, µs; `None` until a probe was seen. Without a Ping yet
     /// the round trip counts as zero, which overstates the offset by the one-way delay.
     #[must_use]
-    pub fn offset_us(&self) -> Option<i64> {
+    pub(crate) fn offset_us(&self) -> Option<i64> {
         let half_rtt = self.min_rtt_us.map_or(0, |r| signed(r) / 2);
         self.min_one_way_us.map(|d| d - half_rtt)
     }
@@ -72,7 +72,7 @@ impl ClockEstimator {
     /// Transport time of an audio frame sent at `send_unix_us` (client clock) and written to
     /// the ring at `arrival_unix_us` (server clock), seconds; `None` before the first probe.
     #[must_use]
-    pub fn ingress_seconds(&self, send_unix_us: u64, arrival_unix_us: u64) -> Option<f64> {
+    pub(crate) fn ingress_seconds(&self, send_unix_us: u64, arrival_unix_us: u64) -> Option<f64> {
         let offset = self.offset_us()?;
         let us = signed(arrival_unix_us) - (signed(send_unix_us) + offset);
         #[expect(clippy::cast_precision_loss, reason = "µs spans far below 2^53")]

@@ -24,7 +24,7 @@ struct Entry<T> {
 
 /// A batch the former handed out, and what it dropped to form it.
 #[derive(Debug)]
-pub struct Batch<T> {
+pub(crate) struct Batch<T> {
     /// The windows to decode together, oldest deadline first, as `(session, item)`.
     pub items: Vec<(u64, T)>,
     /// The windows dropped because their deadline passed, as `(session, item)`.
@@ -33,7 +33,7 @@ pub struct Batch<T> {
 
 /// The queue of pending windows of one family.
 #[derive(Debug)]
-pub struct OldestFormer<T> {
+pub(crate) struct OldestFormer<T> {
     entries: Vec<Entry<T>>,
     max_batch: usize,
     next_seq: u64,
@@ -43,7 +43,7 @@ pub struct OldestFormer<T> {
 impl<T> OldestFormer<T> {
     /// An empty queue forming batches of at most `max_batch` windows (at least one).
     #[must_use]
-    pub fn new(max_batch: usize) -> Self {
+    pub(crate) fn new(max_batch: usize) -> Self {
         Self {
             entries: Vec::new(),
             max_batch: max_batch.max(1),
@@ -54,7 +54,7 @@ impl<T> OldestFormer<T> {
 
     /// Queues a window of `session`. An `endpoint` window ends an utterance and is never dropped
     /// for a late deadline.
-    pub fn push(&mut self, session: u64, deadline: Instant, endpoint: bool, item: T) {
+    pub(crate) fn push(&mut self, session: u64, deadline: Instant, endpoint: bool, item: T) {
         let seq = self.next_seq;
         self.next_seq += 1;
         self.entries.push(Entry {
@@ -66,27 +66,22 @@ impl<T> OldestFormer<T> {
         });
     }
 
-    /// Windows waiting.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
     /// Whether nothing waits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Windows dropped for a late deadline since the start.
+    #[cfg(test)]
     #[must_use]
-    pub const fn dropped(&self) -> u64 {
+    pub(crate) const fn dropped(&self) -> u64 {
         self.dropped
     }
 
     /// Forms the next batch at `now`: drops the expired non-endpoint windows, then takes each
     /// session's oldest window, oldest deadline first, up to `max_batch`.
-    pub fn next_batch(&mut self, now: Instant) -> Batch<T> {
+    pub(crate) fn next_batch(&mut self, now: Instant) -> Batch<T> {
         let mut expired = Vec::new();
         let mut kept = Vec::new();
         for e in self.entries.drain(..) {

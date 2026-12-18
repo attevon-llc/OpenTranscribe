@@ -42,22 +42,22 @@ use uploader::{Limits, Pending, Uploader};
 /// The root the engine writes segments under (the API assembles `live/<file_uuid>/audio.wav`).
 /// The key layout is a contract with `backend/app/services/live/archive_keys.py`: both sides are
 /// tested against `tests/fixtures/archive_keys_golden.json`.
-pub const PARTS_ROOT: &str = "live-parts";
+pub(crate) const PARTS_ROOT: &str = "live-parts";
 /// Extension of a segment object: raw s16le, mono, 16 kHz, no header.
-pub const SEGMENT_EXTENSION: &str = ".s16le";
+pub(crate) const SEGMENT_EXTENSION: &str = ".s16le";
 /// Zero-padded decimal digits of the first-sample index in a segment key.
-pub const SEGMENT_DIGITS: usize = 12;
+pub(crate) const SEGMENT_DIGITS: usize = 12;
 
 /// The prefix of every segment of one file.
 #[must_use]
-pub fn parts_prefix(file_uuid: &str) -> String {
+pub(crate) fn parts_prefix(file_uuid: &str) -> String {
     format!("{PARTS_ROOT}/{file_uuid}/")
 }
 
 /// The key of the segment whose first sample is `first_sample` (16 kHz session time); `None`
 /// when the index does not fit [`SEGMENT_DIGITS`] digits.
 #[must_use]
-pub fn segment_key(file_uuid: &str, first_sample: u64) -> Option<String> {
+pub(crate) fn segment_key(file_uuid: &str, first_sample: u64) -> Option<String> {
     (first_sample < 10_u64.pow(SEGMENT_DIGITS as u32)).then(|| {
         format!(
             "{}{first_sample:0width$}{SEGMENT_EXTENSION}",
@@ -68,8 +68,9 @@ pub fn segment_key(file_uuid: &str, first_sample: u64) -> Option<String> {
 }
 
 /// `(file_uuid, first_sample)` of a segment key; `None` for any other key.
+#[cfg(test)]
 #[must_use]
-pub fn parse_segment_key(key: &str) -> Option<(&str, u64)> {
+pub(crate) fn parse_segment_key(key: &str) -> Option<(&str, u64)> {
     let rest = key.strip_prefix(PARTS_ROOT)?.strip_prefix('/')?;
     let (file_uuid, name) = rest.split_once('/')?;
     let digits = name.strip_suffix(SEGMENT_EXTENSION)?;

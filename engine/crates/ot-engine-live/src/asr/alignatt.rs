@@ -12,7 +12,7 @@
 //! AlignAtt commits on the first.
 //!
 //! The buffer holds one chunk per update (the audio that arrived since the previous one) and the
-//! tokens that update emitted. When it grows past [`AUDIO_MAX_S`] the oldest chunks leave it; their
+//! tokens that update emitted. When it grows past `AUDIO_MAX_S` the oldest chunks leave it; their
 //! tokens become context (the reference's `insert_audio`). An utterance starts with an empty
 //! context, as the reference's voice-activity processor does at each speech start
 //! (`refresh_segment(complete=True)`).
@@ -33,7 +33,7 @@ use super::decoder::{Decoded, TimedWord};
 use crate::protocol::SAMPLE_RATE;
 
 /// The longest buffer, seconds (`AlignAttConfig.audio_max_len`, 30 s: one Whisper window).
-pub const AUDIO_MAX_S: f64 = 30.0;
+pub(crate) const AUDIO_MAX_S: f64 = 30.0;
 
 /// The policy's settings a session needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +52,7 @@ impl Default for AlignAttConfig {
 }
 
 /// `simulstreaming_whisper.py --frame_threshold` default.
-pub const FRAME_THRESHOLD: u32 = 25;
+pub(crate) const FRAME_THRESHOLD: u32 = 25;
 
 /// `AlignAttConfig.rewind_threshold`: an utterance's `last_attend_frame` starts at its negative.
 const REWIND_THRESHOLD: i64 = 200;
@@ -66,7 +66,7 @@ struct Chunk {
 
 /// One utterance's AlignAtt state; the audio stays in the session ring.
 #[derive(Debug, Clone)]
-pub struct AlignAtt {
+pub(crate) struct AlignAtt {
     cfg: AlignAttConfig,
     chunks: VecDeque<Chunk>,
     context: String,
@@ -80,7 +80,7 @@ pub struct AlignAtt {
 impl AlignAtt {
     /// An empty state.
     #[must_use]
-    pub fn new(cfg: AlignAttConfig) -> Self {
+    pub(crate) fn new(cfg: AlignAttConfig) -> Self {
         Self {
             cfg,
             chunks: VecDeque::new(),
@@ -94,7 +94,7 @@ impl AlignAtt {
     }
 
     /// Starts an utterance whose buffer begins at `start_sample`, `offset_s` session seconds.
-    pub fn begin(&mut self, offset_s: f64, start_sample: u64) {
+    pub(crate) fn begin(&mut self, offset_s: f64, start_sample: u64) {
         *self = Self::new(self.cfg);
         self.offset_s = offset_s;
         self.start_sample = start_sample;
@@ -103,7 +103,7 @@ impl AlignAtt {
     /// The decode of the buffer up to `end_sample`, the utterance's last when `is_last`. Trims
     /// the buffer first when it would be longer than [`AUDIO_MAX_S`]; read
     /// [`Self::start_sample`] after it.
-    pub fn request(&mut self, end_sample: u64, is_last: bool) -> AlignAttRequest {
+    pub(crate) fn request(&mut self, end_sample: u64, is_last: bool) -> AlignAttRequest {
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
@@ -142,7 +142,7 @@ impl AlignAtt {
 
     /// Takes the decoder's answer for the buffer, which now ends at `end_sample`: every word it
     /// kept is committed. An answer without the policy's outcome is treated as a failed decode.
-    pub fn update(&mut self, decoded: &Decoded, end_sample: u64) -> Update {
+    pub(crate) fn update(&mut self, decoded: &Decoded, end_sample: u64) -> Update {
         let Some(outcome) = &decoded.alignatt else {
             self.missed(end_sample);
             return Update::default();
@@ -176,7 +176,7 @@ impl AlignAtt {
 
     /// The decode of the buffer up to `end_sample` failed or was dropped: its chunk stays, with
     /// no tokens.
-    pub fn missed(&mut self, end_sample: u64) {
+    pub(crate) fn missed(&mut self, end_sample: u64) {
         self.chunks.push_back(Chunk {
             end_sample,
             tokens: Vec::new(),
@@ -184,14 +184,15 @@ impl AlignAtt {
     }
 
     /// Every word committed since [`Self::begin`], append-only.
+    #[cfg(test)]
     #[must_use]
-    pub fn committed(&self) -> &[TimedWord] {
+    pub(crate) fn committed(&self) -> &[TimedWord] {
         &self.committed
     }
 
     /// Absolute ring index of the buffer's first sample (it moves when the buffer is trimmed).
     #[must_use]
-    pub const fn start_sample(&self) -> u64 {
+    pub(crate) const fn start_sample(&self) -> u64 {
         self.start_sample
     }
 }

@@ -26,7 +26,6 @@ ot-cluster::normalise::Normalised::len	1	unused pub items of the engine librarie
 ot-cluster::normalise::Normalised::request_row	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-cluster::normalise::Normalised::unit	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-cluster::normalise::Normalised::unit_f64	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
-ot-cpu::gemm::MatMut::new	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-diart::aggregate::Aggregated	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-diart::cluster::LocalMap	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them
 ot-diart::cluster::LocalMap::apply	1	unused pub items of the engine libraries found by the first SCIP run, RS-4 narrows or deletes them

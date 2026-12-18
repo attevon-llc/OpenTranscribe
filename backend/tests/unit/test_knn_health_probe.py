@@ -110,11 +110,12 @@ def _non_ann_mapping(dimension: int = 384) -> dict[str, Any]:
 def probe(monkeypatch):
     """Return a callable that probes *index_name* against a planted fake cluster."""
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
 
     def _run(fake: _FakeOpenSearch, index_name: str):
         monkeypatch.setattr(os_client, "opensearch_client", fake)
-        os_client.reset_knn_health_cache()
-        return os_client.probe_knn_health(index_name)
+        knn_health.reset_knn_health_cache()
+        return knn_health.probe_knn_health(index_name)
 
     return _run
 
@@ -293,13 +294,14 @@ def test_an_alias_resolves_to_its_concrete_index_for_the_mapping_read(probe):
 def test_the_cached_probe_reuses_a_fresh_verdict(monkeypatch):
     """The status endpoint is polled, so the probe must not run per request."""
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
 
     fake = _FakeOpenSearch({"transcript_chunks": _ann_mapping()})
     monkeypatch.setattr(os_client, "opensearch_client", fake)
-    os_client.reset_knn_health_cache()
+    knn_health.reset_knn_health_cache()
 
-    first = os_client.probe_knn_health_cached("transcript_chunks")
-    second = os_client.probe_knn_health_cached("transcript_chunks")
+    first = knn_health.probe_knn_health_cached("transcript_chunks")
+    second = knn_health.probe_knn_health_cached("transcript_chunks")
 
     assert first.status == "healthy"
     assert second.status == "healthy"
@@ -313,13 +315,14 @@ def test_the_cache_expires_rather_than_latching(monkeypatch):
     the bug this issue describes: state assumed to be runtime truth.
     """
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
 
     fake = _FakeOpenSearch({"transcript_chunks": _ann_mapping()})
     monkeypatch.setattr(os_client, "opensearch_client", fake)
-    os_client.reset_knn_health_cache()
+    knn_health.reset_knn_health_cache()
 
-    os_client.probe_knn_health_cached("transcript_chunks", ttl=0.0)
-    os_client.probe_knn_health_cached("transcript_chunks", ttl=0.0)
+    knn_health.probe_knn_health_cached("transcript_chunks", ttl=0.0)
+    knn_health.probe_knn_health_cached("transcript_chunks", ttl=0.0)
 
     assert len(fake.searched) == 2, "an expired verdict must be re-measured"
 
@@ -327,13 +330,14 @@ def test_the_cache_expires_rather_than_latching(monkeypatch):
 def test_resetting_the_cache_forces_a_fresh_measurement(monkeypatch):
     """Called after a repair, so the next read cannot replay the pre-repair verdict."""
     from app.services.opensearch_service import client as os_client
+    from app.services.opensearch_service import knn_health
 
     fake = _FakeOpenSearch({"transcript_chunks": _ann_mapping()})
     monkeypatch.setattr(os_client, "opensearch_client", fake)
-    os_client.reset_knn_health_cache()
+    knn_health.reset_knn_health_cache()
 
-    os_client.probe_knn_health_cached("transcript_chunks")
-    os_client.reset_knn_health_cache()
-    os_client.probe_knn_health_cached("transcript_chunks")
+    knn_health.probe_knn_health_cached("transcript_chunks")
+    knn_health.reset_knn_health_cache()
+    knn_health.probe_knn_health_cached("transcript_chunks")
 
     assert len(fake.searched) == 2

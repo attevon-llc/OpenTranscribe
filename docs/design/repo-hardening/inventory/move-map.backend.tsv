@@ -1760,3 +1760,5 @@ backend/app/services/transcription/cancelled_run_queries.py	keep	keep	-	-	-	keep
 backend/app/services/transcription/pipeline_dispatch.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 backend/app/services/transcription/stage_dispatch.py	keep	keep	-	-	-	keep	added after the move map was written	wavefix-2: checked against git log on hardening/phase-2
 backend/app/services/redaction/read_mask.py	keep	keep	-	-	-	keep	added after the move map was written: BE-5b split it out of redaction/service.py	BE-5b: split plan 13 of inventory/backend.md
+backend/app/services/opensearch_service/knn_health.py	keep	keep	-	-	-	keep	added after the move map was written: BE-5b split it out of opensearch_service/client.py	BE-5b: split plan 12 of inventory/backend.md
+backend/app/services/opensearch_service/speaker_tenancy.py	keep	keep	-	-	-	keep	added after the move map was written: BE-5b split it out of opensearch_service/client.py	BE-5b: split plan 12 of inventory/backend.md

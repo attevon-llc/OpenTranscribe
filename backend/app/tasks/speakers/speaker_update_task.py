@@ -1,5 +1,4 @@
-"""
-Background speaker update task.
+"""Background speaker update task.
 
 Handles heavy operations after a speaker's display_name is updated:
 profile embedding updates, OpenSearch synchronization, retroactive
@@ -199,8 +198,7 @@ def process_speaker_update_background(
     media_file_id: int,
     renamed_profile_id: int | None = None,
 ) -> dict[str, Any]:
-    """
-    Background processing for speaker updates.
+    """Background processing for speaker updates.
 
     This task handles heavy operations after a speaker's display_name is updated:
     - Profile embedding updates
@@ -217,6 +215,7 @@ def process_speaker_update_background(
     open. See the module docstring for why.
 
     Args:
+        self: The bound Celery task instance.
         speaker_uuid: UUID of the speaker being updated
         user_id: ID of the user who owns the speaker
         display_name: The new display name for the speaker

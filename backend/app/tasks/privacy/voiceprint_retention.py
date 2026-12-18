@@ -68,6 +68,7 @@ def retention_months(db: Session) -> int:
 
 
 def cutoff_for(months: int, now: datetime | None = None) -> datetime:
+    """Return the retention cutoff: ``months`` months before ``now`` (default: the current time)."""
     return (now or datetime.now(UTC)) - timedelta(days=months * _DAYS_PER_MONTH)
 
 
@@ -174,6 +175,7 @@ def dispatch_files_purge(file_ids: list[int]) -> str:
 
 
 def files_scope_supported() -> bool:
+    """Whether the purge service supports the per-file scope."""
     from app.services.privacy import purge_scope
 
     return "files" in getattr(purge_scope, "_SCOPE_KINDS", ())

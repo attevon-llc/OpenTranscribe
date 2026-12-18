@@ -31,8 +31,7 @@ _PROVIDER_ERRORS = (RuntimeError, OSError, ValueError)
 
 
 def _convert_asr_result_to_segments(result: ASRResult, media_file_id: int) -> list[dict]:
-    """
-    Convert an ASRResult from a cloud provider to the segment dict format used by storage.
+    """Convert an ASRResult from a cloud provider to the segment dict format used by storage.
 
     Args:
         result: ASRResult instance from a cloud ASR provider
@@ -54,16 +53,15 @@ def _convert_asr_result_to_segments(result: ASRResult, media_file_id: int) -> li
     """
     segments = []
     for seg in result.segments:
-        words = []
-        for w in seg.words or []:
-            words.append(
-                {
-                    "word": w.word,
-                    "start": w.start,
-                    "end": w.end,
-                    "score": w.confidence if w.confidence is not None else 1.0,
-                }
-            )
+        words = [
+            {
+                "word": w.word,
+                "start": w.start,
+                "end": w.end,
+                "score": w.confidence if w.confidence is not None else 1.0,
+            }
+            for w in seg.words or []
+        ]
         segments.append(
             {
                 "start": seg.start,
@@ -211,8 +209,7 @@ def _run_cloud_asr_pipeline(
     plan: PipelinePlan,
     source_language: str | None = None,
 ) -> dict:
-    """
-    Run the cloud ASR transcription pipeline for a non-local provider.
+    """Run the cloud ASR transcription pipeline for a non-local provider.
 
     Args:
         ctx: Transcription context

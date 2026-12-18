@@ -1,6 +1,6 @@
 # app/services/clustering — speaker clustering, one module per concern
 
-`SpeakerClusteringService` (`../speaker_clustering_service.py`) is the one public entry. It holds the
+`SpeakerClusteringService` (`speaker_clustering_service.py`) is the one public entry. It holds the
 state (`db`, the rename tracker, the pending `SpeakerImpact`, the privacy view), the tenant/privacy helpers
 (`_scoped_cluster_query`, `_voiceprint_off_scopes`, `_scope_not_in`, `_join`, `_settle_assignments`) and the
 public methods **as class attributes bound to the functions here**
@@ -21,5 +21,5 @@ inside a module goes through the class (`self._update_cluster_centroid(...)`) an
 
 Patch targets: a method -> `SpeakerClusteringService`; a module-level name (e.g.
 `canonical_speaker_label_for_row`) -> the module here that calls it. OpenSearch functions are imported
-inside the functions that use them, so patch them on `app.services.opensearch_service`.
+inside the functions that use them, so patch them on `app.services.opensearch_service` (`services/opensearch_service/`).
 Behaviour of `batch_recluster` is pinned by `tests/unit/clustering/test_batch_recluster_characterization.py`.

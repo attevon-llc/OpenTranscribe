@@ -238,7 +238,7 @@ GPU-accelerated speaker clustering runs automatically after transcription:
 Speaker embeddings (voiceprints) are stored in a versioned OpenSearch index behind the `speakers` alias, so a change of speaker model never needs downtime:
 
 - **speakers_v5**: the current index. Every voiceprint is computed by the engine with the pyannote community-1 speaker model, and the index records the model's fingerprint; a vector from any other model is refused.
-- **speakers_v3** (512-dimension) and **speakers_v4** (256-dimension): the indices of earlier releases. On the first start after an upgrade from 0.6.x the voiceprint upgrade re-computes every voiceprint into `speakers_v5` and deletes them when it finishes. See [Upgrading to 0.7.0](../operations/upgrading-to-0-7-0.md#voiceprint-upgrade).
+- **speakers_v3** (512-dimension) and **speakers_v4** (256-dimension): the indices of earlier releases. On the first start after an upgrade from 0.6.x the voiceprint upgrade re-computes every voiceprint into `speakers_v5` and deletes them when it finishes. See [Upgrading to 0.7.0](../operations/voiceprint-upgrade.md#voiceprint-upgrade).
 - **speakers** alias: points to the active index, and is moved atomically.
 
 ### Speaker Embedding Consistency Self-Healing
@@ -284,7 +284,7 @@ Speaker Detection card and the provider list use the same vocabulary: *Speakers 
 *Word timing*, *Segment timing* or *No timing* (speakers cannot be added to text with no timestamps), and
 *Speakers via adapter (extra billing)* for a provider used only for its speaker labels. Every place that
 picks a transcription model shows the same labels, so you can see what a model returns before you choose it
-(see [What the labels mean](./transcription.md#what-the-model-labels-mean)).
+(see [What the labels mean](./cloud-asr-providers.md#what-the-model-labels-mean)).
 
 In the Speaker Detection card, **Another provider's speaker detection** lists all your saved providers with
 their labels and says which ones qualify (only models that return speakers do). It also says, before you
@@ -356,7 +356,7 @@ Track identification confidence:
 
 ### Processing time
 
-Matching speaker turns to words is fast; see [Pipeline Optimization](./pipeline-optimization.md) for
+Matching speaker turns to words is fast; see [Pipeline Optimization](../developer-guide/architecture.md) for
 the measured timings and the benchmark conditions. With the built-in GPU model, diarization runs in
 the same task right after transcription, and the transcription model's GPU memory is released first.
 
@@ -369,7 +369,7 @@ the same task right after transcription, and the transcription model's GPU memor
 
 The clustering algorithm choice, cosine thresholds, embedding dimension and gender-model selection are
 in [Diarization internals](../developer-guide/diarization-internals.md). The measured speedups for
-matching speaker turns to words are in [Pipeline Optimization](./pipeline-optimization.md).
+matching speaker turns to words are in [Pipeline Optimization](../developer-guide/architecture.md).
 
 ## Troubleshooting
 

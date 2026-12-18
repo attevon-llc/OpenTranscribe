@@ -34,7 +34,7 @@ CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
             "scripts/lib/component-builds.sh",
             "--target lite --build-arg REQUIREMENTS=requirements-lite.txt",
         ),
-        ("scripts/lib/prod-images.sh", "--build-arg REQUIREMENTS=requirements-lite.txt"),
+        ("scripts/build/docker-bake.hcl", 'REQUIREMENTS = "requirements-lite.txt"'),
     ),
     "backend/requirements-test.txt": (
         ("backend/Dockerfile.test", "-r /tmp/requirements-test.txt"),

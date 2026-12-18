@@ -791,10 +791,15 @@ echo "== 26. the engine is built, pushed, indexed and :latest-copied like the ba
 # so the real script runs end to end with no daemon and nothing built or pushed.
 SHIM_DIR="$TMP_ROOT/shim"
 mkdir -p "$SHIM_DIR"
-cat >"$SHIM_DIR/docker" <<'SHIM'
+# `buildx version` and `buildx bake --print` read the component table (Bake file, no daemon), so
+# they go to the real docker and are not logged; every build call is faked.
+REAL_DOCKER="$(command -v docker)"
+cat >"$SHIM_DIR/docker" <<SHIM
 #!/bin/bash
-echo "$*" >>"$SHIM_LOG"
-[ "$1" = version ] && echo linux/amd64
+[ "\$1 \$2" = "buildx version" ] && exec "$REAL_DOCKER" "\$@"
+[ "\$1 \$2 \$3" = "buildx bake -f" ] && exec "$REAL_DOCKER" "\$@"
+echo "\$*" >>"\$SHIM_LOG"
+[ "\$1" = version ] && echo linux/amd64
 exit 0
 SHIM
 chmod +x "$SHIM_DIR/docker"

@@ -1177,3 +1177,8 @@ scripts/lib/port.sh	keep	keep	-	-	-	keep	added by SH-1B (c6bee1d54)	tst-8 s2: ch
 scripts/lib/secrets.sh	keep	keep	-	-	-	keep	added by SH-1B (37b879445)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/lib/stack-health.sh	keep	keep	-	-	-	keep	added by SH-1B (bb9300570)	tst-8 s2: checked against git log on hardening/phase-2
 scripts/lib/voiceprint-backup.sh	keep	keep	-	-	-	keep	added by SH-1B (bb9300570)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/build/generate-footprints-page.py	keep	keep	-	-	-	keep	added by FP-5 (953e9c12b)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/notes/audit-tests-detectors.md	keep	keep	-	-	-	keep	added by DOC-3A (3f5aa302c)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/notes/release-pipeline-detail.md	keep	keep	-	-	-	keep	added by DOC-3A (3f5aa302c)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/notes/scripts-reference.md	keep	keep	-	-	-	keep	added by DOC-3A (3f5aa302c)	tst-8 s2: checked against git log on hardening/phase-2
+scripts/release-tests/lib/footprint-row.sh	keep	keep	-	-	-	keep	added by FP-5 (953e9c12b)	tst-8 s2: checked against git log on hardening/phase-2

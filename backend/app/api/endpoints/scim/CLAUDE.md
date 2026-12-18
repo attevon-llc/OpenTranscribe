@@ -1,6 +1,6 @@
 # api/endpoints/scim — SCIM 2.0 provisioning (`/scim/v2`, RFC 7643/7644)
 
-Moved intact from `backend/app/auth/CLAUDE.md`.
+Auth model for the rest of the platform: `backend/app/auth/CLAUDE.md`.
 
 ## SCIM 2.0 provisioning (`/scim/v2`, RFC 7643/7644)
 
@@ -8,7 +8,7 @@ Mounted at **root**, not under `/api`: RFC 7644 §3.1 fixes the base path and ev
 appends `/Users` to it. Bearer-token authenticated against a hashed `scim_token` row (`v382`)
 that a super_admin issues at `/api/admin/scim-tokens` and can revoke.
 
-- Writes go through `services/scim_service.py` → `account_security_service` /
+- Writes go through `services/scim/scim_service.py` → `account_security_service` /
   `idp_group_mapping_service`, never straight to the ORM. `active: false` and `DELETE` both
   **disable and revoke sessions**; `DELETE` is a soft-disable, because a connector dropping
   someone from its assignment scope must not erase their transcripts.

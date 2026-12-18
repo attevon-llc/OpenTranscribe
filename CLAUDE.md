@@ -10,6 +10,16 @@ that directory — see the map at the bottom. Long-form docs live in `docs-site/
 
 **This rule overrides any general "prefer `docker compose exec <service>`" guidance** from user-level or global instructions: in this repo, use `./opentr.sh shell <service>` to get a shell and `./opentr.sh logs <service>` for logs. The documented exceptions are the rebuild command in the next section and read-only cross-service inspection (`docker ps`, `docker compose logs`), which can't attach you to the wrong database.
 
+## ⚠️ CRITICAL: Local code vs Docker Hub images
+
+The prod, nginx and PKI overlays run the pre-built `davidamacey/opentranscribe-*:latest` images: **your local
+changes are not in them until you rebuild** (symptom: 404s on new endpoints, missing UI features). The dev
+override (Vite hot reload) is not auto-loaded when you pass explicit `-f` flags. Use the script, never a
+hand-written `-f` list: `./opentr.sh start prod --build [--with-pki]` (builds backend, frontend **and docs**
+from their `Dockerfile.prod`), `./opentr.sh rebuild-backend|rebuild-frontend` (dev, in place), `./opentr.sh build`.
+A surgical prod recreate must run the one-shot `migrate` first (`--no-deps` skips it and the prod API does not
+migrate itself). Never run `./opentranscribe.sh update` against local builds: it pulls from Docker Hub.
+
 ## ⚠️ CRITICAL: Never kill processes or containers to "clean up"
 
 **Do not run `pkill`, `killall`, `kill -9`, or `nvidia-smi --gpu-reset`.** These are blocked by
@@ -34,7 +44,7 @@ Instead:
   hosts this machine's vLLM and may carry another project's jobs. **Use a second card only when it
   is reserved for the run** (booked in the host-coordination protocol, picked by index or UUID,
   `nvidia-smi` showing it idle). Multi-GPU work (`--gpu-scale`, `-m gpu`,
-  `run-diarization-gpu-tests.sh`, the `--with-llm-test` legs) needs that reservation; without one,
+  `scripts/test/run-diarization-gpu-tests.sh`, the `--with-llm-test` legs) needs that reservation; without one,
   run the single-card legs and report the multi-card ones as pending, not as passed.
 
 ## Project Overview
@@ -59,132 +69,43 @@ Run `./opentr.sh` with no arguments for full usage. The ones you'll reach for:
 
 ### Fresh / isolated deployments (data-safety guardrails)
 
-**Use `--fresh` for any throwaway or experimental stack — never develop against the live NAS data.** `./opentr.sh start dev --fresh <name> [--port-offset N]` runs in its own `otfresh-<name>` compose project (separate containers AND named volumes) and never loads the NAS/bind overlay; `./opentr.sh fresh-list`, `fresh-destroy <name>` (the ONLY destructive fresh op) and `data-paths` (check before deleting anything) round it out. If you see a `.opentranscribe-live-data` marker, you are looking at live data: do not delete. Port offsetting, `--with-*` overlay isolation (issue #347, policed by `backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py`), the exemptions and the NAS overlay: `scripts/notes/fresh-deployments.md` (root-`CLAUDE.md` text moved intact to its end) and `docs-site/docs/operations/fresh-deployments.md`.
+**Use `--fresh` for any throwaway or experimental stack — never develop against the live NAS data.** `./opentr.sh start dev --fresh <name> [--port-offset N]` runs in its own `otfresh-<name>` compose project (separate containers AND named volumes) and never loads the NAS/bind overlay; `./opentr.sh fresh-list`, `fresh-destroy <name>` (the ONLY destructive fresh op) and `data-paths` (check before deleting anything) round it out. If you see a `.opentranscribe-live-data` marker, you are looking at live data: do not delete. Port offsetting, `--with-*` overlay isolation (issue #347, policed by `backend/tests/unit/tooling/test_opentr_fresh_aux_isolation.py`), the exemptions and the NAS overlay: `scripts/notes/fresh-deployments.md` and `docs-site/docs/operations/fresh-deployments.md`.
 
 ### Test overlays (auth IdPs, mock LLM, mock ASR)
 
-`./opentr.sh start dev --with-ldap-test | --with-keycloak-test | --with-authentik-test | --with-mock-llm | --with-mock-asr`, and `start prod --build --with-pki` for PKI/mTLS. Never start `mock-llm-server.py` as a bare host process. Flags, credentials and ports, the Keycloak pre-built-image story (do not raise its `start_period` without re-measuring) and the mock scenario models: `scripts/notes/test-overlays.md`.
+`./opentr.sh start dev --with-ldap-test | --with-keycloak-test | --with-authentik-test | --with-mock-llm | --with-mock-asr`, and `start prod --build --with-pki` for PKI/mTLS. Never start `scripts/test/mock-llm-server.py` as a bare host process. Flags, credentials and ports, the Keycloak pre-built-image story (do not raise its `start_period` without re-measuring) and the mock scenario models: `scripts/notes/test-overlays.md`.
 ### Multi-GPU: one engine per card (optional)
 
-Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**. It runs one engine per card in `ENGINE_GPU_DEVICE_IDS` (default `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID` = GPU 1 + GPU 2 on this host once GPU 2 is reserved, never GPU 0; one card until then): `ot-engine` on the first, `ot-engine-b`/`-c`/`-d` from `deploy/compose/docker-compose.engine-scale.yml` on the rest (`scripts/lib/engine-scale.sh`). Every engine advertises itself in the Redis fleet registry; the backend and workers route batch jobs (`backend/app/engine_client/dispatch.py`) and live sessions (`services/live/engine_pick.py`) across them, and the admin GPU panel reports each engine's card. `deploy/compose/docker-compose.gpu-scale.yml` is now only the queue worker that feeds them (`GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); no Python service holds a GPU. Each extra engine reads its own operator file (`engine/config/slots/`, own speakrs tune file). Detail: `backend/app/tasks/CLAUDE.md`.
+Run with `./opentr.sh start dev --gpu-scale` — **the flag is what enables scaling**. It runs one engine per card in `ENGINE_GPU_DEVICE_IDS` (default `ENGINE_GPU_DEVICE_ID`,`GPU_SCALE_DEVICE_ID` = GPU 1 + GPU 2 on this host once GPU 2 is reserved, never GPU 0; one card until then): `ot-engine` on the first, `ot-engine-b`/`-c`/`-d` from `deploy/compose/docker-compose.engine-scale.yml` on the rest (`scripts/lib/engine-scale.sh`). Every engine advertises itself in the Redis fleet registry; the backend and workers route batch jobs (`backend/app/engine_client/dispatch.py`) and live sessions (`backend/app/services/live/engine_pick.py`) across them, and the admin GPU panel reports each engine's card. `deploy/compose/docker-compose.gpu-scale.yml` is now only the queue worker that feeds them (`GPU_SCALE_WORKERS`, default engines x `OT_ENGINE_MAX_INFLIGHT`); no Python service holds a GPU. Each extra engine reads its own operator file (`engine/config/slots/`, own speakrs tune file). Detail: `backend/app/tasks/CLAUDE.md`.
 
 ### Docker build & push (production images)
 
-Skill: `.claude/skills/docker-build-push/SKILL.md` (any build including `linux/arm64` requires
-`USE_REMOTE_BUILDER=true`, or it runs under QEMU).
-
-**Capability lives in the REPOSITORY and is restated in the TAG** (issue #680):
-`opentranscribe-backend` is CUDA, `opentranscribe-backend-lite` is CPU, and each publishes
-`vX.Y.Z-<cap>-<arch>` legs assembled into a `vX.Y.Z` index whose digest `:latest` is then copied
-from. **`PLATFORMS` is an explicit override, not a default** — the old both-arch default is how a
-CPU-only arm64 backend got published under the CUDA image's tag. Never transcribe the platform
-set into a doc or a script: ask `./scripts/build/docker-build-push.sh list-platforms`
-(`component<TAB>capability<TAB>platforms`), which is the single home for it. Full table and the
-reason `cuda-arm64` is reserved-but-unbuilt: `scripts/notes/docker-build-push.md`.
+Skill: `.claude/skills/docker-build-push/SKILL.md`; any build including `linux/arm64` requires `USE_REMOTE_BUILDER=true`, or it runs under QEMU. **Capability lives in the REPOSITORY and is restated in the TAG** (issue #680): `opentranscribe-backend` is CUDA, `opentranscribe-backend-lite` is CPU (the `lite` target of `backend/Dockerfile.prod`), each publishes `vX.Y.Z-<cap>-<arch>` legs assembled into a `vX.Y.Z` index that `:latest` is copied from. **`PLATFORMS` is an explicit override, not a default** (the old both-arch default published a CPU-only arm64 backend under the CUDA tag). Never transcribe the platform set into a doc or script: ask `./scripts/build/docker-build-push.sh list-platforms`. Table and the reserved `cuda-arm64`: `scripts/notes/docker-build-push.md`.
 
 ### Cutting a release — `./scripts/release/release.sh`, never by hand
 
-**Do not hand-run git tag / docker push / gh release.** `./scripts/release/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md` (root-`CLAUDE.md` text moved intact to its end), `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
+**Do not hand-run git tag / docker push / gh release.** `./scripts/release/release.sh status | explain <stage> | preflight <v> | run <v> [--dry-run]`; stages are `preflight, bump, verify, build, test, scan, rehearse, tag, publish, smoke, promote, finish`, and `tag` / `publish` / `promote` / `finish` reach outside the repo (they need `--yes` and their `ask` rule in `.claude/settings.json`). Gates are overridable only with `--force-<stage> "reason"`, recorded in the ledger. `rehearse` requires the live stack stopped. Stage contracts, exit codes, the four rehearsal scenarios and the version-facts rule: `scripts/release/CLAUDE.md` `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
 
 ### Backend / venv
 
-Alembic runs automatically on dev backend startup — `alembic upgrade head` is production-only.
-
-Host venv for pre-commit / mypy / ruff / bandit / pytest outside Docker lives at `backend/venv/` and already exists. If it doesn't: `cd backend && (python3.13 -m venv venv || python3.12 -m venv venv) && source venv/bin/activate && pip install -r requirements.txt && pip install -r requirements-dev.txt`. The venv here is **3.12.3** (the image is 3.13). Install `requirements-dev.txt`, not a bare `pip install mypy`: its mypy and `types-*` pins are the ones the mypy pre-commit hook mirrors. The backend installs no Python ML runtime (transcription, speakers, search embeddings and redaction run in `ot-engine`), so there is no second install step.
+Alembic runs automatically on dev backend startup; `alembic upgrade head` is production-only. The host venv for pre-commit, mypy, ruff, bandit and pytest outside Docker is `backend/venv/` (3.12; the image is 3.13). If missing: `cd backend && (python3.13 -m venv venv || python3.12 -m venv venv) && venv/bin/pip install -r requirements.txt -r requirements-dev.txt`. Install `backend/requirements-dev.txt`, not a bare `pip install mypy`: its pins are the ones the mypy hook mirrors. The backend installs no Python ML runtime; transcription, speakers, search embeddings and redaction run in `ot-engine`.
 
 ### Pre-commit / lint hooks
 
-**Every commit must pass pre-commit — no exceptions, and never `--no-verify`.** The hooks are installed locally and are the *same* checks CI runs in its "Run Pre-commit Hooks" job, so anything you skip locally fails the PR instead. Running `ruff` (or any single hook) by hand is **not** a substitute: mypy and prettier catch a different class of problem and have both blocked a PR that was otherwise green locally.
-
-Run the full suite before committing — not just the staged subset, and through the
-concurrency-guarded wrapper, not bare `pre-commit` (issue #434):
+**Every commit must pass pre-commit, no exceptions, and never `--no-verify`.** The hooks are the same checks CI runs; a single hook by hand (ruff alone) is not a substitute, because mypy and prettier catch a different class of problem. Run the whole tree through the guarded wrapper, never bare `pre-commit` (issue #434):
 
 ```bash
-scripts/dev/safe-precommit.sh run --all-files                      # commit-stage tier
+scripts/dev/safe-precommit.sh run --all-files                       # commit-stage tier
 scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier
 ```
 
-**The gate is TIERED (issue #688), and CI runs BOTH tiers.** The commit stage is the fast
-edit loop (eslint + svelte-check, bandit over the staged files); the push stage carries the
-two whole-tree jobs that dominated it — the frontend production `vite build` and
-`bandit -r backend/`. ⚠️ `pre-commit run --all-files` with no `--hook-stage` runs
-**default-stage hooks only** (`default_stages: [pre-commit]`), so "I ran pre-commit" no
-longer means "I ran everything CI runs" — run the second line too before pushing.
-`.github/workflows/pre-commit.yml` has a step per stage and
-`backend/tests/unit/tooling/test_precommit_stage_ci_parity.py` fails if a hook ever sits in a stage
-CI does not invoke.
-
-**One-time local setup, per checkout:** `pre-commit install --install-hooks` — the config's
-`default_install_hook_types` now wires `pre-commit`, `commit-msg` and `pre-push`, but it
-only affects a *future* install; an already-installed checkout has just the `pre-commit`
-script and neither the push tier nor conventional-commit message linting fires until you
-re-run it. ⚠️ **Never run it from a git worktree**: `.git/hooks` there resolves to the
-shared common git dir, so you would rewrite the hooks of the main checkout and every other
-worktree at once.
-
-The wrapper (`scripts/dev/safe-precommit.sh`, self-test: `scripts/dev/safe-precommit-selftest.sh`)
-refuses to start — rather than racing silently — when either of the two *known* unsafe
-overlaps below is already in flight: another `safe-precommit.sh` run, or a
-`run-mutation-tests.sh --verify` run holding one of its per-module locks. **It does not make
-an arbitrary unstaged edit elsewhere in the tree safe** — only those two specific hazards.
-
-> ⚠️ **NEVER run `git commit` (or a bare `pre-commit run`) while anything else is writing to
-> this checkout.** Both stash every unstaged change in the entire repo — including another
-> agent's in-flight work in files you are not touching — and restore it when the run ends. What
-> you staged is irrelevant: the stash happens *before any hook runs* and covers the whole tree.
->
-> **Correction (pinned pre-commit 4.7.0, `pre_commit/commands/run.py:344`):**
-> `stash = not args.all_files and not args.files`. So `pre-commit run --all-files` and
-> `pre-commit run --files <paths>` do **not** stash. An earlier version of this note said all
-> three forms stash; that was wrong for those two. `safe-precommit.sh` still guards its two other
-> hazards, and a hook that rewrites files still changes the tree. The commit-hook path (plain
-> `git commit`) and a bare `pre-commit run` do stash, so the rest of this section stands.
->
-> CI's commit-stage leg `SKIP`s `frontend-check`, `bandit`, `guard-stylelint-staged`, `guard-suppressions` (their pre-push supersets run in the same workflow) and `gitleaks`, `check-parity-ledger` (vacuous under `--all-files`; the real check is `gitleaks-tree` and the merge-base step); both legs skip `guard-naming-leaks` (seam-guard.yml runs it). Proof: `test_superseded_hook_skips.py`. `guard-suppressions` and `guard-naming-leaks` read only the staged files at commit and the whole tree at push (`-tree` aliases).
->
-> **The hazard is CONCURRENCY, not who is committing.** Read this as a rule about how many
-> writers share the checkout, and do not over-apply it into "a subagent may never commit" —
-> that costs a pointless round trip on solo work and gets ignored as obviously too strict:
->
-> | Shape | Commit? | Why |
-> |---|---|---|
-> | A **lone** writer — one agent, sole occupant of the checkout | ✅ yes | Nothing else in flight to stash |
-> | An agent in **its own worktree** | ✅ yes | Separate index and stash; no cross-lane exposure |
-> | The orchestrator, after **every** dispatched writer has reported | ✅ yes | Tree is quiet |
-> | **Two or more writers on one branch**, each committing | ⛔ **never** | Each run stashes the other N−1 mid-edit |
->
-> Only the last row is forbidden — but it is the one that keeps happening, because each writer
-> individually looks safe to itself.
-
-The incident write-ups (background subagents you just dispatched count as writers, a test run is a writer's victim, the three observed failure modes, the staged-snapshot trap) and the multi-writer conventions are in `docs/agent-workflow/pre-commit-and-concurrent-writers.md`. **Read it before dispatching more than one writer into a checkout.**
+- **The gate is tiered (issue #688) and CI runs both tiers.** `run --all-files` with no `--hook-stage` runs the commit tier only, so run the push line too before pushing. `backend/tests/unit/tooling/test_precommit_stage_ci_parity.py` fails if a hook sits in a stage CI does not invoke.
+- **Once per checkout:** `pre-commit install --install-hooks`. ⚠️ Never run it from a git worktree: `.git/hooks` resolves to the shared common dir and rewrites the hooks of every checkout.
+- ⚠️ **NEVER run `git commit` (or a bare `pre-commit run`) while anything else is writing to this checkout.** Both stash every unstaged change in the whole repo, including another agent's in-flight work. `run --all-files` and `run --files` do not stash. The hazard is concurrency, not identity: a lone writer, an agent in its own worktree, or the orchestrator after every writer reported may commit; **two or more writers on one branch never**. Incidents, the three failure modes and the staged-snapshot trap: `docs/agent-workflow/pre-commit-and-concurrent-writers.md`. Read it before dispatching more than one writer.
 
 ### ⚠️ Fix the finding, never silence it
 
-**A hook failure is information, not an obstacle.** The lint gate has already caught real defects in
-this repo that review missed — an `Any` used but never imported, a `!=` status assertion that
-passes on a 500, a test whose every assertion sat inside a loop over an empty list. Silencing any
-of those would have shipped the bug with a clean gate.
-
-The test to apply: **would this change still be an improvement if the linter were deleted
-tomorrow?** A fix makes the code better; a suppression only makes the tool quieter.
-
-| Legitimate | Not legitimate |
-|---|---|
-| Re-staging after `prettier` / `ruff format` **rewrote** the file — they mutate, then report failure. That is the documented workflow, not a bypass. | Adding `# noqa`, `# type: ignore`, `# fmt: off`, or an eslint-disable to make a real finding go away |
-| A **type annotation** that tells the checker what an untyped third-party call returns (`response: dict[str, Any] = client.search(...)`). Every downstream use is still checked. | **Widening to `Any`** to stop mypy complaining about a genuine mismatch. That deletes the check. |
-| `# noqa: <RULE>` **with a written reason**, where the rule is genuinely inapplicable and no restructuring removes it | Moving an existing `noqa` so the tool finally honours it, without asking whether the suppression was ever right |
-| Fixing a test so the auditor's finding disappears | Adding an `audit-allowlist.txt` entry to clear a finding you could fix |
-| `--no-verify` | **Never.** Not once, not "just this commit". |
-
-**Worked example, because the wrong version looked reasonable.** `scripts/bench/benchmark_rag.py` raised
-`E402` on an import that must follow a `sys.path.insert`. The first attempt relocated a stale
-`noqa` so ruff would honour it — quieter tool, unchanged code. The actual fix was to move the
-import **into the function that uses it**, which the same file already did eleven lines further
-down for the identical reason. Zero suppressions, ruff clean, and the file got *simpler*. Reaching
-for `noqa` also nearly buried the `F821` beside it: `Any` was used and never imported.
-
-**When a hook fails, read the finding before deciding it is spurious.** Roughly half the failures
-blamed on the stash window (above) were real.
+A hook failure is information. **Would this change still be an improvement if the linter were deleted tomorrow?** Legitimate: re-staging after prettier or `ruff format` rewrote the file; a type annotation for an untyped third-party call; `# noqa: <RULE>` with a written reason where the rule is inapplicable; fixing the test the auditor flagged. Not legitimate: `# noqa`, `# type: ignore`, `# fmt: off` or an eslint-disable to hide a real finding; widening to `Any` to stop mypy; moving a `noqa` so the tool honours it; an `audit-allowlist.txt` entry for something you could fix; `--no-verify`, never. Read the finding before calling it spurious; about half of the failures blamed on the stash window were real. The table and the worked example: `docs/agent-workflow/commit-gates.md`.
 
 Manual frontend check: `./scripts/dev/frontend-check.sh [--no-claude] [--check-only]`. Inside Claude Code: `/fix-frontend`.
 
@@ -207,37 +128,14 @@ Manual frontend check: `./scripts/dev/frontend-check.sh [--no-claude] [--check-o
 
 ## Testing
 
-**Local-first.** GitHub Actions runs the unit/API suite (`backend-tests` job, fresh Postgres + `backend/requirements.txt` plus `backend/requirements-test.txt`) and vitest as a safety net; the COMPLETE suite needs the live stack and runs locally:
+**Local-first.** CI runs the unit/API suite (fresh Postgres) and vitest as a safety net; the complete suite needs the live stack and runs locally. Full text: `docs/agent-workflow/testing-entry-points.md`.
 
-```bash
-./scripts/test/run-integration-tests.sh        # THE pre-merge gate: unit/API suite, the
-                                          # security suites re-run under FIPS_MODE=true,
-                                          # integration + gpu marked tests, schema drift
-                                          # flags: --coverage --e2e-smoke --cleanup (+ more: see its header)
-```
-
-**Testing from a git worktree without the dev stack:** `scripts/test/run-backend-tests.sh --throwaway-db <pytest args>` starts a throwaway Postgres on a free port, migrates it with that worktree's own alembic, and removes it on every exit (`backend/tests/notes/db-tests-without-stack.md`).
-
-For a quick "does my current branch work" check during normal development — backend gate + e2e
-+ frontend check, chained, one consolidated report — use `./scripts/test/run-dev-tests.sh --full`
-(or `--fast` for a smoke-e2e variant, `--backend-only`/`--e2e-only`/`--frontend-only` for a
-single phase; mode flags compose). It auto-starts/stops whatever auth/LLM test overlays the
-requested phase needs (mock-LLM, Keycloak, LDAP) and reconciles the DB config it flips back on
-exit — `--all-overlays`/`--with-gpu-scale`/`--no-overlays`/`--list-overlays`/`--dry-run` control
-this; see `scripts/notes/dev-test-gate.md` for the full flag table. This is **not** the same job as
-`scripts/test/test-matrix.sh` (the exhaustive deployment-mode rehearsal across
-dev/prod/lite/PKI/GPU-scale/fresh-install/upgrade, run before cutting a release, not during
-ordinary development).
-
-MinIO/OpenSearch-backed tests **auto-enable** when the dev stack is reachable (conftest TCP-probes localhost:5178/5180) and skip otherwise. Backend coverage is **ENFORCED, not report-only**: `backend/pyproject.toml`'s `fail_under = 86` is a hard pytest-cov gate — a run below the floor exits non-zero. It is a **ratchet floor** set just below the measured value, so it fails on a *regression*, not on failing to improve. Raise it when coverage rises; never lower it to make a run pass. Frontend coverage (`npm run test:coverage`) genuinely is report-only.
-
-### Four tools that keep the suite honest (issue #431)
-
-A test that cannot fail is worse than no test. `python3 scripts/guards/audit-tests.py backend/tests` (21 AST detectors, exits 1 on new offenders), `cd frontend && npm run test:audit`, `python3 scripts/test/analyze-test-timing.py <junit.xml>`, and the opt-in `./scripts/test/run-mutation-tests.sh --module <m>`. Allowlists are keyed `<file>::<test>::<category>` with a written reason; never loosen a test to kill a mutant. Detail and the measured lessons: `scripts/guards/audit_tests/CLAUDE.md` (root text moved intact to its end).
-
-### E2E (pytest + Playwright)
-
-`./scripts/test/e2e/run-e2e.sh` (full, headless), `run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account, never wrong passwords for `admin@example.com`. Fixtures, markers, auth-vs-testing rules and the `RUN_*` gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md` (root text moved intact to its end).
+- `./scripts/test/run-integration-tests.sh` is THE pre-merge gate (unit/API suite, the security suites re-run under `FIPS_MODE=true`, integration and gpu marked tests, schema drift; flags in its header).
+- Without the dev stack (a worktree): `scripts/test/run-backend-tests.sh --throwaway-db <pytest args>`.
+- A quick branch check: `./scripts/test/run-dev-tests.sh --full` (or `--fast`, `--backend-only`, `--e2e-only`, `--frontend-only`); flags in `scripts/notes/dev-test-gate.md`. It is not `scripts/test/test-matrix.sh`, the release-time deployment-mode rehearsal.
+- MinIO/OpenSearch-backed tests auto-enable when the dev stack is reachable and skip otherwise. Backend coverage is ENFORCED: `fail_under = 86` in `backend/pyproject.toml` is a ratchet floor; raise it when coverage rises, never lower it to pass. Frontend coverage is report-only.
+- A test that cannot fail is worse than no test: `python3 scripts/guards/audit-tests.py backend/tests`, `cd frontend && npm run test:audit`, `scripts/test/run-mutation-tests.sh --module <m>` (detail: `scripts/guards/audit_tests/CLAUDE.md`).
+- E2E (pytest + Playwright): `./scripts/test/e2e/run-e2e.sh` (full, headless), `run-e2e-smoke.sh`, `DISPLAY=:11 pytest backend/tests/e2e/ -v --headed`. **E2E suites must never persist changes to dev data**; negative login tests use a nonexistent account. Fixtures and gates: `backend/tests/CLAUDE.md`, `backend/tests/e2e/CLAUDE.md`.
 
 ### Browser automation (interactive debugging)
 
@@ -257,30 +155,15 @@ subsystem, and put new subsystem detail **there**, not in this file.
 | Subsystem | File |
 |---|---|
 | Backend orientation | `backend/CLAUDE.md` |
-| Every other nested backend file (api/endpoints, scim, tags, auth/oidc, auth/proxy, services/clustering, erasure_receipt, search/indexing, speaker_matching, tasks/transcription, tests/eval, tests/fixtures) | `git ls-files 'backend/**/CLAUDE.md'` |
+| Every nested backend file (api, auth, db, alembic, models, schemas, core, utils, services/*: asr, diarization, search, redaction, watch_sources, transcript_document, ingest_artifacts, clustering, scim, and more) | `git ls-files 'backend/**/CLAUDE.md'` |
 | ASR, hybrid mode, diarization, boundary correction | `backend/app/services/diarization/CLAUDE.md` |
 | Celery pipeline, queues, GPU scaling | `backend/app/tasks/CLAUDE.md` |
-| Auth methods, MFA, privilege model | `backend/app/auth/CLAUDE.md` |
-| Migration runner + schema-change procedure | `backend/app/db/CLAUDE.md` |
-| Writing an Alembic revision | `backend/alembic/CLAUDE.md` |
-| API routers / endpoint conventions | `backend/app/api/CLAUDE.md` |
-| SQLAlchemy models | `backend/app/models/CLAUDE.md` |
-| Pydantic schemas / wire contracts | `backend/app/schemas/CLAUDE.md` |
-| Config, constants, celery wiring | `backend/app/core/CLAUDE.md` |
-| Shared backend helpers | `backend/app/utils/CLAUDE.md` |
 | Services overview, LLM features, yt-dlp ingestion | `backend/app/services/CLAUDE.md` |
-| Deterministic ingest artifacts (facts / extractive digest / keyphrases, no LLM) | `backend/app/services/ingest_artifacts/CLAUDE.md` |
 | RAG chat pipeline (retrieval, masking, prompting) | `backend/app/services/chat/CLAUDE.md` |
 | **RAG design: the standard patterns and what runs them** | `docs-site/docs/developer-guide/rag-design-and-validation.md` |
 | **RAG evaluation: how quality is measured, and the traps** | `docs-site/docs/developer-guide/rag-evaluation.md` |
-| **RAG/chat: what is measured, what is NOT, and what to do next** | **issue [#461](https://github.com/attevon-llc/OpenTranscribe/issues/461)** — CLOSED, but still the map: read its phased execution order before touching retrieval. Of the six `epic:rag-quality` issues #461 deferred (#462, #464, #506, #523, #526, #532), five are now CLOSED with real measured outcomes (#464/#506/#523 shipped or correctly evaluated-negative; #462/#526 closed earlier). **#532 is the only one still open** — fully implemented and unit/oracle-tested (`docs/design/532_hybrid_summary_synthesis_plan.md`), with only its GPU validation measurement remaining, deliberately deferred pending GPU-2 capacity. |
+| **RAG/chat: what is measured, what is NOT, and what to do next** | issue [#461](https://github.com/attevon-llc/OpenTranscribe/issues/461) (CLOSED, still the map: read its phased execution order before touching retrieval). Of its six deferred `epic:rag-quality` issues only #532 is open: implemented and unit/oracle-tested (`docs/design/532_hybrid_summary_synthesis_plan.md`), its GPU validation deferred pending GPU-2 capacity. |
 | **Release themes: what each version is FOR, and its exit criteria** | `docs-site/docs/developer-guide/roadmap.md` (Developer Guide → Release Themes). The **live** issue/milestone view is the generated `/roadmap` page — never hand-edit its data, run `python3 scripts/build/generate-roadmap.py`. |
-| Pluggable ASR providers | `backend/app/services/asr/CLAUDE.md` |
-| Pluggable diarization providers | `backend/app/services/diarization/CLAUDE.md` |
-| OpenSearch indexing + neural/hybrid search | `backend/app/services/search/CLAUDE.md` |
-| Content redaction (PII / toxicity / profanity) | `backend/app/services/redaction/CLAUDE.md` |
-| Watch sources (local / S3 / SMB auto-import) | `backend/app/services/watch_sources/CLAUDE.md` |
-| Word / PDF transcript documents with numbered lines | `backend/app/services/transcript_document/CLAUDE.md` |
 | Test suite: markers, gates, E2E fixtures | `backend/tests/CLAUDE.md` |
 | Repo scripts + destructive-op warnings (detail moved down: `scripts/{audit_tests,e2e,pki,release,release-tests}/CLAUDE.md`, `scripts/notes/`) | `scripts/CLAUDE.md` |
 | Release pipeline (12 stages, ledger, gates) | `docs-site/docs/developer-guide/releasing.md` |
@@ -288,41 +171,13 @@ subsystem, and put new subsystem detail **there**, not in this file.
 | Frontend SPA (+ one file per folder under `frontend/src/`: `git ls-files 'frontend/src/**/CLAUDE.md'`) | `frontend/CLAUDE.md` |
 | Docs site, generated tables + architecture diagram drift checks | `docs-site/CLAUDE.md` |
 
-> **Cosine score conversion (repo-wide trap):** OpenSearch `cosinesimil` returns `(1 + cosine) / 2`, NOT raw cosine. Every kNN score read must do `raw_cosine = 2.0 * hit["_score"] - 1.0`. All 10 read sites (measured) live in the speaker/voiceprint plane under `backend/app/services/` (none in `api/`; transcript search ranks by RRF, never raw cosine) and all route through the helper; `test_cosine_conversion_discipline.py` fails on any inline conversion. **It applies to WRITES too** (issue #674): a threshold sent *into* OpenSearch (`min_score`) needs the inverse, `(1 + raw_cosine) / 2`, and no read-site audit can find a bad one. Both directions are named functions in `backend/app/utils/cosine_space.py` — call them. Full table: `backend/app/services/search/CLAUDE.md`.
-
-> **Chat retrieval trap (issue #52), as amended by the redaction policy of 2026-08-13:** the
-> `transcript_chunks` index stores transcript text **UNREDACTED**. Whether it must be masked before
-> an LLM sees it depends on **where the model runs**: a **local** model receives it unmasked (the
-> text never leaves the machine, so masking costs recall and buys nothing), a **remote provider**
-> still gets masked text (sending unredacted PII to a third party is a data-egress event). Key that
-> off the **provider**, never a global setting.
+> **Traps that apply repo-wide** (full text: `docs/agent-workflow/repo-wide-traps.md`):
 >
-> ✅ **The provider keying is BUILT and shipped**, not just decided. `chat/context_prep.py`'s `_mask_evidence`
-> (called from `_prepare_context`) resolves `redaction.llm_guard.is_local_provider(llm.config)` once per turn (via `chat/masking.py`'s
-> `_build_mask_kwargs` / `_build_digest_mask_kwargs`) and threads it as
-> `unmask_for_local` to all three masking call sites (`mask_chunks`, and both `mask_digests` calls).
-> A **local** model (a `vllm`/`ollama`/`custom` config whose `base_url` resolves to
-> loopback/RFC1918/link-local/a docker-compose hostname) receives excerpt text unmasked; a
-> **remote/cloud provider** still gets masked text. The classification **fails closed** — any
-> ambiguity reads as remote. An admin's `redaction.force_redact_before_llm` lock always wins the
-> local exemption. Full detail: `backend/app/services/chat/CLAUDE.md`. **Output redaction**
-> (`services/chat/output_redactor.py`, masks what the model *writes*, gated on
-> `cfg.enabled and cfg.enabled_categories`) is a separate, independent layer — the **display**
-> policy, not the `redact_before_llm` **egress** policy this section describes.
->
-> ⚠️ **Two maskers, not interchangeable.** `redactor.mask_chunks()` addresses text by **time
-> range**; `redactor.mask_digests()` by **provenance** (`segment_ids`). A digest through the chunk
-> path is rebuilt from every segment in its span and comes back as the **whole recording
-> verbatim** — more text than the digest held, from a function whose name says it masked it. Both
-> fail closed, at different units: a chunk whole, a digest per sentence.
->
-> ⚠️ **Ranking is not mapping.** `retrieve_digests` ranks; `mapreduce.scope_digest_hits` maps. Using
-> the ranked leg as the map step produced a summary headed "recordings: 8" over a 25-file scope.
-> Raising `size` does not fix it — ranking gives no coverage guarantee at any K.
->
-> Equally: in chat scope resolution `file_uuids=None` means "all accessible" while `file_uuids=[]`
-> means "match nothing" — inverting those leaks the whole library. Details:
-> `backend/app/services/chat/CLAUDE.md`.
+> - **Cosine scores.** OpenSearch `cosinesimil` returns `(1 + cosine) / 2`, not raw cosine, on reads (`raw = 2.0 * _score - 1.0`) and on writes (a `min_score` needs `(1 + raw) / 2`). Call the named functions in `backend/app/utils/cosine_space.py`; `backend/tests/unit/tooling/test_cosine_conversion_discipline.py` fails on an inline conversion.
+> - **Chat masking (issue #52).** `transcript_chunks` stores transcript text UNREDACTED. A local model gets it unmasked, a remote provider gets masked text; the classification is by provider, fails closed, and an admin's `redaction.force_redact_before_llm` always wins. Built in `backend/app/services/chat/context_prep.py` and `masking.py`. Output redaction (`output_redactor.py`) is a separate display layer.
+> - **Two maskers.** `mask_chunks()` addresses text by time range, `mask_digests()` by provenance (`segment_ids`); a digest through the chunk path comes back as the whole recording verbatim.
+> - **Ranking is not mapping.** `retrieve_digests` ranks, `mapreduce.scope_digest_hits` maps; raising `size` gives no coverage guarantee.
+> - **Scope.** In chat scope resolution `file_uuids=None` means all accessible and `file_uuids=[]` means match nothing; inverting them leaks the whole library.
 
 ## Conventions
 
@@ -339,23 +194,8 @@ subsystem, and put new subsystem detail **there**, not in this file.
 - Iterate on existing patterns before introducing a new one. If you do replace an implementation, **delete the old one** — never leave two paths doing the same job.
 - Stay in scope: don't modify code unrelated to the task at hand.
 - Python imports go at the top **except** heavy optional deps (torch, pyannote.metrics, meeteval), which are imported inside the function so modules stay importable on CPU-only workers.
-- Settings that look like they need `.env` vars are often **DB-backed** `SystemSettings` with coded defaults in `backend/app/core/constants.py`, edited in the admin UI with no restart. Check before adding an env var.
-- **Worktree → branch → PR, never a local merge onto `master`.** Use a `.claude/worktrees/<name>`
-  git worktree for deep, issue/PR-scoped work. When it's done: commit and push *that branch* to
-  origin — nothing more. Build and test the branch **itself** (relocate its checkout — e.g.
-  remove the worktree and `git checkout <branch>` in the main repo — if it needs the main repo's
-  `.env`/tooling; don't create a separate local merge of it into `master` to test "how it looks
-  merged"). Only once the branch is fully green does a PR go open from it into `master`; `master`
-  changes **only** via that merged PR, never via a local `git merge <branch>` on `master` pushed
-  directly — that bypasses review and produces a merge commit nobody chose the message for.
+- Settings that look like they need `.env` vars are often **DB-backed** `SystemSettings` with coded defaults in `backend/app/core/constants/`, edited in the admin UI with no restart. Check before adding an env var.
+- **Worktree → branch → PR, never a local merge onto `master`.** Use a `.claude/worktrees/<name>` worktree for deep, issue/PR-scoped work; when done, commit and push *that branch* to origin and nothing more. Build and test the branch itself (relocate its checkout if it needs the main repo's `.env`); never create a local merge into `master` to test "how it looks merged". Only once the branch is fully green does a PR open into `master`, and `master` changes only via that merged PR, never via a local `git merge <branch>` pushed directly (it bypasses review).
 - **Where files live.** Worktrees in `.claude/worktrees/`, scratch in `.claude/tmp/`, private notes in `.claude/work/` (all git-ignored), generic tooling committed under `scripts/`; nothing in `~`, `/tmp` or beside the repo. Close every task with a cleanup pass; run `scripts/dev/orphan-check.sh` at start and end (reports only) and `scripts/release/release-tidy.sh` (dry-run, then `--yes`) at every wave end. Rules and lifetimes: `docs/agent-workflow/where-files-live.md`.
 - **More than one writer in a checkout? ONE of them commits**, everyone else hands over exact paths plus a commit message. Inside a stash window your uncommitted work is GONE from disk and a green test run can have tested the OLD code: check the run used YOUR code. To watch a test fail against old code use a `git archive HEAD` tree (`ot-redcheck.` prefix), never swap files in the shared checkout. `audit-tests` is a whole-tree gate; commit with an explicit pathspec (and `git add` untracked files first). The reasoning and incidents: `docs/agent-workflow/pre-commit-and-concurrent-writers.md`.
-- **Every `.py` edit under `backend/app/` restarts the hot-reloading dev backend, and startup
-  dispatches `search_index_maintenance`.** That corrupted three reindexes in one day. Batch app-file
-  edits, and announce a measurement or reindex window before starting one. ⚠️ Until 2026-09-07 this
-  was worse than the sentence says: `./backend:/app` is bind-mounted and the command was a bare
-  `uvicorn --reload`, so **any `.py` anywhere under `backend/` restarted the API** — including
-  `backend/tests/e2e/*`, i.e. editing a *test* file took the backend down for ~15 s mid-run (the
-  reloader parent holds the listening socket, so the port stays open and answers nothing, which is
-  the blank-SPA shape behind most `wait_for_selector` e2e timeouts). Fixed by `--reload-dir app` in
-  `deploy/compose/dev/docker-compose.dev.yml`; the sentence above is now literally true.
+- **Every `.py` edit under `backend/app/` restarts the hot-reloading dev backend, and startup dispatches `search_index_maintenance`.** That corrupted three reindexes in one day. Batch app-file edits and announce a measurement or reindex window before starting one. `--reload-dir app` in `deploy/compose/dev/docker-compose.dev.yml` keeps edits under `backend/tests/` from restarting it (before 2026-09-07 any `.py` under `backend/` did, which took the API down for ~15 s mid-run and showed as blank-SPA `wait_for_selector` e2e timeouts).

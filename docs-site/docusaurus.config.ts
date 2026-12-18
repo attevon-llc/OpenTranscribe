@@ -105,6 +105,14 @@ const movedPages: Array<[string, string]> = [
   ['operations/upgrading-to-0-6-1', 'operations/upgrading-to-0-6-x'],
   ['developer-guide/rag-prior-art-and-packages', 'developer-guide/rag-design-and-validation'],
   ['installation/huggingface-setup', 'installation/docker-compose'],
+  ['getting-started/screenshots', 'getting-started/first-transcription'],
+  ['features/pipeline-optimization', 'developer-guide/architecture'],
+  ['configuration/embedding-migration', 'operations/voiceprint-upgrade'],
+  ['features/authentication', 'authentication/overview'],
+  ['features/watch-sources', 'user-guide/watch-sources'],
+  ['features/document-export', 'user-guide/uploading-files'],
+  ['developer-guide/telemetry-receiver', 'operations/telemetry'],
+  ['developer-guide/neural-search-internals', 'configuration/neural-search-setup'],
 ];
 
 const config: Config = {

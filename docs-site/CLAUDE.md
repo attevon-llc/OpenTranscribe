@@ -17,7 +17,7 @@ fails CI.
 
 | Output | Source | Regenerate | Drift check |
 |---|---|---|---|
-| `docs/installation/_generated/*.md` (images, provider speakers/timing, validity matrix), imported by `docs/installation/deployment-variants.md` | `scripts/build/docker-build-push.sh list-platforms`, `scripts/security/security-scan.sh list-repos`, `ASR_PROVIDER_CATALOG`, `services/pipeline_plan.resolve_pipeline_plan` | `backend/venv/bin/python scripts/build/generate-pipeline-docs.py --write` | `--check` in CI's backend job, `backend/tests/unit/transcription/test_pipeline_docs_tables.py` |
+| `docs/installation/_generated/*.md` (images, provider speakers/timing, validity matrix), imported by `docs/installation/deployment-variants.md` | `scripts/build/docker-build-push.sh list-platforms`, `scripts/security/security-scan.sh list-repos`, `ASR_PROVIDER_CATALOG`, `backend/app/services/transcription/pipeline_plan.py` (`resolve_pipeline_plan`) | `backend/venv/bin/python scripts/build/generate-pipeline-docs.py --write` | `--check` in CI's backend job, `backend/tests/unit/transcription/test_pipeline_docs_tables.py` |
 | `static/architecture/*.html` (the `/architecture` page) | `architecture-diagrams/specs/*.json` | `scripts/build/generate-architecture-diagrams.sh [name]` (needs Archify; see `architecture-diagrams/README.md`) | `architecture-diagram-drift` pre-commit hook, `backend/tests/unit/tooling/test_architecture_diagram_drift.py` |
 
 So a change to the ASR catalog, the pipeline plan or the image platform table is a docs change
@@ -35,9 +35,9 @@ or `#which-combinations-are-valid` instead.
   comment form `{/* #id */}` builds but trips markdownlint (MD037, MD051).
 - Describe UI with its real labels from `frontend/src/lib/i18n/locales/en.json`. A feature that
   only the API exposes (today: `disable_diarization` upload flag) must be described as API-only.
-- Claims about processing must match `services/pipeline_plan.py`, not intent: e.g.
+- Claims about processing must match `backend/app/services/transcription/pipeline_plan.py`, not intent: e.g.
   the `ENABLE_DIARIZATION` variable is gone (speaker detection follows each user's setting), lite has no local transcription or
   speaker detection, and the planner never aligns text to audio itself (a cloud model whose text has no
   times cannot receive speakers). Word re-timing by wav2vec2 forced alignment is a separate engine
   feature, off by default and enabled per language in the admin Engine panel
-  (`engine.forced_alignment_languages`, `core/constants.py`).
+  (`engine.forced_alignment_languages`, `backend/app/core/constants/`).

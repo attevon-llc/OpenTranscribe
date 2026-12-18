@@ -143,7 +143,7 @@ reason to send: without a key, no request is built. A test proves this with both
 unset (`test_the_shipped_state_no_key_and_no_endpoint_sends_nothing`).
 
 Setting up a receiver project is covered in
-[Running a usage-report receiver](../developer-guide/telemetry-receiver.md).
+[Running a usage-report receiver](#running-a-usage-report-receiver).
 
 ## The source
 
@@ -151,3 +151,19 @@ Setting up a receiver project is covered in
 - `backend/app/tasks/system/telemetry.py`: the hourly check
 - `backend/app/api/endpoints/system/admin_telemetry.py`: the settings card's API
 - `backend/tests/unit/system/test_telemetry_disabled.py`: proves nothing is sent by default
+
+## Running a usage-report receiver
+
+The anonymous usage report is described for operators in [Telemetry](../operations/telemetry.md).
+No receiver ships in the image: the report can only be turned on once a project key is configured.
+
+For the project that receives the reports (maintainers and anyone running their own receiver):
+
+1. Create a PostHog project used only for this report, in the region matching the endpoint.
+2. In the project settings, turn on "Discard client IP data", so the address is dropped on
+   arrival even though the request already asks for that.
+3. Put the project API key in `OPENTRANSCRIBE_TELEMETRY_PROJECT_KEY`. The key can only write
+   events, so it is not a secret in the access-control sense, but keep it out of the git history
+   of forks; set it in `.env` or the release environment.
+4. Turn the report on in a test install (`DO_NOT_TRACK=0`, then Settings > Privacy & Redaction)
+   and check that one `opentranscribe_heartbeat` event arrives with the four properties above.

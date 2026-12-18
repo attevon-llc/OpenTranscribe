@@ -499,6 +499,9 @@ backend/tests/e2e/lldap_accounts.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/login_wait.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/media_matrix.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/media_player.py	keep	keep	-	-	-	keep	-
+backend/tests/e2e/notes/cleanup-after-tests.md	keep	keep	-	-	-	keep	-
+backend/tests/e2e/notes/safety-rules.md	keep	keep	-	-	-	keep	-
+backend/tests/e2e/notes/stack-preflight.md	keep	keep	-	-	-	keep	-
 backend/tests/e2e/owned_corpus.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/owned_profiles.py	keep	keep	-	-	-	keep	-
 backend/tests/e2e/page_state.py	keep	keep	-	-	-	keep	-
@@ -988,6 +991,8 @@ backend/tests/fixtures/mutmut_real_sample/generated.txt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/mutmut_real_sample/source.txt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/mutmut_real_sample/summary.txt	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/net.py	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/notes/chat-suites.md	keep	keep	-	-	-	keep	-
+backend/tests/fixtures/notes/mock-providers.md	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/open_registration.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/opensearch_filter_eval.py	keep	keep	-	-	-	keep	-
 backend/tests/fixtures/opensearch_test_index.py	keep	keep	-	-	-	keep	-
@@ -1181,12 +1186,16 @@ backend/tests/integration/throwaway_pg.py	keep	keep	-	-	-	keep	-
 backend/tests/jwt_compat.py	backend/tests/fixtures/jwt_compat.py	move	TST-8	-	no	applied	rule: helper of 4 folders across tiers (18 users)
 backend/tests/library_plan.py	keep	keep	-	-	-	keep	imported by bare name (from library_plan import); it refuses a second module object (ruling T1)
 backend/tests/llm_stream_helpers.py	backend/tests/fixtures/llm_stream_helpers.py	move	TST-8	-	no	applied	rule: helper of 3 folders across tiers (9 users)
+backend/tests/notes/audit-tests-gate.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/db-tests-without-stack.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/ddl-isolation-lock.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/dev-loop-speed.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/gate-exit-codes.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/gate-tests-and-dev-data.md	keep	keep	-	-	-	keep	-
+backend/tests/notes/integration-test-gotchas.md	keep	keep	-	-	-	keep	-
+backend/tests/notes/markers-and-gates.md	keep	keep	-	-	-	keep	-
 backend/tests/notes/mutation-testing.md	keep	keep	-	-	-	keep	-
+backend/tests/notes/plan-tests-and-access-matrix.md	keep	keep	-	-	-	keep	-
 backend/tests/organization_residue.py	backend/tests/fixtures/organization_residue.py	move	TST-8	-	no	applied	rule: helper of 2 folders across tiers (2 users)
 backend/tests/parity/ledger/README.md	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-10a.tsv	keep	keep	-	-	-	keep	-
@@ -1200,6 +1209,7 @@ backend/tests/parity/ledger/be-9a-3.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9a-7.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/be-9b-5.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/ctr-3.tsv	keep	keep	-	-	-	keep	-
+backend/tests/parity/ledger/ctr-4.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-2.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-6.tsv	keep	keep	-	-	-	keep	-
 backend/tests/parity/ledger/dep-6b.tsv	keep	keep	-	-	-	keep	-
@@ -3862,6 +3872,7 @@ backend/tests/unit/tooling/test_engine_deny_gate.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_engine_shear_every_workspace.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_first_party_imports_resolve.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_footprint_cli.py	keep	keep	-	-	-	keep	-
+backend/tests/unit/tooling/test_footprint_rows.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_footprints.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_frontend_fonts_checksummed.py	keep	keep	-	-	-	keep	-
 backend/tests/unit/tooling/test_generate_acknowledgements.py	keep	keep	-	-	-	keep	-

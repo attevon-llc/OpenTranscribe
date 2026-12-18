@@ -2,7 +2,7 @@
 
 The v0.10.0 design notes (#797). Two callers write a `MediaFile` with
 segments and no media through this package: the **transcript importer** (`POST /api/imports/transcript`,
-`tasks/transcript_import_task.py`) and the **RAG-eval corpus injector**
+`tasks/transcript_import/transcript_import_task.py`) and the **RAG-eval corpus injector**
 (`app/scripts/corpus_injection`, #403, a thin caller of the same writer). Do not copy either
 side's logic into the other: move it here.
 
@@ -33,7 +33,7 @@ key, the corpus-record date) stay in `backend/app/scripts/corpus_injection/eval_
 - **Parsers are pure functions of bytes** and raise `TranscriptParseError` with a fixed sentence;
   the library's message (which can quote file content) is never forwarded. The format is declared
   by the caller; nothing sniffs.
-- **Captions go through `webvtt-py`** (pinned 0.9.0 in all three requirements files; one library
+- **Captions go through `webvtt-py`** (pinned 0.9.0 in `requirements.txt` and `requirements-lite.txt`; one library
   reads SRT, WebVTT and SBV, decodes BOM/UTF-16, splits CR/LF/CRLF). Do not add a second caption
   parser. Repairs a parser makes are counted in `doc.extra["parse_warnings"]` (`end_before_start`,
   `negative_start`, `empty_text`, `cues_skipped_invalid`) so they are reported, not hidden.

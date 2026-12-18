@@ -63,7 +63,7 @@ block a retired copy that exists. Never add a second re-embed path for a recipe 
 ## Rules that are easy to break
 
 - **The upgrade is not a post-processing task.** It never reports through
-  `services/post_processing_status.py`; per-file progress would light a card for every migrated
+  `services/files/post_processing_status.py`; per-file progress would light a card for every migrated
   file. Progress is an aggregate with no file identity (WebSocket allowlist).
 - **Session lifetime:** read session → engine and OpenSearch with no session → write session.
   `embed_file.plan_file` / `run_embed` / `write_vectors` take no session.

@@ -89,7 +89,7 @@ OpenTranscribe enforces code quality through a multi-tool pre-commit pipeline. E
 | **frontend-build** | Frontend | Push stage: the same checks plus the production `vite build`. Catches import errors and build-time failures that would not surface during development. |
 | **docs-build** | Docs | Push stage: `docusaurus build` of `docs-site/` (broken links and anchors fail it). |
 | **eslint-typed** | Frontend | Push stage: type-aware typescript-eslint (unhandled promises, non-exhaustive switches). Split from the commit-stage eslint because building the TypeScript program takes minutes. |
-| **guard-stylelint**, **guard-stylelint-staged**, **guard-unused-css**, **guard-nuia**, **guard-knip** | Frontend | Ratcheted Stylelint, unused global CSS classes, `noUncheckedIndexedAccess`, and dead files/exports/import cycles. See [Testing](testing.md#frontend-static-checks). |
+| **guard-stylelint**, **guard-stylelint-staged**, **guard-unused-css**, **guard-nuia**, **guard-knip** | Frontend | Ratcheted Stylelint, unused global CSS classes, `noUncheckedIndexedAccess`, and dead files/exports/import cycles. See [Testing](./ratchet-guards.md#frontend-static-checks). |
 | **guard-deptry**, **guard-doc-references** | Python, docs | Declared vs imported backend packages, and living docs that name a path that no longer exists. |
 | **i18n-parity** | Frontend | Locale key parity, also on commits that touch only locale JSON. |
 | **prettier** | Frontend | Consistent formatting for TypeScript, Svelte, CSS, and JSON files. |
@@ -243,3 +243,17 @@ The rest of the post.
 - [Architecture](./architecture.md)
 - [Testing Guide](./testing.md)
 - [GitHub Repository](https://github.com/attevon-llc/OpenTranscribe)
+
+## Docs site DNS records
+
+After setup, your DNS should look like this:
+
+```text
+Domain: opentranscribe.io (Squarespace)
+├── @ (root)          → Squarespace (A records)
+├── www               → Squarespace (CNAME)
+└── docs              → GitHub Pages (CNAME to davidamacey.github.io)
+```
+
+**Main site:** https://opentranscribe.io → Squarespace
+**Documentation:** https://docs.opentranscribe.io → GitHub Pages

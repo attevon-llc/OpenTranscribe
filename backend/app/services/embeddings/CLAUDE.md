@@ -54,11 +54,11 @@ else TEI `GET /info`) and builds `fingerprint -> [urls]`; URLs with one fingerpr
 used round-robin. `check_space` + `publish_check` turn a mismatch into
 `search_embedding_space_mismatch{space}` and `semantic_enabled(space_key) == False`: that space
 answers BM25 only and is never queried with the wrong model. Which tenant uses which space is
-DB-backed (`../search/space_queries.py`, `../search/space_registry.py` for the allow-list rules).
+DB-backed (`services/search/space_queries.py`, `services/search/space_registry.py` for the allow-list rules).
 `tests/unit/core/test_local_adapter_absent.py` fails on any torch / sentence-transformers import
 under `services/embeddings/` or `services/search/` (D21).
 
-### Per-tenant routing (#978 SM-B): `../search/space_routing.py`
+### Per-tenant routing (#978 SM-B): `services/search/space_routing.py`
 
 `resolve(organization_id)` (`None` = personal) is the ONE way a chunk-plane caller learns where a
 tenant lives: a `SpaceHandle` with the tenant's `read_alias` / `write_alias`, its `provider`, its
@@ -85,5 +85,4 @@ tenant; tenants share a space (and an index family) when they share a model. Rul
 
 ## Gotchas
 
-- Metrics go through `telemetry.py`, which resolves `app.core.metrics` functions at call time
-  (they land in a parallel change); collapse it to direct imports once both are merged.
+- Metrics go through `telemetry.py`, thin wrappers over `app.core.metrics` that swallow a metrics failure so it never breaks the embedding path.

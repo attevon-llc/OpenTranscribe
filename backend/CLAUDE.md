@@ -36,7 +36,7 @@ step: if a package is only ever installed inside the image, it belongs in one of
 service from `Dockerfile.prod`, bind-mounts `./backend:/app` over it, and runs
 `uvicorn --reload`. So dev and prod share one dependency set — pinning `requirements.txt` aligns
 the dev containers, the prod containers and the venv in a single move. (Only the *frontend* has a
-`Dockerfile.dev`, for Vite HMR.) `Dockerfile.lite` installs `requirements-lite.txt` (table below).
+`Dockerfile.dev`, for Vite HMR.) The lite (CPU-only) image is `--target lite` of `backend/Dockerfile.prod` and installs `requirements-lite.txt` (table below).
 
 ⚠️ **Interpreter parity is NOT guaranteed, only package parity.** `Dockerfile.prod` is
 `python:3.13-slim-trixie`; this host ships 3.11 and 3.12, so `backend/venv` currently runs
@@ -110,8 +110,8 @@ One file per environment, all fully pinned:
 | File | Installed by |
 |---|---|
 | `requirements.txt` | `Dockerfile.prod`, the dev venv, GitHub Actions |
-| `requirements-lite.txt` | `Dockerfile.lite` (CPU-only image) |
-| `requirements-test.txt` | `Dockerfile.test` (GPU test image), GitHub Actions (on top of `requirements.txt`) **and** `requirements-dev.txt` |
+| `requirements-lite.txt` | the lite target of `Dockerfile.prod` (CPU-only image) |
+| `requirements-test.txt` | `Dockerfile.test` (GPU test image), GitHub Actions (CI installs `requirements.txt` plus this file only) **and** `requirements-dev.txt` |
 | `requirements-dev.txt` | the venv — `requirements-test.txt` plus linters, pre-commit; the gate image (`Dockerfile.test --target gate`) installs only its `identify`, `ruff`, `mypy`, `mypy-extensions`, `vulture`, `grpcio-tools`, `python-slugify` pins (the list in `Dockerfile.test`, which fails the build if one is missing) |
 
 `requirements.txt` is also a lock: it pins transitive packages on purpose (issue #492), so
@@ -166,13 +166,13 @@ backend startup via `app/db/migrations.py`.
 ## Gotchas
 
 - Settings that look like `.env` vars are often **DB-backed** (`SystemSettings`) with coded
-  defaults in `core/constants.py`, editable in the admin UI with no restart. Check there before
-  adding an env var — several subsystems (redaction, watch sources, engine/boundary config)
+  defaults in `core/constants/`, editable in the admin UI with no restart. Check there before
+  adding an env var — several subsystems (redaction, watch sources, engine config)
   deliberately have **no** required `.env` entries.
 - The GPU worker, CPU worker, and `celery-redaction` worker load different models. Don't import
   a model-loading module into a task that runs on the wrong queue.
 - **FFmpeg is not a Debian package in these images.** `docker/ffmpeg.sh` builds the signed
-  upstream release into `/opt/ffmpeg` for the two backend Dockerfiles (profile `backend`)
+  upstream release into `/opt/ffmpeg` for both backend image targets (profile `backend`)
   and the engine image (profile `engine`: no network, file/pipe only, no OpenSSL) and holds the
   version, sha256s, configure flags and package lists (the backend has no PyAV; a test fails if an
   image installs one). **Only the

@@ -26,25 +26,17 @@ def test_dockerfile_declares_git_sha(name):
     assert re.search(r"^ARG GIT_SHA\b", DOCKERFILES[name].read_text(), re.M), name
 
 
-@pytest.mark.parametrize(
-    "dockerfile",
-    [
-        "backend/Dockerfile.prod",
-        "frontend/Dockerfile.prod",
-        "docs-site/Dockerfile.prod",
-    ],
-)
-def test_local_build_passes_git_sha_for_every_dockerfile(dockerfile):
-    """Each `docker build` in build_prod_images that names a Dockerfile passes GIT_SHA."""
-    base = dockerfile.split("/")[0]
-    blocks = [b for b in re.split(r"\n\s*\n", LOCAL) if "docker build" in b]
-    hit = [b for b in blocks if dockerfile in b or (base == "docs-site" and "docs-site" in b)]
-    assert hit, f"no local build for {dockerfile}"
-    assert all("GIT_SHA=" in b for b in hit), dockerfile
+@pytest.mark.parametrize("target", ["backend", "frontend", "docs"])
+def test_local_build_passes_git_sha_for_every_dockerfile(target):
+    """`build_prod_images` bakes each image with GIT_SHA (scripts/build/docker-bake.hcl owns the rest)."""
+    assert f'--set "{target}.args.GIT_SHA=' in LOCAL, target
 
 
 def test_local_lite_build_is_conditional_on_lite_flag():
-    assert "-f backend/Dockerfile.prod --target lite" in LOCAL
+    assert '[ -n "$lite_flag" ] && bake_targets+=(lite)' in LOCAL
+    assert '--set "lite.args.GIT_SHA=' in LOCAL
+    bake = (ROOT / "scripts/build/docker-bake.hcl").read_text()
+    assert 'target    = "lite"' in bake
     # opentr.sh's start/reset choose the image source in scripts/lib/image-source.sh.
     assert (
         'build_prod_images "${LITE_FLAG:-}"' in (ROOT / "scripts/lib/image-source.sh").read_text()

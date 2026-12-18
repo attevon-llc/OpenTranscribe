@@ -1,5 +1,5 @@
 ---
-title: Diarization boundary correction: metrics and benchmark
+title: "Diarization boundary correction: metrics and benchmark"
 description: The boundary-correction metrics module, the benchmark harness and corpus layout, cloud-provider testing and the GPU-free regression test.
 ---
 

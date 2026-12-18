@@ -1,5 +1,5 @@
 ---
-title: RAG stack: standard patterns and what we wrote
+title: "RAG stack: standard patterns and what we wrote"
 description: The retrieval, evaluation and serving packages behind RAG chat, how packages are chosen and rejected, and the parts written in-house with reasons.
 ---
 

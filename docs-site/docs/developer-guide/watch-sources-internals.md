@@ -1,5 +1,5 @@
 ---
-title: Watch sources: deduplication and filesystem events
+title: "Watch sources: deduplication and filesystem events"
 description: Developer notes for watch sources on content deduplication with imohash and on filesystem event watching (observer choice, debounce, locking, reconciliation).
 ---
 

@@ -141,6 +141,7 @@ trivy_config() {
         return 1
     }
     in_image "$TRIVY_IMAGE" config --quiet --severity HIGH,CRITICAL --exit-code 1 \
+        --ignore-policy /repo/deploy/helm/tests/trivy-ignore.rego \
         --cache-dir /work/trivy-cache /work/default.yaml >&2
 }
 

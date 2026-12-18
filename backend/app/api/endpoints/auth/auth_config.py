@@ -22,9 +22,13 @@ from sqlalchemy.orm import Session
 from app.api.endpoints.auth import auth_config_connection_tests
 from app.api.endpoints.auth import get_current_active_superuser
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
+from app.auth import auth_config_keys
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
 from app.auth.audit_events import AuditOutcome
+from app.auth.auth_config_queries import configs_by_category
+from app.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
+from app.auth.auth_config_service import AuthConfigService
 from app.core.exceptions import DomainError
 from app.db.base import get_db
 from app.models.auth_config import AuthConfig
@@ -34,10 +38,6 @@ from app.schemas.auth_config import AuthConfigAuditResponse
 from app.schemas.auth_config import AuthConfigResponse
 from app.schemas.auth_config import PasswordTierPresetsResponse
 from app.services.accounts.user_queries import get_email_by_user_id
-from app.services.auth import auth_config_keys
-from app.services.auth.auth_config_queries import configs_by_category
-from app.services.auth.auth_config_service import MAX_AUDIT_LOG_LIMIT
-from app.services.auth.auth_config_service import AuthConfigService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

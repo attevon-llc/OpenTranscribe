@@ -63,7 +63,7 @@ def _managed_flags(source: str) -> set[str]:
     """Flags that appear as a key of OVERLAY_SERVICE in run-dev-tests.sh."""
     match = re.search(r"declare -A OVERLAY_SERVICE=\((.*?)\n\)", source, re.DOTALL)
     assert match, "OVERLAY_SERVICE table not found in run-dev-tests.sh"
-    return set(re.findall(r"\[([a-z0-9-]+)\]=", match.group(1)))
+    return set(re.findall(r'\["?([a-z0-9-]+)"?\]=', match.group(1)))
 
 
 def _exempt_flags(source: str) -> dict[str, str]:
@@ -73,7 +73,7 @@ def _exempt_flags(source: str) -> dict[str, str]:
     body = match.group(1)
     result: dict[str, str] = {}
     for line in body.splitlines():
-        m = re.match(r'\s*\[([a-z0-9-]+)\]="(.*)"\s*$', line)
+        m = re.match(r'\s*\["?([a-z0-9-]+)"?\]="(.*)"\s*$', line)
         if m:
             result[m.group(1)] = m.group(2)
     return result

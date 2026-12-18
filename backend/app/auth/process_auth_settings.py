@@ -1,7 +1,7 @@
 """Process-wide auth settings for enforcement points that hold no request session.
 
 ``get_process_auth_settings()`` is the session-less sibling of
-``core/auth_settings.get_auth_settings(db)``: ``auth/password_policy.py`` is reached from a
+``auth/auth_settings.get_auth_settings(db)``: ``auth/password_policy.py`` is reached from a
 Pydantic validator and ``auth/lockout.py`` from module-level functions whose callers pass only
 an identifier, so neither can be handed a session. The returned object IS a
 :class:`DynamicAuthSettings` (same accessors, same DB > .env > coded-default rule); it differs
@@ -21,9 +21,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.auth_settings import CONFIG_FALLBACK_LOG
-from app.core.auth_settings import DynamicAuthSettings
-from app.core.auth_settings import count_config_fallback
+from app.auth.auth_settings import CONFIG_FALLBACK_LOG
+from app.auth.auth_settings import DynamicAuthSettings
+from app.auth.auth_settings import count_config_fallback
 from app.core.env import testing_mode
 
 logger = logging.getLogger(__name__)
@@ -166,8 +166,8 @@ def _read_effective_from_own_session(key: str) -> Any:
         return None
 
     try:
+        from app.auth.auth_config_service import AuthConfigService
         from app.db.base import SessionLocal
-        from app.services.auth.auth_config_service import AuthConfigService
 
         db = SessionLocal()
         try:
@@ -208,7 +208,7 @@ def prime_process_auth_settings(db: Session, key: str) -> None:
         key: Configuration key that changed.
     """
     try:
-        from app.services.auth.auth_config_service import AuthConfigService
+        from app.auth.auth_config_service import AuthConfigService
 
         value = AuthConfigService.get_effective_config(db, key)
     except Exception:

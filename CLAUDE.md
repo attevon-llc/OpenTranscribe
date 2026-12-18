@@ -183,16 +183,14 @@ subsystem, and put new subsystem detail **there**, not in this file.
 
 - **Issues**: `gh issue create` bypasses form validation, so pass `--label` (a type label plus every applicable area label); then add the issue to the org Roadmap project and set Status/Priority/Epic/Target/milestone (`gh project item-add 1 --owner attevon-llc --url <issue-url>`). Full procedure, project ID and field handling: `.github/CLAUDE.md`.
 - **Docker compose layering**: base `docker-compose.yml` + `deploy/compose/dev/docker-compose.dev.yml` (dev; `opentr.sh` names it, Compose never loads it by itself, and the base file alone is not a valid project) OR explicit `-f` flags for prod / nginx / pki / offline / gpu-scale / local. Overlays live under `deploy/compose/` (mode overlays), `deploy/compose/services/` (optional service sets) and `deploy/compose/dev/` (dev and test sets); the base file is always the first `-f`, so every relative path in an overlay resolves from the repo root.
-- Always `docker compose` (with space), never the legacy `docker-compose`.
-- Conventional commits: `<type>(<scope>): <summary>`.
+- Always `docker compose` (with space), never the legacy `docker-compose`. Conventional commits: `<type>(<scope>): <summary>`.
 - `.env` is never overwritten without confirmation; `.env.example` is the editable template — keep new vars in sync.
 - Keep code files under ~300 lines; Google-style Python docstrings; light/dark mode parity for any frontend change.
 - **i18n is a requirement of EVERY release.** Any user-facing copy lands in all **12** locales (`frontend/src/lib/i18n/locales`: ar de en es fr it ja ko nl pt ru zh; `ar` is RTL). `npm run check:i18n` enforces key PARITY, not translation, and a commit touching only locale JSON runs it through the `i18n-parity` hook (the `frontend-check` hook has no `json` type). The two traps in full: `frontend/CLAUDE.md` ("i18n").
 - No mocking in production code paths — mocks belong in test fixtures only.
 - Real integration testing: if a test depends on Redis/Postgres/OpenSearch, run against the real service or document the dependency. Don't silently skip.
 - **LLM speaker-ID suggestions are never auto-applied** — they are surfaced with confidence scores for manual verification only.
-- Iterate on existing patterns before introducing a new one. If you do replace an implementation, **delete the old one** — never leave two paths doing the same job.
-- Stay in scope: don't modify code unrelated to the task at hand.
+- Iterate on existing patterns before introducing a new one. If you do replace an implementation, **delete the old one** — never leave two paths doing the same job. Stay in scope: don't modify code unrelated to the task at hand.
 - Python imports go at the top **except** heavy optional deps (torch, pyannote.metrics, meeteval), which are imported inside the function so modules stay importable on CPU-only workers.
 - Settings that look like they need `.env` vars are often **DB-backed** `SystemSettings` with coded defaults in `backend/app/core/constants/`, edited in the admin UI with no restart. Check before adding an env var.
 - **Worktree → branch → PR, never a local merge onto `master`.** Use a `.claude/worktrees/<name>` worktree for deep, issue/PR-scoped work; when done, commit and push *that branch* to origin and nothing more. Build and test the branch itself (relocate its checkout if it needs the main repo's `.env`); never create a local merge into `master` to test "how it looks merged". Only once the branch is fully green does a PR open into `master`, and `master` changes only via that merged PR, never via a local `git merge <branch>` pushed directly (it bypasses review).

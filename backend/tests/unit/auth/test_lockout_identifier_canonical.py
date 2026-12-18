@@ -25,8 +25,8 @@ from unittest.mock import patch
 import pytest
 
 from app.api.endpoints.auth import login as login_module
+from app.auth.auth_settings import DynamicAuthSettings
 from app.auth.lockout import canonical_identifier
-from app.core.auth_settings import DynamicAuthSettings
 
 
 @pytest.mark.unit

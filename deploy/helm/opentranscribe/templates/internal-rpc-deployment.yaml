@@ -40,12 +40,14 @@ spec:
             {{- include "opentranscribe.extraSecretEnv" . | nindent 12 }}
           {{- include "opentranscribe.probes" (dict "start" 20 "period" 15 "timeout" 5 "retries" 3 "handler" (dict "tcpSocket" (dict "port" 8720))) | nindent 10 }}
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "internal-rpc" }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           volumeMounts:
+            {{- include "opentranscribe.scratchMounts" (include "opentranscribe.backendScratch" . | fromJsonArray) | nindent 12 }}
             {{- include "opentranscribe.secretFilesMount" . | nindent 12 }}
       volumes:
+        {{- include "opentranscribe.scratchVolumes" (include "opentranscribe.backendScratch" . | fromJsonArray) | nindent 8 }}
         {{- include "opentranscribe.secretFilesVolume" (dict "root" . "live" true) | nindent 8 }}

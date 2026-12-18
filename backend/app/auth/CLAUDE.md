@@ -9,7 +9,7 @@ home, `core/auth_types.py:DB_ADMITTED_AUTH_TYPES` (`auth/constants.py` only re-e
 cloud seam); the model CHECK bodies are rendered from it and
 `tests/unit/auth/test_auth_type_allowlist_single_source.py` pins the newest migration to it. Configure in
 Admin UI (Settings → Authentication): **DB `auth_config` wins over `.env`, which wins over the coded
-default** (`services/auth/auth_config_service.py`). Endpoints live in `api/endpoints/auth/` plus
+default** (`auth_config_service.py`, `auth_settings.py`, `process_auth_settings.py`). Endpoints live in `api/endpoints/auth/` plus
 `auth_config.py`, not here.
 
 > There is **no `AUTH_TYPE` setting** (older docs mention it; nothing ever read it). Availability is

@@ -33,7 +33,7 @@ def _session_lifetime_minutes(db: Session) -> tuple[int, int, int]:
     resolves ``get_auth_settings(db)`` exactly once per call, not twice.
     """
     try:
-        from app.core.auth_settings import get_auth_settings
+        from app.auth.auth_settings import get_auth_settings
 
         auth_settings = get_auth_settings(db)
         return (
@@ -44,8 +44,8 @@ def _session_lifetime_minutes(db: Session) -> tuple[int, int, int]:
     except Exception as exc:
         # An overload answers the request 503; minting a session on guessed limits would not.
         reraise_db_overload(exc)
-        from app.core.auth_settings import CONFIG_FALLBACK_LOG
-        from app.core.auth_settings import count_config_fallback
+        from app.auth.auth_settings import CONFIG_FALLBACK_LOG
+        from app.auth.auth_settings import count_config_fallback
 
         logger.warning(CONFIG_FALLBACK_LOG, "session_lifetime", "the .env timeouts", exc_info=True)
         count_config_fallback()

@@ -234,7 +234,9 @@ def test_the_manager_fallback_is_identical_to_common_sh():
 def _function_body(text: str, indent: str) -> str:
     match = re.search(rf"^{indent}read_env_value\(\) \{{\n.*?^{indent}\}}\n", text, re.S | re.M)
     assert match, "read_env_value() not found"
-    return re.sub(r"^\s+", "", match.group(0), flags=re.M)
+    # Layout is not part of the contract: scripts/lib/common.sh is shfmt-formatted, the manager's
+    # copy is not yet, so compare the tokens with all whitespace and `;` separators removed.
+    return re.sub(r"[\s;]+", "", match.group(0))
 
 
 @pytest.mark.parametrize(

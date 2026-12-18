@@ -83,11 +83,11 @@ def approval_required(db: Session | None) -> bool | None:
         ``api/endpoints/auth/lifecycle_gates.py``).
     """
     if db is None or not hasattr(db, "query"):
-        from app.core.process_auth_settings import get_process_auth_settings
+        from app.auth.process_auth_settings import get_process_auth_settings
 
         return bool(get_process_auth_settings().require_account_approval)
 
-    from app.services.auth.auth_config_service import AuthConfigService
+    from app.auth.auth_config_service import AuthConfigService
 
     # Read inside a savepoint so a SQL error here cannot abort the caller's
     # transaction (PostgreSQL refuses every later statement in an aborted one).

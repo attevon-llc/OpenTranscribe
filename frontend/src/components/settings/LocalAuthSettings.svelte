@@ -20,7 +20,7 @@
     return val !== undefined ? (val as T) : defaultVal;
   }
 
-  // Every key below must be the name the BACKEND reads (app/core/auth_settings.py).
+  // Every key below must be the name the BACKEND reads (app/auth/auth_settings.py).
   // Four fields used to write frontend-only aliases — password_require_numbers,
   // mfa_issuer, max_login_attempts, lockout_duration_minutes — which were stored
   // faithfully and then never consulted by anything, so the panel silently did

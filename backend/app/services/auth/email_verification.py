@@ -21,10 +21,10 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+from app.auth.auth_settings import get_auth_settings
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.core.auth_mail import EMAIL_VERIFICATION_TASK
 from app.core.auth_mail import dispatch_auth_mail
-from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.config import settings
 from app.core.exceptions import AccessDeniedError

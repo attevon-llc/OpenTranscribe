@@ -9,8 +9,7 @@ suggestions and chat, you connect it to one you choose: a model on your own netw
 any OpenAI-compatible server) or a cloud provider. Everything else (transcription, speaker
 detection, search) works without one; see [No LLM mode](./llm-integration.md#no-llm-mode).
 
-This page is the how-to. The provider list, each provider's setup notes and the `.env` fallbacks
-are in [LLM Integration](./llm-integration.md).
+This page is the how-to; providers, setup notes and `.env` fallbacks are in [LLM Integration](./llm-integration.md).
 
 ## Concepts
 
@@ -22,29 +21,21 @@ are in [LLM Integration](./llm-integration.md).
 | **Local** | The model runs on your network (a vLLM, Ollama or custom endpoint at a loopback, private-network or compose-service address). Transcript text stays on your side. |
 | **Cloud provider** | Any other provider. Transcript text is sent to a third party, so it is masked for personal information first (see [What leaves your machine](#what-leaves-your-machine)). |
 
-Whether a connection is local or cloud is decided by the server from where the address leads, never
-from a setting on the connection, and anything ambiguous counts as cloud. Every connection card and
-task row shows this as a badge: **Runs on your network** or **Cloud provider**.
+The server decides local or cloud from where the address leads, never from a setting on the connection, and anything ambiguous counts as cloud. Cards and task rows show **Runs on your network** or **Cloud provider**.
 
 ## Add a connection
 
-Open **Settings, AI & Chat, AI connections** and choose **Add connection**. With no connection yet
-the page explains what an AI model is used for here and offers **Add connection**; it also says
-transcription works without one.
+Open **Settings, AI & Chat, AI connections** and choose **Add connection**. With no connection yet the page explains what a model is used for and says transcription works without one.
 
 ![AI connections page with no connection](/img/screenshots/llm-connections/empty-state.png)
 
-The dialog has five steps, shown as a step indicator: **Provider**, **Connect**, **Model**, **Test**
-and **Save**. **Back** and **Next** move between them, and the whole dialog works from the keyboard.
+The dialog has five steps (**Provider**, **Connect**, **Model**, **Test**, **Save**), with **Back** and **Next**, and works from the keyboard.
 
 ### Step 1: Provider
 
 ![Provider picker with Cloud providers and Self-hosted groups](/img/screenshots/llm-connections/provider-picker.png)
 
-Search or pick a card. Cards are grouped as **Cloud providers** and **Self-hosted and
-OpenAI-compatible**, and each shows what it needs: **API key**, **AWS credentials**, **Google Cloud
-credentials** or **No credentials needed**, plus the local or cloud badge. A provider that needs
-server-side setup shows **Needs setup by an administrator on the server.**
+Search or pick a card, grouped as **Cloud providers** and **Self-hosted and OpenAI-compatible**. Each shows what it needs (**API key**, **AWS credentials**, **Google Cloud credentials** or **No credentials needed**) and the local or cloud badge; a provider needing server-side setup says **Needs setup by an administrator on the server.**
 
 ### Step 2: Connect
 
@@ -96,8 +87,7 @@ OpenTranscribe sends one very small request to check the provider accepts these 
 
 ![Test failed with a reason and what to do](/img/screenshots/llm-connections/test-failure.png)
 
-Success reads "Connected. (model) answered in (N) ms." A failure gives one sentence for the class of
-problem; these are the sentences, word for word. The provider's raw error text is never shown, because it can echo your prompt.
+Success reads "Connected. (model) answered in (N) ms." A failure gives one sentence per class of problem, never the provider's raw error text (it can echo your prompt):
 
 | Reason | What the dialog says |
 |---|---|
@@ -118,9 +108,7 @@ problem; these are the sentences, word for word. The provider's raw error text i
 | `provider_error` | The provider reported an error. Try again later. |
 | `unknown` | The test failed for a reason that is not recognized. Check the settings and try again. |
 
-The same classes (`auth_failed`, `rate_limited`, `model_not_found`, `quota_exceeded`, `timeout`,
-`provider_error`, plus `budget_refused` and `egress_refused`) are what a connection's health shows
-after a real call fails.
+The same classes (plus `budget_refused` and `egress_refused`) are what a connection's health shows after a real call fails.
 
 If you change a setting after a test, the result is marked stale; test again.
 
@@ -139,18 +127,9 @@ Each card shows the name, provider, model, the local or cloud badge, health, usa
 that use it. The menu **Actions for (the connection name)** offers:
 
 - **Edit** reopens the steps with the saved values; the key is not shown.
-- **Replace API key**: a write-only field. Enter the new key; it is saved at once and then tested
-  (**Replace and test**). The old key is gone for good, which is why the old one cannot be shown.
-  Leaving the key empty on any edit keeps the stored one.
+- **Replace API key**: a write-only field; the new key is saved at once and tested (**Replace and test**), and the old one is gone for good. Leaving the key empty on any edit keeps the stored one.
 - **Test now** re-runs the test with the stored credentials.
-- **Disable / Enable**: a disabled connection is skipped. Any task that was assigned to it uses your
-  default connection instead, and the card says "Disabled. The tasks that used it use your default
-  connection." (the task row says "The connection chosen for this task is disabled, so your default
-  is used."). Enabling brings it back with its settings intact. The default connection cannot be
-  disabled ("Make another connection the default before disabling this one."), and a disabled
-  connection cannot be made the default ("Enable this connection before making it the default.").
-  Through the API these are `409` answers with the codes `llm_default_connection_cannot_be_disabled`
-  and `llm_connection_disabled`.
+- **Disable / Enable**: a disabled connection is skipped, and tasks assigned to it use your default connection ("Disabled. The tasks that used it use your default connection."). Enabling restores its settings. The default connection cannot be disabled, and a disabled one cannot be made the default; through the API these are `409` answers with the codes `llm_default_connection_cannot_be_disabled` and `llm_connection_disabled`.
 - **Set as default**.
 - **Delete** asks for confirmation and names the tasks affected, for example "Used for Chat and
   Summaries. These tasks will use (the default connection's name) after deletion." If no default is
@@ -158,12 +137,7 @@ that use it. The menu **Actions for (the connection name)** offers:
 
 ![Delete confirmation naming the tasks that fall back](/img/screenshots/llm-connections/delete-confirmation.png)
 
-**Health** on a card is **Healthy** (the last call succeeded), **Failing** with the reason and time
-(for example "Rate limited"), **Not tested**, or "Not used by any feature yet". **Usage** is the
-tokens used in the last 30 days and an estimated cost ("about $..."), or **Not priced** when the
-model has no known price. Prices are estimates from published rates; your provider's bill is the
-authority. Per-user limits and the administrator's spend view are in
-[Usage tracking](./usage-tracking.md).
+**Health** on a card is **Healthy**, **Failing** with the reason and time (for example "Rate limited"), **Not tested**, or "Not used by any feature yet". **Usage** is the tokens used in the last 30 days and an estimated cost ("about $..."), or **Not priced**; your provider's bill is the authority. Limits and the administrator's spend view: [Usage tracking](./usage-tracking.md).
 
 ## A model for each task
 
@@ -214,17 +188,7 @@ if the task resolves to a cloud connection the detector is skipped and nothing i
 
 ## Provider data use
 
-What each cloud provider does with what you send is the provider's own policy; read it before you
-send transcripts.
-
-| Provider | What to know | Source |
-|---|---|---|
-| Groq | By default Groq does not retain customer data for inference requests; inputs and outputs may be logged for up to 30 days for reliability and abuse monitoring. Zero Data Retention can be enabled in the Groq console's Data Controls. | [Groq: your data](https://console.groq.com/docs/your-data) |
-| Google Gemini | Use a **paid** key (a Google Cloud project with billing). On the unpaid tier Google may use content to improve its products and human reviewers may read it; Google says not to submit sensitive, confidential or personal information to it. | [Gemini API terms](https://aistudio.google.com/docs/terms) |
-| Google Vertex AI | Signs in with Google Cloud credentials only (no API keys on this path), under your Google Cloud agreement. Token counts are estimated. | [Vertex AI OpenAI compatibility](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/start/openai) |
-| Tinfoil | Runs models in confidential-computing enclaves. Tinfoil's own SDK and proxy verify the enclave; an OpenAI-compatible client, **which this server is, does not**. To have it verified, run the Tinfoil proxy and point the base URL at it. | [Tinfoil coding agents guide](https://docs.tinfoil.sh/tutorials/coding-agents), [attestation architecture](https://docs.tinfoil.sh/verification/attestation-architecture) |
-
-All four count as cloud providers, including Tinfoil through a local proxy.
+What each cloud provider does with what you send is the provider's own policy. Groq's retention and Zero Data Retention switch, Gemini's paid-key requirement, Vertex AI and Tinfoil's unverified attestation are in [Provider notes](./llm-provider-notes.md). All of them, including Tinfoil through a local proxy, count as cloud providers.
 
 ## Next steps
 

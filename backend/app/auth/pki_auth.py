@@ -33,8 +33,8 @@ from app.auth.pki_certificate import _normalize_dn
 from app.auth.pki_certificate import _parse_dn_components
 from app.auth.pki_certificate import parse_certificate
 from app.auth.pki_revocation import _check_revocation
+from app.auth.process_auth_settings import get_process_auth_settings
 from app.core.config import settings
-from app.core.process_auth_settings import get_process_auth_settings
 
 if TYPE_CHECKING:
     from app.auth.header_trust import RequestLike

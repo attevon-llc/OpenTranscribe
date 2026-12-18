@@ -25,6 +25,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[4]
 MATRIX = REPO_ROOT / "scripts" / "test" / "test-matrix.sh"
 DOC = REPO_ROOT / "docs-site" / "docs" / "developer-guide" / "full-test-matrix.md"
+DOC_PROD = DOC.with_name("test-matrix-prod.md")
 
 # The three scripts that use the smoke convention (`0 pass · 1 fail · 4 NOT MEASURED`) rather
 # than the standard one this repo shares between release.sh and test-matrix.sh
@@ -275,10 +276,11 @@ def test_a_declined_confirmation_is_an_abort_not_a_failure():
     assert "gr_die" not in body, (
         f"gr_confirmation_gate still exits via gr_die (exit 1) somewhere: {body}"
     )
-    # gr_abort is a one-liner whose body interpolates ${GR_YELLOW}, so a `[^}]*` body match
-    # stops at that brace — check the definition line itself.
-    abort_def = [ln for ln in source.splitlines() if ln.lstrip().startswith("gr_abort()")]
-    assert len(abort_def) == 1, f"expected exactly one gr_abort definition, got {abort_def}"
+    # gr_abort's body interpolates ${GR_YELLOW}, so a `[^}]*` body match would stop at that brace;
+    # match to the closing brace on its own line instead, whatever the layout.
+    abort_defs = re.findall(r"^\s*gr_abort\(\)\s*\{.*?^\s*\}", source, re.DOTALL | re.MULTILINE)
+    assert len(abort_defs) == 1, f"expected exactly one gr_abort definition, got {abort_defs}"
+    abort_def = abort_defs
     assert "exit 4" in abort_def[0], (
         f"gr_abort does not exit 4 — the shared contract's operator-abort code: {abort_def[0]}"
     )
@@ -369,7 +371,7 @@ def test_not_measured_legs_do_not_exit_zero(rc_in: int, skip_count: int, expecte
     """
     source = _matrix_source()
     block = re.search(
-        r"^    if \(\( SKIP_COUNT > 0 \)\); then\n.*?^    fi$",
+        r"^    if \(\(\s*SKIP_COUNT > 0\s*\)\); then\n.*?^    fi$",
         source,
         re.DOTALL | re.MULTILINE,
     )
@@ -405,10 +407,10 @@ def test_the_doc_and_the_script_still_agree():
     `3-lite` leg was removed) — failing this test while `check_doc_sync` itself was green.
     """
     assert DOC.is_file(), f"{DOC} is missing — the anti-staleness check cannot run"
-    doc = DOC.read_text(encoding="utf-8")
+    doc = DOC.read_text(encoding="utf-8") + DOC_PROD.read_text(encoding="utf-8")
 
     source = _matrix_source()
-    anchors = re.findall(r'grep -q(?:i)? "([^"]+)" "\$DOC"', source)
+    anchors = re.findall(r'grep -q(?:i)? "([^"]+)" "\$DOC(?:_PROD)?"', source)
     assert len(anchors) >= 6, f"check_doc_sync's doc anchors were not parsed: {anchors}"
     for anchor in anchors:
         assert re.search(re.escape(anchor), doc, re.IGNORECASE), (
@@ -600,6 +602,7 @@ def _scratch_repo(tmp_path: Path, *, drop_doc_text: str | None = None) -> Path:
         assert drop_doc_text in doc, f"fixture is stale: {drop_doc_text!r} not in the doc"
         doc = doc.replace(drop_doc_text, "")
     (root / DOC.relative_to(REPO_ROOT)).write_text(doc, encoding="utf-8")
+    shutil.copy(DOC_PROD, root / DOC_PROD.relative_to(REPO_ROOT))
     (root / ".gitignore").write_text(".test-matrix/\n", encoding="utf-8")
     _git(root, "init", "-q")
     _git(root, "add", "-A")

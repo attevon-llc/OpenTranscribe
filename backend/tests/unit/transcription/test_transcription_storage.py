@@ -496,14 +496,14 @@ def test_an_unheld_files_existing_completion_time_still_moves(db_session, media_
 
 
 def test_the_task_status_writer_also_respects_a_takedown(db_session, media_file):
-    """The SECOND status writer -- ``task_utils.update_media_file_status``,
+    """The SECOND status writer -- ``file_status.update_media_file_status``,
     reached via ``postprocess.py -> update_task_status ->
     update_media_file_from_task_status`` -- used to write status/completed_at
     completely unconditionally, with no quarantine/legal-hold awareness at all.
     That made the FIRST writer's guard (storage.py, above) vacuous: it would
     decline to write and this function would clobber QUARANTINED with COMPLETED
     moments later, on the very same pipeline run."""
-    from app.utils.task_utils import update_media_file_status
+    from app.services.files.file_status import update_media_file_status
 
     media_file.status = FileStatus.QUARANTINED
     media_file.is_quarantined = True
@@ -526,7 +526,7 @@ def test_the_task_status_writer_is_idempotent_under_a_takedown(db_session, media
     """Calling the second writer twice on a quarantined file must not drift --
     ``pre_quarantine_status`` stays the single recorded verdict and ``status``
     stays QUARANTINED after BOTH calls, not just the first."""
-    from app.utils.task_utils import update_media_file_status
+    from app.services.files.file_status import update_media_file_status
 
     media_file.status = FileStatus.QUARANTINED
     media_file.is_quarantined = True

@@ -57,10 +57,10 @@ as_record() {
             as_fail=$((as_fail + 1))
             ;;
     esac
-    printf '| %s | %s | %s |\n' "$status" "$label" "$detail" >> "$TEST_REPORT_FILE"
+    printf '| %s | %s | %s |\n' "$status" "$label" "$detail" >>"$TEST_REPORT_FILE"
     if [[ -n "$TEST_ASSERT_LEDGER" ]]; then
         case "$status" in PASS | SKIP | NA) ;; *) status=FAIL ;; esac
-        printf '%s\n' "$status" >> "$TEST_ASSERT_LEDGER"
+        printf '%s\n' "$status" >>"$TEST_ASSERT_LEDGER"
     fi
 }
 
@@ -108,7 +108,7 @@ as_assert_ge() {
         as_record FAIL "$label" "non-numeric operand: left='${left}' right='${right}'"
         return 0
     fi
-    if (( left >= right )); then
+    if ((left >= right)); then
         as_record PASS "$label"
     else
         as_record FAIL "$label" "$left < $right"
@@ -177,7 +177,7 @@ as_summary() {
     fi
     local total=$((as_pass + as_fail + as_skip))
     echo
-    if (( as_fail == 0 )); then
+    if ((as_fail == 0)); then
         echo -e "\033[0;32m=== ${as_pass}/${total} assertions passed (${as_skip} skipped, ${as_na} not applicable) ===\033[0m"
         return 0
     else

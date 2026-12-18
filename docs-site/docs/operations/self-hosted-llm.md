@@ -2,6 +2,7 @@
 title: "Run a self-hosted LLM server"
 description: "Run a self-hosted LLM server"
 ---
+{/*shot: llm-connections-connect*/}
 
 Part of [Performance Tuning](./performance-tuning.md).
 

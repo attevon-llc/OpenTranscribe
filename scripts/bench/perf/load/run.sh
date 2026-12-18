@@ -30,37 +30,65 @@ FRESH="" PROFILE="" MIX="mixed" GPUS="1" OUT="" FAULTS=0
 EXTRA=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --fresh)   FRESH="$2"; shift 2 ;;
-        --profile) PROFILE="$2"; shift 2 ;;
-        --mix)     MIX="$2"; shift 2 ;;
-        --gpus)    GPUS="$2"; shift 2 ;;
-        --out)     OUT="$2"; shift 2 ;;
-        --faults)  FAULTS=1; shift ;;
-        --)        shift; EXTRA=("$@"); break ;;
-        -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *)         echo "run.sh: unknown argument $1 (see --help)" >&2; exit 2 ;;
+        --fresh)
+            FRESH="$2"; shift 2
+            ;;
+        --profile)
+            PROFILE="$2"; shift 2
+            ;;
+        --mix)
+            MIX="$2"; shift 2
+            ;;
+        --gpus)
+            GPUS="$2"; shift 2
+            ;;
+        --out)
+            OUT="$2"; shift 2
+            ;;
+        --faults)
+            FAULTS=1; shift
+            ;;
+        --)
+            shift
+            EXTRA=("$@"); break
+            ;;
+        -h | --help)
+            sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0
+            ;;
+        *)
+            echo "run.sh: unknown argument $1 (see --help)" >&2; exit 2
+            ;;
     esac
 done
 
-[[ -n "$FRESH" ]] || { echo "run.sh: --fresh NAME is required (an isolated stack only)" >&2; exit 2; }
+[[ -n "$FRESH" ]] || {
+    echo "run.sh: --fresh NAME is required (an isolated stack only)" >&2; exit 2
+}
 [[ -f "${REPO_ROOT}/.fresh/${FRESH}.offset" ]] || {
-    echo "run.sh: no --fresh deployment '${FRESH}' (.fresh/${FRESH}.offset is missing)" >&2; exit 2; }
+    echo "run.sh: no --fresh deployment '${FRESH}' (.fresh/${FRESH}.offset is missing)" >&2; exit 2
+}
 # shellcheck source=../../../lib/stack-target.sh
 source "${REPO_ROOT}/scripts/lib/stack-target.sh"
 case "$PROFILE" in
-    smoke|steady|ramp|spike|soak|pipeline|knee|waves|herd|hot-file|egress|leak|soak-8h|soak-24h) ;;
-    *) echo "run.sh: --profile must be one of smoke steady ramp spike soak pipeline knee waves herd hot-file egress leak soak-8h soak-24h" >&2; exit 2 ;;
+    smoke | steady | ramp | spike | soak | pipeline | knee | waves | herd | hot-file | egress | leak | soak-8h | soak-24h) ;;
+    *)
+        echo "run.sh: --profile must be one of smoke steady ramp spike soak pipeline knee waves herd hot-file egress leak soak-8h soak-24h" >&2; exit 2
+        ;;
 esac
 TAGS=()
 if [[ "$PROFILE" != pipeline ]]; then
     case "$MIX" in
-        mixed)     TAGS=(--exclude-tags gpu) ;;
+        mixed) TAGS=(--exclude-tags gpu) ;;
         read-only) TAGS=(--exclude-tags write gpu) ;;
         mixed-gpu) TAGS=() ;;
-        *) echo "run.sh: --mix must be mixed, read-only or mixed-gpu" >&2; exit 2 ;;
+        *)
+            echo "run.sh: --mix must be mixed, read-only or mixed-gpu" >&2; exit 2
+            ;;
     esac
 fi
-command -v "$LOCUST" >/dev/null || { echo "run.sh: set LOCUST to the Locust venv's locust" >&2; exit 2; }
+command -v "$LOCUST" >/dev/null || {
+    echo "run.sh: set LOCUST to the Locust venv's locust" >&2; exit 2
+}
 
 st_target --fresh "$FRESH" || exit $?
 HEALTHY="healthy:postgres,redis,backend"
@@ -82,18 +110,18 @@ mkdir -p "$RUN"
 {
     echo "date:     $(date -Is)"
     echo "commit:   $(git -C "$REPO_ROOT" rev-parse HEAD) ($(git -C "$REPO_ROOT" status --short | wc -l) changed files)"
-    echo "fresh:    ${FRESH} (offset $(tr -d '[:space:]' < "${REPO_ROOT}/.fresh/${FRESH}.offset"))"
+    echo "fresh:    ${FRESH} (offset $(tr -d '[:space:]' <"${REPO_ROOT}/.fresh/${FRESH}.offset"))"
     echo "profile:  ${PROFILE}   mix: ${MIX}   tags: ${TAGS[*]:-none}   gpus: ${GPUS}"
     echo "extra:    ${EXTRA[*]:-none}"
     echo "host:     $(uptime)"
     echo "stack:    project=${ST_PROJECT} working_dir=${ST_WORKING_DIR} backend_port=${BACKEND_PORT}"
     echo "checks:   PASS ${REQS[*]}"
     [[ -z "$CHECKS_OUT" ]] || printf 'checks-note: %s\n' "$CHECKS_OUT"
-} > "${RUN}/env.txt"
+} >"${RUN}/env.txt"
 echo "Run directory: ${RUN}"
 
 python3 "${SCRIPT_DIR}/sampler.py" --fresh "$FRESH" --out "$RUN" --gpus "$GPUS" \
-    > "${RUN}/sampler.log" 2>&1 &
+    >"${RUN}/sampler.log" 2>&1 &
 SAMPLER_PID=$!
 SAMPLER_RC=0
 stop_sampler() {
@@ -105,7 +133,7 @@ trap stop_sampler EXIT
 FAULT_PID=""
 if [[ "$FAULTS" -eq 1 ]]; then
     python3 "${SCRIPT_DIR}/fault_inject.py" --fresh "$FRESH" --out "$RUN" \
-        > "${RUN}/faults.log" 2>&1 &
+        >"${RUN}/faults.log" 2>&1 &
     FAULT_PID=$!
 fi
 

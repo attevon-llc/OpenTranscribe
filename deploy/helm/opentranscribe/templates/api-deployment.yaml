@@ -32,7 +32,9 @@ spec:
             {{- . | nindent 12 }}
           {{- end }}
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          volumeMounts:
+            {{- include "opentranscribe.scratchMounts" (include "opentranscribe.backendScratch" . | fromJsonArray) | nindent 12 }}
       containers:
         - name: api
           image: {{ $image }}
@@ -84,14 +86,16 @@ spec:
             timeoutSeconds: 4
             failureThreshold: 5
           securityContext:
-            {{- include "opentranscribe.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            {{- include "opentranscribe.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           {{- with index .Values.resources "api" }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           volumeMounts:
             {{- include "opentranscribe.mountsFor" $mounts | nindent 12 }}
+            {{- include "opentranscribe.scratchMounts" (include "opentranscribe.backendScratch" . | fromJsonArray) | nindent 12 }}
             {{- include "opentranscribe.secretFilesMount" . | nindent 12 }}
       volumes:
         {{- include "opentranscribe.volumesFor" (dict "root" . "keys" $mounts) | nindent 8 }}
+        {{- include "opentranscribe.scratchVolumes" (include "opentranscribe.backendScratch" . | fromJsonArray) | nindent 8 }}
         {{- include "opentranscribe.secretFilesVolume" (dict "root" . "live" true) | nindent 8 }}

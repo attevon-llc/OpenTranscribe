@@ -332,7 +332,7 @@ def reclaim_orphaned_deliveries_task(self: Any) -> dict[str, Any]:
     visibility timeout. Cheap when nothing is lost: one HGETALL/ZRANGE of the broker's
     unacked set plus one MGET of run leases.
     """
-    from app.core.broker_orphans import reclaim_orphaned_deliveries
+    from app.services.transcription.orphan_reaper import reclaim_orphaned_deliveries
 
     summary = reclaim_orphaned_deliveries()
     if summary.get("requeued") or summary.get("exhausted") or summary.get("discarded"):

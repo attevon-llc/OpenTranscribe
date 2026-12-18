@@ -31,6 +31,7 @@ from app.auth import pki_certificate
 from app.auth import pki_provisioning
 from app.core.exceptions import AuthenticationError
 from app.models.user import User
+from app.services.auth import idp_login_sync
 
 
 def _make_user(
@@ -158,7 +159,7 @@ class TestLdapSyncRefusesEmailMatch:
             patch.object(ldap_auth, "_convert_local_user_to_ldap") as convert,
         ):
             with pytest.raises(AuthenticationError) as exc:
-                ldap_auth.sync_ldap_user_to_db(db, ldap_data)
+                idp_login_sync.sync_ldap_user_to_db(db, ldap_data)
 
         assert exc.value.status_code == 401
         assert not convert.called, "the local account must not be converted"

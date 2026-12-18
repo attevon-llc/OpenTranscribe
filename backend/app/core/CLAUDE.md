@@ -70,11 +70,11 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
   unsigned, a blanket 403). Don't build a client inline.
 - `security.py`: password hashing (FIPS-aware PBKDF2), JWT algorithm selection. Verifier is
   `auth/token_verify.py`; access tokens are minted by `auth/direct_auth.create_access_token`.
-  `auth_settings.py`: `get_auth_settings(db)` resolves **DB > .env > coded default**; resolve it
+  `auth/auth_settings.py` (app/auth): `get_auth_settings(db)` resolves **DB > .env > coded default**; resolve it
   **once per request** and pass it down (a handler that enforces from it but audits from
   `settings.*` documents a policy nobody applied). Its `proxy_*` properties back trusted-header auth;
   the `PROXY_*` `.env` fallbacks exist so `main.py`'s boot guard sees them before a DB session.
-  `process_auth_settings.py` is the same rule for session-less enforcement points (30 s TTL,
+  `auth/process_auth_settings.py` is the same rule for session-less enforcement points (30 s TTL,
   primed after commit by `AuthConfigService.set_config`); prefer `get_auth_settings(db)`.
 - `env.py`: the one reader for env-driven knobs (`env_int/env_float/env_bool/env_str`, `env_raw`,
   `env_publish`); a malformed value warns and uses the default.
@@ -89,9 +89,9 @@ security primitives, Prometheus collectors and the cloud-edition seams. Nothing 
 - `inert.py`, `inert_reach.py`: assert-inert (#898), the public demo's acceptance test; a beat entry
   must be classified in `celery_beat.BEAT_ENTRY_EFFECT`. Notes file above.
 - `tenancy.py` (`UNSCOPED`, `OrgScope`; stdlib-only), `tenant_limits.py` (per-org limit hooks).
-- `broker_orphans.py`: the orphan reaper; never act on an `unacked` entry without its three checks
-  and never lower `CELERY_VISIBILITY_TIMEOUT` to speed recovery. `task_liveness.py`,
-  `task_replay.py`: every user-triggered or `download.*` task must be classified
+- `broker_orphans.py`: orphan-reaper plumbing (the sweep is `services/transcription/orphan_reaper.py`);
+  never act on an `unacked` entry without its three checks and never lower
+  `CELERY_VISIBILITY_TIMEOUT` to speed recovery. `task_liveness.py`, `task_replay.py`: every user-triggered or `download.*` task must be classified
   (`tests/unit/jobs/test_lost_task_replay.py`). Notes file above.
 
 ## Rules

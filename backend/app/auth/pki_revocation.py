@@ -27,8 +27,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.auth.pki_ocsp import _cache_lock
 from app.auth.pki_ocsp import _check_ocsp
+from app.auth.process_auth_settings import get_process_auth_settings
 from app.core.config import settings
-from app.core.process_auth_settings import get_process_auth_settings
 
 logger = logging.getLogger(__name__)
 

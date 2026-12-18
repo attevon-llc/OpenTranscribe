@@ -39,11 +39,11 @@ from app.auth.lockout import check_and_record_attempt
 from app.auth.proxy.assertion import REFUSAL_DETAIL
 from app.auth.proxy.assertion import extract_proxy_assertion
 from app.auth.proxy.config import ProxyConfig
-from app.auth.proxy.provisioning import sync_proxy_user_to_db
 from app.auth.token_service import token_service
 from app.core.config import settings
 from app.db.base import get_db
 from app.schemas.user import Token
+from app.services.auth.idp_login_sync import sync_proxy_user_to_db
 
 router = APIRouter()
 

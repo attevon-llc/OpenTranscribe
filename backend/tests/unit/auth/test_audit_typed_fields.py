@@ -98,7 +98,12 @@ def test_an_existing_index_gains_the_fields_once_per_process():
     logger.sink._ensure_index(client, "audit-logs-2099.02")
 
     assert len(indices.put) == 1
-    assert set(indices.put[0]["properties"]) == {"resource_type", "resource_uuid", "tenant_scope"}
+    assert set(indices.put[0]["properties"]) == {
+        "resource_type",
+        "resource_uuid",
+        "tenant_scope",
+        "event_id",
+    }
     assert indices.created == []
 
 

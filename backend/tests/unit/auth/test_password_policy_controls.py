@@ -84,7 +84,7 @@ def _publish(**values: Any) -> None:
     ``.env`` is free to change any of them and a test that only passes at one operator's
     settings is not a control.
     """
-    from app.core.process_auth_settings import publish_process_auth_setting
+    from app.auth.process_auth_settings import publish_process_auth_setting
 
     for key, value in values.items():
         publish_process_auth_setting(key, value)

@@ -103,7 +103,7 @@ def test_the_env_config_map_only_uses_canonical_names():
     The whole point of the adapter is that there is exactly ONE place the retired
     spelling exists. If it leaked into the service's map too, the two would drift.
     """
-    from app.services.auth import auth_config_keys
+    from app.auth import auth_config_keys
 
     vendor_noun = "key" + "cloak"
     assert auth_config_keys.ENV_TO_CONFIG_MAPPING, "no env->config mappings to check"
@@ -129,8 +129,8 @@ def test_effective_config_resolves_through_the_retired_name(db_session, monkeypa
     """
     from sqlalchemy import text
 
+    from app.auth.auth_config_service import AuthConfigService
     from app.core.config import settings
-    from app.services.auth.auth_config_service import AuthConfigService
 
     assert AuthConfigService.env_var_for("oidc_client_id") == "OIDC_CLIENT_ID"
 

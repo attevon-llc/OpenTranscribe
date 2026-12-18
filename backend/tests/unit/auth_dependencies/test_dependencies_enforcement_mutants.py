@@ -421,8 +421,8 @@ class TestEnforcePasswordChangeResponseBody:
 
 class TestEnforceProxyIdentityMismatchResponseBody:
     def test_the_response_body_is_exactly_this_shape(self, db_session, monkeypatch):
+        from app.auth.process_auth_settings import publish_process_auth_setting
         from app.core.auth_types import AUTH_TYPE_PROXY
-        from app.core.process_auth_settings import publish_process_auth_setting
 
         publish_process_auth_setting("proxy_enabled", True)
         publish_process_auth_setting("proxy_email_header", "X-Remote-User")
@@ -514,7 +514,7 @@ def _fake_banner_db() -> Any:
 @pytest.fixture
 def _banner_cache(monkeypatch):
     """A clean process cache and last-read memo, restored afterwards."""
-    from app.core.process_auth_settings import clear_process_auth_settings_cache
+    from app.auth.process_auth_settings import clear_process_auth_settings_cache
 
     clear_process_auth_settings_cache()
     monkeypatch.setattr(gates_module, "_last_banner_read", None)
@@ -636,21 +636,21 @@ class TestAttributesAreReadWithSafeDefaults:
 
 class TestBannerRequirementCacheAndFallback:
     def test_a_cache_hit_is_returned_without_reading_the_table(self, monkeypatch, _banner_cache):
-        import app.services.auth.auth_config_queries as queries
-        from app.core.process_auth_settings import LOGIN_BANNER_STATE_KEY
-        from app.core.process_auth_settings import publish_process_auth_setting
+        from app.auth import auth_config_queries
+        from app.auth.process_auth_settings import LOGIN_BANNER_STATE_KEY
+        from app.auth.process_auth_settings import publish_process_auth_setting
 
         changed = datetime(2026, 1, 2, tzinfo=UTC)
         publish_process_auth_setting(LOGIN_BANNER_STATE_KEY, (True, changed))
-        monkeypatch.setattr(queries, "get_configs_by_keys", _no_read)
+        monkeypatch.setattr(auth_config_queries, "get_configs_by_keys", _no_read)
 
         assert gates_module._banner_requirement(_fake_banner_db()) == (True, changed)
 
     def test_a_session_without_query_ignores_the_cache_and_uses_env(
         self, monkeypatch, _banner_cache
     ):
-        from app.core.process_auth_settings import LOGIN_BANNER_STATE_KEY
-        from app.core.process_auth_settings import publish_process_auth_setting
+        from app.auth.process_auth_settings import LOGIN_BANNER_STATE_KEY
+        from app.auth.process_auth_settings import publish_process_auth_setting
 
         publish_process_auth_setting(LOGIN_BANNER_STATE_KEY, (True, datetime.now(UTC)))
         monkeypatch.setattr(settings, "LOGIN_BANNER_ENABLED", False)
@@ -658,16 +658,16 @@ class TestBannerRequirementCacheAndFallback:
         assert gates_module._banner_requirement(SimpleNamespace()) == (False, None)
 
     def test_a_database_read_is_published_under_the_banner_key(self, monkeypatch, _banner_cache):
-        import app.services.auth.auth_config_queries as queries
-        from app.core.process_auth_settings import LOGIN_BANNER_STATE_KEY
-        from app.core.process_auth_settings import lookup_process_auth_setting
+        from app.auth import auth_config_queries
+        from app.auth.process_auth_settings import LOGIN_BANNER_STATE_KEY
+        from app.auth.process_auth_settings import lookup_process_auth_setting
 
         changed = datetime(2026, 3, 4, tzinfo=UTC)
         rows = {
             "login_banner_enabled": SimpleNamespace(config_value="true"),
             "login_banner_text": SimpleNamespace(updated_at=changed),
         }
-        monkeypatch.setattr(queries, "get_configs_by_keys", lambda db, keys: rows)
+        monkeypatch.setattr(auth_config_queries, "get_configs_by_keys", lambda db, keys: rows)
 
         assert gates_module._banner_requirement(_fake_banner_db()) == (True, changed)
         assert lookup_process_auth_setting(LOGIN_BANNER_STATE_KEY) == (True, changed)
@@ -675,12 +675,12 @@ class TestBannerRequirementCacheAndFallback:
     def test_a_failed_read_warns_with_the_setting_name_and_traceback(
         self, monkeypatch, caplog, _banner_cache
     ):
-        import app.services.auth.auth_config_queries as queries
+        from app.auth import auth_config_queries
 
         def _boom(db, keys):
             raise RuntimeError("connection reset")
 
-        monkeypatch.setattr(queries, "get_configs_by_keys", _boom)
+        monkeypatch.setattr(auth_config_queries, "get_configs_by_keys", _boom)
         monkeypatch.setattr(settings, "LOGIN_BANNER_ENABLED", False)
 
         with caplog.at_level("WARNING", logger=gates_module.logger.name):
@@ -691,12 +691,12 @@ class TestBannerRequirementCacheAndFallback:
         assert record.exc_info is not None and record.exc_info[0] is RuntimeError
 
     def test_a_failed_read_keeps_a_banner_the_last_read_enabled(self, monkeypatch, _banner_cache):
-        import app.services.auth.auth_config_queries as queries
+        from app.auth import auth_config_queries
 
         def _boom(db, keys):
             raise RuntimeError("connection reset")
 
-        monkeypatch.setattr(queries, "get_configs_by_keys", _boom)
+        monkeypatch.setattr(auth_config_queries, "get_configs_by_keys", _boom)
         monkeypatch.setattr(settings, "LOGIN_BANNER_ENABLED", False)
         monkeypatch.setattr(gates_module, "_last_banner_read", (True, None))
 
@@ -707,12 +707,12 @@ class TestBannerRequirementCacheAndFallback:
     ):
         from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-        import app.services.auth.auth_config_queries as queries
+        from app.auth import auth_config_queries
 
         def _overloaded(db, keys):
             raise PoolTimeoutError("pool exhausted")
 
-        monkeypatch.setattr(queries, "get_configs_by_keys", _overloaded)
+        monkeypatch.setattr(auth_config_queries, "get_configs_by_keys", _overloaded)
 
         with pytest.raises(PoolTimeoutError):
             gates_module._banner_requirement(_fake_banner_db())

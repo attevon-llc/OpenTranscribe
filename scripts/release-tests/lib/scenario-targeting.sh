@@ -38,6 +38,6 @@ gr_service_container() {
     local out rc=0
     out="$(python3 "${REPO_ROOT:?}/scripts/lib/stack_target.py" container "${1:?service}" \
         --project "${GR_SCENARIO_PROJECT:?GR_SCENARIO_PROJECT unset}" --no-banner 2>/dev/null)" || rc=$?
-    (( rc == 0 )) && printf '%s\n' "$out"
+    ((rc == 0)) && printf '%s\n' "$out"
     return 0
 }

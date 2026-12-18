@@ -1,0 +1,2 @@
+# WAVEFIX-10: audit read pages by cursor, not offset.
+backend/tests/api/endpoints/test_org_admin_endpoints.py::TestOrgAuditLogRead.test_negative_offset_is_422	replaced by test_a_malformed_cursor_is_422: the offset parameter was removed (AUD-5 cursor paging), so the same refusal now applies to a malformed cursor

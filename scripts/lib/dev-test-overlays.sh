@@ -34,7 +34,9 @@ overlay_fresh_args() {
     local project
     project="$(compose_project_name 2>/dev/null || true)"
     case "$project" in
-        otfresh-?*) echo "--fresh ${project#otfresh-}"; return ;;
+        otfresh-?*)
+            echo "--fresh ${project#otfresh-}"; return
+            ;;
     esac
     if [[ "${TARGET_ARGS[0]:-}" == "--fresh" && -n "${TARGET_ARGS[1]:-}" ]]; then
         echo "--fresh ${TARGET_ARGS[1]}"
@@ -80,7 +82,6 @@ start_stack_or_die() {
     exit "$EXIT_PRECONDITION"
 }
 
-
 # ---------------------------------------------------------------- overlay table (issue #630)
 #
 # Model: opentr.sh's own leg-table convention (scripts/test/test-matrix.sh's LEGS array) — one
@@ -95,14 +96,14 @@ start_stack_or_die() {
 # TIER all-overlays -> only under --all-overlays (recreates app containers / needs a dedicated
 #                      mocked-provider container; costlier, not needed for a bare --full).
 declare -A OVERLAY_SERVICE=(
-    [mock-llm]=mock-llm
-    [keycloak-test]=keycloak
-    [ldap-test]=lldap
+    ["mock-llm"]=mock-llm
+    ["keycloak-test"]=keycloak
+    ["ldap-test"]=lldap
     [watch]=""
-    [mock-asr]=mock-asr
+    ["mock-asr"]=mock-asr
 )
 declare -A OVERLAY_AUTH_KEY=(
-    [ldap-test]=ldap_enabled
+    ["ldap-test"]=ldap_enabled
 )
 # Keys an overlay's suite CHANGES itself, so the run only snapshots and restores them. OIDC is
 # here, not above: a bare oidc_enabled=true with no client configured is a broken login page
@@ -111,12 +112,12 @@ declare -A OVERLAY_AUTH_KEY=(
 # test_ldap_oidc.py provisions the Keycloak realm, client and users and configures the app
 # (TestOIDCConfiguration), which is where OIDC coverage lives.
 declare -A OVERLAY_RESTORE_KEY=(
-    [keycloak-test]=oidc_enabled
+    ["keycloak-test"]=oidc_enabled
 )
 declare -A OVERLAY_TIER=(
-    [mock-llm]=auto
-    [keycloak-test]=auto
-    [ldap-test]=auto
+    ["mock-llm"]=auto
+    ["keycloak-test"]=auto
+    ["ldap-test"]=auto
     [watch]=all
     # `auto`, deliberately, despite being one of the two overlays that RECREATES app
     # containers (it sets GLADIA_API_BASE_URL / ASR_ALLOW_PRIVATE_ENDPOINTS on backend and
@@ -132,17 +133,17 @@ declare -A OVERLAY_TIER=(
     # The cost is real (~6 min on a ~22 min run) and was weighed against it: this is the
     # only automated coverage the lite path has, and a permanently-skipping test is the
     # false confidence scripts/guards/audit-tests.py exists to remove.
-    [mock-asr]=auto
+    ["mock-asr"]=auto
 )
 # Which RUN_* phase(s) gate each overlay — "either" (backend or e2e), "e2e", or "backend".
 # resolve_needed_overlays() below drives entirely off this + OVERLAY_TIER, in a fixed order,
 # rather than one hardcoded if-block per overlay.
 declare -A OVERLAY_PHASE=(
-    [mock-llm]=either
-    [keycloak-test]=e2e
-    [ldap-test]=e2e
+    ["mock-llm"]=either
+    ["keycloak-test"]=e2e
+    ["ldap-test"]=e2e
     [watch]=e2e
-    [mock-asr]=backend
+    ["mock-asr"]=backend
 )
 #: Fixed iteration order for resolve_needed_overlays/print_overlay_plan — associative-array key
 #: order is unspecified, and a stable order makes the printed plan/report reproducible.
@@ -151,16 +152,16 @@ OVERLAY_ORDER=(mock-llm keycloak-test ldap-test watch mock-asr)
 #: with the reason. keycloak/ldap serve the auth e2e suites, which --overlay-only does not run, so
 #: starting them would only cost startup time.
 declare -A OVERLAY_ONLY_NEEDED=(
-    [mock-llm]="test_lite_mode_mocked_providers.py needs the mock LLM beside the mock ASR"
-    [mock-asr]="test_lite_mode_mocked_providers.py"
+    ["mock-llm"]="test_lite_mode_mocked_providers.py needs the mock LLM beside the mock ASR"
+    ["mock-asr"]="test_lite_mode_mocked_providers.py"
     [watch]="test_watch_sources_e2e.py"
 )
 declare -A OVERLAY_DESC=(
-    [mock-llm]="mock LLM — e2e chat suites and the summarize / speaker-ID actions in test_gallery_actions.py"
-    [keycloak-test]="Keycloak/OIDC — test_ldap_oidc.py (~60-90s to healthy)"
-    [ldap-test]="LDAP — test_auth_buttons.py::TestLDAPLogin, test_ldap_oidc.py (fast, no healthcheck)"
+    ["mock-llm"]="mock LLM — e2e chat suites and the summarize / speaker-ID actions in test_gallery_actions.py"
+    ["keycloak-test"]="Keycloak/OIDC — test_ldap_oidc.py (~60-90s to healthy)"
+    ["ldap-test"]="LDAP — test_auth_buttons.py::TestLDAPLogin, test_ldap_oidc.py (fast, no healthcheck)"
     [watch]="watch-sources host-folder mount — test_watch_sources_e2e.py (recreates app containers)"
-    [mock-asr]="mock cloud ASR — backend/tests/integration/test_lite_mode_mocked_providers.py"
+    ["mock-asr"]="mock cloud ASR — backend/tests/integration/test_lite_mode_mocked_providers.py"
 )
 
 # Overlays teardown_overlays() must NOT stop even when this run started them, each with a
@@ -177,16 +178,16 @@ declare -A OVERLAY_TEARDOWN_EXEMPT=(
 # isolation, adopted so a newly-added opentr.sh overlay can't silently go unhandled here the way
 # --with-llm-test once went unhandled there (see that test's docstring / root CLAUDE.md).
 declare -A EXEMPT_WITH_FLAGS=(
-    [authentik-test]="verified (Opus investigation behind issue #630): no e2e test in this repo actually exercises the running Authentik container — only Authentik-shaped string fixtures against pure functions"
+    ["authentik-test"]="verified (Opus investigation behind issue #630): no e2e test in this repo actually exercises the running Authentik container — only Authentik-shaped string fixtures against pure functions"
     [backup]="binds a live host directory, declares no container_name or port; nothing this script drives needs it"
-    [llm-test]="reserves a real GPU for minutes at a time, so it is handled by run-dev-tests.sh's own --with-pipeline-smoke / --with-summary-eval block directly (bring-up/health-wait/teardown), not by this table's generic auto-detected tiers — opt-in only, never auto-started under --full/--all-overlays"
-    [fast-diarization]="runs speakrs in cuda-fast mode through a one-key operator file; the model ladder's cuda-fast legs ask for it, no test selector this script drives does, and it is never an automatic gate"
-    [engine-sweep]="mounts SWEEP-ONLY, NOT MEASURED configuration values into the engine; only the wave sweep may ask for it, never an automatic gate"
+    ["llm-test"]="reserves a real GPU for minutes at a time, so it is handled by run-dev-tests.sh's own --with-pipeline-smoke / --with-summary-eval block directly (bring-up/health-wait/teardown), not by this table's generic auto-detected tiers — opt-in only, never auto-started under --full/--all-overlays"
+    ["fast-diarization"]="runs speakrs in cuda-fast mode through a one-key operator file; the model ladder's cuda-fast legs ask for it, no test selector this script drives does, and it is never an automatic gate"
+    ["engine-sweep"]="mounts SWEEP-ONLY, NOT MEASURED configuration values into the engine; only the wave sweep may ask for it, never an automatic gate"
     [embeddings]="optional TEI sidecar for the remote search embedding provider; the default gate runs the remote provider on the engine's own embedder, so it is exercised only by the search-embeddings wave (parity, throughput) that starts it explicitly, never auto-started under --full/--all-overlays"
     [monitoring]="Prometheus/Grafana; no test selector this script drives needs it"
     [pki]="needs the prod+nginx overlay (PKI/mTLS), not the dev stack this script targets — test_pki.py is out of scope here"
-    [scratch-tmpfs]="declares no services, container_name or ports at all — it only re-drivers the existing pipeline_scratch named volume to tmpfs, so there is nothing for this script to start, health-check or tear down. Deliberately opt-in per host RAM (issue #661 E5); no test selector this script drives depends on the handoff being RAM-backed rather than disk-backed"
-    [smb-test]="no test selector this script drives needs it; test_watch_sources_e2e.py only needs the local-folder mount from --with-watch"
+    ["scratch-tmpfs"]="declares no services, container_name or ports at all — it only re-drivers the existing pipeline_scratch named volume to tmpfs, so there is nothing for this script to start, health-check or tear down. Deliberately opt-in per host RAM (issue #661 E5); no test selector this script drives depends on the handoff being RAM-backed rather than disk-backed"
+    ["smb-test"]="no test selector this script drives needs it; test_watch_sources_e2e.py only needs the local-folder mount from --with-watch"
 )
 
 # compose_project_name / overlay_container_name moved to scripts/lib/compose-project.sh so
@@ -224,7 +225,7 @@ resolve_needed_overlays() {
         phase_ok=false
         case "$phase" in
             either) { $RUN_BACKEND || $RUN_E2E; } && phase_ok=true ;;
-            e2e)    $RUN_E2E && phase_ok=true ;;
+            e2e) $RUN_E2E && phase_ok=true ;;
             backend) $RUN_BACKEND && phase_ok=true ;;
         esac
         $phase_ok || continue
@@ -395,7 +396,7 @@ LLDAP_ACCOUNTS_PY="${REPO_ROOT:-.}/backend/tests/e2e/lldap_accounts.py"
 wait_for_lldap_ready() {
     local container="$1" deadline=$((SECONDS + ${LDAP_SEED_READY_TIMEOUT:-60}))
     until docker exec "$container" /app/lldap healthcheck \
-            --config-file /data/lldap_config.toml >/dev/null 2>&1; do
+        --config-file /data/lldap_config.toml >/dev/null 2>&1; do
         if ((SECONDS >= deadline)); then
             return 1
         fi
@@ -414,15 +415,15 @@ seed_ldap_fixture_users() {
     local records
     if ! records="$("$VENV_PY" "$LDAP_FIXTURE_USERS_PY" 2>&1)" || [[ -z "$records" ]]; then
         echo -e "${RED}error:${NC} could not read LDAP fixture credentials from" \
-             "$LDAP_FIXTURE_USERS_PY — the accounts will keep whatever passwords they" \
-             "already had, which is how the ldap-admin lockout cascade started." \
-             "Output: ${records:-<empty>}" >&2
+            "$LDAP_FIXTURE_USERS_PY — the accounts will keep whatever passwords they" \
+            "already had, which is how the ldap-admin lockout cascade started." \
+            "Output: ${records:-<empty>}" >&2
         return 0
     fi
 
     if ! wait_for_lldap_ready "$container"; then
         echo -e "${YELLOW}==>${NC} lldap in $container not ready after" \
-             "${LDAP_SEED_READY_TIMEOUT:-60}s — seeding anyway so the real error is shown" >&2
+            "${LDAP_SEED_READY_TIMEOUT:-60}s — seeding anyway so the real error is shown" >&2
     fi
 
     # The host side of lldap's HTTP port (a --fresh stack offsets it), for the GraphQL calls.
@@ -433,18 +434,21 @@ seed_ldap_fixture_users() {
     fi
     if [[ -z "$api_url" ]]; then
         echo -e "${YELLOW}==>${NC} lldap in $container publishes no 17170 port — cannot" \
-             "create the fixture accounts; setting passwords of whatever exists" >&2
+            "create the fixture accounts; setting passwords of whatever exists" >&2
     elif ! out="$("$VENV_PY" "$LLDAP_ACCOUNTS_PY" "$api_url" 2>&1)"; then
         echo -e "${YELLOW}==>${NC} could not create the LDAP fixture accounts in $container:" \
-             "${out:-<no output>}" >&2
+            "${out:-<no output>}" >&2
     else
         echo -e "${YELLOW}==>${NC} LDAP fixture accounts: ${out}"
     fi
 
     local admin_user="" admin_pass="" kind uid pass ok=true seeded=() err=""
     while IFS=$'\t' read -r kind uid pass; do
-        [[ "$kind" == "ADMIN" ]] && { admin_user="$uid"; admin_pass="$pass"; }
-    done <<< "$records"
+        [[ "$kind" == "ADMIN" ]] && {
+            admin_user="$uid"
+            admin_pass="$pass"
+        }
+    done <<<"$records"
     if [[ -z "$admin_user" || -z "$admin_pass" ]]; then
         echo -e "${RED}error:${NC} $LDAP_FIXTURE_USERS_PY emitted no ADMIN record" >&2
         return 0
@@ -453,9 +457,9 @@ seed_ldap_fixture_users() {
     while IFS=$'\t' read -r kind uid pass; do
         [[ "$kind" == "USER" ]] || continue
         if out="$(docker exec "$container" /app/lldap_set_password \
-                --base-url "http://localhost:17170" \
-                --admin-username "$admin_user" --admin-password "$admin_pass" \
-                --username "$uid" --password "$pass" 2>&1)"; then
+            --base-url "http://localhost:17170" \
+            --admin-username "$admin_user" --admin-password "$admin_pass" \
+            --username "$uid" --password "$pass" 2>&1)"; then
             seeded+=("$uid")
         else
             ok=false
@@ -463,14 +467,14 @@ seed_ldap_fixture_users() {
             [[ -n "$pass" ]] && out="${out//"$pass"/<redacted>}"
             err+="${uid}: ${out:-<no output>}"$'\n'
         fi
-    done <<< "$records"
+    done <<<"$records"
 
     if $ok; then
         echo -e "${YELLOW}==>${NC} seeded LDAP fixture passwords (${seeded[*]})"
     else
         echo -e "${YELLOW}==>${NC} could not seed LDAP fixture passwords in $container —" \
-             "the LDAP e2e cases will fail on the bind; see" \
-             "backend/tests/notes/AUTH_TEST_SETUP.md" >&2
+            "the LDAP e2e cases will fail on the bind; see" \
+            "backend/tests/notes/AUTH_TEST_SETUP.md" >&2
         printf '%s' "$err" >&2
     fi
 }

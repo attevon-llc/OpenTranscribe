@@ -318,6 +318,16 @@ repos:
         entry: quay.io/helmpack/chart-testing:v3.15.0@sha256:54317f2d93730ea9ca1236e3d79cd95d74110b8d733b6ab124e5829209b5f4e4 helm lint --strict deploy/helm/opentranscribe -f deploy/helm/opentranscribe/ci/cpu-values.yaml
         pass_filenames: false
         files: ^deploy/helm/
+      # The whole chart gate, push stage: the same deploy/helm/tests/static.sh the helm.yml workflow runs
+      # (helm lint, kubeconform, schema, ct lint, trivy config, compose parity). CI skips this hook
+      # in pre-commit.yml (CHART_GATE_HOOKS) because helm.yml already runs it.
+      - id: helm-static
+        name: Chart static checks (lint, kubeconform, schema, ct, trivy, compose parity)
+        language: system
+        entry: deploy/helm/tests/static.sh
+        pass_filenames: false
+        files: ^(deploy/helm/|docker-compose\.yml$|deploy/compose/docker-compose\.prod\.yml$|VERSION$)
+        stages: [pre-push]
       # The chart README is generated from values.yaml by helm-docs; the hook regenerates it and
       # pre-commit fails the commit when that changed the file (stage the regenerated README).
       # https://github.com/norwoodj/helm-docs/tree/v1.16.1
@@ -1182,17 +1192,13 @@ repos:
     hooks:
       - id: shfmt
         args: [--write, --indent, '4', --case-indent]
-        # NOT formatted, on purpose (28 scripts; formatting them was tried and measured):
-        #   - 25 are read as text by unit tests (backend/tests/unit/test_opentr_*, test_release_*,
-        #     test_test_matrix_*, test_run_integration_tests_*, ...) that regex their layout: the
-        #     6-space `case` arms of opentr.sh, indentation-anchored function bodies, line patterns
-        #     in the release-tests scenarios. Reformatting breaks them (78 failures measured).
-        #   - 3 would grow past their scripts/guards/baselines/file_size.txt entry, which may
-        #     only shrink: run-mutation-tests.sh, update-visual-baselines.sh,
-        #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
-        # To bring one in: update the tests that parse it, split it under its size baseline, then
-        # delete it from this list.
-        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/lib/common\.sh|scripts/test/e2e/update\-visual\-baselines\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/bench/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/test/run\-dev\-tests\.sh|scripts/test/run\-integration\-tests\.sh|scripts/test/run\-mutation\-tests\.sh|scripts/test/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+        # NOT formatted, on purpose (4 scripts): another lane (ENV-3) is editing opentranscribe.sh,
+        # setup-opentranscribe.sh, scripts/lib/engine-overlay.sh and scripts/lib/stale-env-values.sh.
+        # Format them once it has merged, then delete this list and the `exclude:` below.
+        # Keys of an associative-array literal that contain `-` or `.` must be quoted
+        # (`["mock-llm"]=x`): shfmt parses an unquoted `[mock-llm]` subscript as arithmetic and
+        # rewrites it to `[mock - llm]`, a different key.
+        exclude: ^(opentranscribe\.sh|setup\-opentranscribe\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/stale\-env\-values\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html

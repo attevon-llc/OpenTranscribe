@@ -27,6 +27,7 @@ about what compose produces, so the test has to observe it rather than restate i
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import textwrap
@@ -51,12 +52,13 @@ needs_docker = pytest.mark.skipif(
 def _prefix_case_accepts(project: str, volume: str) -> bool:
     """Drive the REAL `case` arm out of gr_cleanup against one volume name."""
     source = GUARDRAILS.read_text(encoding="utf-8")
-    marker = '"${TEST_PROJECT_NAME}"*|'
-    assert marker in source, (
+    # shfmt spaces the `|` between patterns, so match the arm's start without fixing the spacing.
+    found = re.search(r'"\$\{TEST_PROJECT_NAME\}"\*\s*\|', source)
+    assert found, (
         "the volume prefix case arm has changed shape; re-point this guard rather than "
         "letting it silently test nothing"
     )
-    arm = source[source.index(marker) : source.index(")", source.index(marker))]
+    arm = source[found.start() : source.index(")", found.start())]
 
     harness = textwrap.dedent(f"""
         TEST_PROJECT_NAME={project!r}

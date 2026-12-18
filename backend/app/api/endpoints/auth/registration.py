@@ -23,10 +23,10 @@ from app.api.rate_limit import limiter
 from app.auth.approval import initial_approval_status
 from app.auth.audit import audit_logger
 from app.auth.audit_events import AuditEventType
+from app.auth.auth_settings import get_auth_settings
 from app.auth.identity_email_queries import find_user_by_identity_email
 from app.auth.password_history import add_password_to_history
 from app.auth.user_create import UserCreate
-from app.core.auth_settings import get_auth_settings
 from app.core.auth_types import AUTH_TYPE_LOCAL
 from app.core.role_names import ROLE_USER
 from app.core.security import get_password_hash

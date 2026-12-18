@@ -415,7 +415,7 @@ def retry_file_processing(
 
         if success:
             # Update file status to pending
-            from app.utils.task_utils import update_media_file_status
+            from app.services.files.file_status import update_media_file_status
 
             update_media_file_status(db, file_id, FileStatus.PENDING)
 

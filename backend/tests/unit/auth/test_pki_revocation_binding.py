@@ -19,7 +19,7 @@ from cryptography.x509 import ocsp
 
 from app.auth import pki_ocsp
 from app.auth import pki_revocation
-from app.core.process_auth_settings import publish_process_auth_setting
+from app.auth.process_auth_settings import publish_process_auth_setting
 from tests.fixtures.pki_chain import crl
 from tests.fixtures.pki_chain import issue
 from tests.fixtures.pki_chain import make_ca

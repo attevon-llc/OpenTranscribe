@@ -19,8 +19,8 @@ from app.auth import password_blocklist
 from app.auth.password_history import check_password_history
 from app.auth.password_policy import password_policy
 from app.auth.password_policy import validate_password
+from app.auth.process_auth_settings import publish_process_auth_setting
 from app.core.config import settings
-from app.core.process_auth_settings import publish_process_auth_setting
 
 LISTED = "qwertyuiop"
 PASSPHRASE = "marble tractor quietly up"

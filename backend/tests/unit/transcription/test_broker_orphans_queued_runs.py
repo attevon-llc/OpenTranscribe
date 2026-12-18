@@ -20,6 +20,7 @@ from kombu.transport.redis import Channel
 
 from app.core import broker_orphans
 from app.core.queues import CeleryQueues
+from app.services.transcription import orphan_reaper
 
 
 def _message(task: str, *, run_id: str | None) -> str:
@@ -132,7 +133,7 @@ def test_the_reaper_does_not_treat_a_run_first_in_line_as_lost(monkeypatch):
         }
     )
 
-    summary = broker_orphans.reclaim_orphaned_deliveries(connection=_Conn(client), now=time.time())
+    summary = orphan_reaper.reclaim_orphaned_deliveries(connection=_Conn(client), now=time.time())
 
     assert "error" not in summary, summary
     assert seen == [{"run-queued"}], (
@@ -209,7 +210,7 @@ def test_a_stage_restored_between_the_two_reads_is_still_seen(monkeypatch):
         _priority_key(CeleryQueues.CPU, 2),
     )
 
-    broker_orphans.reclaim_orphaned_deliveries(connection=_Conn(client), now=time.time())
+    orphan_reaper.reclaim_orphaned_deliveries(connection=_Conn(client), now=time.time())
 
     assert seen == [{"run-moving"}], (
         "a stage that reached its queue list after the first read was offered to the "

@@ -2,202 +2,122 @@
 
 ## Purpose
 
-Low-dependency helpers shared by endpoints, services, and Celery tasks. DB-touching query
-builders are allowed here (`db_helpers`), but anything with real domain logic belongs in
-`app/services`. These modules load in **all three worker flavors** (API, GPU, CPU/redaction),
-so keep heavy imports lazy.
+Low-dependency helpers shared by endpoints, services and Celery tasks. Anything with real domain
+logic belongs in `app/services`. These modules load in **all three worker flavors** (API, GPU,
+CPU/redaction), so keep heavy imports lazy. `README.md` here is the short public version.
 
 ## Key files — single-home rules
 
-- `time_format.py` — **the only home for backend timestamp formatting**
-  (`format_timestamp_simple`, `format_srt_timestamp`). Display-level formatting of durations /
-  status / sizes belongs to `services/formatting_service.py`.
-- `websocket_notify.py` — `send_ws_event(user_id, type, data)` is the raw, quarantine-blind
-  primitive: it publishes to Redis and `api/websockets/` fans out to the connected sockets,
-  with no notion of whether the payload names a taken-down file. **Anything that identifies a
-  `MediaFile`** (filename, title, thumbnail, a speaker tied to a recording) must go through
-  `send_ws_event_for_file(user_id, type, data, *, file_id=… | file_uuid=… | file_uuids=…)`
-  instead (issue #908) — it consults `file_availability.is_notification_suppressed` /
-  `is_notification_suppressed_for_uuid` / `filter_suppressed_file_uuids` before ever calling
-  the raw primitive, so a quarantined file cannot be disclosed over a live WS push even though
-  the same file already 404s on every read surface. Exactly one selector is required — passing
-  zero or more than one raises `TypeError` at the call site rather than silently falling back to
-  an unguarded send. `tests/unit/test_ws_event_quarantine_discipline.py` is the structural gate:
-  it AST-scans `app/` for any direct `send_ws_event` call site not on its written-reason
-  allowlist, plus any raw `.publish("websocket_notifications", …)` bypassing both functions
-  entirely. Both return bool, never raise (`send_ws_event_for_file`'s `TypeError` on a bad
-  selector is a programmer error, not a runtime failure mode).
+- `time_format.py` — **the only home for backend timestamp formatting** (`format_timestamp_simple`,
+  `format_srt_timestamp`). Display formatting of durations/status/sizes is
+  `services/files/formatting_service.py`.
+- `websocket_notify.py` — `send_ws_event(user_id, type, data)` is the raw, **quarantine-blind**
+  primitive (Redis publish; `api/websockets/` fans out). **Anything that identifies a
+  `MediaFile`** (filename, title, thumbnail, a speaker tied to a recording) goes through
+  `services/notifications/file_ws_event.py::send_ws_event_for_file(user_id, type, data, *,
+  file_id=… | file_uuid=… | file_uuids=…)` (#908), which consults
+  `services/files/file_availability.py` (`is_notification_suppressed`,
+  `is_notification_suppressed_for_uuid`, `filter_suppressed_file_uuids`) first. Exactly one
+  selector is required (zero or several raises `TypeError`). Both return bool and never raise at
+  runtime. `tests/unit/test_ws_event_quarantine_discipline.py` AST-scans `app/` for a direct
+  `send_ws_event` call off its reasoned allowlist and for any raw
+  `.publish("websocket_notifications", …)`.
 - `content_disposition.py` — `attachment_header(name, disposition=...)` is **the only place a
-  `Content-Disposition` value is built** (issue #1283). Starlette encodes headers latin-1, so a raw
-  `attachment; filename="<name>"` around an Arabic/CJK/accented name is an HTTP 500, and a quote or
-  CR/LF in a name breaks out of the header. It emits an ASCII `filename=` fallback plus an exact
-  `filename*=UTF-8''...`, strips control and bidi characters and path separators.
-  `tests/unit/test_content_disposition_convention.py` AST-scans `app/` and fails on any
-  `Content-Disposition` value that is not a constant or a call to it; the presign path
-  (`minio_service.get_presigned_download_url`) uses it too.
-- `speaker_labels.py` — **the only home for a speaker's canonical display label** (what search,
-  chat, exports and the OpenSearch documents show as the name). Priority: `display_name` (a human)
-  > a `suggested_name` that a **voiceprint** produced (`suggestion_source` in
+  `Content-Disposition` value is built** (#1283): Starlette encodes headers latin-1, so a raw
+  non-ASCII filename is an HTTP 500 and a quote or CR/LF breaks out of the header. It emits an
+  ASCII fallback plus `filename*=UTF-8''...` and strips control/bidi characters and path
+  separators. `tests/unit/test_content_disposition_convention.py` fails on any other value;
+  the presign path (`services/storage/presigned.py`) uses it too.
+- `speaker_labels.py` — **the only home for a speaker's canonical display label**
+  (`canonical_speaker_label`; the row form is in `services/privacy/redact_view.py`). Priority:
+  `display_name` (a human) > a `suggested_name` a **voiceprint** produced (`suggestion_source` in
   `EMBEDDING_SUGGESTION_SOURCES`) at `confidence >= 0.75` > the diarizer `name` >
   `UNKNOWN_SPEAKER_LABEL`. An LLM suggestion, or one of unknown provenance, **never** becomes the
-  label (owner decision 2026-10-12; it used to, at >= 0.75, issue #605). Call
-  `canonical_speaker_label_for_row(row)` where you have a row, and select
-  `Speaker.suggestion_source` wherever you query columns. Detail and the existing-data backfill:
-  `app/services/CLAUDE.md`.
-- `media_types.py` — `normalize_media_content_type()` is **the only place media MIME aliases
-  are folded** (`audio/vnd.wave`/`audio/x-wav` → `audio/wav`, `audio/x-flac` → `audio/flac`, …;
-  issue #1044). Every ingest path stores its result and `/stream-url` signs it as
-  `response-content-type`. Never store a browser- or `mimetypes`-supplied type raw: Firefox on
-  Linux and Python 3.14 both say `audio/vnd.wave`, and browsers won't play that label. The
-  frontend twin is `$lib/utils/mediaType.ts`; keep the alias tables in sync. Its
-  `file_extension()` is the one filename/object-key extension helper (lowercase, with dot, last
-  `/` or `\` component). `audio_processor.get_audio_file_extension` keeps `os.path.splitext` on
-  purpose (case kept, `.mp3` falls through to the MIME map).
-- `speaker_stats.py` — **the one talk-time tally** (D11): `tally_by_speaker(segments, label)`
-  sums per `speaker_id` and applies the label once per speaker at the edge.
-  `services/analytics_service.py` labels with the raw `SPEAKER_##`;
-  `transcript_builders.compute_speaker_stats` (LLM prompts, `file_facts`) with the display
-  label, so speakers renamed to one name are summed there. A missing time is zero seconds.
-- `uuid_helpers.py` (lives in `app/services/` since the L1 layering move; it queries models and services, so it cannot sit below them) — the hybrid-ID + permission chokepoint. `get_*_by_uuid`,
-  `get_file_by_uuid_with_permission` (load the row → platform bypass asked about the LOADED row's
-  own tenant, `bypass.allows(org_id=row.organization_id, ...)`, which in multi-tenant mode is
-  False without a support-access grant → takedown 404 → public → tenant gate → owner → shares, in
-  that order), `require_resource_owner`.
-- `db_helpers.py` — `apply_tenant_scope` (SQL-plane default-deny tenant filter mirroring
-  `services/tenant_scope.context_scope_criterion`), user file/tag/speaker query builders, tag-cache busting.
-- `stats_helpers.py`'s `get_queue_depths()` (the admin Statistics API) is a thin caller of
-  `app.core.celery_metrics.queue_snapshot` — the single source for Celery queue measurement
-  (issue #892). Do not re-add a local `LLEN`/pipeline here; call that function instead.
-- **There are no authorization decorators here, and reintroducing one is the mistake to avoid.**
-  `auth_decorators.py` was deleted in issue #450: zero call sites for its four gates, and its only
-  importer (`services/transcription_service.py`, a whole parallel copy of the transcription
-  routers) was itself imported by nothing. Two reasons not to revive the shape — the gates were
-  **kwargs-only**, reading `db`/`current_user`/`file_id` out of `kwargs`, so any positional call
-  skipped the check; and `require_verified_user` gated on `is_active` while both its name and its
-  403 detail said "verification". Authorization is a FastAPI `Depends`
+  label (owner decision 2026-10-12; #605). Select `Speaker.suggestion_source` wherever you query
+  columns. Detail: `app/services/CLAUDE.md`.
+- `media_types.py` — `normalize_media_content_type()` is **the only place media MIME aliases are
+  folded** (`audio/vnd.wave`/`audio/x-wav` -> `audio/wav`, ...; #1044). Never store a browser- or
+  `mimetypes`-supplied type raw (Firefox on Linux and Python 3.14 say `audio/vnd.wave`, which
+  browsers won't play). Frontend twin: `$lib/utils/mediaType.ts`; keep the alias tables in sync.
+  `file_extension()` is the one filename/object-key extension helper;
+  `audio_processor.get_audio_file_extension` deliberately keeps `os.path.splitext`.
+- `speaker_stats.py` — **the one talk-time tally** (`tally_by_speaker(segments, label)`): sums per
+  `speaker_id`, labels once per speaker at the edge. `services/files/analytics_service.py` uses the
+  raw `SPEAKER_##`, `services/transcripts/transcript_builders.compute_speaker_stats` the display
+  label. A missing time is zero seconds.
+- `db_helpers.py` — tenant-stamp predicates (`org_stamp_is`, `owned_in_tenant`) over
+  `core/tenancy`; the query-level scope is `services/access/tenant_scope.py`.
+- `services/access/uuid_helpers.py` (not here: it queries models and services) is the hybrid-ID +
+  permission chokepoint; order: load the row, platform bypass asked about the LOADED row's tenant,
+  takedown 404, public, tenant gate, owner, shares.
+- `services/system/stats_helpers.py::get_queue_depths()` is a thin caller of
+  `app.core.celery_metrics.queue_snapshot`, the single source of Celery queue measurement (#892).
+  Never add a local `LLEN`/pipeline.
+- **No authorization decorators here; do not reintroduce one.** the old authorization-decorator module was deleted
+  (#450): zero call sites, kwargs-only gates (a positional call skipped the check) and a
+  `require_verified_user` that gated on `is_active`. Authorization is a FastAPI `Depends`
   (`api/endpoints/auth/dependencies.py` for privilege, `uuid_helpers` for resource access).
-- Paging is `app/db/keyset.py` (keyset cursors; see `app/db/CLAUDE.md`). The offset/limit
-  `paginate()` helper and the `PageParams` dependency are gone: `OFFSET` repeats or skips rows under
-  concurrent writes, and `scripts/guards/check_sql_layer.py` refuses it.
-- `encryption.py` — AES-256-GCM with legacy Fernet auto-detect. Every stored secret (ASR/LLM
-  keys, S3/SMB creds, OIDC refresh/ID tokens) goes through it. New writes are `v4:` (per-secret key
-  from `ENCRYPTION_KEY` via HKDF-SHA256, microseconds). `v3:` rows (PBKDF2-SHA256, 600k iterations,
-  ~350 ms of CPU) still decrypt through `_v3_key`, an `lru_cache` keyed on (master key, salt), so a
-  process derives each v3 key once: never call `_derive_key_v3` on a read path directly, and never
-  cache plaintext. Nothing re-encrypts on read; a row becomes v4 when its owner saves it. Changing
-  `HKDF_INFO_V4`, `SALT_SIZE` or `PBKDF2_ITERATIONS_V3` orphans stored ciphertext
-  (`tests/unit/test_encryption_key_derivation.py` pins golden vectors of both versions).
-- `task_secret_handoff.py` — **the only way a secret reaches a Celery task.** A task argument is
-  written to the broker, survives retries and shows in monitoring, so a credential is never one:
-  `stash_task_secret({...}, context=...)` stores it AES-GCM encrypted (the context, e.g. user+file, is the
-  GCM associated data, so a ref replayed elsewhere fails to decrypt) in Redis with a TTL
-  (`TASK_SECRET_HANDOFF_TTL_SECONDS`, derived from the retry/queue budget in `constants.py`) and
-  returns an opaque ref; the task calls `fetch_task_secret(ref, context=...)` (non-consuming, so retries work)
-  and `discard_task_secret(ref)` on success or terminal failure, but not while a `Retry` is
-  propagating. `tests/unit/test_media_credentials_handoff.py` AST-scans `app/` and fails on any
-  task parameter or `.delay`/`apply_async` argument named like a secret.
-- `uuid7.py` — RFC 9562 UUIDv7, the `default=` for every model `uuid` column (index locality).
+- Paging is `app/db/keyset.py` (see `app/db/CLAUDE.md`). The offset/limit `paginate()` and
+  `PageParams` are gone: `OFFSET` repeats or skips rows under concurrent writes, and
+  `scripts/guards/check_sql_layer.py` refuses it.
+- `encryption.py`, `task_secret_handoff.py` and the dedup fingerprints: **every stored secret goes
+  through `encryption.py` (AES-GCM, `v4:`; never call `_derive_key_v3` on a read path; changing
+  `HKDF_INFO_V4`/`SALT_SIZE`/`PBKDF2_ITERATIONS_V3` orphans ciphertext); a credential is never a
+  Celery task argument (`task_secret_handoff.py`); `decrypt_*` returns `None` only for empty input
+  and otherwise raises `SecretDecryptionError`.** Detail: `backend/app/utils/notes/secrets-and-dedup.md`.
+- `uuid7.py` — RFC 9562 UUIDv7, the `default=` for every model `uuid` column.
 - `scratch_volume.py` — cross-worker WAV handoff at `/scratch/opentranscribe`. **Presence of the
-  mount is the feature flag** — there is no enable/disable env var.
-- `task_cancel.cancel_active_task` is **phase one of a two-phase stop** (#823), not a
-  termination. It arms `core/task_cancellation.request_cancel` and writes
-  `FileStatus.CANCELLING` — *we asked*; the worker writes `CANCELLED` when it has actually
-  stood down. It **retains** `active_task_id` (the handle both halves key on) and queues
-  `transcription.reconcile_cancellation` as a bounded backstop. It no longer calls
-  `celery_app.control.revoke`, which was dead on every pool type — see `app/tasks/CLAUDE.md`.
-- `task_lock.py` — Redis lock preventing overlapping periodic tasks: a lease the holder renews (`redis_lease.py`, `TASK_LOCK_LEASE_SECONDS`), so never delete another process's lock to "recover" it; it expires on its own. Fails CLOSED when Redis is down unless the key is in `FAIL_OPEN_LOCKS` with a reason. `task_utils.py` — task
-  records, status transitions; `task_cancel.py`, `stuck_file_recovery.py` and `file_retry.py`
-  hold cancellation, stuck-file recovery and the retry reset. `error_classification.py` — permanent vs
-  retriable, gating retry decisions.
-- `hardware_detection.py` — the CUDA/MPS/CPU authority (`should_use_hybrid_mode`), and the
-  **single home for "which CUDA ordinal is ours"** (`resolve_cuda_device_index`, issue #719).
-  Read the rule below before adding any `cuda:N` / `get_device_properties(N)` call anywhere.
-- `text_preprocessing.py` — **topics/collections extraction ONLY**; never use it for
+  mount is the feature flag**; there is no enable/disable env var.
+- `task_lock.py` — Redis lock preventing overlapping periodic tasks: a lease the holder renews
+  (`redis_lease.py`, `TASK_LOCK_LEASE_SECONDS`); never delete another process's lock to "recover"
+  it. Fails CLOSED when Redis is down unless the key is in `FAIL_OPEN_LOCKS` with a reason.
+  `task_utils.py` has task records and status transitions; `error_classification.py` separates
+  permanent from retriable failures.
+- `services/jobs/task_cancel.py::cancel_active_task` is **phase one of a two-phase stop** (#823),
+  not a termination: it arms `core/task_cancellation.request_cancel`, writes
+  `FileStatus.CANCELLING` (we asked; the worker writes `CANCELLED` once it has stood down),
+  **retains** `active_task_id` and queues `transcription.reconcile_cancellation` as a bounded
+  backstop. It no longer calls `celery_app.control.revoke` (dead on every pool type); see
+  `app/tasks/CLAUDE.md`. Stuck-file recovery and the retry reset are
+  `services/jobs/stuck_file_recovery.py` and `services/jobs/file_retry.py`.
+- `services/summaries/text_preprocessing.py` — **topics/collections extraction ONLY**; never for
   summarization or speaker ID (it strips the grammar those need).
-- `segment_dedup.py`, `segment_postprocess.py`, `rttm.py`
-  — pipeline math (`rttm.py` writes RTTM lines; the accuracy scorers are `tests/diarization_scoring.py`); see `backend/app/services/diarization/CLAUDE.md`. Speaker turns reach text through
-  ONE merge, `transcription/speaker_assigner.assign_speakers` (word or segment granularity);
-  the cloud-only midpoint merge `diarization_merge.py` was deleted in #1226.
-- `benchmark_timing.py` — instrumentation gated on `ENABLE_BENCHMARK_TIMING`, so production pays
-  zero overhead.
+- Pipeline math is in services now (`services/diarization/segment_dedup.py`,
+  `segment_postprocess.py`, `services/transcription/rttm.py`); see
+  `backend/app/services/diarization/CLAUDE.md`. Speaker turns reach text through ONE merge,
+  `services/diarization/speaker_assigner.assign_speakers`; the cloud-only midpoint merge was
+  deleted (#1226).
+- `benchmark_timing.py` — instrumentation gated on `ENABLE_BENCHMARK_TIMING`; production pays zero.
+- `audio_stream.py` — the one audio-track rule (#1263): **no Python code starts ffmpeg** (the
+  engine decodes; `tests/unit/test_audio_stream_choice.py` fails on any Python ffmpeg call).
+  Every engine request that decodes audio carries `audio_stream_index` (None = first stream);
+  `effective_audio_index` resolves the ordinal. A non-first track also needs a playback rendition
+  built from it; `api/endpoints/files/audio_track.py` drops the old rendition, cached audio and
+  waveform when the choice changes. `language_mismatch` compares through
+  `utils/language.normalize_language`, so `pt`/`por` agree.
+- `lite_mode.py` — `refuse_on_lite`, `plan_refusal` (the 409 for local options on the lite image).
 
 ## Conventions / patterns
 
-- No `app.api` imports from here.
-  Import-linter also forbids `cloud` and managed-edition vendor imports — see
-  `backend/app/core/CLAUDE.md`.
-- Optional heavy deps (pyannote.metrics, meeteval, torch) are imported **inside** the function
-  that needs them so these modules stay importable on CPU-only workers and in fast unit tests.
-- Best-effort side paths (cache invalidation, WS publish, metrics) log and swallow — they must
-  never break the write they accompany.
+- No `app.api` imports from here. Import-linter also forbids `cloud` and managed-edition vendor
+  imports; see `backend/app/core/CLAUDE.md`.
+- Optional heavy deps (pyannote.metrics, meeteval, torch) are imported **inside** the function that
+  needs them so these modules stay importable on CPU-only workers and in fast unit tests.
+- Best-effort side paths (cache invalidation, WS publish, metrics) log and swallow; they must never
+  break the write they accompany.
 
-## GPU device selection — ordinal 0 is right almost everywhere, and that is deliberate
+## Traps
 
-**Docker picks the card, not the app.** A service that computes on a GPU is reserved with
-`device_ids: ['<id>']` (the engine: `ENGINE_GPU_DEVICE_ID`); the NVIDIA container runtime resolves that in
-nvidia-smi/PCI order and exposes it to the container as its **only** device, at ordinal 0.
-Measured on this host: a container reserved `device=1` sees exactly one device and it is the
-RTX 3080 Ti nvidia-smi calls 1. So `cuda:0` inside a worker is already the operator's card.
-
-⚠️ **Do NOT "fix" that by setting `CUDA_VISIBLE_DEVICES=$GPU_DEVICE_ID`.** Measured:
-`device_ids:['1']` + `CUDA_VISIBLE_DEVICES=1` gives `cuInit` -> 100 (`CUDA_ERROR_NO_DEVICE`)
-and `torch.cuda.device_count() == 0` — every GPU worker silently drops to CPU while still
-reporting healthy. `scripts/release-tests/lib/env-template.sh` did exactly this into a
-generated `.env` that every service reads; that is why the line is now a warning comment.
-
-**The one `count: all` reservation is `celery-cpu-worker`, and it holds no CUDA.** Its
-reservation is `capabilities: [utility]` only (`deploy/compose/docker-compose.gpu.yml`): the NVIDIA runtime
-mounts `nvidia-smi` and NVML for `system.update_gpu_stats` and gives the process no compute
-context, so it sees every card to report without being able to run on one. Any process that does
-see several CUDA devices still resolves its ordinal through `resolve_cuda_device_index()`: one
-visible device -> `0`; several -> `GPU_DEVICE_ID`, validated against the visible count and
-falling back to `0` (never raising, never guessing).
-
-`HardwareConfig.device_index` holds the resolved ordinal and **every** cuda call in that class
-uses it — selection *and* VRAM sizing. Those are the same bug twice: reading device 0's VRAM
-while computing on device 1 sizes Whisper batches against the wrong card (measured: 47.4 GiB
--> batch 16 vs 11.6 GiB -> batch 8).
-
-**`CUDA_DEVICE_ORDER=PCI_BUS_ID` is pinned as image ENV** in all four backend Dockerfiles, which
-is what makes a host index equal a CUDA ordinal. CUDA's default `FASTEST_FIRST` does not match
-nvidia-smi (measured here: nvidia-smi `0=A6000/1=RTX3080Ti/2=A6000` vs CUDA
-`0=A6000/1=A6000/2=RTX3080Ti`). It is image ENV rather than compose `environment:` because it
-must be set before the first CUDA call, and because the API and every Celery worker
-all run from that one image with only their CMD replaced.
-
-**Check, never assume, which card you got:** `scripts/engine/gpu-device-order-probe.py` prints the
-ordinal -> PCI bus mapping using the driver API only — no context, no VRAM, safe against cards
-other work owns (unlike `torch.cuda.get_device_name()`, which opens a ~300 MiB context on every
-device it touches). NVML indices (`nvml_monitor.py`) are always PCI-ordered and are **not**
-affected by `CUDA_VISIBLE_DEVICES`, which is why pinning CUDA does not break the stats task.
-
-## NLTK is gone from Python
-
-The backend has no `nltk` dependency. Sentence splitting (`Text.Sentences`, and
-`segment_dedup.split_sentences` through it), stopword lists (`Text.Stopwords`), Snowball stems
-(`Text.Stem`) and word tokens (`Text.WordTokens`) are the engine's Rust ports, held equal to NLTK
-3.10.4 by the goldens under `backend/tests/fixtures/engine_*`. None of them has a Python
-fallback: with no engine the call raises `engine_client.text.TextUnavailableError`, so a result
-can never depend on which process ran it. The only thing left of NLTK on disk is `punkt_tab`,
-plain data the engine reads (`scripts/ops/model_download/nltk.py` fetches it, pinned by sha256).
-
-## Gotchas
-
-- **Both dedup columns now hold the same *kind* of value, and neither is collision-resistant.**
-  `MediaFile.imohash` (via `services/imohash_service.py`) is the server-computed sampled
-  fingerprint; `MediaFile.file_hash` is the *client-declared* one, and since issue #342 the
-  browser computes it with the same imohash algorithm rather than SHA-256 — whole-file SHA-256
-  threw `NotReadableError` above ~4 GB and the swallowed error silently disabled duplicate
-  detection on the largest uploads. `file_hash.py:check_duplicate_by_fingerprint` matches
-  **either** column, so rows predating the change (SHA-256 in `file_hash`, imohash in `imohash`)
-  keep deduplicating. Never use either for security-sensitive equality.
-- `encryption.py` transparently decrypts legacy Fernet ciphertext — don't assume a single format.
-- `decrypt_api_key`/`decrypt_value` return `None` ONLY for an empty input (nothing stored). A wrong key, wrong AAD or corrupt/tampered value raises `SecretDecryptionError` (an `EncryptionError`, not a `ValueError`); `main.py` renders it as 409 `stored_value_unreadable`. Never catch it to mean "unset" without logging, and never write back over the stored ciphertext after one.
-- `audio_stream.py` is the one audio-track rule (#1263): no Python code starts ffmpeg (the
-  engine decodes; `tests/unit/test_audio_stream_choice.py` fails on any Python ffmpeg call).
-  Every engine request that decodes audio carries `audio_stream_index`
-  (`media_file.audio_stream_index`, None = the first stream), which the engine's recipes turn
-  into `-map 0:a:N?`; `effective_audio_index` resolves the ordinal. A non-first track also needs a playback
-  rendition built from it; `api/endpoints/files/audio_track.py` drops the old rendition, cached
-  audio and waveform when the choice changes. `language_mismatch` compares through
-  `utils/language.normalize_language`, so `pt`/`por` agree.
+- ⚠️ **GPU device selection: do NOT set `CUDA_VISIBLE_DEVICES=$GPU_DEVICE_ID` next to a compose
+  `device_ids` reservation.** Docker already exposes the reserved card as ordinal 0; adding it
+  gives `cuInit` -> 100 and a worker that silently runs on CPU while reporting healthy. Use
+  `scripts/engine/gpu-device-order-probe.py` to check which card you got. Detail:
+  `backend/app/utils/notes/gpu-device-selection.md`.
+- **NLTK is gone from Python.** Sentence splitting, stopwords, Snowball stems and word tokens are
+  the engine's Rust ports (`engine_client.text`), held equal to NLTK 3.10.4 by the goldens under
+  `backend/tests/fixtures/engine_*`. There is no Python fallback: with no engine the call raises
+  `engine_client.text.TextUnavailableError`, so a result never depends on which process ran it.
+  Only `punkt_tab` remains on disk, as data the engine reads (`scripts/ops/model_download/nltk.py`,
+  pinned by sha256).
+- **Dedup fingerprints (`imohash`, `file_hash`) are not collision-resistant**: never use either for
+  security-sensitive equality; `check_duplicate_by_fingerprint` matches both columns on purpose.

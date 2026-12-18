@@ -32,11 +32,11 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
   `watch_source` row; the six global knobs (`watch.enabled`, `watch.file_stability_seconds`,
   `watch.max_imports_per_scan`, `watch.fs_events_enabled`, `watch.fs_events_mode`,
   `watch.fs_events_poll_seconds`) are `SystemSettings` read via
-  `services/watch_settings_service.py`, defaults `DEFAULT_WATCH_*` in `core/constants.py`.
+  `watch_settings_service.py` (this package), defaults `DEFAULT_WATCH_*` in `core/constants/`.
   Secrets are AES-256-GCM (`encrypted_s3_secret_key`, `encrypted_smb_password`), never returned.
 - **Dedup is 3-layer on the imohash fingerprint**: within-source `remote_path` tracking row →
   cross-source `WatchSourceFile.imohash` → cross-pipeline `check_duplicate_by_imohash` against
-  `media_file.imohash`. Fingerprints come from `services/imohash_service.py` (the real `imohash`
+  `media_file.imohash`. Fingerprints come from `services/files/imohash_service.py` (the real `imohash`
   package; the one-time `tasks/imohash_recompute.py` backfill, gated by
   `imohash_package_recompute_complete`, regenerated all rows — **breaking** vs the old blake2b).
   Layers 2-3 match **only inside the source's tenant** (`utils/file_hash.import_tenant_predicate`):
@@ -63,7 +63,7 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
 
 ## How it connects
 
-- `tasks/watch_source_tasks.py`: beat `watch_source.scan_all` (every minute, utility queue,
+- `tasks/watch_sources/watch_source_tasks.py`: beat `watch_source.scan_all` (every minute, utility queue,
   due-check vs `polling_interval_minutes`) → `watch_source.scan_single` (**download** queue,
   per-source lock) → `watch_source.stitch_and_import` (**cpu** queue) /
   `watch_source.send_notification` + hourly `watch_source.cleanup_temp` (utility).
@@ -77,7 +77,7 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
 - `models/`, `schemas/`, `api/endpoints/watch_sources*.py` (tenant gate: `watch_sources_access.py`); migration `v366_add_watch_sources`
   (4 tables). Frontend: `components/settings/{WatchSourcesSettings,WatchSourceModal,EmailConfigModal}.svelte`
   (stepper modal; `svelte-multiselect` for tags/collections), `lib/api/watchSourcesApi.ts`.
-- `services/watch_email_service.py` (SMTP / M365 Graph / Exchange) is **separate** from the
+- `watch_email_service.py` (this package) (SMTP / M365 Graph / Exchange) is **separate** from the
   password-reset `email_service.py`; delivery is **experimental**, unverified against a live provider.
 - Tests: `tests/unit/test_watch_multipart_detection.py`,
   `tests/unit/test_watch_fs_event_detection.py`, `tests/unit/test_watch_fs_event_supervisor.py`,
@@ -130,7 +130,7 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
   `multipart_time_window_hours` splits back to standalone; an **incomplete** group still stitches
   once `multipart_wait_scans` elapse. The stitch is an engine `Media.Stitch`: the engine reads the
   parts only from the shared scratch volume, so `stitch_and_import` stages every part (local ones
-  copied, remote ones downloaded) in the `stitch/` scratch namespace and removes them afterwards;
+  copied, remote ones downloaded) in the `stitch` scratch namespace and removes them afterwards;
   it stream-copies only when the first video and audio streams match, else it re-encodes to
   H.264/AAC. The tenant ceiling (`TransferBudget.check_declared` on the summed sizes) and
   `download_file(max_bytes=)` stay on the Python side.
@@ -142,4 +142,4 @@ Samba test share. Seed data: `bash scripts/test/setup-watch-source-test-data.sh 
   S3 re-validates every request in a botocore `before-send` hook and, for plain HTTP, sends it to the
   checked IP with the signed `Host` header kept; HTTPS is re-validated only (botocore verifies the
   certificate against the URL host, and metadata services speak no TLS). Tests:
-  `tests/unit/test_watch_source_address_pinning.py`.
+  `tests/unit/watch_sources/test_address_pinning.py`.

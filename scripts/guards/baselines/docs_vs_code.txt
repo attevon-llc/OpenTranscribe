@@ -1,6 +1,3 @@
-backend/app/legal/documents/data-flows-annex.md::setting::PYANNOTE_METRICS_ENABLED	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
-backend/app/tasks/CLAUDE.md::route::/api/workers	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
-backend/tests/eval/diarization_boundary_corpus/README.md::route::/api/files/from-url	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs-site/docs/developer-guide/full-test-matrix.md::route::/api/health	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs-site/docs/developer-guide/full-test-matrix.md::route::/api/workers	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest
 docs-site/docs/developer-guide/full-test-matrix.md::setting::GPU_UTIL	1	doc names a link, setting or route the code does not have; DOC-1a and DOC-1b fix the page, DOC-3a to DOC-3c finish the rest

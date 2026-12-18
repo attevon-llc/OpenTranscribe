@@ -52,12 +52,12 @@ and data volume do not change. What runs, why, and how to check it: [Object stor
 
 `./opentranscribe.sh update` pulls the Silo image (pinned by digest) and recreates the `minio`
 service on the **same data volume**; no data is copied or converted. Before you upgrade, confirm
-your media backups (check the last [Media Mirror](./backup-restore.md#media-mirror-in-app-incremental)
+your media backups (check the last [Media Mirror](./scheduled-backups.md#media-mirror-in-app-incremental)
 run) and, if you can, snapshot the media volume (a filesystem or LVM/ZFS snapshot, or a copy of the
 NAS directory). Afterwards, `./opentranscribe.sh status` should show `minio` healthy, an existing
 recording should play and download, and a new upload should process. If you use quarantine, confirm
 the check in
-[Verify that an issued URL stops working](./production-deployment.md#verify-that-an-issued-url-stops-working).
+[Verify that an issued URL stops working](./s3-quarantine.md#verify-that-an-issued-url-stops-working).
 
 If the image pull fails, check that the host reaches `registry-1.docker.io` and that the compose file
 names `pgsty/silo`; do not point it back at a MinIO registry. For an offline install, the image to
@@ -273,7 +273,7 @@ still has the shape is **not** necessarily one nobody has renamed.
   clears it for good**. Turning the switch back on shows a hidden name again; a purge cannot be
   undone. Check the counts below before you purge on an install that predates 0.6.0. From 0.7.0,
   `python -m app.scripts.reverify_identity_sources` re-checks these marks and can return them to
-  unknown: see [Upgrading to 0.7.0](upgrading-to-0-7-0.md#re-check-the-speaker-names-the-060-upgrade-marked-as-voiceprint-made).
+  unknown: see [Upgrading to 0.7.0](./voiceprint-upgrade.md#re-check-the-speaker-names-the-060-upgrade-marked-as-voiceprint-made).
 
 **How many rows were marked, and how many were left alone** is recorded when the migration runs, in
 the upgrade log and in the database, so you can read it back at any time:
@@ -411,7 +411,7 @@ A standard upgrade: back up, update. Two things can need action first.
 - **LDAP.** A plain `ldap://` server address now requires StartTLS or an `ldaps://` address; binds
   that would have been unencrypted are refused. Enable StartTLS or switch to `ldaps://` before
   upgrading. See [LDAP](../authentication/ldap.md). Moving on to 0.7.0 adds certificate
-  verification on top; see [LDAP certificate verification](./upgrading-to-0-7-0.md#ldap-certificate-verification).
+  verification on top; see [LDAP certificate verification](./upgrading-to-0-7-0-sign-in.md#ldap-certificate-verification).
 - **S3 object storage.** Deleting on a versioned bucket now removes every version. Grant
   `s3:GetBucketVersioning`, `s3:ListBucketVersions` and `s3:DeleteObjectVersion`; see
   [Object storage](./object-storage.md).

@@ -162,22 +162,7 @@ Add 10-20% overhead for:
 - **Recommended**: 100Mbps+ for YouTube downloads
 - **Optimal**: 1Gbps for bulk operations and NAS integration
 
-### Ports
-
-The following ports must be available:
-
-| Service | Default Port | Purpose |
-|---------|-------------|---------|
-| Frontend | 5173 | Web interface |
-| Backend API | 5174 | API endpoints |
-| Flower | 5175 | Task monitoring |
-| PostgreSQL | 5176 | Database (loopback only) |
-| Redis | 5177 | Task queue (loopback only) |
-| MinIO | 5178 (API), 5179 (console) | Object storage (loopback only) |
-| OpenSearch | 5180 (API), 5181 (admin) | Search engine (loopback only) |
-| Docs | 5183 | Embedded documentation site |
-
-Each is set by a `*_PORT` variable in `.env` (for example `FRONTEND_PORT`, `POSTGRES_PORT`).
+The Ports reference is on [Ports, services and proxy routes](../configuration/ports-and-services.md#ports).
 
 ## Operating System Support
 

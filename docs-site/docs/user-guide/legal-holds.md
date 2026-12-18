@@ -190,18 +190,7 @@ count as "the service operator" to users. The comparison of all the hold kinds i
 The reason and matter reference are returned to administrators who manage the hold and nowhere
 else: not in a file response, an audit event, a notification or a refusal.
 
-### What the audit log records
-
-| Event | When |
-|---|---|
-| `content.hold.place` | A hold is placed. Recorded in the same transaction as the hold, whatever the content-auditing switch says. Carries ids and counts, never the reason. |
-| `content.hold.release` | A hold is released, the same way. |
-| `content.hold.refused` | A change, delete or reprocess of a held file was refused. Carries the action that was tried (for example `segment_edit`, `file_update`, `tag_add`) and who holds it. Best-effort: written outside the refused request. |
-| `content.hold.annotation` | A comment was added to a held file. Recorded in the comment's own transaction. |
-
-`content.transcript.edit` was recorded for edits to held files before 0.7.0 and is no longer
-written; earlier rows stay and keep their label. To see everything that happened to one file, filter
-the audit log by its file ID (see [Audit Log Viewer](./admin-authentication-settings.md#audit-log-viewer)).
+The What the audit log records reference is on [Audit event types](../configuration/audit-event-types.md#what-the-audit-log-records).
 
 ## Related
 

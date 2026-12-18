@@ -12,7 +12,7 @@ import uuid
 import pytest
 from fastapi import status
 
-from app.models.media import Analytics
+from app.models.analytics import Analytics
 from app.models.media import MediaFile
 
 pytestmark = pytest.mark.usefixtures("speaker_os_seams")

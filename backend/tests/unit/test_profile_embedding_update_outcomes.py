@@ -15,12 +15,16 @@ from app.services.speakers.profile_embedding_service import ProfileEmbeddingReco
 from app.services.speakers.profile_embedding_service import ProfileEmbeddingService
 
 _P = "app.services.speakers.profile_embedding_service."
+_Q = "app.services.speakers.profile_embedding_queries."
 
 
 def _db(profile, speakers):
+    """A session whose profile read answers ``profile``; members and the state write go
+    through ``profile_embedding_queries``, stubbed by ``_run`` from ``members``/``write_state``."""
     db = MagicMock()
     db.query.return_value.filter.return_value.first.return_value = profile
-    db.query.return_value.filter.return_value.all.return_value = speakers
+    db.members = speakers
+    db.write_state = MagicMock(return_value=True)
     return db
 
 
@@ -54,6 +58,8 @@ def _run(
     )
     with (
         patch(_P + "file_ids_in_scope", return_value=[]),
+        patch(_Q + "member_speakers_in_scope", return_value=db.members),
+        patch(_Q + "write_embedding_state", db.write_state),
         patch(_P + "declined_file_ids", return_value=set(declined)),
         patch(_P + "PrivacyView", privacy),
         patch(_P + "profile_decision", return_value=allowed),
@@ -93,10 +99,10 @@ def test_emptied_profile_strict_raises_and_records_the_empty_count():
     with pytest.raises(ProfileEmbeddingRecomputeError, match="has no members"):
         _run(db, strict=True)
     assert db.commit.call_count == 2  # release the read transaction, then the short write
-    (written,) = db.query.return_value.filter.return_value.update.call_args_list
-    count, _when, voice_state = written.args[0].values()
-    assert count == 0
-    assert voice_state == "needs_sample"  # update_profile_embedding is the only writer
+    (written,) = db.write_state.call_args_list
+    assert written.kwargs["embedding_count"] == 0
+    # update_profile_embedding is the only writer
+    assert written.kwargs["voice_state"] == "needs_sample"
 
 
 @pytest.mark.parametrize(("strict", "removals"), [(True, 0), (False, 1)])

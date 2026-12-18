@@ -615,13 +615,11 @@ backend/tests/unit/test_email_html_escaping.py	1	a loose test file that TST-8 mo
 backend/tests/unit/test_email_mime_structure.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_egress_guard.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_engine_endpoint.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_embedding_migration_657_defect1_profile_backfill.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_migration_657_defect2_dimension_guard.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_migration_657_defect3_shared_mode_cache.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_migration_657_defect5_swallowed_failures.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_migration_657_defect6_scale_limits.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_migration_657_gdpr_erasure_four_indices.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
-backend/tests/unit/test_embedding_migration_outages_visible.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_model_admin_reachable.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_normalization_dispatch.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty
 backend/tests/unit/test_embedding_parity_check.py	1	a loose test file that TST-8 moves into its tier or domain folder; the baseline ends empty

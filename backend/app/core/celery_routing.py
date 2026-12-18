@@ -189,7 +189,6 @@ TASK_ROUTES: dict[str, dict[str, str]] = {
     "search.availability_reconcile": {"queue": CeleryQueues.UTILITY},
     "cleanup.scratch_janitor": {"queue": CeleryQueues.CPU},
     "cleanup.orphan_upload_sweeper": {"queue": CeleryQueues.UTILITY},
-    "finalize_v4_migration": {"queue": CeleryQueues.UTILITY},
     "imohash_recompute.recompute_all": {"queue": CeleryQueues.UTILITY},
     # Watch Sources (issue #26)
     "watch_source.scan_all": {"queue": CeleryQueues.UTILITY},

@@ -153,7 +153,6 @@ celery_app = DemoAwareCelery(
         "app.tasks.system.telemetry",
         "app.tasks.media.thumbnail",
         "app.tasks.media.thumbnail_migration",
-        "app.tasks.embedding_migration_v4_finalize",
         "app.tasks.imohash_recompute",
         "app.tasks.watch_sources.watch_source_tasks",
         "app.tasks.auth.auth_mail_tasks",

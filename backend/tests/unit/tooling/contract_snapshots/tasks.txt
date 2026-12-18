@@ -37,7 +37,6 @@ erasure.receipt_reverify	utility
 extract_speaker_embeddings	cpu
 files.purge_trash	utility
 files.purge_trash_now	utility
-finalize_v4_migration	utility
 gdpr.erasure_execute_due	utility
 gdpr.erasure_reconcile	utility
 generate_thumbnail	cpu

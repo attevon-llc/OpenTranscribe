@@ -120,7 +120,6 @@ TASK_EXEMPT: dict[str, str] = {
     **dict.fromkeys(
         (
             "tasks/files/analytics.py::analyze_transcript_task",
-            "tasks/embedding_migration_v4_finalize.py::finalize_v4_migration_task",
             "tasks/imohash_recompute.py::recompute_all",
             "tasks/ingest_artifacts/ingest_artifacts_task.py::generate_file_facts_task",
             "tasks/search/opensearch_integrity_task.py::opensearch_orphan_cleanup_task",

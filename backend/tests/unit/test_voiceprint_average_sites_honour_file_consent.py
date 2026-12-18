@@ -86,7 +86,6 @@ def test_the_scan_finds_the_known_averagers():
 
     assert "services/speakers/profile_embedding_service.py" in found
     assert "services/clustering/centroids.py" in found
-    assert "tasks/embedding_migration_v4_finalize.py" in found
     assert "services/speakers/speaker_merge_steps.py" in found
 
 
@@ -114,7 +113,6 @@ def test_the_known_cross_file_averagers_really_use_it():
         "services/clustering/centroids.py",
         "services/clustering/recluster_profiles.py",
         "services/clustering/similarity.py",
-        "tasks/embedding_migration_v4_finalize.py",
         "tasks/speakers/speaker_merge_task.py",  # the only caller of the speaker_merge_steps.py average
     ):
         assert _names_helper(rel), rel

@@ -35,7 +35,7 @@ tasks/
 │   ├── speaker_update_task.py, speaker_merge_task.py   # Background speaker updates and merges
 │   ├── speaker_attribute_task.py, speaker_attribute_migration_task.py
 │   ├── speaker_clustering.py, rename_propagation_task.py, rediarize_task.py
-│   ├── embedding_migration_v4_scope.py, embedding_migration_v4_finalize.py, speaker_embedding_migration.py, migration_pipeline.py
+│   ├── embedding_migration_v4_scope.py, speaker_embedding_migration.py, migration_pipeline.py
 ├── Search
 │   ├── search_indexing_task.py              # Index a completed transcript (retries over a horizon)
 │   ├── search_file_field_tasks.py           # Partial index rewrites: ACL, tags, summary plane

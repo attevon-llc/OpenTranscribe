@@ -16,14 +16,14 @@ overlays; the `queue-map-current` hook fails when this page is stale.
 | `cpu` | 45 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `detect_speaker_attributes` 660 s |
 | `nlp` | 8 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | none of its own |
 | `embedding` | 3 | `celery-embedding-worker` | prefork, 1 | `celery-embedding-worker` | `celery-embedding-worker` | none of its own |
-| `utility` | 61 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `live.assemble_archive` 2100 s |
+| `utility` | 60 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | `live.assemble_archive` 2100 s |
 | `cloud-asr` | 0 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | none of its own |
 | `redaction` | 3 | `celery-redaction` | threads, 2 | `celery-redaction` | `celery-redaction` | none of its own |
 | `engine` | 2 | `celery-cloud-asr-worker` | prefork, 16 | `celery-cloud-asr-worker` | `celery-cloud-asr-worker` | none of its own |
 | `voiceprint-upgrade` | 2 | `celery-cpu-worker` | prefork, 8 | `celery-cpu-worker` | `celery-cpu-worker` | none of its own |
 | `celery` | 0 | `celery-nlp-worker` | prefork, 4 | `celery-nlp-worker` | `celery-nlp-worker` | none of its own |
 
-133 routed tasks.
+132 routed tasks.
 
 ## `gpu`
 
@@ -124,7 +124,6 @@ overlays; the `queue-map-current` hook fails when this page is stale.
 - `erasure.receipt_reverify`
 - `files.purge_trash`
 - `files.purge_trash_now`
-- `finalize_v4_migration`
 - `gdpr.erasure_execute_due`
 - `gdpr.erasure_reconcile`
 - `imohash_recompute.recompute_all`

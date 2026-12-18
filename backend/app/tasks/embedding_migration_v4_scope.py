@@ -9,7 +9,6 @@ import logging
 from typing import Any
 
 from opensearchpy.exceptions import OpenSearchException
-from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from app.core.constants.speakers import SPEAKER_SHORT_SEGMENT_MIN_DURATION
@@ -17,10 +16,7 @@ from app.core.embedding_models import get_speaker_index_v3
 from app.core.embedding_models import get_speaker_index_v3_backup
 from app.core.embedding_models import get_speaker_index_v4
 from app.db.session_utils import session_or_own
-from app.db.session_utils import session_scope
-from app.models.media import MediaFile
 from app.services.embeddings.embedding_mode_service import EmbeddingModeService
-from app.services.privacy.redact_view import PrivacyView
 
 logger = logging.getLogger(__name__)
 
@@ -212,64 +208,3 @@ def _get_already_migrated_file_ids(db: Session | None = None) -> set[int]:
         logger.info(f"Found {partial_count} partially migrated files (will be re-processed)")
 
     return fully_migrated
-
-
-# ---------------------------------------------------------------------------
-# Privacy policy (#1280): a scope with voiceprints off is skipped, not migrated
-# ---------------------------------------------------------------------------
-
-#: Redis counter of files this migration run skipped because their owner or organization has
-#: voiceprints switched off. Read (and cleared) by ``finalize_v4_migration_task``, which
-#: reports it so an admin sees that the swapped-in index holds no voiceprints for them.
-_SKIPPED_BY_POLICY_KEY = "embedding_migration:skipped_by_policy"
-
-
-def _take_skipped_by_policy() -> int | None:
-    """Read and clear the skipped-by-policy counter; ``None`` when Redis cannot say.
-
-    ``None`` and ``0`` are different answers: 0 tells an admin no voiceprints were
-    left out, None tells them the count is unknown.
-    """
-    try:
-        from app.core.redis import get_redis
-
-        r = get_redis()
-        raw = r.get(_SKIPPED_BY_POLICY_KEY)
-        r.delete(_SKIPPED_BY_POLICY_KEY)
-        return int(raw or 0)
-    except RedisError:
-        logger.warning("Could not read the policy-skipped migration count", exc_info=True)
-        return None
-
-
-def _scopes_off_by_policy() -> list[tuple[int, int | None]]:
-    """Every (owner, organization) scope that owns files or profiles and has voiceprints off."""
-    from app.models.speaker import SpeakerProfile
-
-    with session_scope() as db:
-        pairs: set[tuple[int, int | None]] = set()
-        for model in (MediaFile, SpeakerProfile):
-            for uid, org in db.query(model.user_id, model.organization_id).distinct().all():
-                pairs.add((int(uid), int(org) if org is not None else None))
-        view = PrivacyView(db)
-        return sorted(
-            (p for p in pairs if not view.voiceprints_for_scope(p[0], p[1]).enabled),
-            key=lambda p: (p[0], -1 if p[1] is None else p[1]),
-        )
-
-
-def _off_scope_exclusion(off_scopes: list[tuple[int, int | None]]) -> list[dict[str, Any]]:
-    """``must_not`` clauses matching every document of a scope that has voiceprints off.
-
-    One clause per organization (with that organization's off users in a ``terms``), so the
-    clause count stays small however many users switched off.
-    """
-    from app.services.opensearch_service.client import _speaker_org_filter_clauses
-
-    users_by_org: dict[int | None, list[int]] = {}
-    for uid, org in off_scopes:
-        users_by_org.setdefault(org, []).append(uid)
-    return [
-        {"bool": {"filter": [{"terms": {"user_id": users}}, *_speaker_org_filter_clauses(org)]}}
-        for org, users in users_by_org.items()
-    ]

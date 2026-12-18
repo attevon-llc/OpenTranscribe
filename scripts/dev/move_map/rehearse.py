@@ -46,7 +46,7 @@ def head_copy(repo: Path) -> Iterator[Path]:
         shutil.unpack_archive(archive, root, filter='data')
         archive.unlink()
         _git(root, 'init', '--quiet')
-        _git(root, 'add', '--all')
+        _git(root, 'add', '--all', '--force')  # HEAD holds files a .gitignore names
         yield root
     finally:
         shutil.rmtree(root, ignore_errors=True)

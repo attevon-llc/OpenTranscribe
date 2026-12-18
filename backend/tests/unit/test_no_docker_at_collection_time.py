@@ -134,17 +134,33 @@ def _docker_touching_names(path: Path) -> frozenset[str]:
         touching |= grown
 
 
+def _is_main_guard(test: ast.expr) -> bool:
+    """Exactly ``__name__ == "__main__"`` (either order); anything looser stays import time."""
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1 or len(test.comparators) != 1:
+        return False
+    if not isinstance(test.ops[0], ast.Eq):
+        return False
+    sides = (test.left, test.comparators[0])
+    return any(isinstance(s, ast.Name) and s.id == "__name__" for s in sides) and any(
+        isinstance(s, ast.Constant) and s.value == "__main__" for s in sides
+    )
+
+
 def _import_time_expressions(tree: ast.Module) -> list[ast.AST]:
     """Every expression a bare ``import`` of the module would evaluate.
 
     Top-level statements, decorators, argument defaults and class bodies — but never a
-    function body, which is the whole point: that is where an expensive probe belongs.
+    function body, which is the whole point: that is where an expensive probe belongs. The
+    body of a top-level ``if __name__ == "__main__":`` is not evaluated by an import either
+    (pytest imports the module under its own name); its ``else`` branch is.
     """
     found: list[ast.AST] = []
 
     def visit(body: list[ast.stmt]) -> None:
         for stmt in body:
-            if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
+            if isinstance(stmt, ast.If) and _is_main_guard(stmt.test):
+                visit(stmt.orelse)
+            elif isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
                 found.extend(stmt.decorator_list)
                 found.extend(d for d in stmt.args.defaults if d is not None)
                 found.extend(d for d in stmt.args.kw_defaults if d is not None)
@@ -275,3 +291,37 @@ def test_the_fixed_shape_and_ordinary_docker_helpers_stay_clean(tmp_path: Path):
         "the string-condition form defers the probe to pytest_runtest_setup and a call inside a "
         "test body is not import-time work; neither may be flagged"
     )
+
+
+_SCRIPT_ENTRY = (
+    "import subprocess\n"
+    "\n"
+    "def _capture():\n"
+    '    return subprocess.run(["docker", "compose", "config"], capture_output=True)\n'
+    "\n"
+    "{guard}\n"
+    "    _capture()\n"
+)
+
+
+def test_a_script_entry_under_the_main_guard_is_not_import_time(tmp_path: Path):
+    """``python file.py --write`` regenerating a golden is not paid by collection."""
+    module = tmp_path / "test_script_entry.py"
+    module.write_text(_SCRIPT_ENTRY.format(guard='if __name__ == "__main__":'), encoding="utf-8")
+    assert _findings(module) == []
+
+
+@pytest.mark.parametrize(
+    "guard",
+    [
+        "if True:",
+        'if __name__ != "__main__":',
+        'if __name__ == "__main__" or True:',
+        'if __name__ == "__main__":\n    pass\nelse:',
+    ],
+)
+def test_only_the_exact_main_guard_body_is_exempt(tmp_path: Path, guard: str):
+    """Must-fire: a look-alike condition, or the guard's ``else`` branch, runs on import."""
+    module = tmp_path / "test_lookalike.py"
+    module.write_text(_SCRIPT_ENTRY.format(guard=guard), encoding="utf-8")
+    assert any("_capture()" in line for line in _findings(module)), guard

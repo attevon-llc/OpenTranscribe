@@ -14,11 +14,12 @@ from unittest.mock import patch
 
 import pytest
 
+import app
 from app.api.endpoints.engine_roles import engine_settings
 
 pytestmark = pytest.mark.unit
 
-_APP = Path(engine_settings.__file__).resolve().parents[2]
+_APP = Path(next(iter(app.__path__))).resolve()
 
 
 def test_response_states_that_metrics_are_not_collected():
@@ -43,11 +44,18 @@ def test_no_code_in_app_publishes_engine_metrics_keys():
     The honest empty state is only true while nothing publishes those keys; this fails the
     day one does, instead of letting the route keep claiming nothing is collected.
     """
+    route_module = Path(engine_settings.__file__).resolve()
+    scanned = sorted(_APP.rglob("*.py"))
+    # The whole application package, not the folder the route happens to live in.
+    assert (_APP / "main.py").is_file()
+    assert route_module in scanned
+    assert len(scanned) >= 1000
+    assert "engine:metrics:" in route_module.read_text(encoding="utf-8")
+
     publishers = [
         str(path.relative_to(_APP))
-        for path in _APP.rglob("*.py")
-        if "engine:metrics:" in path.read_text(encoding="utf-8")
-        and path != Path(engine_settings.__file__).resolve()
+        for path in scanned
+        if path != route_module and "engine:metrics:" in path.read_text(encoding="utf-8")
     ]
 
     assert publishers == []

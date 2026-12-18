@@ -57,7 +57,7 @@ def test_signatures_of_moved_methods_unchanged():
 
     # The private ``_ResolvedUserLLM`` return type moved modules; compare modulo module path.
     def norm(sig: str) -> str:
-        return re.sub(r"app\.services\.llm_\w+\.", "", sig)
+        return re.sub(r"app\.services\.llm\.llm_\w+\.", "", sig)
 
     now = {n: norm(str(inspect.signature(getattr(LLMService, n)))) for n in head}
     assert now == {n: norm(v) for n, v in head.items()}

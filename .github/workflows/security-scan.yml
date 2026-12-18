@@ -284,14 +284,14 @@ jobs:
           skip-dirs: "node_modules,venv,.venv"
 
       # Gate on a manual dispatch, report-only on the schedule (see the header: ratchet).
-      - name: Fail on fixable CRITICAL dependency CVEs
+      - name: Fail on fixable HIGH and CRITICAL dependency CVEs
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: "fs"
           scan-ref: "."
           format: "table"
-          severity: "CRITICAL"
+          severity: "CRITICAL,HIGH"
           ignore-unfixed: true
           exit-code: "1"
           skip-dirs: "node_modules,venv,.venv"
@@ -307,14 +307,14 @@ jobs:
 
       # `ignore-unfixed` is meaningless for misconfiguration: every finding is
       # fixable by editing the file it points at.
-      - name: Fail on CRITICAL misconfiguration
+      - name: Fail on HIGH and CRITICAL misconfiguration
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: "config"
           scan-ref: "."
           format: "table"
-          severity: "CRITICAL"
+          severity: "CRITICAL,HIGH"
           exit-code: "1"
           skip-dirs: "node_modules,venv,.venv"
 

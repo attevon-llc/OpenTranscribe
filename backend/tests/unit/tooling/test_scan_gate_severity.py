@@ -137,3 +137,21 @@ def test_the_ci_action_gates_on_fixable_high_and_critical() -> None:
     assert 'severity: "CRITICAL,HIGH"' in gate
     assert "ignore-unfixed: true" in gate
     assert 'exit-code: "1"' in gate
+
+
+def _repo_scan_gates() -> list[str]:
+    """The ``dependency-scan`` steps that fail the job (``exit-code: "1"``), one text per step."""
+    wf = (ROOT / ".github" / "workflows" / "security-scan.yml").read_text("utf-8")
+    job = wf[wf.index("\n  dependency-scan:") : wf.index("\n  dependency-audit:")]
+    steps = job.split("\n      - name:")[1:]
+    return [s for s in steps if 'exit-code: "1"' in s]
+
+
+def test_the_repo_scan_gates_on_fixable_high_and_critical() -> None:
+    """trivy-action README: ``severity`` picks the findings, ``ignore-unfixed`` drops unfixed ones."""
+    gates = _repo_scan_gates()
+    assert len(gates) == 2, "expected one fs gate and one config gate"
+    for gate in gates:
+        assert 'severity: "CRITICAL,HIGH"' in gate, gate
+    fs_gate = next(g for g in gates if 'scan-type: "fs"' in g)
+    assert "ignore-unfixed: true" in fs_gate

@@ -21,8 +21,5 @@ docs-site/README.md::MD040	1	Markdown written before it was linted: unlabelled c
 docs-site/docs/developer-guide/full-test-matrix.md::MD025	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 docs-site/docs/developer-guide/full-test-matrix.md::MD040	11	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 frontend/README.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-scripts/README.md::MD040	5	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-scripts/README.md::MD051	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
-scripts/README.md::MD056	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 scripts/release/CLAUDE.md::MD018	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited
 scripts/release/CLAUDE.md::MD040	1	Markdown written before it was linted: unlabelled code fences, extra H1s, malformed tables and dead heading links; fixed as the pages are edited

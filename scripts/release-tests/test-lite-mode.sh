@@ -209,7 +209,7 @@ phase_00_preflight() {
 }
 
 phase_01_build_lite_images() {
-    [[ -f "$REPO_ROOT/backend/Dockerfile.lite" ]] || gr_die "backend/Dockerfile.lite not found"
+    [[ -f "$REPO_ROOT/backend/Dockerfile.prod" ]] || gr_die "backend/Dockerfile.prod not found"
 
     if docker image inspect "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then
         gr_ok "backend-lite image already present"
@@ -217,7 +217,8 @@ phase_01_build_lite_images() {
         gr_log "building lite backend image (no CUDA/faster-whisper; carries the ONNX export toolchain)"
         docker build \
             -t "davidamacey/opentranscribe-backend-lite:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
-            -f "$REPO_ROOT/backend/Dockerfile.lite" \
+            -f "$REPO_ROOT/backend/Dockerfile.prod" --target lite \
+            --build-arg REQUIREMENTS=requirements-lite.txt \
             "$REPO_ROOT/backend"
     fi
     if docker image inspect "davidamacey/opentranscribe-frontend:${LOCAL_IMAGE_TAG}" >/dev/null 2>&1; then

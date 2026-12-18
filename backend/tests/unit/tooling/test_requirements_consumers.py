@@ -25,10 +25,17 @@ BACKEND = REPO_ROOT / "backend"
 #: requirements file -> the files that install it, each with the text that does so.
 CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
     "backend/requirements.txt": (
-        ("backend/Dockerfile.prod", "-r requirements.txt"),
+        ("backend/Dockerfile.prod", "ARG REQUIREMENTS=requirements.txt"),
         ("backend/requirements-dev.txt", "-r requirements.txt"),
     ),
-    "backend/requirements-lite.txt": (("backend/Dockerfile.lite", "-r requirements-lite.txt"),),
+    "backend/requirements-lite.txt": (
+        ("backend/Dockerfile.prod", "-r ${REQUIREMENTS}"),
+        (
+            "scripts/lib/component-builds.sh",
+            "--target lite --build-arg REQUIREMENTS=requirements-lite.txt",
+        ),
+        ("scripts/lib/prod-images.sh", "--build-arg REQUIREMENTS=requirements-lite.txt"),
+    ),
     "backend/requirements-test.txt": (
         ("backend/Dockerfile.test", "-r /tmp/requirements-test.txt"),
         ("backend/requirements-dev.txt", "-r requirements-test.txt"),

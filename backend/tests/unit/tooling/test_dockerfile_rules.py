@@ -33,6 +33,7 @@ from __future__ import annotations
 import posixpath
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from functools import cache
@@ -163,8 +164,7 @@ FIRST_PARTY = re.compile(r"^(?:davidamacey/)?opentranscribe-[a-z-]+:[\w.-]+$")
 #: Dockerfile -> the stages that are build targets (the default build is its last stage, named
 #: here as well). The non-root rule applies to each; a stage not listed must be used by another.
 TARGETS: dict[str, tuple[str, ...]] = {
-    "backend/Dockerfile.prod": ("runtime",),
-    "backend/Dockerfile.lite": ("runtime",),
+    "backend/Dockerfile.prod": ("lite", "cuda"),
     "backend/Dockerfile.test": ("gate",),
     "deploy/compose/dev/keycloak/Dockerfile": ("runtime",),
     "docs-site/Dockerfile.prod": ("runtime",),
@@ -316,11 +316,16 @@ def add_finding(args: str) -> str | None:
     return None
 
 
-def user_finding(stage: Stage) -> str | None:
-    """Why a target stage does not end non-root, or None (also None when exempt with a reason)."""
+def user_finding(stage: Stage, ancestors: Sequence[Stage] = ()) -> str | None:
+    """Why a target stage does not end non-root, or None (also None when exempt with a reason).
+
+    A stage built ``FROM`` another stage of the file inherits its ``USER``, so *ancestors*
+    (nearest first, as :func:`_chain` lists them after the stage itself) are read too.
+    """
     if any(_EXEMPT_MARK.match(c) for ins in stage.body for c in ins.comments):
         return None
-    users = [ins.args.split()[0] for ins in stage.body if ins.keyword == "USER"]
+    lineage = [*reversed(ancestors), stage]
+    users = [ins.args.split()[0] for s in lineage for ins in s.body if ins.keyword == "USER"]
     if not users:
         return "sets no USER"
     if users[-1].split(":", 1)[0] in _ROOT_USERS:
@@ -504,7 +509,8 @@ def test_every_target_stage_ends_as_a_non_root_user() -> None:
         f"{path} stage {name}: {why}"
         for path, names in TARGETS.items()
         for name in names
-        if (stage := _dockerfiles()[path].stage(name)) and (why := user_finding(stage))
+        if (stage := _dockerfiles()[path].stage(name))
+        and (why := user_finding(stage, _chain(_dockerfiles()[path], stage)[1:]))
     ]
     assert not findings, (
         "set a non-root USER in the stage, or write `# non-root exempt: <reason>` in it:\n"

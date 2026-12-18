@@ -86,8 +86,7 @@ SCANS = (
         'docker',
         'docker',
         tracked=r'(^|/)Dockerfile(?!.*ignore)[^/]*$',
-        names='docker:Dockerfile.prod,Dockerfile.lite,Dockerfile.test,Dockerfile.dev,'
-        'Dockerfile.kernel-builder',
+        names='docker:Dockerfile.prod,Dockerfile.test,Dockerfile.dev,Dockerfile.kernel-builder',
     ),
     Scan('markdown', 'markdown', ('docs-site/docs',)),
 )

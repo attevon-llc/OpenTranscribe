@@ -19,6 +19,8 @@ import yaml
 from app.core.config import settings
 from app.core.settings.settings_capacity import CapacitySettings
 from app.core.threadpool import api_threadpool_size
+from tests.unit.tooling._backend_targets import TARGETS
+from tests.unit.tooling._backend_targets import target_text
 
 REPO = Path(__file__).resolve().parents[3]
 DEFAULTS = CapacitySettings.model_fields
@@ -62,10 +64,10 @@ def test_the_engine_uses_the_configured_pool_timeout():
 
 @pytest.mark.parametrize(
     "dockerfile",
-    ["backend/Dockerfile.prod", "backend/Dockerfile.lite"],
+    TARGETS,
 )
 def test_every_image_ships_the_same_limit(dockerfile):
-    text = (REPO / dockerfile).read_text()
+    text = target_text(dockerfile)
     match = re.search(r"^ENV UVICORN_LIMIT_CONCURRENCY=(\d+)$", text, re.M)
     assert match, f"{dockerfile} starts uvicorn with no connection limit"
     assert int(match.group(1)) == _default("UVICORN_LIMIT_CONCURRENCY")

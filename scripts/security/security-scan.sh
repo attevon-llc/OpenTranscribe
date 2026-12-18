@@ -112,7 +112,7 @@ scan_label() {
 # is now a loud failure rather than a silent green scan.
 declare -A SCAN_COMPONENT_DOCKERFILE=(
     [backend]="backend/Dockerfile.prod"
-    [lite]="backend/Dockerfile.lite"
+    [lite]="backend/Dockerfile.prod"
     [frontend]="frontend/Dockerfile.prod"
     [docs]="docs-site/Dockerfile.prod"
     [engine]="engine/Dockerfile.prod"

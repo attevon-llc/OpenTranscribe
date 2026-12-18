@@ -86,13 +86,15 @@ def test_display_label_plane_merges_speakers_that_share_a_label():
 def test_raw_label_plane_keeps_each_diarized_speaker_apart():
     analytics = AnalyticsService._compute_from_segments(MEETING, total_duration=20.0)
 
-    assert analytics.talk_time.by_speaker == {
-        "SPEAKER_00": 6.5,
-        "SPEAKER_01": 2.5,
-        "SPEAKER_02": 3.0,
-        "Unknown": 0.5,
-        "SPEAKER_03": 2.5,
-    }
+    # Ranked most talk time first, ties by speaker key.
+    assert [(e.speaker, e.seconds) for e in analytics.talk_time.by_speaker] == [
+        ("SPEAKER_00", 6.5),
+        ("SPEAKER_02", 3.0),
+        ("SPEAKER_01", 2.5),
+        ("SPEAKER_03", 2.5),
+        ("Unknown", 0.5),
+    ]
+    assert analytics.talk_time.by_speaker[0].percent == 6.5 / 15.0 * 100
     assert analytics.talk_time.total == 15.0
     assert analytics.word_count == 17
     assert analytics.turn_taking.by_speaker == {
@@ -117,8 +119,9 @@ def test_both_planes_agree_on_talk_time_and_words_per_diarized_speaker():
     raw_to_label |= {"Unknown": "Unknown Speaker", "SPEAKER_03": "SPEAKER_03"}
 
     summed: dict[str, float] = {}
-    for raw, seconds in analytics.talk_time.by_speaker.items():
-        summed[raw_to_label[raw]] = summed.get(raw_to_label[raw], 0.0) + seconds
+    for entry in analytics.talk_time.by_speaker:
+        label = raw_to_label[entry.speaker]
+        summed[label] = summed.get(label, 0.0) + entry.seconds
 
     assert summed == {label: s["total_time"] for label, s in by_label.items()}
     assert sum(s["word_count"] for s in by_label.values()) == analytics.word_count
@@ -149,7 +152,10 @@ def test_raw_label_plane_counts_a_missing_time_as_no_talk_time():
     # end time (5.0 s) as talk, giving SPEAKER_00 5.0, total 7.0, pace 34.29 wpm, silence 0.3.
     analytics = AnalyticsService._compute_from_segments(MISSING_TIMES, total_duration=10.0)
 
-    assert analytics.talk_time.by_speaker == {"SPEAKER_00": 0.0, "SPEAKER_01": 2.0}
+    assert [(e.speaker, e.seconds, e.percent) for e in analytics.talk_time.by_speaker] == [
+        ("SPEAKER_01", 2.0, 100.0),
+        ("SPEAKER_00", 0.0, 0.0),
+    ]
     assert analytics.talk_time.total == 2.0
     assert analytics.speaking_pace == 4 / 2.0 * 60
     assert analytics.silence_ratio == 0.8

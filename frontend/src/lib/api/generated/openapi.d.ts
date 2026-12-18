@@ -20288,7 +20288,7 @@ export interface components {
             speaking_pace?: number | null;
             /**
              * @default {
-             *       "by_speaker": {},
+             *       "by_speaker": [],
              *       "total": 0
              *     }
              */
@@ -24119,15 +24119,31 @@ export interface components {
             /** Source */
             source?: string | null;
         };
-        /** SpeakerTimeStats */
+        /**
+         * SpeakerTalkTime
+         * @description One speaker's talk time and its share of the total, in percent.
+         */
+        SpeakerTalkTime: {
+            /** Percent */
+            percent: number;
+            /** Seconds */
+            seconds: number;
+            /** Speaker */
+            speaker: string;
+        };
+        /**
+         * SpeakerTimeStats
+         * @description Talk time per speaker, most talk time first (ties by speaker key), and the total.
+         *
+         *     Rows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is
+         *     ranked on read, so every row answers in the one shape.
+         */
         SpeakerTimeStats: {
             /**
              * By Speaker
-             * @default {}
+             * @default []
              */
-            by_speaker: {
-                [key: string]: number;
-            };
+            by_speaker: components["schemas"]["SpeakerTalkTime"][];
             /**
              * Total
              * @default 0

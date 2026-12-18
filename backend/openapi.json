@@ -16593,7 +16593,7 @@
           "talk_time": {
             "$ref": "#/components/schemas/SpeakerTimeStats",
             "default": {
-              "by_speaker": {},
+              "by_speaker": [],
               "total": 0.0
             }
           },
@@ -25580,15 +25580,40 @@
         "title": "SpeakerSuggestion",
         "type": "object"
       },
+      "SpeakerTalkTime": {
+        "description": "One speaker's talk time and its share of the total, in percent.",
+        "properties": {
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "speaker": {
+            "title": "Speaker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "seconds",
+          "percent"
+        ],
+        "title": "SpeakerTalkTime",
+        "type": "object"
+      },
       "SpeakerTimeStats": {
+        "description": "Talk time per speaker, most talk time first (ties by speaker key), and the total.\n\nRows stored before this shape hold ``by_speaker`` as a ``{speaker: seconds}`` map; it is\nranked on read, so every row answers in the one shape.",
         "properties": {
           "by_speaker": {
-            "additionalProperties": {
-              "type": "number"
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SpeakerTalkTime"
             },
-            "default": {},
             "title": "By Speaker",
-            "type": "object"
+            "type": "array"
           },
           "total": {
             "default": 0.0,

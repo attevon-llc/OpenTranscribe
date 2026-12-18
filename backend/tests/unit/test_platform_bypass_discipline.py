@@ -187,12 +187,6 @@ ALLOWLIST: dict[str, str] = {
         "P: admins skip the retry ceiling, evaluated after "
         "get_file_by_uuid_with_permission(bypass=) passed"
     ),
-    "api/endpoints/files/waveform.py::generate_waveforms_for_files": (
-        "P: admin-gated bulk waveform backfill (plan 3.3)"
-    ),
-    "api/endpoints/files/waveform.py::get_waveform_status": (
-        "P: admin-gated instance-wide waveform coverage counts, no tenant content"
-    ),
     "api/endpoints/search_helpers.py::_source_counts": (
         "Q: quarantine visibility of per-source counts inside the caller's own tenant filter; "
         "argument is ctx.bypass.user_is_admin"

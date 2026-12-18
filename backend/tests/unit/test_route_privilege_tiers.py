@@ -136,7 +136,6 @@ KNOWN_PUBLIC = {
     # one only ends that one session (tests/unit/test_playback_release.py).
     "/api/files/{file_uuid}/hls/{token}/release",
     # Static catalogues with no deployment or user data in them.
-    "/api/files/supported-formats",
     "/api/llm-settings/providers",
     # Infrastructure probes, network-gated rather than dependency-gated.
     "/health",

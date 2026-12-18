@@ -637,8 +637,6 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         for k in (
             "files/__init__.py::clear_video_cache",
             "files/__init__.py::refresh_analytics",
-            "files/waveform.py::generate_waveform_for_file",
-            "files/waveform.py::generate_waveforms_for_files",
             # Queues stored playback renders of the unchanged originals (a derived copy, like the
             # waveform); the original object and the file's record are never rewritten.
             "admin_playback_settings.py::start_pre_render_backfill",

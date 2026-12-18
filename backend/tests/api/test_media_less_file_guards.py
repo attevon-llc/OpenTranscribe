@@ -75,8 +75,6 @@ def imported(db_session, normal_user) -> MediaFile:
     ("method", "path"),
     [
         ("get", "waveform"),
-        ("get", "waveform/peaks"),
-        ("post", "waveform/generate"),
         ("post", "prepare-download?mode=audio_original"),
         ("get", "download-stream?mode=audio_original"),
         ("get", "stream-url?media_type=video"),

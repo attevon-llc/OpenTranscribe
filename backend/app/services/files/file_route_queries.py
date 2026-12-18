@@ -152,38 +152,6 @@ def get_segment_with_speaker(
     )
 
 
-def waveform_candidates(db: Session, *, force_regenerate: bool) -> list[MediaFile]:
-    """Completed audio/video files that need a waveform (every one when ``force_regenerate``)."""
-    query = (
-        db.query(MediaFile)
-        .filter(MediaFile.status == FileStatus.COMPLETED)
-        .filter(MediaFile.content_type.like("audio/%") | MediaFile.content_type.like("video/%"))
-    )
-    if not force_regenerate:
-        query = query.filter(MediaFile.waveform_data.is_(None))
-    return query.all()
-
-
-def waveform_counts(db: Session) -> tuple[int, int, int]:
-    """``(total, completed, completed_with_waveform)`` over audio/video files, in one query."""
-    is_media = MediaFile.content_type.like("audio/%") | MediaFile.content_type.like("video/%")
-    counts = (
-        db.query(
-            func.count().label("total"),
-            func.count().filter(MediaFile.status == FileStatus.COMPLETED).label("completed"),
-            func.count()
-            .filter(
-                MediaFile.status == FileStatus.COMPLETED,
-                MediaFile.waveform_data.isnot(None),
-            )
-            .label("with_waveforms"),
-        )
-        .filter(is_media)
-        .one()
-    )
-    return counts.total, counts.completed, counts.with_waveforms
-
-
 def find_imported_duplicate(
     db: Session,
     *,
@@ -251,18 +219,6 @@ def list_comments_by_time(db: Session, file_id: int) -> list[Comment]:
     return (
         db.query(Comment).filter(Comment.media_file_id == file_id).order_by(Comment.timestamp).all()
     )
-
-
-def segment_stats(db: Session, file_id: int) -> tuple[int, float]:
-    """``(segment count, end time of the last segment)`` for a file; ``(0, 0.0)`` if empty."""
-    stats = (
-        db.query(func.count(TranscriptSegment.id), func.max(TranscriptSegment.end_time))
-        .filter(TranscriptSegment.media_file_id == file_id)
-        .first()
-    )
-    if not stats:
-        return 0, 0.0
-    return stats[0], float(stats[1]) if stats[1] is not None else 0.0
 
 
 #: Reading order, made total by ``id`` (two segments may share both times). All three keys are

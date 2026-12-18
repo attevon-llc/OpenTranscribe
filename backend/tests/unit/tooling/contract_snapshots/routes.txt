@@ -64,17 +64,11 @@ GET	/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s	hls_segment
 POST	/api/files/complete	complete_upload
 POST	/api/files/multipart/parts	sign_upload_parts
 GET	/api/files/{file_uuid}/subtitles	get_subtitles
-GET	/api/files/{file_uuid}/subtitles/validate	validate_subtitles
 POST	/api/files/bulk-export/prepare	prepare_bulk_export
 GET	/api/files/bulk-export-stream	bulk_export_stream
-GET	/api/files/supported-formats	get_supported_formats
 GET	/api/files/{file_uuid}/export	export_transcript
 POST	/api/files/{file_uuid}/export/document	request_document_export
 GET	/api/files/{file_uuid}/waveform	get_audio_waveform
-GET	/api/files/{file_uuid}/waveform/peaks	get_audio_waveform_peaks
-POST	/api/files/{file_uuid}/waveform/generate	generate_waveform_for_file
-POST	/api/files/waveforms/generate	generate_waveforms_for_files
-GET	/api/files/waveforms/status	get_waveform_status
 POST	/api/files/process-url	process_media_url
 GET	/api/files/youtube/quota	get_youtube_download_quota
 GET	/api/files/{file_uuid}/segments	get_file_segments

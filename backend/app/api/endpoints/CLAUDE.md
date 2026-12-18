@@ -26,8 +26,7 @@ both before believing it:
   `tests/unit/test_route_privilege_tiers.py`.
 - **Last-segment keying.** A route scores on its final segment, so a sibling route absorbing
   the traffic looks like a caller for both. `waveform` appearing 58 times in the SPA is
-  `GET /files/{uuid}/waveform`, **not** `/waveform/peaks` — `/peaks` really has zero callers and
-  is a redundant second rendering of the same data. Same shape for `/files/{uuid}/retry` vs the
+  `GET /files/{uuid}/waveform`, whatever sibling route once existed beside it. Same shape for `/files/{uuid}/retry` vs the
   `POST /my-files/{uuid}/retry` the SPA actually calls (`user_files.py`).
 
 **Method matters and several of these are not GET.** `DELETE /tags/cleanup`, `DELETE /custom-vocabulary/all`,
@@ -51,8 +50,6 @@ noted. Admin (`get_current_admin_user`) unless stated.
 | `DELETE /speaker-attributes/migration/progress` | super_admin; clears stale Redis progress, refuses while running |
 | `GET /embeddings/migration/mode` | super_admin; pure config read (declares an unused `db` dependency) |
 | `GET /tags/unused` · `DELETE /tags/cleanup` | `/cleanup` is caller-scoped by default; `scope=all_users` needs `confirm=true` and, in a multi-tenant deployment, a super_admin (`ctx.bypass.deployment_scope_writable`). See Gotchas |
-| `POST /files/waveforms/generate` · `GET /files/waveforms/status` | Bulk waveform backfill + coverage. Admin via an **inline** `is_admin` check, not a dependency |
-| `POST /files/{uuid}/waveform/generate` · `POST /files/{uuid}/analytics/refresh` | Per-file recompute |
 | `DELETE /files/{uuid}/force` · `POST /files/{uuid}/{retry,recover,cancel}` | Recovery verbs on `files/management.py`; see the `get_current_user` gotcha |
 
 `/admin/hf-token` (GET/PUT/DELETE, `POST /test`) is the one place the platform Hugging Face token is
@@ -124,7 +121,7 @@ Scrape targets for a homelab dashboard or an operator shell. All read-only.
 `GET /admin/engine-settings/metrics`
 (per-worker queue depth; **super_admin**, unlike its admin-gated `/admin/*` siblings — a plain
 admin gets 403 here and 200 on `/admin/stats`) · `GET /speaker-clusters/stats` (`get_current_active_user`, self-scoped
-counts + coverage) · `GET /files/{uuid}/subtitles/validate` (timing-issue report).
+counts + coverage).
 
 For live per-stage transcription progress use `GET /tasks/progress/active` (Redis); `GET
 /tasks/{task_id}` reports the persisted task row's progress, which is coarser but survives a
@@ -138,7 +135,6 @@ Shaped for a script or agent rather than a screen.
 |---|---|
 | `GET /files/{uuid}/info` | Lightweight identity/size/duration/language/status with no transcript — the integration read |
 | `GET /files/{uuid}/status-detail` | Status + stuck detection + retry counters + `active_task_id`. Mixed shape: also carries English `recommendations` |
-| `GET /files/supported-formats` | Static `{"subtitle_formats": [...]}`. **No auth dependency at all** — the only ungated route in that router |
 | `GET /files/{uuid}/subtitles` | Renders srt/webvtt/txt as an attachment with redaction applied. The player's track is the sibling `GET /files/{uuid}/captions` (inline WebVTT, transcript-READ gating, `files/captions.py`); both cut cues with `services/captions`. **409 while the file's redaction scan is incomplete** — see Gotchas |
 | `GET /usage/me` · `GET /usage/me/daily` | Per-user LLM token/cost reporting. **Core, not a cloud seam** — `usage.py`'s docstring is explicit that a self-hoster paying an OpenAI bill is the intended reader. Reporting only; quotas and billing are the part that was carved out. The only usage UI in this repo is the `isCloudEdition`-gated managed-edition stub, so the self-host panel these promise does not exist yet |
 | `GET /search/facets` | File counts per facet (speakers, tags, languages, file types, collections, months) for the current query and selections; multi-select; same scope as results; degrades to empty lists when the index is absent |
@@ -178,4 +174,4 @@ User administration: `GET /users` and `DELETE /admin/users/{uuid}` (creation is
 Real UI features whose call site the scan missed or which have no panel yet:
 `/files/{uuid}/thumbnail` (server-provided URL, above) · `/files/{uuid}/{apply,auto-label}` ·
 `/speaker-profiles/profiles/{uuid}/occurrences`, `/speaker-profiles/speakers/{uuid}/{assign-profile,suggestions}` ·
-`/speakers/{uuid}/verify` · `/files/{uuid}/waveform/peaks` (redundant with `/waveform`).
+`/speakers/{uuid}/verify`.

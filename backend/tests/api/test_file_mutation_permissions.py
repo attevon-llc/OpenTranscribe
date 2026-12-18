@@ -87,7 +87,6 @@ ROUTES = [
     Route("recover", "POST", "/api/files/{file}/recover", ADMITTED, status=FileStatus.ERROR),
     Route("clear-cache", "DELETE", "/api/files/{file}/cache", 204),
     Route("refresh-analytics", "POST", "/api/files/{file}/analytics/refresh", ADMITTED),
-    Route("generate-waveform", "POST", "/api/files/{file}/waveform/generate", ADMITTED),
 ]
 EDITOR_ROUTES = [r for r in ROUTES if r.editor_status is not None]
 OWNER_ROUTES = [r for r in ROUTES if r.name in {"reprocess", "update"}]
@@ -344,7 +343,6 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # The async summary routes off-load their checks to a sync helper (concurrency part 2),
     # so the call site's enclosing function is the helper, not the route.
     ("files/summary_status.py", "_retry_preconditions"),
-    ("files/waveform.py", "generate_waveform_for_file"),
     # Speaker writes: a speaker is reached through its file (``require_speaker_access``).
     ("speaker_profiles_matching.py", "assign_speaker_to_profile"),
     ("speakers.py", "create_speaker"),

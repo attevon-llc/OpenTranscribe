@@ -20,8 +20,6 @@ from typing import Any
 
 #: Route-level reasons, keyed by exact "METHOD path".
 EXACT: dict[str, str] = {
-    "POST /api/files/waveforms/generate": "admin-gated bulk waveform backfill (plan 3.3, class P)",
-    "GET /api/files/waveforms/status": "admin-gated instance-wide waveform coverage counts",
     "GET /api/files/youtube/quota": "the caller's own ingestion quota; no tenant content",
     "POST /api/files/management/cleanup-orphaned": (
         "admin-gated bulk stuck-file recovery (plan 3.3, class P); no per-file content returned"

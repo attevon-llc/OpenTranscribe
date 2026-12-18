@@ -6,9 +6,9 @@ Targets deepgram-sdk >= 6.0.0 (Fern-generated client with keyword-only APIs).
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
 
@@ -133,10 +133,10 @@ class DeepgramProvider(ASRProvider):
             ) from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Deepgram transcribe start: file=%s model=%s diarize=%s lang=%s",
@@ -169,7 +169,7 @@ class DeepgramProvider(ASRProvider):
 
         # Read file into bytes — the v6 SDK expects bytes or an iterator for request=.
         try:
-            with open(audio_path, "rb") as f:
+            with Path(audio_path).open("rb") as f:
                 audio_bytes = f.read()
             response = client.listen.v1.media.transcribe_file(
                 request=audio_bytes, **transcribe_kwargs

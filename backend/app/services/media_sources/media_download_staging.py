@@ -8,7 +8,6 @@ file moves. ``apply_download_to_media_file`` is the short write phase that follo
 from __future__ import annotations
 
 import logging
-import os
 import shutil
 import tempfile
 import uuid
@@ -80,7 +79,7 @@ def _imohash_of(path: str, size: int, url: str, stage: Any) -> str | None:
     from app.services.files.imohash_service import compute_from_stream
 
     try:
-        with stage("imohash"), open(path, "rb") as stream:
+        with stage("imohash"), Path(path).open("rb") as stream:
             return compute_from_stream(stream, size)
     except (OSError, ValueError) as exc:
         logger.warning("imohash compute failed for %s (non-fatal): %s", url, exc, exc_info=True)
@@ -157,7 +156,7 @@ class MediaStagingMixin:
                 downloaded = self.download_video(request, work_dir, progress_callback, quality)
             report(65, "Video downloaded, processing metadata...")
 
-            size = os.stat(downloaded.file_path).st_size
+            size = Path(downloaded.file_path).stat().st_size
 
             report(75, "Uploading to storage...")
             storage_path = (
@@ -165,7 +164,7 @@ class MediaStagingMixin:
             )
             content_type = guess_media_mime(downloaded.file_path) or "video/mp4"
             imohash = _imohash_of(downloaded.file_path, size, request.url, stage)
-            with stage("minio_put"), open(downloaded.file_path, "rb") as source:
+            with stage("minio_put"), Path(downloaded.file_path).open("rb") as source:
                 upload_file_tuned(
                     file_content=source,
                     file_size=size,

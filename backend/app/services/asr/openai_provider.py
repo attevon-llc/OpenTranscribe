@@ -31,9 +31,9 @@ return segment-level log-probabilities; those segments use ``confidence=None``.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
@@ -110,17 +110,17 @@ class OpenAIASRProvider(ASRProvider):
             raise RuntimeError("openai not installed. Run: pip install openai") from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        size_mb = os.path.getsize(audio_path) / (1024 * 1024)
+        size_mb = Path(audio_path).stat().st_size / (1024 * 1024)
         if size_mb > _MAX_MB:
             raise RuntimeError(
                 f"File {size_mb:.1f} MB exceeds OpenAI's {_MAX_MB} MB limit. "
                 "Compress or trim the audio first."
             )
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "OpenAI transcribe start: file=%s model=%s lang=%s translate=%s",
@@ -138,7 +138,7 @@ class OpenAIASRProvider(ASRProvider):
 
         resp: Transcription | TranscriptionDiarized | TranscriptionVerbose | TranslationVerbose
         try:
-            with open(audio_path, "rb") as af:
+            with Path(audio_path).open("rb") as af:
                 if self._model_name == "whisper-1" and config.translate_to_english:
                     resp = client.audio.translations.create(
                         model="whisper-1", file=af, response_format="verbose_json"

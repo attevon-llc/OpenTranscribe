@@ -8,9 +8,9 @@ in the standard tier at a single flat price.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -209,10 +209,10 @@ class GladiaProvider(ASRProvider):
     ) -> ASRResult:
         # Validate the file exists before attempting network I/O.
         """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Gladia transcribe start: file=%s diarize=%s lang=%s",
@@ -262,7 +262,7 @@ class GladiaProvider(ASRProvider):
             import mimetypes
 
             content_type = mimetypes.guess_type(audio_path)[0] or "application/octet-stream"
-            with open(audio_path, "rb") as f:
+            with Path(audio_path).open("rb") as f:
                 # The multipart part MUST carry a filename + content-type, else Gladia
                 # rejects with 400 "Missing audio file".
                 up = self._guarded_request(

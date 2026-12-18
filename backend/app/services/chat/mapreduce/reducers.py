@@ -122,10 +122,9 @@ def _speaker_focus_header(
     safe_name = _sanitize_body_text(speaker_focus)
     lines = [f"focus speaker: {safe_name}"]
 
-    with_stats: list[dict[str, Any]] = []
-    for summary in summaries:
-        if summary.speaker_stats is not None:
-            with_stats.append(summary.speaker_stats)
+    with_stats: list[dict[str, Any]] = [
+        summary.speaker_stats for summary in summaries if summary.speaker_stats is not None
+    ]
     if with_stats:
         total_seconds = sum(float(stats.get("total_time") or 0.0) for stats in with_stats)
         total_turns = sum(int(stats.get("turn_count") or 0) for stats in with_stats)

@@ -9,9 +9,9 @@ and normalizes the response into the shared ASR result types.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from app.core.constants.diarization import PYANNOTE_DEFAULT_DIARIZATION_MODEL
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
@@ -173,10 +173,10 @@ class PyAnnoteProvider(ASRProvider):
         4. Poll GET /v1/jobs/{jobId} until succeeded or failed
         5. Parse turnLevelTranscription + wordLevelTranscription into ASRResult
         """
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         diarization_model, transcription_model = self._resolve_models()
 
@@ -267,7 +267,7 @@ class PyAnnoteProvider(ASRProvider):
         import httpx
 
         try:
-            with open(audio_path, "rb") as f:
+            with Path(audio_path).open("rb") as f:
                 audio_bytes = f.read()
             put_resp = httpx.put(
                 upload_url,
@@ -368,7 +368,7 @@ class PyAnnoteProvider(ASRProvider):
         except httpx.HTTPError as exc:
             # Transport failure (DNS, connection reset, timeout, ...) — transient,
             # keep polling. raise_for_status() is deliberately NOT called inside this
-            # try: a 401 must be distinguished from a transport error (see below), and
+            # try, because a 401 must be distinguished from a transport error (see below), and
             # calling it here would fold both into this same generic branch, which is
             # exactly the bug this rewrite fixes (a 401 used to be retried for the
             # full 300s timeout and reported as "timed out" instead of "invalid key").

@@ -65,10 +65,14 @@ def _parse_with_patterns(date_str: str) -> datetime.datetime | None:
     """Try parsing date string against common media metadata patterns."""
     for pattern in _DATE_PATTERNS:
         try:
-            parsed_date = datetime.datetime.strptime(date_str.strip(), pattern)
-            if parsed_date.tzinfo is None:
-                parsed_date = parsed_date.replace(tzinfo=datetime.UTC)
-            return parsed_date
+            # An aware parse keeps its own offset (normalised to UTC); a naive one is read as UTC.
+            if "%z" in pattern:
+                return datetime.datetime.strptime(date_str.strip(), pattern).astimezone(
+                    datetime.UTC
+                )
+            return datetime.datetime.strptime(date_str.strip(), pattern).replace(
+                tzinfo=datetime.UTC
+            )
         except ValueError:
             continue
     return None
@@ -173,9 +177,13 @@ def get_important_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
                 break
 
     # Descriptive tags worth keeping whatever their key.
-    for key, value in metadata.items():
-        if any(term in key.lower() for term in ("creator", "copyright", "language", "genre")):
-            important_fields[key] = value
+    important_fields.update(
+        {
+            key: value
+            for key, value in metadata.items()
+            if any(term in key.lower() for term in ("creator", "copyright", "language", "genre"))
+        }
+    )
 
     return important_fields
 

@@ -125,9 +125,7 @@ def apply_speaker_filter(
         shown_name = (
             Speaker.display_name if name_hidden is None else visible_display_name_expr(name_hidden)
         )
-        speaker_or_conditions = []
-        for s in speaker:
-            speaker_or_conditions.append(sa.or_(shown_name == s, Speaker.name == s))
+        speaker_or_conditions = [sa.or_(shown_name == s, Speaker.name == s) for s in speaker]
 
         if speaker_or_conditions:
             query = query.filter(speaker_matches(sa.or_(*speaker_or_conditions)))
@@ -244,9 +242,7 @@ def apply_status_filter(query: Query, status: list[str] | None) -> Query:
         Filtered query
     """
     if status:
-        status_conditions = []
-        for s in status:
-            status_conditions.append(MediaFile.status == s)
+        status_conditions = [MediaFile.status == s for s in status]
         if status_conditions:
             query = query.filter(sa.or_(*status_conditions))
 

@@ -6,9 +6,9 @@ Targets assemblyai >= 0.30.0 (SDK v2 synchronous Transcriber API).
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from app.core.pipeline_constants import ASR_SEGMENT_MAX_DURATION_SECONDS
 from app.core.pipeline_constants import ASR_SEGMENT_MIN_GAP_SECONDS
@@ -104,10 +104,10 @@ class AssemblyAIProvider(ASRProvider):
             ) from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "AssemblyAI transcribe start: file=%s model=%s diarize=%s lang=%s",

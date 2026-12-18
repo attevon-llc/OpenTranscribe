@@ -243,7 +243,9 @@ def extract_script_aware_candidates(text: str) -> list[str]:
         same as :func:`extract_candidates`'s output.
     """
     candidates: list[str] = list(_no_space_runs(text))
-    for token in _TOKEN_RE.findall(text):
-        if _HANGUL_RE.search(token) or _CASELESS_SPACED_RE.search(token):
-            candidates.append(token)
+    candidates.extend(
+        token
+        for token in _TOKEN_RE.findall(text)
+        if _HANGUL_RE.search(token) or _CASELESS_SPACED_RE.search(token)
+    )
     return candidates

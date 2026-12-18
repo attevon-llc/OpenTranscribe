@@ -31,10 +31,10 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
@@ -114,10 +114,10 @@ class AzureASRProvider(ASRProvider):
                 "azure-cognitiveservices-speech not installed. Run: pip install 'azure-cognitiveservices-speech>=1.35.0'"
             ) from err
 
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Azure transcribe start: file=%s model=%s diarize=%s lang=%s",

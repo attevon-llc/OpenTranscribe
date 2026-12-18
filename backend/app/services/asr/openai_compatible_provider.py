@@ -25,9 +25,9 @@ Design choices, all deliberate:
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -165,7 +165,7 @@ class OpenAICompatibleProvider(ASRProvider):
         from openai import omit
 
         extra: dict[str, Any] = {"timestamp_granularities": ["word", "segment"]} if rich else {}
-        with open(audio_path, "rb") as af:
+        with Path(audio_path).open("rb") as af:
             return client.audio.transcriptions.create(
                 model=self._model_name,
                 file=af,
@@ -186,7 +186,7 @@ class OpenAICompatibleProvider(ASRProvider):
         from .errors import ASRRateLimitedError
         from .errors import retry_after_of
 
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
         host = _host_of(self._base_url)

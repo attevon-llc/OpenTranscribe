@@ -14,6 +14,7 @@ import os
 import time
 from collections.abc import Callable
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
@@ -176,10 +177,10 @@ class GoogleASRProvider(ASRProvider):
             ) from err
 
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Google transcribe start: file=%s model=%s diarize=%s lang=%s",
@@ -194,7 +195,7 @@ class GoogleASRProvider(ASRProvider):
             progress_callback(0.1, "Uploading to Google Cloud Speech…")
 
         client = speech.SpeechClient()
-        with open(audio_path, "rb") as f:
+        with Path(audio_path).open("rb") as f:
             audio_content = f.read()
 
         audio = speech.RecognitionAudio(content=audio_content)

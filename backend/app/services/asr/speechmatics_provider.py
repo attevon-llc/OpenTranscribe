@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from app.utils.exception_log_safety import MessageFreeTracebackFilter
@@ -118,10 +118,10 @@ class SpeechmaticsProvider(ASRProvider):
                 "speechmatics-batch not installed. Run: pip install speechmatics-batch"
             ) from err
 
-        if not os.path.exists(audio_path):
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         lang = config.language if config.language != "auto" else "en"
         logger.info(

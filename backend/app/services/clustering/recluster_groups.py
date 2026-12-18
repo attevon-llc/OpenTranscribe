@@ -356,7 +356,7 @@ def validate_groups(
     if not (sim_clusters > 0 and emb_cache):
         return
     violations = 0
-    for _lbl, member_ids_v in groups.items():
+    for member_ids_v in groups.values():
         if len(member_ids_v) < 2:
             continue
         vecs = [emb_cache[sid] for sid in member_ids_v if sid in emb_cache]

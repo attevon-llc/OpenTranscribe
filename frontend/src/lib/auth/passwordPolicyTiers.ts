@@ -52,6 +52,7 @@ export interface PolicyValues {
 export interface PasswordPolicyFormData extends PolicyValues {
   password_policy_profile: string;
   password_hibp_enabled: boolean;
+  password_policy_enabled: boolean;
 }
 
 export interface EffectiveRules {

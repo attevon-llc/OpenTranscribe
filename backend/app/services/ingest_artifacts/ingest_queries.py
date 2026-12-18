@@ -31,7 +31,7 @@ def opening_segment_texts(db: Session, file_id: int, limit: int) -> list[str | N
 
 def get_media_file(db: Session, file_id: int) -> MediaFile | None:
     """The file row, or ``None`` when it is gone."""
-    return db.get(MediaFile, file_id)
+    return db.scalars(select(MediaFile).where(MediaFile.id == file_id)).first()
 
 
 def segments_with_speaker(db: Session, file_id: int) -> list[TranscriptSegment]:

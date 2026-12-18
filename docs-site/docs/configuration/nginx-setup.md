@@ -1,7 +1,7 @@
 ---
+title: "NGINX & HTTPS Setup"
+description: Put NGINX in front of OpenTranscribe for HTTPS, with Let's Encrypt or your own certificate
 ---
-
-# NGINX & HTTPS Setup
 
 Set up NGINX reverse proxy with SSL/TLS for secure HTTPS access. This enables browser microphone recording from devices other than localhost.
 

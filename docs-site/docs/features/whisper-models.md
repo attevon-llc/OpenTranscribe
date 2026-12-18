@@ -2,6 +2,7 @@
 title: "Whisper models: catalog and measurements"
 description: "Whisper models: catalog and measurements"
 ---
+{/*shot: settings-model-library*/}
 
 Part of [features/local-transcription-models](./local-transcription-models.md).
 

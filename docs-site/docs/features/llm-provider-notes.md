@@ -2,6 +2,7 @@
 title: "LLM provider notes"
 description: "LLM provider notes"
 ---
+{/*shot: llm-connections-provider-picker*/}
 
 Part of [LLM Integration](./llm-integration.md).
 

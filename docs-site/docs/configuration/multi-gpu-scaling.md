@@ -1,7 +1,7 @@
 ---
+title: "Multi-GPU Scaling (`--gpu-scale`)"
+description: "Run one engine per GPU with --gpu-scale: the cards, the queue worker and the admission limits"
 ---
-
-# Multi-GPU Scaling (`--gpu-scale`)
 
 Transcription, speaker detection and live sessions run in the engine (`ot-engine`), not in the
 Celery workers. Without `--gpu-scale` the stack runs **one engine on one card**

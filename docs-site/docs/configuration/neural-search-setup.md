@@ -1,5 +1,6 @@
 ---
 ---
+{/*shot: admin-search-indexing*/}
 
 # OpenSearch Neural Search Setup
 
@@ -211,27 +212,10 @@ The preview can be truncated on very large backlogs. If the banner says so after
 completes, run **Re-embed Degraded Files** again to catch the remaining files.
 :::
 
-## Frontend Features
-
-### User Search Interface
-
-The search page has two modes:
-
-- **Smart** (default): semantic plus keyword search, ranked by RRF. A **Semantic on** indicator shows when the neural model is active.
-- **Exact**: keyword-only search for exact matches.
-
-When the neural model is not deployed the page shows **Keyword only** and Smart mode behaves as keyword search. Filters (speaker, date, tags, collections) apply to both modes. Results found only through meaning carry a **Semantic** badge; results matched both ways are marked as such.
-
-:::note[Admin Setting]
-Model selection is an administrator feature: the platform administrator under Settings, Data & Storage, Search & Indexing, and an organization administrator on the **Search model** card when that capability is on. Users only see the results.
-:::
+The search page's Smart and Exact modes are described in [Search and filters](../user-guide/search-and-filters.md). Model selection is an administrator feature: the platform administrator under Settings, Data & Storage, Search & Indexing, and an organization administrator on the **Search model** card when that capability is on.
 
 :::note[Several organizations]
-Everything that rebuilds, repairs or reconfigures the search index for the whole deployment acts
-on every organization's data at once: **Reindex All Transcripts**, stopping a reindex, index repair, moving the personal scope to another embedding model, saving the allow-list, and registering, deploying or undeploying a neural
-model. On a deployment that hosts several organizations these need a super admin; any other
-administrator receives a 403 and nothing runs. A single-tenant deployment lets every
-administrator run them. Viewing status, index health and the model list is unchanged.
+Everything that rebuilds, repairs or reconfigures the search index for the whole deployment acts on every organization's data at once: **Reindex All Transcripts**, stopping a reindex, index repair, moving the personal scope to another embedding model, saving the allow-list, and registering, deploying or undeploying a neural model. On a deployment that hosts several organizations these need a super admin; any other administrator receives a 403 and nothing runs. A single-tenant deployment lets every administrator run them. Viewing status, index health and the model list is unchanged.
 :::
 
 ## How it works
@@ -366,22 +350,10 @@ administration endpoints (under `/api/search`) are in
 
 ## Offline & Airgapped Setup
 
-Search embeddings come from the engine (`SEARCH_EMBEDDING_PROVIDER=remote`, the default), which loads its pinned models from the model cache. The installer and `scripts/ops/download-models.sh` no longer download an OpenSearch neural model, and OpenSearch has no `/ml-models` mount or `file://` model registration.
-
-1. On an internet-connected machine, run the model downloader from a repository checkout:
-
-   ```bash
-   ./scripts/ops/download-models.sh ./models
-   ```
-
-2. Copy the whole `models/` directory to the offline machine (or use `scripts/build/build-offline-package.sh`, which does this for you) and set `MODEL_CACHE_DIR` to it.
-
-3. Start OpenTranscribe. No network access is needed.
-
-See [Offline Installation](../installation/offline-installation.md) for the complete air-gapped procedure.
+Search embeddings come from the engine, which loads its pinned models from the model cache: copy `models/` (from `scripts/ops/download-models.sh`) to the offline machine and set `MODEL_CACHE_DIR`. The full procedure is in [Offline Installation](../installation/offline-installation.md).
 
 :::note[Upgraded installs and `SEARCH_EMBEDDING_PROVIDER=opensearch`]
-An install upgraded from an earlier release keeps the ML Commons model its cluster already has, and serves queries from it until the engine's parity check accepts. Choosing `SEARCH_EMBEDDING_PROVIDER=opensearch` adopts a model the cluster already has (or the one named by `OPENSEARCH_NEURAL_MODEL_ID` in managed mode). It never downloads or registers one: on a cluster with no model, neural search reports `degraded` and tells you to use the engine. An operator can still register a model from OpenSearch's own pretrained registry with the admin Register action.
+An install upgraded from an earlier release keeps the ML Commons model its cluster already has, and serves queries from it until the engine's parity check accepts. Choosing `opensearch` adopts a model the cluster already has (or the one named by `OPENSEARCH_NEURAL_MODEL_ID` in managed mode); it never downloads or registers one. On a cluster with no model, neural search reports `degraded`.
 :::
 
 ## Advanced Configuration
@@ -392,33 +364,9 @@ Only the seven models listed under Available Models can be selected. A model tha
 
 ### Computing Embeddings Outside OpenSearch
 
-`SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed. Since v0.7.0 the default is
-`remote`, and with `SEARCH_EMBEDDING_REMOTE_URLS` left blank the server is the engine's own
-OpenAI-compatible `POST /v1/embeddings` (the engine at `OT_ENGINE_URL`, authenticated with the
-engine's internal secret file; no ML Commons model is registered and no libtorch model is
-downloaded). `opensearch` is the legacy path described above, kept for an install that chooses
-it. To use your own server instead, list its URLs in `SEARCH_EMBEDDING_REMOTE_URLS` (and its key
-in `SEARCH_EMBEDDING_REMOTE_API_KEY`); the engine's secret is never sent to it.
-[text-embeddings-inference](https://huggingface.co/docs/text-embeddings-inference) stays a
-supported operator choice (`./opentr.sh start dev --with-embeddings`). The app then sends precomputed
-vectors and queries with `knn`, so indexing throughput scales with embedding servers instead of
-the OpenSearch node. A server on the same host or compose network is the normal case.
+`SEARCH_EMBEDDING_PROVIDER` chooses where vectors are computed; the default `remote` with `SEARCH_EMBEDDING_REMOTE_URLS` blank is the engine's own `POST /v1/embeddings`. To use your own server (for example text-embeddings-inference, `./opentr.sh start dev --with-embeddings`), list its URLs in `SEARCH_EMBEDDING_REMOTE_URLS` and its key in `SEARCH_EMBEDDING_REMOTE_API_KEY`; the engine's secret is never sent to it. Run it with `--dtype float32`. Switching an existing index between `opensearch` and `remote` needs no re-embedding: at startup the app embeds a probe set with both and switches only if every pair reaches cosine 0.9999.
 
-Switching an existing index between `opensearch` and `remote` needs no re-embedding, and the app checks that: at startup (and on every bootstrap tick until it passes) it embeds
-a fixed probe set with the new provider and with the deployed OpenSearch model, and uses the new
-provider only if every pair reaches cosine 0.9999. So an install upgraded from v0.6.x keeps its ML
-Commons model until the engine's vectors are accepted, then switches on its own; otherwise it
-stays on `opensearch` and logs an error. A fresh install has no ML Commons model, so there is
-nothing to compare and the engine is used from the first file. With text-embeddings-inference, run it with `--dtype float32`; the app truncates each text
-to the same 128-token window OpenSearch embeds.
-
-Embedding sees unredacted transcript text. A remote URL outside loopback, private (RFC1918),
-link-local or a compose service name is refused unless `SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS=true`.
-
-With `remote` you can serve more than one model and give each tenant its own, up to
-`SEARCH_EMBEDDING_MAX_SPACES` (default 3) live vector spaces. How that works, how a tenant is moved
-between models, and what is not measured yet are in
-[Embedding spaces and model moves](../operations/embedding-spaces.md).
+Embedding sees unredacted transcript text. A remote URL outside loopback, private (RFC1918), link-local or a compose service name is refused unless `SEARCH_EMBEDDING_ALLOW_REMOTE_EGRESS=true`. More than one model per tenant: [Embedding spaces and model moves](../operations/embedding-spaces.md).
 
 ### Scaling to Large Indexes
 
@@ -427,12 +375,6 @@ For deployments with 10,000+ transcripts:
 - **Model**: `all-MiniLM-L6-v2` (fast)
 - **OpenSearch heap**: raise `OPENSEARCH_JAVA_OPTS` (4 GB is the default; never more than 50% of RAM)
 - **Indexing**: see [Search and Indexing Tuning](./environment-variables.md#search-and-indexing-tuning) for `SEARCH_BULK_BATCH_SIZE`, `REINDEX_PARALLEL_WORKERS` and the retry/sweep settings
-
-## Next Steps
-
-- [Search & Filters User Guide](../user-guide/search-and-filters.md) - How users interact with search
-- [Performance Optimization](../operations/performance-tuning.md) - Advanced tuning
-- [Troubleshooting](../installation/troubleshooting.md) - General system issues
 
 ## Neural search internals
 
@@ -450,10 +392,6 @@ The vector index uses HNSW (Hierarchical Navigable Small World) with these param
 
 These settings prioritize search recall over index build speed, which is appropriate because transcripts are indexed once (during post-processing) but searched many times. The index is also sorted by `file_uuid` + `chunk_index` to optimize the collapse-by-file grouping used in search results.
 
-## Server-Side Embeddings via ML Commons
-
-OpenTranscribe generates embeddings server-side within OpenSearch rather than in the backend application. Documents are sent as raw text through an OpenSearch ingest pipeline that automatically calls the deployed ML model to generate vector embeddings during indexing. This eliminates network round-trips for embedding generation, ensures consistency (one model version across all indexed documents), and keeps the embedding model out of the backend's memory footprint.
-
-### API Endpoints
+## API Endpoints
 
 The search administration endpoints live under `/api/search` (`GET /models/neural`, `POST /models/neural/{name}/register`, `POST /models/neural/{name}/deploy`, `GET /models/neural/status`, `POST /reindex`, `POST /reindex/stop`, `GET /reindex/status`, `GET /index-health`, `POST /repair-indices`, `GET /degraded-embeddings`, `POST /reembed-degraded`). The search itself is `GET /api/search` with `search_mode=hybrid|keyword`. Interactive documentation is at `/api/docs` where `ENABLE_API_DOCS` allows it.

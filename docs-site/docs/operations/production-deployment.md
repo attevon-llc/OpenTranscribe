@@ -4,323 +4,73 @@ description: Production deployment checklist, hardening, and best practices
 sidebar_label: "Production Deployment"
 ---
 
-This guide covers everything needed to deploy OpenTranscribe in a production environment -- from pre-deployment preparation through security hardening and ongoing monitoring.
+A production deployment: preparation, compose files, TLS, network exposure, headers, secrets, health checks and startup.
 
 :::info[Installed deployment or git checkout?]
-An installed deployment (the one-line installer) is run with `./opentranscribe.sh`
-(`start`, `stop`, `restart`, `status`, `logs`, `update`, `backup`). A git checkout has
-`./opentr.sh`, which takes the same jobs plus build and test options: `./opentr.sh start prod`
-starts the production stack with Docker Hub images, and `./opentr.sh start prod --build` builds
-them from source first. Commands below lead with `./opentranscribe.sh`.
+An installed deployment (the one-line installer) is run with `./opentranscribe.sh` (`start`, `stop`, `restart`, `status`, `logs`, `update`, `backup`). A git checkout has `./opentr.sh`, which takes the same jobs plus build and test options: `./opentr.sh start prod` starts the production stack with Docker Hub images, and `./opentr.sh start prod --build` builds them from source first. Commands below lead with `./opentranscribe.sh`.
 :::
 
 ## Production Network Architecture
 
-The following diagram shows which services are exposed externally versus isolated on the internal Docker network.
-
-```mermaid
-graph TB
-    subgraph Internet
-        User["Users / Browsers"]
-    end
-
-    subgraph Host["Host Machine"]
-        subgraph Exposed["Exposed Ports"]
-            NGINX["NGINX Reverse Proxy<br/>:443 HTTPS / :80 redirect"]
-        end
-
-        subgraph Docker["Internal Docker Network (bridge)"]
-            FE["Frontend<br/>:8080"]
-            BE["Backend API<br/>:8080"]
-            WS["WebSocket<br/>/api/ws"]
-            PG["PostgreSQL<br/>:5432"]
-            MINIO["Object store (Silo)<br/>:9000 / :9001"]
-            REDIS["Redis<br/>:6379"]
-            OS["OpenSearch<br/>:9200"]
-            CW["Celery GPU Worker"]
-            CDW["Celery Download Worker"]
-            CCW["Celery CPU Worker"]
-            CNW["Celery NLP Worker"]
-            CEW["Celery Embedding Worker"]
-            CB["Celery Beat"]
-            FL["Flower<br/>:5555"]
-        end
-    end
-
-    User -->|HTTPS| NGINX
-    NGINX -->|proxy_pass| FE
-    NGINX -->|/api/| BE
-    NGINX -->|/api/ws| WS
-    NGINX -->|/flower/| FL
-    NGINX -->|/minio/| MINIO
-    BE --> PG
-    BE --> MINIO
-    BE --> REDIS
-    BE --> OS
-    CW --> PG
-    CW --> MINIO
-    CW --> REDIS
-    CW --> OS
-    CDW --> PG
-    CDW --> MINIO
-    CDW --> REDIS
-    CCW --> PG
-    CCW --> REDIS
-    CNW --> PG
-    CNW --> REDIS
-    CEW --> REDIS
-    CEW --> OS
-    CB --> REDIS
-    FL --> REDIS
-
-    style NGINX fill:#2d6a4f,color:#fff
-    style Docker fill:#1a1a2e,color:#fff
-    style Exposed fill:#2d6a4f,color:#fff
-```
-
-In production, **only NGINX ports 80 and 443 should be exposed** to the network. All other services communicate exclusively over the internal Docker bridge network.
-
----
+Only NGINX (ports 80 and 443) is exposed to the network. The backend, frontend, PostgreSQL, Redis, the object store (Silo), OpenSearch, Flower, the Celery workers and `ot-engine` (with the one-shot `migrate` job and the engine's internal RPC service) talk over the internal Docker bridge network. NGINX proxies `/` to the frontend, `/api/` and `/api/ws` to the backend, and `/flower/` and `/minio/` to their services. The service and port inventory is [Ports, services and proxy routes](../configuration/ports-and-services.md); the compose files are in [Deployment configuration](./deployment-configuration.md).
 
 ## 1. Pre-Deployment Checklist
 
-Complete these items before starting the production stack.
+### Production `.env`
 
-### Production `.env` template
-
-Start from `.env.example` (the installer does this for you). The values a production install must
-set, with the generation command for each secret:
-
-```bash
-# === Core Secrets ===
-JWT_SECRET_KEY=<openssl rand -hex 32>
-POSTGRES_USER=opentranscribe
-POSTGRES_PASSWORD=<openssl rand -base64 24>
-POSTGRES_DB=opentranscribe
-MINIO_ROOT_USER=opentranscribe-admin
-MINIO_ROOT_PASSWORD=<openssl rand -base64 24>
-REDIS_PASSWORD=<openssl rand -base64 24>
-
-# === NGINX ===
-NGINX_SERVER_NAME=transcribe.example.com
-
-# === Flower Monitoring ===
-FLOWER_USER=admin
-FLOWER_PASSWORD=<openssl rand -base64 16>   # required: startup refuses an unset or default value
-
-# === Object store encryption (on by default; the store will not start without the key) ===
-MINIO_KMS_SECRET_KEY=opentranscribe-key:<openssl rand -base64 32>   # back this up
-MINIO_KMS_AUTO_ENCRYPTION=on
-
-# === PostgreSQL Tuning (adjust for your hardware) ===
-PG_SHARED_BUFFERS=256MB
-PG_EFFECTIVE_CACHE_SIZE=1GB
-PG_WORK_MEM=16MB
-PG_MAX_CONNECTIONS=200
-
-# === Model Cache ===
-MODEL_CACHE_DIR=./models
-
-# === Host ports ===
-# PostgreSQL, Redis, the object store and OpenSearch publish on 127.0.0.1 only; unsetting the
-# *_PORT variables does not remove those mappings (see Restricting Exposed Ports).
-```
+Start from `.env.example` (the installer does this and generates the secrets). A production install must set `JWT_SECRET_KEY`, `ENCRYPTION_KEY`, `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB`, `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD`, `REDIS_PASSWORD`, `FLOWER_PASSWORD` (startup refuses an unset or default value), `MINIO_KMS_SECRET_KEY` (back it up; the object store will not start without it) and `NGINX_SERVER_NAME`; generation commands are in [Secrets Management](#11-secrets-management). PostgreSQL tuning variables are in [Harden PostgreSQL, Redis and OpenSearch](./hardening-data-stores.md#postgresql-tuning). PostgreSQL, Redis, the object store and OpenSearch publish on `127.0.0.1` only (see [Restricting Exposed Ports](#restricting-exposed-ports)).
 
 ### Hardware Verification
 
-Minimum and recommended CPU, memory, disk and GPU sizes are in
-[Hardware requirements](../installation/hardware-requirements.md); API capacity and memory per
-worker are in [Scaling and sizing](./scaling-and-sizing.md).
-
-Verify GPU availability:
-
-```bash
-nvidia-smi
-docker run --rm --gpus all nvidia/cuda:12.1.0-base-ubuntu22.04 nvidia-smi
-```
+Sizes are in [Hardware requirements](../installation/hardware-requirements.md); API capacity and memory per worker are in [Scaling and sizing](./scaling-and-sizing.md). Check the GPU with `nvidia-smi` and `docker run --rm --gpus all nvidia/cuda:12.1.0-base-ubuntu22.04 nvidia-smi`.
 
 ### DNS and Domain
 
-- Point your domain (e.g., `transcribe.example.com`) to your server's public IP via an A record.
-- Verify resolution: `dig +short transcribe.example.com`
-- For internal/homelab deployments, configure local DNS or hosts files (see the [NGINX Setup](../configuration/nginx-setup.md) guide).
+Point your domain at the server's public IP with an A record (`dig +short transcribe.example.com`). For internal or homelab deployments use local DNS or hosts files ([NGINX Setup](../configuration/nginx-setup.md)).
 
 ### SSL/TLS Certificates
 
-For publicly accessible deployments, use Let's Encrypt:
-
-```bash
-sudo apt install certbot
-sudo certbot certonly --standalone -d transcribe.example.com
-```
-
-Then point `NGINX_CERT_FILE` and `NGINX_CERT_KEY` in `.env` at the files under
-`/etc/letsencrypt/live/transcribe.example.com/` (`fullchain.pem` and `privkey.pem`); see
-[NGINX Setup](../configuration/nginx-setup.md).
-
-For internal deployments, generate self-signed certificates:
-
-```bash
-./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip
-```
+For a public deployment use Let's Encrypt (install certbot, then `certbot certonly --standalone -d transcribe.example.com`) and point `NGINX_CERT_FILE` and `NGINX_CERT_KEY` in `.env` at `fullchain.pem` and `privkey.pem` under `/etc/letsencrypt/live/<domain>/`. For an internal deployment run `./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip`. Renewal and the NGINX variables are in [NGINX Setup](../configuration/nginx-setup.md).
 
 ### Pre-Download AI Models
 
-Download all AI models before starting the stack, especially for air-gapped or bandwidth-constrained environments:
-
-```bash
-./opentranscribe.sh download-models
-```
-
-This downloads and verifies the engine's pinned model sets (several GB; transcription, speaker detection, embeddings, reranking, redaction) and the NLTK corpora into `${MODEL_CACHE_DIR:-./models}/`. Every set is ungated: no Hugging Face account or token is needed.
-
----
+`./opentranscribe.sh download-models` downloads and verifies the engine's pinned model sets (several GB; transcription, speaker detection, embeddings, reranking, redaction) and the NLTK corpora into `${MODEL_CACHE_DIR:-./models}/`, which matters most for air-gapped or slow networks. Every set is ungated: no Hugging Face account or token is needed.
 
 ## 2. Production Docker Compose
 
-OpenTranscribe uses a layered Docker Compose pattern. Production deployments combine the base configuration with production-specific overrides.
-
 ### Compose File Stack
 
-The base `docker-compose.yml` is combined with `deploy/compose/docker-compose.prod.yml` (Docker Hub images and pull
-policies) and, when `NGINX_SERVER_NAME` is set, `deploy/compose/docker-compose.nginx.yml` (the HTTPS reverse proxy).
-The one-shot `migrate` service applies database migrations before `backend` and the workers start.
-Hardware overlays (GPU, CPU-only, lite, offline, NAS, database roles, monitoring, PKI) are
-added by the scripts when their conditions hold; the full table is in
-[Deployment configuration](./deployment-configuration.md), and
-`./opentranscribe.sh compose-files` prints the exact chain your install resolved.
+The base `docker-compose.yml` is combined with `deploy/compose/docker-compose.prod.yml` (Docker Hub images and pull policies) and, when `NGINX_SERVER_NAME` is set, `deploy/compose/docker-compose.nginx.yml`. The one-shot `migrate` service applies database migrations before `backend` and the workers start. The scripts add hardware overlays (GPU, CPU-only, lite, offline, NAS, database roles, monitoring, PKI) when their conditions hold; the table is in [Deployment configuration](./deployment-configuration.md), and `./opentranscribe.sh compose-files` prints the chain your install resolved.
 
 ### Starting Production
 
-```bash
-./opentranscribe.sh start
-```
+`./opentranscribe.sh start` selects the compose files, checks the required secrets and model-cache permissions, and starts all services in order (from a checkout: `./opentr.sh start prod`, with `--build` to build from source). To run a Compose command against the same files use `docker compose $(./opentranscribe.sh compose-files 2>/dev/null) <command>`.
 
-This selects the compose files, checks the required secrets and model-cache permissions, and starts
-all services in order. From a git checkout the equivalent is `./opentr.sh start prod` (add
-`--build` to build the images from source instead of pulling them). To run a Docker Compose command
-against the same files, use `docker compose $(./opentranscribe.sh compose-files 2>/dev/null) <command>`.
+`start`, `restart` and `update` wait until every service is healthy (`docker compose up --wait`, up to 900 seconds), then remove the containers of finished one-shot jobs (`migrate`, `minio-init`), after appending each job's log to `logs/<service>.log` beside `.env`. A failed job, or a start that never became healthy, keeps its container so `./opentranscribe.sh logs migrate` shows the cause. Set `OT_KEEP_ONESHOT_CONTAINERS=true` in `.env` to keep the finished containers.
 
-`start`, `restart` and `update` wait until every service is healthy (`docker compose up --wait`, up to
-900 seconds). After that they remove the containers of the one-shot setup jobs (`migrate`, `minio-init`)
-that finished with exit code 0, so `docker ps -a` lists no "Exited (0)" leftovers. Each job's log is
-first appended to `logs/<service>.log` beside `.env`, and the next start creates and runs the jobs
-again. A job that failed, or a start that never became healthy, keeps its container so
-`./opentranscribe.sh logs migrate` still shows the cause. To keep the finished containers too, set
-`OT_KEEP_ONESHOT_CONTAINERS=true` in `.env`.
+### Restart Policies and Security Options
 
-### Restart Policies
-
-All long-running services in the base configuration use `restart: always` (the one-shot `migrate` service uses `restart: "no"` and exits when the schema is at head), which means containers restart automatically after crashes or host reboots. Docker's restart policy also applies after a system reboot if the Docker daemon is enabled as a systemd service:
-
-```bash
-sudo systemctl enable docker
-```
-
-### Security Options
-
-Every service in the base configuration includes `security_opt: [no-new-privileges:true]`, which prevents privilege escalation inside containers.
-
----
+Long-running services use `restart: always` (the `migrate` job uses `restart: "no"`), so containers return after crashes and host reboots when the Docker daemon is enabled at boot. Every service sets `security_opt: [no-new-privileges:true]`.
 
 ## 3. Reverse Proxy and SSL/TLS
 
-NGINX acts as the single entry point for all external traffic, terminating TLS and proxying requests to internal services.
-
-### NGINX Configuration
-
-The NGINX configuration template lives at `nginx/site.conf.template`. Environment variables are substituted at container startup via `envsubst`.
-
-Key settings in the production NGINX config:
-
-```nginx
-# TLS protocols -- only modern, secure versions
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers on;
-ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
-
-# Session caching for performance
-ssl_session_cache shared:SSL:10m;
-ssl_session_timeout 1d;
-ssl_session_tickets off;
-
-# HSTS -- force HTTPS for one year
-add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-
-# Small request bodies by default; only the upload locations accept a large one
-client_max_body_size 10m;
-client_body_timeout 600s;
-
-# Audio/video uploads (up to 15 GB, matching MAX_UPLOAD_BYTES's default) go through
-# `location = /api/files` and the object-storage paths `/s3/` and `/minio/`, each of
-# which sets `client_max_body_size 15G;` itself.
-```
-
-### Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `NGINX_SERVER_NAME` | _(unset)_ | Hostname for the NGINX server block. Setting it is what adds `deploy/compose/docker-compose.nginx.yml` to the stack. A checkout's `./opentr.sh start prod` refuses to start if the certificate files are missing; `./opentranscribe.sh start` warns and continues without HTTPS |
-| `NGINX_HTTP_PORT` | `80` | HTTP port (redirects to HTTPS) |
-| `NGINX_HTTPS_PORT` | `443` | HTTPS port |
-| `NGINX_CERT_FILE` | `./nginx/ssl/server.crt` | Path to SSL certificate |
-| `NGINX_CERT_KEY` | `./nginx/ssl/server.key` | Path to SSL private key |
-
-### Let's Encrypt Auto-Renewal
-
-Set up a cron job for automatic certificate renewal:
-
-```bash
-# Test renewal first
-sudo certbot renew --dry-run
-
-# Add monthly renewal to crontab
-echo "0 0 1 * * certbot renew --quiet && cd /opt/opentranscribe && docker compose \$(./opentranscribe.sh compose-files 2>/dev/null) restart nginx" | sudo tee -a /etc/crontab
-```
+NGINX is the single entry point, terminating TLS from `nginx/site.conf.template` (rendered with `envsubst` at container start). It allows TLS 1.2 and 1.3 only, sends HSTS for one year, keeps `client_max_body_size 10m` by default and gives only the upload locations (`location = /api/files`, `/s3/`, `/minio/`) `15G`, matching the `MAX_UPLOAD_BYTES` default. The variables (`NGINX_SERVER_NAME`, `NGINX_HTTP_PORT`, `NGINX_HTTPS_PORT`, `NGINX_CERT_FILE`, `NGINX_CERT_KEY`), Let's Encrypt renewal and troubleshooting are in [NGINX Setup](../configuration/nginx-setup.md). `NGINX_SERVER_NAME` is what adds the NGINX overlay: a checkout's `./opentr.sh start prod` refuses to start if the certificate files are missing, while `./opentranscribe.sh start` warns and continues without HTTPS.
 
 The Proxy Routes reference is on [Ports, services and proxy routes](../configuration/ports-and-services.md#proxy-routes).
 
+Database, Redis and OpenSearch hardening (sections 4, 6, 7): see [Harden PostgreSQL, Redis and OpenSearch](./hardening-data-stores.md). Object store security (section 5): see [Object store security, quarantine and revocation](./s3-quarantine.md).
+
 ## 8. Container Security
 
-Backend containers run as a non-root user, every service sets `no-new-privileges`, and the model cache must be owned by `1000:999` (`./scripts/ops/fix-model-permissions.sh` does it). The reasoning and the verification commands are in [Security Hardening](./security-hardening.md).
+Backend containers run as a non-root user, every service sets `no-new-privileges`, and the model cache must be owned by `1000:999` (`./scripts/ops/fix-model-permissions.sh`). Details: [Security Hardening](./security-hardening.md#container-security).
 
 ### Resource Limits
 
-For production deployments, add resource limits to prevent any single service from consuming all host resources. Put them in your own override file and add it to the compose chain, since the scripts do not read arbitrary override files:
-
-```yaml
-# docker-compose.limits.yml
-services:
-  backend:
-    deploy:
-      resources:
-        limits:
-          memory: 4G
-          cpus: "4"
-  postgres:
-    deploy:
-      resources:
-        limits:
-          memory: 4G
-  opensearch:
-    deploy:
-      resources:
-        limits:
-          memory: 4G
-  redis:
-    deploy:
-      resources:
-        limits:
-          memory: 1G
-```
-
----
+Add limits in your own override file and put it in the compose chain, since the scripts do not read arbitrary files: for example `memory: 4G` and `cpus: "4"` for `backend`, `memory: 4G` for `postgres` and `opensearch`, and `memory: 1G` for `redis`, each under `services.<name>.deploy.resources.limits`.
 
 ## 9. Network Isolation
 
-### Docker Network Architecture
-
-All services communicate over a single Docker bridge network (`default`). In production, only NGINX should have ports mapped to the host.
+All services share one Docker bridge network; only NGINX should have ports mapped to the host.
 
 ### Restricting Exposed Ports
 
@@ -337,86 +87,21 @@ Browsers reach the API and the docs through the frontend's `/api` and `/docs/` p
 
 ### Host Firewall
 
-Configure the host firewall to allow only necessary inbound traffic:
-
-```bash
-# Allow SSH
-sudo ufw allow 22/tcp
-
-# Allow HTTPS
-sudo ufw allow 443/tcp
-
-# Allow HTTP (for HTTPS redirect)
-sudo ufw allow 80/tcp
-
-# Enable firewall
-sudo ufw enable
-```
-
----
+Allow only what is needed: ports 22, 443 and 80 (the HTTPS redirect), then enable the firewall (`ufw allow 22/tcp`, `443/tcp`, `80/tcp`, then `ufw enable`).
 
 ## 10. CSP and Security Headers
 
-The NGINX configuration includes a comprehensive set of security headers following OWASP recommendations:
-
-| Header | Value | Purpose |
-|--------|-------|---------|
-| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | Force HTTPS for one year |
-| `X-Frame-Options` | `SAMEORIGIN` | Prevent clickjacking |
-| `X-Content-Type-Options` | `nosniff` | Prevent MIME-type sniffing |
-| `X-XSS-Protection` | `0` | Disabled (CSP is the modern replacement) |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` | Limit referrer information |
-| `Permissions-Policy` | `camera=(), microphone=(self), ...` | Restrict browser features |
-| `Cross-Origin-Opener-Policy` | `same-origin` | Sever opener handles to cross-origin windows (frontend nginx) |
-| `Cross-Origin-Resource-Policy` | `same-origin` | Stop other origins embedding the app's documents and assets (frontend nginx) |
-| `Content-Security-Policy` | _(see below)_ | Control resource loading |
+NGINX sends these headers, following OWASP recommendations: `Strict-Transport-Security` (`max-age=31536000; includeSubDomains`), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `X-XSS-Protection: 0` (CSP is the modern replacement), `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (`camera=(), microphone=(self), ...`), and, from the frontend nginx, `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`.
 
 ### Content Security Policy
 
-The default CSP is:
+The proxy's CSP is: `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`. It lets the SPA and its WebSocket work while blocking external resources, foreign iframes and plugins. `connect-src 'self'` covers the notifications WebSocket (under CSP Level 3 it matches `ws:`/`wss:` on the page's host); bare `ws:`/`wss:` sources were removed because they allowed a socket to any host ([#1028](https://github.com/attevon-llc/OpenTranscribe/issues/1028)). If you rewrite the directive with `sub_filter`, add an explicit scheme and host. The SPA's own stricter hash-mode policy is in [Security Hardening](./security-hardening.md#content-security-policy).
 
-```text
-default-src 'self';
-script-src 'self' 'unsafe-inline';
-style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:;
-font-src 'self' data:;
-connect-src 'self';
-media-src 'self' blob:;
-worker-src 'self' blob:;
-frame-ancestors 'self';
-object-src 'none';
-base-uri 'self';
-form-action 'self';
-```
-
-This policy allows the Svelte SPA and WebSocket connections to function while blocking external resource loading, iframes from other origins, and plugin-based content.
-
-`connect-src 'self'` covers the notifications WebSocket: under CSP Level 3, `'self'` matches `ws:`/`wss:` on the page's own host. Bare `ws:`/`wss:` sources were removed because they allowed a socket to any host ([#1028](https://github.com/attevon-llc/OpenTranscribe/issues/1028)). If you rewrite this directive with `sub_filter`, match `connect-src 'self'`, and add an explicit scheme+host rather than a bare scheme.
-
-`Cross-Origin-Embedder-Policy` is deliberately **not** sent: `require-corp` would block presigned object-storage media and thumbnails. The frontend nginx sends a single `Cache-Control` per response (`no-store, ...` for HTML, `public, max-age=31536000, no-transform` for hashed static assets).
-
----
+`Cross-Origin-Embedder-Policy` is deliberately **not** sent: `require-corp` would block presigned object-storage media and thumbnails. The frontend nginx sends one `Cache-Control` per response (`no-store, ...` for HTML, `public, max-age=31536000, no-transform` for hashed assets).
 
 ## 11. Secrets Management
 
-### The `.env` File
-
-The `.env` file contains all sensitive configuration. Protect it:
-
-```bash
-# Restrict permissions
-chmod 600 .env
-
-# Verify it is in .gitignore
-grep -q "^\.env$" .gitignore && echo "OK" || echo "ADD .env TO .gitignore"
-```
-
-**Never commit `.env` to version control.** The repository includes `.env.example` as a template.
-
-### Critical Secrets
-
-Generate strong, unique values for each of these:
+Keep the environment file private (mode 600, listed in `.gitignore`, never committed); `.env.example` is the template. Generate a strong unique value for each secret:
 
 | Secret | `.env` Variable | Generation Command |
 |--------|----------------|-------------------|
@@ -425,118 +110,35 @@ Generate strong, unique values for each of these:
 | Object store root password | `MINIO_ROOT_PASSWORD` | `openssl rand -base64 24` |
 | Redis Password | `REDIS_PASSWORD` | `openssl rand -base64 24` |
 | Flower Password | `FLOWER_PASSWORD` | `openssl rand -base64 16` (required in production; a default is refused) |
-| Encryption master key | `ENCRYPTION_KEY` | `openssl rand -hex 32` (never change after first use; it decrypts every secret stored in the database, and a backup is unreadable without it) |
-| Object store encryption key | `MINIO_KMS_SECRET_KEY` | `echo "key:$(openssl rand -base64 32)"` |
+| Encryption master key | `ENCRYPTION_KEY` | `openssl rand -hex 32` (never change after first use; it decrypts every secret in the database, and a backup is unreadable without it) |
+| Object store encryption key | `MINIO_KMS_SECRET_KEY` | `echo "opentranscribe-key:$(openssl rand -base64 32)"` |
 
-### Credential Rotation
-
-Change the credential in `.env`, then recreate the stack with `./opentranscribe.sh restart`. A
-PostgreSQL password must also be changed in the database first. The per-credential steps, and the
-list of services that hold each one, are in
-[Runbooks: Credential Rotation](./credential-rotation.md#runbook-credential-rotation).
-
----
+To rotate one, change it in `.env` and run `./opentranscribe.sh restart` (change a PostgreSQL password in the database first). Steps and the services holding each credential: [Runbooks: Credential Rotation](./credential-rotation.md#runbook-credential-rotation).
 
 ## 12. Health Checks
 
-Every service in the stack has a Docker health check. These are used for startup ordering (`depends_on: condition: service_healthy`) and ongoing monitoring.
-
-| Service | Health Check | Interval | Purpose |
-|---------|-------------|----------|---------|
-| PostgreSQL | `pg_isready -U $POSTGRES_USER` | 5s | Verifies database accepts connections |
-| MinIO | `curl -f http://localhost:9000/minio/health/live` | 5s | Verifies S3 API is responsive |
-| Redis | `redis-cli ping` (with auth if configured) | 5s | Verifies Redis responds to PING |
-| OpenSearch | `curl -sS http://localhost:9200` | 5s | Verifies cluster status endpoint |
-| Backend | `python3 -I /app/scripts/http_probe.py --connect-timeout 2 --max-time 4 http://localhost:8080/health/ready` (stdlib probe; `curl -sf` only on an image without it) | 10s | Verifies the API is serving and the database schema is at head |
-| Frontend (prod) | `wget --spider -q http://127.0.0.1:8080` | 10s | Verifies static assets are served |
-| Celery Workers | `python3 scripts/celery_pool_healthcheck.py <hostname>` | 30s | Verifies the worker answers control commands and its child pool is alive |
-| Celery Beat | Newest `/app/celerybeat-schedule*` file modified < 300s ago | 30s | Verifies scheduler is writing heartbeats |
-| Flower | `python3 -I /app/scripts/http_probe.py http://127.0.0.1:5555/${FLOWER_URL_PREFIX:-flower}/healthcheck` | 30s | Verifies Flower's own healthcheck endpoint (bypasses basic auth) |
-
-### Kubernetes probes
-
-Liveness must not depend on back-end services, or a Postgres blip restarts every replica. Readiness
-checks them, and stays green while the replica is merely busy.
-
-```yaml
-livenessProbe:  { httpGet: { path: /health,       port: 8080 }, periodSeconds: 10, timeoutSeconds: 3 }
-readinessProbe: { httpGet: { path: /health/ready, port: 8080 }, periodSeconds: 5,  timeoutSeconds: 3 }
-startupProbe:   { httpGet: { path: /health/ready, port: 8080 }, periodSeconds: 10, failureThreshold: 60 }  # 600 s boot budget
-```
-
-Docker Compose keeps `/health/ready` as the backend healthcheck: it gates `depends_on:
-condition: service_healthy` and `up --wait`, and Compose never restarts a container for being unhealthy.
-
-### Monitoring Health
-
-Check all service health at once:
-
-```bash
-./opentranscribe.sh status
-# or
-./opentranscribe.sh health
-```
-
-For continuous monitoring, pipe health status to your monitoring system:
-
-```bash
-# Simple health check script
-docker inspect --format='{{.Name}}: {{.State.Health.Status}}' \
-  $(docker ps -q --filter "label=com.docker.compose.project=opentranscribe")
-```
-
----
+Every service has a Docker health check, used for startup ordering (`depends_on: condition: service_healthy`) and monitoring. The commands, intervals and what each proves are in [Check services, containers, GPU, database and search](./monitoring-service-checks.md); Kubernetes probes (`/health` liveness, `/health/ready` readiness) are in [Scaling and sizing](./scaling-and-sizing.md#5-probe-settings). Check everything at once with `./opentranscribe.sh status` or `./opentranscribe.sh health`.
 
 ## 13. Production Startup
 
-### Full Startup Procedure
-
 ```bash
-# 1. Fix model cache permissions
-./scripts/ops/fix-model-permissions.sh
-
-# 2. Pre-download models (if not already cached)
-./opentranscribe.sh download-models
-
-# 3. Start the production stack (checks the required secrets first)
-./opentranscribe.sh start
-
-# 4. Verify all services are healthy
-./opentranscribe.sh status
-
-# 5. Check logs for errors (read `migrate` first if the backend does not start)
-./opentranscribe.sh logs migrate
-./opentranscribe.sh logs backend
-./opentranscribe.sh logs celery-worker
+./scripts/ops/fix-model-permissions.sh        # 1. model cache permissions
+./opentranscribe.sh download-models           # 2. models, if not cached
+./opentranscribe.sh start                     # 3. start (checks the required secrets first)
+./opentranscribe.sh status                    # 4. every service healthy
+./opentranscribe.sh logs migrate              # 5. read migrate first if the backend does not start
 ```
 
-From a git checkout, `./opentr.sh start prod` replaces step 3, and `./opentr.sh status` / `logs`
-replace steps 4 and 5.
+From a checkout, `./opentr.sh start prod`, `status` and `logs` replace steps 3 to 5.
 
 ### Verifying the Deployment
 
-After startup, verify each component:
-
-```bash
-# Backend API
-curl -k https://transcribe.example.com/health
-
-# Frontend
-curl -k -o /dev/null -s -w "%{http_code}" https://transcribe.example.com/
-
-# OpenSearch (from inside Docker network)
-docker exec opentranscribe-backend python3 -I /app/scripts/http_probe.py --print-body http://opensearch:9200/_cluster/health | python3 -m json.tool
-
-# GPU worker
-docker exec opentranscribe-celery-worker nvidia-smi
-```
+`curl -k https://transcribe.example.com/health` (backend) and `curl -k -o /dev/null -s -w "%{http_code}" https://transcribe.example.com/` (frontend); the engine with `./opentr.sh engine healthcheck --ready`; OpenSearch from inside the network with `docker exec opentranscribe-backend python3 -I /app/scripts/http_probe.py --print-body http://opensearch:9200/_cluster/health`.
 
 ### Post-Deployment
 
-1. **Sign in as the bootstrap admin** -- On first start the backend creates a `super_admin` from `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`. In production, leaving the password empty generates a random one that is logged once at startup (and forces a password change at first login); read it with `./opentranscribe.sh logs backend`.
-2. **Configure authentication** -- Navigate to Settings and configure your preferred authentication method(s).
-3. **Test a transcription** -- Upload a short audio file and verify the full pipeline (upload, transcription, diarization, search indexing).
-4. **Set up monitoring** -- Configure alerting on container health checks and disk usage.
-5. **Schedule backups** -- Add `./opentranscribe.sh backup` to cron for automated database backups.
-
----
+1. **Sign in as the bootstrap admin.** On first start the backend creates a `super_admin` from `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD`. In production an empty password generates a random one, logged once at startup (read it with `./opentranscribe.sh logs backend`) and forced to change at first login.
+2. **Configure authentication** in Settings.
+3. **Test a transcription** with a short file through the full pipeline (upload, transcription, diarization, search indexing).
+4. **Set up monitoring** and alerts on health and disk usage ([Monitoring](./monitoring.md)).
+5. **Schedule backups** with `./opentranscribe.sh backup` in cron.

@@ -122,8 +122,8 @@ findings because they ship different base-image packages.
 - **Unique Feature**: EPSS (Exploit Prediction Scoring System) scores
 
 #### Hadolint
-- **Purpose**: Dockerfile linter
-- **Scope**: The component's Dockerfile (`Dockerfile.prod`, `Dockerfile.lite`, `docs-site/Dockerfile.prod`)
+- **Purpose**: Dockerfile linter (v2.17.0, pinned once for the commit hook and the scan)
+- **Scope**: The component's Dockerfile (`backend/Dockerfile.prod`, which builds both the CUDA image and the lite image as `--target lite`, `frontend/Dockerfile.prod` and `docs-site/Dockerfile.prod`)
 
 #### Dockle
 - **Purpose**: Docker best practices and security linter
@@ -140,7 +140,7 @@ findings because they ship different base-image packages.
 ### Severity levels
 
 - **CRITICAL**: Requires immediate attention for direct dependencies
-- **HIGH**: Should be addressed in near-term updates
+- **HIGH**: Should be addressed in near-term updates. The release scan fails on any HIGH or CRITICAL finding that has a published fix (`FAIL_ON_FIXABLE_HIGH`); unfixable ones are reported, not blocking
 - **MEDIUM**: Monitored and addressed in regular updates
 - **LOW**: Informational, addressed when convenient
 
@@ -154,3 +154,7 @@ Not all reported vulnerabilities pose actual risk to OpenTranscribe. We assess:
 4. **What's the EPSS score?** - Exploit Prediction Scoring System probability
 
 See `security/reports/SECURITY-ADVISORY.md` for detailed risk assessments of current vulnerabilities.
+
+### Findings recorded as fixed or not affected (VEX)
+
+FFmpeg is built from the upstream release (`backend/docker/ffmpeg.sh`). A fix can be backported to the branch we build while the NVD range names only the later major, or a CVE can sit in a component our minimal build does not compile; a scanner matching by version still reports it. `security/vex/ffmpeg.openvex.json` is an [OpenVEX](https://github.com/openvex/spec) document recording each such CVE as `fixed` or `not_affected` for exactly the FFmpeg version we ship (`pkg:generic/ffmpeg@<version>`). Today it records CVE-2026-135736 (vf_deband) and CVE-2026-135743 (af_dynaudnorm) as `not_affected` in FFmpeg 9.1: neither filter is compiled in. `scripts/security/security-scan.sh` passes every `security/vex/*.openvex.json` to grype with `--vex` (the finding stays under `ignoredMatches` in the JSON report); apply it to your own scan with `grype --vex security/vex/ffmpeg.openvex.json davidamacey/opentranscribe-backend:latest`. A statement covers one FFmpeg version only: `backend/tests/unit/tooling/test_grype_vex.py` fails when the pin changes, so each is reviewed before a new FFmpeg ships.

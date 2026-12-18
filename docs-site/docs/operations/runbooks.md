@@ -3,30 +3,14 @@ title: Operational Runbooks
 description: Step-by-step procedures for common production scenarios
 ---
 
-This page provides step-by-step procedures for diagnosing and resolving common production issues in OpenTranscribe.
+Step-by-step procedures for common production problems.
 
 :::info[Which script and which compose command?]
-The commands lead with the script of an **installed** deployment, `./opentranscribe.sh`
-(`start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `backup`, `restore`,
-`health`). From a **git checkout** use `./opentr.sh` for the same jobs (`./opentr.sh logs backend`,
-`./opentr.sh restart-backend`). Never run a bare `docker compose` in either: it misses the overlay
-files your stack was started with and can attach to a different database or storage volume.
+Commands lead with the script of an **installed** deployment, `./opentranscribe.sh` (`start`, `stop`, `restart`, `status`, `logs [service]`, `shell [service]`, `backup`, `restore`, `health`). From a **git checkout** use `./opentr.sh` (`./opentr.sh logs backend`, `./opentr.sh restart-backend`). Never run a bare `docker compose` in either: it misses the overlay files your stack was started with and can attach to a different database or storage volume.
 
-When a runbook needs a Docker Compose command with no script wrapper (`exec`, `ps`, a restart of one
-service), run it against the files your stack uses:
+For a Compose command with no script wrapper (`exec`, `ps`), use the files your stack uses: `DC="docker compose $(./opentranscribe.sh compose-files 2>/dev/null)"`. In a checkout, `./opentr.sh restart-backend --only <service>` replaces `$DC restart <service>`, and `./opentr.sh shell <service>` replaces `$DC exec <service> ...`.
 
-```bash
-DC="docker compose $(./opentranscribe.sh compose-files 2>/dev/null)"
-$DC ps
-```
-
-In a checkout, `./opentr.sh restart-backend --only <service>` replaces `$DC restart <service>`, and
-`./opentr.sh shell <service>` replaces `$DC exec <service> ...`.
-
-`restart` of one service does **not** re-read `.env`: Docker Compose fixes a container's
-environment when it is created (see the `docker compose restart` reference). After you change `.env`,
-use `./opentranscribe.sh restart` (it takes the stack down and up again, so containers are
-recreated), or `./opentr.sh stop` then `./opentr.sh start dev|prod` in a checkout.
+`restart` of one service does **not** re-read `.env` (Compose fixes a container's environment at creation). After changing `.env`, use `./opentranscribe.sh restart`, or `./opentr.sh stop` then `./opentr.sh start dev|prod`.
 :::
 
 ---
@@ -63,105 +47,30 @@ Runbook: Database Connection Issues, Runbook: OpenSearch Index Corruption, Runbo
 **Symptoms**: Running `./opentranscribe.sh start` fails. One or more containers exit immediately or enter a restart loop. The frontend or backend is unreachable.
 
 **Diagnosis**:
-1. Check which services are failing:
-   ```bash
-   ./opentranscribe.sh status
-   $DC ps -a
-   ```
-2. Check logs for the failing service. A service that waits for `migrate` never starts when the
-   migration fails, so read `migrate` first:
-   ```bash
-   ./opentranscribe.sh logs migrate
-   ./opentranscribe.sh logs backend
-   ./opentranscribe.sh logs frontend
-   ./opentranscribe.sh logs postgres
-   ```
-3. Check for port conflicts:
-   ```bash
-   # Check if ports are already in use
-   ss -tlnp | grep -E '5173|5174|5175|5179|5180'
-   ```
-4. Verify the `.env` file exists and is valid:
-   ```bash
-   # Check for syntax errors (no spaces around =, no missing quotes)
-   cat .env | grep -n "= \|^ \|^\t"
-   ```
-5. Check Docker daemon is running:
-   ```bash
-   docker info
-   ```
+
+1. `./opentranscribe.sh status` and `$DC ps -a` show which services fail.
+2. Read the logs of the failing service; a service that waits for `migrate` never starts when the migration fails, so read `migrate` first: `./opentranscribe.sh logs migrate`, then `backend`, `frontend`, `postgres`.
+3. Port conflicts: `ss -tlnp | grep -E '5173|5174|5175|5179|5180'`.
+4. `.env` exists and is valid (no spaces around `=`, no missing quotes); `diff .env .env.example` shows missing variables.
+5. `docker info` shows whether the daemon runs; `docker stats --no-stream` shows resource limits when containers keep restarting.
 
 **Resolution**:
 
-*If a port is in use:*
+- *Port in use:* find it with `lsof -i:5174`. If it is another OpenTranscribe stack (including a `--fresh` deployment), stop it properly (`./opentranscribe.sh stop`; in a checkout `./opentr.sh stop`, or `./opentr.sh stop --fresh <name>`), or change the port in `.env` (`BACKEND_PORT=5184`). Never `kill` a container process: a SIGKILL mid-task can wedge a CUDA context and require a machine restart.
+- *Backend fails on startup:* `./opentranscribe.sh logs backend | tail -50` names the missing variable or refused setting.
+- *Docker daemon:* `sudo systemctl restart docker`, then `./opentranscribe.sh restart`.
 
-```bash
-# Find what is using the port
-lsof -i:5174
-
-# If it's another OpenTranscribe stack (including a --fresh deployment), stop
-# it properly instead of killing the PID directly:
-./opentranscribe.sh stop
-# (checkout: ./opentr.sh stop, or for a --fresh deployment ./opentr.sh stop --fresh <name>)
-# Never `kill`/`kill -9` a container process directly -- a SIGKILL mid-task
-# can wedge a CUDA context and require a machine restart to recover the GPU.
-
-# Or change the port in .env
-BACKEND_PORT=5184
-```
-
-*If the backend fails on startup (missing env var, refused setting):*
-
-```bash
-# Check the specific error in logs
-./opentranscribe.sh logs backend | tail -50
-
-# Common fix: ensure .env has all required variables
-diff .env .env.example
-```
-
-*If containers keep restarting:*
-
-```bash
-# Check exit codes
-$DC ps -a
-
-# Check for resource constraints
-docker stats --no-stream
-```
-
-*If Docker daemon issues:*
-
-```bash
-sudo systemctl restart docker
-./opentranscribe.sh restart
-```
-
-**Prevention**:
-- Keep `.env` in sync with `.env.example` when upgrading
-- Test configuration changes in development before production
-- Use `./opentranscribe.sh status` after starting to verify all services are healthy
-
----
+**Prevention**: keep `.env` in sync with `.env.example` when upgrading, test configuration changes in development, and run `./opentranscribe.sh status` after starting.
 
 ---
 
 ## Runbook: Rolling back past self-service erasure
 
-**When**: you are rolling the application back to a release before self-service account erasure,
-or downgrading the migration that added it (`v455`).
+**When**: you are rolling back to a release before self-service account erasure, or downgrading the migration that added it (`v455`). Older code ignores the new ledger columns and treats a waiting self-service request as an ordinary deferred erasure, so it would erase the account **early**.
 
-**Why it matters**: older code ignores the new ledger columns and treats a waiting self-service
-request as an ordinary deferred erasure, so it would erase the account **early**.
-
-1. Turn the feature off: switch off **Self-service account erasure** in
-   **Settings > Privacy & Redaction** (super administrator), or `PUT /api/admin/self-erasure` with `{"enabled": false}`.
-   New requests are refused (404).
-2. List the open requests (ledger entries with `status = deferred` and `deferred_reason =
-   grace_period`) and either let them run or ask the people to cancel from **Settings > Profile & Security**.
-3. Only when none are open, downgrade. The downgrade **refuses** while any request is open, and
-   deletes cancelled requests (their status does not exist in the old schema).
-4. Then roll the code back.
+1. Switch off **Self-service account erasure** in **Settings > Privacy & Redaction** (super administrator), or `PUT /api/admin/self-erasure` with `{"enabled": false}`. New requests are refused (404).
+2. List the open requests (ledger entries with `status = deferred` and `deferred_reason = grace_period`) and let them run, or ask the people to cancel in **Settings > Profile & Security**.
+3. Downgrade only when none are open: it **refuses** while any is open, and deletes cancelled requests (their status does not exist in the old schema). Then roll the code back.
 
 Worst-case execution lag after a waiting period ends is one reconciliation pass (daily by default).
 
@@ -173,61 +82,23 @@ Runbook: Credential Rotation: see [Rotate credentials and secrets](./credential-
 
 **Symptoms**: AI models are corrupted, producing garbled output, or you need to switch to a different model version. Or you want to force a fresh download after a failed partial download.
 
-**Diagnosis**:
-1. Check current model cache:
-   ```bash
-   ls -la ${MODEL_CACHE_DIR:-./models}/engine/
-   ./opentr.sh engine models status      # source checkout: verified | stale | unverified | failed per set
-   ```
-2. Check for incomplete downloads (very small files, lock files):
-   ```bash
-   find ${MODEL_CACHE_DIR:-./models} -name "*.lock" -o -name "*.incomplete"
-   ```
+**Diagnosis**: `ls -la ${MODEL_CACHE_DIR:-./models}/engine/` and `./opentr.sh engine models status` (source checkout: `verified`, `stale`, `unverified` or `failed` per set); look for lock or partial files with `find ${MODEL_CACHE_DIR:-./models} -name "*.lock" -o -name "*.incomplete"`.
 
 **Resolution**:
-
-*Re-download a specific model type:*
 
 ```bash
 # Re-pull one engine model set (refuses a file that differs from its pinned sha256)
 ./opentr.sh engine models pull --set diar && ./opentr.sh engine models verify --set diar
 
-# Clear all of the engine's models (ENGINE_MODELS_DIR if set); the engine is not ready and
-# jobs fail until they are provisioned again with ./scripts/ops/download-models.sh
-rm -rf ${MODEL_CACHE_DIR:-./models}/engine/
-
-# Clear sentence transformer models
-rm -rf ${MODEL_CACHE_DIR:-./models}/sentence-transformers/
-
-```
-
-*Re-download all models:*
-
-```bash
-# Stop services
+# Re-download everything: stop, clear the cache, fix permissions, provision again, start
 ./opentranscribe.sh stop
-
-# Clear the entire model cache
 rm -rf ${MODEL_CACHE_DIR:-./models}/*
-
-# Fix permissions
 ./scripts/ops/fix-model-permissions.sh
-
-# Provision the engine's models again, then restart (the engine is not ready without them)
-./opentranscribe.sh download-models
+./opentranscribe.sh download-models      # the engine is not ready without its models
 ./opentranscribe.sh start
 ```
 
-*Pre-download models for offline deployment:*
-
-```bash
-./opentranscribe.sh download-models
-```
-
-**Prevention**:
-- Verify model downloads completed successfully after first startup
-- Use stable network connections for initial model downloads
-- For air-gapped environments, pre-download models on an internet-connected machine and transfer via `rsync`
+`./opentranscribe.sh download-models` also pre-downloads models for an offline deployment; transfer them to an air-gapped host with `rsync`. Clearing only `${MODEL_CACHE_DIR:-./models}/engine/` makes the engine not ready and jobs fail until it is provisioned again.
 
 ---
 
@@ -236,69 +107,28 @@ rm -rf ${MODEL_CACHE_DIR:-./models}/*
 **Symptoms**: The UI does not update in real-time after uploading files. Progress bars do not animate. Transcription completes but the UI still shows "Processing". Browser console shows WebSocket errors.
 
 **Diagnosis**:
-1. Check browser developer console (F12) for WebSocket errors:
-   - Look for `WebSocket connection to 'ws://...' failed`
-   - Look for `ERR_CONNECTION_REFUSED` or `403 Forbidden`
-2. Verify the backend WebSocket endpoint is reachable:
-   ```bash
-   # Test with wscat (install: npm install -g wscat)
-   wscat -c ws://localhost:5174/api/ws
-   ```
-3. Check backend logs for WebSocket errors:
-   ```bash
-   ./opentranscribe.sh logs backend | grep -i "websocket\|ws\|upgrade"
-   ```
-4. If using NGINX (production), check NGINX logs:
-   ```bash
-   ./opentranscribe.sh logs nginx | grep -i "websocket\|upgrade"
-   ```
+
+1. The browser console (F12) shows `WebSocket connection to 'ws://...' failed`, `ERR_CONNECTION_REFUSED` or `403 Forbidden`.
+2. Test the endpoint: `wscat -c ws://localhost:5174/api/ws`.
+3. `./opentranscribe.sh logs backend | grep -i "websocket\|upgrade"`, and with NGINX `./opentranscribe.sh logs nginx`.
 
 **Resolution**:
 
-*If running in development (no NGINX):*
+- *Development (no NGINX):* `curl http://localhost:5174/health/ready`, restart the backend (`$DC restart backend`), hard-refresh the browser.
+- *Production:* NGINX must proxy `/api/ws` with the upgrade headers and a long read timeout (the shipped `nginx/site.conf.template` does):
 
-1. Verify the backend is running and healthy:
-   ```bash
-   curl http://localhost:5174/health/ready
-   ```
-2. Restart the backend:
-   ```bash
-   $DC restart backend
-   ```
-3. Hard-refresh the browser (`Ctrl+Shift+R`)
+  ```nginx
+  location /api/ws {
+      proxy_pass http://backend:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "upgrade";
+      proxy_read_timeout 86400;
+  }
+  ```
 
-*If running in production (with NGINX):*
-
-1. Verify NGINX is configured for WebSocket proxying. The configuration should include:
-   ```nginx
-   location /api/ws {
-       proxy_pass http://backend:8080;
-       proxy_http_version 1.1;
-       proxy_set_header Upgrade $http_upgrade;
-       proxy_set_header Connection "upgrade";
-       proxy_set_header Host $host;
-       proxy_read_timeout 86400;
-   }
-   ```
-2. Check that `proxy_read_timeout` is set high enough (WebSocket connections are long-lived)
-3. Restart NGINX:
-   ```bash
-   $DC restart nginx
-   ```
-
-*If WebSocket connects but no updates arrive:*
-
-1. Check that the Celery worker is sending notifications:
-   ```bash
-   ./opentranscribe.sh logs celery-worker | grep -i "notification\|websocket\|send"
-   ```
-2. Check Redis pub/sub (used for WebSocket message passing):
-   ```bash
-   $DC exec redis sh -c 'redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} ping'
-   ```
+- *Connects but no updates:* check that the worker sends notifications (`./opentranscribe.sh logs celery-worker | grep -i "notification\|websocket"`) and Redis answers (`$DC exec redis sh -c 'redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} ping'`), since Redis pub/sub carries the messages.
 
 **Prevention**:
 - In production, always use the provided NGINX configuration which includes WebSocket support
-- Set `proxy_read_timeout` to at least 86400 (24 hours) for WebSocket connections
-- Monitor WebSocket connection counts in production
 - Test WebSocket functionality after any NGINX configuration changes

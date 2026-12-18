@@ -2,6 +2,7 @@
 title: "Cloud transcription providers"
 description: "Cloud transcription providers"
 ---
+{/*shot: settings-cloud-asr-providers*/}
 
 Part of [features/transcription](./transcription.md).
 

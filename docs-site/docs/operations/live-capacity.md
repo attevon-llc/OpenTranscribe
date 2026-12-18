@@ -1,8 +1,7 @@
 ---
+title: Live capacity
 description: How many live transcription sessions a card can serve, why the shipped numbers are provisional, and how to measure your own card with ot-engine-bench live-capacity.
 ---
-
-# Live capacity
 
 Each live engine has a number of **slots**: how many live sessions it serves at once on one card.
 One more session is told **No free slot right now**. The slots are engine settings:
@@ -170,9 +169,7 @@ labels on time while a batch queue runs:
 
   Nothing running is stopped: every step acts on idle memory or on the next unit. Only when all
   three fail is the session told **busy (vram)**, and the engine logs `live session refused` with
-  what was tried (models unloaded, batch sizes halved, how long it waited). This is the
-  priority-with-preemption shape of Kubernetes' Pod Priority and Preemption and of vLLM's
-  scheduler under KV-cache pressure, applied at batch unit boundaries.
+  what was tried (models unloaded, batch sizes halved, how long it waited).
 - **Read the effect** on the engine's `/metrics`: `ot_engine_live_chunk_latency_seconds` (a live
   window, queued to answered), `ot_engine_live_diar_tick_seconds` (a live diarization tick), and
   `ot_engine_model_queue_seconds{class="live"}`.
@@ -187,5 +184,3 @@ See also [Engine, live sessions](./live-engine.md#live-sessions) and
 | 2026-12-08 | RTX A6000 | `ot-engine-bench live-capacity --profile a6000-48g`, 180 s per run, 2 runs per count, client partial lag p95 bound 1500 ms | Parakeet 2 sessions (3 broke: p95 1842 ms), Whisper 1 session (2 broke: p95 1640 ms). Equal to the provisional values; the profile now says `capacity_source = "measured"` for these two slots |
 | 2026-12-08 | RTX A6000 | 2 live sessions of 600 s beside 60 batch files (119,625 s of audio), static control, after live windows were made to skip the batch queue | Batch ran at 86 % of its solo speed (330x against 382x real time). Live first word p95 4.88 s, end of utterance to final p95 3.95 s, speaker label p50 4.6 s, no committed word changed. Live queue wait stayed at 0.5 ms p95; while the batch ran, first word p95 was 5.76 s and it returned to 2.86 s after the batch drained |
 | 2026-12-08 | RTX A6000 | Same run with `live.control = "aimd"` (Parakeet budget 500 ms) | Batch ran at 92 % of solo speed, but live first word p95 while the batch ran was 6.93 s against 5.76 s, and end of utterance to final p95 5.20 s against 3.95 s. No better for live, so `static` stays the default |
-
-The 3080 Ti figures from before the queue change were first word p95 13.26 s and end of utterance to final p95 14.94 s beside a batch queue (a different card, so the improvement is the change and the card together).

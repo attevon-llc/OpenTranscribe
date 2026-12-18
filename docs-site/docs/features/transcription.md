@@ -1,5 +1,6 @@
 ---
 ---
+{/*shot: settings-asr-engine*/}
 
 # Transcription Engine
 
@@ -167,12 +168,6 @@ Improve transcription accuracy for domain-specific terminology by adding custom 
 Exports are covered in [Document export](../user-guide/exporting-transcripts.md#document-export-word-and-pdf) and
 [Uploading Files: Export Options](../user-guide/exporting-transcripts.md#export-options). Everything in the
 interface is also available through the REST API.
-
-## Next Steps
-
-- [GPU Setup](../installation/gpu-setup.md) - Enable GPU acceleration
-- [First Transcription](../getting-started/first-transcription.md) - Try it out
-- [Speaker Diarization](./speaker-diarization.md) - Add speaker detection
 
 ## Cloud speech-to-text providers: setup and checks
 

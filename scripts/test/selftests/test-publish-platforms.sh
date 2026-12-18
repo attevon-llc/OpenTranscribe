@@ -50,6 +50,7 @@ SUBJECT_FILES=(
     scripts/security/security-scan.sh
     scripts/lib/manifest_platform_check.py
     scripts/lib/component-builds.sh
+    scripts/lib/docker-build-push/platforms.sh
     scripts/release/80-publish.sh
     scripts/release/85-smoke.sh
     scripts/release/90-promote.sh
@@ -566,7 +567,7 @@ else
 fi
 # MUST-STAY-CLEAN: with PLATFORMS unset, local mode must still follow the daemon, or
 # pointing DOCKER_CONTEXT at a native arm64 builder would stop working.
-if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/build/docker-build-push.sh" |
+if [ "$(grep -A12 '^build_platforms()' "$REPO_ROOT/scripts/lib/docker-build-push/platforms.sh" |
     grep -c "docker version --format")" -gt 0 ]; then
     ok "with PLATFORMS unset, local mode still derives the arch from the daemon it is pointed at"
 else

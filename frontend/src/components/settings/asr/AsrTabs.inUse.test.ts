@@ -7,6 +7,9 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 vi.mock('$lib/api/asrSettings', () => mocks.asrSettingsModule());
 vi.mock('$lib/api/transcriptionSettings', () => mocks.transcriptionSettingsModule());
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import { asrApi, speakerApi, ASR_PROVIDERS, asrConfig } from '$testMocks/asrTabsFixtures';
 import { toastStore } from '$stores/toast';
 import AsrTabsHost from './AsrTabsTestHost.svelte';

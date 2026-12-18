@@ -17,6 +17,9 @@ vi.mock('$lib/api/adminSettings', () => ({
   },
 }));
 
+vi.mock('$lib/api/registrySettings', async () =>
+  (await import('$testMocks/authSettingsMocks')).emptyRegistrySettingsMock()
+);
 import AdminTaskHealthPanel, { type ConfirmRequest } from './AdminTaskHealthPanel.svelte';
 import { defined } from '$testMocks/defined';
 

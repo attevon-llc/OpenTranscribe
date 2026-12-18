@@ -7293,5 +7293,12 @@
   "orgAudit.event.requestReceived": "Received a data subject request",
   "orgAudit.event.requestStatusChanged": "Changed the status of a data subject request",
   "orgAudit.event.profileDeleted": "Deleted a speaker profile",
-  "orgAudit.event.profileViewed": "Viewed a speaker profile"
+  "orgAudit.event.profileViewed": "Viewed a speaker profile",
+  "settings.registry.envSuppliedNote": "Set in .env and not yet saved here: {{names}}. A value you save here replaces the .env value.",
+  "settings.registry.saved": "Saved.",
+  "settings.registry.saveFailed": "Could not save the setting.",
+  "settings.registry.useDefault": "Use .env or default",
+  "settings.registry.source.database": "Saved here",
+  "settings.registry.source.env": "Set in .env",
+  "settings.registry.source.default": "Coded default"
 }

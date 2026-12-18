@@ -7382,5 +7382,12 @@
   "orgAudit.event.requestReceived": "Ha ricevuto una richiesta di un interessato",
   "orgAudit.event.requestStatusChanged": "Ha modificato lo stato della richiesta di un interessato",
   "orgAudit.event.profileDeleted": "Ha eliminato un profilo parlante",
-  "orgAudit.event.profileViewed": "Ha visualizzato un profilo parlante"
+  "orgAudit.event.profileViewed": "Ha visualizzato un profilo parlante",
+  "settings.registry.envSuppliedNote": "Impostato in .env e non ancora salvato qui: {{names}}. Un valore salvato qui sostituisce quello di .env.",
+  "settings.registry.saved": "Salvato.",
+  "settings.registry.saveFailed": "Impossibile salvare l'impostazione.",
+  "settings.registry.useDefault": "Usa .env o il valore predefinito",
+  "settings.registry.source.database": "Salvato qui",
+  "settings.registry.source.env": "Impostato in .env",
+  "settings.registry.source.default": "Valore predefinito del codice"
 }

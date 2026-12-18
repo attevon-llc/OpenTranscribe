@@ -7204,5 +7204,12 @@
   "orgAudit.event.requestReceived": "정보주체 요청을 접수했습니다",
   "orgAudit.event.requestStatusChanged": "정보주체 요청의 상태를 변경했습니다",
   "orgAudit.event.profileDeleted": "화자 프로필을 삭제했습니다",
-  "orgAudit.event.profileViewed": "화자 프로필을 조회했습니다"
+  "orgAudit.event.profileViewed": "화자 프로필을 조회했습니다",
+  "settings.registry.envSuppliedNote": ".env에 설정되어 있고 아직 여기에 저장되지 않음: {{names}}. 여기서 저장한 값이 .env 값보다 우선합니다.",
+  "settings.registry.saved": "저장했습니다.",
+  "settings.registry.saveFailed": "설정을 저장하지 못했습니다.",
+  "settings.registry.useDefault": ".env 또는 기본값 사용",
+  "settings.registry.source.database": "여기에 저장됨",
+  "settings.registry.source.env": ".env에서 설정",
+  "settings.registry.source.default": "코드 기본값"
 }

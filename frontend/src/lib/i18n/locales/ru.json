@@ -7471,5 +7471,12 @@
   "orgAudit.event.requestReceived": "Получен запрос субъекта данных",
   "orgAudit.event.requestStatusChanged": "Изменён статус запроса субъекта данных",
   "orgAudit.event.profileDeleted": "Удалён профиль спикера",
-  "orgAudit.event.profileViewed": "Просмотрен профиль спикера"
+  "orgAudit.event.profileViewed": "Просмотрен профиль спикера",
+  "settings.registry.envSuppliedNote": "Задано в .env и ещё не сохранено здесь: {{names}}. Значение, сохранённое здесь, заменяет значение из .env.",
+  "settings.registry.saved": "Сохранено.",
+  "settings.registry.saveFailed": "Не удалось сохранить настройку.",
+  "settings.registry.useDefault": "Использовать .env или значение по умолчанию",
+  "settings.registry.source.database": "Сохранено здесь",
+  "settings.registry.source.env": "Задано в .env",
+  "settings.registry.source.default": "Значение по умолчанию в коде"
 }

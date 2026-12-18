@@ -7649,5 +7649,12 @@
   "orgAudit.event.requestReceived": "استلم طلب صاحب بيانات",
   "orgAudit.event.requestStatusChanged": "غيّر حالة طلب صاحب بيانات",
   "orgAudit.event.profileDeleted": "حذف ملف متحدث",
-  "orgAudit.event.profileViewed": "اطّلع على ملف متحدث"
+  "orgAudit.event.profileViewed": "اطّلع على ملف متحدث",
+  "settings.registry.envSuppliedNote": "مضبوط في ⁦.env⁩ ولم يُحفظ هنا بعد: ⁦{{names}}⁩. القيمة التي تحفظها هنا تحل محل قيمة ⁦.env⁩.",
+  "settings.registry.saved": "تم الحفظ.",
+  "settings.registry.saveFailed": "تعذر حفظ الإعداد.",
+  "settings.registry.useDefault": "استخدام ⁦.env⁩ أو القيمة الافتراضية",
+  "settings.registry.source.database": "محفوظ هنا",
+  "settings.registry.source.env": "مضبوط في ⁦.env⁩",
+  "settings.registry.source.default": "القيمة الافتراضية في الشيفرة"
 }

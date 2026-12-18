@@ -35,6 +35,7 @@
   import LLMSummaryToggles from './llm/LLMSummaryToggles.svelte';
   import LLMTaskAssignments from './llm/LLMTaskAssignments.svelte';
   import ReplaceKeyDialog from './llm/ReplaceKeyDialog.svelte';
+  import RegistryEnvNote from './RegistryEnvNote.svelte';
 
   export let onSettingsChange: (() => void) | null = null;
   export let isAdmin: boolean = false;
@@ -355,6 +356,7 @@
 </script>
 
 <div class="llm-settings provider-panel">
+  <RegistryEnvNote page="llm" />
   {#if loading}
     <SettingsSkeleton variant="dashboard" label={$t('common.loading')} />
   {:else if loadError}

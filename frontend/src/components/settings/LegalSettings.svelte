@@ -9,6 +9,7 @@
   import { onMount } from 'svelte';
   import { t, locale } from '$stores/locale';
   import LegalDocumentViewer from '$components/legal/LegalDocumentViewer.svelte';
+  import RegistryFields from '$components/settings/RegistryFields.svelte';
   import LegalProcessingGateCard from '$components/settings/LegalProcessingGateCard.svelte';
   import LegalOrgAcceptance from '$components/settings/LegalOrgAcceptance.svelte';
   import CursorPager from '$components/ui/CursorPager.svelte';
@@ -84,9 +85,12 @@
   }
 
   const fmt = (iso: string | null) => formatDateTime(iso, '', $locale);
+  const REGISTRY_NAMES = ['ABUSE_CONTACT_EMAIL'];
 </script>
 
 <p class="legal-note">{$t('legal.settings.officialText')}</p>
+
+<RegistryFields names={REGISTRY_NAMES} />
 
 <ul class="legal-list" data-testid="legal-doc-list">
   {#each docs as doc (doc.key)}

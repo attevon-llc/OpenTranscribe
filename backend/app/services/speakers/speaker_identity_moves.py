@@ -24,11 +24,13 @@ from sqlalchemy.orm import Session
 
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
-from app.models.speaker import SpeakerClusterMember
-from app.models.speaker import SpeakerProfile
 from app.services.speakers.speaker_cleanup import SpeakerImpact
+from app.services.speakers.speaker_cleanup_queries import delete_cluster_members
+from app.services.speakers.speaker_cleanup_queries import remaining_member_ids
 from app.services.speakers.speaker_identity_rules import record_unassignment
 from app.services.speakers.speaker_identity_rules import speaker_blocked_from_profile
+from app.services.speakers.speaker_lookup_queries import profile_name
+from app.services.speakers.speaker_lookup_queries import profile_name_and_uuid
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.services.speakers.speaker_rename_tracker import SpeakerRenameTracker
 from app.utils.speaker_identity_detail import ORIGIN_CLUSTER_JOIN
@@ -59,7 +61,7 @@ def unlink_from_profile(
     """
     from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
-    name = db.query(SpeakerProfile.name).filter(SpeakerProfile.id == int(profile_id)).scalar()
+    name = profile_name(db, int(profile_id))
     unlinked: set[int] = set()
     for speaker in speakers:
         if speaker.profile_id is None or int(speaker.profile_id) != int(profile_id):
@@ -110,11 +112,7 @@ def join_cluster_identity(
     profile_id = cluster.promoted_to_profile_id
     if profile_id is None or speaker_blocked_from_profile(db, int(speaker.id), int(profile_id)):
         return set()
-    profile_row = (
-        db.query(SpeakerProfile.name, SpeakerProfile.uuid)
-        .filter(SpeakerProfile.id == int(profile_id))
-        .first()
-    )
+    profile_row = profile_name_and_uuid(db, int(profile_id))
     if profile_row is None:
         return set()
     name, profile_uuid = profile_row
@@ -166,20 +164,9 @@ def detach_from_cluster(
     ``user_id`` is the person unassigning them, for the identity history.
     """
     remove_ids = sorted({int(s.id) for s in speakers})
-    remaining = [
-        int(r[0])
-        for r in db.query(SpeakerClusterMember.speaker_id)
-        .filter(
-            SpeakerClusterMember.cluster_id == cluster.id,
-            SpeakerClusterMember.speaker_id.notin_(remove_ids),
-        )
-        .all()
-    ]
+    remaining = remaining_member_ids(db, int(cluster.id), remove_ids)
     impact = SpeakerImpact(owner_ids={int(cluster.user_id)}, cluster_uuids={str(cluster.uuid)})
-    db.query(SpeakerClusterMember).filter(
-        SpeakerClusterMember.cluster_id == cluster.id,
-        SpeakerClusterMember.speaker_id.in_(remove_ids),
-    ).delete(synchronize_session="fetch")
+    delete_cluster_members(db, int(cluster.id), remove_ids)
     for speaker in speakers:
         if speaker.cluster_id is not None and int(speaker.cluster_id) == int(cluster.id):
             speaker.cluster_id = None

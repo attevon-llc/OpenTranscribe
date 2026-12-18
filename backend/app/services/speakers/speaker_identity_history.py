@@ -16,36 +16,17 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy import bindparam
-from sqlalchemy import delete
-from sqlalchemy import text
-from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.types import Integer
-
 from app.models.speaker_identity_event import EVENT_KINDS
-from app.models.speaker_identity_event import PURGE_SWITCH
 from app.models.speaker_identity_event import SpeakerIdentityEvent
+from app.services.speakers.speaker_identity_history_queries import delete_voiceprint_events
+from app.services.speakers.speaker_identity_history_queries import file_owner_row
+from app.services.speakers.speaker_identity_history_queries import insert_bulk_events
+from app.services.speakers.speaker_identity_history_queries import profile_refs
+from app.services.speakers.speaker_identity_history_queries import recent_events
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
     from sqlalchemy.sql import Select
-
-
-_BULK_INSERT = text(
-    """
-    INSERT INTO speaker_identity_event
-        (uuid, speaker_id, organization_id, kind, actor_kind, actor_user_id, origin, voiceprint,
-         detail, created_at)
-    SELECT gen_random_uuid(), s.id, s.organization_id, :kind,
-           CASE WHEN CAST(:user_id AS integer) IS NULL THEN 'system' ELSE 'user' END,
-           CAST(:user_id AS integer), :origin, false, :detail, now()
-    FROM speaker s WHERE s.id = ANY(:ids)
-    """
-).bindparams(
-    bindparam("ids", type_=ARRAY(Integer)),
-    bindparam("detail", type_=JSONB(none_as_null=True)),
-)
 
 
 def record_bulk_identity_events(
@@ -70,17 +51,14 @@ def record_bulk_identity_events(
     ids = sorted({int(i) for i in speaker_ids})
     if not ids:
         return 0
-    result = db.execute(
-        _BULK_INSERT,
-        {
-            "ids": ids,
-            "kind": kind,
-            "user_id": user_id,
-            "origin": str(detail.get("origin") or "")[:64] or None,
-            "detail": detail,
-        },
+    return insert_bulk_events(
+        db,
+        ids,
+        kind=kind,
+        user_id=user_id,
+        origin=str(detail.get("origin") or "")[:64] or None,
+        detail=detail,
     )
-    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def forget_voiceprint_events(db: Session, speaker_ids: Select[Any]) -> int:
@@ -96,27 +74,11 @@ def forget_voiceprint_events(db: Session, speaker_ids: Select[Any]) -> int:
     Returns:
         The number of rows deleted.
     """
-    previous = db.execute(
-        text("SELECT coalesce(current_setting(:name, true), '')"), {"name": PURGE_SWITCH}
-    ).scalar_one()
-    db.execute(text("SELECT set_config(:name, 'on', true)"), {"name": PURGE_SWITCH})
-    # A failed DELETE aborts the transaction, and the LOCAL setting ends with it.
-    result = db.execute(
-        delete(SpeakerIdentityEvent).where(
-            SpeakerIdentityEvent.voiceprint.is_(True),
-            SpeakerIdentityEvent.speaker_id.in_(speaker_ids),
-        )
-    )
-    db.execute(
-        text("SELECT set_config(:name, :value, true)"), {"name": PURGE_SWITCH, "value": previous}
-    )
-    return int(getattr(result, "rowcount", 0) or 0)
+    return delete_voiceprint_events(db, speaker_ids)
 
 
 def _profile_refs(db: Session, events: list[SpeakerIdentityEvent]) -> dict[int, dict[str, Any]]:
     """``profile_id`` -> ``{"uuid", "name"}`` for every profile the events name that still exists."""
-    from app.models.speaker import SpeakerProfile
-
     wanted = {
         int(value["profile_id"])
         for e in events
@@ -125,12 +87,7 @@ def _profile_refs(db: Session, events: list[SpeakerIdentityEvent]) -> dict[int, 
     }
     if not wanted:
         return {}
-    return {
-        int(r[0]): {"uuid": str(r[1]), "name": r[2]}
-        for r in db.query(SpeakerProfile.id, SpeakerProfile.uuid, SpeakerProfile.name)
-        .filter(SpeakerProfile.id.in_(wanted))
-        .all()
-    }
+    return profile_refs(db, wanted)
 
 
 def _public_values(
@@ -170,27 +127,20 @@ def list_identity_history(
         viewer: A ``ProvenanceViewer``.
         limit: At most this many rows.
     """
-    from app.models.media import MediaFile
     from app.services.privacy.redact_view import PrivacyView
     from app.services.speakers.speaker_provenance_view import visible_actors
 
-    query = db.query(SpeakerIdentityEvent).filter(SpeakerIdentityEvent.speaker_id == speaker.id)
-    if not PrivacyView(db).voiceprints(int(speaker.media_file_id)).enabled:
-        query = query.filter(SpeakerIdentityEvent.voiceprint.is_(False))
-    events = (
-        query.order_by(SpeakerIdentityEvent.created_at.desc(), SpeakerIdentityEvent.id.desc())
-        .limit(limit)
-        .all()
+    events = recent_events(
+        db,
+        speaker.id,
+        include_voiceprint=PrivacyView(db).voiceprints(int(speaker.media_file_id)).enabled,
+        limit=limit,
     )
     if not events:
         return []
-    file_row = (
-        db.query(MediaFile.user_id, MediaFile.organization_id, MediaFile.uuid)
-        .filter(MediaFile.id == speaker.media_file_id)
-        .one()
-    )
+    file_row = file_owner_row(db, speaker.media_file_id)
     actors = visible_actors(
-        db, viewer, tuple(file_row), (e.actor_user_id for e in events if e.actor_user_id)
+        db, viewer, file_row, (e.actor_user_id for e in events if e.actor_user_id)
     )
     profiles = _profile_refs(db, events)
     out: list[dict[str, Any]] = []

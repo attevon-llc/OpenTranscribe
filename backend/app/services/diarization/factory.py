@@ -46,17 +46,9 @@ class DiarizationNotConfiguredError(RuntimeError):
 
 def get_pyannote_credential(user_id: int, db: Session) -> UserDiarizationSettings | None:
     """The user's own active pyannote.ai credential row, or ``None``."""
-    from app.models.user_diarization_settings import UserDiarizationSettings
+    from app.services.diarization.diarization_settings_queries import find_active_user_diarization
 
-    return (
-        db.query(UserDiarizationSettings)
-        .filter(
-            UserDiarizationSettings.user_id == user_id,
-            UserDiarizationSettings.provider == PYANNOTE_PROVIDER,
-            UserDiarizationSettings.is_active.is_(True),
-        )
-        .first()
-    )
+    return find_active_user_diarization(db, user_id, PYANNOTE_PROVIDER)
 
 
 def get_diarizer_asr_config(
@@ -81,17 +73,9 @@ def get_diarizer_asr_config(
 
     if not capability_enabled("asr.user_providers", request):
         return None
-    from app.models.user_asr_settings import UserASRSettings
-    from app.services.access.tenant_sharing import shared_usable_by
+    from app.services.asr.asr_config_queries import find_usable_asr_config_by_uuid
 
-    cfg: UserASRSettings | None = (
-        db.query(UserASRSettings)
-        .filter(
-            UserASRSettings.uuid == parsed,
-            shared_usable_by(UserASRSettings.user_id, UserASRSettings.is_shared, user_id),
-        )
-        .first()
-    )
+    cfg: UserASRSettings | None = find_usable_asr_config_by_uuid(db, parsed, user_id)
     if cfg is not None and not cfg.is_active:
         # Switched off by its owner: unavailable as a speaker detector, like a dangling pointer.
         return None

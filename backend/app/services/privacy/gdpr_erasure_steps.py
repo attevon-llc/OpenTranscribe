@@ -12,20 +12,14 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.auth.audit_events import AuditOutcome
-from app.models.chat import ChatConversation
-from app.models.collection import Collection
-from app.models.hidden_media import UserHiddenMedia
-from app.models.media import Comment
 from app.models.media import MediaFile
-from app.models.media import Task
-from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.services.chat.derived_message_policy import DestroyTrigger
-from app.services.erasure_receipt.capture import profile_keeps_held_voice
 from app.services.files.file_cleanup_service import purge_media_file
 from app.services.files.file_cleanup_service import scrub_chat_citations
 from app.services.holds.hold_guard import held_pred
 from app.services.holds.hold_guard import unheld_file_ids
+from app.services.privacy import gdpr_erasure_queries as queries
 from app.services.privacy.gdpr_voiceprint_erasure import _erase_profile_embedding
 from app.services.storage.storage_versions import UNVERIFIED_VERSIONS_ERROR
 from app.services.tags.tag_queries import delete_personal_tags
@@ -64,7 +58,7 @@ def _deletable_profiles(db: Session, query: Any, summary: dict[str, Any]) -> lis
     ``legal_hold`` and the sweep retries it when the hold lifts; an account erasure keeps the
     account row, whose cascade would take the profile) and reported with a fixed sentence.
     """
-    kept = int(query.filter(profile_keeps_held_voice()).count())
+    kept, deletable = queries.split_by_held_voice(query)
     if kept:
         summary["legal_holds_skipped"] += kept
         summary["errors"].append(
@@ -74,7 +68,7 @@ def _deletable_profiles(db: Session, query: Any, summary: dict[str, Any]) -> lis
                 "legal hold (GDPR Art. 17(3)(e))",
             }
         )
-    return list(query.filter(~profile_keeps_held_voice()).all())
+    return deletable
 
 
 def _erase_avatar_objects(avatar_paths: list[str], errors: list[dict[str, Any]]) -> None:
@@ -180,16 +174,7 @@ def _delete_comments_deferring_held(db: Session, comments: Any, summary: dict[st
     Returns:
         How many comments were deleted.
     """
-    held_files = [
-        str(row[0])
-        for row in db.query(MediaFile.uuid)
-        .filter(
-            held_pred(),
-            MediaFile.id.in_(comments.with_entities(Comment.media_file_id).scalar_subquery()),
-        )
-        .distinct()
-    ]
-    for file_uuid in held_files:
+    for file_uuid in queries.held_comment_file_uuids(db, comments, held_pred()):
         summary["legal_holds_skipped"] += 1
         summary["errors"].append(
             {
@@ -198,8 +183,7 @@ def _delete_comments_deferring_held(db: Session, comments: Any, summary: dict[st
                 "legal hold (GDPR Art. 17(3)(e))",
             }
         )
-    deletable = comments.filter(Comment.media_file_id.in_(unheld_file_ids()))
-    return int(deletable.delete(synchronize_session=False))
+    return queries.delete_comments_on_files(comments, unheld_file_ids())
 
 
 def _delete_owner_scoped_rows(db: Session, user_id: int, summary: dict[str, Any]) -> list[str]:
@@ -234,25 +218,24 @@ def _delete_owner_scoped_rows(db: Session, user_id: int, summary: dict[str, Any]
     ``tests/unit/test_user_deletion_fk_coverage.py`` derives the FKs from the live
     schema and requires both paths to account for each one.
     """
-    profiles = _deletable_profiles(
-        db, db.query(SpeakerProfile).filter(SpeakerProfile.user_id == user_id), summary
-    )
+    profiles = _deletable_profiles(db, queries.profiles_scope(db, user_id=user_id), summary)
     avatar_paths = _delete_profiles(db, profiles, summary)
 
     # Organization collections are the tenant's and hold colleagues' files (v422):
     # they survive, de-attributed. Personal collections go with the account.
-    db.query(Collection).filter(
-        Collection.user_id == user_id, Collection.organization_id.is_not(None)
-    ).update({Collection.user_id: None}, synchronize_session=False)
+    queries.deattribute_user_org_collections(db, user_id)
 
-    for model, key in (
-        (SpeakerCollection, "speaker_collections_deleted"),
-        (Collection, "collections_deleted"),
-        # Chat threads quote transcript content back to the user, so they must
-        # be erased even when a legal hold retains the user row and its files.
-        (ChatConversation, "chat_conversations_deleted"),
+    for key, rows in zip(
+        (
+            "speaker_collections_deleted",
+            "collections_deleted",
+            # Chat threads quote transcript content back to the user, so they must
+            # be erased even when a legal hold retains the user row and its files.
+            "chat_conversations_deleted",
+        ),
+        queries.user_owned_rows(db, user_id),
+        strict=True,
     ):
-        rows = db.query(model).filter(model.user_id == user_id).all()
         for row in rows:
             db.delete(row)
             summary[key] += 1
@@ -265,18 +248,12 @@ def _delete_owner_scoped_rows(db: Session, user_id: int, summary: dict[str, Any]
     # ones no per-file pass can see, and both FKs are NOT NULL / NO ACTION, so
     # leaving them turns `db.delete(user)` into a foreign-key violation.
     summary["comments_deleted"] = _delete_comments_deferring_held(
-        db, db.query(Comment).filter(Comment.user_id == user_id), summary
+        db, queries.comments_scope(db, user_id), summary
     )
-    summary["tasks_deleted"] = (
-        db.query(Task).filter(Task.user_id == user_id).delete(synchronize_session=False)
-    )
+    summary["tasks_deleted"] = queries.delete_user_tasks(db, user_id)
     # Per-user hide rows (v465) CASCADE with the user row, but a legal hold can keep that row:
     # which recordings the subject chose not to see is theirs and goes regardless.
-    summary["hidden_media_deleted"] = (
-        db.query(UserHiddenMedia)
-        .filter(UserHiddenMedia.user_id == user_id)
-        .delete(synchronize_session=False)
-    )
+    summary["hidden_media_deleted"] = queries.delete_user_hidden_media(db, user_id)
 
     db.commit()
     return avatar_paths

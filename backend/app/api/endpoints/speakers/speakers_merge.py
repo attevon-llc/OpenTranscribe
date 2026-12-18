@@ -18,12 +18,12 @@ from app.models.user import User
 from app.schemas.speaker import Speaker as SpeakerSchema
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import require_speaker_access
-from app.services.files import file_route_queries
 from app.services.privacy.redact_view import redact_speaker_rows
 from app.services.speakers import speaker_lookup_queries
 from app.services.speakers.speaker_cleanup import capture_speaker_impact
 from app.services.speakers.speaker_cleanup import raise_if_incomplete
 from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
+from app.services.speakers.speaker_cleanup_queries import file_reindex_rows
 from app.services.speakers.speaker_identity_rules import carry_blacklist
 from app.services.speakers.speaker_provenance_view import attach_speaker_provenance
 from app.services.speakers.speaker_status_service import SpeakerStatusService
@@ -156,15 +156,10 @@ def merge_speakers(
     # when they don't.
     from app.services.search.reindex_dispatch import dispatch_transcript_reindex
 
-    for media_file_id in affected_media_files:
-        merged_file = file_route_queries.get_file_by_id(db, media_file_id)
-        if merged_file:
-            dispatch_transcript_reindex(
-                file_id=merged_file.id,
-                file_uuid=str(merged_file.uuid),
-                user_id=int(merged_file.user_id),
-                db=db,
-            )
+    for file_id, file_uuid, owner_id in file_reindex_rows(db, affected_media_files):
+        dispatch_transcript_reindex(
+            file_id=int(file_id), file_uuid=str(file_uuid), user_id=int(owner_id), db=db
+        )
 
     # Invalidate caches
     try:

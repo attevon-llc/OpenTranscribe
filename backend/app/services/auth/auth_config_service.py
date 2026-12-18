@@ -27,6 +27,7 @@ from app.models.auth_config import AuthConfigAudit
 from app.schemas.auth_config_validation import CROSS_FIELD_KEYS
 from app.schemas.auth_config_validation import coded_default
 from app.schemas.auth_config_validation import validate_category_config
+from app.services.auth import auth_config_queries
 from app.services.auth.auth_config_keys import CONFIG_CATEGORIES
 from app.services.auth.auth_config_keys import DATA_TYPE_MAPPING
 from app.services.auth.auth_config_keys import ENV_FALLBACK_KEYS
@@ -115,7 +116,7 @@ class AuthConfigService:
         Returns:
             Configuration value as string, or None if not found
         """
-        config = db.query(AuthConfig).filter(AuthConfig.config_key == key).first()
+        config = auth_config_queries.get_config(db, key)
         if not config:
             return None
 
@@ -233,7 +234,7 @@ class AuthConfigService:
         Returns:
             Dictionary of configuration key-value pairs
         """
-        configs = db.query(AuthConfig).filter(AuthConfig.category == category).all()
+        configs = auth_config_queries.list_category(db, category)
         result: dict[str, Any] = {}
 
         for config in configs:
@@ -354,9 +355,7 @@ class AuthConfigService:
         requires_restart = key in RESTART_REQUIRED_KEYS
 
         # Get existing config
-        config: AuthConfig | None = (
-            db.query(AuthConfig).filter(AuthConfig.config_key == key).first()
-        )
+        config: AuthConfig | None = auth_config_queries.get_config(db, key)
         old_value = config.config_value if config else None
 
         if config:
@@ -453,7 +452,7 @@ class AuthConfigService:
         Returns:
             True if deleted, False if not found
         """
-        config = db.query(AuthConfig).filter(AuthConfig.config_key == key).first()
+        config = auth_config_queries.get_config(db, key)
         if not config:
             return False
 
@@ -646,24 +645,25 @@ class AuthConfigService:
                 skipped the filter entirely — so ``/audit/anything`` returned the
                 whole unfiltered audit log for every category at once.
         """
-        query = db.query(AuthConfigAudit)
-
-        if config_key:
-            query = query.filter(AuthConfigAudit.config_key == config_key)
-        elif category:
+        category_keys = None
+        if not config_key and category:
             category_keys = CONFIG_CATEGORIES.get(category)
             if category_keys is None:
                 raise ValueError(
                     f"Unknown configuration category '{category}'. "
                     f"Must be one of: {', '.join(CONFIG_CATEGORIES)}"
                 )
-            query = query.filter(AuthConfigAudit.config_key.in_(category_keys))
 
         limit = max(1, min(limit, MAX_AUDIT_LOG_LIMIT))
         values = AUDIT_KEYSET.parse(cursor)
-        if values is not None:
-            query = query.filter(AUDIT_KEYSET.predicate(values))
-        rows = query.order_by(*AUDIT_KEYSET.order_by()).limit(limit + 1).all()
+        rows = auth_config_queries.audit_rows(
+            db,
+            config_key=config_key,
+            config_keys=category_keys,
+            after=AUDIT_KEYSET.predicate(values) if values is not None else None,
+            order_by=AUDIT_KEYSET.order_by(),
+            limit=limit + 1,
+        )
         return split_page(rows, limit, AUDIT_KEYSET)
 
     @staticmethod
@@ -681,12 +681,14 @@ class AuthConfigService:
             Number of settings migrated
         """
         migrated = 0
+        # One read for every key; a key listed under two categories is claimed by the first.
+        existing_keys = auth_config_queries.existing_config_keys(
+            db, [key for keys in CONFIG_CATEGORIES.values() for key in keys]
+        )
 
         for category, keys in CONFIG_CATEGORIES.items():
             for key in keys:
-                # Check if already exists in database
-                existing = db.query(AuthConfig).filter(AuthConfig.config_key == key).first()
-                if existing:
+                if key in existing_keys:
                     continue
 
                 # Find corresponding env variable. Not simply key.upper(): a few
@@ -718,6 +720,7 @@ class AuthConfigService:
                         )
                         continue
                     migrated += 1
+                    existing_keys.add(key)
                     logger.info(f"Migrated {key} from env to database")
 
         logger.info(f"Migration complete: {migrated} settings migrated from env")

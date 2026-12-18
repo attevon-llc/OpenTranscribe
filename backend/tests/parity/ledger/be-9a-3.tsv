@@ -1,0 +1,2 @@
+# BE-9a.3: a test removed because the code it covered moved to another lane (no successor here).
+backend/tests/unit/privacy/test_erasure_ledger_plans.py::test_a_sweep_of_finished_entries_is_bounded_by_its_limit	added and removed inside this lane: the complete-entry sweeps moved to ledger_queries (BE-5a), whose index and plan test BE-9a.P owns (plan_coverage baseline names it)

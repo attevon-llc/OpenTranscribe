@@ -166,31 +166,18 @@ class ASRProviderFactory:
         cannot be read, and a row its owner marked inactive (``is_active``); each falls back
         to env/local in every caller.
         """
-        from app import models
+        from app.services.accounts.user_setting_queries import find_user_setting
 
-        setting = (
-            db.query(models.UserSetting)
-            .filter(
-                models.UserSetting.user_id == user_id,
-                models.UserSetting.setting_key == "active_asr_config_id",
-            )
-            .first()
-        )
+        setting = find_user_setting(db, user_id, "active_asr_config_id")
         if not (setting and setting.setting_value):
             return None
         try:
-            from app.models.user_asr_settings import UserASRSettings
-            from app.services.access.tenant_sharing import shared_usable_by
+            from app.services.asr.asr_config_queries import find_usable_asr_config_by_id
 
-            cfg: UserASRSettings | None = (
-                db.query(UserASRSettings)
-                .filter(
-                    UserASRSettings.id == int(setting.setting_value),
-                    # Own, or shared within a tenant both belong to: the stored
-                    # pointer outlives membership changes, so it is re-checked here.
-                    shared_usable_by(UserASRSettings.user_id, UserASRSettings.is_shared, user_id),
-                )
-                .first()
+            # Own, or shared within a tenant both belong to: the stored pointer outlives
+            # membership changes, so it is re-checked here.
+            cfg: UserASRSettings | None = find_usable_asr_config_by_id(
+                db, int(setting.setting_value), user_id
             )
         except SQLAlchemyError:
             logger.warning(

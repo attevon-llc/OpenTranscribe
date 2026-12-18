@@ -6,11 +6,13 @@ a request. Functions take a ``Session`` and plain arguments and never commit; th
 the transaction.
 """
 
+import uuid
 from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import ColumnExpressionArgument
 from sqlalchemy import and_
+from sqlalchemy import case
 from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -20,6 +22,7 @@ from app.db.keyset import Keyset
 from app.db.keyset import split_page
 from app.models.collection import Collection
 from app.models.collection import CollectionMember
+from app.services.access.tenant_sharing import shared_usable_by
 
 ACTIVE_PROMPT_SETTING_KEY = "active_summary_prompt_id"
 
@@ -142,29 +145,112 @@ def default_system_prompt(db: Session) -> models.SummaryPrompt | None:
     Prefers an active general prompt named universal/general, then any active general system
     prompt, then any active system prompt.
     """
-    system_default = models.SummaryPrompt.is_system_default
-    tiers = (
-        and_(
-            system_default,
-            models.SummaryPrompt.content_type == "general",
+    prompt = models.SummaryPrompt
+    general = and_(prompt.content_type == "general", prompt.is_active)
+    universal = and_(general, or_(prompt.name.ilike("%universal%"), prompt.name.ilike("%general%")))
+    tier = case((universal, 0), (general, 1), else_=2)
+    found: models.SummaryPrompt | None = (
+        db.query(prompt)
+        .filter(prompt.is_system_default, prompt.is_active)
+        .order_by(tier, prompt.id)
+        .first()
+    )
+    return found
+
+
+def _usable_by(user_id: int) -> ColumnExpressionArgument[bool]:
+    """Prompts ``user_id`` may run: a system default, their own, or one shared in their tenant.
+
+    A stored pointer or a dispatched uuid outlives sharing and membership changes, so it is
+    re-checked at use, never trusted.
+    """
+    return or_(
+        models.SummaryPrompt.is_system_default,
+        shared_usable_by(
+            models.SummaryPrompt.user_id,
+            models.SummaryPrompt.is_shared,
+            user_id,
+            org_col=models.SummaryPrompt.organization_id,
+        ),
+    )
+
+
+def usable_prompt_by_uuid(
+    db: Session, prompt_uuid: str, user_id: int | None
+) -> models.SummaryPrompt | None:
+    """The active prompt ``prompt_uuid`` when ``user_id`` may run it, else None.
+
+    With no user (a job that has no owner) only a system default qualifies.
+    """
+    access = models.SummaryPrompt.is_system_default if user_id is None else _usable_by(user_id)
+    found: models.SummaryPrompt | None = (
+        db.query(models.SummaryPrompt)
+        .filter(models.SummaryPrompt.uuid == prompt_uuid, models.SummaryPrompt.is_active, access)
+        .first()
+    )
+    return found
+
+
+def usable_prompt_uuids(db: Session, prompt_uuids: Sequence[str], user_id: int) -> set[str]:
+    """Of ``prompt_uuids``, those naming an active prompt ``user_id`` may run, in one statement."""
+    if not prompt_uuids:
+        return set()
+    rows = db.query(models.SummaryPrompt.uuid).filter(
+        models.SummaryPrompt.uuid.in_(prompt_uuids),
+        models.SummaryPrompt.is_active,
+        _usable_by(user_id),
+    )
+    return {str(uuid_value) for (uuid_value,) in rows}
+
+
+def usable_prompt_by_id(db: Session, prompt_id: int, user_id: int) -> models.SummaryPrompt | None:
+    """The active prompt with this internal id when ``user_id`` may run it, else None."""
+    found: models.SummaryPrompt | None = (
+        db.query(models.SummaryPrompt)
+        .filter(
+            models.SummaryPrompt.id == prompt_id,
             models.SummaryPrompt.is_active,
+            _usable_by(user_id),
+        )
+        .first()
+    )
+    return found
+
+
+def prompt_by_id_or_uuid(
+    db: Session, prompt_id_or_uuid: int | str | uuid.UUID
+) -> models.SummaryPrompt | None:
+    """The prompt with this internal id (an ``int``) or public uuid, or None."""
+    query = db.query(models.SummaryPrompt)
+    if isinstance(prompt_id_or_uuid, int):
+        query = query.filter(models.SummaryPrompt.id == prompt_id_or_uuid)
+    else:
+        query = query.filter(models.SummaryPrompt.uuid == str(prompt_id_or_uuid))
+    found: models.SummaryPrompt | None = query.first()
+    return found
+
+
+def general_system_prompt(db: Session, *, universal_only: bool) -> models.SummaryPrompt | None:
+    """An active ``general`` system prompt; ``universal_only`` wants one named universal/general.
+
+    Never an internal one (``speaker_identification`` returns another JSON shape).
+    """
+    criteria = [
+        models.SummaryPrompt.is_system_default,
+        models.SummaryPrompt.content_type == "general",
+        models.SummaryPrompt.is_active,
+    ]
+    if universal_only:
+        criteria.append(
             or_(
                 models.SummaryPrompt.name.ilike("%universal%"),
                 models.SummaryPrompt.name.ilike("%general%"),
-            ),
-        ),
-        and_(
-            system_default,
-            models.SummaryPrompt.content_type == "general",
-            models.SummaryPrompt.is_active,
-        ),
-        and_(system_default, models.SummaryPrompt.is_active),
+            )
+        )
+    found: models.SummaryPrompt | None = (
+        db.query(models.SummaryPrompt).filter(and_(*criteria)).first()
     )
-    for tier in tiers:
-        found = db.query(models.SummaryPrompt).filter(tier).first()
-        if found:
-            return found
-    return None
+    return found
 
 
 #: System prompts first, then by name; ``id`` makes it total (two users may name a prompt

@@ -12,7 +12,11 @@ from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
 from app.services.access.permission_service import file_ids_in_scope
+from app.services.clustering.speaker_cluster_queries import cluster_member_rows
+from app.services.clustering.speaker_cluster_queries import cluster_member_speaker_ids
+from app.services.clustering.speaker_cluster_queries import speakers_of_user_by_uuids
 from app.services.holds.hold_guard import hold_states
+from app.services.speakers import speaker_lookup_queries as lookup
 from app.services.speakers.speaker_cleanup import SpeakerImpact
 from app.services.speakers.speaker_cleanup import raise_if_incomplete
 from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
@@ -32,26 +36,14 @@ def _move_members_to_target(
 ) -> tuple[set[str], list[Speaker]]:
     """Move the source's members into the target. Returns (blocked speaker uuids, moved)."""
     # Move members
-    source_members = (
-        self.db.query(SpeakerClusterMember)
-        .filter(SpeakerClusterMember.cluster_id == source.id)
-        .all()
-    )
+    source_members = cluster_member_rows(self.db, source.id)
 
     # Batch-fetch existing speaker_ids in target to avoid per-member queries
-    existing_speaker_ids = {
-        int(r.speaker_id)
-        for r in self.db.query(SpeakerClusterMember.speaker_id)
-        .filter(SpeakerClusterMember.cluster_id == target.id)
-        .all()
-    }
+    existing_speaker_ids = cluster_member_speaker_ids(self.db, target.id)
 
     # Batch-fetch all speakers referenced by source members
     member_speaker_ids = [int(m.speaker_id) for m in source_members]
-    speakers_by_id = {
-        int(s.id): s
-        for s in self.db.query(Speaker).filter(Speaker.id.in_(member_speaker_ids)).all()
-    }
+    speakers_by_id = lookup.speakers_by_id(self.db, member_speaker_ids)
 
     # A member the user unassigned from the target (or from its profile, or from
     # one of its members) is not moved: it stays in the source, which then
@@ -246,14 +238,8 @@ def split_cluster(
             return None
 
         # Resolve speaker IDs — only speakers of the source cluster's tenant
-        speakers_to_move = (
-            self.db.query(Speaker)
-            .filter(
-                Speaker.uuid.in_(speaker_uuids),
-                Speaker.user_id == user_id,
-                Speaker.media_file_id.in_(file_ids_in_scope(source.organization_id)),
-            )
-            .all()
+        speakers_to_move = speakers_of_user_by_uuids(
+            self.db, speaker_uuids, user_id, file_ids_in_scope(source.organization_id)
         )
         if not speakers_to_move:
             logger.warning("No valid speakers to split")

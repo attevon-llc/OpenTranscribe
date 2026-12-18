@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
+from app.models.prompt import UserSetting
 from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerClusterMember
@@ -58,6 +59,64 @@ def file_uuid(db: Session, media_file_id: int) -> str | None:
     """A file's public uuid, or None when the file does not exist."""
     row = db.query(MediaFile.uuid).filter(MediaFile.id == media_file_id).first()
     return None if row is None else str(row[0])
+
+
+def file_organization_ids(db: Session, media_file_ids: Collection[int]) -> dict[int, int | None]:
+    """The tenant (``None`` = personal) of each of these files, keyed by file id."""
+    rows = (
+        db.query(MediaFile.id, MediaFile.organization_id)
+        .filter(MediaFile.id.in_(list(media_file_ids)))
+        .all()
+    )
+    return {int(fid): (int(org) if org is not None else None) for fid, org in rows}
+
+
+def file_owner_and_organization(db: Session, media_file_id: int) -> tuple[int, int | None] | None:
+    """``(owner id, organization id)`` of a file, or None when it does not exist."""
+    row = (
+        db.query(MediaFile.user_id, MediaFile.organization_id)
+        .filter(MediaFile.id == media_file_id)
+        .first()
+    )
+    return None if row is None else (int(row[0]), None if row[1] is None else int(row[1]))
+
+
+def file_uuids_by_id(db: Session, media_file_ids: Collection[int]) -> dict[int, str]:
+    """The public uuid of each of these files, keyed by file id."""
+    rows = (
+        db.query(MediaFile.id, MediaFile.uuid).filter(MediaFile.id.in_(list(media_file_ids))).all()
+    )
+    return {int(row[0]): str(row[1]) for row in rows}
+
+
+def user_setting_values(db: Session, user_id: int, keys: Collection[str]) -> dict[str, Any]:
+    """The user's stored value for each of these setting keys (absent keys are left out)."""
+    rows = (
+        db.query(UserSetting.setting_key, UserSetting.setting_value)
+        .filter(UserSetting.user_id == user_id, UserSetting.setting_key.in_(list(keys)))
+        .all()
+    )
+    return {row[0]: row[1] for row in rows}
+
+
+def profile_by_id(db: Session, profile_id: int) -> SpeakerProfile | None:
+    """One profile by primary key, or None."""
+    return db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first()
+
+
+def profile_name(db: Session, profile_id: int) -> str | None:
+    """A profile's name, or None when the profile does not exist."""
+    value = db.query(SpeakerProfile.name).filter(SpeakerProfile.id == profile_id).scalar()
+    return None if value is None else str(value)
+
+
+def profile_name_and_uuid(db: Session, profile_id: int) -> Any:
+    """``(name, uuid)`` of a profile, or None."""
+    return (
+        db.query(SpeakerProfile.name, SpeakerProfile.uuid)
+        .filter(SpeakerProfile.id == profile_id)
+        .first()
+    )
 
 
 def profile_uuid(db: Session, profile_id: int) -> str | None:

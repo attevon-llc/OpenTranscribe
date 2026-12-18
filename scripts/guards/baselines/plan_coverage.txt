@@ -3,37 +3,17 @@ backend/app/db/object_key_indexes.py	5	infrastructure, K10 (BE-9c.2): post-upgra
 backend/app/db/probe_engine.py	1	infrastructure, K10 (BE-9c.2): the readiness probe on its own engine (SELECT 1 and to_regclass/information_schema schema checks); catalog only
 backend/app/db/role_check.py	1	infrastructure, K10 (BE-9c.2): the startup runtime-role audit (pg_roles, pg_class, has_table_privilege); catalog only
 backend/app/db/roles.py	1	infrastructure, K10 (BE-9c.2): ALTER ROLE/GRANT reconciliation of the runtime role; catalog and DDL only
-backend/app/services/asr/asr_config_queries.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/files/comment_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/asr/custom_vocabulary_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/diarization/diarization_settings_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/erasure_receipt/read_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/files/file_route_queries.py	23	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/live/assembly_queries.py	3	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/live/checkpoint_queries.py	3	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/live/session_queries.py	13	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/live/sweeper_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/llm/llm_config_queries.py	12	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/llm/llm_task_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/local_models/licence_acceptance_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/embeddings/migration_file_queries.py	3	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/transcription/pipeline_timing_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/playback/queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/privacy/dsr_link_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/privacy/dsr_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/privacy/export_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/search/search_reindex_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/summaries/summary_prompt_queries.py	13	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/summaries/topic_suggestion_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/transcripts/transcript_realign/repository.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/files/upload_prepare_queries.py	7	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/media_sources/user_media_source_queries.py	4	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/accounts/user_setting_queries.py	12	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/voiceprint_upgrade/repository/_common.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/voiceprint_upgrade/repository/items.py	4	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/voiceprint_upgrade/repository/review_display.py	4	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/voiceprint_upgrade/repository/reviews.py	7	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/voiceprint_upgrade/repository/runs.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/watch_sources/watch_email_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/watch_sources/watch_source_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/privacy/ledger_queries.py	2	completed_entries and index_check_entries: no index serves the complete rows (forced EXPLAIN is a sequential scan); moved from erasure_ledger_service.py by BE-5a, 9a.P adds the index and the plan test

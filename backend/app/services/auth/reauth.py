@@ -14,14 +14,11 @@ from sqlalchemy.orm import Session
 from app.auth.mfa import MFAService
 from app.core.security import verify_password
 from app.models.user import User
+from app.services.auth.mfa_queries import get_enabled_totp
 
 
 def _mfa_secret(db: Session, user: User) -> str | None:
-    from app.models.user_mfa import UserMFA
-
-    row = (
-        db.query(UserMFA).filter(UserMFA.user_id == user.id, UserMFA.totp_enabled.is_(True)).first()
-    )
+    row = get_enabled_totp(db, int(user.id))
     if row is None:
         return None
     return MFAService.decrypt_totp_secret(str(row.totp_secret))

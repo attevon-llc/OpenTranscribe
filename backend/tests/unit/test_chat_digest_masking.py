@@ -130,24 +130,15 @@ def _facts_db(sentences, *, status="completed", segment_batches=None):
     db = MagicMock()
     digest_payload = {"sections": [{"index": 0, "sentences": sentences}]}
 
-    # *targets, not one: the scan probe selects four columns (id, status,
-    # redaction_coverage, language) so it can answer the v391 coverage gate as
-    # well as the status check. A single-arg signature raises TypeError inside
-    # the caller's try/except and every section is withheld — a stub failure
-    # that reads exactly like the fail-closed behaviour under test.
-    def _query(*targets):
-        # Each target stringified SEPARATELY. `str(targets)` on the tuple calls
-        # repr() on its elements, and InstrumentedAttribute has no custom repr —
-        # so the key becomes "<sqlalchemy...object at 0x7f...>" and matches
-        # nothing. Every probe then fell to the segment branch and the caller
-        # reported "no cached provenance", which is indistinguishable from the
-        # fail-closed path it was supposed to be testing.
-        key = " ".join(str(t) for t in targets)
+    # The scan read answers the v391 coverage gate as well as the status check, so its row
+    # carries the coverage and language too. A digest hit looks its row up by file id (one
+    # batched statement), so the row's id must be the hit's (`_digest_hit()` defaults to 5).
+    def _execute(statement):
+        key = str(statement)
         result = MagicMock()
         if "redaction_status" in key:
-            result.filter.return_value.scalar.return_value = resolved_status
-            result.filter.return_value.first.return_value = SimpleNamespace(
-                id=1,
+            row = SimpleNamespace(
+                id=5,
                 redaction_status=resolved_status,
                 redaction_coverage=None,  # pre-v391 row: trusted, so the gate stays open
                 language="en",
@@ -157,20 +148,23 @@ def _facts_db(sentences, *, status="completed", segment_batches=None):
                 # value — matching this module's pre-#40 behaviour exactly.
                 user_id=1,
             )
-        elif "digest" in key:
-            result.filter.return_value.first.return_value = (digest_payload,)
-            # `_gather_digest_plans` now reads every hit's digest through ONE
-            # batched `file_id IN (...)` query (`_load_digest_rows`) instead of
-            # a per-hit `_digest_sentences` call. Every hit
-            # in this module uses `_digest_hit()`'s default `file_id=5`, so a
-            # single-row `.all()` answer covers every existing test here.
-            result.filter.return_value.all.return_value = [(5, digest_payload)]
+            result.all.return_value = [row]
+            result.first.return_value = row
         else:
-            ordered = result.filter.return_value.order_by.return_value
-            ordered.all.return_value = batches.pop(0) if batches else []
+            # `_gather_digest_plans` reads every hit's digest through ONE batched
+            # `file_id IN (...)` statement (`_load_digest_rows`). Every hit in this module uses
+            # `_digest_hit()`'s default `file_id=5`.
+            result.all.return_value = [(5, digest_payload)]
         return result
 
-    db.query.side_effect = _query
+    def _scalars(statement):
+        # Ordered batches, one per segment read: see the docstring above.
+        result = MagicMock()
+        result.all.return_value = batches.pop(0) if batches else []
+        return result
+
+    db.execute.side_effect = _execute
+    db.scalars.side_effect = _scalars
     return db
 
 
@@ -186,20 +180,16 @@ def test_the_chunk_path_over_discloses_a_digest():
     """
     segments = {n: _segment(n, text) for n, text in enumerate(FULL_SPAN, start=1)}
     db = MagicMock()
-    status_q = MagicMock()
     from app.core import redaction_defaults
 
-    status_q.filter.return_value.scalar.return_value = redaction_defaults.REDACTION_STATUS_DONE
-    status_q.filter.return_value.first.return_value = SimpleNamespace(
+    db.execute.return_value.first.return_value = SimpleNamespace(
         id=1,
         redaction_status=redaction_defaults.REDACTION_STATUS_DONE,
         redaction_coverage=None,  # pre-v391 row: trusted, so the coverage gate stays open
         language="en",
         user_id=1,  # self-owned (task #40) — matches the mask_chunks(user_id=1) call below
     )
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = list(segments.values())
-    db.query.side_effect = [status_q, seg_q]
+    db.scalars.return_value.all.return_value = list(segments.values())
 
     with (
         patch("app.services.redaction.config.resolve_effective_config", return_value=_cfg()),
@@ -521,7 +511,9 @@ def test_the_per_sentence_path_needs_no_detector_at_all():
 
 
 def test_policy_off_passes_the_digest_through_untouched():
-    db = MagicMock()
+    # A real scan row (self-owned): an unidentifiable owner fails closed to masking by design,
+    # so a bare mock session would not be "policy off" any more than "no owner".
+    db = _facts_db([])
     with patch(
         "app.services.redaction.config.resolve_effective_config",
         return_value=_cfg(redact_before_llm=False),
@@ -541,7 +533,7 @@ def test_no_digests_is_not_a_database_round_trip():
         return _one_session(db)
 
     assert mask_digests(_factory_that_counts, [], user_id=1) == []
-    assert db.query.called is False
+    assert db.execute.called is False and db.scalars.called is False
     assert opened == [], "an empty digest list must not even open a session"
 
 

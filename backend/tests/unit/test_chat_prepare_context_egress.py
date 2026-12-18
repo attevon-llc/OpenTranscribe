@@ -72,14 +72,10 @@ def _segment_db():
         words=None,
     )
     db = MagicMock()
-    scan_q = MagicMock()
-    scan_q.filter.return_value.scalar.return_value = "done"
-    scan_q.filter.return_value.first.return_value = SimpleNamespace(
+    db.execute.return_value.first.return_value = SimpleNamespace(
         id=1, redaction_status="done", redaction_coverage=None, language="en", user_id=1
     )
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = [segment]
-    db.query.side_effect = [scan_q, seg_q]
+    db.scalars.return_value.all.return_value = [segment]
     return db
 
 

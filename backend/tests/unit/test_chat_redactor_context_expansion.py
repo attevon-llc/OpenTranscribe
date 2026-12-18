@@ -82,29 +82,21 @@ def _scan_row(status: str = "done", coverage=None, language: str = "en", user_id
     )
 
 
-class _ListQuery:
+class _Rows:
+    """What ``db.scalars(...)`` returns: ``.all()`` is the rows."""
+
     def __init__(self, rows):
         self._rows = rows
-
-    def filter(self, *args, **kwargs):
-        return self
-
-    def order_by(self, *args, **kwargs):
-        return self
-
-    def limit(self, *args, **kwargs):
-        return self
 
     def all(self):
         return self._rows
 
 
-class _ScanQuery:
+class _ScanResult:
+    """What ``db.execute(...)`` returns for the scan read: ``.first()`` is the scan row."""
+
     def __init__(self, scan):
         self._scan = scan
-
-    def filter(self, *args, **kwargs):
-        return self
 
     def first(self):
         return self._scan
@@ -127,14 +119,15 @@ class _ExpandThenMaskDB:
         self._expect_expansion_query = expect_expansion_query
         self._calls = 0
 
-    def query(self, *entities, **kwargs):
+    def scalars(self, *args, **kwargs):
         self._calls += 1
-        offset = 1 if self._expect_expansion_query else 0
         if self._expect_expansion_query and self._calls == 1:
-            return _ListQuery(self._expansion_segments)
-        if self._calls == 1 + offset:
-            return _ScanQuery(self._scan)
-        return _ListQuery(self._rebuild_segments)
+            return _Rows(self._expansion_segments)
+        return _Rows(self._rebuild_segments)
+
+    def execute(self, *args, **kwargs):
+        self._calls += 1
+        return _ScanResult(self._scan)
 
 
 def _mask_segment_passthrough(text, spans, words, cfg, allowlist):

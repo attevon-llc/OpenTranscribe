@@ -92,8 +92,7 @@ def test_the_headline_bug_shape_passes_once_the_gap_is_named():
 def _scope_db(rows):
     """Same helper shape as ``test_chat_mapreduce.py``: two chained `.filter()`s."""
     db = MagicMock()
-    query = db.query.return_value.outerjoin.return_value.filter.return_value
-    query.filter.return_value.all.return_value = rows
+    db.execute.return_value.all.return_value = rows
     return db
 
 

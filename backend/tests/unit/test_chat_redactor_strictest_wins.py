@@ -481,17 +481,14 @@ def _db_with_owner(status, segments, *, owner_user_id, coverage=None, language="
     owner, for the two failure-injection tests below (real Postgres cannot
     easily be made to raise `resolve_effective_config` on demand)."""
     db = MagicMock()
-    scan_q = MagicMock()
-    scan_q.filter.return_value.first.return_value = SimpleNamespace(
+    db.execute.return_value.first.return_value = SimpleNamespace(
         id=1,
         redaction_status=status,
         redaction_coverage=coverage,
         language=language,
         user_id=owner_user_id,
     )
-    seg_q = MagicMock()
-    seg_q.filter.return_value.order_by.return_value.all.return_value = segments
-    db.query.side_effect = [scan_q, seg_q]
+    db.scalars.return_value.all.return_value = segments
     return db
 
 
@@ -646,8 +643,7 @@ def test_fail_closed_when_the_owner_cannot_be_identified_at_all():
         enabled_categories=set(),
     )
     db = MagicMock()
-    db.query.side_effect = None
-    db.query.return_value.filter.return_value.first.return_value = None  # no scan row at all
+    db.execute.return_value.first.return_value = None  # no scan row at all
 
     def _detect(text_in, _words, _det_cfg, *, failures=None, **_kwargs):
         return (

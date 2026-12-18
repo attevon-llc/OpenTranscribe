@@ -35,6 +35,10 @@ interface SearchOrphanSummary {
 export interface SearchOrphanReport {
   indices: Array<IndexSweepStats & { name: string }>;
   summary: SearchOrphanSummary | null;
+  /** Orphaned documents a normal run removes (indices whose sweep was not refused). */
+  removable_docs: number;
+  /** Orphaned documents only a forced run removes (indices the ratio guard refused). */
+  held_docs: number;
   /** Set when the search backend could not be reached. */
   unavailable: boolean;
 }
@@ -93,6 +97,8 @@ export async function getSearchOrphanCounts(): Promise<SearchOrphanReport> {
   return {
     indices,
     summary: (data?.summary as SearchOrphanSummary | undefined) ?? null,
+    removable_docs: Number(data?.removable_docs ?? 0),
+    held_docs: Number(data?.held_docs ?? 0),
     unavailable: typeof data?.error === 'string',
   };
 }

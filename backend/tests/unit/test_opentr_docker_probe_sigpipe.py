@@ -62,6 +62,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_module_for
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -188,7 +191,7 @@ def test_a_docker_info_that_outwrites_a_pipe_buffer_still_reports_the_nvidia_run
         "exit 0",
     )
 
-    runtime, output = _detect_hardware(OPENTR, stubs)
+    runtime, output = _detect_hardware(opentr_module_for("detect_and_configure_hardware"), stubs)
 
     assert runtime == "nvidia", (
         "docker info named the nvidia runtime, but the probe concluded otherwise -- "
@@ -211,7 +214,7 @@ def test_a_small_docker_info_reporting_nvidia_selects_the_nvidia_runtime(
         "exit 0",
     )
 
-    runtime, output = _detect_hardware(OPENTR, stubs)
+    runtime, output = _detect_hardware(opentr_module_for("detect_and_configure_hardware"), stubs)
 
     assert runtime == "nvidia", output
 
@@ -232,7 +235,7 @@ def test_a_host_whose_daemon_reports_no_nvidia_runtime_still_falls_back_to_cpu(
         "exit 0",
     )
 
-    runtime, output = _detect_hardware(OPENTR, stubs)
+    runtime, output = _detect_hardware(opentr_module_for("detect_and_configure_hardware"), stubs)
 
     assert runtime == "", output
     assert "Container Toolkit not available" in output, output
@@ -250,7 +253,7 @@ def test_a_daemon_that_cannot_answer_reads_as_could_not_check_not_as_no_toolkit(
     """
     stubs = _stub_dir(tmp_path, 'if [ "${1:-}" = "info" ]; then\n  exit 1\nfi\nexit 0')
 
-    runtime, output = _detect_hardware(OPENTR, stubs)
+    runtime, output = _detect_hardware(opentr_module_for("detect_and_configure_hardware"), stubs)
 
     assert runtime == "", output
     assert "COULD NOT DETERMINE" in output, (
@@ -1059,7 +1062,7 @@ def test_the_extraction_this_file_depends_on_still_finds_the_probe() -> None:
     """Guard the guard: if the function is renamed or restructured, every test
     above would error at extraction rather than reporting on the probe -- and an
     error in a file nobody reads is how a dead guard survives."""
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     assert _has_function(text, "detect_and_configure_hardware")
     assert _has_function(text, "docker_runtime_has_nvidia"), (
         "the runtime probe was inlined back into detect_and_configure_hardware; keep it a "
@@ -1072,7 +1075,7 @@ def test_the_extracted_source_is_the_whole_function(name: str) -> None:
     """Guard the guard, part two: ``_function_source`` slices on ``\\n}\\n``, so a
     nested block closing at column 0 would silently truncate the extraction and the
     tests above would exercise a fragment."""
-    source = _function_source(OPENTR.read_text(encoding="utf-8"), name)
+    source = _function_source(opentr_text(), name)
     assert source.rstrip().endswith("}")
     assert source.count("{") == source.count("}"), (
         f"extraction of {name}() is unbalanced -- it was truncated at an inner "

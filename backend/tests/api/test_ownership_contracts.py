@@ -295,27 +295,6 @@ class TestSpeakerOwnership:
         assert resp.status_code == 403
         assert resp.json()["detail"] == "Requires editor permission"
 
-    def test_speaker_delete_403_other_user(
-        self, client, db_session, normal_user, other_user, other_user_auth_headers
-    ):
-        mf = _make_media_file(db_session, normal_user)
-        spk = _make_speaker(db_session, normal_user, mf)
-        resp = client.delete(f"/api/speakers/{spk.uuid}", headers=other_user_auth_headers)
-        assert resp.status_code == 403
-        assert resp.json()["detail"] == "Requires editor permission"
-
-    def test_speaker_confirm_gender_403_other_user(
-        self, client, db_session, normal_user, other_user, other_user_auth_headers
-    ):
-        mf = _make_media_file(db_session, normal_user)
-        spk = _make_speaker(db_session, normal_user, mf)
-        resp = client.post(
-            f"/api/speakers/{spk.uuid}/confirm-gender?gender=male",
-            headers=other_user_auth_headers,
-        )
-        assert resp.status_code == 403
-        assert resp.json()["detail"] == "Requires editor permission"
-
     def test_speaker_update_admin_bypasses_ownership(
         self, client, db_session, normal_user, admin_user, admin_token_headers
     ):

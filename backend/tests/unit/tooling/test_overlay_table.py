@@ -11,6 +11,7 @@ fail here.
 from __future__ import annotations
 
 import csv
+import re
 import subprocess
 from pathlib import Path
 
@@ -108,6 +109,7 @@ def test_every_overlay_is_named_by_a_launcher() -> None:
     """A row no launcher can select is a dead file: each path appears in a CLI or its library."""
     sources = [
         REPO_ROOT / "opentr.sh",
+        *sorted((REPO_ROOT / "scripts" / "cli").glob("opentr-*.sh")),
         REPO_ROOT / "opentranscribe.sh",
         REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh",
         REPO_ROOT / "scripts" / "bench" / "run_benchmark.py",
@@ -118,4 +120,15 @@ def test_every_overlay_is_named_by_a_launcher() -> None:
         text = text.replace(
             "docker-compose.embeddings-gpu-$slot.yml", f"docker-compose.embeddings-gpu-{slot}.yml"
         )
-    assert [row["file"] for row in rows() if row["file"] not in text] == []
+    # opentr.sh reads a row's file from this table by the row's selector (CLI-1), so a row whose
+    # selector the dev launcher names is selectable too.
+    cli = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in [REPO_ROOT / "opentr.sh", *(REPO_ROOT / "scripts" / "cli").glob("opentr-*.sh")]
+    )
+    selectors = set(re.findall(r"overlay_file_or_die \w+ (\S+)", cli))
+    selectors |= set(re.findall(r'^\s*"WITH_\w+\|(--[\w-]+)\|\w+"$', cli, re.M))
+    by_selector = {row["file"] for row in rows() if selectors & set(row["flag"].split("|"))}
+    assert [
+        r["file"] for r in rows() if r["file"] not in text and r["file"] not in by_selector
+    ] == []

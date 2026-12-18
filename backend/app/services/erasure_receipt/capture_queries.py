@@ -71,7 +71,7 @@ def profile_keeps_held_voice() -> ColumnElement[bool]:
 
     Deleting such a profile would unlink the speaker (``speaker.profile_id`` is ``ON DELETE SET
     NULL``), rewriting the identity of a file the hold freezes: it is kept until the hold lifts.
-    The privacy purge's twin is ``purge_file_guard.profile_keeps_protected_voice``.
+    The privacy purge's twin is ``purge_file_guard_queries.profile_keeps_protected_voice``.
     """
     return exists().where(
         Speaker.profile_id == SpeakerProfile.id, Speaker.media_file_id.in_(_held_files())

@@ -1,6 +1,7 @@
 <script>
   import { formatDateTime } from '$lib/utils/formatting';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
+  import { createDebouncedHandler } from '$lib/utils/debounce';
   import axiosInstance from '$lib/axios';
   import { AdminApi } from '$lib/api/admin';
   import {
@@ -22,9 +23,7 @@
     AUTH_TYPE_SERVICE,
     canAssignElevatedRoles,
     isSuperAdmin as viewerIsSuperAdmin,
-    permittedRowActions,
   } from '$lib/users/rowPermissions';
-  import { filterUsers } from '$lib/users/userSearch';
   import { toDateInputValue } from '$lib/users/accountExpiry';
   import { createAccountActions } from '$lib/users/accountActions';
   import { createInvitationsController } from '$lib/users/invitationsController';
@@ -47,6 +46,7 @@
    * @property {'pending'|'approved'|'rejected'|string} [approval_status]
    * @property {string|null} [approved_at]
    * @property {string|null} [account_expires_at]
+   * @property {string[]} [allowed_actions] - what this viewer may do on the row (server-computed)
    */
 
   /** @type {Array<User>} */
@@ -60,6 +60,12 @@
 
   /** @type {Function} */
   export let onUserRecovery = () => {};
+
+  /**
+   * Asked for the accounts matching the search box; the server searches the whole directory.
+   * @type {(query: string) => void}
+   */
+  export let onSearch = () => {};
 
   /** @type {string} */
   let newUsername = '';
@@ -166,6 +172,9 @@
   /** @type {string} */
   let searchTerm = '';
 
+  const searchDebounce = createDebouncedHandler(() => onSearch(searchTerm.trim()), 300);
+  onDestroy(searchDebounce.cleanup);
+
   $: currentUserId = $user ? $user.uuid : null;
 
   $: isSuperAdmin = viewerIsSuperAdmin($user);
@@ -173,9 +182,6 @@
   // Minting an admin or super_admin account, directly or by invitation, is
   // super_admin-only server-side.
   $: canElevate = canAssignElevatedRoles($user);
-
-  /** @type {Array<User>} */
-  $: filteredUsers = filterUsers(users, searchTerm);
 
   /**
    * Create a new user
@@ -346,7 +352,7 @@
   function handleSearchInput(e) {
     if (e.target && 'value' in e.target) {
       searchTerm = /** @type {HTMLInputElement} */ (e.target).value;
-      // Reactive statement handles filtering automatically when searchTerm changes
+      searchDebounce.trigger();
     }
   }
 
@@ -600,9 +606,9 @@
           </tr>
         </thead>
         <tbody>
-          {#each filteredUsers as currentUser (currentUser.uuid)}
-            <!-- What this viewer may do on this row: $lib/users/rowPermissions. -->
-            {@const can = permittedRowActions($user, currentUser)}
+          {#each users as currentUser (currentUser.uuid)}
+            <!-- What this viewer may do on this row: the server's allowed_actions. -->
+            {@const can = new Set(currentUser.allowed_actions ?? [])}
             <tr>
               <td>
                 {currentUser.full_name || $t('userManagement.notAvailable')}
@@ -648,7 +654,7 @@
                    returned 403. A super_admin row also had no matching option,
                    so it rendered blank and any accidental change silently
                    demoted the account. Both cases now render as static text. -->
-                {#if can.changeRole}
+                {#if can.has('change_role')}
                   <select
                     value={currentUser.role}
                     on:change={(e) => handleUserRoleChange(currentUser.uuid, e)}
@@ -672,7 +678,7 @@
               <td>
                 <div class="table-actions">
                   {#if currentUser.uuid !== currentUserId}
-                    {#if can.toggleLocalFallback}
+                    {#if can.has('toggle_local_fallback')}
                       <button
                         class="icon-button fallback-toggle-button"
                         class:active={currentUser.allow_local_fallback}
@@ -702,7 +708,7 @@
                         </svg>
                       </button>
                     {/if}
-                    {#if can.resetPassword}
+                    {#if can.has('reset_password')}
                       <button
                         class="icon-button reset-password-button"
                         on:click={() => openPasswordResetModal(currentUser)}
@@ -726,7 +732,7 @@
                         </svg>
                       </button>
                     {/if}<!-- end reset-password button -->
-                    {#if can.lock}
+                    {#if can.has('lock')}
                       <button
                         class="icon-button lock-button"
                         disabled={$pendingActionUuid === currentUser.uuid}
@@ -778,7 +784,7 @@
                         <path d="M7 11V7a5 5 0 0 1 9.9-1" />
                       </svg>
                     </button>
-                    {#if can.forceLogout}
+                    {#if can.has('force_logout')}
                       <button
                         class="icon-button force-logout-button"
                         disabled={$pendingActionUuid === currentUser.uuid}
@@ -804,7 +810,7 @@
                         </svg>
                       </button>
                     {/if}
-                    {#if can.resetMfa}
+                    {#if can.has('reset_mfa')}
                       <button
                         class="icon-button mfa-reset-button"
                         disabled={$pendingActionUuid === currentUser.uuid}
@@ -830,7 +836,7 @@
                         </svg>
                       </button>
                     {/if}
-                    {#if can.linkIdentity}
+                    {#if can.has('link_identity')}
                       <!-- The account_linking operator remedy (P1.3): sets the
                        provider's own identifier so a login that a source
                        like Authentik (hardcodes email_verified: false)
@@ -862,7 +868,7 @@
                         </svg>
                       </button>
                     {/if}
-                    {#if !can.editExpiration}
+                    {#if !can.has('edit_expiration')}
                       <!-- No expiration editor: PUT /users/{uuid} refuses this target. -->
                     {:else if expirationEditUuid === currentUser.uuid}
                       <span class="expiration-editor">
@@ -975,7 +981,7 @@
                         <path d="M16 16h5v5" />
                       </svg>
                     </button>
-                    {#if can.delete}
+                    {#if can.has('delete')}
                       <button
                         class="icon-button delete-button"
                         on:click={() => accountActions.deleteUser(currentUser.uuid)}

@@ -26,6 +26,8 @@ sys.modules["stack_target"] = st
 _spec.loader.exec_module(st)
 import stack_checks
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 FAKE_DOCKER = r"""#!/usr/bin/env python3
 import json, os, sys
 model = json.load(open(os.environ["FAKE_DOCKER_MODEL"]))
@@ -495,7 +497,7 @@ def test_every_failure_prints_one_attributable_line(
 
 
 def bash_sanitize(name: str) -> str:
-    src = (REPO / "opentr.sh").read_text()
+    src = opentr_text()
     body = re.search(r"fresh_sanitize_name\(\) \{\n(.*?)\n\}", src, re.DOTALL)
     assert body is not None
     out = subprocess.run(
@@ -523,7 +525,7 @@ def test_sanitize_is_byte_equal_to_the_bash_function(name: str) -> None:
 
 
 def test_port_table_covers_every_port_var_opentr_declares() -> None:
-    src = (REPO / "opentr.sh").read_text()
+    src = opentr_text()
     declared = set(re.findall(r'^\s+"([A-Z_]+_PORT)=\d+"', src, re.MULTILINE))
     assert declared, "no FRESH_*_PORT_VARS entries parsed: the parity test would pass on nothing"
     missing = declared - {v for v, _s, _p in st.PORT_TABLE}
@@ -623,7 +625,7 @@ def test_any_other_exported_port_of_another_project_is_still_refused(
 
 
 def test_the_profile_gated_ports_are_the_ones_opentr_declares() -> None:
-    src = (REPO / "opentr.sh").read_text()
+    src = opentr_text()
     block = re.search(r"OT_PROFILE_GATED_PORT_VARS=\(\n(.*?)\n\)", src, re.DOTALL)
     assert block, "opentr.sh no longer declares OT_PROFILE_GATED_PORT_VARS"
     declared = set(re.findall(r'"([A-Z_]+_PORT)"', block.group(1)))

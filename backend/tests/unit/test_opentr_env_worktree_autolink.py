@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -44,13 +46,14 @@ def _function_body(text: str, name: str) -> str:
 
 
 def _autolink_prologue(text: str) -> str:
-    """Source of the top-level ``.env`` auto-link block (not inside a function)."""
+    """Source of the ``.env`` auto-link block, then the call opentr.sh makes to it."""
     start_marker = "\n# .env is gitignored, so a git worktree"
     end_marker = "\n# Load environment variables from .env if present\n"
     start = text.index(start_marker)
     end = text.index(end_marker, start)
     assert start < end, "auto-link prologue markers moved -- update this test"
-    return text[start:end]
+    # The block is the function opentr.sh calls first (scripts/cli/opentr-env.sh since CLI-1).
+    return text[start:end] + "\nopentr_link_worktree_env\n"
 
 
 def _make_worktree(tmp_path: Path, *, main_has_env: bool) -> tuple[Path, Path]:
@@ -90,7 +93,7 @@ def _run_bash(script: str, cwd: Path) -> subprocess.CompletedProcess:
 
 def test_autolink_creates_a_relative_symlink_to_the_main_checkouts_env(tmp_path: Path):
     main, wt = _make_worktree(tmp_path, main_has_env=True)
-    body = _autolink_prologue(OPENTR.read_text(encoding="utf-8"))
+    body = _autolink_prologue(opentr_text())
     result = _run_bash(body, cwd=wt)
     assert result.returncode == 0, result.stderr
 
@@ -103,7 +106,7 @@ def test_autolink_creates_a_relative_symlink_to_the_main_checkouts_env(tmp_path:
 
 def test_autolink_does_nothing_when_the_main_checkout_has_no_env_either(tmp_path: Path):
     _main, wt = _make_worktree(tmp_path, main_has_env=False)
-    body = _autolink_prologue(OPENTR.read_text(encoding="utf-8"))
+    body = _autolink_prologue(opentr_text())
     result = _run_bash(body, cwd=wt)
     assert result.returncode == 0, result.stderr
     assert not (wt / ".env").exists()
@@ -113,7 +116,7 @@ def test_autolink_does_nothing_in_an_ordinary_non_worktree_checkout(tmp_path: Pa
     solo = tmp_path / "solo"
     solo.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=solo, check=True, capture_output=True)
-    body = _autolink_prologue(OPENTR.read_text(encoding="utf-8"))
+    body = _autolink_prologue(opentr_text())
     result = _run_bash(body, cwd=solo)
     assert result.returncode == 0, result.stderr
     assert not (solo / ".env").exists()
@@ -121,7 +124,7 @@ def test_autolink_does_nothing_in_an_ordinary_non_worktree_checkout(tmp_path: Pa
 
 def test_require_env_file_or_die_exits_nonzero_and_names_the_main_checkout(tmp_path: Path):
     main, wt = _make_worktree(tmp_path, main_has_env=False)
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), "require_env_file_or_die")
+    body = _function_body(opentr_text(), "require_env_file_or_die")
     script = f"{body}\nrequire_env_file_or_die\n"
     result = _run_bash(script, cwd=wt)
     assert result.returncode == 1
@@ -131,7 +134,7 @@ def test_require_env_file_or_die_exits_nonzero_and_names_the_main_checkout(tmp_p
 
 def test_require_env_file_or_die_is_a_noop_when_env_exists(tmp_path: Path):
     (tmp_path / ".env").write_text("X=1\n")
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), "require_env_file_or_die")
+    body = _function_body(opentr_text(), "require_env_file_or_die")
     script = f"{body}\nrequire_env_file_or_die && echo SURVIVED\n"
     result = _run_bash(script, cwd=tmp_path)
     assert result.returncode == 0, result.stderr

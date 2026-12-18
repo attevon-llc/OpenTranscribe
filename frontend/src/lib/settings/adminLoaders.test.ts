@@ -86,10 +86,18 @@ describe('simple loaders', () => {
     expect(await fetchAdminUsers()).toEqual([{ id: 1 }, { id: 2 }]);
 
     expect(h.get).toHaveBeenNthCalledWith(1, '/admin/users', {
-      params: { limit: 500, cursor: undefined },
+      params: { limit: 500, cursor: undefined, q: undefined },
     });
     expect(h.get).toHaveBeenNthCalledWith(2, '/admin/users', {
-      params: { limit: 500, cursor: 'c-2' },
+      params: { limit: 500, cursor: 'c-2', q: undefined },
+    });
+  });
+
+  it('sends a search to the server as q, trimmed', async () => {
+    h.get.mockResolvedValue({ data: { items: [{ id: 3 }], limit: 500, next_cursor: null } });
+    expect(await fetchAdminUsers('  ali ')).toEqual([{ id: 3 }]);
+    expect(h.get).toHaveBeenCalledWith('/admin/users', {
+      params: { limit: 500, cursor: undefined, q: 'ali' },
     });
   });
 

@@ -39,6 +39,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit._opentr_stubbed import make_port_probe
+from tests.unit.tooling._opentr_source import opentr_text
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
@@ -51,7 +52,7 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture(scope="module")
 def opentr_source() -> str:
-    return OPENTR.read_text(encoding="utf-8")
+    return opentr_text()
 
 
 @pytest.fixture(scope="module")

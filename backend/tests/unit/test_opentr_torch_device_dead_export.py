@@ -31,6 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 SETUP_SCRIPT = REPO_ROOT / "setup-opentranscribe.sh"
@@ -76,7 +78,7 @@ def test_opentr_no_longer_exports_or_displays_torch_device() -> None:
     would fail on the pre-fix script (multiple `export TORCH_DEVICE=...` and two
     `echo "  Device: $TORCH_DEVICE"` lines) and passes once the dead mechanism is removed.
     """
-    text = OPENTR.read_text(encoding="utf-8")
+    text = opentr_text()
     assert "TORCH_DEVICE" not in text, (
         "opentr.sh still references TORCH_DEVICE, but no compose file interpolates it and "
         "opentr.sh never writes it into .env — either finish removing the dead display, or "

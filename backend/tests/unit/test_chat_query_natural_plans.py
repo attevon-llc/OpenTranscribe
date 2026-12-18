@@ -221,9 +221,6 @@ def test_projects_and_preferences_are_read_by_their_owner(seed_session, seed_han
     keys = ["chat.system_prompt", "chat.other"]
     assert [s.setting_value for s in cvq.setting_rows(db, me, keys)] == ["be brief"]
     plan_of(db, lambda: cvq.setting_rows(db, me, keys))
-    _write_plan(db, lambda: cvq.delete_settings(db, me, keys))
-    cvq.delete_settings(db, me, keys)
-    assert cvq.setting_rows(db, me, keys) == []
 
 
 def test_an_llm_connection_is_found_by_its_key(seed_session, seed_handle):

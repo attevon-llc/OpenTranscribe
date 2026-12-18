@@ -239,7 +239,7 @@ def test_start_and_restart_go_through_the_health_gated_bringup(command: str):
     assert not re.search(r"^\s*docker compose .* up -d\s*$", body, re.M), body
 
 
-_DEV_CALL = re.compile(r"^  ot_remove_finished_oneshots \"\$COMPOSE_FILES\" .*$", re.M)
+_DEV_CALL = re.compile(r"^\s+ot_remove_finished_oneshots \"\$COMPOSE_FILES\" .*$", re.M)
 
 
 @pytest.mark.parametrize("function", ["start_app", "reset_and_init"])

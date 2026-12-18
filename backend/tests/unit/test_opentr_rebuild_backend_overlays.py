@@ -71,6 +71,10 @@ def _make_checkout(tmp_path: Path) -> Path:
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text("services: {}\n", encoding="utf-8")
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
+    # opentr.sh reads each overlay's file from the table at run time.
+    table = Path("deploy/compose/overlays.tsv")
+    (checkout / table).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO_ROOT / table, checkout / table)
     shutil.copy2(OPENTR, checkout / "opentr.sh")
     (checkout / "opentr.sh").chmod(0o755)
     shutil.copy2(COMMON, checkout / "scripts" / "lib" / "common.sh")

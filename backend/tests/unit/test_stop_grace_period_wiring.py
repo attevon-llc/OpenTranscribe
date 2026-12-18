@@ -50,6 +50,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_YML = REPO_ROOT / "docker-compose.yml"
 OPENTR_SH = REPO_ROOT / "opentr.sh"
@@ -218,9 +220,7 @@ def _common_sh_default() -> int:
 
 def _opentr_sh_prologue_default() -> int:
     """The integer inside `: "${OT_STOP_GRACE_GPU:=N}"` in opentr.sh's defaults block."""
-    match = re.search(
-        r':\s*"\$\{OT_STOP_GRACE_GPU:=(\d+)\}"', OPENTR_SH.read_text(encoding="utf-8")
-    )
+    match = re.search(r':\s*"\$\{OT_STOP_GRACE_GPU:=(\d+)\}"', opentr_text())
     assert match, (
         'opentr.sh has no `: "${OT_STOP_GRACE_GPU:=N}"` in its defaults block -- '
         "test_shell_env_var_guards.py's contract requires one"
@@ -264,7 +264,7 @@ def _standalone_fallback_defaults() -> dict[str, int]:
 
 #: Every shell file that names OT_STOP_GRACE_GPU at all -- declaration or use.
 SHELL_FILES_USING_THE_KNOB = (
-    "opentr.sh",
+    "scripts/cli/opentr-env.sh",  # opentr.sh's defaults block (CLI-1 moved it there)
     "opentranscribe.sh",
     "scripts/lib/common.sh",
     "scripts/ops/uninstall-offline-package.sh",

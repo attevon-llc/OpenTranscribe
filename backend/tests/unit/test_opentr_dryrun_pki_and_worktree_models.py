@@ -15,6 +15,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 MODEL_LIB = REPO_ROOT / "scripts" / "lib" / "model-cache-dir.sh"
@@ -46,9 +48,14 @@ def _pki_run(tmp_path: Path, dry_run: str) -> Path:
         parents=True, exist_ok=True
     )
     (tmp_path / "deploy/compose/dev/docker-compose.pki-dev.yml").write_text("services: {}\n")
-    body = _function_body(OPENTR.read_text(encoding="utf-8"), "add_pki_overlay")
+    # add_pki_overlay reads its file from the overlay table through these two helpers.
+    body = "\n".join(
+        _function_body(opentr_text(), name)
+        for name in ("overlay_tsv_file", "overlay_file_or_die", "add_pki_overlay")
+    )
     script = (
         f'WITH_PKI_FLAG=--with-pki ENVIRONMENT=dev COMPOSE_FILES="" DRY_RUN_FLAG="{dry_run}"\n'
+        f'OVERLAY_TSV="{REPO_ROOT / "deploy/compose/overlays.tsv"}"\n'
         f'{body}\nadd_pki_overlay\necho "$COMPOSE_FILES"\n'
     )
     result = _run(script, tmp_path, {"PATH": "/usr/bin:/bin"})
@@ -81,10 +88,8 @@ def _worktree_pair(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _opentr_env_block() -> str:
-    """The REAL lines of opentr.sh that source .env and then resolve MODEL_CACHE_DIR."""
-    text = OPENTR.read_text(encoding="utf-8")
-    start = text.index("# Load environment variables from .env if present")
-    return text[start : text.index("\nfi\n", start) + 4]
+    """The REAL function of opentr.sh that sources .env and then resolves MODEL_CACHE_DIR, run."""
+    return _function_body(opentr_text(), "opentr_load_env") + "\nopentr_load_env\n"
 
 
 def _resolve(cwd: Path, env_value: str) -> str:

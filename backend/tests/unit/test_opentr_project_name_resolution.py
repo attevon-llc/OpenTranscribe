@@ -40,6 +40,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.tooling._opentr_source import opentr_module_for
+from tests.unit.tooling._opentr_source import opentr_text
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
 
@@ -59,7 +62,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _source() -> str:
-    return OPENTR.read_text(encoding="utf-8")
+    return opentr_text()
 
 
 def _function_body(name: str) -> str:
@@ -70,7 +73,9 @@ def _function_body(name: str) -> str:
 
 
 def _eval(snippet: str, funcs: tuple[str, ...], cwd: str | None = None, env: str = "") -> str:
-    extract = "\n".join(f"eval \"$(sed -n '/^{f}() {{/,/^}}/p' {OPENTR})\"" for f in funcs)
+    extract = "\n".join(
+        f"eval \"$(sed -n '/^{f}() {{/,/^}}/p' {opentr_module_for(f)})\"" for f in funcs
+    )
     result = subprocess.run(
         ["bash", "-c", textwrap.dedent(f"set -uo pipefail\n{extract}\n{env}{snippet}\n")],
         capture_output=True,

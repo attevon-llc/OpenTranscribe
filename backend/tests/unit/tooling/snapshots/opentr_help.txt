@@ -1,0 +1,188 @@
+🚀 OpenTranscribe Utility Script
+-------------------------------
+Usage: ./opentr.sh [command] [options]
+
+Basic Commands:
+  start [dev|prod] [options]             - Start the application (dev mode by default)
+  stop [--fresh [name]]                  - Stop OpenTranscribe containers (or a fresh deployment)
+  status [--fresh [name]]                - Show container status (or a fresh deployment)
+  logs [service]                         - View logs (all services by default)
+  data-paths                             - Print resolved live data locations (check before deleting!)
+  test-cleanup (--project P|--fresh N) [--once|--background|--status|--stop] [--dry-run]
+               [--interval-minutes N] [--min-age-minutes N]
+                                         - Sweep test leftovers (Tier A only) from ONE stack
+
+Fresh Deployment Commands (isolated, guard-railed — never touch real data):
+  start dev --fresh [name] [--port-offset N] [--seed-benchmark] [--no-bindmount]
+                                         - Start an isolated dev stack (own project + volumes)
+  stop --fresh [name]                    - Stop a fresh deployment (volumes kept)
+  status --fresh [name]                  - Status of a fresh deployment
+  fresh-list [--names]                   - List all fresh deployments + their volumes (--names: bare names, one per line)
+  scale-data <subcommand> --fresh <name> - Build/verify/snapshot the multi-user scale dataset (plan, build, verify, ...; see scripts/bench/scale-data.sh)
+  fresh-destroy <name> [--yes] [--keep-images] - Remove a fresh deployment (containers+volumes,
+                                           confirmed; --yes skips the prompt, needed without a tty;
+                                           --keep-images keeps its image tags for a --no-build restart)
+
+Start/Reset Options:
+  --build              - Build prod images locally (test before push)
+  --no-build           - Build and pull nothing: run the images already in the daemon
+                         (up --no-build --pull never); a missing image is an error
+  --local-images TAG   - (start only) Run the legs 'release.sh build' made as repo:TAG.
+                         prod: those images, nothing built. dev: the dev chain on the
+                         shipped backend and engine; only the dev-only frontend/docs build
+  --pull               - Force pull prod images from Docker Hub
+  --gpu-scale          - One engine per GPU in ENGINE_GPU_DEVICE_IDS (default: ENGINE_GPU_DEVICE_ID,GPU_SCALE_DEVICE_ID)
+  --gpu-scale-default-worker 0|1 - With --gpu-scale: keep (1) or drop (0) the default celery-worker,
+                         applied AFTER .env (a pre-exported GPU_SCALE_DEFAULT_WORKER loses to .env)
+  --gpu-device N       - Run this stack's AI work on host GPU N, overriding .env AFTER it
+                         is sourced (a pre-exported GPU_DEVICE_ID cannot win — .env clobbers
+                         it — and editing .env moves the LIVE stack too).
+                         Moves ALL THREE device ids together, because a flag that
+                         repoints one worker and leaves two behind just makes two stacks
+                         fight over one card: GPU_DEVICE_ID, GPU_SCALE_DEVICE_ID,
+                         ENGINE_GPU_DEVICE_ID (the engine).
+                         Does NOT move LLM_TEST_GPU_DEVICE_ID (--with-llm-test keeps its own
+                         card on purpose — co-locating a multi-GB LLM with transcription is
+                         what that separation prevents); use LLM_TEST_GPU_DEVICE_ID=N ./opentr.sh
+                         Does NOT move the in-container copy of GPU_DEVICE_ID: it comes from
+                         'env_file: .env', which no shell export can reach. It only labels the
+                         admin GPU-stats panel; placement is the reservation this flag sets.
+  --nas                - Use custom storage paths (NAS for media, NVMe for DB/search)
+  --no-nas             - Suppress the auto-loaded NAS overlay (use Docker named volumes)
+  --fresh [name]       - Isolated dev deployment: own project + named volumes, NAS
+                         overlay NEVER loaded, real data untouched (dev mode only)
+  --port-offset N      - With --fresh: offset every published port by N (run side-by-side;
+                         remembered per deployment — pass --port-offset 0 to reset).
+                         Covers the --with-ldap-test/--with-smb-test/--with-monitoring/
+                         --with-keycloak-test/--with-authentik-test overlays too.
+  --seed-benchmark     - With --fresh: upload small benchmark media once healthy
+                         (idempotent: files the deployment already holds are skipped)
+  --no-bindmount       - With --fresh: don't bind-mount ./backend into backend/worker
+                         containers; the API starts via api-start.sh, not --reload. The stack runs the
+                         IMAGE built at 'up --build' time, not live edits on disk — for
+                         measurement runs where every number must attribute to a commit,
+                         not whatever was on disk when a container last reloaded (#55).
+  --dry-run            - Print the compose files + command that WOULD run; start nothing
+  --lite               - Cloud provider does transcription and speaker detection (needs an account; audio leaves the machine)
+  --demo               - Public read-only demo on the lite image (docs: Operations > Public demo)
+  --cpu                - Everything local on the CPU, full image: private, much slower than a GPU; no GPU overlay
+  --with-pki           - Enable PKI certificate authentication (mTLS). Works in dev (via
+                         deploy/compose/dev/docker-compose.pki-dev.yml, a built nginx in front of the
+                         bind-mounted dev backend) and prod. Generates its own test-env
+                         fragment (scripts/ops/pki/generate-test-env.sh) — never touches .env.
+  --with-ldap-test     - Start LDAP test container (dev or prod; LDAPS localhost:6360, UI :17170)
+  --with-mock-llm      - Start mock LLM provider (localhost:5199) so chat/AI features
+                         work without a GPU or API key. Models: mock-gpt, mock-echo,
+                         mock-empty, mock-error, mock-slow
+  --with-mock-asr      - Start mock cloud ASR provider (Gladia stand-in, localhost:5198)
+                         so cloud-ASR features work without a vendor account.
+                         Scenarios: ok, error, malformed, upload-reject
+  --with-llm-test      - Start a real GPU-backed LLM (vLLM, localhost:5195) for chat
+                         testing against actual model output, not canned tokens.
+                         Default model: Gemma 4 E4B (AWQ), GPU 2. See
+                         deploy/compose/dev/docker-compose.llm-test.yml for the Ollama alternative.
+  --with-embeddings[=<slots>] - Start one text-embeddings-inference (TEI) container per model
+                         slot (a|b|c; =a,b:gpu puts b on the CUDA image; =gpu is a:gpu) and set
+                         SEARCH_EMBEDDING_PROVIDER=remote. CPU by default; a RAM/VRAM budget check
+                         (EMBEDDINGS_RAM_BUDGET_MB, EMBEDDINGS_GPU_BUDGET_MB) refuses overcommit.
+                         GPU: EMBEDDINGS_GPU_DEVICE_ID (default 1, never 0; not moved by --gpu-device).
+  --with-engine-sweep  - Mount engine/config/operator.sweep.toml into the engine (SWEEP-ONLY, not measured).
+  --with-fast-diarization     - Run speakrs in its cuda-fast mode (opt-in; the default stays cuda; not with --with-engine-sweep).
+  engine-tune [--fresh <name>] [--dry-run] [--show-command]  - Write speakrs' CUDA tune file on this card (stop the engine first;
+                         --dry-run measures without writing, --show-command prints the docker command only).
+  engine [--fresh <name>] [--dry-run] <args>  - Run ot-engine <args> in the engine container (config print,
+                         selftest, healthcheck --ready, models list|verify|status); models pull|lock use a one-shot container.
+  --with-keycloak-test - Start Keycloak test container (dev or prod; localhost:8180)
+  --with-authentik-test - Start Authentik test container (dev or prod; localhost:9022)
+  --with-watch         - Mount the host watch folder (WATCH_HOST_PATH, default ./watch) for auto-import
+  --with-smb-test      - Start a Samba test share for watch-source testing (localhost:4450)
+  --with-monitoring    - Start Prometheus (:5186) + Grafana (:5185) observability stack
+                         (all four --with-* test overlays are isolated + port-offset by --fresh)
+  --with-backup        - Mount BACKUP_HOST_PATH (default ./backups) for in-app scheduled backups
+  --with-scratch-tmpfs - Put the pipeline_scratch WAV handoff volume on RAM-backed tmpfs
+                         (default 2g, override SCRATCH_TMPFS_SIZE). Sized off
+                         the largest in-flight file x the engine's in-flight jobs.
+
+Reset & Database Commands:
+  reset [dev|prod] [options]             - Reset and reinitialize (deletes all data!)
+                                           (Accepts same options as 'start' command)
+  backup [--encrypt]  - Create a database backup (--encrypt: GPG AES-256, no plaintext on disk)
+  restore [--yes] [--no-safety-dump] [--from-s3] [--migrate-forward|--no-restart] <file>  - REPLACE the database from a backup
+                  (.sql, .dump, .sql.gpg, or .dump.gpg; --from-s3 fetches by name first) — destructive
+
+Development Commands:
+  restart-backend [--fresh <name>] [--only <svc>[,<svc>]]
+                      - Restart backend, all celery workers, celery-beat & flower without database reset
+  restart-frontend [--fresh <name>]
+                      - Restart frontend without affecting backend services
+  restart-db --fresh <name>
+                      - Restart only the postgres of a --fresh deployment (refused without --fresh)
+  restart-all [--fresh <name>]
+                      - Restart all services without resetting database
+                        (--fresh targets an isolated deployment; without it, the default stack)
+  rebuild-backend [--nas]
+                           - Rebuild backend services with code changes (the engine
+                             wiring is in docker-compose.yml, so it is always kept).
+                             (pass --nas on NAS/NVMe deployments; auto-detected
+                             from MINIO_NAS_PATH/POSTGRES_DATA_PATH/OPENSEARCH_DATA_PATH
+                             env vars). --no-deps protects postgres/minio/opensearch.
+  rebuild-frontend         - Rebuild frontend + docs with code changes (--no-deps)
+  shell [service]     - Open a shell in a container
+  build               - Rebuild all containers without starting
+
+Cleanup Commands:
+  remove              - Stop containers and remove data volumes
+  purge               - Remove everything including images (most destructive)
+
+Advanced Commands:
+  health              - Check health status of all services (human report, always exits 0)
+  healthcheck-all     - Same probes, but EXITS NON-ZERO on failure (for scripts/CI); --json supported
+  help                - Show this help menu
+
+Benchmark Commands (isolated from NAS data):
+  bench all [--smoke|--quick|--full] [--phases a,b]
+                                           - Full end-to-end run (all phases, all metrics)
+  bench phase <name> [--smoke|--quick|--full] [--gpu N]
+                                           - Run a single phase end-to-end
+  bench collate                            - Aggregate metrics into master + whitepaper tables
+  bench start [master|branch|current|<name>]- Wipe bench volumes, switch branch, start bench stack (default: current)
+  bench stop                               - Stop bench stack (keep volumes)
+  bench clean                              - Stop bench stack and wipe all bench volumes
+  bench run [output.csv] [fixtures_dir]    - Run upload-speed benchmark on current branch
+  bench rag --fresh <name> [args]          - Retrieval quality (nDCG/recall/MRR) over an injected eval corpus
+  bench parity --set S --family F --system L --run DIR --db-container C - Export, score, gate a run
+  bench status                             - Show bench containers, GPU state, volumes
+  bench compare <master.csv> <branch.csv>  - Print side-by-side speedup table
+  bench all [--smoke|--quick|--full]       - Full end-to-end run (stands up otbench, all phases)
+  bench phase <name> [--smoke|--quick] [--gpu N] - Run a single phase end-to-end
+  bench collate                            - Aggregate per-level metrics into the master tables
+
+HTTPS/SSL Setup (for microphone recording from other devices):
+  1. Generate certificates: ./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip
+  2. Add to .env: NGINX_SERVER_NAME=opentranscribe.local
+  3. Start production (nginx is skipped in dev): ./opentr.sh start prod
+  See https://docs.opentranscribe.app/docs/installation/small-business-lan
+
+Examples:
+  ./opentr.sh start                            # Start in development mode
+  ./opentr.sh start dev --gpu-scale            # Dev with one engine per GPU (GPU 1 + GPU 2)
+  ./opentr.sh start dev --gpu-scale --nas      # Multi-GPU + NAS/NVMe storage
+  ./opentr.sh start dev --fresh t1 --gpu-device 2   # Isolated stack on GPU 2, .env untouched
+  ./opentr.sh start dev --lite                 # Cloud-only ASR mode (no GPU)
+  ./opentr.sh start dev --cpu                  # Local transcription on the CPU, no GPU overlay
+  ./opentr.sh start dev --with-ldap-test       # Dev with LDAP test container
+  ./opentr.sh start dev --with-mock-llm        # Dev with a fake LLM for chat/AI testing
+  ./opentr.sh start dev --with-mock-asr        # Dev with a fake cloud ASR provider for testing
+  ./opentr.sh start dev --with-llm-test        # Dev with a real GPU-backed LLM (vLLM) for chat testing
+  ./opentr.sh start dev --with-embeddings      # Dev with a CPU TEI embedding server (remote provider)
+  ./opentr.sh start dev --with-keycloak-test   # Dev with Keycloak test container
+  ./opentr.sh start dev --with-authentik-test  # Dev with Authentik test container
+  ./opentr.sh start prod                       # Production (pulls from Docker Hub)
+  ./opentr.sh start prod --build               # Production with local build (test before push)
+  ./opentr.sh start prod --build --with-pki    # Production with PKI (requires nginx)
+  ./opentr.sh start dev --with-pki             # Dev with PKI (deploy/compose/dev/docker-compose.pki-dev.yml)
+  ./opentr.sh reset dev                        # Reset development environment
+  ./opentr.sh reset dev --lite                 # Reset in cloud-only ASR mode
+  ./opentr.sh logs backend                     # View backend logs
+  ./opentr.sh restart-backend                  # Restart backend services only
+  ./opentr.sh restart-backend --fresh test1    # ...on the isolated 'test1' deployment

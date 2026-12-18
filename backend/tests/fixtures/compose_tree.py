@@ -14,6 +14,8 @@ from pathlib import Path
 PATTERN = "docker-compose*.yml"
 #: Folders that hold compose files, relative to the repository root.
 COMPOSE_DIRS = ("", "deploy/compose", "deploy/compose/services", "deploy/compose/dev")
+#: The overlay table ``opentr.sh`` reads the compose chain from, relative to the repository root.
+OVERLAY_TABLE = "deploy/compose/overlays.tsv"
 
 
 def compose_files(root: Path) -> list[Path]:
@@ -27,8 +29,12 @@ def overlay_files(root: Path) -> list[Path]:
 
 
 def copy_compose_files(root: Path, target: Path) -> None:
-    """Copy every compose file of ``root`` to the same relative path under ``target``."""
-    for path in compose_files(root):
+    """Copy every compose file of ``root``, and the overlay table, to the same path under ``target``.
+
+    ``opentr.sh`` reads each overlay's file from ``deploy/compose/overlays.tsv`` at run time, so a
+    scratch checkout without the table cannot build a chain.
+    """
+    for path in [*compose_files(root), root / OVERLAY_TABLE]:
         copy = target / path.relative_to(root)
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(path, copy)

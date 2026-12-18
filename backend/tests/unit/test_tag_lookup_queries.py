@@ -14,8 +14,8 @@ from app.models.sharing import TagShare
 from app.models.tag import Tag
 from app.models.user import User
 from app.services.tags.tag_scope_queries import visible_tag_id
-from app.services.tags.tag_sharing import get_share
-from app.services.tags.tag_sharing import get_tag
+from app.services.tags.tag_sharing_queries import get_share
+from app.services.tags.tag_sharing_queries import get_tag
 
 
 def _user(db) -> User:

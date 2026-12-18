@@ -13,20 +13,19 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
-from sqlalchemy import delete
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.constants.tags import TAG_SOURCE_MANUAL
 from app.core.exceptions import AccessDeniedError
 from app.db.savepoint import isolated
-from app.models.media import MediaFile
-from app.models.sharing import TagShare
-from app.models.tag import FileTag
 from app.models.tag import Tag
 from app.services.access.permission_service import PermissionService
 from app.services.access.platform_bypass import PlatformBypass
+from app.services.tags.tag_bulk_queries import delete_tag_if_unused
+from app.services.tags.tag_bulk_queries import file_ids_by_uuid
+from app.services.tags.tag_bulk_queries import file_organization_id
+from app.services.tags.tag_bulk_queries import media_file_by_id
 from app.services.tags.tag_files import attach
 from app.services.tags.tag_files import detach
 from app.services.tags.tag_scope import TagScope
@@ -117,7 +116,7 @@ class BulkTagger:
     def _refusal(self, file_id: int) -> BulkTagResult | None:
         """None when the caller may edit the file's tags, else this file's failure."""
         if self.bypass.user_is_admin:
-            media_file = self.db.get(MediaFile, file_id)
+            media_file = media_file_by_id(self.db, file_id)
             if media_file is not None and self.bypass.allows(
                 org_id=media_file.organization_id,
                 owner_id=media_file.user_id,
@@ -138,7 +137,7 @@ class BulkTagger:
         """Whether ``tag`` is another organization's than the file's (system tags fit anywhere)."""
         if is_system_tag(tag):
             return False
-        file_org = self.db.scalar(select(MediaFile.organization_id).where(MediaFile.id == file_id))
+        file_org = file_organization_id(self.db, file_id)
         return tag.organization_id != file_org
 
     def apply(self, file_id: int, *, add: bool) -> BulkTagResult:
@@ -198,14 +197,9 @@ class BulkTagger:
         return TagChange(self._file_ids(changed_file_uuids), self.scope.user_id).announce(self.db)
 
     def _drop_if_unused(self, tag_id: int) -> None:
-        on_a_file = select(FileTag.id).where(FileTag.tag_id == Tag.id).exists()
-        shared = select(TagShare.id).where(TagShare.tag_id == Tag.id).exists()
-        dropped = self.db.execute(
-            delete(Tag).where(Tag.id == tag_id, ~on_a_file, ~shared),
-            execution_options={"synchronize_session": "fetch"},
-        )
+        dropped = delete_tag_if_unused(self.db, tag_id)
         self.db.commit()
-        if getattr(dropped, "rowcount", 0):
+        if dropped:
             logger.info("Removed tag %s: the batch that created it changed no file", tag_id)
 
     def _file_ids(self, file_uuids: list[str]) -> list[int]:
@@ -218,9 +212,5 @@ class BulkTagger:
                 continue
         if not wanted:
             return []
-        known = dict(
-            self.db.execute(select(MediaFile.uuid, MediaFile.id).where(MediaFile.uuid.in_(wanted)))
-            .tuples()
-            .all()
-        )
+        known = file_ids_by_uuid(self.db, wanted)
         return [known[file_uuid] for file_uuid in wanted if file_uuid in known]

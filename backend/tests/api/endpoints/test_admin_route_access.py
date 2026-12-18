@@ -47,6 +47,14 @@ _ROUTES = [
     pytest.param("PUT", _GARBAGE, {"max_word_length": 60}, id="garbage-cleanup:PUT"),
     pytest.param("GET", f"{_AUTH_CONFIG}/audit/mfa", None, id="auth-config-audit:GET"),
     pytest.param("POST", f"{_AUTH_CONFIG}/ldap/test", {}, id="auth-config-ldap-test:POST"),
+    pytest.param("GET", f"{_AUTH_CONFIG}/email/designation", None, id="email-designation:GET"),
+    pytest.param(
+        "PUT",
+        f"{_AUTH_CONFIG}/email/designation",
+        {"config_uuid": None},
+        id="email-designation:PUT",
+    ),
+    pytest.param("POST", f"{_AUTH_CONFIG}/migrate", None, id="auth-config-migrate:POST"),
 ]
 
 

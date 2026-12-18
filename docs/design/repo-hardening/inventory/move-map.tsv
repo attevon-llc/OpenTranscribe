@@ -10,26 +10,26 @@ backend/Dockerfile.prod	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once
 backend/Dockerfile.test	keep	keep	-	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/scripts/README.md	keep	keep	ROOT-3	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/scripts/api-start.sh	keep	keep	ROOT-3	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/scripts/benchmark_boundary.py	scripts/bench/diarization_boundary/benchmark_boundary.py	move	ROOT-3	-	y	proposed	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
+backend/scripts/benchmark_boundary.py	keep	keep	ROOT-3	-	y	keep	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
 backend/scripts/benchmark_queries.py	DELETE	DELETE	ROOT-3	-	-	proposed	-	confirmed (git grep -w: backend/scripts/README.md, a dated plan, docstrings baseline only)
-backend/scripts/boundary_replay.py	scripts/bench/diarization_boundary/boundary_replay.py	move	ROOT-3	-	-	proposed	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
+backend/scripts/boundary_replay.py	keep	keep	ROOT-3	-	-	keep	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
 backend/scripts/celery_pool_healthcheck.py	keep	keep	ROOT-3	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/scripts/compare_benchmarks.py	DELETE	DELETE	ROOT-3	-	-	proposed	-	confirmed (backend/scripts/README.md and docstrings baseline only)
 backend/scripts/create_minio_bucket.py	DELETE	DELETE	ROOT-3	-	-	proposed	-	confirmed (no caller; startup creates the bucket; not in the image per backend/.dockerignore). D4 text still lists bucket creation as a keep
 backend/scripts/create_opensearch_indexes.py	keep	keep	ROOT-3	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/scripts/db_inspect.py	DELETE	DELETE	ROOT-3	-	-	proposed	-	struck: run commands in backend/README.md:304, backend/app/db/README.md:196, docs/BACKEND_DOCUMENTATION.md:221,339, database/README.md:75; inventory rule keeps it
-backend/scripts/der_metric.py	scripts/bench/diarization_boundary/der_metric.py	move	ROOT-3	-	-	proposed	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
+backend/scripts/db_inspect.py	keep	keep	ROOT-3	-	-	keep	-	struck: run commands in backend/README.md:304, backend/app/db/README.md:196, docs/BACKEND_DOCUMENTATION.md:221,339, database/README.md:75; inventory rule keeps it
+backend/scripts/der_metric.py	keep	keep	ROOT-3	-	-	keep	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
 backend/scripts/diagnose_boundaries.py	DELETE	DELETE	ROOT-3	-	-	proposed	-	confirmed (backend/scripts/README.md and docstrings baseline only)
 backend/scripts/e2e_watch_sources.py	keep	keep	ROOT-3	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/scripts/fix_error_status.py	keep	keep	ROOT-3	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 backend/scripts/http_probe.py	keep	keep	ROOT-3	-	-	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/scripts/make_seam_labels.py	scripts/bench/diarization_boundary/make_seam_labels.py	move	ROOT-3	-	-	proposed	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
-backend/scripts/nlp_to_rttm.py	scripts/bench/diarization_boundary/nlp_to_rttm.py	move	ROOT-3	-	-	proposed	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
+backend/scripts/make_seam_labels.py	keep	keep	ROOT-3	-	-	keep	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
+backend/scripts/nlp_to_rttm.py	keep	keep	ROOT-3	-	-	keep	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
 backend/scripts/oracle_to_rttm.py	DELETE	DELETE	ROOT-3	-	-	proposed	-	confirmed (backend/scripts/README.md:75 only)
 backend/scripts/query_tags.py	DELETE	DELETE	ROOT-3	-	y	proposed	-	corrected: backend/app/db/README.md:286 lists it (not excluded); DELETE holds only as an exception with that line edited
 backend/scripts/retry_youtube_auth_errors_staggered.py	keep	keep	ROOT-3	-	y	keep	-	confirmed (old path tracked, once in the ledger; new path unique and free)
-backend/scripts/score_earnings21_cpwer.py	scripts/bench/diarization_boundary/score_earnings21_cpwer.py	move	ROOT-3	-	-	proposed	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
-backend/scripts/test_cloud_asr.py	DELETE	DELETE	ROOT-3	-	-	proposed	-	struck: benchmark/diarization-boundary/README.md:81 tells the reader to run python -m scripts.test_cloud_asr; scripts/guards/tiers.toml:57-59 documents it
+backend/scripts/score_earnings21_cpwer.py	keep	keep	ROOT-3	-	-	keep	-	corrected: keep in backend/scripts (XL-3 P6 decision, D4 exception): imports app.* and backend/tests import it as scripts.<name>; scripts/ is not on the container path
+backend/scripts/test_cloud_asr.py	keep	keep	ROOT-3	-	-	keep	-	struck: benchmark/diarization-boundary/README.md:81 tells the reader to run python -m scripts.test_cloud_asr; scripts/guards/tiers.toml:57-59 documents it
 benchmark/diarization-boundary/.gitignore	backend/tests/eval/diarization_boundary_corpus/.gitignore	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 benchmark/diarization-boundary/README.md	backend/tests/eval/diarization_boundary_corpus/README.md	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)
 benchmark/diarization-boundary/corpus.json	backend/tests/eval/diarization_boundary_corpus/corpus.json	move	ROOT-3	-	-	proposed	-	confirmed (old path tracked, once in the ledger; new path unique and free)

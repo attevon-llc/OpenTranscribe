@@ -178,7 +178,7 @@
   /* Same title/description -> action rhythm as ui/EmptyState: the hero's own gap plus this
      margin adds up to --empty-state-action-gap. */
   .hero > .btn {
-    margin-top: calc(var(--empty-state-action-gap) - 0.75rem);
+    margin-top: calc(var(--empty-state-action-gap) - var(--space-3));
   }
 
   .suggestions {

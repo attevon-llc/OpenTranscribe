@@ -523,25 +523,28 @@
         </div>
       {:else}
         <div class="segment-row">
-          <button
+          <!-- Not a <button>: it holds the speaker control, and a button may not contain one
+               (axe nested-interactive). The timestamp is the row's seek button; the click here
+               is the same seek for a pointer anywhere in the row, word-level seek included. -->
+          <div
             class="segment-content{diarizationDisabled ? ' monologue' : ''}"
+            role="presentation"
             on:click={(e) => handleSegmentClick(segment, e)}
-            on:keydown={(e) => e.key === 'Enter' && handleSegmentClick(segment)}
             title={$t('transcript.jumpToSegment')}
           >
-            <div class="segment-time">
+            <button
+              type="button"
+              class="segment-time"
+              on:click|stopPropagation={() => handleSegmentClick(segment)}
+              title={$t('transcript.jumpToSegment')}
+            >
               {segment.display_timestamp ||
                 segment.formatted_timestamp ||
                 formatClock(segment.start_time)}
-            </div>
+            </button>
             {#if !diarizationDisabled}
               {@const speakerMatch = speakerMatchState(segment, searchMatches, currentMatchIndex)}
-              <div
-                class="segment-speaker-wrapper"
-                role="presentation"
-                on:click|stopPropagation
-                on:keydown={(e) => e.key === 'Enter' && e.stopPropagation()}
-              >
+              <div class="segment-speaker-wrapper" role="presentation" on:click|stopPropagation>
                 <SegmentSpeakerDropdown
                   {segment}
                   speakers={speakerList}
@@ -593,7 +596,7 @@
             {#if wordTimings?.notRealigned(String(segment.uuid), segment.text)}
               <SegmentWordTimingNote />
             {/if}
-          </button>
+          </div>
           {#if editable && !$demoMode && segment.redactions?.length}
             <!-- The editor would open on the mask, and saving it overwrites the original. -->
             <button class="edit-button" disabled title={$t('transcript.editMaskedDisabled')}>
@@ -874,6 +877,24 @@
     min-width: 0; /* Allow grid to shrink */
     max-width: 100%;
     overflow: hidden;
+    /* The row was a <button> until the nested-interactive fix. These keep what the element
+       and the global `button` rule gave it, so the row looks and behaves as it did. */
+    box-sizing: border-box;
+    color: var(--text-color);
+    font-weight: var(--font-weight-medium);
+    line-height: normal;
+    user-select: none;
+  }
+
+  /* The shadows the global `button` rules drew, at those rules' specificity ((0,1,1) at rest,
+     (0,2,1) on hover): the file page's own row rules sit between the two and must keep
+     winning and losing exactly as before. */
+  div:where(.segment-content) {
+    box-shadow: var(--shadow-md);
+  }
+
+  div:where(.segment-content):hover {
+    box-shadow: var(--shadow-hover);
   }
 
   .segment-content.monologue {
@@ -897,6 +918,18 @@
     font-family: monospace;
     white-space: nowrap;
     min-width: fit-content;
+    /* The seek button of the row, drawn as the plain timestamp it replaces. */
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    box-shadow: none;
+    text-align: start;
+  }
+
+  .segment-time:hover:not(:disabled) {
+    background: none;
+    box-shadow: none;
   }
 
   .segment-speaker {

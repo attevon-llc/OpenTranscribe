@@ -153,3 +153,31 @@ describe('ORG_AUDIT_EVENT_KEYS: privacy and data rights events (#1132)', () => {
     }
   });
 });
+
+describe('QUEUE_NAME_KEYS covers the backend queue list', () => {
+  // The source of truth is `CeleryQueues.ALL` (backend/app/core/queues.py). A queue with no
+  // key falls back to its raw name ("voiceprint-upgrade") in every language.
+  const queuesPy = readFileSync(
+    join(srcDir, '..', '..', 'backend', 'app', 'core', 'queues.py'),
+    'utf8'
+  );
+  const classBody = queuesPy.slice(queuesPy.indexOf('class CeleryQueues'));
+  const constants = new Map(
+    [...classBody.matchAll(/^ {4}([A-Z_]+) = "([^"]+)"/gm)].map((m) => [m[1], m[2]] as const)
+  );
+  const all = (/ALL: list\[str\] = \[([^\]]*)\]/.exec(classBody)?.[1] ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map((name) => constants.get(name));
+
+  it('reads the backend list', () => {
+    expect(all.length).toBeGreaterThanOrEqual(11);
+    expect(all).not.toContain(undefined);
+    expect(all).toContain('gpu');
+  });
+
+  it('has a label key for every queue, and none for a queue that does not exist', () => {
+    expect(Object.keys(keyMaps.QUEUE_NAME_KEYS).sort()).toEqual([...all].sort());
+  });
+});

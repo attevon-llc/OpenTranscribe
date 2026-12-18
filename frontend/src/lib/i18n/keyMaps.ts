@@ -142,12 +142,19 @@ export const CONTEXT_WINDOW_RELATION_KEYS: Record<'below' | 'above' | 'match', s
   match: 'settings.llmProvider.contextWindow.measured_match',
 };
 
+/** One key per queue of the backend's `CeleryQueues.ALL` (pinned by keyMaps.test.ts). */
 export const QUEUE_NAME_KEYS: Record<string, string> = {
   gpu: 'settings.statistics.queueGpu',
   download: 'settings.statistics.queueDownload',
   nlp: 'settings.statistics.queueNlp',
   embedding: 'settings.statistics.queueEmbedding',
   cpu: 'settings.statistics.queueCpu',
+  utility: 'settings.statistics.queueUtility',
+  'cloud-asr': 'settings.statistics.queueCloudAsr',
+  redaction: 'settings.statistics.queueRedaction',
+  engine: 'settings.statistics.queueEngine',
+  'voiceprint-upgrade': 'settings.statistics.queueVoiceprintUpgrade',
+  celery: 'settings.statistics.queueDefault',
 };
 
 export const REDACTION_STYLE_KEYS: Record<string, string> = {

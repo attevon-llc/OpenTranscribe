@@ -640,7 +640,10 @@
   .confirm-check-label input[type='checkbox']:checked::after {
     content: '';
     position: absolute;
-    left: 3px;
+    /* A tick does not mirror. The drawing is pinned left to right, so the offset and the
+       missing border below name the same side in every language. */
+    direction: ltr;
+    inset-inline-start: 3px;
     top: 0;
     width: 5px;
     height: 9px;

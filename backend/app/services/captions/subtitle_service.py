@@ -23,7 +23,7 @@ from app.services.captions.caption_queries import available_file_ids
 from app.services.captions.caption_queries import get_media_file
 from app.services.captions.caption_queries import media_file_exists
 from app.services.captions.caption_queries import redaction_status_by_id
-from app.services.captions.caption_queries import segments_in_time_order
+from app.services.files.file_route_queries import list_ordered_segments
 from app.utils.time_format import format_timestamp_simple
 
 logger = logging.getLogger(__name__)
@@ -223,7 +223,7 @@ class SubtitleService:
             raise ValueError(f"Media file with ID {media_file_id} not found")
 
         # Get all transcript segments ordered by start time
-        segments = segments_in_time_order(db, media_file_id)
+        segments = list_ordered_segments(db, media_file_id)
 
         if not segments:
             raise ValueError("No transcript segments found for this media file")

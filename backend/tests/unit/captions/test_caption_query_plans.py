@@ -26,7 +26,6 @@ BIG_TABLES = ("media_file", "transcript_segment", "speaker")
 
 CASES: dict[str, Callable[[Any, list[int], list[int]], object]] = {
     "speaker_label_rows": lambda db, fids, sids: cq.speaker_label_rows(db, set(sids)),
-    "segments_in_time_order": lambda db, fids, sids: cq.segments_in_time_order(db, fids[0]),
     "media_file_exists": lambda db, fids, sids: cq.media_file_exists(db, fids[0]),
     "get_media_file": lambda db, fids, sids: cq.get_media_file(db, fids[0]),
     "redaction_status_by_id": lambda db, fids, sids: cq.redaction_status_by_id(db, fids),

@@ -12,7 +12,6 @@ from sqlalchemy.orm import joinedload
 from app.models.file_facts import FileFacts
 from app.models.media import MediaFile
 from app.models.media import TranscriptSegment
-from app.models.speaker import Speaker
 
 
 def opening_segment_texts(db: Session, file_id: int, limit: int) -> list[str | None]:
@@ -47,15 +46,6 @@ def segments_with_speaker(db: Session, file_id: int) -> list[TranscriptSegment]:
         )
         .unique()
         .all()
-    )
-
-
-def speakers_of_file(db: Session, file_id: int) -> list[Speaker]:
-    """Every speaker row of a file."""
-    return list(
-        db.scalars(
-            select(Speaker).where(Speaker.media_file_id == file_id).order_by(Speaker.id)
-        ).all()
     )
 
 

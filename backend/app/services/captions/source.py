@@ -25,9 +25,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import Session
 
 from app.models.media import TranscriptSegment
-from app.services.captions.caption_queries import segments_in_time_order
 from app.services.captions.caption_queries import speaker_label_rows
 from app.services.captions.model import CaptionSegment
+from app.services.files.file_route_queries import list_ordered_segments
 from app.services.privacy.redact_view import PrivacyView
 from app.services.privacy.redact_view import canonical_speaker_label_for_row
 
@@ -162,7 +162,7 @@ def load_caption_segments(
     Raises:
         ValueError: The file has no transcript segments.
     """
-    segments = segments_in_time_order(db, media_file_id)
+    segments = list_ordered_segments(db, media_file_id)
     if not segments:
         raise ValueError("No transcript segments found for this media file")
     labels = (

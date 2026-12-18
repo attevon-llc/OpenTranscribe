@@ -27,7 +27,6 @@ CASES: dict[str, Callable[[Any, int], object]] = {
     "opening_segment_texts": lambda db, fid: iq.opening_segment_texts(db, fid, 12),
     "get_media_file": lambda db, fid: iq.get_media_file(db, fid),
     "segments_with_speaker": lambda db, fid: iq.segments_with_speaker(db, fid),
-    "speakers_of_file": lambda db, fid: iq.speakers_of_file(db, fid),
     "facts_of_file": lambda db, fid: iq.facts_of_file(db, fid),
 }
 

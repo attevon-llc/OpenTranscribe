@@ -13,7 +13,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.media import MediaFile
-from app.models.media import TranscriptSegment
 from app.models.speaker import Speaker
 from app.services.files.file_availability import available_pred
 
@@ -33,19 +32,6 @@ def speaker_label_rows(db: Session, speaker_ids: Collection[int]) -> list[Any]:
                 Speaker.identity_source,
                 Speaker.media_file_id,
             ).where(Speaker.id.in_(speaker_ids))
-        ).all()
-    )
-
-
-def segments_in_time_order(db: Session, media_file_id: int) -> list[TranscriptSegment]:
-    """Every segment of one file in time order, ties broken by id."""
-    return list(
-        db.scalars(
-            select(TranscriptSegment)
-            .where(TranscriptSegment.media_file_id == media_file_id)
-            .order_by(
-                TranscriptSegment.start_time, TranscriptSegment.end_time, TranscriptSegment.id
-            )
         ).all()
     )
 

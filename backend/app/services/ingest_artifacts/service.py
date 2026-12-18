@@ -25,10 +25,10 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models.file_facts import FileFacts
+from app.services.files.file_route_queries import list_file_speakers
 from app.services.ingest_artifacts.ingest_queries import facts_of_file
 from app.services.ingest_artifacts.ingest_queries import get_media_file
 from app.services.ingest_artifacts.ingest_queries import segments_with_speaker
-from app.services.ingest_artifacts.ingest_queries import speakers_of_file
 from app.services.privacy.gates import voiceprints_allowed
 from app.services.transcripts.transcript_builders import compute_speaker_stats
 from app.services.transcripts.transcript_builders import get_speaker_name
@@ -101,7 +101,7 @@ def hidden_speaker_names(db: Session, file_id: int) -> dict[str, str]:
 
     if voiceprints_allowed(file_id, db):
         return {}
-    rows = speakers_of_file(db, file_id)
+    rows = list_file_speakers(db, file_id)
     masks: dict[str, str] = {}
     visible: set[str] = set()
     for row in rows:

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPTS = _REPO / "scripts"
+_SCRIPTS = _REPO / "scripts" / "bench"
 for _path in (str(_SCRIPTS),):
     if _path not in sys.path:
         sys.path.insert(0, _path)

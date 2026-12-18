@@ -31,7 +31,7 @@ from tests.unit.test_nginx_forwarded_for_overwrite import _nginx_sets
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONF = REPO_ROOT / "nginx" / "cloudflare-real-ip.conf"
-SCRIPT = REPO_ROOT / "scripts" / "demo" / "refresh-cloudflare-ips.sh"
+SCRIPT = REPO_ROOT / "scripts" / "ops" / "demo" / "refresh-cloudflare-ips.sh"
 OVERLAY = DEMO_CLOUDFLARE
 
 V4 = ["173.245.48.0/20", "104.16.0.0/13"]

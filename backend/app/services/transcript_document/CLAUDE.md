@@ -72,7 +72,7 @@ means recording its licence in `NOTICE` in the same commit.
 `tests/unit/test_transcript_document_{layout,blocks_scripts,docx,pdf}.py`,
 `tests/api/test_document_export_{redaction_gate,access}.py`, `test_export_reveal_policy.py`; harness
 in `tests/fixtures/document_export.py` (see `backend/tests/CLAUDE.md`). Timing:
-`scripts/bench-transcript-document.py` (manual).
+`scripts/bench/bench-transcript-document.py` (manual).
 
 ## Exports and redaction — three rules that are not obvious (issue #85)
 

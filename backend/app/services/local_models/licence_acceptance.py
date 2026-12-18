@@ -9,7 +9,7 @@ idempotent on the SHA-256 of each line.
 
 Which models need acceptance, and which licence version is current, is the manifest's
 (``engine/models/manifest.toml``, ``[sets.<name>.acceptance]``); the catalog repeats the version
-(``LocalAsrModel.licence_sha256``) and ``scripts/generate-engine-model-catalog.py --check`` keeps
+(``LocalAsrModel.licence_sha256``) and ``scripts/build/generate-engine-model-catalog.py --check`` keeps
 the two equal.
 """
 

@@ -59,9 +59,11 @@
   let loading = false;
   let loadFailed = false;
   let releasingUuid: string | null = null;
-  /** Quarantined queue (default) vs the released-but-still-held view (§B.4 /
+  /**
+   * Quarantined queue (default) vs the released-but-still-held view (§B.4 /
    * issue #689's remedy). Not a subset of the first — a released file whose
-   * hold was kept has `is_quarantined=false, legal_hold=true`. */
+   * hold was kept has `is_quarantined=false, legal_hold=true`.
+   */
   let showLegalHoldsOnly = false;
   let quarantining = false;
 

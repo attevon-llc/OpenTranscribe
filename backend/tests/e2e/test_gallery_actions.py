@@ -48,7 +48,7 @@ from timeouts import LOGIN_FORM_READY_MS
 from tests.fixtures.mock_llm import HOST_PORT as MOCK_LLM_HOST_PORT
 
 # The `gallery` marker is REGISTERED in e2e/pytest.ini and root CLAUDE.md documents
-# `./scripts/e2e/run-e2e.sh -m gallery` as a supported selector — but nothing in the tree
+# `./scripts/test/e2e/run-e2e.sh -m gallery` as a supported selector — but nothing in the tree
 # carried the marker, so the documented command deselected all 333 tests and pytest exited 5
 # ("no tests ran") while this file's 52 tests sat here unselected. Module scope, so the whole
 # file moves with the selector. test_pytest_config_consistency.py now fails if a registered

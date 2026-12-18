@@ -67,7 +67,7 @@
 # hop at a time). `--list-sources` prints the derived (or overridden) list and
 # exits, starting nothing.
 #
-# Exit codes — the contract scripts/release.sh and scripts/test-matrix.sh share:
+# Exit codes — the contract scripts/release/release.sh and scripts/test/test-matrix.sh share:
 #   0 every assertion PASSed (every hop, for a multi-hop dispatch) ·
 #   1 an assertion FAILed or a guardrail refused (in any hop) ·
 #   2 misuse (unknown argument, --only-rollback without a completed TEST_ROOT,
@@ -655,7 +655,7 @@ phase_01_build_local_images() {
     gr_log "building local ${LOCAL_IMAGE_TAG} images"
     # The engine is a service of every stack; deploy/compose/docker-compose.prod.yml names
     # davidamacey/opentranscribe-engine:${OT_IMAGE_TAG}.
-    "$REPO_ROOT/scripts/engine-image-build.sh" \
+    "$REPO_ROOT/scripts/engine/engine-image-build.sh" \
         --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}" -- --label "$GR_REVISION_LABEL"
     docker build -t "davidamacey/opentranscribe-backend:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
         -f "$REPO_ROOT/backend/Dockerfile.prod" "$REPO_ROOT/backend"
@@ -664,7 +664,7 @@ phase_01_build_local_images() {
 }
 
 phase_01b_build_docs_image() {
-    # docs is a released image like any other (scripts/docker-build-push.sh's `all`
+    # docs is a released image like any other (scripts/build/docker-build-push.sh's `all`
     # target builds backend, frontend AND docs), so the upgrade should move it the same
     # way — by tag. Without this, the after-stack has no :$LOCAL_IMAGE_TAG docs image
     # and falls back to deploy/compose/docker-compose.prod.yml's `build: context: ./docs-site`, which
@@ -674,7 +674,7 @@ phase_01b_build_docs_image() {
         return
     fi
     gr_log "building local docs image ${LOCAL_IMAGE_TAG}"
-    # Same build args scripts/docker-build-push.sh:build_docs passes — omitting OT_VERSION
+    # Same build args scripts/build/docker-build-push.sh:build_docs passes — omitting OT_VERSION
     # renders an empty version badge, omitting DOCS_BASE_URL breaks links behind nginx.
     docker build -t "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" --label "$GR_REVISION_LABEL" \
         --build-arg "OT_VERSION=${LOCAL_IMAGE_TAG}" \
@@ -758,8 +758,8 @@ phase_03_prepare_v033_compose() {
     # incompatibility between an older script and a newer compose file.
     # REHEARSAL_ALIGNMENT_PLAN.md finding C.
     #
-    # scripts/common.sh itself exists at every tag back to v0.1.0 (verified: `git show
-    # v0.1.0:scripts/common.sh` succeeds) -- issue #783 corrected this comment, which
+    # common.sh itself exists at every tag back to v0.1.0 (verified: `git show
+    # v0.1.0:scripts/common.sh` succeeds) -- issue #783 corrected this comment, which  # move-map: keep
     # previously claimed the file postdates issue #613. What #613 actually changed is
     # that opentranscribe.sh started SOURCING it (for backup/restore); the FROM
     # release's own opentranscribe.sh already decides whether it wants the file via
@@ -770,11 +770,7 @@ phase_03_prepare_v033_compose() {
         || gr_die "$FROM_VERSION worktree has no opentranscribe.sh — that release had no shipped management script, so this scenario cannot represent a real user of it"
     cp "$worktree/opentranscribe.sh" "$stage/opentranscribe.sh"
     chmod +x "$stage/opentranscribe.sh"
-    if [[ -f "$worktree/scripts/common.sh" ]]; then
-        mkdir -p "$stage/scripts"
-        cp "$worktree/scripts/common.sh" "$stage/scripts/common.sh"
-        chmod +x "$stage/scripts/common.sh"
-    fi
+    cp_copy_manager_helpers "$worktree" "$stage"
     gr_ok "staged $FROM_VERSION's own opentranscribe.sh at $stage"
 
     # Model cache strategy: a PERSISTENT shared cache across test runs (it lives outside any
@@ -1039,7 +1035,7 @@ _capture_minio_etags() {
 }
 
 # _stage_manager_at SRC_STAGE_DIR
-#   (Re)stages a copy of opentranscribe.sh + scripts/common.sh under TEST_ROOT, paired
+#   (Re)stages a copy of opentranscribe.sh + scripts/lib/common.sh under TEST_ROOT, paired
 #   with BOTH compose files + .env from SRC_STAGE_DIR (e.g. $TEST_ROOT/before or
 #   $TEST_ROOT/after) so `docker compose exec ...` inside the staged opentranscribe.sh
 #   resolves the SAME running project/containers this scenario already has up.
@@ -1072,18 +1068,16 @@ _stage_manager_at() {
     mkdir -p "$dst/scripts" "$dst/backups"
     cp "$script_src/opentranscribe.sh" "$dst/opentranscribe.sh"
     chmod +x "$dst/opentranscribe.sh"
-    cp "$script_src/scripts/common.sh" "$dst/scripts/common.sh"
+    [[ -n "$(cp_manager_common_rel "$script_src")" ]] || gr_die "$script_src has no common.sh for the manager to source"
     # common.sh resolves its helpers relative to ITS OWN directory
     # (voiceprint_helper_path), so staging common.sh alone gives a manager that fails at
     # run time. Observed 2026-09-07: `./opentranscribe.sh backup` aborted the upgrade hop
-    # at phase 06b because scripts/voiceprint-backup.py was not staged beside it — and the
+    # at phase 06b because scripts/ops/voiceprint-backup.py was not staged beside it — and the
     # reason was invisible, since that error went to stdout inside the artifact redirect.
     # Copied conditionally: an older tag legitimately predates the helper.
     # backend/tests/unit/test_upgrade_manager_stage_helpers.py fails if common.sh ever
     # gains a sibling dependency that is not staged here.
-    if [[ -f "$script_src/scripts/voiceprint-backup.py" ]]; then
-        cp "$script_src/scripts/voiceprint-backup.py" "$dst/scripts/voiceprint-backup.py"
-    fi
+    cp_copy_manager_helpers "$script_src" "$dst"
     cp "$src_stage/docker-compose.yml" "$dst/docker-compose.yml"
     cp_stage_manager_prod "$src_stage" "$dst" || gr_die "$src_stage has no prod overlay — opentranscribe.sh's" \
         "get_compose_files() needs it, and a base-only compose project is invalid (issue #613)"
@@ -1105,12 +1099,12 @@ _stage_manager_at() {
 #   the arm means this needs no edit as FROM moves forward: from v0.5.0 onward the
 #   answer flips to "yes" on its own and the rehearsal becomes strictly more faithful.
 #
-#   Also requires scripts/common.sh, since _stage_manager_at copies it unconditionally
+#   Also requires scripts/lib/common.sh, since _stage_manager_at copies it unconditionally
 #   and the backup/restore implementation lives there.
 _manager_source_for() {
     local arm="$1"
     local from_dir="$TEST_ROOT/worktree-${FROM_VERSION}"
-    if [[ -f "$from_dir/opentranscribe.sh" && -f "$from_dir/scripts/common.sh" ]] \
+    if [[ -f "$from_dir/opentranscribe.sh" && -n "$(cp_manager_common_rel "$from_dir")" ]] \
        && grep -qE "^[[:space:]]*[a-z|-]*\b${arm}\b[a-z|-]*\)" "$from_dir/opentranscribe.sh"; then
         echo "$from_dir"
     else
@@ -1749,7 +1743,7 @@ phase_11_new_data_post_upgrade() {
     # `set -euo pipefail` (issues #617/#618).
     if [[ "$TEST_USE_GPU" == "true" ]]; then
         local engine_smoke_rc=0 engine_smoke_out=""
-        if engine_smoke_out=$("$REPO_ROOT/scripts/engine-smoke.sh" --json \
+        if engine_smoke_out=$("$REPO_ROOT/scripts/engine/engine-smoke.sh" --json \
                 --project "$GR_SCENARIO_PROJECT" 2>&1); then
             engine_smoke_rc=0
         else
@@ -2152,7 +2146,7 @@ phase_15_restore_and_assert() {
     _capture_minio_etags "$minio_pre"
 
     # Guardrail: the first genuinely destructive statement in the rollback
-    # tail is the DROP DATABASE inside restore_database (scripts/common.sh,
+    # tail is the DROP DATABASE inside restore_database (scripts/lib/common.sh,
     # invoked here through opentranscribe.sh — the shipped front end, issue #613).
     # All four conditions of gr_assert_target_is_test_database must hold or it dies.
     gr_assert_target_is_test_database "$pg" opentranscribe "$TEST_ROOT/after/.env"
@@ -2200,7 +2194,7 @@ phase_15_restore_and_assert() {
         "$restore_expect_running" "${backend_running:-}"
 
     as_record SKIP "R-12: no live writer at the moment of the drop" \
-        "enforced inside scripts/common.sh's restore_database via DROP DATABASE ... WITH (FORCE) and its own client-stop sequence (#599) — not independently observable from outside that function without instrumenting it"
+        "enforced inside scripts/lib/common.sh's restore_database via DROP DATABASE ... WITH (FORCE) and its own client-stop sequence (#599) — not independently observable from outside that function without instrumenting it"
 
     dbs_fingerprint "$pg" postgres opentranscribe "$TEST_ROOT/snapshots/restored/db-fingerprint"
     # F-4 (phase 17) compares the recovered row set against THIS one.

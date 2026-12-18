@@ -376,7 +376,7 @@ searches per card.
 |---|---|---|
 | `ot-engine-bench live-capacity` / `cell` | real engine process per cell, real batch background, knee search, VRAM peak, `degraded` now breaks a count (`capacity/trial.rs` `judge`) | judges streaming on `chunk_ms` at 150 ms and on transit held to the first-word bound; three rows never fed; batch refusals break a live count; no alone mode (`MixError::NoBatch`); no scrape kept; p95 only |
 | `ot-live-sim` | absolute-deadline pacing, real WebSocket protocol, clock probes, full event log | frames sent one frame early; no start-phase randomisation; lateness not checked |
-| `scripts/score_live_latency.py` | end-to-end from the client's view; nearest-rank percentiles; committed-word check | word key; hypothesis anchoring; no word-change rate; no reference end of speech |
+| `scripts/bench/score_live_latency.py` | end-to-end from the client's view; nearest-rank percentiles; committed-word check | word key; hypothesis anchoring; no word-change rate; no reference end of speech |
 | `t15run.sh` (scratch, `.claude/tmp/m4`) | whole product path (API mint, Celery batch), scrapes before and after | scratch, not in the repo; one run; batch side not validated as running; 2 sessions only |
 | scriptrs `gpu_streams_transcribe_like_nemo` | exact tokens and frames, uneven pushes, slot reuse | section 3.2 |
 
@@ -386,7 +386,7 @@ searches per card.
 
 Rules for every lane (owner's standing rules): one lane = one worktree under
 `<repo>/.claude/worktrees/<name>` on its own branch; light checks only in a lane (unit tests, the
-`engine-*` hooks on touched files via `scripts/safe-precommit.sh run --files <paths>`); no GPU,
+`engine-*` hooks on touched files via `scripts/dev/safe-precommit.sh run --files <paths>`); no GPU,
 container or stack in a lane; conventional commits with one scope; no `--no-verify`; build output in
 `CARGO_TARGET_DIR=<repo>/.claude/tmp/cargo-target/<lane>`. Each lane reads the docs of the crates
 it touches and cites them in its commit message. Sequence: lanes M and S and the spike first, merge,
@@ -400,7 +400,7 @@ then one GPU session; lanes G, P and W follow what the session shows.
 | M2 | `ot-engine-live/src/asr/streaming.rs` (`tick_once`), `asr/redecode.rs` (`decode`), `ot-engine-server/src/live_asr.rs` | feed the new rows; do not observe a tick that ran 0 chunks | existing fake-backend tests extended |
 | M3 | `ot-engine-live` (`sink.rs` or the two ASR engines), `ring.rs` | feed `live_word_latency_seconds{engine,kind=partial\|final}` and `live_eou_latency_seconds{engine}` server-side: emit time minus the arrival `Instant` the ring already stores for the sample at the word's end; feed `live_speaker_label_seconds`. Or delete the rows from `cell/measure.rs` if a row cannot be fed: no gate may read an empty series | test that fails when a `ROWS` metric name is not registered by the engine |
 | M4 | `ot-engine-server` VAD stage metric | class label (`live` / batch class) on `stage="vad"` | unit |
-| M5 | `scripts/score_live_latency.py`, `backend/tests/unit/` test beside the existing one | word key `(utt, idx)`; first display, first correct, final; UPWR; `--ref <dir>` for reference anchoring and end of speech; p50 / p95 / p99 with n | regression on the kept logs: `.claude/tmp/m3/t15/L.jsonl` must give first display 640 / 2,097 ms, n = 2,378; `.claude/tmp/m4/t15/LB-static.jsonl` 841 / 1,313 ms, n = 2,294 (nearest-rank p50 / p95; rule: a `final`'s words sit at its `idx`, a `partial`'s words start at the count of words already final in that utterance; the numbers came from `.claude/tmp/live-review/decomp.py`). Copy both logs' needed lines into a small fixture; the scratch dirs are not durable |
+| M5 | `scripts/bench/score_live_latency.py`, `backend/tests/unit/` test beside the existing one | word key `(utt, idx)`; first display, first correct, final; UPWR; `--ref <dir>` for reference anchoring and end of speech; p50 / p95 / p99 with n | regression on the kept logs: `.claude/tmp/m3/t15/L.jsonl` must give first display 640 / 2,097 ms, n = 2,378; `.claude/tmp/m4/t15/LB-static.jsonl` 841 / 1,313 ms, n = 2,294 (nearest-rank p50 / p95; rule: a `final`'s words sit at its `idx`, a `partial`'s words start at the count of words already final in that utterance; the numbers came from `.claude/tmp/live-review/decomp.py`). Copy both logs' needed lines into a small fixture; the scratch dirs are not durable |
 | M6 | `ot-engine-bench/src/pacer.rs`, `client.rs`, `sim.rs`, `report.rs` | frame n sent at `(n+1) * frame`; random start offset per session from the seed; log scheduled and actual send; lateness summary in the run's end line | pacer unit tests |
 | M7 | `ot-engine-bench/src/capacity/{cli,trial,engine}.rs`, `cell/measure.rs`, `load/lag.rs`, `docs/results/benchmark-corpus/parity_thresholds.json` | judge on the fed word-latency rows; batch refusals reported, not a live break; cell invalid when batch throughput is 0; `--batch none` for alone cells; keep both scrapes; correct the `lag.rs` header and name the rows `partial_transit` and `final_lag`; thresholds per lookahead | `capacity` unit tests; `cell_e2e.rs` |
 | M8 | `engine/config/defaults.toml` | correct the "per 80 ms chunk" comment; say the 150 ms budget is a lookahead-1 figure | config tests |
@@ -528,7 +528,7 @@ mkdir -p $T
 # builds (CPU): bench binaries and the engine image from the integration tree
 (cd $W/engine && CARGO_TARGET_DIR=$R/.claude/tmp/cargo-target/live-lat \
   timeout 3600 cargo build --release --locked -j 12 -p ot-engine-bench --bins) > $T/build-bench.log 2>&1
-(cd $W && timeout 5400 scripts/engine-image-build.sh) > $T/build-image.log 2>&1
+(cd $W && timeout 5400 scripts/engine/engine-image-build.sh) > $T/build-image.log 2>&1
 ```
 
 The engine for alone cells is a standalone container on GPU 1 with local tokens: copy the pattern
@@ -542,7 +542,7 @@ gone, their content is in the M-3 / M-4 results files' item 1 / 3a.
 | 0. Spike | build: `(cd $W/tools/engine-spikes && CARGO_TARGET_DIR=$R/.claude/tmp/cargo-target/live-lat-spike timeout 3600 cargo build --release -p spike-contention)`; run: `timeout 1800 $R/.claude/tmp/cargo-target/live-lat-spike/release/spike-contention --out $T/spike.jsonl` | produces the four modes; pick G1 or G2 by the rule in 6.2 |
 | 1. Nemotron alone (H1) | `timeout 900 $BIN/ot-live-sim run --corpus $R/.claude/tmp/m1/ami_dev4.json --audio-root /mnt/nas/datasets/speech --seed 1 --sessions 1 --stagger-s 5 --engines nvidia_streaming --mint local --key $T/key --ws-url ws://127.0.0.1:18910/v1/live --frame-ms 20 --max-seconds 300 --out $T/ns-alone-1/run.jsonl`; scrape `/metrics` before and after; repeat with `--sessions 4` and `16` | **`live_tick_seconds{phase="process"}` p95 at or under 20 ms at 1 and 4 sessions, one mode only.** Two modes here falsify H1: go to 6.4 |
 | 2. Nemotron + batch ASR only, + batch diarization, + g5 | `timeout 1500 $BIN/ot-engine-bench live-capacity --profile rtx3080ti-12g --operator-file $T/op.toml --mix <mix> --vram nvml:1 --engine-bin $T/ot-engine.sh --cell-arg=--mint --cell-arg=local --cell-arg=--key --cell-arg=$T/key --engines nvidia-streaming --max-sessions 1 --seconds 300 --runs 1 --out $T/ns-<mix>` with `<mix>` = `load_mix_g5.json` and a copy with `"diarize": false` | records which batch stage causes the slow mode; batch throughput over 0 in every cell |
-| 3. Event-driven tick, lookahead 6 and 1 | step 1's command at `--sessions 1,4,16`, operator keys `[live.streaming] lookahead = 6` then `1`, `batch_window_ms = 40`; score with `python3 $W/scripts/score_live_latency.py --run ... --out ... --hyp-dir ... --ref $R/benchmark/parity_refs/ami` and `score_asr_parity.py --hyp ... --ref $R/benchmark/parity_refs/ami --normalizer whisper` | first display (reference-anchored) p50 at or under 600 ms at lookahead 6 and 300 ms at lookahead 1, alone; WER recorded for both lookaheads and for `precision = "fp32"` at 1 session |
+| 3. Event-driven tick, lookahead 6 and 1 | step 1's command at `--sessions 1,4,16`, operator keys `[live.streaming] lookahead = 6` then `1`, `batch_window_ms = 40`; score with `python3 $W/scripts/bench/score_live_latency.py --run ... --out ... --hyp-dir ... --ref $R/benchmark/parity_refs/ami` and `score_asr_parity.py --hyp ... --ref $R/benchmark/parity_refs/ami --normalizer whisper` | first display (reference-anchored) p50 at or under 600 ms at lookahead 6 and 300 ms at lookahead 1, alone; WER recorded for both lookaheads and for `precision = "fp32"` at 1 session |
 | 4. Parakeet and Whisper alone | same, `--engines parakeet` (`compare` exact then folded) and `--engines whisper` (frame threshold 25, 15; hop 1000, 500) | tables of first display, final, word-change rate, WER; no pass line, these choose defaults |
 | 5. Capacity under g5, all three engines | `live-capacity` as in step 2 with `--engines nvidia-streaming,parakeet,whisper --max-sessions 64 --seconds 180 --runs 3 --write-tune $T/cap/live-capacity.toml` | a kept count of at least 1 for each engine with batch at or over 50 % of alone; the tune file written |
 | 6. Long stream | one session, 60 minutes, VAD held in speech (concatenate AMI speech with pauses removed) | `phase="answer"` p95 in the last 10 minutes within 2x of the first 10; VRAM flat; 0 committed-word changes |
@@ -607,7 +607,7 @@ until our end-to-end build passes).
 | Never hand-roll what a library does | quantiles use `hdrhistogram`; batching window follows Triton's semantics | review question at merge |
 | One implementation per job | P2 deletes re-decode for Parakeet if it replaces it; M3 deletes unfed gate rows | review |
 | Tests that can fail | every lane step lists its red-first test; M5 has numeric regression targets | watched failing before the fix |
-| Python: ruff, mypy, pytest in the venv | M5 | `scripts/safe-precommit.sh run --files scripts/score_live_latency.py <test>` |
+| Python: ruff, mypy, pytest in the venv | M5 | `scripts/dev/safe-precommit.sh run --files scripts/bench/score_live_latency.py <test>` |
 | Upstream ledger | G1, G2, P2 | `cargo xtask upstream check --offline --local` |
 | One GPU wave, not per lane | 6.8 | coordinator |
 

@@ -1,6 +1,6 @@
 # backend/tests — the gate's exit codes and the NOT MEASURED phase
 
-Moved intact from `backend/tests/CLAUDE.md`. Read before changing `scripts/run-integration-tests.sh`, `run-dev-tests.sh` or how a phase reports.
+Moved intact from `backend/tests/CLAUDE.md`. Read before changing `scripts/test/run-integration-tests.sh`, `run-dev-tests.sh` or how a phase reports.
 
 ## ⚠️ A NOT MEASURED phase is not a pass, and the gate's exit code now says so
 
@@ -50,7 +50,7 @@ Two more things the gate does differently, both measured:
   2026-09-07 gate's own junit artifacts — all **394** ids in `gated-fips-off.xml` also appear
   in `unit.xml`, **0 missing** — so removing it removed 394 duplicate *executions* and zero
   tests. `FIPS_MODE_SUITES` in `run-integration-tests.sh` is the current list.
-- **`--e2e-smoke` goes through `scripts/e2e/run-e2e-smoke.sh`**, not a bare pytest listing the
+- **`--e2e-smoke` goes through `scripts/test/e2e/run-e2e-smoke.sh`**, not a bare pytest listing the
   same four files. The old bypass meant the gate skipped `resolve_phase`, the 3 workers and the
   stack preflight — and it is *why* nobody noticed that `run-e2e-smoke.sh` always exited
   non-zero (its phase 2 collects no `visual` test, exits 5, and only `resolve_phase` forgives

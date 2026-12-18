@@ -1,6 +1,6 @@
 """Metrics-only extraction for the live chat-RAG probe (issue #72).
 
-``scripts/probe_chat_rag.py`` drives the **real chat HTTP path** end to end — login,
+``scripts/bench/probe_chat_rag.py`` drives the **real chat HTTP path** end to end — login,
 create a conversation with a file scope, send a message, read the SSE stream, re-fetch
 the thread for ``msg_metadata`` — against a **real LLM**. That is qualitatively
 different from every other module in this package: ``harness/runner.py`` drives
@@ -35,7 +35,7 @@ from typing import Any
 from tests.eval.harness.report import dumps as _dumps_canonical
 
 #: Keys that name licence-encumbered or simply large prose content in the probe's raw
-#: per-turn record (``scripts/probe_chat_rag.py``'s ``Result``/JSON shape). Never emit
+#: per-turn record (``scripts/bench/probe_chat_rag.py``'s ``Result``/JSON shape). Never emit
 #: any of these into a committed artifact. Deliberately broad — a snippet, an answer, or
 #: a reasoning trace can arrive under a few different names depending on which layer
 #: produced the dict (SSE frame, persisted message row, or the probe's own JSON), and

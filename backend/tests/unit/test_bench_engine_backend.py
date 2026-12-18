@@ -1,6 +1,6 @@
 """A benchmark run always uses the engine: the ASR selection and the settings it writes.
 
-Covers ``scripts/bench_parallel/engine_backend.py`` (the selection and the settings it writes).
+Covers ``scripts/bench/bench_parallel/engine_backend.py`` (the selection and the settings it writes).
 There is no ``--pipeline-backend`` flag: the Rust engine is the only model runtime.
 """
 

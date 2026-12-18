@@ -38,15 +38,15 @@ def test_the_arm_exists_and_delegates_to_the_library():
 def test_the_three_scripts_run_in_order():
     body = _LIB.read_text()
     positions = [
-        body.index("scripts/export_hypotheses.py"),
+        body.index("scripts/bench/export_hypotheses.py"),
         body.index('"$py" "$scorer"'),
-        body.index("scripts/parity_gate.py"),
+        body.index("scripts/bench/parity_gate.py"),
     ]
 
     assert positions == sorted(positions)
-    assert "scripts/score_diar_parity.py" in body
-    assert "scripts/score_asr_parity.py" in body
-    assert "scripts/engine_metrics_snapshot.py" in body
+    assert "scripts/bench/score_diar_parity.py" in body
+    assert "scripts/bench/score_asr_parity.py" in body
+    assert "scripts/bench/engine_metrics_snapshot.py" in body
 
 
 def test_it_starts_no_stack():

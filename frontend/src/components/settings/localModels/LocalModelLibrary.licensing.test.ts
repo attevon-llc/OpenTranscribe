@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/sve
 
 vi.mock('$lib/api/localModels');
 vi.mock('$lib/api/asrSettings', () => ({ ASRSettingsApi: {} }));
-vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).keyColonVarsLocale()
 );

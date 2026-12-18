@@ -44,7 +44,7 @@ _EXEC_ONLY_SUITES = (
 # The must-fire control for the scanner below: this suite connects over TCP to a published
 # loopback port (SQLAlchemy/psycopg), so it legitimately keeps its own container and MUST be
 # detected as starting one. Without it, a scanner that silently matched nothing would report
-# a clean tree -- the exact failure mode `scripts/audit-tests.py --selftest` exists for.
+# a clean tree -- the exact failure mode `scripts/guards/audit-tests.py --selftest` exists for.
 _SUITE_THAT_MUST_START_ITS_OWN = "test_cleanup_test_users_isolated_db.py"
 
 
@@ -216,7 +216,7 @@ def _starts_its_own_container(path: Path) -> bool:
 @pytest.mark.unit
 def test_the_scanner_fires_on_a_suite_that_really_does_start_its_own_container() -> None:
     """Must-fire control. A detector that matches nothing reports zero findings, which is
-    indistinguishable from a clean tree (``scripts/audit-tests.py --selftest``'s lesson).
+    indistinguishable from a clean tree (``scripts/guards/audit-tests.py --selftest``'s lesson).
     """
     control = _INTEGRATION_DIR / _SUITE_THAT_MUST_START_ITS_OWN
     assert control.exists(), f"the must-fire control module is gone: {control}"

@@ -6,7 +6,7 @@ AI-Powered Transcription Application" that never once contained the words "GNU A
 General Public License" text of the actual license (it *referenced* the AGPL by name
 in prose, but the pane the user clicks "I accept" on showed the summary, not the
 license). Root ``LICENSE`` (the real AGPL-3.0 text) was never copied into the build
-directory at all, and ``scripts/build-windows-installer.sh`` could silently synthesize
+directory at all, and ``scripts/build/build-windows-installer.sh`` could silently synthesize
 a five-line placeholder "licence" if ``windows-installer/license.txt`` was ever emptied.
 
 ⚠️ **These assertions are pinned to the #862 design, not #887's.** #887 and #862 fixed the
@@ -38,9 +38,9 @@ LICENSE = REPO_ROOT / "LICENSE"
 #: The attribution file the build script copies in as ``NOTICE.txt`` (issue #862). This
 #: is the repo ROOT ``NOTICE``, not the deleted ``windows-installer/license.txt`` summary.
 NOTICE_SOURCE = REPO_ROOT / "NOTICE"
-INSTALLER_ISS = REPO_ROOT / "windows-installer" / "installer.iss"
-BUILD_SCRIPT = REPO_ROOT / "scripts" / "build-windows-installer.sh"
-AFTER_INSTALL = REPO_ROOT / "windows-installer" / "after-install.txt"
+INSTALLER_ISS = REPO_ROOT / "deploy" / "windows-installer" / "installer.iss"
+BUILD_SCRIPT = REPO_ROOT / "scripts" / "build" / "build-windows-installer.sh"
+AFTER_INSTALL = REPO_ROOT / "deploy" / "windows-installer" / "after-install.txt"
 
 #: Every repo file the installer's legal story depends on. Named so a missing one says
 #: which, instead of skipping the module (which is how this guard went dead once already).

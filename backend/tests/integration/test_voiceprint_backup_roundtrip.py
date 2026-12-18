@@ -7,9 +7,9 @@ PostgreSQL stores no embedding vectors at all — ``SpeakerProfile`` carries onl
 ``./opentr.sh backup`` (a bare ``pg_dump``) left a deployment with **no recoverable copy of
 its biometric data**.
 
-This drives the REAL ``scripts/common.sh`` primitives the shipped CLI uses
+This drives the REAL ``scripts/lib/common.sh`` primitives the shipped CLI uses
 (``os_export_speaker_indices`` / ``os_import_speaker_indices`` /
-``os_verify_speaker_restore``), which in turn pipe the real ``scripts/voiceprint-backup.py``
+``os_verify_speaker_restore``), which in turn pipe the real ``scripts/ops/voiceprint-backup.py``
 into the OpenSearch container's own ``python3`` — the exact code path
 ``backup_database``/``restore_database`` execute, not a re-implementation.
 
@@ -54,7 +54,7 @@ pytestmark = [
 ]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_COMMON_SH = _REPO_ROOT / "scripts" / "common.sh"
+_COMMON_SH = _REPO_ROOT / "scripts" / "lib" / "common.sh"
 _COMPOSE_FILE = _REPO_ROOT / "docker-compose.yml"
 
 _INDEX_BASE = "speakers"
@@ -114,7 +114,7 @@ def _opensearch_image_tag() -> str:
 
 
 def _call_common_fn(name: str, *args: str) -> subprocess.CompletedProcess[str]:
-    """Invoke a real ``scripts/common.sh`` function — the exact code the CLI ships."""
+    """Invoke a real ``scripts/lib/common.sh`` function — the exact code the CLI ships."""
     return _run(["bash", "-c", f'source "{_COMMON_SH}"; {name} "$@"', "--", *args])
 
 
@@ -219,7 +219,7 @@ def _shared_os_container() -> Iterator[str]:
     Was one container **per test**. Measured on the 2026-09-07 gate's own ``integration.xml``
     this module's five tests cost 99.6-237.9 s each — and profiled directly on this host, the
     work each test actually performs is sub-second: ``docker exec`` is 0.11-0.15 s, sourcing
-    ``scripts/common.sh`` is 0.01 s, and a real ``os_export_speaker_indices`` /
+    ``scripts/lib/common.sh`` is 0.01 s, and a real ``os_export_speaker_indices`` /
     ``os_import_speaker_indices`` round trip is 0.24 s / 0.18 s. Essentially the entire module
     was container provisioning, five times over.
 

@@ -31,7 +31,7 @@ pytestmark = requires_install_scripts
 # `curl | bash` installs for 22 days. Nothing caught it, because every other check
 # validates a tag against its OWN checkout and so cannot see a cross-ref break.
 #
-# scripts/verify-install-paths.sh is the live network gate. These are the hermetic
+# scripts/guards/verify-install-paths.sh is the live network gate. These are the hermetic
 # half: no network, so they run in CI and in the fast suite.
 # --------------------------------------------------------------------------- #
 

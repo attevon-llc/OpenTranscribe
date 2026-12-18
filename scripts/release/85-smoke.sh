@@ -213,14 +213,14 @@ assert_engine_roles() {
 # --- BEGIN verify-published-signatures ---
 declare -A smoke_verified_ref=()
 sig_repos_tsv="$(release_published_repos_or_die)" || exit 3
-sig_platform_tsv="$(./scripts/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
+sig_platform_tsv="$(./scripts/build/docker-build-push.sh list-platforms)" || sig_platform_tsv=""
 sig_checked=0
 sig_bad=()
 att_checked=0
 att_bad=()
 if ! imgsign_verify_ready; then
     record published-signatures-verify not-measured "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; commit a public key in security/keys/"
+        "scripts/ops/install-cosign.sh; commit a public key in security/keys/"
     record sbom-attestations-verify not-measured "${IMGSIGN_PROBLEMS[*]}"
     fail=1
 else
@@ -244,7 +244,7 @@ else
 
     if ((${#sig_bad[@]})); then
         record published-signatures-verify fail "do not verify: ${sig_bad[*]}" \
-            "./scripts/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY is a key in security/keys/*.pub"
+            "./scripts/release/release.sh publish ${VERSION} --yes   # re-sign; check COSIGN_KEY is a key in security/keys/*.pub"
         fail=1
     elif ((sig_checked == 0)); then
         record published-signatures-verify not-measured "no published repo was checked"

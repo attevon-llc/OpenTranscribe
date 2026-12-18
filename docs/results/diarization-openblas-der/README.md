@@ -160,7 +160,7 @@ being a different library, silently.
 
 ### Where the residual exposure actually is
 
-`./scripts/docker-build-push.sh list-platforms` reports `lite  cpu
+`./scripts/build/docker-build-push.sh list-platforms` reports `lite  cpu
 linux/amd64,linux/arm64` — so the `lite` image ships an arm64 leg today, and it is the only
 arm64 backend. Before this change that leg paired upstream's **aarch64** `diar-server` with
 Debian trixie's **0.3.29**.
@@ -189,7 +189,7 @@ runs. Do not treat a green boundary-regression run as coverage for this hazard.
 OpenBLAS out of `/proc/1/maps`, and includes the collapsed-speaker control.
 
 ```bash
-CLIP=benchmark/diarization-boundary/karpathy/karpathy_kwSVtQ7dziU
+CLIP=backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU
 ./diar-openblas-der-ab.py \
     --audio "$CLIP/karpathy_10m.wav" --reference "$CLIP/reference.rttm" --seconds 600
 ```

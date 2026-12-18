@@ -6,7 +6,7 @@ End-to-end validation for every OpenTranscribe release. Three scenarios:
 |---|---|
 | `test-fresh-install.sh` | A new user runs the documented `setup-opentranscribe.sh` one-liner and ends up with a working stack on the current release |
 | `test-upgrade.sh` | A user with real data on the previous release can run the documented upgrade path and find their data intact, migrations applied, new features available |
-| `test-lite-mode.sh` | The no-GPU lite **topology and pipeline** (`deploy/compose/docker-compose.lite.yml`, cloud-only ASR) run the real upload -> ASR -> segments/speakers -> search -> chat flow, against mocked cloud ASR (`scripts/mock-asr-server.py`, a Gladia stand-in) and a mocked LLM (`scripts/mock-llm-server.py`) — no GPU, vendor API key, or network egress required. Complements `scripts/lite-smoke.sh` (Stage 2, Cycle 2D), which only checks lite/cpu-only topology, not the pipeline. Lite became a shipped deployment shape in issue #680 — see below. |
+| `test-lite-mode.sh` | The no-GPU lite **topology and pipeline** (`deploy/compose/docker-compose.lite.yml`, cloud-only ASR) run the real upload -> ASR -> segments/speakers -> search -> chat flow, against mocked cloud ASR (`scripts/test/mock-asr-server.py`, a Gladia stand-in) and a mocked LLM (`scripts/test/mock-llm-server.py`) — no GPU, vendor API key, or network egress required. Complements `scripts/test/lite-smoke.sh` (Stage 2, Cycle 2D), which only checks lite/cpu-only topology, not the pipeline. Lite became a shipped deployment shape in issue #680 — see below. |
 
 ## Scenarios A and B run the SHIPPED commands
 
@@ -31,7 +31,7 @@ manifest promises was actually downloaded. Rationale and the full finding list:
 This section previously said the opposite, and the three facts it rested on were all
 changed by #680: `deploy/compose/docker-compose.lite.yml` **is** in `release-manifest.txt` (a curl
 install downloads it), `get_compose_files()` **has** a `DEPLOYMENT_MODE=lite` branch, and
-`scripts/docker-build-push.sh all` **does** build and publish
+`scripts/build/docker-build-push.sh all` **does** build and publish
 `opentranscribe-backend-lite`. `test_lite_mode_is_reachable_by_a_shipped_deployment`
 (`backend/tests/unit/test_compose_file_selection.py`) now asserts all three in the
 positive, so this section still cannot go stale unnoticed.
@@ -65,16 +65,16 @@ So the production MinIO at `/mnt/nas/opentranscribe-minio` and Postgres at `/mnt
 
 ## Releasing
 
-Do not follow a hand checklist: `./scripts/release.sh run X.Y.Z --yes` drives the whole
+Do not follow a hand checklist: `./scripts/release/release.sh run X.Y.Z --yes` drives the whole
 sequence (bump, verify, test, build, scan, **rehearse**, tag, publish, smoke, promote, finish),
-and `./scripts/release.sh rehearse` is the stage that runs the four scenarios below. See
+and `./scripts/release/release.sh rehearse` is the stage that runs the four scenarios below. See
 [`docs-site/docs/developer-guide/releasing.md`](../../docs-site/docs/developer-guide/releasing.md)
 and `.claude/skills/release/SKILL.md`. Things that matter when running the scenarios themselves:
 
 - **Build local images with the version build-arg**, never a bare `docker build` (it omits
   `--build-arg APP_VERSION`, so the image reports its version as `"unknown"` and the harness's
   "running version is the version under test" assertion fails). `release.sh build` does this;
-  by hand: `BUILD_MODE=local PUSH_LATEST=false ./scripts/docker-build-push.sh all`.
+  by hand: `BUILD_MODE=local PUSH_LATEST=false ./scripts/build/docker-build-push.sh all`.
 - **Push the branch under test.** Scenarios A and C download the `release-manifest.txt` files from
   `TO_BRANCH` (default: the current branch); `rehearse` exits 3 if it is not on `origin`.
 - **Fill in `.env.test-secrets`** (below) for Scenario B — once per machine, in the main checkout.

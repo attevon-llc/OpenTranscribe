@@ -3,7 +3,7 @@
 The bug this guards against: the release-rehearsal harness used to print the chat
 answer, citation count and error code as three newline-separated "records" on stdout,
 read back positionally with `sed -n '1p'/'2p'/'3p'`. The mock LLM's answer
-(`scripts/mock-llm-server.py`'s `REPLY_TEMPLATE`) is multi-paragraph markdown, so the
+(`scripts/test/mock-llm-server.py`'s `REPLY_TEMPLATE`) is multi-paragraph markdown, so the
 first record is itself multi-line — a positional read of "line 3" landed inside the
 answer text and was misreported as an `event: error` frame's code. Four independent
 proofs that the backend was never at fault live in the issue; this suite drives the
@@ -28,7 +28,7 @@ _PARSER = (
     Path(__file__).resolve().parents[3] / "scripts" / "release-tests" / "lib" / "parse-chat-sse.py"
 )
 
-# Copied verbatim from scripts/mock-llm-server.py's REPLY_TEMPLATE. This is the exact
+# Copied verbatim from scripts/test/mock-llm-server.py's REPLY_TEMPLATE. This is the exact
 # multi-paragraph markdown string that produced #611 — the third line of THIS string,
 # not a made-up example, was what got reported as the error.
 REPLY_TEMPLATE = (
@@ -40,7 +40,7 @@ REPLY_TEMPLATE = (
     "- The first excerpt establishes the context [1]\n"
     "- A follow-up exchange expands on it [2]\n"
     "- No decision is recorded in the retrieved passages\n\n"
-    "> This is mock output from `scripts/mock-llm-server.py` -- no real model "
+    "> This is mock output from `scripts/test/mock-llm-server.py` -- no real model "
     "was consulted. Connect a provider in Settings -> AI for real answers.\n\n"
     "```python\n"
     "# Code blocks render with syntax highlighting and a copy button.\n"

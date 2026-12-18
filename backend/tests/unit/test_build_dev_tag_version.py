@@ -23,10 +23,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-PUSH_SH = REPO_ROOT / "scripts" / "docker-build-push.sh"
+PUSH_SH = REPO_ROOT / "scripts" / "build" / "docker-build-push.sh"
 
 pytestmark = pytest.mark.skipif(
-    not PUSH_SH.exists(), reason="scripts/docker-build-push.sh not in this checkout"
+    not PUSH_SH.exists(), reason="scripts/build/docker-build-push.sh not in this checkout"
 )
 
 

@@ -56,7 +56,7 @@ the capability map in `backend/app/core/capabilities.py`; no environment variabl
 Measured on the development host for four hours of speech (3,600 segments), PDF only, no other
 load: Latin about 5 seconds, Chinese 24, Japanese 35, Arabic 64 and Thai 98. Shaping scripts are
 slower because each line goes through the text-shaping engine; Latin lines skip it.
-`scripts/bench-transcript-document.py` reproduces the figures.
+`scripts/bench/bench-transcript-document.py` reproduces the figures.
 
 ## Fonts and licences
 

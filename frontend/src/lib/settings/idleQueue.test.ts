@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runIdleQueue } from './idleQueue';
+import { defined } from '$testMocks/defined';
 
 // A manual idle clock: callbacks run only when the test says the browser went idle.
 let idleCallbacks: Map<number, () => void>;
@@ -64,7 +65,7 @@ describe('runIdleQueue', () => {
     expect(peak).toBe(2);
     expect(releases).toHaveLength(2);
     // Finishing one frees a slot for the next on the next idle slice.
-    releases[0]();
+    defined(releases[0])();
     await flush();
     goIdle();
     await flush();

@@ -7,7 +7,7 @@
 //!   Whisper launchers load through it unchanged ([`ot_whisper::kernels::WhisperArea`]).
 //! - [`mod@reference`]: the host reference of every new kernel, `f64` inside and rounded where
 //!   PyTorch stores a tensor, as `ot_whisper::reference::ops`; checked against PyTorch CPU
-//!   outputs dumped by `scripts/encoder_oracle/kernel_refs.py` (`tests/kernel_refs`).
+//!   outputs dumped by `scripts/bench/encoder_oracle/kernel_refs.py` (`tests/kernel_refs`).
 //! - [`kernels::leg`]: the kernel-leg cases (device against host reference, judged with
 //!   `tests/kernel_tolerances.toml` through `ot_whisper::parity`), run by the E-1
 //!   leg of the GPU test run through `ot-nn-bench kernels` or `tests/kernels_gpu.rs`.

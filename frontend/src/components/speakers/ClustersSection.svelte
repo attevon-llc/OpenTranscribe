@@ -146,8 +146,10 @@
 
   // --- Page-facing API ---
 
-  /** A fire-and-forget reload. `load` has already shown its toast on failure; it rethrows only
-   *  for the page's first load, a Promise.allSettled that counts the sections that failed. */
+  /**
+   * A fire-and-forget reload. `load` has already shown its toast on failure; it rethrows only
+   *  for the page's first load, a Promise.allSettled that counts the sections that failed.
+   */
   export function refresh(): void {
     load().catch(() => undefined);
   }

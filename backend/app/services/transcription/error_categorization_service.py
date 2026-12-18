@@ -45,7 +45,7 @@ category column and never re-derives it from stored prose, so rewording a senten
 cannot change retry behaviour. Read edges call ``get_error_info`` / ``error_fields_for``; a
 stored fixed sentence maps back to its own reason by exact match (``_REASON_BY_MESSAGE``),
 and legacy rows that still hold raw text fall through to the pattern match.
-``scripts/audit-error-disclosure.py`` gates the read edges.
+``scripts/guards/audit-error-disclosure.py`` gates the read edges.
 
 All error processing is designed to be non-breaking - if categorization fails,
 the service gracefully falls back to generic error handling.

@@ -1,4 +1,4 @@
-"""Run the Locust load scenario (``scripts/perf/load/``) inside the backend test process.
+"""Run the Locust load scenario (``scripts/bench/perf/load/``) inside the backend test process.
 
 The real ``locust`` package patches the standard library with gevent when imported, so it must
 never load here. These inert stand-ins for ``locust``, ``gevent`` and ``websocket`` expose only
@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[3]
-LOAD_DIR = REPO / "scripts" / "perf" / "load"
+LOAD_DIR = REPO / "scripts" / "bench" / "perf" / "load"
 OPENAPI = REPO / "backend" / "openapi.json"
 HOST = "http://localhost:5474"
 # Load order: a module's imports come before it.

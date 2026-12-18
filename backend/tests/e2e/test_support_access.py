@@ -12,7 +12,7 @@ accessed. The subject owns a small uploaded file so there is something to read.
 
 **Dev-data safety.** Every grant is revoked, the file deleted and the user deleted in
 finalizers (a delete on the happy path does not count). Names carry a uuid4 suffix and the
-email prefix is registered in ``scripts/cleanup-test-users.py``.
+email prefix is registered in ``scripts/dev/cleanup-test-users.py``.
 """
 
 from __future__ import annotations

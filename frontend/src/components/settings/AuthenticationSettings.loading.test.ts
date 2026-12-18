@@ -25,7 +25,7 @@ vi.mock('$lib/auth/passwordPolicy', () => ({
   fetchPasswordPolicy: vi.fn().mockRejectedValue(new Error('offline')),
 }));
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 

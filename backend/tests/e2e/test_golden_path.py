@@ -5,7 +5,7 @@ segments and a speaker, search for a word of the transcript, download an export,
 admin page, sign out. No opt-in variable and no language model: the engine runs for real
 and nothing else is needed. Run on a throwaway stack only:
 
-    scripts/e2e/run-e2e.sh --fresh <name> -m golden_path
+    scripts/test/e2e/run-e2e.sh --fresh <name> -m golden_path
 
 The upload is a real speech clip on purpose. The suite's generated ``sample_audio`` sine
 tone has no speech, so the file ends in ``status == "error"`` and the completed-state step

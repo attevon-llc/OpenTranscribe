@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import OIDCSettings from './OIDCSettings.svelte';
+import { defined } from '$testMocks/defined';
 
 /**
  * What `AuthenticationSettings` hands the panel for a configured provider.
@@ -38,7 +39,7 @@ function clickSave() {
 /** The payload the panel dispatched to its parent. */
 function savedPayload(onSave: ReturnType<typeof vi.fn>): Record<string, unknown> {
   expect(onSave).toHaveBeenCalledTimes(1);
-  return (onSave.mock.calls[0][0] as CustomEvent).detail as Record<string, unknown>;
+  return (defined(onSave.mock.calls[0])[0] as CustomEvent).detail as Record<string, unknown>;
 }
 
 /** Render, click Save, and return the payload dispatched to the parent. */

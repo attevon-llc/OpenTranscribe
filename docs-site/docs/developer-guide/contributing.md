@@ -114,14 +114,14 @@ missing from its `additional_dependencies` is treated as `Any` and the hook can 
 and every dependency are exact pins equal to `backend/requirements*.txt`, so bump a package in the
 requirements file and the hook in the same commit.
 `backend/tests/unit/test_precommit_mypy_env_parity.py` names the package to fix, and CI runs
-`scripts/mypy-hook-negative-control.sh` to prove the hook still rejects mistyped code.
+`scripts/guards/mypy-hook-negative-control.sh` to prove the hook still rejects mistyped code.
 
 Run the full pipeline manually:
 
 ```bash
 source backend/venv/bin/activate
-scripts/safe-precommit.sh run --all-files                      # commit-stage tier
-scripts/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier (CI runs both)
+scripts/dev/safe-precommit.sh run --all-files                      # commit-stage tier
+scripts/dev/safe-precommit.sh run --all-files --hook-stage pre-push # push-stage tier (CI runs both)
 ```
 
 ## Testing Requirements
@@ -139,7 +139,7 @@ End-to-end tests use **pytest-playwright** to drive a real Chromium browser agai
 Run the browser suite headless through the wrapper script, which is the supported entry point:
 
 ```bash
-./scripts/e2e/run-e2e.sh        # quick subset: ./scripts/e2e/run-e2e-smoke.sh
+./scripts/test/e2e/run-e2e.sh        # quick subset: ./scripts/test/e2e/run-e2e-smoke.sh
 ```
 
 Fixtures, markers and the `RUN_*` gates are described in the [Testing Guide](./testing.md). The

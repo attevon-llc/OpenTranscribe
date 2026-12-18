@@ -24,6 +24,7 @@ vi.mock('$lib/cloud', () => ({ getSessionToken: auth.getSessionToken }));
 import axiosInstance from '$lib/axios';
 import { createSseParser } from './chatStream';
 import type { ChatStreamEvent } from '$lib/types/chat';
+import { defined } from '$testMocks/defined';
 
 function collect(): { events: ChatStreamEvent[]; onEvent: (e: ChatStreamEvent) => void } {
   const events: ChatStreamEvent[] = [];
@@ -274,7 +275,7 @@ describe('streamChatMessage', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = defined(fetchMock.mock.calls[0]);
     expect(url).toBe('/api/chat/conversations/conv-1/messages');
     expect(init.method).toBe('POST');
     // Prompt text goes in the body, never the URL.
@@ -415,7 +416,7 @@ describe('streamChatMessage: error mapping', () => {
       new AbortController().signal
     );
     vi.unstubAllGlobals();
-    return events[0];
+    return defined(events[0]);
   }
 
   it('maps a coded llm_config_unusable 400 to its own code', async () => {
@@ -508,7 +509,7 @@ describe('streamChatMessage auth (issue #1035)', () => {
 
       const events = await send();
 
-      const [, init] = fetchMock.mock.calls[0];
+      const [, init] = defined(fetchMock.mock.calls[0]);
       expect(init.headers['Authorization']).toBe('Bearer ext-token-1');
       // Bearer auth does not use the cookie CSRF double-submit.
       expect(init.headers['X-CSRF-Token']).toBeUndefined();
@@ -528,8 +529,12 @@ describe('streamChatMessage auth (issue #1035)', () => {
       const events = await send();
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(fetchMock.mock.calls[0][1].headers['Authorization']).toBe('Bearer expired-token');
-      expect(fetchMock.mock.calls[1][1].headers['Authorization']).toBe('Bearer fresh-token');
+      expect(defined(fetchMock.mock.calls[0])[1].headers['Authorization']).toBe(
+        'Bearer expired-token'
+      );
+      expect(defined(fetchMock.mock.calls[1])[1].headers['Authorization']).toBe(
+        'Bearer fresh-token'
+      );
       expect(refreshSpy).not.toHaveBeenCalled();
       expect(events).toEqual([{ type: 'done', finish_reason: 'stop' }]);
     });
@@ -556,7 +561,7 @@ describe('streamChatMessage auth (issue #1035)', () => {
 
       await send();
 
-      const [, init] = fetchMock.mock.calls[0];
+      const [, init] = defined(fetchMock.mock.calls[0]);
       expect(init.headers['X-CSRF-Token']).toBe('test-csrf-value');
       expect(init.headers['Authorization']).toBeUndefined();
       expect(init.credentials).toBe('same-origin');

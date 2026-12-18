@@ -41,6 +41,7 @@ import {
   streamChatMessage,
   createChatHarness,
 } from '$testMocks/chatStreamHarness';
+import { defined } from '$testMocks/defined';
 
 const { stream, prepare } = createChatHarness(chatStore, chatApi);
 
@@ -67,7 +68,7 @@ describe('chat reducer — start frame reconciliation', () => {
     const ids = state().messages.map((m) => m.uuid);
     expect(ids).toEqual([USER_UUID, ASSISTANT_UUID]);
     // The user's own message stops being pending once the server acknowledges it.
-    expect(state().messages[0].pending).toBe(false);
+    expect(defined(state().messages[0]).pending).toBe(false);
   });
 
   it('appends deltas to the message the start frame named, not the local id', async () => {
@@ -427,8 +428,8 @@ describe('chat store — send guards and stopGeneration', () => {
     const scripted = script.frames;
     streamChatMessage.mockImplementationOnce(async (_u, _p, onEvent, signal) => {
       script.signal = signal;
-      onEvent(scripted[0]);
-      onEvent(scripted[1]);
+      onEvent(defined(scripted[0]));
+      onEvent(defined(scripted[1]));
       chatStore.stopGeneration();
       expect(signal.aborted).toBe(true);
       throw Object.assign(new Error('aborted'), { name: 'AbortError' });

@@ -16,6 +16,7 @@ import { render } from '@testing-library/svelte';
 
 import ChatThreadDisambiguateTestHost from './ChatThreadDisambiguateTestHost.svelte';
 import { assistantMessage, expandPanel } from '$testMocks/chatMessageFixtures';
+import { defined } from '$testMocks/defined';
 
 // jsdom implements no scroll layout at all, so `Element.scrollTo` does not
 // exist — `ChatThread`'s auto-scroll-to-bottom effect calls it on every
@@ -42,7 +43,7 @@ describe('ChatThread — disambiguation chip forwarding', () => {
     });
 
     await expandPanel(getByTestId);
-    getAllByTestId('chat-speaker-disambiguation-chip')[0].dispatchEvent(
+    defined(getAllByTestId('chat-speaker-disambiguation-chip')[0]).dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     );
 
@@ -65,7 +66,7 @@ describe('ChatThread — disambiguation chip forwarding', () => {
     });
 
     await expandPanel(getByTestId);
-    getAllByTestId('chat-speaker-disambiguation-chip')[1].dispatchEvent(
+    defined(getAllByTestId('chat-speaker-disambiguation-chip')[1]).dispatchEvent(
       new MouseEvent('click', { bubbles: true })
     );
 

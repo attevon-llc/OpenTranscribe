@@ -26,7 +26,7 @@ import pytest
 from tests.unit._visual_corpus_stub import StubBackend
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SEED_SCRIPT = REPO_ROOT / "scripts" / "seed-fresh-deployment.sh"
+SEED_SCRIPT = REPO_ROOT / "scripts" / "dev" / "seed-fresh-deployment.sh"
 
 #: Three media names, two of which the backend's sanitizer rewrites (a trailing underscore
 #: before the extension, and a run of underscores), mirroring the real benchmark corpus.

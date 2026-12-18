@@ -17,7 +17,7 @@ name=diar-native`` returns ``transcribe-app-diar-native-1`` AND ``otfresh-demo-d
 and which one lands first is decided by whichever was restarted more recently. A test that
 picks the wrong one measures a deployment it was never pointed at -- and since the two
 deployments sit on different GPUs, it can report a PASS having verified nothing about the
-stack under test. That is the ``readiness-probe-target`` defect class ``scripts/audit-tests.py``
+stack under test. That is the ``readiness-probe-target`` defect class ``scripts/guards/audit-tests.py``
 exists to catch, reached from the other direction: not a hardcoded target, but an
 under-specified one.
 

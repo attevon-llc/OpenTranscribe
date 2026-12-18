@@ -10,7 +10,7 @@ from types import ModuleType
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 U1 = "00000000-0000-0000-0000-000000000001"
 U2 = "00000000-0000-0000-0000-000000000002"
 U3 = "00000000-0000-0000-0000-000000000003"

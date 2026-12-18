@@ -53,7 +53,7 @@ def describe(rows: list[tuple[int, str, str]]) -> str:
         f"{named}{more}. With TENANCY_MODE=auto that makes the deployment multi-tenant, so the "
         "single-tenant admin routes answer 403 and every test that relies on them fails for a "
         "reason that names none of these rows. Remove them (test leftovers: "
-        "`scripts/cleanup-test-data.py --execute-unambiguous --planes records`; anything else: "
+        "`scripts/dev/cleanup-test-data.py --execute-unambiguous --planes records`; anything else: "
         f"decide first), or set {ALLOW_VARIABLE}=<reason> for a deliberately multi-tenant database."
     )
 

@@ -25,7 +25,7 @@ class ConcurrencySettings(BaseSettings):
     # something else (HTTP call, model inference, file I/O).
     #
     # This is defence in depth, NOT the fix: the 35 real leaks were fixed in the
-    # code and `scripts/audit-session-lifetime.py` keeps the idiom from
+    # code and `scripts/guards/audit-session-lifetime.py` keeps the idiom from
     # returning. 5 minutes is ~10x the slowest legitimate transaction here and
     # ~1/10 of the 48-minute leak that motivated it. Set to 0 to disable.
     #

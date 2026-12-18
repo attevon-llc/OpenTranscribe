@@ -74,8 +74,8 @@ minio-data/
 opensearch-data/
 redis-data/
 *_data/
-# A Python package, not a Docker volume (scripts/cleanup-test-data.py imports it).
-!scripts/cleanup_test_data/
+# A Python package, not a Docker volume (scripts/dev/cleanup-test-data.py imports it).
+!scripts/dev/cleanup_test_data/
 
 # Python
 __pycache__/
@@ -205,10 +205,10 @@ Thumbs.db
 .docker/
 backend/VERSION  # Ghost file created by Docker bind mount (real VERSION is at repo root)
 
-# Frozen test-timing baseline for scripts/analyze-test-timing.py --baseline.
+# Frozen test-timing baseline for scripts/test/analyze-test-timing.py --baseline.
 # Deliberately NOT committed: it is a measurement of one machine at one moment, and a
 # checked-in copy would rot exactly the way expected-schemas.tsv did. Regenerate with
-#   ./scripts/run-backend-tests.sh && cp /tmp/ot-backend-tests/last.xml baseline.xml
+#   ./scripts/test/run-backend-tests.sh && cp /tmp/ot-backend-tests/last.xml baseline.xml
 baseline.xml
 
 # Test files
@@ -240,14 +240,14 @@ test_videos/
 # (WN plan 3.1).
 !engine/crates/ot-whisper/tests/fixtures/**/*.safetensors
 !engine/crates/ot-whisper/tests/fixtures/**/*.bin
-# Likewise the nn kernels' PyTorch references (scripts/encoder_oracle/kernel_refs.py).
+# Likewise the nn kernels' PyTorch references (scripts/bench/encoder_oracle/kernel_refs.py).
 !engine/crates/ot-nn/tests/fixtures/**/*.safetensors
-# The same for the encoder runtime's seeded tiny models (RF-E1, scripts/encoder_oracle/tiny_bert.py).
+# The same for the encoder runtime's seeded tiny models (RF-E1, scripts/bench/encoder_oracle/tiny_bert.py).
 !engine/crates/ot-encoder/tests/fixtures/**/*.safetensors
 # The spaCy tokenizer fixture is a verbatim copy of en_core_web_sm's vocab/lookups.bin (RF-S1).
 !engine/crates/ot-spacy/tests/fixtures/**/*.bin
 # `ot-engine models convert`'s tiny torch.save fixtures and their safetensors oracle (RF-PROV,
-# scripts/model_parity/make_pickle_fixtures.py).
+# scripts/bench/model_parity/make_pickle_fixtures.py).
 !engine/crates/ot-engine-server/tests/fixtures/pickle/*.bin
 !engine/crates/ot-engine-server/tests/fixtures/pickle/*.safetensors
 # The speaker bank's tiny Python/Rust round-trip fixtures (RC-0).
@@ -347,10 +347,10 @@ frontend/ffmpeg-wasm-build/test/package-lock.json
 GITHUB_OPTIMIZATION_TASKS.md
 
 # Keep security reports for transparency
-# security-reports/ - intentionally tracked in repo
+# security/reports/ - intentionally tracked in repo
 
 # PKI test certificates (generated)
-scripts/pki/test-certs/
+scripts/ops/pki/test-certs/
 
 # Claude Code worktrees, private agent notes and throwaway scripts
 .claude/worktrees/
@@ -364,13 +364,13 @@ test-results/
 # Fresh deployment generated compose overlays (opentr.sh --fresh)
 .fresh/
 
-# Release orchestrator ledger (scripts/release.sh) — per-release stage state
+# Release orchestrator ledger (scripts/release/release.sh) — per-release stage state
 .release/
 
-# Local test matrix ledger (scripts/test-matrix.sh) — per-run leg state
+# Local test matrix ledger (scripts/test/test-matrix.sh) — per-run leg state
 .test-matrix/
 
-# Test-run liveness markers (scripts/testrun-registry.sh, issue #629) — flock files only,
+# Test-run liveness markers (scripts/test/testrun-registry.sh, issue #629) — flock files only,
 # not /tmp: a reboot clearing /tmp once silently disarmed the mutation ratchet, and the
 # same hazard applies here.
 .testruns/
@@ -379,14 +379,14 @@ test-results/
 # Legal/licensing planning — internal, not for public repo
 .legal/
 
-# Mutation testing (scripts/run-mutation-tests.sh). mutmut 3 copies the source tree
+# Mutation testing (scripts/test/run-mutation-tests.sh). mutmut 3 copies the source tree
 # into backend/mutants/ and mutates the copy; both it and the older cache are
 # regenerated on every run and must never be committed.
 backend/mutants/
 backend/.mutmut-cache
 .mutmut-cache
 # Run logs + test-list fingerprints. These are the EVIDENCE `--check-baseline` compares
-# against scripts/mutation-baselines.tsv (which IS committed). They live in the repo rather
+# against scripts/test/mutation-baselines.tsv (which IS committed). They live in the repo rather
 # than /tmp because /tmp is cleared on reboot, which silently disarmed the ratchet.
 .mutation/
 
@@ -401,24 +401,24 @@ backend/.mutmut-cache
 .plans/
 
 # Machine-readable security scan output. The human-readable `*-<tool>.txt` reports and the
-# small `*-dockle.json` audits ARE tracked — that is what `security-reports/README.md`'s
+# small `*-dockle.json` audits ARE tracked — that is what `security/reports/README.md`'s
 # "security transparency" promise serves, and what a person actually reads.
 #
 # These three are deliberately NOT, for two independent reasons:
 #   * SIZE — 30.8 MB per scan vs 2.1 MB for the readable set, and git keeps every release's
 #     copy forever in a public repo. They are regenerable in minutes from a published tag
-#     (`./scripts/security-scan.sh <component>`), so committing them buys nothing a rebuild
+#     (`./scripts/security/security-scan.sh <component>`), so committing them buys nothing a rebuild
 #     cannot.
 #   * FALSE POSITIVES — Trivy records the image's ENV block, so every `python:*`-derived
 #     report embeds `GPG_KEY=7169605F...`, the PUBLIC CPython release-signing fingerprint.
 #     gitleaks scores that as a generic-api-key and blocks the commit. It is not a
 #     credential, but the honest fix is not to teach the secret scanner to ignore a
 #     directory — it is not to commit machine blobs we do not need.
-security-reports/*-trivy.json
-security-reports/*-grype.json
-security-reports/*-sbom.json
+security/reports/*-trivy.json
+security/reports/*-grype.json
+security/reports/*-sbom.json
 
-# Licence gate and dependency-resolve evidence (generated by scripts/check-licenses.py, CI uploads it)
+# Licence gate and dependency-resolve evidence (generated by scripts/security/check-licenses.py, CI uploads it)
 license-evidence/
 pipreports/
 

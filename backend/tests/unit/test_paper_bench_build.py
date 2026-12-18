@@ -10,7 +10,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-_BUILD = Path(__file__).resolve().parents[3] / "scripts" / "paper_bench" / "build.sh"
+_BUILD = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "paper_bench" / "build.sh"
 _TEX = Path("/usr/local/texlive/2026/bin/x86_64-linux/latexmk")
 _DOC = "\\documentclass{article}\n\\begin{document}\n%s\n\\end{document}\n"
 

@@ -16,6 +16,7 @@ vi.mock('$lib/axios', () => ({
 
 import axiosInstance from '$lib/axios';
 import { createDownloadStreamManager } from './downloadStream';
+import { defined } from '$testMocks/defined';
 
 describe('createDownloadStreamManager', () => {
   beforeEach(() => {
@@ -45,7 +46,7 @@ describe('createDownloadStreamManager', () => {
       expect.objectContaining({ params: { mode: 'audio_mp3' } })
     );
     expect(clickSpy).toHaveBeenCalled();
-    expect(get(downloadStore)['file-1'].status).toBe('completed');
+    expect(defined(get(downloadStore)['file-1']).status).toBe('completed');
 
     clickSpy.mockRestore();
   });
@@ -56,7 +57,7 @@ describe('createDownloadStreamManager', () => {
     const manager = createDownloadStreamManager();
     await manager.downloadMedia({ uuid: 'file-2', filename: 'f.mp3' }, 'audio_mp3');
 
-    expect(get(downloadStore)['file-2'].status).toBe('error');
+    expect(defined(get(downloadStore)['file-2']).status).toBe('error');
   });
 
   it('refuses to start a second download for a file already in flight', async () => {
@@ -85,7 +86,7 @@ describe('createDownloadStreamManager', () => {
 
     // cleanup() must not leave the manager itself unusable — a real download still works.
     await manager.downloadMedia({ uuid: 'file-4', filename: 'f.mp3' }, 'audio_mp3');
-    expect(get(downloadStore)['file-4'].status).toBe('completed');
+    expect(defined(get(downloadStore)['file-4']).status).toBe('completed');
 
     clickSpy.mockRestore();
   });

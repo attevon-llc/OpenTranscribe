@@ -1,7 +1,7 @@
 """`--with-pki` must trust its own docker network — and nothing on the LAN (#615, #620).
 
 `./opentr.sh ... --with-pki` — dev, prod and `--fresh` alike — never asks an operator for
-`PKI_TRUSTED_PROXIES`; it always goes through `scripts/pki/generate-test-env.sh`
+`PKI_TRUSTED_PROXIES`; it always goes through `scripts/ops/pki/generate-test-env.sh`
 (`opentr.sh`'s `add_pki_overlay()`), which writes that value **and**
 `RATE_LIMIT_TRUSTED_PROXIES` into the whole stack.
 
@@ -56,14 +56,14 @@ from app.auth.header_trust import ip_in_networks
 from app.auth.header_trust import parse_trusted_proxies
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-GENERATE_TEST_ENV = REPO_ROOT / "scripts" / "pki" / "generate-test-env.sh"
+GENERATE_TEST_ENV = REPO_ROOT / "scripts" / "ops" / "pki" / "generate-test-env.sh"
 
 #: Externals the script reaches for before it exits on `--print-trusted-proxies`. python3
 #: carves the gateway out of the derived subnet (ipaddress `address_exclude`).
 _REQUIRED_TOOLS = ("dirname", "basename", "tr", "python3")
 
 pytestmark = pytest.mark.skipif(
-    not GENERATE_TEST_ENV.exists(), reason="scripts/pki/generate-test-env.sh not present"
+    not GENERATE_TEST_ENV.exists(), reason="scripts/ops/pki/generate-test-env.sh not present"
 )
 
 

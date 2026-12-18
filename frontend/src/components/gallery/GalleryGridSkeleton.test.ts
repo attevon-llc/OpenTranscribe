@@ -17,6 +17,7 @@ vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).k
 
 import GalleryGrid from './GalleryGrid.svelte';
 import { galleryStore, galleryViewMode } from '$stores/gallery/gallery';
+import { defined } from '$testMocks/defined';
 
 const baseProps = {
   files: [],
@@ -75,7 +76,7 @@ describe('gallery loading skeleton matches the active view', () => {
     // Seven data columns, matching `--file-list-columns` in file-list-grid.css.
     // NB: not `.skel-row:first-of-type` — that keys on the element TYPE, and
     // the header div is the first div sibling, so it selects nothing.
-    const firstRow = container.querySelectorAll('.skel-row')[0];
+    const firstRow = defined(container.querySelectorAll('.skel-row')[0]);
     expect(firstRow.querySelectorAll('.list-cell').length).toBe(7);
   });
 
@@ -88,7 +89,7 @@ describe('gallery loading skeleton matches the active view', () => {
     } as never);
 
     expect(container.querySelector('.file-list-header.selecting-mode')).not.toBeNull();
-    const firstRow = container.querySelectorAll('.skel-row')[0];
+    const firstRow = defined(container.querySelectorAll('.skel-row')[0]);
     expect(firstRow.querySelectorAll('.list-cell').length).toBe(8);
   });
 

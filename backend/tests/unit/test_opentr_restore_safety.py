@@ -9,7 +9,7 @@ present, so it inserts successfully while every data-table ``COPY`` fails — le
 rows in ``alembic_version``, which Alembic can no longer migrate from. That is silent
 *corruption*, not a no-op.
 
-The fix (``scripts/common.sh`` + ``opentr.sh``) guarantees an empty target
+The fix (``scripts/lib/common.sh`` + ``opentr.sh``) guarantees an empty target
 (``DROP DATABASE ... WITH (FORCE)`` + ``CREATE``), replays inside a single transaction so
 a mid-dump failure rolls back to nothing rather than a hybrid schema, and verifies the
 result before ever printing success.
@@ -35,7 +35,7 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _OPENTR = _REPO_ROOT / "opentr.sh"
-_COMMON = _REPO_ROOT / "scripts" / "common.sh"
+_COMMON = _REPO_ROOT / "scripts" / "lib" / "common.sh"
 _MANAGER = _REPO_ROOT / "opentranscribe.sh"
 _COMPOSE = _REPO_ROOT / "docker-compose.yml"
 
@@ -117,7 +117,7 @@ def first_line_index(text: str, needle: str) -> int:
 # which is precisely how a restore of an OLDER backup got silently migrated back FORWARD
 # by the still-running NEWER image. The detectors below assert the shape of the fix, not
 # its behaviour (that is test_restore_restart_decision.py, against the real shipped
-# scripts/common.sh function, and test_opentr_restore_roundtrip.py, against real Postgres).
+# scripts/lib/common.sh function, and test_opentr_restore_roundtrip.py, against real Postgres).
 # ---------------------------------------------------------------------------------------------
 
 
@@ -203,7 +203,7 @@ def test_every_dump_replay_has_on_error_stop_and_single_transaction() -> None:
 @pytest.mark.unit
 def test_pg_drop_and_recreate_database_drops_with_force_and_recreates() -> None:
     body = extract_function(_read(_COMMON), "pg_drop_and_recreate_database")
-    assert body, "pg_drop_and_recreate_database not found in scripts/common.sh"
+    assert body, "pg_drop_and_recreate_database not found in scripts/lib/common.sh"
     assert "DROP DATABASE IF EXISTS" in body
     assert "WITH (FORCE)" in body
     assert "-d postgres" in body, (
@@ -220,7 +220,7 @@ def test_pg_drop_and_recreate_database_drops_with_force_and_recreates() -> None:
 @pytest.mark.unit
 def test_safety_dump_precedes_the_drop_database_call() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     dump_idx = first_line_index(body, "pg_dump -U")
     drop_call_idx = first_line_index(body, "pg_drop_and_recreate_database")
     assert dump_idx != -1, "expected a pg_dump safety-dump line in restore_database"
@@ -241,7 +241,7 @@ def test_safety_dump_precedes_the_drop_database_call() -> None:
 @pytest.mark.unit
 def test_restore_database_supports_yes_flag_and_reads_a_confirmation() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     assert "--yes" in body
     assert re.search(r"\bread\s+-r\b", body), "expected an interactive `read -r` confirmation"
 
@@ -254,7 +254,7 @@ def test_restore_database_supports_yes_flag_and_reads_a_confirmation() -> None:
 @pytest.mark.unit
 def test_success_message_follows_verification() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     verify_idx = first_line_index(body, "pg_verify_restore")
     success_idx = first_line_index(body, "Database restored successfully")
     assert verify_idx != -1, "expected a call to pg_verify_restore in restore_database"
@@ -297,7 +297,7 @@ def test_current_head_is_read_before_the_confirmation_gate() -> None:
     mismatch with it.
     """
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     assert head_read_precedes_gate(body), (
         "expected the live current_head read to precede the "
         '`if [ "$skip_confirm" != true ]` gate (issue #610 — --yes must not skip it)'
@@ -318,10 +318,10 @@ def test_success_restart_is_conditional() -> None:
     forward re-migration is issue #610 itself.
     """
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     assert "pg_restore_restart_decision" in body, (
         "expected restore_database to consult the shared pg_restore_restart_decision "
-        "(scripts/common.sh) before deciding whether to restart"
+        "(scripts/lib/common.sh) before deciding whether to restart"
     )
     assert final_restart_is_guarded(body), (
         "expected the final restart_services call to be inside an `else` branch guarded "
@@ -344,7 +344,7 @@ def test_failed_replay_and_verify_do_not_restart() -> None:
     brand-new empty deployment.
     """
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
 
     replay_fail_idx = first_line_index(body, "the database is now empty")
     verify_fail_idx = first_line_index(body, "Restore verification failed")
@@ -378,7 +378,7 @@ def test_failed_replay_and_verify_do_not_restart() -> None:
 @pytest.mark.unit
 def test_restore_supports_migrate_forward_and_no_restart_flags() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     arms = case_arms(body)
     assert {"--migrate-forward", "--no-restart"} <= arms, (
         f"expected --migrate-forward and --no-restart as case arms in restore_database's "
@@ -389,7 +389,7 @@ def test_restore_supports_migrate_forward_and_no_restart_flags() -> None:
 @pytest.mark.unit
 def test_migrate_forward_and_no_restart_are_mutually_exclusive() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     assert has_mutex_check(body), (
         'expected an explicit `[ "$migrate_forward" = true ] && [ "$no_restart" = true ]` '
         "(or equivalent) rejection of the combination"
@@ -561,7 +561,7 @@ def test_mutex_check_detector_stays_clean_on_the_real_shape() -> None:
 
 # ---------------------------------------------------------------------------------------------
 # Issue #613 detectors: backup_database/restore_database now live in ONE place
-# (scripts/common.sh), shared by both front ends (opentr.sh, opentranscribe.sh). A copy in
+# (scripts/lib/common.sh), shared by both front ends (opentr.sh, opentranscribe.sh). A copy in
 # either front end would be a second, divergent implementation of a DROP DATABASE path that
 # none of the detectors above cover — see the module docstring's "Guard the guard" rationale.
 # ---------------------------------------------------------------------------------------------
@@ -571,7 +571,7 @@ def test_mutex_check_detector_stays_clean_on_the_real_shape() -> None:
 @pytest.mark.parametrize("front_end", [_OPENTR, _MANAGER], ids=lambda p: p.name)
 def test_no_front_end_redefines_the_destructive_db_functions(front_end: Path) -> None:
     """Neither opentr.sh nor opentranscribe.sh may define its own backup_database/
-    restore_database — the shared implementation in scripts/common.sh is the only one.
+    restore_database — the shared implementation in scripts/lib/common.sh is the only one.
     """
     source = _read(front_end)
     offenders = [
@@ -581,7 +581,7 @@ def test_no_front_end_redefines_the_destructive_db_functions(front_end: Path) ->
     ]
     assert not offenders, (
         f"{front_end.name} redefines {offenders} — these must live only in "
-        "scripts/common.sh (issue #613), or the two front ends can silently diverge on "
+        "scripts/lib/common.sh (issue #613), or the two front ends can silently diverge on "
         "the DROP DATABASE restore path"
     )
 
@@ -610,7 +610,7 @@ def test_restore_creates_the_backups_directory() -> None:
     (issue #613).
     """
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     mkdir_idx = first_line_index(body, "mkdir -p ./backups")
     gpg_temp_idx = first_line_index(body, "mktemp ./backups/.restore_XXXXXX")
     safety_dump_idx = first_line_index(body, 'safety_dump_file="./backups/pre-restore_')
@@ -650,7 +650,7 @@ def test_backups_dir_ordering_detector_fires_when_reversed() -> None:
 @pytest.mark.unit
 def test_flock_availability_is_checked_before_first_use() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     guard_idx = first_line_index(body, "command -v flock")
     first_flock_idx = first_line_index(body, "flock -n")
     assert guard_idx != -1, "expected a `command -v flock` availability check"
@@ -672,7 +672,7 @@ def test_flock_unavailable_warns_and_continues_rather_than_aborting() -> None:
     which is worse than the confusing-but-survivable bug it replaces.
     """
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     match = re.search(
         r"if command -v flock[^\n]*\n(?P<if_arm>.*?)\n\s*else\n(?P<else_arm>.*?)\n\s*fi\n",
         body,
@@ -696,7 +696,7 @@ def test_lock_release_and_fd_close_are_guarded_against_an_empty_fd() -> None:
     the bare `exec >&-` shape) closing the CALLER's stdout outright.
     """
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     assert '[ -n "$restore_lock_fd" ]' in body, (
         'expected an `[ -n "$restore_lock_fd" ]` guard before releasing/closing the lock fd'
     )
@@ -735,7 +735,7 @@ def test_flock_guard_detector_fires_when_missing() -> None:
 @pytest.mark.unit
 def test_caller_traps_are_captured_before_being_overwritten() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     for sig in ("EXIT", "INT", "TERM", "ERR"):
         assert f"trap -p {sig}" in body, (
             f"expected `trap -p {sig}` to capture any caller-installed {sig} trap before "
@@ -746,7 +746,7 @@ def test_caller_traps_are_captured_before_being_overwritten() -> None:
 @pytest.mark.unit
 def test_success_path_restores_the_captured_caller_traps() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     trap_clear_idx = first_line_index(body, "trap - INT TERM ERR EXIT")
     assert trap_clear_idx != -1, "expected `trap - INT TERM ERR EXIT` on the success path"
     lines = body.splitlines()

@@ -38,11 +38,14 @@ def _exe(path: Path, body: str) -> None:
 def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str]]:
     repo = tmp_path / "repo"
     (repo / "scripts" / "release").mkdir(parents=True)
+    (repo / "scripts" / "build").mkdir()
     for name in ("50-scan.sh", "criteria-lib.sh", "release-criteria.yaml"):
         shutil.copy(REPO_ROOT / "scripts" / "release" / name, repo / "scripts" / "release" / name)
     s = repo / "scripts"
+    (s / "security").mkdir()
+    (s / "guards").mkdir()
     _exe(
-        s / "security-scan.sh",
+        s / "security" / "security-scan.sh",
         'if [[ "$1" == list-repos ]]; then\n'
         "  printf 'backend\\ttest/ot-backend\\ndocs\\ttest/ot-docs\\n'\n"
         "  exit 0\nfi\n"
@@ -55,7 +58,7 @@ def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str
         "done\n",
     )
     _exe(
-        s / "docker-build-push.sh",
+        s / "build" / "docker-build-push.sh",
         "printf 'backend\\tcuda\\tlinux/amd64\\ndocs\\tmultiarch\\tlinux/amd64,linux/arm64\\n'\n",
     )
     log = tmp_path / "hygiene.log"
@@ -66,7 +69,7 @@ def _world(tmp_path: Path, hygiene: dict[str, int]) -> tuple[Path, dict[str, str
         for img, code in hygiene.items()
     )
     _exe(
-        s / "check-image-hygiene.sh",
+        s / "guards" / "check-image-hygiene.sh",
         f'echo "$1" >> {log}\ncase "$1" in\n{cases}  *) exit 0 ;;\nesac\n',
     )
     bindir = tmp_path / "bin"

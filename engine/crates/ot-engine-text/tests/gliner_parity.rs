@@ -1,9 +1,9 @@
 //! GLiNER-PII end to end against v0.7.0's Python: gliner 0.2.30 through Presidio 2.2.366's
-//! `GLiNERRecognizer` in the app's analyzer (`scripts/pii_oracle/dump_patterns.py --gliner
+//! `GLiNERRecognizer` in the app's analyzer (`scripts/bench/pii_oracle/dump_patterns.py --gliner
 //! real`, CPU FP32, the extra labels sorted as ot-pii sorts them).
 //!
 //! - `the_text_side_feeds_the_model_what_gliner_feeds_it` (CPU): the words, token ids and first
-//!   sub-tokens of every oracle row of `scripts/encoder_oracle/gliner_refs.py`, exactly.
+//!   sub-tokens of every oracle row of `scripts/bench/encoder_oracle/gliner_refs.py`, exactly.
 //! - `gliner_calls_and_the_analyzer_match_python_on_the_gpu` (GPU 1): every recorded
 //!   `predict_entities` call of PII-300, PII-ADV, Nemotron-PII and baseline-3 (both transcript
 //!   sources) through [`GlinerModel`] on [`CudaSpan`], and every chunk through `Text.DetectPii`'s

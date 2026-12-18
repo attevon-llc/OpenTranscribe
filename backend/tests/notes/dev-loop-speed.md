@@ -1,12 +1,12 @@
 # Dev-loop speed aids
 
-- `./scripts/run-backend-tests.sh --affected [args]`: pytest-testmon 2.3.0 (MIT, dev-only,
+- `./scripts/test/run-backend-tests.sh --affected [args]`: pytest-testmon 2.3.0 (MIT, dev-only,
   `requirements-dev.txt`) runs only tests whose executed code changed. Uses `--testmon
   --testmon-forceselect` because our `addopts` carry `-m`, which plain testmon treats as "select
   everything" ([testmon.org](https://testmon.org/)); refuses `--cov` (testmon forces nocollect
   under coverage); never writes `last.xml`/`last.meta`; prints `AFFECTED-ONLY RUN ... NOT
   EVIDENCE`. The first run per checkout builds `.testmondata` (gitignored, dockerignored).
-- `scripts/rerun-failed.sh <artifact-dir>`: replays a gate phase's recorded argv
+- `scripts/test/rerun-failed.sh <artifact-dir>`: replays a gate phase's recorded argv
   (`<junit>.xml.argv`, written by `run-integration-tests.sh`) for the failed node ids only, under
   the exported `*_PORT` vars of a kept stack. Secret-named env values are never recorded
   (`NAME=@ENV`, re-read at replay).

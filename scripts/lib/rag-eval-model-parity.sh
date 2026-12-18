@@ -1,11 +1,11 @@
 #!/bin/bash
-# Sourced by scripts/fetch-rag-eval-data.sh: the model-parity group (plan
+# Sourced by scripts/bench/fetch-rag-eval-data.sh: the model-parity group (plan
 # the Rust pipeline design notes). Whole-document text datasets that
 # score the text models (toxicity, PII) against their Python oracles; land under
 # <root>/model-parity/. Fifth array, fifth generated manifest, same reason as the others.
 #
 # Each arm pins a dataset commit and only the files the parity sets read (test splits), so the
-# pinned manifests (scripts/rag-eval-manifests/<key>.tsv, sha256 = the Hub's LFS oid) are a few
+# pinned manifests (scripts/bench/rag-eval-manifests/<key>.tsv, sha256 = the Hub's LFS oid) are a few
 # files long. The licence statements below were read from the dataset cards on 2026-12-05:
 #
 #   civil-comments  google/civil_comments, CC0-1.0.
@@ -16,7 +16,7 @@
 #
 # It defines MP_DATASETS and extends MLMETA, and fetches nothing itself.
 
-# shellcheck disable=SC2034  # read by scripts/fetch-rag-eval-data.sh, which sources this file
+# shellcheck disable=SC2034  # read by scripts/bench/fetch-rag-eval-data.sh, which sources this file
 MP_DATASETS=(civil-comments nemotron-pii textdetox)
 
 MLMETA+=(

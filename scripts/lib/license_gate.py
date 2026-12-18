@@ -1,4 +1,4 @@
-"""Logic of the dependency licence gate (``scripts/check-licenses.py``), stdlib only.
+"""Logic of the dependency licence gate (``scripts/security/check-licenses.py``), stdlib only.
 
 The policy itself (which licence is ALLOW / CONCERN / BLOCKER) lives in ``license_policy.py`` and
 nowhere else. This module only turns declared package metadata into a licence string, parses SPDX
@@ -380,8 +380,8 @@ def load_pip_report(path: Path) -> list[Package]:
 
 
 def _reason_checker() -> Callable[[str], bool]:
-    """The ``is_real_reason`` primitive ``scripts/audit_tests`` owns, so the repo has one vocabulary."""
-    scripts_dir = str(Path(__file__).resolve().parents[1])
+    """The ``is_real_reason`` primitive ``scripts/guards/audit_tests`` owns, so the repo has one vocabulary."""
+    scripts_dir = str(Path(__file__).resolve().parents[1] / 'guards')
     sys.path.insert(0, scripts_dir)
     try:
         module = importlib.import_module('audit_tests.allowlist')
@@ -537,7 +537,7 @@ def verify_report_version(summary: Path, version_file: Path) -> list[str]:
     if stated != [current]:
         return [
             f'licence report states {", ".join("v" + v for v in stated)} but VERSION is '
-            f'v{current}: regenerate security-reports/license-compliance/ for this release'
+            f'v{current}: regenerate security/reports/license-compliance/ for this release'
         ]
     return []
 

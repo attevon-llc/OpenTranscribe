@@ -338,7 +338,7 @@ jobs:
 
   dependency-audit:
     # The report steps below stay tolerant of findings so the artifact and step summary are always
-    # written; the LAST step, `Fail on critical/high advisories`, is the gate (scripts/dependency-audit.py,
+    # written; the LAST step, `Fail on critical/high advisories`, is the gate (scripts/security/dependency-audit.py,
     # the same script the PR workflow and the release verify stage run) and blocks on a schedule too.
     # A crashed tool is NOT a finding: after each tool the report steps check the report
     # has the expected key with `jq -e` and fail the job (on a schedule too) if
@@ -408,7 +408,7 @@ jobs:
       - name: Fail on critical/high advisories
         run: |
           python -m pip install "PyYAML==6.0.4"
-          python scripts/dependency-audit.py --only npm,pip
+          python scripts/security/dependency-audit.py --only npm,pip
 
   summary:
     name: Security Scan Summary

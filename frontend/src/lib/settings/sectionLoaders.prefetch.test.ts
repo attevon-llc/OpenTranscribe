@@ -15,6 +15,7 @@ vi.mock('$lib/settings/sectionData', () => ({
 
 import { connectionAllowsPrefetch, startIdlePrefetch } from './sectionLoaders';
 import { runIdleQueue } from '$lib/settings/idleQueue';
+import { defined } from '$testMocks/defined';
 
 function setConnection(value: unknown) {
   Object.defineProperty(navigator, 'connection', { value, configurable: true });
@@ -51,7 +52,7 @@ describe('startIdlePrefetch', () => {
     startIdlePrefetch(['processing-pipeline', 'download'], 'user');
     // 2 code tasks + 1 data task
     expect(queued.tasks).toHaveLength(3);
-    queued.tasks[2]();
+    defined(queued.tasks[2])();
     expect(dataMock.prefetch).toHaveBeenCalledWith('processing-pipeline', 'user');
     expect(dataMock.prefetch).toHaveBeenCalledTimes(1);
   });

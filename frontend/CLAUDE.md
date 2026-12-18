@@ -29,7 +29,7 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
 
 - `npm run dev` — Vite dev server (:5173, HMR). Prefer the whole stack via `./opentr.sh start dev`.
 - `npm test` / `npm run test:coverage` — vitest; `maxWorkers: '50%'` from `vitest.config.ts`
-  (CI and interactive runs). The **pre-commit hook** (`scripts/frontend-check.sh`) overrides it
+  (CI and interactive runs). The **pre-commit hook** (`scripts/dev/frontend-check.sh`) overrides it
   with the CLI `--maxWorkers=${OT_HOOK_VITEST_WORKERS:-8}` (number or `N%`), because every
   concurrent commit otherwise spawns 24 workers (issue #77; five at once reached load 153 and
   timed out healthy tests). Coverage floors are unchanged. Tests must not depend on first-use
@@ -54,15 +54,13 @@ is frontend-specific. Folder-level `CLAUDE.md` files add detail where you're wor
   with `void promise` **only when the callee already handles its own errors** (a try/catch that
   does not rethrow): `void` does not handle anything, it records the decision. For a callback
   slot typed `() => void`, pass `() => void asyncFn()` rather than the async function.
-- `python3 scripts/guards/check_nuia_ratchet.py` — `noUncheckedIndexedAccess` ratchet (`guard-nuia`,
+- `python3 scripts/guards/check_nuia_ratchet.py` — `noUncheckedIndexedAccess` guard (`guard-nuia`,
   push stage, about 50 s, shared with `guard-svelte-unused`: both read ONE svelte-check run cached in
-  `.cache/svelte-check/` by content hash). `tsconfig.ratchets.json` extends the real tsconfig with the
-  flag (plus the two noUnused* flags), so `arr[i]` and record lookups are `T | undefined`; the guard
-  counts non-unused-symbol errors per file against `scripts/guards/baselines/nuia.txt`.
-  **Production code is at zero**: handle the missing case (early return, destructure with a
-  default, `?.`/`??`), never `!` unless an invariant makes it impossible. The baseline holds only
-  `*.test.ts`files (927 errors in 199 files); it can only shrink, and once it is empty the flag
-moves into`tsconfig.json`and this config goes away.`--tighten` drops fixed entries.
+  `.cache/svelte-check/` by content hash). `tsconfig.json` sets the flag, so `npm run check` enforces it and
+  `arr[i]` and record lookups are `T | undefined` everywhere; `tsconfig.ratchets.json` only adds the two
+  noUnused\* flags. The baseline `scripts/guards/baselines/nuia.txt` is empty and on the ZERO list. Handle the
+  missing case (early return, destructure with a default, `?.`/`??`); in a test read an element with
+  `defined(items[0])` from `$testMocks/defined`. Never `!` or a cast.
 - `npm run lint:css` — Stylelint over `src/**/*.css` and every Svelte `<style>` block
   (`stylelint.config.mjs`: `stylelint-config-standard`, `postcss-html` as the Svelte custom syntax).
   It runs through `scripts/guards/check_stylelint_ratchet.py`, which counts findings per
@@ -92,18 +90,18 @@ moves into`tsconfig.json`and this config goes away.`--tighten` drops fixed entri
 - `npm run test:audit` — finds tests that pass whether the code works or not (below).
 - `npm run test:coverage` — the suite with v8 coverage. `coverage.thresholds` in
   `vitest.config.ts` is **enforced, not report-only**: a run below any of the four floors exits
-  non-zero, in CI and in `scripts/frontend-check.sh` (the commit-stage hook runs
+  non-zero, in CI and in `scripts/dev/frontend-check.sh` (the commit-stage hook runs
   `test:coverage`). The floors are a **ratchet** set about 1 point under the measured value, like
   the backend's `fail_under`: raise them (and `FLOOR_TABLE` in
   `backend/tests/unit/test_frontend_coverage_gate.py`) when coverage rises, never lower them to
   make a run pass.
 - **Before committing**: lint + svelte-check + build + test must be green (pre-commit enforces
-  it via `scripts/frontend-check.sh`: the commit stage runs it with `--check-only`, i.e. everything
+  it via `scripts/dev/frontend-check.sh`: the commit stage runs it with `--check-only`, i.e. everything
   except `vite build`, and the build runs at the push stage).
 
 ## Test quality gate — `npm run test:audit`
 
-`scripts/audit-frontend-tests.mjs` is the vitest counterpart of `scripts/audit-tests.py`
+`scripts/audit-frontend-tests.mjs` is the vitest counterpart of `scripts/guards/audit-tests.py`
 (pytest). It parses every `src/**/*.{test,spec}.{ts,js}` with the **TypeScript compiler API**
 (already a devDependency — do not swap it for a regex or a new parser) and exits non-zero on
 any un-allowlisted finding, so it can gate a commit. Detectors: `only-leak`, `skipped-test`,
@@ -288,7 +286,7 @@ Tokens live in `src/styles/theme.css`; the light values are on `:root`, the dark
 - **Token families and consumption rules** (space, radius, type, elevation, motion, status roles; no
   literals, no `var(--x, literal)` fallbacks, logical properties) are in `src/styles/CLAUDE.md`. The
   `guard-style-literals` ratchet (`scripts/guards/check_style_literals.py`) blocks new literals; run
-  `--tighten` when a count falls. Before/after screenshots: `scripts/e2e/styling-ab.sh` (fresh stack only).
+  `--tighten` when a count falls. Before/after screenshots: `scripts/test/e2e/styling-ab.sh` (fresh stack only).
 
 - **A global element rule can out-specify a component's scoped rule, so don't set colours on
   `button:<pseudo-class>` in `src/styles/form-elements.css`.** Svelte compiles `.foo { … }` to
@@ -379,7 +377,7 @@ caveat: `src/components/ui/CLAUDE.md`.
   - **`npm run check:i18n` enforces key PARITY, not translation.** A key copied into all 12 files
     with English text passes the gate and ships untranslated. Parity is the floor, not the goal.
   - **It runs in three places.** (1) CI runs it explicitly (`.github/workflows/pre-commit.yml`,
-    step "Check i18n key parity"). (2) `scripts/frontend-check.sh` calls it, and that script is
+    step "Check i18n key parity"). (2) `scripts/dev/frontend-check.sh` calls it, and that script is
     the `frontend-check` pre-commit hook, so a commit touching frontend code runs it. (3) That
     hook's `types_or` has no `json` (locale files are tagged `json` by `identify`), so a commit
     touching ONLY locale JSON used to fire nothing and fail only in CI; the `i18n-parity` hook
@@ -392,7 +390,7 @@ caveat: `src/components/ui/CLAUDE.md`.
 
 ## Image build rules (v0.7.0 build-efficiency)
 
-`Dockerfile.dev`/`Dockerfile.prod`/`docs-site/Dockerfile`: `npm ci` runs under an npm cache mount
+`Dockerfile.dev`/`Dockerfile.prod`/`docs-site/Dockerfile.prod`: `npm ci` runs under an npm cache mount
 (dev: `/home/node/.npm` uid 1000 because dev installs as `USER node`, then returns to `USER root` for
 the entrypoint, so the image's `node_modules` is already uid 1000 and a fresh volume needs no
 `chown -R`; prod/docs: `/root/.npm`). nginx html is owned via `COPY --chown`, never a later

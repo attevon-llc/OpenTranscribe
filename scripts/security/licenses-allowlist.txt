@@ -1,0 +1,9 @@
+# Reasoned exceptions to the licence gate (scripts/security/check-licenses.py).
+#
+# Line format, tab separated:  ecosystem:name <TAB> licence string exactly as the package declares it <TAB> reason
+# The approval is bound to the licence string: if the package is relicensed the line stops matching,
+# the package fails again and this line is reported as stale. A stale line fails the gate, so remove it
+# when the package is replaced. Reasons are mandatory and are shown in the evidence artifact.
+# A free-text licence BODY is keyed as "<first line> [licence text sha256:<12 hex>]" (see the report).
+# Edits are owner-reviewed (CODEOWNERS).
+pip:mutagen	GPL-2.0-or-later	AGPL-3.0 project; GPL-2.0-or-later is compatible; permissive-only policy exception pending replacement study via yt-dlp[default] extra (transitive dependency of yt-dlp[default]); owner to confirm

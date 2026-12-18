@@ -11,7 +11,7 @@ snapshot of every visible element, then reports:
 
 A "zero" claim is falsifiable only through the computed-style diff: a 2 px padding change on
 one button is far below the pixel tolerance of a full page. Run it through
-``scripts/e2e/styling-ab.sh`` (builds the two trees and the two dev servers); see
+``scripts/test/e2e/styling-ab.sh`` (builds the two trees and the two dev servers); see
 the styling layer design notes and ``backend/tests/e2e/README.md``.
 
 Modes
@@ -906,7 +906,7 @@ def report(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """The CLI. ``scripts/e2e/styling-ab.sh`` is the normal entry point."""
+    """The CLI. ``scripts/test/e2e/styling-ab.sh`` is the normal entry point."""
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--before", required=True, help="BEFORE frontend URL")
     p.add_argument("--after", required=True, help="AFTER frontend URL")

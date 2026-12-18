@@ -8,7 +8,7 @@
 # into `backend` (it writes the rule file) and read-only into OpenSearch. A host bind is not
 # namespaced by the compose project, so a fresh stack that kept the default would edit the LIVE stack's
 # synonyms. The default stack's directory is created and chowned to $CONTAINER_UID_GID with the rest of
-# the model cache (scripts/common.sh, fix_model_cache_permissions); a fresh stack's is made here and
+# the model cache (scripts/lib/common.sh, fix_model_cache_permissions); a fresh stack's is made here and
 # reaches compose as an overlay in its chain, not an environment variable (an export reaches only the
 # process that set it, and `restart-*` and `restart-db` are other processes).
 

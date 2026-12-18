@@ -50,11 +50,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DEBIAN_IMAGES = [
     Path("backend/Dockerfile.prod"),
     Path("backend/Dockerfile.lite"),
-    Path("engine/docker/Dockerfile"),
+    Path("engine/Dockerfile.prod"),
 ]
 ALPINE_IMAGES = [
     Path("frontend/Dockerfile.prod"),
-    Path("docs-site/Dockerfile"),
+    Path("docs-site/Dockerfile.prod"),
 ]
 
 _APT_UPGRADE = re.compile(r"apt-get\s+upgrade\s+-y")
@@ -143,7 +143,7 @@ def test_every_alpine_image_upgrades_its_os_packages(rel: Path):
 
 def test_the_build_script_supplies_a_changing_refresh_value():
     """The ARG is inert unless the builder actually passes a value that moves."""
-    source = (REPO_ROOT / "scripts" / "docker-build-push.sh").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "scripts" / "build" / "docker-build-push.sh").read_text(encoding="utf-8")
 
     assert "APT_SECURITY_REFRESH=" in source, (
         "docker-build-push.sh never passes --build-arg APT_SECURITY_REFRESH, so the "
@@ -158,7 +158,9 @@ def test_the_build_script_supplies_a_changing_refresh_value():
 def test_the_engine_build_supplies_a_changing_refresh_value():
     """The engine images are built through engine-image-build.sh, not build_backend_identity_args,
     so the refresh value has to be passed there too or the engine's ARG keeps its default."""
-    source = (REPO_ROOT / "scripts" / "engine-image-build.sh").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "scripts" / "engine" / "engine-image-build.sh").read_text(
+        encoding="utf-8"
+    )
     code = _executable_lines(source)
 
     assert "APT_SECURITY_REFRESH=" in code, (
@@ -212,7 +214,7 @@ def test_the_alpine_upgrade_layer_cannot_be_frozen_by_the_build_cache(rel: Path)
 def test_the_build_script_passes_a_changing_apk_refresh_to_both_alpine_images():
     source = "".join(
         (REPO_ROOT / "scripts" / rel).read_text(encoding="utf-8")
-        for rel in ("docker-build-push.sh", "lib/component-builds.sh")
+        for rel in ("build/docker-build-push.sh", "lib/component-builds.sh")
     )
 
     # frontend (via its identity args, in the script) and docs (inline, in the component

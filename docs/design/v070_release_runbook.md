@@ -1,7 +1,7 @@
 # v0.7.0 release runbook
 
 What happens after the code is final: verification, rehearsal, and the public artifacts. A fresh agent must
-be able to run it standalone. The release is cut ONLY through `./scripts/release.sh` (never hand-run
+be able to run it standalone. The release is cut ONLY through `./scripts/release/release.sh` (never hand-run
 `git tag`, `docker push` or `gh release`); `tag`, `publish`, `promote` and `finish` need `--yes` and the
 owner's go. Companions:
 `docs-site/docs/developer-guide/releasing.md`, `.claude/skills/release/SKILL.md`.
@@ -22,7 +22,7 @@ owner's go. Companions:
 
 ## Preconditions
 1. The legal documents are vendored under `backend/app/legal/documents/` with no placeholders left, and
-   the manifest hashes are refreshed. Run the legal unit tests, `scripts/lane-check.sh`, the two
+   the manifest hashes are refreshed. Run the legal unit tests, `scripts/dev/lane-check.sh`, the two
    pre-push guards and the openapi snapshot check.
 2. Host dependencies match this branch: `backend/venv` (two-step install from `requirements.txt` then
    `--no-deps -r requirements-nodeps.txt`, then `requirements-dev.txt`), `npm ci` in `frontend/` and
@@ -30,18 +30,18 @@ owner's go. Companions:
 3. The live dev stack is stopped for `rehearse` and `smoke` (`./opentr.sh stop`); `test` needs it UP.
    Only one OpenTranscribe stack runs at a time on GPU 1.
 4. A quiet host slot (about 5 to 6 hours): other heavy jobs on the machine are paused first.
-5. `scripts/safe-precommit.sh run --all-files` and `... --hook-stage pre-push` are green on the head.
+5. `scripts/dev/safe-precommit.sh run --all-files` and `... --hook-stage pre-push` are green on the head.
 
 ## Stages (each independently runnable and resumable; see `release.sh explain <stage>`)
 ```text
-./scripts/release.sh reset 0.7.0         # clear rehearsal history before a REAL run
-./scripts/release.sh preflight 0.7.0     # seconds, fails fast
-./scripts/release.sh bump 0.7.0          # makes the version-bump commit; do not edit VERSION by hand
-./scripts/release.sh verify 0.7.0
-./scripts/release.sh test 0.7.0          # dev stack UP; full suites, e2e and the browser journeys
-./scripts/release.sh build 0.7.0         # backend, backend-lite, frontend, docs
-./scripts/release.sh scan 0.7.0          # an override needs --force-scan "reason" and is ledgered
-./scripts/release.sh rehearse 0.7.0 --yes   # D (model download), fresh install, upgrade, lite
+./scripts/release/release.sh reset 0.7.0         # clear rehearsal history before a REAL run
+./scripts/release/release.sh preflight 0.7.0     # seconds, fails fast
+./scripts/release/release.sh bump 0.7.0          # makes the version-bump commit; do not edit VERSION by hand
+./scripts/release/release.sh verify 0.7.0
+./scripts/release/release.sh test 0.7.0          # dev stack UP; full suites, e2e and the browser journeys
+./scripts/release/release.sh build 0.7.0         # backend, backend-lite, frontend, docs
+./scripts/release/release.sh scan 0.7.0          # an override needs --force-scan "reason" and is ledgered
+./scripts/release/release.sh rehearse 0.7.0 --yes   # D (model download), fresh install, upgrade, lite
 ```
 Then, on the same rehearsal images and back to back: the mutation verify for `lockout_admin` (#1373), alert
 fault injection per rule (#791), a load run with the sizing numbers (#1174), the query re-measure (#1337).
@@ -59,7 +59,7 @@ release, so `master` must receive the verifying installer only after a SIGNED re
 before that, every new `curl | bash` install fails closed (v0.6.1 publishes no signature).
 
 **Owner, once (before `verify` can pass):**
-1. `scripts/install-cosign.sh` installs the pinned, checksum-verified cosign (v3 or later).
+1. `scripts/ops/install-cosign.sh` installs the pinned, checksum-verified cosign (v3 or later).
 2. `cd ~/secure-dir && cosign generate-key-pair` writes `cosign.key` (encrypted) and `cosign.pub`.
    The key stays outside every checkout, mode 0600. Store the key and its password in different places.
 3. `scripts/release/signing-keys.sh add-public ~/secure-dir/cosign.pub`, then `signing-keys.sh check`.

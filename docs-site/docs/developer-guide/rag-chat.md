@@ -235,7 +235,7 @@ a quota rejection surfaces as a clean HTTP 402 rather than a mid-stream error fr
 ## Local development without a GPU or API key
 
 `./opentr.sh start dev --with-mock-llm` starts an OpenAI-compatible mock server
-(`scripts/mock-llm-server.py`) on the app's internal Docker network at
+(`scripts/test/mock-llm-server.py`) on the app's internal Docker network at
 `http://mock-llm:5199/v1` — no GPU, API key, or internet access required. Point a user or
 system LLM config at it like any other OpenAI-compatible provider.
 
@@ -259,7 +259,7 @@ of serving requests. Always start it via `--with-mock-llm` so it runs on the app
 network.
 :::
 
-The mock server is `scripts/mock-llm-server.py`; test fixtures live under `backend/tests/`.
+The mock server is `scripts/test/mock-llm-server.py`; test fixtures live under `backend/tests/`.
 
 ## Concurrency slot handling
 

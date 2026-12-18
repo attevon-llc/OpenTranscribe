@@ -12,7 +12,7 @@ machinery, with ``pg_restore`` swapped in for the replay step.
 These are the **cheap** tests that make the expensive ones (``backend/tests/integration/
 test_scheduled_backup_restore_roundtrip.py``) un-skippable-in-silence: a fast static pin on
 ``--format=custom`` so a future format change fails loudly in THIS suite, plus static parses
-of ``opentr.sh``/``scripts/common.sh`` mirroring ``test_opentr_restore_safety.py``'s house
+of ``opentr.sh``/``scripts/lib/common.sh`` mirroring ``test_opentr_restore_safety.py``'s house
 style — brace-matched function extraction, comment-stripped line scanning, and a must-fire +
 must-stay-clean case for every detector so a scanner that matches nothing cannot pass as a
 clean tree.
@@ -33,9 +33,9 @@ from tests.unit.test_opentr_restore_safety import first_line_index
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 # The moved-to-common.sh code this file exercises (issue #613): restore_database now lives
-# in scripts/common.sh, not opentr.sh — see test_opentr_restore_safety.py's _COMMON for the
+# in scripts/lib/common.sh, not opentr.sh — see test_opentr_restore_safety.py's _COMMON for the
 # same rationale.
-_COMMON = _REPO_ROOT / "scripts" / "common.sh"
+_COMMON = _REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 
 def _read(path: Path) -> str:
@@ -70,7 +70,7 @@ def _strip_comment(line: str) -> str:
 @pytest.mark.unit
 def test_pg_dump_format_constant_is_custom() -> None:
     assert bs.PG_DUMP_FORMAT == "custom", (
-        "scripts/common.sh's pg_replay_custom_dump/pg_verify_custom_restore and opentr.sh's "
+        "scripts/lib/common.sh's pg_replay_custom_dump/pg_verify_custom_restore and opentr.sh's "
         "PGDMP magic-byte dispatch only understand pg_dump's custom (-Fc) format. Changing "
         "PG_DUMP_FORMAT without changing those too breaks every existing .dump backup's "
         "restore path (issue #600)."
@@ -141,7 +141,7 @@ def _pgdmp_branch(body: str) -> str:
 @pytest.mark.unit
 def test_opentr_restore_dispatches_on_pgdmp_instead_of_erroring() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     branch = _pgdmp_branch(body)
     assert branch, "expected a PGDMP magic-byte branch inside restore_database"
     assert not re.search(r"\bexit 1\b", branch), (
@@ -187,7 +187,7 @@ def _custom_replay_lines(text: str) -> list[str]:
 @pytest.mark.unit
 def test_custom_replay_has_exit_on_error_and_single_transaction() -> None:
     body = extract_function(_read(_COMMON), "pg_replay_custom_dump")
-    assert body, "pg_replay_custom_dump not found in scripts/common.sh"
+    assert body, "pg_replay_custom_dump not found in scripts/lib/common.sh"
     lines = _custom_replay_lines(body)
     assert lines, "expected at least one pg_restore-from-stdin replay line"
     offenders = [
@@ -203,7 +203,7 @@ def test_custom_replay_has_exit_on_error_and_single_transaction() -> None:
 @pytest.mark.unit
 def test_custom_replay_does_not_use_parallel_jobs() -> None:
     body = extract_function(_read(_COMMON), "pg_replay_custom_dump")
-    assert body, "pg_replay_custom_dump not found in scripts/common.sh"
+    assert body, "pg_replay_custom_dump not found in scripts/lib/common.sh"
     lines = _custom_replay_lines(body)
     assert lines, "expected at least one pg_restore-from-stdin replay line"
     offenders = [line for line in lines if re.search(r"(^|\s)(-j\b|--jobs\b)", line)]
@@ -289,7 +289,7 @@ def test_naive_toc_filter_overcounts_on_the_same_fixture() -> None:
 @pytest.mark.unit
 def test_pg_verify_custom_restore_uses_the_correct_toc_filter_not_grep() -> None:
     body = extract_function(_read(_COMMON), "pg_verify_custom_restore")
-    assert body, "pg_verify_custom_restore not found in scripts/common.sh"
+    assert body, "pg_verify_custom_restore not found in scripts/lib/common.sh"
     assert "pg_restore --list" in body or "pg_restore  --list" in body.replace("\\\n", " "), (
         "pg_verify_custom_restore should derive expected_tables from `pg_restore --list` (the "
         "archive's own TOC), not the plain-SQL verifier's grep-over-CREATE-TABLE"
@@ -316,7 +316,7 @@ def test_pg_verify_custom_restore_uses_the_correct_toc_filter_not_grep() -> None
 @pytest.mark.unit
 def test_safety_dump_precedes_the_drop_on_the_custom_path_too() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     dump_idx = first_line_index(body, "pg_dump -U")
     drop_call_idx = first_line_index(body, "pg_drop_and_recreate_database")
     assert dump_idx != -1, "expected a pg_dump safety-dump line in restore_database"
@@ -344,7 +344,7 @@ def test_safety_dump_precedes_the_drop_on_the_custom_path_too() -> None:
 @pytest.mark.unit
 def test_success_message_follows_custom_verification() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     verify_idx = first_line_index(body, "pg_verify_custom_restore")
     success_idx = first_line_index(body, "Database restored successfully")
     assert verify_idx != -1, "expected a call to pg_verify_custom_restore in restore_database"
@@ -363,7 +363,7 @@ def test_success_message_follows_custom_verification() -> None:
 @pytest.mark.unit
 def test_gpg_decryption_precedes_the_pgdmp_sniff() -> None:
     body = extract_function(_read(_COMMON), "restore_database")
-    assert body, "restore_database not found in scripts/common.sh"
+    assert body, "restore_database not found in scripts/lib/common.sh"
     gpg_idx = first_line_index(body, "gpg --yes --output")
     sniff_idx = first_line_index(body, 'head -c 5 "$restore_source"')
     assert gpg_idx != -1, "expected the gpg decryption call in restore_database"

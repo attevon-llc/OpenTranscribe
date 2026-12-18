@@ -217,7 +217,7 @@ mc_require_engine_models() {
     gr_die "the engine models in $cache are not provisioned (oracle rc=$rc): ${out//$'\n'/; }
 Starting the stack would leave the engine with no recogniser or diarizer, and the scenario would
 only fail after its transcription wait. Provision the cache first: let Scenario D's cold download
-seed it (release.sh rehearse), or run ./scripts/download-models.sh against $(mc_live_cache_dir)."
+seed it (release.sh rehearse), or run ./scripts/ops/download-models.sh against $(mc_live_cache_dir)."
 }
 
 # mc_topup_from_live LIVE_ROOT SHARED_ROOT SUBDIR...

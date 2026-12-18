@@ -1,4 +1,4 @@
-"""``scripts/soak_corpus_manifest.py``: which files a run takes, and the hardlinked watch folder."""
+"""``scripts/bench/soak_corpus_manifest.py``: which files a run takes, and the hardlinked watch folder."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 sys.path.insert(0, str(_SCRIPTS))
 import soak_corpus_manifest as corpus
 

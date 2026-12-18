@@ -100,7 +100,7 @@ SPEAKER_EMBEDDING_MODEL = SpeakerEmbeddingModelPin(
 # OpenSearch Native Neural Search Model Registry
 # These models are registered and deployed directly in OpenSearch via ML Commons plugin
 # Organized by quality tier (Fast → Balanced → Best) and language support (English / Multilingual)
-# Every model listed here is VERIFIED by scripts/verify-embedding-models.py: it must
+# Every model listed here is VERIFIED by scripts/guards/verify-embedding-models.py: it must
 # register, deploy, return its declared dimension from a real prediction, and — for the
 # multilingual tiers — place a translation nearer than an unrelated sentence.
 #
@@ -205,7 +205,7 @@ OPENSEARCH_EMBEDDING_MODELS: dict[str, EmbeddingModelInfo] = {
     #
     # Do not re-add it without tracing and uploading it as a CUSTOM model — it is a
     # legitimate 768d/50-language model, it simply is not one OpenSearch ships.
-    # Every model listed here must pass scripts/verify-embedding-models.py.
+    # Every model listed here must pass scripts/guards/verify-embedding-models.py.
     # === BEST QUALITY TIER ===
     # Highest retrieval quality, recommended for semantic-heavy searches.
     "huggingface/sentence-transformers/all-distilroberta-v1": {

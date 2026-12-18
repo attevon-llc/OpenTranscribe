@@ -1,4 +1,4 @@
-"""Operator-safety behaviours of opentranscribe.sh and scripts/common.sh.
+"""Operator-safety behaviours of opentranscribe.sh and scripts/lib/common.sh.
 
 * ``config`` validated ``docker compose config`` against the default file set, not the overlay
   chain ``start`` uses.

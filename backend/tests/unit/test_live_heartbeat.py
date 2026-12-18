@@ -1,4 +1,4 @@
-"""The engine's heartbeat against the session row (issue #69): the state moves. Real Postgres (``scripts/run-backend-tests.sh
+"""The engine's heartbeat against the session row (issue #69): the state moves. Real Postgres (``scripts/test/run-backend-tests.sh
 --throwaway-db``)."""
 
 from __future__ import annotations

@@ -7,7 +7,7 @@
 #   - Offline-specific volume paths
 #
 # DELIBERATELY NOT PINNED with ${OT_IMAGE_TAG} IN THIS FILE, unlike
-# deploy/compose/docker-compose.prod.yml. scripts/build-offline-package.sh does `docker save` on the
+# deploy/compose/docker-compose.prod.yml. scripts/build/build-offline-package.sh does `docker save` on the
 # `:latest` tags by default and install-offline-package.sh `docker load`s them back
 # under those same tags, so :latest is the only tag that exists inside an air-gapped
 # install by default. Interpolating OT_IMAGE_TAG at compose-interpolation time here

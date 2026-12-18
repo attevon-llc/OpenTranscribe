@@ -1,4 +1,4 @@
-//! Reading the oracle goldens of `scripts/spacy_oracle/dump_nn.py`.
+//! Reading the oracle goldens of `scripts/bench/spacy_oracle/dump_nn.py`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -137,7 +137,7 @@ pub(crate) fn goldens(set: Set) -> TestResult<Vec<Golden>> {
     };
     if !dir.is_dir() {
         return Err(format!(
-            "{} is missing: run scripts/spacy_oracle/dump_nn.py --earnings21 <dir> --goldens 17 \
+            "{} is missing: run scripts/bench/spacy_oracle/dump_nn.py --earnings21 <dir> --goldens 17 \
              --out {} or set OT_SPACY_E21_GOLDENS",
             dir.display(),
             dir.display()

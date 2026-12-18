@@ -514,7 +514,7 @@ pub(super) fn no_safetensors(dir: &Path) -> ExportError {
     if dir.join("pytorch_model.bin").is_file() {
         ExportError::Unsupported(format!(
             "{}: pickle-only weights (pytorch_model.bin); convert them to safetensors first \
-             (scripts/model_parity/convert_for_mirror.py)",
+             (scripts/bench/model_parity/convert_for_mirror.py)",
             dir.display()
         ))
     } else {

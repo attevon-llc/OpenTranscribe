@@ -1,5 +1,5 @@
 """``finalise_session``: one end per session, the draft through the real transcript writers,
-no row carries a profile (issue #69). Real Postgres (``scripts/run-backend-tests.sh
+no row carries a profile (issue #69). Real Postgres (``scripts/test/run-backend-tests.sh
 --throwaway-db``)."""
 
 from __future__ import annotations

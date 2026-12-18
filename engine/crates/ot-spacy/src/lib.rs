@@ -21,8 +21,8 @@
 //! - [`language`]: the whole pipeline, `nlp(text)` and `nlp.pipe(texts)`, with the model
 //!   components of `ot-spacy-nn` ([`Language`], [`Document`]).
 //!
-//! Parity is proven against `scripts/spacy_oracle/dump_tokens.py` in `tests/parity.rs` and,
-//! for the whole pipeline, `scripts/spacy_oracle/dump_pipeline.py` in `tests/pipeline.rs`: the
+//! Parity is proven against `scripts/bench/spacy_oracle/dump_tokens.py` in `tests/parity.rs` and,
+//! for the whole pipeline, `scripts/bench/spacy_oracle/dump_pipeline.py` in `tests/pipeline.rs`: the
 //! committed in-house goldens, and opt-in tests over Earnings-21 and baseline-3 data kept
 //! outside git and verified by sha256 (legs S-1 / P-n).
 

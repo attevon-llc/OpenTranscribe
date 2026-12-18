@@ -17,6 +17,7 @@ const mockInstance = vi.hoisted(() => ({
 vi.mock('$lib/axios', () => ({ default: mockInstance }));
 
 import { ASRSettingsApi, CustomVocabularyApi, type ASRConfigDeleted } from './asrSettings';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,8 +40,8 @@ describe('ASRSettingsApi.getProviders policy flag', () => {
       },
     });
     const { providers } = await ASRSettingsApi.getProviders();
-    expect(providers[0].allowed_for_users).toBe(false);
-    expect(providers[1].allowed_for_users).toBeUndefined();
+    expect(defined(providers[0]).allowed_for_users).toBe(false);
+    expect(defined(providers[1]).allowed_for_users).toBeUndefined();
   });
 });
 
@@ -71,13 +72,13 @@ describe('ASRSettingsApi.getProviders', () => {
     const { providers } = await ASRSettingsApi.getProviders();
 
     expect(providers).toHaveLength(1);
-    const [p] = providers;
+    const p = defined(providers[0]);
     expect(p.id).toBe('deepgram');
     expect(p.name).toBe('Deepgram'); // display_name aliased to name
     expect(p.supports_region).toBe(false); // requires_region -> supports_region
     expect(p.supports_base_url).toBe(true); // supports_custom_url -> supports_base_url
     expect(p.sdk_available).toBe(true); // absent in backend -> defaults true
-    expect(p.models[0].price_per_min_realtime).toBe(0.0043); // price_per_min_stream -> _realtime
+    expect(defined(p.models[0]).price_per_min_realtime).toBe(0.0043); // price_per_min_stream -> _realtime
   });
 
   it('keeps what each provider and model returns: speakers and timestamp granularity (#1227)', async () => {
@@ -105,15 +106,15 @@ describe('ASRSettingsApi.getProviders', () => {
 
     const { providers } = await ASRSettingsApi.getProviders();
 
-    expect(providers[0].timestamp_granularity).toBe('none');
+    expect(defined(providers[0]).timestamp_granularity).toBe('none');
     // A model that does not differ carries nothing of its own, so the provider's value applies.
-    expect(providers[0].models[0].timestamp_granularity).toBeUndefined();
-    expect(providers[0].models[1]).toMatchObject({
+    expect(defined(defined(providers[0]).models[0]).timestamp_granularity).toBeUndefined();
+    expect(defined(providers[0]).models[1]).toMatchObject({
       supports_diarization: true,
       timestamp_granularity: 'segment',
     });
     // A catalog that predates the fields cannot be assumed to time its text.
-    expect(providers[1].timestamp_granularity).toBe('none');
+    expect(defined(providers[1]).timestamp_granularity).toBe('none');
   });
 
   it('falls back sensibly when the backend omits optional fields entirely', async () => {
@@ -121,10 +122,10 @@ describe('ASRSettingsApi.getProviders', () => {
 
     const { providers } = await ASRSettingsApi.getProviders();
 
-    expect(providers[0].id).toBe('');
-    expect(providers[0].requires_api_key).toBe(false);
-    expect(providers[0].status).toBe('experimental');
-    expect(providers[0].models).toEqual([]);
+    expect(defined(providers[0]).id).toBe('');
+    expect(defined(providers[0]).requires_api_key).toBe(false);
+    expect(defined(providers[0]).status).toBe('experimental');
+    expect(defined(providers[0]).models).toEqual([]);
   });
 });
 
@@ -261,7 +262,7 @@ describe('ASRSettingsApi.deleteConfig', () => {
 
     expect(mockInstance.delete).toHaveBeenCalledWith('/asr-settings/config/cfg-uuid');
     expect(result).toEqual(body);
-    expect(result.pipeline_issues[0].code).toBe('pyannote_key_missing');
+    expect(defined(result.pipeline_issues[0]).code).toBe('pyannote_key_missing');
   });
 
   it('propagates a lite refusal (409) to the caller instead of swallowing it', async () => {

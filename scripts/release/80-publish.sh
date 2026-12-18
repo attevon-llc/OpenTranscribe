@@ -54,16 +54,16 @@ publish_fail_out() {
 HOST_ONLY_MARKER="$(dirname "${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}")/host-arch-only"
 if [[ -f "$HOST_ONLY_MARKER" ]]; then
     echo -e "${RED}the build for ${VERSION} was host-arch-only ($(cat "$HOST_ONLY_MARKER")) -- refusing to publish a partial manifest${NC}" >&2
-    echo "  rebuild every leg: ./scripts/release.sh build ${VERSION}" >&2
-    publish_fail_out 3 '"./scripts/release.sh build '"$VERSION"'"'
+    echo "  rebuild every leg: ./scripts/release/release.sh build ${VERSION}" >&2
+    publish_fail_out 3 '"./scripts/release/release.sh build '"$VERSION"'"'
 fi
 
 if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
     record remote-builder-available fail "buildx builder '$BUILDER' does not exist" \
-        "./scripts/setup-remote-builder.sh setup"
+        "./scripts/build/setup-remote-builder.sh setup"
     echo -e "${RED}buildx builder '$BUILDER' missing — cannot publish multi-arch${NC}" >&2
-    echo "  ./scripts/setup-remote-builder.sh setup" >&2
-    publish_fail_out 3 '"./scripts/setup-remote-builder.sh setup"'
+    echo "  ./scripts/build/setup-remote-builder.sh setup" >&2
+    publish_fail_out 3 '"./scripts/build/setup-remote-builder.sh setup"'
 fi
 # Captured, NOT `| grep -qi`. This script runs under `set -o pipefail`, and `grep -q` closes
 # the pipe on its first match — so `docker buildx inspect` can die with SIGPIPE, the pipeline
@@ -72,10 +72,10 @@ fi
 # inverted an assertion in docker-build-push.sh's own test suite; see scripts/CLAUDE.md.
 if [[ "$(docker buildx inspect "$BUILDER" 2>/dev/null | grep -ci 'error')" -gt 0 ]]; then
     record remote-builder-available fail "'$BUILDER' has a node reporting an error" \
-        "./scripts/setup-remote-builder.sh --host user@<current-ip>"
+        "./scripts/build/setup-remote-builder.sh --host user@<current-ip>"
     echo -e "${RED}'$BUILDER' has a node in error (the remote host moved?)${NC}" >&2
-    echo "  ./scripts/setup-remote-builder.sh --host user@<current-ip>" >&2
-    publish_fail_out 3 '"./scripts/setup-remote-builder.sh --host user@<current-ip>"'
+    echo "  ./scripts/build/setup-remote-builder.sh --host user@<current-ip>" >&2
+    publish_fail_out 3 '"./scripts/build/setup-remote-builder.sh --host user@<current-ip>"'
 fi
 record remote-builder-available pass "$BUILDER"
 
@@ -83,7 +83,7 @@ record remote-builder-available pass "$BUILDER"
 # nothing, not publish unsigned images and then fail (fail closed). See scripts/lib/image-signing.sh.
 if ! imgsign_preflight; then
     record image-signing-ready fail "${IMGSIGN_PROBLEMS[*]}" \
-        "scripts/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...; see releasing.md, Release signing key"
+        "scripts/ops/install-cosign.sh; export COSIGN_KEY=<path to cosign.key> COSIGN_PASSWORD=...; see releasing.md, Release signing key"
     echo -e "${RED}cannot sign the images -- refusing to publish: ${IMGSIGN_PROBLEMS[*]}${NC}" >&2
     publish_fail_out 3 '"export COSIGN_KEY and COSIGN_PASSWORD (releasing.md, Release signing key)"'
 fi
@@ -136,19 +136,19 @@ inspect_raw() {
 LEGS_FILE="${OT_LEGS_FILE:-.release/${VERSION}/legs.tsv}"
 if [[ ! -s "$LEGS_FILE" ]]; then
     record built-legs-match-ledger not-measured "no build ledger at ${LEGS_FILE}" \
-        "./scripts/release.sh build ${VERSION}"
-    echo -e "${RED}no build ledger at ${LEGS_FILE} -- nothing to push. Run: ./scripts/release.sh build ${VERSION}${NC}" >&2
-    publish_fail_out 3 "\"./scripts/release.sh build ${VERSION}\""
+        "./scripts/release/release.sh build ${VERSION}"
+    echo -e "${RED}no build ledger at ${LEGS_FILE} -- nothing to push. Run: ./scripts/release/release.sh build ${VERSION}${NC}" >&2
+    publish_fail_out 3 "\"./scripts/release/release.sh build ${VERSION}\""
 fi
 
 # Captured, not `< <(...)`: a failing list-platforms inside a process substitution would
 # just read EOF and iterate zero times.
 plat_rc=0
-plat_tsv="$(./scripts/docker-build-push.sh list-platforms)" || plat_rc=$?
+plat_tsv="$(./scripts/build/docker-build-push.sh list-platforms)" || plat_rc=$?
 if ((plat_rc != 0)) || [[ -z "$plat_tsv" ]]; then
     record built-legs-match-ledger not-measured "list-platforms yielded nothing (rc=${plat_rc})" \
-        "./scripts/docker-build-push.sh list-platforms"
-    publish_fail_out 3 '"./scripts/docker-build-push.sh list-platforms"'
+        "./scripts/build/docker-build-push.sh list-platforms"
+    publish_fail_out 3 '"./scripts/build/docker-build-push.sh list-platforms"'
 fi
 
 declare -A ROW_TAG=() ROW_ID=() ROW_REPO=()
@@ -193,11 +193,11 @@ for leg in "${declared_legs[@]}"; do
 done
 if ((${#declared_legs[@]} == 0)); then
     record built-legs-match-ledger not-measured "the platform table declares no legs" \
-        "./scripts/docker-build-push.sh list-platforms"
-    publish_fail_out 3 '"./scripts/docker-build-push.sh list-platforms"'
+        "./scripts/build/docker-build-push.sh list-platforms"
+    publish_fail_out 3 '"./scripts/build/docker-build-push.sh list-platforms"'
 elif ((${#ledger_problems[@]})); then
     record built-legs-match-ledger fail "${ledger_problems[*]}" \
-        "./scripts/release.sh build ${VERSION} && scan && rehearse   # the validated image is gone or changed"
+        "./scripts/release/release.sh build ${VERSION} && scan && rehearse   # the validated image is gone or changed"
     echo -e "${RED}refusing to push -- these legs are not what build recorded: ${ledger_problems[*]}${NC}" >&2
     publish_fail_out 1 '"rebuild, then re-run scan and rehearse so the bytes pushed are the bytes validated"'
 fi
@@ -402,7 +402,7 @@ check_verdict() {
         printf 'not-measured\t%s of %s %s could not be inspected\tcheck Docker Hub auth and that the push actually completed' \
             "${CHECK_UNVERIFIED[$bucket]}" "${CHECK_RAN[$bucket]}" "$what"
     elif ((CHECK_RAN[$bucket] == 0)); then
-        printf 'not-measured\tno %s were checked at all\t./scripts/docker-build-push.sh list-platforms' "$what"
+        printf 'not-measured\tno %s were checked at all\t./scripts/build/docker-build-push.sh list-platforms' "$what"
     else
         printf 'pass\t%s %s verified\t' "${CHECK_RAN[$bucket]}" "$what"
     fi
@@ -490,7 +490,7 @@ while IFS=$'\t' read -r component capability platforms; do
     ratio_rc=0
     out=$(python3 "$CHECKER" check-ratio "$a_file" "$b_file" "$bound") || ratio_rc=$?
     report_check "$ratio_rc" "(c) ${component} legs within bound ${bound}" "$out" c
-done < <(./scripts/docker-build-push.sh list-platforms)
+done < <(./scripts/build/docker-build-push.sh list-platforms)
 
 IFS=$'\t' read -r a_outcome a_detail a_fix < <(check_verdict a "leg tag(s)")
 record leg-declares-its-platform "$a_outcome" "$a_detail" "$a_fix"
@@ -529,7 +529,7 @@ else
     done
     if ((${#sign_failed[@]})); then
         record images-signed fail "signing failed: ${sign_failed[*]} (images are published but NOT fully signed)" \
-            "fix the key problem, then re-run: ./scripts/release.sh publish ${VERSION} --yes"
+            "fix the key problem, then re-run: ./scripts/release/release.sh publish ${VERSION} --yes"
     elif ((signed_count == 0)); then
         record images-signed not-measured "no index was signed"
     else
@@ -558,7 +558,7 @@ else
             "re-run publish; the signatures above are unaffected"
     elif ((${#sbom_missing[@]})); then
         record sbom-attested not-measured "no SBOM in ${sbom_dir} for: ${sbom_missing[*]}" \
-            "./scripts/release.sh scan ${VERSION}"
+            "./scripts/release/release.sh scan ${VERSION}"
     else
         record sbom-attested pass "${sbom_count} leg SBOM(s) attested"
     fi
@@ -576,7 +576,7 @@ if [[ $manifest_check_rc -ne 0 ]]; then
 fi
 if ((${#sign_failed[@]})); then
     echo -e "${RED}signing FAILED: ${sign_failed[*]} — the images are on Docker Hub UNSIGNED; do not promote${NC}" >&2
-    publish_fail_out 1 "\"fix the signing key, then re-run: ./scripts/release.sh publish ${VERSION} --yes\""
+    publish_fail_out 1 "\"fix the signing key, then re-run: ./scripts/release/release.sh publish ${VERSION} --yes\""
 fi
 
 echo -e "${GREEN}published ${VERSION} — manifest structure verified for every declared leg/index${NC}" >&2

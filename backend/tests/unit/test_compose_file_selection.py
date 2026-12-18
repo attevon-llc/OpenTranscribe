@@ -437,7 +437,7 @@ def test_lite_mode_is_reachable_by_a_shipped_deployment():
       1. `deploy/compose/docker-compose.lite.yml` is in release-manifest.txt, so a curl install
          downloads it;
       2. `opentranscribe.sh:get_compose_files()` has a branch that can select it;
-      3. `scripts/docker-build-push.sh all` builds the lite image, so a release
+      3. `scripts/build/docker-build-push.sh all` builds the lite image, so a release
          publishes `opentranscribe-backend-lite`.
 
     All three are load-bearing for arm64, where the full/CUDA image publishes no
@@ -458,7 +458,7 @@ def test_lite_mode_is_reachable_by_a_shipped_deployment():
     )
     builder_code = "\n".join(
         line
-        for line in (REPO_ROOT / "scripts" / "docker-build-push.sh")
+        for line in (REPO_ROOT / "scripts" / "build" / "docker-build-push.sh")
         .read_text(encoding="utf-8")
         .splitlines()
         if not line.lstrip().startswith("#")
@@ -545,7 +545,7 @@ def test_the_lite_overlay_covers_every_service_that_would_pull_the_full_image():
 
 # ── The shipped lite permutation, driven through the REAL selector (issue #667) ──────────
 #
-# `scripts/validate-deployments.sh` covers ~20 permutations, but every row of it resolves via
+# `scripts/guards/validate-deployments.sh` covers ~20 permutations, but every row of it resolves via
 # `./opentr.sh <args> --dry-run` — the DEV launcher. The shipped selector is
 # `opentranscribe.sh:get_compose_files()`, keyed on DEPLOYMENT_MODE, and `opentranscribe.sh`
 # has no `--dry-run` at all, so that harness structurally cannot reach it. Adding one there
@@ -672,7 +672,7 @@ def test_the_db_role_overlay_is_selected_only_when_an_app_role_is_configured(tmp
 
 def test_extra_compose_files_are_appended_after_every_overlay(tmp_path):
     """Must fire: `update` could not load a fresh stack's container-name overlay, so it took the
-    fresh stack down and collided with the live stack's names (scripts/demo/demo-target.sh)."""
+    fresh stack down and collided with the live stack's names (scripts/ops/demo/demo-target.sh)."""
     chain, _ = _resolve(
         tmp_path,
         nvidia_runtime=False,

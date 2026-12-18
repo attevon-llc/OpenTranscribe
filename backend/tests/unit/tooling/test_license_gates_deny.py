@@ -3,9 +3,9 @@
 Three gates, one planted violation each, and a permissive control beside every one so a gate
 that fails for an unrelated reason cannot pass the test:
 
-* Python: ``scripts/check-licenses.py --pins-only``, the offline commit gate over the committed
+* Python: ``scripts/security/check-licenses.py --pins-only``, the offline commit gate over the committed
   inventory of the pinned closure.
-* npm: ``scripts/check-licenses.py --npm-only`` over a lockfile.
+* npm: ``scripts/security/check-licenses.py --npm-only`` over a lockfile.
 * Rust: ``cargo deny`` under ``engine/deny.toml``; its tie to the shared policy is proven in
   ``test_license_gate_cargo_policy.py``.
 """
@@ -28,7 +28,7 @@ DENIED = "SSPL-1.0"
 
 def _load_cli() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
-        "check_licenses_dep3", ROOT / "scripts" / "check-licenses.py"
+        "check_licenses_dep3", ROOT / "scripts" / "security" / "check-licenses.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

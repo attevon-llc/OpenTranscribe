@@ -1,7 +1,7 @@
 //! The committed PyTorch fixtures: per oracle, `refs.safetensors` (inputs and outputs per case)
 //! and `refs.json` (each case's parameters). The free functions read `kernel_refs/`
-//! (`scripts/encoder_oracle/kernel_refs.py`); [`LSTM_REFS`] is `lstm_refs/`
-//! (`scripts/encoder_oracle/lstm_refs.py`).
+//! (`scripts/bench/encoder_oracle/kernel_refs.py`); [`LSTM_REFS`] is `lstm_refs/`
+//! (`scripts/bench/encoder_oracle/lstm_refs.py`).
 
 use std::path::PathBuf;
 use std::sync::OnceLock;

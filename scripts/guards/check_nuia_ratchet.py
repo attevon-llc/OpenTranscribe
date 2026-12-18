@@ -2,12 +2,11 @@
 """Ratchet for ``noUncheckedIndexedAccess`` errors in the frontend.
 
 ``arr[i]`` and record lookups are typed as present by default, so an out-of-range index or a missing
-key is ``undefined`` at runtime with no compiler warning. ``frontend/tsconfig.ratchets.json``
-extends the real tsconfig with ``noUncheckedIndexedAccess`` (TypeScript tsconfig reference) and the
-two noUnused* flags; the real config is error-free under ``npm run check``, so every error in this
-run is one a flag introduced. The guard runs svelte-check against it (one run shared with
-``check_svelte_unused.py``) and counts the ERROR diagnostics that are not unused-symbol codes per file. Production files are held at zero; ``*.test.ts`` files are baselined
-until a later pass converts them, after which the flag can move into the main tsconfig.
+key is ``undefined`` at runtime with no compiler warning. ``frontend/tsconfig.json`` sets
+``noUncheckedIndexedAccess`` (TypeScript tsconfig reference), so ``npm run check`` enforces it too;
+``frontend/tsconfig.ratchets.json`` adds the two noUnused* flags on top. The guard runs svelte-check
+against that config (one run shared with ``check_svelte_unused.py``) and counts the ERROR
+diagnostics that are not unused-symbol codes per file. The baseline is empty and on the ZERO list.
 
 Counts may only shrink against ``baselines/nuia.txt``. Output that is not the expected shape
 fails closed (exit 2).

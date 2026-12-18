@@ -1,4 +1,4 @@
-"""The gate's container pytest runtime: scripts/gate-container-python.sh + scripts/lib/gate-container.sh.
+"""The gate's container pytest runtime: scripts/test/gate-container-python.sh + scripts/lib/gate-container.sh.
 
 Every backend pytest phase of run-integration-tests.sh runs inside the stack's own backend image
 by default. These tests pin the properties that make that run honest without starting a stack:
@@ -19,9 +19,9 @@ import pytest
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _REPO = _BACKEND.parent
-_SHIM = _REPO / "scripts" / "gate-container-python.sh"
+_SHIM = _REPO / "scripts" / "test" / "gate-container-python.sh"
 _LIB = _REPO / "scripts" / "lib" / "gate-container.sh"
-_GATE = (_REPO / "scripts" / "run-integration-tests.sh").read_text(encoding="utf-8")
+_GATE = (_REPO / "scripts" / "test" / "run-integration-tests.sh").read_text(encoding="utf-8")
 _TAIL = (_REPO / "scripts" / "lib" / "gate-tail-phases.sh").read_text(encoding="utf-8")
 
 _IMAGE = "opentranscribe-backend-test:gate-opentranscribe-backend-latest"

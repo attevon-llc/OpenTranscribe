@@ -6,7 +6,7 @@
 //! (`live.client.partial_transit_ms`, network included), not how late its words are; a `final`'s
 //! `t` is the end of its last word, so its lag is that word's final latency
 //! (`live.client.final_lag_ms`). Word latencies are scored per word by
-//! `scripts/score_live_latency.py` from the same log and measured server-side by the engine's
+//! `scripts/bench/score_live_latency.py` from the same log and measured server-side by the engine's
 //! `ot_engine_live_word_latency_seconds`, which the capacity search judges.
 
 use std::collections::BTreeMap;

@@ -190,24 +190,3 @@ export function handleApiError(
   }
   return message;
 }
-
-/**
- * Wraps an async operation with the standard error handling (and optional success toast).
- * Returns the result, or `undefined` if it failed. Re-throws nothing — the caller decides
- * what to do with `undefined`.
- */
-export async function withAsync<T>(
-  fn: () => Promise<T>,
-  opts: { errorMsg: string; successMsg?: string; silent?: boolean; onFinally?: () => void }
-): Promise<T | undefined> {
-  try {
-    const result = await fn();
-    if (opts.successMsg) toastStore.success(opts.successMsg);
-    return result;
-  } catch (error) {
-    handleApiError(error, opts.errorMsg, { silent: opts.silent });
-    return undefined;
-  } finally {
-    opts.onFinally?.();
-  }
-}

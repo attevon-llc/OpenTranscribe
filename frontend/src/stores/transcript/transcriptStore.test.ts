@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { get } from 'svelte/store';
 import { transcriptStore, type SpeakerInfo } from './transcriptStore';
 import type { TranscriptSegment } from '$lib/types/media';
+import { defined } from '$testMocks/defined';
 
 function segment(overrides: Partial<TranscriptSegment> = {}): TranscriptSegment {
   return {
@@ -35,8 +36,8 @@ describe('loadTranscriptData / clear', () => {
     spk.name = 'mutated after load';
 
     const data = get(transcriptStore);
-    expect(data.segments[0].text).toBe('hello');
-    expect(data.speakers[0].name).toBe('SPEAKER_00');
+    expect(defined(data.segments[0]).text).toBe('hello');
+    expect(defined(data.speakers[0]).name).toBe('SPEAKER_00');
   });
 
   it('clear() resets to the empty state', () => {
@@ -86,7 +87,7 @@ describe('updateSpeakerName', () => {
     transcriptStore.updateSpeakerName('spk-1', 'Bob');
 
     const data = get(transcriptStore);
-    expect(data.segments[0].speaker).toMatchObject({ uuid: 'spk-1', display_name: 'Bob' });
+    expect(defined(data.segments[0]).speaker).toMatchObject({ uuid: 'spk-1', display_name: 'Bob' });
   });
 });
 
@@ -107,7 +108,7 @@ describe('updateSegmentText', () => {
 
     transcriptStore.updateSegmentText('seg-1', 'corrected text');
 
-    const updated = get(transcriptStore).segments[0];
+    const updated = defined(get(transcriptStore).segments[0]);
     expect(updated.text).toBe('corrected text');
     expect(updated.speaker_id).toBe('spk-1');
     expect(updated.resolved_speaker_name).toBe('Alice');

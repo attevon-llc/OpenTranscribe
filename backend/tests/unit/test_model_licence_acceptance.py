@@ -2,7 +2,7 @@
 
 The engine writes ``acceptances.jsonl`` (Rust, ``models/acceptance.rs``) and the application
 appends to it from the admin UI; the application imports it into ``model_licence_acceptance``.
-DB-backed tests need Postgres (``scripts/run-backend-tests.sh --throwaway-db``).
+DB-backed tests need Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``).
 """
 
 from __future__ import annotations

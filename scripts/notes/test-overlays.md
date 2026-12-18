@@ -22,7 +22,7 @@ with the `./opentr.sh start dev [--fresh NAME] --with-<flag>` line); `TestLDAPLo
 `test_ldap_oidc.py` create the LLDAP accounts and set their passwords themselves
 (`lldap_accounts.seed_fixture_accounts`, needs `ldap-utils`), so a direct pytest call works.
 
-The auth e2e driver takes the same isolation: `scripts/run-auth-e2e.sh --fresh <name>` targets
+The auth e2e driver takes the same isolation: `scripts/test/run-auth-e2e.sh --fresh <name>` targets
 the `otfresh-<name>` stack, starts any missing IdP overlay inside that project, and points the
 tests at the ports it publishes. Without `--fresh` it drives the live dev stack, and a stock
 3890/8180 probe from a fresh run would find the live stack's IdPs.
@@ -33,7 +33,7 @@ tests at the ports it publishes. Without `--fresh` it drives the live dev stack,
 ./opentr.sh start dev --with-mock-llm        # OpenAI-compatible mock at http://mock-llm:5199/v1
 ```
 
-Runs `scripts/mock-llm-server.py` on the app network so chat, summarization and
+Runs `scripts/test/mock-llm-server.py` on the app network so chat, summarization and
 topic extraction work with **no GPU, API key, or internet**. Only token generation
 is canned — retrieval, redaction masking, citations, SSE and usage recording all
 take their real paths. Scenario models drive the app's real error handling:
@@ -51,7 +51,7 @@ full table: `backend/tests/CLAUDE.md`.
 `--with-mock-asr` is the sibling overlay — a mocked cloud ASR (Gladia stand-in) provider at
 `http://mock-asr:5198`, so `--lite`-mode ASR can be exercised with no vendor account either (it also answers the OpenAI-shaped `POST /v1/audio/transcriptions` route, so an `openai_compatible` config pointed at `http://mock-asr:5198` works; the backend needs `ASR_ALLOW_PRIVATE_ENDPOINTS=true` for that private host);
 same fixture/table location.
-⚠️ **Keycloak used to take ~10 minutes to start; it is now pre-built (`docker/keycloak/Dockerfile`).**
+⚠️ **Keycloak used to take ~10 minutes to start; it is now pre-built (`deploy/compose/dev/keycloak/Dockerfile`).**
 The stock image's `start-dev` re-ran Quarkus augmentation on **every** start (the output lands in
 `/opt/keycloak/lib/quarkus`, which is not on the volume, so nothing was reused), and its
 `JarResultBuildStep` walks the built tree calling `File.setReadable` per entry. Measured 2026-09-06
@@ -66,5 +66,5 @@ The real fix is **done**: `kc.sh build` runs once in a small custom image and th
 the build context and is policed by `backend/tests/unit/test_keycloak_image_tag_tracks_dockerfile.py`),
 not `:latest` as it once was. `smallstep/step-ca` is still `:latest` and wants the same treatment.
 
-Combine flags as needed. PKI client certs: `scripts/pki/test-certs/clients/*.p12`.
+Combine flags as needed. PKI client certs: `scripts/ops/pki/test-certs/clients/*.p12`.
 Details: `backend/app/auth/CLAUDE.md`, `docs-site/docs/authentication/pki.md`, `ldap.md` and `oidc.md` beside it.

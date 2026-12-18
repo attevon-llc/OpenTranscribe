@@ -22,7 +22,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists(), reason="opentr.sh not present in this checkout"
@@ -66,16 +66,19 @@ def _no_inherited_compose_project(monkeypatch):
 def _make_checkout(tmp_path: Path) -> Path:
     """A directory shaped like a dev checkout, with the real script and libraries in it."""
     checkout = tmp_path / CHECKOUT_DIR_NAME
-    (checkout / "scripts").mkdir(parents=True)
+    (checkout / "scripts" / "lib").mkdir(parents=True)
     for name in OVERLAYS:
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text("services: {}\n", encoding="utf-8")
     (checkout / "VERSION").write_text("0.0.0-test\n", encoding="utf-8")
     shutil.copy2(OPENTR, checkout / "opentr.sh")
     (checkout / "opentr.sh").chmod(0o755)
-    shutil.copy2(COMMON, checkout / "scripts" / "common.sh")
+    shutil.copy2(COMMON, checkout / "scripts" / "lib" / "common.sh")
     for entry in COMMON.parent.iterdir():
         if entry.name != "common.sh":
+            (checkout / "scripts" / "lib" / entry.name).symlink_to(entry)
+    for entry in COMMON.parent.parent.iterdir():
+        if entry.name != "lib":
             (checkout / "scripts" / entry.name).symlink_to(entry)
     return checkout
 

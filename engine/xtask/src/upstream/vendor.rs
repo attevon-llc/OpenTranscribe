@@ -1,7 +1,7 @@
 //! `cargo xtask upstream vendor`: the patched source of every crate in `pins.toml`, made from the
 //! crates.io package of its tag plus the ledger's patch files, with no clone and no host path.
 //!
-//! The engine image builds against these (engine/docker/Dockerfile): Cargo has already fetched
+//! The engine image builds against these (engine/Dockerfile.prod): Cargo has already fetched
 //! the package at the version `Cargo.lock` pins (and checked its checksum), so the only inputs are
 //! that package and the patch files committed under `engine/upstream/patches/`. Each patch is
 //! checked against its `pins.toml` sha256 before it is applied, and a patch file the ledger does

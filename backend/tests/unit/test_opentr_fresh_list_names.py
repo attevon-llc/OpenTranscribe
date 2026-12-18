@@ -1,7 +1,7 @@
 """`./opentr.sh fresh-list --names` prints bare deployment names, one per line (issue #1370).
 
 It must come from the same overlay loop as the human listing and carry nothing else, because
-`scripts/release-tidy.sh` feeds each line to `fresh-destroy`. The real function body is
+`scripts/release/release-tidy.sh` feeds each line to `fresh-destroy`. The real function body is
 extracted from opentr.sh and driven against a fake `.fresh` directory.
 """
 

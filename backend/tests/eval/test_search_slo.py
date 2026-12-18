@@ -10,7 +10,7 @@ import pytest
 
 pytestmark = [pytest.mark.unit]
 
-SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 SLO_FILE = Path(__file__).resolve().parent / "slo" / "search.json"
 
 

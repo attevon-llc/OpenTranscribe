@@ -12,7 +12,7 @@ one fails here.
 first-party components"). The manifests alone could never satisfy that, and the reasons were
 measured against syft 1.33.0, not assumed:
 
-* The final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile`
+* The final `nginx:*-alpine` stages of `frontend/Dockerfile.prod` and `docs-site/Dockerfile.prod`
   contain **zero** `package.json` files — `find / -name package.json` inside the published
   `davidamacey/opentranscribe-frontend:v0.5.0` and `-docs:v0.5.0` images returns count 0. Only
   the built static output and `nginx.conf` are copied in.
@@ -24,7 +24,7 @@ measured against syft 1.33.0, not assumed:
 
 So the mechanism is the **OCI annotation** `org.opencontainers.image.licenses`, as a `LABEL`
 on the final stage of every production Dockerfile. syft surfaces image labels, and
-`scripts/lib/sbom_license.py` (called from `generate_sbom()` in `scripts/security-scan.sh`)
+`scripts/lib/sbom_license.py` (called from `generate_sbom()` in `scripts/security/security-scan.sh`)
 promotes that value into CycloneDX `metadata.component.licenses`. This file is the gate on
 the declaration; that script is the gate on it reaching the document.
 
@@ -35,7 +35,7 @@ of `LICENSE` and the tests assert every declaration is a **current** SPDX identi
 family and that they all agree. That is what caught the real drift this half of the issue
 found: four Dockerfiles declared the **deprecated** bare `AGPL-3.0` (withdrawn from the SPDX
 list in favour of the `-only`/`-or-later` pair) while the manifests declared `AGPL-3.0-only`,
-and `docs-site/Dockerfile` declared nothing at all.
+and `docs-site/Dockerfile.prod` declared nothing at all.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 LICENSE_FILE = REPO_ROOT / "LICENSE"
-SECURITY_SCAN_SCRIPT = REPO_ROOT / "scripts" / "security-scan.sh"
+SECURITY_SCAN_SCRIPT = REPO_ROOT / "scripts" / "security" / "security-scan.sh"
 
 #: The OCI annotation a production image declares its licence with.
 OCI_LICENSE_LABEL = "org.opencontainers.image.licenses"
@@ -334,7 +334,6 @@ def test_expected_manifest_set_is_what_the_886_sweep_found() -> None:
     pyproject_tomls = {str(p.relative_to(REPO_ROOT)) for p in _first_party_pyproject_tomls()}
 
     assert package_jsons == {
-        "package.json",
         "docs-site/package.json",
         "frontend/package.json",
         "frontend/ffmpeg-wasm-build/test/package.json",
@@ -346,7 +345,7 @@ def test_production_dockerfile_set_is_derived_and_non_empty() -> None:
     """Guards the guard: the published-image set must be read, present, and complete.
 
     An empty or unresolvable table would make the label tests below scan nothing and pass —
-    the exact shape `scripts/audit-tests.py` exists to catch.
+    the exact shape `scripts/guards/audit-tests.py` exists to catch.
     """
     dockerfiles = _production_dockerfiles()
     assert set(dockerfiles) == {"backend", "lite", "frontend", "docs", "engine"}

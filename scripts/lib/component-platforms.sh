@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/docker-build-push.sh: the per-component capability and platform tables.
+# Sourced by scripts/build/docker-build-push.sh: the per-component capability and platform tables.
 
 # --- Per-component platform + capability table (issue #680) -----------------
 #
@@ -47,7 +47,7 @@ declare -A COMPONENT_PLATFORMS=(
 
 # --- The engine's image legs (one Dockerfile, a build argument per leg) ---------
 #
-# Every engine component is built from engine/docker/Dockerfile; what differs is the cargo feature
+# Every engine component is built from engine/Dockerfile.prod; what differs is the cargo feature
 # list (ENGINE_FEATURES) and the Dockerfile stage (ENGINE_TARGET). `engine` is the sm_80-tier
 # CUDA image the stack has always shipped (speakrs `cuda-rtx30`, which also runs Ada); `engine-lite`
 # is the CPU image for lite mode and arm64 hosts (no CUDA libraries, `runtime-cpu`); the four

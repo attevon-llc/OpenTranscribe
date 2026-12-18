@@ -26,6 +26,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { get } from 'svelte/store';
+import { defined } from '$testMocks/defined';
 
 const { mockI18next, mockInitI18n, mockEnsureLocaleLoaded } = vi.hoisted(() => {
   const i18nextMock = {
@@ -176,7 +177,7 @@ describe('locale store', () => {
       // Prove the guard isn't just suppressing the mock-call count: firing the
       // ONE registered handler should update the store exactly once, not
       // three times (which a duplicate-listener leak would produce).
-      const onLanguageChanged = mockI18next.on.mock.calls[0][1] as (lng: string) => void;
+      const onLanguageChanged = defined(mockI18next.on.mock.calls[0])[1] as (lng: string) => void;
       onLanguageChanged('ja');
       expect(get(locale)).toBe('ja');
     });
@@ -185,7 +186,7 @@ describe('locale store', () => {
       const { locale } = await loadLocaleStore();
 
       await locale.initialize();
-      const onLanguageChanged = mockI18next.on.mock.calls[0][1] as (lng: string) => void;
+      const onLanguageChanged = defined(mockI18next.on.mock.calls[0])[1] as (lng: string) => void;
 
       onLanguageChanged('es');
 

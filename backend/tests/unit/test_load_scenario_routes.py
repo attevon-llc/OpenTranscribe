@@ -1,6 +1,6 @@
 """The Locust load scenario calls only real routes, covers the API, and cleans up after itself.
 
-``scripts/perf/load/`` is run by hand against an isolated stack, so nothing else would notice a
+``scripts/bench/perf/load/`` is run by hand against an isolated stack, so nothing else would notice a
 renamed route: the scenario would just report 404s as "load". This imports it against inert
 stand-ins for ``locust``, ``gevent`` and ``websocket`` (``tests/fixtures/locust_stub.py``; the
 real packages patch the standard library and must never load here), runs every persona's tasks

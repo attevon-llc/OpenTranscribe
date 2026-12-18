@@ -52,5 +52,5 @@ def test_the_bench_stack_refuses_a_forbidden_card(tmp_path):
 
 
 def test_there_is_no_engine_selector_variable_left():
-    for path in (ROOT / "scripts/lib/bench-stack.sh", ROOT / "scripts/run_benchmark.py"):
+    for path in (ROOT / "scripts/lib/bench-stack.sh", ROOT / "scripts/bench/run_benchmark.py"):
         assert "BENCH_DIAR_ENGINE" not in path.read_text(), path

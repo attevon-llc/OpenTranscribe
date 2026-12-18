@@ -19,7 +19,7 @@
 #   $GR_OWNERS_DIR/<project>.lock    flock held by the claiming process
 #
 # The kernel drops an flock when the process exits, SIGKILL included, so "the owner is gone" needs
-# no pid check (no pid reuse hazard): the precedent is scripts/testrun-registry.sh.
+# no pid check (no pid reuse hazard): the precedent is scripts/test/testrun-registry.sh.
 #
 # Who removes a recorded project:
 #   - the run itself, from its EXIT check, when OT_RELEASE_TEST_TEARDOWN_ON_EXIT=1

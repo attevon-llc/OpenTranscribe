@@ -50,7 +50,7 @@ pytestmark = requires_install_scripts
 def test_script_parses(script: Path):
     """A syntax error here bricks installs for everyone on that release.
 
-    scripts/common.sh joined this list in issue #613: it now carries the destructive
+    scripts/lib/common.sh joined this list in issue #613: it now carries the destructive
     backup/restore path both front ends share, and was not previously in this parametrize
     despite that.
     """
@@ -144,7 +144,7 @@ def test_downloader_uses_the_deployments_pinned_image():
     """
     # SCRIPT_DIR is normally set once at the top of download-models.sh (real invocations
     # always run the whole file); the isolated function here needs it injected the same
-    # way. resolve_downloader_image() calls read_env_value() (scripts/common.sh), not
+    # way. resolve_downloader_image() calls read_env_value() (scripts/lib/common.sh), not
     # scripts/lib/env_reader.py directly (issue #590/#581) -- source common.sh so the
     # extracted function body has it, exactly as download-models.sh itself does and as
     # test_downloader_reads_the_tag_from_a_deployment_env already does below.
@@ -166,7 +166,7 @@ def test_downloader_uses_the_deployments_pinned_image():
 def test_downloader_reads_the_tag_from_a_deployment_env(tmp_path: Path):
     """An installed deployment keeps .env beside the compose files, not one level up."""
     (tmp_path / ".env").write_text("OT_IMAGE_TAG=v0.4.1\n")
-    # resolve_downloader_image() now calls read_env_value() (scripts/common.sh), not
+    # resolve_downloader_image() now calls read_env_value() (scripts/lib/common.sh), not
     # scripts/lib/env_reader.py directly (issue #590/#581) -- source common.sh so the
     # extracted function body has it, exactly as download-models.sh itself does.
     script_dir_prelude = f'SCRIPT_DIR="{REPO_ROOT / "scripts"}"\nsource {COMMON}\n'

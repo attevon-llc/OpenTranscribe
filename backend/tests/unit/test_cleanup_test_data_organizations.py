@@ -33,7 +33,9 @@ def _load(name: str, path: Path) -> ModuleType:
     return module
 
 
-cleanup = _load("cleanup_test_data_organizations", _REPO / "scripts" / "cleanup-test-data.py")
+cleanup = _load(
+    "cleanup_test_data_organizations", _REPO / "scripts" / "dev" / "cleanup-test-data.py"
+)
 
 UUID_A = "11111111-2222-7333-8444-555555555555"
 CUTOFF = 1_000

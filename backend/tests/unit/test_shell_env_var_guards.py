@@ -1,6 +1,6 @@
 """`./opentr.sh` must survive a checkout with no `.env`.
 
-`opentr.sh` runs under ``set -uo pipefail`` and sources ``scripts/common.sh``
+`opentr.sh` runs under ``set -uo pipefail`` and sources ``scripts/lib/common.sh``
 into that same shell, so an expansion of a variable neither file assigns is a
 hard abort — not a warning, not an empty string. The script defends against this
 with a defaults block near the top (``: "${FOO:=}"``), but that block is
@@ -10,7 +10,7 @@ anyone whose `.env` happens to define the variable.
 
 That is exactly what happened to ``GPU_DEVICE_ID``: ``common.sh`` tested it bare
 (``[ -n "$GPU_DEVICE_ID" ]``) and the defaults block did not list it, so
-``./opentr.sh start dev`` died with ``scripts/common.sh: line 231:
+``./opentr.sh start dev`` died with ``scripts/lib/common.sh: line 231:
 GPU_DEVICE_ID: unbound variable`` on any checkout without a `.env` — a fresh
 clone, and *every git worktree*, since `.env` is gitignored and never comes
 along. On a developer machine with a `.env` it was undetectable.
@@ -39,11 +39,11 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENTR = REPO_ROOT / "opentr.sh"
-COMMON = REPO_ROOT / "scripts" / "common.sh"
+COMMON = REPO_ROOT / "scripts" / "lib" / "common.sh"
 
 pytestmark = pytest.mark.skipif(
     not OPENTR.exists() or not COMMON.exists(),
-    reason="opentr.sh / scripts/common.sh not present in this checkout",
+    reason="opentr.sh / scripts/lib/common.sh not present in this checkout",
 )
 
 # Names the shell itself always provides, so `set -u` can never trip on them.
@@ -223,8 +223,8 @@ def test_fix_model_cache_permissions_survives_an_absent_env(tmp_path):
     never touches a real daemon.
     """
     sandbox = tmp_path / "checkout"
-    (sandbox / "scripts").mkdir(parents=True)
-    (sandbox / "scripts" / "common.sh").write_text(COMMON.read_text())
+    (sandbox / "scripts" / "lib").mkdir(parents=True)
+    (sandbox / "scripts" / "lib" / "common.sh").write_text(COMMON.read_text())
     assert not (sandbox / ".env").exists()
 
     stubs = tmp_path / "stubs"
@@ -235,7 +235,7 @@ def test_fix_model_cache_permissions_survives_an_absent_env(tmp_path):
         [
             "bash",
             "-c",
-            "set -uo pipefail; source ./scripts/common.sh; fix_model_cache_permissions",
+            "set -uo pipefail; source ./scripts/lib/common.sh; fix_model_cache_permissions",
         ],
         cwd=sandbox,
         capture_output=True,
@@ -246,7 +246,7 @@ def test_fix_model_cache_permissions_survives_an_absent_env(tmp_path):
     combined = proc.stdout + proc.stderr
 
     assert "unbound variable" not in combined, (
-        "sourcing scripts/common.sh into a `set -u` shell with no .env aborted on "
+        "sourcing scripts/lib/common.sh into a `set -u` shell with no .env aborted on "
         f"an unbound variable:\n{combined}"
     )
     # Proof the run reached the helper's body rather than failing earlier for an unrelated

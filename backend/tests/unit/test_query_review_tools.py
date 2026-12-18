@@ -1,4 +1,4 @@
-"""The #1337 measurement tooling must report what it measured (scripts/perf/query-review).
+"""The #1337 measurement tooling must report what it measured (scripts/bench/perf/query-review).
 
 The M1 baseline lost a run to each of these: a quoted ``shared_preload_libraries`` that bricked
 Postgres, the wrong OpenAPI path, a stock driver that kept rows in memory and died on the first
@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TOOLS = ROOT / "scripts" / "perf" / "query-review"
+TOOLS = ROOT / "scripts" / "bench" / "perf" / "query-review"
 spec = importlib.util.spec_from_file_location("qr_drive", TOOLS / "drive.py")
 assert spec and spec.loader
 drive = importlib.util.module_from_spec(spec)

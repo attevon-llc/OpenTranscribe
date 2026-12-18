@@ -22,6 +22,7 @@ import { createSpeakerSaveFlow } from './speakerSave';
 import { baselineFrom, type SpeakerItem } from './speakerNames';
 import type { SegmentBearingFile } from './segmentSync';
 import type { SpeakerFile } from './speakerLoader';
+import { defined } from '$testMocks/defined';
 
 function harness(speakers: SpeakerItem[], opts: { diarizationDisabled?: boolean } = {}) {
   const state = {
@@ -95,7 +96,7 @@ describe('single rename', () => {
     await flow.requestSpeakerRename('a', 'Annie');
 
     expect(mockAxios.put).toHaveBeenCalledWith('/speakers/a', { display_name: 'Annie' });
-    expect(state.speakers[0].display_name).toBe('Annie');
+    expect(defined(state.speakers[0]).display_name).toBe('Annie');
     expect(segmentName(state, 0)).toBe('Annie');
     expect(state.baseline.get('a')).toBe('Annie');
     expect(mockToast.success).toHaveBeenCalledTimes(1);
@@ -110,16 +111,16 @@ describe('single rename', () => {
 
     await flow.requestSpeakerRename('a', 'Annie');
 
-    expect(state.speakers[0].display_name).toBe('Ann');
+    expect(defined(state.speakers[0]).display_name).toBe('Ann');
     expect(segmentName(state, 0)).toBe('Ann');
     expect(state.baseline.get('a')).toBe('Ann');
-    expect(mockToast.error.mock.calls[0][0]).toContain('speakerProfile.permissionDenied');
+    expect(defined(mockToast.error.mock.calls[0])[0]).toContain('speakerProfile.permissionDenied');
   });
 
   it('refuses an invalid name without a request', async () => {
     const { state, flow } = harness([ann()]);
     await flow.requestSpeakerRename('a', '   ');
-    expect(state.speakers[0].display_name).toBe('Ann');
+    expect(defined(state.speakers[0]).display_name).toBe('Ann');
     expect(mockAxios.put).not.toHaveBeenCalled();
     expect(mockToast.error).toHaveBeenCalledWith('speakerValidation.nameEmpty');
   });
@@ -156,7 +157,7 @@ describe('single rename', () => {
 describe('bulk save', () => {
   it('saves only changed speakers, closes the editor, and paints a clear with the raw label', async () => {
     const { state, flow } = harness([ann(), bob()]);
-    state.speakers[0].display_name = '';
+    defined(state.speakers[0]).display_name = '';
 
     await flow.saveAllSpeakerNames();
 
@@ -178,15 +179,17 @@ describe('bulk save', () => {
       url === '/speakers/b' ? Promise.reject(new Error('x')) : Promise.resolve({ data: {} })
     );
     const { state, flow } = harness([ann(), bob()]);
-    state.speakers[0].display_name = 'Annie';
-    state.speakers[1].display_name = 'Robert';
+    defined(state.speakers[0]).display_name = 'Annie';
+    defined(state.speakers[1]).display_name = 'Robert';
 
     await flow.saveAllSpeakerNames();
 
     expect(state.speakers.map((s) => s.display_name)).toEqual(['Annie', 'Bob']);
     expect(segmentName(state, 0)).toBe('Annie');
     expect(segmentName(state, 1)).toBe('Bob');
-    expect(mockToast.error.mock.calls[0][0]).toContain('speakerProfile.bulkSavePartialFailure');
+    expect(defined(mockToast.error.mock.calls[0])[0]).toContain(
+      'speakerProfile.bulkSavePartialFailure'
+    );
     expect(mockToast.success).not.toHaveBeenCalled();
   });
 
@@ -204,8 +207,8 @@ describe('bulk save', () => {
       ann({ profile: { uuid: 'pa', name: 'Ann' } }),
       bob({ profile: { uuid: 'pb', name: 'Bob' } }),
     ]);
-    state.speakers[0].display_name = 'Annie';
-    state.speakers[1].display_name = 'Robert';
+    defined(state.speakers[0]).display_name = 'Annie';
+    defined(state.speakers[1]).display_name = 'Robert';
 
     await flow.saveAllSpeakerNames();
     expect(state.dialog?.title).toContain('"current":1');
@@ -229,7 +232,7 @@ describe('bulk save', () => {
 
   it('cancelling the queue abandons the bulk save and stops the spinner', async () => {
     const { state, flow } = harness([ann({ profile: { uuid: 'pa', name: 'Ann' } })]);
-    state.speakers[0].display_name = 'Annie';
+    defined(state.speakers[0]).display_name = 'Annie';
 
     await flow.saveAllSpeakerNames();
     expect(state.saving).toBe(true);

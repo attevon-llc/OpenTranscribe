@@ -1,14 +1,9 @@
 /**
- * Factories for the `$stores/toast` and `$lib/axios` module mocks. `vi.mock` is hoisted and must
- * stay in each test file; the factory bodies live here: `vi.mock('$stores/toast', async () =>
- * (await import('$testMocks/serviceMocks')).toastStoreMock())`.
+ * Factory for the `$lib/axios` module mock. `vi.mock` is hoisted and must stay in each test file;
+ * the factory body lives here. The toast store is mocked with `vi.mock('$stores/toast')` (see
+ * `toastMocks.ts`).
  */
 import { vi } from 'vitest';
-
-/** A `toastStore` whose four notifiers are spies. */
-export const toastStoreMock = () => ({
-  toastStore: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
-});
 
 /**
  * The axios instance behind `vi.mock('$lib/axios')`: the four verbs the API modules use, as loosely

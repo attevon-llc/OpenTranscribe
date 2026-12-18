@@ -95,6 +95,7 @@ vi.mock('$stores/websocket/websocket', () => ({
 import { showNotificationsPanel } from '$stores/notifications/notificationsPanel';
 import { clearedNotice, notificationRetention } from '$stores/notifications/notificationRetention';
 import NotificationsPanel from './NotificationsPanel.svelte';
+import { defined } from '$testMocks/defined';
 
 function baseNotification(overrides: Partial<Notification> = {}): Notification {
   return {
@@ -561,7 +562,8 @@ describe('bundle: the card model stays out of the root layout', () => {
   // gate, frontend/CLAUDE.md). The card model and its components load on first open.
   const read = (rel: string) => readFileSync(join(__dirname, rel), 'utf8');
   const STATIC_IMPORT = /^\s*import\s+(?!type\b)[^;]*?from\s+['"]([^'"]+)['"]/gm;
-  const staticImports = (source: string) => [...source.matchAll(STATIC_IMPORT)].map((m) => m[1]);
+  const staticImports = (source: string) =>
+    [...source.matchAll(STATIC_IMPORT)].map((m) => defined(m[1]));
 
   it('the shell loads its body with a dynamic import and imports no card code statically', () => {
     const shell = read('NotificationsPanel.svelte');

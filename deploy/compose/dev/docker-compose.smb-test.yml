@@ -11,7 +11,7 @@
 #   server: smb-test    share: media    user: testuser / testpass    port: 445
 # Connection from the host: localhost:${SMB_TEST_PORT:-4450}
 #
-# Seed test media into it with scripts/setup-watch-source-test-data.sh.
+# Seed test media into it with scripts/test/setup-watch-source-test-data.sh.
 
 services:
   smb-test:

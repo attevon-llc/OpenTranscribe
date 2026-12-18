@@ -27,7 +27,7 @@ Numbers computed on AMI audio carry the citation of `docs/results/benchmarks/v08
   upload_dir` set to a writable directory. **I set `reserved_external_mb = 0` in every run.** Budgets
   other than the profile's 11908 were set with `[gpu] vram_budget_mb`; the engine has no
   `--vram-budget-mb` flag.
-- **Driver**: `scripts/wn_oracle/engine_concurrency_probe.py` (this lane) submits jobs together as
+- **Driver**: `scripts/bench/wn_oracle/engine_concurrency_probe.py` (this lane) submits jobs together as
   a cell and reads the engine's `/metrics` before and after; `engine_probe_summary.py` joins that with
   the engine log run at `RUST_LOG=info,speakrs::timing=trace`. VRAM is the engine process's own
   `nvidia-smi` figure sampled every 0.25 s (the engine's `ot_engine_vram_bytes` gauges read 0, see

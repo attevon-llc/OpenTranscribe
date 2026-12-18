@@ -7,14 +7,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
-import {
-  searchStore,
-  searchResults,
-  isSearchLoading,
-  searchQuery,
-  type SearchState,
-  type SearchResponse,
-} from './search';
+import { searchStore, type SearchState, type SearchResponse } from './search';
 
 beforeEach(() => {
   searchStore.reset();
@@ -381,69 +374,6 @@ describe('reset', () => {
     searchStore.reset();
 
     expect(get(searchStore)).toEqual(initial);
-  });
-});
-
-describe('derived stores', () => {
-  it('searchQuery mirrors the store query field', () => {
-    expect(get(searchQuery)).toBe('');
-
-    searchStore.setQuery('hello');
-
-    expect(get(searchQuery)).toBe('hello');
-  });
-
-  it('isSearchLoading mirrors the store loading field', () => {
-    expect(get(isSearchLoading)).toBe(false);
-
-    searchStore.setLoading(true);
-
-    expect(get(isSearchLoading)).toBe(true);
-  });
-
-  it('searchResults mirrors the store results field', () => {
-    expect(get(searchResults)).toEqual([]);
-
-    const response: SearchResponse = {
-      query: 'hello',
-      results: [
-        {
-          file_uuid: 'uuid-1',
-          file_id: 1,
-          title: 'Meeting',
-          speakers: [],
-          tags: [],
-          collections: [],
-          upload_time: '2026-01-01T00:00:00Z',
-          language: 'en',
-          content_type: 'audio/mp4',
-          relevance_score: 0.5,
-          occurrences: [],
-          total_occurrences: 0,
-          title_highlighted: 'Meeting',
-          keyword_occurrences: 0,
-          semantic_only: false,
-          semantic_confidence: 'low',
-          match_sources: [],
-          relevance_percent: 50,
-          duration: 60,
-          file_size: 1024,
-          semantic_occurrences: 0,
-          has_both_match_types: false,
-        },
-      ],
-      total_results: 1,
-      total_files: 1,
-      page: 1,
-      page_size: 20,
-      total_pages: 1,
-      search_time_ms: 10,
-      filters_applied: {},
-    };
-
-    searchStore.setResults(response);
-
-    expect(get(searchResults)).toEqual(response.results);
   });
 });
 

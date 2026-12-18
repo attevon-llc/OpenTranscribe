@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../assets/logo-banner.png" alt="OpenTranscribe Logo" width="400">
+  <img src="../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="400">
 
 # Frontend
 
@@ -78,9 +78,9 @@ Run these in `frontend/`. The full list is in `package.json` (`npm run` prints i
 | `npm run cycles`                                   | madge circular-import scan                                                                                                                                            |
 | `npm run build:analyze`                            | Build with a bundle treemap, copied to `dist/stats.html`                                                                                                              |
 
-Before a commit, the repo's pre-commit hooks run `scripts/frontend-check.sh --check-only`
+Before a commit, the repo's pre-commit hooks run `scripts/dev/frontend-check.sh --check-only`
 (ESLint, i18n parity, svelte-check, vitest and the test auditors); the full `vite build` runs at the
-push stage. Run the hooks through `scripts/safe-precommit.sh`; see the root `CLAUDE.md`.
+push stage. Run the hooks through `scripts/dev/safe-precommit.sh`; see the root `CLAUDE.md`.
 
 ## Directory layout
 
@@ -188,7 +188,7 @@ workflow greps for that. Full rules: [`src/lib/cloud/README.md`](src/lib/cloud/R
   `import()` rather than raising the budget.
 - **End-to-end** (pytest + Playwright, against the running dev stack): lives in
   `backend/tests/e2e/`, not here. Start the stack with `./opentr.sh start dev`, then run
-  `./scripts/e2e/run-e2e.sh`. See `backend/tests/e2e/README.md`.
+  `./scripts/test/e2e/run-e2e.sh`. See `backend/tests/e2e/README.md`.
 
 ## Environment variables
 

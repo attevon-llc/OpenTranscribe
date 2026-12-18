@@ -10,7 +10,7 @@ up it **passed** — green-lighting an engine benchmark whose bench worker may n
 check validated the one stack the benchmark must never touch.
 
 This is the shell counterpart of the ``readiness-probe-target`` detector added to
-``scripts/audit-tests.py``: *a health or presence check whose target is not derived from the
+``scripts/guards/audit-tests.py``: *a health or presence check whose target is not derived from the
 thing being started.* That detector reads Python; these arms are bash, so they need this.
 
 **A help menu that drifts.** ``bench all|phase|collate`` existed for some time with no entry

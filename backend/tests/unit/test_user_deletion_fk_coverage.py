@@ -872,7 +872,7 @@ def test_a_registered_handler_still_mentions_its_model(fk_key):
 #: One key list per sentinel, computed once. Three narrow parametrisations rather than one
 #: test with three ``if`` blocks: an assertion inside an ``if`` passes whenever the
 #: condition is false, so the single-test version reported 25 passes while really checking
-#: whichever subset happened to match (scripts/audit-tests.py flags exactly that shape).
+#: whichever subset happened to match (scripts/guards/audit-tests.py flags exactly that shape).
 _SET_NULL_CLAIMS = sorted(
     key for key, e in REGISTRY.items() if DB_SET_NULL in (e.admin_path, e.gdpr_path)
 )

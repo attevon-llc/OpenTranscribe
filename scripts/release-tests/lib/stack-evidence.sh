@@ -8,7 +8,7 @@
 # pointed at a directory that no longer existed.
 #
 # Not ac_dump_failure_diagnostics (api-client.sh): that tails a few workers to the log for ONE
-# failed file. Not scripts/perf/load/tools/capture_logs.sh: it resolves each service through
+# failed file. Not scripts/bench/perf/load/tools/capture_logs.sh: it resolves each service through
 # stack-target.sh (the dev stack's resolver) and keeps one container per service.
 
 #: Log lines kept per container; a whole scenario's engine log fits well inside it.

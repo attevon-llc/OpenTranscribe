@@ -7,8 +7,8 @@ description: Fix, verify, or speed up the dev gate, release pipeline, or release
 
 Three things must work — **properly, correctly, completely.** Not one, not two:
 
-1. **Dev gate** — `./scripts/run-dev-tests.sh --full`
-2. **Release pipeline** — `./scripts/release.sh`
+1. **Dev gate** — `./scripts/test/run-dev-tests.sh --full`
+2. **Release pipeline** — `./scripts/release/release.sh`
 3. **Release rehearsal** — fresh-install and upgrade builds and tests
 
 There are ~10 releases queued and a **development team of one**. Every one of those
@@ -155,7 +155,7 @@ while the tree was stashed, having tested the previously committed code.
 
 1. All lanes report → confirm no agents and no stray background shells
 2. Commit per lane, both pre-commit tiers
-   (`scripts/safe-precommit.sh run --all-files` **and** `--hook-stage pre-push`)
+   (`scripts/dev/safe-precommit.sh run --all-files` **and** `--hook-stage pre-push`)
 3. `git status` clean and quiet
 4. Full dev gate — the only thing touching the checkout
 5. Release pipeline: `preflight`, `run --dry-run`, then in-repo stages

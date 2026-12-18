@@ -21,7 +21,7 @@ Speaker detection is chosen separately from transcription, under **Settings → 
 
 Details, timing rules and the lite limits are on [Speaker Diarization](../features/speaker-diarization.md#where-speakers-are-detected).
 
-Detecting speakers **on this server** needs the engine's speaker models, which `scripts/download-models.sh` provisions (ungated: no HuggingFace account or token). Cloud speaker detection does not.
+Detecting speakers **on this server** needs the engine's speaker models, which `scripts/ops/download-models.sh` provisions (ungated: no HuggingFace account or token). Cloud speaker detection does not.
 
 ### Turning Speaker Detection Off
 

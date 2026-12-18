@@ -1,7 +1,7 @@
 //! AlignAtt parity on a real card: the native backend's live AlignAtt updates emit, chunk by
 //! chunk, exactly the tokens `ufal/SimulStreaming` emits in its computationally unaware
 //! simulation of the same recording
-//! (`tests/fixtures/alignatt/alignatt.json`, written by `scripts/live_goldens/gen_alignatt.py`).
+//! (`tests/fixtures/alignatt/alignatt.json`, written by `scripts/bench/live_goldens/gen_alignatt.py`).
 //!
 //! The updates are driven as the reference's simulation drives its processor: one utterance from
 //! the start of the clip, an update at every whole second (the last at the clip's end), each with

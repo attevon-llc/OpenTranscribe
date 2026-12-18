@@ -17,7 +17,7 @@
 //!
 //! The device path ([`device`]) and the f64 host reference ([`crate::reference::mel`]) share this
 //! geometry; the reference is checked against both engines on the CPU
-//! (`tests/fixtures/mel/`, written by `scripts/wn_oracle/oracle_mel.py`).
+//! (`tests/fixtures/mel/`, written by `scripts/bench/wn_oracle/oracle_mel.py`).
 
 pub mod bank;
 pub mod device;

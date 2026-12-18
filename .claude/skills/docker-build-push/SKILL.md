@@ -8,8 +8,8 @@ description: Build and push OpenTranscribe production images (backend, lite back
 **Ask the script what it builds — never assume, and never copy the table into another file:**
 
 ```bash
-./scripts/docker-build-push.sh list-platforms   # component<TAB>capability<TAB>platforms
-./scripts/security-scan.sh list-components      # must be the SAME key set (asserted at runtime)
+./scripts/build/docker-build-push.sh list-platforms   # component<TAB>capability<TAB>platforms
+./scripts/security/security-scan.sh list-components      # must be the SAME key set (asserted at runtime)
 ```
 
 Current output (re-derive it, do not trust this paste):
@@ -48,13 +48,13 @@ both fail; same-capability legs are equivalent within a size-ratio bound). In a 
 arm64 runs under QEMU, 2–3 h instead of 15–30 min.
 
 ```bash
-USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh              # all: backend, lite, frontend, docs
-USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh backend      # full/CUDA backend only
-USE_REMOTE_BUILDER=true ./scripts/docker-build-push.sh lite         # CPU backend only (amd64 + arm64)
-./scripts/docker-build-push.sh frontend|docs                        # one service
-./scripts/docker-build-push.sh auto                                 # only git-changed components
-SKIP_SECURITY_SCAN=true ./scripts/docker-build-push.sh backend      # quick iteration
-BUILD_MODE=local ./scripts/docker-build-push.sh all                 # build + --load, push NOTHING
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh              # all: backend, lite, frontend, docs
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh backend      # full/CUDA backend only
+USE_REMOTE_BUILDER=true ./scripts/build/docker-build-push.sh lite         # CPU backend only (amd64 + arm64)
+./scripts/build/docker-build-push.sh frontend|docs                        # one service
+./scripts/build/docker-build-push.sh auto                                 # only git-changed components
+SKIP_SECURITY_SCAN=true ./scripts/build/docker-build-push.sh backend      # quick iteration
+BUILD_MODE=local ./scripts/build/docker-build-push.sh all                 # build + --load, push NOTHING
 ```
 
 ⚠️ **`PLATFORMS` is an explicit OVERRIDE, not a default.** Leave it unset and each component
@@ -63,7 +63,7 @@ builds only its own declared platforms. It used to default to `linux/amd64,linux
 image's tag (issue #680). Set it only to force a one-off:
 
 ```bash
-PLATFORMS=linux/amd64 ./scripts/docker-build-push.sh lite   # skip the arm64 leg this once
+PLATFORMS=linux/amd64 ./scripts/build/docker-build-push.sh lite   # skip the arm64 leg this once
 ```
 
 Other knobs: `PUSH_LATEST=false` (the release flow's default — `:latest` moves later by digest in
@@ -73,13 +73,13 @@ Other knobs: `PUSH_LATEST=false` (the release flow's default — `:latest` moves
 
 Push mode signs the pushed digests with cosign and refuses to start without `COSIGN_KEY` (path to
 the encrypted private key) and `COSIGN_PASSWORD`; `DRY_RUN=true`, `BUILD_MODE=local` and `dev-<sha>`
-tags need neither. Install the pinned cosign with `scripts/install-cosign.sh`. Never sign by tag;
+tags need neither. Install the pinned cosign with `scripts/ops/install-cosign.sh`. Never sign by tag;
 `scripts/lib/image-signing.sh` refuses it. Owner steps: `docs-site/docs/developer-guide/releasing.md`
 ("Release signing key").
 
 ## Don't publish by hand for a release
 
-`./scripts/release.sh run <version>` owns build → scan → rehearse → publish → smoke → promote.
+`./scripts/release/release.sh run <version>` owns build → scan → rehearse → publish → smoke → promote.
 `.github/workflows/docker-publish.yml` is **retired** (it published under the old `latest-amd64`
 grammar and would overwrite the promoted `:latest` index).
 

@@ -17,7 +17,6 @@
  * what keeps the markup honest: a panel is not an interactive element, and
  * Svelte's a11y lint is right to say so. The keyboard affordance belongs to the
  * behaviour, not to the tag.
- *
  * @example
  * <aside use:escapeKey={{ enabled: open, onEscape: () => dispatch('close') }}>
  */

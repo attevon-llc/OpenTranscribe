@@ -5,7 +5,7 @@ vi.mock('$lib/axios', () => {
   const axiosInstance = { get: vi.fn(), post: vi.fn(), patch: vi.fn() };
   return { default: axiosInstance, isRequestCancelled: () => false };
 });
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$stores/locale', async () =>
   (await import('$testMocks/localeMocks')).englishLocale({ plurals: true })
 );

@@ -16,7 +16,7 @@ vi.mock('$stores/locale', async () => {
     },
   };
 });
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import LanguageSettings from './LanguageSettings.svelte';
 

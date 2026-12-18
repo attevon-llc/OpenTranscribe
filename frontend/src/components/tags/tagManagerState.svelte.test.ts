@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/toastMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 vi.mock('$lib/api/tags');
 
 import * as tagsModule from '$lib/api/tags';

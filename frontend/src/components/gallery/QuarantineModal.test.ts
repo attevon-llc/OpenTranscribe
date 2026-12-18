@@ -22,7 +22,7 @@ const notices = vi.hoisted(() => ({
 vi.mock('$lib/api/admin', () => api);
 vi.mock('$lib/api/takedownNotices', () => notices);
 
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import QuarantineModal from './QuarantineModal.svelte';
 import type { MediaFile } from '$lib/types/media';

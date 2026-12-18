@@ -21,7 +21,7 @@ vi.mock('$stores/locale', async () => {
   const svelteStore = await import('svelte/store');
   return { ...mocks.englishLocale(), locale: svelteStore.readable('en') };
 });
-vi.mock('$stores/toast', async () => (await import('$testMocks/serviceMocks')).toastStoreMock());
+vi.mock('$stores/toast');
 
 import FrozenContextTestHost from './FrozenContextTestHost.svelte';
 import CommentSection from '$components/comments/CommentSection.svelte';

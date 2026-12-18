@@ -93,6 +93,7 @@ class PrivacyView:
     """
 
     def __init__(self, db: Session) -> None:
+        """Start with empty caches over ``db``; nothing is read until asked."""
         self._db = db
         self._file_scope: dict[int, Scope | None] = {}
         self._voiceprints: dict[Scope | tuple[Scope, int], Decision] = {}

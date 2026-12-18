@@ -50,7 +50,7 @@ def core_sha() -> str:
     if git is None:
         return "unknown"
     try:
-        out = subprocess.run(  # noqa: S603 - argv is fixed, no user input  # nosec B603
+        out = subprocess.run(  # noqa: S603 - argv is fixed, no user input  # nosec B603 - argv is fixed, no user input
             [git, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=True
         )
         return out.stdout.strip()

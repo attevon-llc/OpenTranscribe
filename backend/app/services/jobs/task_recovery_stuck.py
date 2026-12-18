@@ -59,11 +59,11 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
     """Recovery of stuck tasks and of files with inconsistent or missing tasks.
 
     Builds on ``TaskRecoveryRetryMixin``: a recovery that gives up on a stuck run hands
-    the file to ``schedule_file_retry``."""
+    the file to ``schedule_file_retry``.
+    """
 
     def recover_stuck_task(self, db: Session, task: Task, requeue: bool = True) -> bool:
-        """
-        Attempt to recover a stuck task.
+        """Attempt to recover a stuck task.
 
         Args:
             db: Database session
@@ -143,8 +143,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
         return outcome is not None
 
     def fix_inconsistent_media_file(self, db: Session, media_file: MediaFile) -> bool:
-        """
-        Fix inconsistent media file state.
+        """Fix inconsistent media file state.
 
         Args:
             db: Database session
@@ -170,8 +169,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
             return False
 
     def recover_orphaned_tasks(self, db: Session, orphaned_tasks: list[Task]) -> int:
-        """
-        Recover multiple orphaned tasks.
+        """Recover multiple orphaned tasks.
 
         Args:
             db: Database session
@@ -209,8 +207,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
     def reset_abandoned_files(
         self, db: Session, abandoned_files: list[MediaFile]
     ) -> dict[str, int]:
-        """
-        Reset abandoned files intelligently based on their actual progress.
+        """Reset abandoned files intelligently based on their actual progress.
 
         For files stuck in PROCESSING:
         - If transcription completed: Mark as COMPLETED (no segment deletion)
@@ -261,8 +258,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
     def recover_stuck_files_without_celery_tasks(
         self, db: Session, stuck_files: list[MediaFile]
     ) -> dict[str, int]:
-        """
-        Recover files that are stuck in processing state without active Celery tasks.
+        """Recover files that are stuck in processing state without active Celery tasks.
 
         Args:
             db: Database session

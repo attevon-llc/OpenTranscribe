@@ -13,8 +13,10 @@ from app.core.exceptions import DomainError
 from app.core.exceptions import InvalidInputError
 from app.models.media import MediaFile
 from app.models.user import User
+from app.services.files.file_route_queries import reload_files
 from app.services.media_sources.media_download_formats import YOUTUBE_EXTRACTOR_ARGS
 from app.services.media_sources.media_download_formats import YT_DLP_BASE_OPTS
+from app.services.media_sources.playlist_queries import find_by_youtube_id
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +35,7 @@ DOWNLOAD_OPTIONS_KEY = "download_options"
 def _check_existing_youtube_video(
     db: Session, user_id: int, video_id: str, organization_id: int | None = None
 ) -> MediaFile | None:
-    """
-    Check if a YouTube video already exists in the user's library in this tenant.
+    """Check if a YouTube video already exists in the user's library in this tenant.
 
     Args:
         db: Database session
@@ -46,20 +47,7 @@ def _check_existing_youtube_video(
     Returns:
         Existing MediaFile if found, None otherwise
     """
-    from sqlalchemy import text
-
-    from app.utils.db_helpers import org_stamp_is
-
-    return (
-        db.query(MediaFile)
-        .filter(
-            MediaFile.user_id == user_id,
-            org_stamp_is(MediaFile.organization_id, organization_id),
-            text("metadata_raw->>'youtube_id' = :youtube_id"),
-        )
-        .params(youtube_id=video_id)
-        .first()
-    )
+    return find_by_youtube_id(db, user_id, organization_id, video_id)
 
 
 def _is_unstarted_playlist_placeholder(existing: MediaFile, playlist_info: dict[str, Any]) -> bool:
@@ -90,8 +78,7 @@ def _process_playlist_videos(
     progress_callback: Callable[[int, str, dict], None] | None = None,
     organization_id: int | None = None,
 ) -> tuple[list[MediaFile], list[dict[str, Any]]]:
-    """
-    Process playlist videos and create placeholders.
+    """Process playlist videos and create placeholders.
 
     Args:
         db: Database session
@@ -184,8 +171,7 @@ def _create_playlist_video_placeholder(
     playlist_url: str,
     organization_id: int | None = None,
 ) -> MediaFile:
-    """
-    Create a placeholder MediaFile for a playlist video.
+    """Create a placeholder MediaFile for a playlist video.
 
     Args:
         db: Database session
@@ -243,11 +229,11 @@ class PlaylistMixin:
 
     if TYPE_CHECKING:
         # Provided by MediaDownloadService; declared so mypy sees the host contract.
-        def is_playlist_url(self, url: str) -> bool: ...
+        def is_playlist_url(self, url: str) -> bool:
+            """Return whether ``url`` is a playlist URL."""
 
     def extract_playlist_info(self, url: str) -> dict[str, Any]:
-        """
-        Extract playlist metadata and video list without downloading.
+        """Extract playlist metadata and video list without downloading.
 
         Args:
             url: YouTube playlist URL
@@ -321,8 +307,7 @@ class PlaylistMixin:
         progress_callback: Callable[[int, str, dict], None] | None = None,
         organization_id: int | None = None,
     ) -> dict[str, Any]:
-        """
-        Process a YouTube playlist by extracting video list and creating placeholder MediaFile records.
+        """Process a YouTube playlist by extracting video list and creating placeholder MediaFile records.
 
         This method extracts the playlist information and creates MediaFile records for each video.
         Individual video downloads are handled by separate Celery tasks for parallel processing.
@@ -332,6 +317,7 @@ class PlaylistMixin:
             db: Database session
             user: User requesting the processing
             progress_callback: Optional callback for progress updates (progress, message, data)
+            organization_id: Active tenant scope, or None for personal scope.
 
         Returns:
             Dictionary containing:
@@ -387,8 +373,7 @@ class PlaylistMixin:
 
         # Commit and refresh all placeholder records
         db.commit()
-        for media_file in created_media_files:
-            db.refresh(media_file)
+        reload_files(db, created_media_files)
 
         if progress_callback:
             progress_callback(

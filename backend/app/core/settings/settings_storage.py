@@ -17,6 +17,8 @@ DEFAULT_CACHE_BUCKET_NAME = "processed-videos"
 
 
 class StorageSettings(BaseSettings):
+    """Database and object-storage connection settings."""
+
     # Database settings
     POSTGRES_USER: str = os.getenv("POSTGRES_USER", "postgres")
     POSTGRES_PASSWORD: str = os.getenv("POSTGRES_PASSWORD", "postgres")

@@ -101,8 +101,7 @@ class TaskDetectionErrorsMixin:
         ]
 
     def identify_oom_error_files(self, db: Session) -> list[MediaFile]:
-        """
-        Identify ERROR files with OOM errors that are eligible for retry.
+        """Identify ERROR files with OOM errors that are eligible for retry.
 
         A file is eligible if:
         1. Status is ERROR
@@ -234,8 +233,7 @@ class TaskDetectionErrorsMixin:
         *,
         organization_id: OrgScope = UNSCOPED,
     ) -> list[MediaFile]:
-        """
-        Find files that may need recovery for a specific user or all users.
+        """Find files that may need recovery for a specific user or all users.
 
         Args:
             db: Database session
@@ -271,8 +269,7 @@ class TaskDetectionErrorsMixin:
         return aged_files
 
     def identify_stuck_pending_download_files(self, db: Session) -> list[MediaFile]:
-        """
-        Identify PENDING files that have download errors and should be marked ERROR.
+        """Identify PENDING files that have download errors and should be marked ERROR.
 
         These are files stuck in PENDING status with download failure messages
         (e.g., "requires sign-in", "private video", "not available") that will

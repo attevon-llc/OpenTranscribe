@@ -122,6 +122,7 @@ class FileFacts(Base):
     )
 
     def __repr__(self) -> str:
+        """Render the facts row for logs."""
         return (
             f"<FileFacts media_file_id={self.media_file_id} "
             f"v={self.generator_version} sections={self.section_count}>"

@@ -151,7 +151,7 @@ def digest_document_id(file_uuid: str, section_index: int) -> str:
 
 
 def digest_chunk_index(section_index: int) -> int:
-    """Negative sentinel for ``index.sort.field``: section 0 → -1, section 1 → -2, …
+    """Negative sentinel for ``index.sort.field``: section 0 → -1, section 1 → -2, ….
 
     Zero is a real chunk index, so the sentinel starts at -1. Negative also means "not a
     position in the transcript", which is true, and it sorts a file's digests ahead of its
@@ -168,9 +168,9 @@ def build_embedding_text(
     body: str,
     max_roster: int = 6,
 ) -> str:
-    """Compose the ``embedding_text`` a digest document is embedded from.
+    r"""Compose the ``embedding_text`` a digest document is embedded from.
 
-    ``"{title} | {date} | participants: {roster}\\n\\n{body}"``. The header is what makes a
+    ``"{title} | {date} | participants: {roster}\n\n{body}"``. The header is what makes a
     digest retrievable by "the Acme kickoff" or "the meeting with Dana" when neither
     phrase is in the transcript — contextualization for free, no LLM.
 

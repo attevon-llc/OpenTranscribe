@@ -8,9 +8,9 @@ in the standard tier at a single flat price.
 from __future__ import annotations
 
 import logging
-import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -47,7 +47,10 @@ DEFAULT_BASE_URL = "https://api.gladia.io"
 
 
 class GladiaProvider(ASRProvider):
+    """ASR provider for Gladia."""
+
     def __init__(self, api_key: str, model_name: str = "standard", base_url: str | None = None):
+        """Initialize the GladiaProvider."""
         self._api_key = api_key
         self._model_name = model_name
         self._base = self._resolve_base_url(base_url)
@@ -85,12 +88,15 @@ class GladiaProvider(ASRProvider):
 
     @property
     def provider_name(self) -> str:
+        """Return the provider's identifier."""
         return "gladia"
 
     def supports_diarization(self) -> bool:
+        """Return whether this provider can label speakers."""
         return True
 
     def supports_translation(self) -> bool:
+        """Return whether this provider can translate to English."""
         return False
 
     def _hdr(self) -> dict:
@@ -202,10 +208,11 @@ class GladiaProvider(ASRProvider):
         progress_callback: Callable[[float, str], None] | None = None,
     ) -> ASRResult:
         # Validate the file exists before attempting network I/O.
-        if not os.path.exists(audio_path):
+        """Transcribe an audio file (see ``ASRProvider.transcribe``)."""
+        if not Path(audio_path).exists():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-        filename = os.path.basename(audio_path)
+        filename = Path(audio_path).name
         t_start = time.time()
         logger.info(
             "Gladia transcribe start: file=%s diarize=%s lang=%s",
@@ -255,7 +262,7 @@ class GladiaProvider(ASRProvider):
             import mimetypes
 
             content_type = mimetypes.guess_type(audio_path)[0] or "application/octet-stream"
-            with open(audio_path, "rb") as f:
+            with Path(audio_path).open("rb") as f:
                 # The multipart part MUST carry a filename + content-type, else Gladia
                 # rejects with 400 "Missing audio file".
                 up = self._guarded_request(

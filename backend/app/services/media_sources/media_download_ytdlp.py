@@ -9,7 +9,6 @@ itself (#859).
 from __future__ import annotations
 
 import logging
-import os
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -132,7 +131,7 @@ def download(
 
         clean_title = re.sub(r"[^\w\-_\.]", "_", info.get("title", "video"))[:100]
         path = _find_downloaded_file(directory, clean_title, info.get("ext", "mp4"))
-        return DownloadedMedia(file_path=path, filename=os.path.basename(path), info=info)
+        return DownloadedMedia(file_path=path, filename=Path(path).name, info=info)
     except yt_dlp.DownloadError as exc:
         logger.exception("yt-dlp download error for %s", url)
         raise InvalidInputError("The media could not be downloaded from that URL.") from exc
@@ -149,7 +148,7 @@ def _download_options(
         "format": _build_yt_dlp_format_string(
             quality.video_quality, quality.audio_only, quality.audio_quality
         ),
-        "outtmpl": os.path.join(directory, "%(title)s.%(ext)s"),
+        "outtmpl": str(Path(directory) / "%(title)s.%(ext)s"),
         "restrictfilenames": True,
         "no_warnings": True,
         "ignoreerrors": False,
@@ -196,7 +195,7 @@ def _progress_hook(callback: Callable[[int, str], None]) -> Callable[[dict[str, 
 def _apply_cookies(options: dict[str, Any]) -> None:
     """Pass the operator's cookies to yt-dlp for sign-in-gated media."""
     cookie_file = settings.YOUTUBE_COOKIE_FILE
-    if cookie_file and os.path.exists(cookie_file):
+    if cookie_file and Path(cookie_file).exists():
         options["cookiefile"] = cookie_file
         logger.info("Using cookie file: %s", cookie_file)
     elif settings.YOUTUBE_COOKIE_BROWSER:

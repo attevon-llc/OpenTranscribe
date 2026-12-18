@@ -41,6 +41,7 @@ def find_or_create_cluster(
         user_id: Owner user ID.
         embedding: L2-normalized speaker embedding vector.
         threshold: Minimum cosine similarity to join an existing cluster.
+        self: The service instance.
 
     Returns:
         The cluster the speaker was assigned to, or None on error.
@@ -169,6 +170,7 @@ def cluster_speakers_for_file(
     Args:
         media_file_id: Media file ID.
         user_id: Owner user ID.
+        self: The service instance.
 
     Returns:
         List of clusters speakers were assigned to.
@@ -229,6 +231,7 @@ def add_speaker_to_cluster(
         cluster: Target cluster.
         confidence: Cosine similarity to cluster centroid.
         margin: Difference between best and second-best match similarity.
+        self: The service instance.
     """
     existing = (
         self.db.query(SpeakerClusterMember)
@@ -285,6 +288,9 @@ def bulk_add_speakers_to_cluster(
         confidence: Either a single float applied to all members,
             or a dict mapping speaker.id -> confidence for
             per-member values.
+        cluster: The cluster to add to.
+        self: The service instance.
+        speakers: The speakers to add.
 
     Returns:
         Number of speakers added.

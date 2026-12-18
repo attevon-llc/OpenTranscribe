@@ -130,6 +130,7 @@ class ContentHold(Base):
 
     @property
     def active(self) -> bool:
+        """Whether the hold is still in force (it has not been released)."""
         return self.released_at is None
 
 

@@ -1,5 +1,4 @@
-"""
-PasswordHistory model for tracking user password changes.
+"""PasswordHistory model for tracking user password changes.
 
 Stores previous password hashes to prevent password reuse.
 Part of FedRAMP IA-5 compliance for password history.
@@ -27,8 +26,7 @@ if TYPE_CHECKING:
 
 
 class PasswordHistory(Base):
-    """
-    Model for storing password history records.
+    """Model for storing password history records.
 
     Each record represents a previously used password hash for a user.
     Used to enforce password reuse prevention (FedRAMP IA-5).

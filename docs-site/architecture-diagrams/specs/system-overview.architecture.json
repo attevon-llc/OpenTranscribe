@@ -194,6 +194,30 @@
           "label": "ASRDiarizationAdapter"
         }
       ]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "ot-engine",
+      "sublabel": "Rust media engine (gRPC)",
+      "pos": [
+        910,
+        620
+      ],
+      "size": [
+        160,
+        70
+      ],
+      "sources": [
+        {
+          "path": "engine/README.md",
+          "label": "Engine crate map"
+        },
+        {
+          "path": "backend/app/engine_client/dispatch.py",
+          "label": "Backend dispatch to engines"
+        }
+      ]
     }
   ],
   "connections": [
@@ -350,6 +374,12 @@
           600
         ]
       ]
+    },
+    {
+      "id": "celery-engine",
+      "from": "celery",
+      "to": "engine",
+      "label": "gRPC"
     }
   ],
   "cards": [
@@ -367,8 +397,8 @@
       "title": "Backend + async pipeline",
       "items": [
         "FastAPI routers under backend/app/api",
-        "Celery queues gpu, cpu, engine, cloud-asr, nlp, embedding, redaction, utility, download; the pipeline plan picks the transcription and speaker queues per file",
-        "Transcription: local faster-whisper or a cloud vendor; speakers: this server, pyannote.ai or a vendor; voiceprints always on this server"
+        "Celery queues gpu, cpu, engine, cloud-asr, nlp, embedding, redaction, utility, download, voiceprint-upgrade; the pipeline plan picks the transcription and speaker queues per file",
+        "Transcription, local speaker detection, voiceprints and search embeddings run in the ot-engine service (one per GPU with --gpu-scale); a cloud vendor or pyannote.ai is the alternative"
       ]
     },
     {

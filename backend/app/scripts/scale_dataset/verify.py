@@ -57,7 +57,7 @@ def os_file_counts(client: Any, index: str, dataset: str) -> dict[str, int]:
 
 def check_counts(
     engine: Engine, client: Any, index: str, dataset: str, expected: dict[str, int]
-) -> Check:  # fmt: skip
+) -> Check:
     """Item 1: database files, search documents per file, and orphans on either side."""
     with engine.connect() as conn:
         db_files = dataset_file_uuids(conn, email_regex(dataset))
@@ -129,9 +129,16 @@ def check_objects(root: Path, dataset: str, manifest: dict[str, Any]) -> Check:
 
 
 def run_verify(
-    engine: Engine, client: Any, root: Path, dataset: str, *, api_url: str | None, password: str, index: str,
+    engine: Engine,
+    client: Any,
+    root: Path,
+    dataset: str,
+    *,
+    api_url: str | None,
+    password: str,
+    index: str,
     bundle: SeedBundle | None,
-) -> list[Check]:  # fmt: skip
+) -> list[Check]:
     """Run items 1 to 5 and return every result (item 6 is the load-run comparison)."""
     manifest = df.read_manifest(root, dataset, require_complete=True)
     out = df.dataset_dir(root, dataset)

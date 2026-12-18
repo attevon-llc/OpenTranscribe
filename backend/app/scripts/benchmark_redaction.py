@@ -65,6 +65,7 @@ def _db_segments() -> tuple[list[dict], float]:
 
 
 def main() -> None:
+    """Run the redaction benchmark."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--segments", type=int, default=4200, help="synthetic segment count")
     ap.add_argument(
@@ -112,7 +113,7 @@ def main() -> None:
 
     results = {}
 
-    # Wordlist (read-time, cheap)
+    # Wordlist load: read-time and cheap.
     t0 = time.perf_counter()
     for s in segments:
         wordlist.find_profanity_spans(s["text"], s.get("words"))

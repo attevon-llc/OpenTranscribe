@@ -90,6 +90,8 @@ def _env_provider_usable(provider: str) -> bool:
 
 
 class ASRProviderFactory:
+    """Builds the configured ASR provider for a user or system setting."""
+
     @staticmethod
     def create_from_db_config(cfg: UserASRSettings) -> ASRProvider:
         """Build a provider from a stored ``UserASRSettings`` row, decrypting credentials.

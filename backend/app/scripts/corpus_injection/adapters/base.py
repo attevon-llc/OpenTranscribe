@@ -38,6 +38,7 @@ class CorpusAdapter(abc.ABC):
     subset_breaks_gold_closure: bool = False
 
     def __init__(self, root: Path) -> None:
+        """Keep ``root``, the corpus directory."""
         self.root = Path(root)
 
     @abc.abstractmethod

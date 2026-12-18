@@ -80,6 +80,7 @@ class ReverifyScope:
 
     @property
     def kind(self) -> str:
+        """``user``, ``organization`` or ``instance``, from the ids the scope names."""
         if self.user_id is not None:
             return "user"
         return "organization" if self.organization_id is not None else "instance"
@@ -113,6 +114,7 @@ class ReverifyReport:
     reindex_failed_file_uuids: list[str] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
+        """The run's counters."""
         return {
             "backfill_stamped": self.backfill_stamped,
             "evidence_holds": self.evidence_holds,
@@ -126,6 +128,7 @@ class ReverifyReport:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        """The run's parameters and counters as JSON-safe data."""
         return {
             "dry_run": self.dry_run,
             "include_evidenced": self.include_evidenced,

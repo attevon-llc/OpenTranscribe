@@ -26,6 +26,7 @@ from app.core.youtube_defaults import YOUTUBE_RATE_LIMIT_MIN
 from app.core.youtube_defaults import YOUTUBE_RECOVERY_BATCH_MAX
 from app.core.youtube_defaults import YOUTUBE_RECOVERY_BATCH_MIN
 from app.db.session_utils import session_or_own
+from app.services.media_sources.youtube_policy_queries import stored_setting_keys
 from app.services.system.system_settings_service import get_setting_bool
 from app.services.system.system_settings_service import get_setting_int
 from app.services.system.system_settings_service import set_setting
@@ -83,6 +84,7 @@ class YoutubePolicy:
     recovery_batch_size: int
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the policy as a plain dict."""
         return asdict(self)
 
 
@@ -152,13 +154,12 @@ def seed_from_env(db: Session) -> list[str]:
     Returns:
         The environment variable names that were copied.
     """
-    from app.models.system_settings import SystemSettings
-
     seeded: list[str] = []
+    stored = stored_setting_keys(db, [key for key, _env, _desc in POLICY_KEYS.values()])
     for field, (key, env_name, description) in POLICY_KEYS.items():
         if not env_is_set(env_name):
             continue
-        if db.query(SystemSettings).filter(SystemSettings.key == key).first() is not None:
+        if key in stored:
             continue
         default = DEFAULTS[field]
         if field in _BOUNDS:

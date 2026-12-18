@@ -20,6 +20,8 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql.expression import Exists
+from sqlalchemy.sql.expression import ScalarSelect
 
 from app.models.media import MediaFile
 from app.models.task import TASK_ACTIVE_INDEX
@@ -48,7 +50,7 @@ def superseded_reason(superseded_by: str) -> str:
     return f"{_SUPERSEDED_PREFIX}{superseded_by}"
 
 
-def _newest_completed_after(old: type[Task]):
+def _newest_completed_after(old: type[Task]) -> ScalarSelect[int]:
     """Scalar subquery: id of the newest ``completed`` row of ``old``'s step created after it."""
     newer = aliased(Task)
     return (
@@ -139,7 +141,7 @@ def clear_active_task_pointers(db: Session, task_ids: list[str]) -> None:
     )
 
 
-def _slot_taken_and_superseded():
+def _slot_taken_and_superseded() -> tuple[Exists, Exists]:
     """Correlated predicates on ``Task``: another active row holds the step, a newer one completed."""
     other = aliased(Task)
     slot_taken = (

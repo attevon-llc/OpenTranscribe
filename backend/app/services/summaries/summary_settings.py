@@ -1,5 +1,4 @@
-"""
-Utility functions for AI summary enable/disable settings.
+"""Utility functions for AI summary enable/disable settings.
 
 Centralizes all summary-enable checks to avoid scattered DB queries.
 Implements a three-tier control model:

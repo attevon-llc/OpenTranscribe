@@ -48,6 +48,7 @@ class PurgeReport:
 
     @property
     def clean(self) -> bool:
+        """Whether nothing failed."""
         return not self.failed
 
 

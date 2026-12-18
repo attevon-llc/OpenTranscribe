@@ -67,6 +67,7 @@ class Plan:
 
     @property
     def is_empty(self) -> bool:
+        """Return whether the plan has nothing to run."""
         return not (self.subquestions or self.speakers or self.time or self.wants)
 
     def as_metadata(self) -> dict:

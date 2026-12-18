@@ -151,8 +151,10 @@ def _log_password_blocklist_status() -> None:
 
 
 def _enforce_database_role_or_exit() -> None:
-    """Fail closed: a requested database role split must really be effective (superuser or
-    owner runtime roles are refused)."""
+    """Fail closed: a requested database role split must really be effective.
+
+    A superuser or owner runtime role is refused.
+    """
     from app.db.base import engine
     from app.db.role_check import enforce_runtime_role
 

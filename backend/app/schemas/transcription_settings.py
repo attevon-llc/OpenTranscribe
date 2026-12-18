@@ -1,5 +1,4 @@
-"""
-Pydantic schemas for user transcription settings.
+"""Pydantic schemas for user transcription settings.
 
 These schemas define the request/response models for user-level transcription
 preferences including speaker detection, prompt behavior, and garbage cleanup settings.
@@ -30,8 +29,7 @@ AsrFamily = Literal["auto", "parakeet", "whisper"]
 
 
 class TranscriptionSettings(BaseModel):
-    """
-    Response schema for user transcription settings.
+    """Response schema for user transcription settings.
 
     Contains all transcription-related user preferences with their current values.
     """
@@ -149,8 +147,7 @@ class TranscriptionSettings(BaseModel):
 
 
 class TranscriptionSettingsUpdate(BaseModel):
-    """
-    Request schema for updating user transcription settings.
+    """Request schema for updating user transcription settings.
 
     All fields are optional - only provided fields will be updated.
     """
@@ -230,8 +227,7 @@ class TranscriptionSettingsUpdate(BaseModel):
 
 
 class TranscriptionSystemDefaults(BaseModel):
-    """
-    Response schema for system-level transcription defaults.
+    """Response schema for system-level transcription defaults.
 
     Contains the system-wide default values from environment configuration.
     """

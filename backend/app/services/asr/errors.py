@@ -40,6 +40,7 @@ class ASRProviderError(RuntimeError):
     """
 
     def __init__(self, message: str, *, provider: str | None = None) -> None:
+        """Initialize the ASRProviderError."""
         super().__init__(message)
         self.provider = provider
 
@@ -59,6 +60,7 @@ class ASRRateLimitedError(ASRProviderError):
         provider: str | None = None,
         retry_after: float | None = None,
     ) -> None:
+        """Initialize the ASRRateLimitedError."""
         super().__init__(message, provider=provider)
         self.retry_after = retry_after
 

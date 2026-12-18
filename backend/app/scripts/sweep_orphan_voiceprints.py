@@ -20,6 +20,7 @@ import sys
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the orphan voiceprint sweep command; return the exit code."""
     parser = argparse.ArgumentParser(prog="sweep_orphan_voiceprints", description=__doc__)
     parser.add_argument(
         "--apply", action="store_true", help="Delete the orphans (default: dry run)."

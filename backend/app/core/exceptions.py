@@ -21,6 +21,7 @@ class OpenTranscribeError(Exception):
     """Base exception for all application errors."""
 
     def __init__(self, message: str, detail: str | None = None):
+        """Create the error with a ``message`` and an optional ``detail``."""
         self.message = message
         # Widened (not Any): DomainError stores a dict or list here for coded details.
         self.detail: str | dict[str, Any] | list[Any] | None = detail
@@ -96,6 +97,7 @@ class PipelinePlanRefusedError(ASRConfigurationError):
     """
 
     def __init__(self, code: str, message: str):
+        """Create the error with a stable ``code`` and a ``message``."""
         self.code = code
         super().__init__(message)
 
@@ -163,6 +165,7 @@ class DomainError(OpenTranscribeError):
     def __init__(
         self, detail: str | dict[str, Any] | list[Any], *, headers: Mapping[str, str] | None = None
     ) -> None:
+        """Create the error from a ``detail`` and optional response ``headers``."""
         super().__init__(str(detail))
         self.detail = detail
         self.headers = headers
@@ -171,9 +174,11 @@ class DomainError(OpenTranscribeError):
     # media_file.last_error_message and fed to categorize_error, whose outcome keys on the
     # leading status code.
     def __str__(self) -> str:
+        """Render the status code and detail."""
         return f"{self.status_code}: {self.detail}"
 
     def __repr__(self) -> str:
+        """Render the class name, status code and detail."""
         return f"{type(self).__name__}(status_code={self.status_code!r}, detail={self.detail!r})"
 
 
@@ -259,6 +264,7 @@ class DirectoryUnavailableError(ServiceUnavailableError):
         headers: Mapping[str, str] | None = None,
         local_password_refused: bool = False,
     ) -> None:
+        """Create the error, noting whether a local password was refused."""
         super().__init__(detail, headers=headers)
         self.local_password_refused = local_password_refused
 

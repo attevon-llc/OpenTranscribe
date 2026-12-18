@@ -1,5 +1,4 @@
-"""
-Multi-Factor Authentication (MFA) service module.
+"""Multi-Factor Authentication (MFA) service module.
 
 Implements TOTP-based MFA following RFC 6238 (TOTP) and RFC 4226 (HOTP).
 Compliant with FedRAMP IA-2 multi-factor authentication requirements.
@@ -54,8 +53,7 @@ BACKUP_CODE_BCRYPT_ROUNDS = 12
 
 
 def _create_backup_code_context() -> CryptContext:
-    """
-    Create password context for backup codes with FIPS 140-3 compliance.
+    """Create password context for backup codes with FIPS 140-3 compliance.
 
     When FIPS_MODE is on and FIPS_VERSION is "140-3", new codes are hashed with
     PBKDF2-SHA256 at 600k iterations per NIST SP 800-132 (2024). For non-FIPS
@@ -118,8 +116,7 @@ backup_code_context = _create_backup_code_context()
 
 
 def get_totp_algorithm() -> Callable[..., Any]:
-    """
-    Get TOTP hash algorithm based on configuration.
+    """Get TOTP hash algorithm based on configuration.
 
     SHA-1 is the default per RFC 6238 and is FIPS-approved for HMAC-based
     applications (NIST SP 800-131A Rev. 2). SHA-256/SHA-512 are available
@@ -140,8 +137,7 @@ def get_totp_algorithm() -> Callable[..., Any]:
 
 
 def backup_codes_need_regeneration(hashed_codes: list[str]) -> bool:
-    """
-    Check if backup codes should be regenerated for FIPS 140-3 hygiene.
+    """Check if backup codes should be regenerated for FIPS 140-3 hygiene.
 
     When migrating from non-FIPS to FIPS 140-3 mode, existing bcrypt-hashed
     backup codes are still *verifiable* (bcrypt is a deprecated verify-only scheme
@@ -175,8 +171,7 @@ def backup_codes_need_regeneration(hashed_codes: list[str]) -> bool:
 
 
 class MFAService:
-    """
-    Service for handling TOTP-based Multi-Factor Authentication.
+    """Service for handling TOTP-based Multi-Factor Authentication.
 
     Implements RFC 6238 TOTP with 30-second time step and configurable
     hash algorithm (SHA-1 default for Google Authenticator compatibility,
@@ -194,8 +189,7 @@ class MFAService:
 
     @staticmethod
     def generate_totp_secret() -> str:
-        """
-        Generate a new TOTP secret using cryptographically secure random bytes.
+        """Generate a new TOTP secret using cryptographically secure random bytes.
 
         Returns a base32-encoded secret suitable for TOTP authentication.
         The secret is 160 bits (20 bytes) per RFC 4226 recommendation.
@@ -212,8 +206,7 @@ class MFAService:
 
     @staticmethod
     def encrypt_totp_secret(secret: str) -> str:
-        """
-        Encrypt a TOTP secret for secure storage at rest.
+        """Encrypt a TOTP secret for secure storage at rest.
 
         Uses Fernet symmetric encryption (AES-128-CBC) with the application's
         ENCRYPTION_KEY. This ensures TOTP secrets are not stored in plaintext.
@@ -236,8 +229,7 @@ class MFAService:
 
     @staticmethod
     def decrypt_totp_secret(encrypted_secret: str) -> str:
-        """
-        Decrypt a TOTP secret from storage.
+        """Decrypt a TOTP secret from storage.
 
         Args:
             encrypted_secret: Encrypted TOTP secret from database
@@ -261,8 +253,7 @@ class MFAService:
 
     @staticmethod
     def get_provisioning_uri(secret: str, email: str, issuer_name: str | None = None) -> str:
-        """
-        Generate a provisioning URI for authenticator apps.
+        """Generate a provisioning URI for authenticator apps.
 
         The URI follows the otpauth:// format specified in Google Authenticator's
         key URI format specification. Uses the configured TOTP algorithm from
@@ -298,8 +289,7 @@ class MFAService:
 
     @staticmethod
     def generate_qr_code_base64(provisioning_uri: str) -> str:
-        """
-        Generate a QR code image as a base64-encoded PNG.
+        """Generate a QR code image as a base64-encoded PNG.
 
         Args:
             provisioning_uri: The otpauth:// URI to encode
@@ -370,8 +360,7 @@ class MFAService:
 
     @staticmethod
     def verify_totp(secret: str, code: str, user_id: int | None = None) -> bool:
-        """
-        Verify a TOTP code against the secret.
+        """Verify a TOTP code against the secret.
 
         Allows for a configurable time window to account for clock drift
         between the server and the user's device. Uses the configured TOTP
@@ -425,8 +414,7 @@ class MFAService:
 
     @staticmethod
     def generate_backup_codes(count: int | None = None) -> list[str]:
-        """
-        Generate cryptographically secure one-time use backup codes.
+        """Generate cryptographically secure one-time use backup codes.
 
         Backup codes are generated using the secrets module for FIPS-compliant
         entropy. Uses a restricted alphabet that excludes ambiguous characters
@@ -461,8 +449,7 @@ class MFAService:
 
     @staticmethod
     def hash_backup_code(code: str) -> str:
-        """
-        Hash a backup code for secure storage.
+        """Hash a backup code for secure storage.
 
         Uses PBKDF2-SHA256 with 600k iterations in FIPS 140-3 mode, or
         bcrypt with cost factor 12 in non-FIPS mode. Both provide strong
@@ -481,8 +468,7 @@ class MFAService:
 
     @staticmethod
     def verify_backup_code(code: str, hashed_codes: list[str]) -> tuple[bool, str | None]:
-        """
-        Verify a backup code against a list of hashed codes.
+        """Verify a backup code against a list of hashed codes.
 
         Uses constant-time comparison via passlib to prevent timing attacks.
         Both PBKDF2-SHA256 (FIPS 140-3) and bcrypt hashes verify in **either**
@@ -540,8 +526,7 @@ class MFAService:
 
     @staticmethod
     def hash_backup_codes(codes: list[str]) -> list[str]:
-        """
-        Hash a list of backup codes for secure storage.
+        """Hash a list of backup codes for secure storage.
 
         Uses PBKDF2-SHA256 in FIPS 140-3 mode, or bcrypt in non-FIPS mode.
 

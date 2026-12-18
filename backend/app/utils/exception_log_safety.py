@@ -35,6 +35,7 @@ class MessageFreeTracebackFilter(logging.Filter):
     """Replace a record's traceback with frames and type names only."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Replace the exception text on ``record`` with its class name so no raw failure text is logged."""
         info = record.exc_info
         if info and info[1] is not None:
             record.exc_text = format_frames_only(info[1])

@@ -41,9 +41,13 @@ class DatasetExistsError(RuntimeError):
 
 
 def make_context(
-    dataset: str, bundle: SeedBundle, tier: str | None, users: int | None, orgs: int,
+    dataset: str,
+    bundle: SeedBundle,
+    tier: str | None,
+    users: int | None,
+    orgs: int,
     password_hash: str,
-) -> Context:  # fmt: skip
+) -> Context:
     """Resolve tier or explicit user count into a build context."""
     pop = Population.load()
     if (tier is None) == (users is None):
@@ -87,9 +91,15 @@ def migration_head(engine: Engine) -> str:
 
 
 def run_build(
-    ctx: Context, engine: Engine, root: Path, *, media: str, tier: str | None,
-    os_router: OsRouter, progress: Callable[[str], None] = logger.info,
-) -> dict[str, Any]:  # fmt: skip
+    ctx: Context,
+    engine: Engine,
+    root: Path,
+    *,
+    media: str,
+    tier: str | None,
+    os_router: OsRouter,
+    progress: Callable[[str], None] = logger.info,
+) -> dict[str, Any]:
     """Build the dataset and return its manifest."""
     started = time.monotonic()
     refuse_existing(engine, ctx.dataset)
@@ -101,11 +111,19 @@ def run_build(
     out.mkdir(parents=True, exist_ok=True)
     # Before the first commit: `clean` and `reset-run` read it, so a build that dies part way
     # (a bulk error, a COPY error, Ctrl-C) can be undone with the tool instead of hand-written SQL.
-    df.write_manifest(root, ctx.dataset, {
-        "dataset": ctx.dataset, "complete": False, "tier": tier, "users": ctx.users,
-        "orgs": ctx.orgs, "media_mode": media,
-        "id_ranges": {t: [b + 1, b + counts[t]] for t, b in bases.items()},
-    })  # fmt: skip
+    df.write_manifest(
+        root,
+        ctx.dataset,
+        {
+            "dataset": ctx.dataset,
+            "complete": False,
+            "tier": tier,
+            "users": ctx.users,
+            "orgs": ctx.orgs,
+            "media_mode": media,
+            "id_ranges": {t: [b + 1, b + counts[t]] for t, b in bases.items()},
+        },
+    )
     (out / "files.jsonl").write_text("", encoding="utf-8")
     roster = RosterCollector(ctx.active_bots)
     pg = PgWriter(engine)
@@ -134,14 +152,21 @@ def run_build(
     }
     df.write_jsonl(out / "roster.jsonl", roster.rows(emails, groups))
     manifest = {
-        "dataset": ctx.dataset, "complete": True, "tier": tier, "users": ctx.users,
-        "orgs": ctx.orgs, "active_bots": ctx.active_bots, "media_mode": media,
+        "dataset": ctx.dataset,
+        "complete": True,
+        "tier": tier,
+        "users": ctx.users,
+        "orgs": ctx.orgs,
+        "active_bots": ctx.active_bots,
+        "media_mode": media,
         "seed_bundle": {"name": ctx.bundle.manifest.get("name"), "sha256": ctx.bundle.sha256},
-        "core_sha": df.core_sha(), "migration_head": migration_head(engine),
+        "core_sha": df.core_sha(),
+        "migration_head": migration_head(engine),
         "id_ranges": {t: [b + 1, b + counts[t]] for t, b in bases.items()},
-        "rows": pg.written, "documents": docs_written,
+        "rows": pg.written,
+        "documents": docs_written,
         "seconds": round(time.monotonic() - started, 1),
-    }  # fmt: skip
+    }
     df.write_manifest(root, ctx.dataset, manifest)
     return manifest
 

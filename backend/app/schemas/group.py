@@ -12,25 +12,33 @@ from app.schemas.user import UserBrief
 
 
 class GroupBase(BaseModel):
+    """The fields shared by every group schema."""
+
     name: str = Field(..., min_length=1, max_length=255)
     description: str | None = Field(None, max_length=2000)
 
 
 class GroupCreate(GroupBase):
-    pass
+    """The request body that creates a group."""
 
 
 class GroupUpdate(BaseModel):
+    """A change to a group; ``None`` fields stay unchanged."""
+
     name: str | None = Field(None, min_length=1, max_length=255)
     description: str | None = Field(None, max_length=2000)
 
 
 class GroupMemberAdd(BaseModel):
+    """The request body that adds a user to a group."""
+
     user_uuid: UUID
     role: str = Field("member", pattern="^(admin|member)$")
 
 
 class GroupMemberUpdate(BaseModel):
+    """The request body that changes a group member's role."""
+
     role: str = Field(..., pattern="^(admin|member)$")
 
 

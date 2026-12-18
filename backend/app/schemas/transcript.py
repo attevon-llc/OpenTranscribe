@@ -23,6 +23,8 @@ class SegmentSpeakerUpdate(BaseModel):
 
 
 class TranscriptSegmentBase(BaseModel):
+    """The fields shared by every transcript segment schema."""
+
     start_time: float
     end_time: float
     text: str
@@ -51,7 +53,7 @@ class TranscriptSegmentUpdate(BaseModel):
 
 
 class TranscriptSegment(TranscriptSegmentBase, UUIDBaseSchema):
-    """Transcript segment with UUID as public identifier"""
+    """Transcript segment with UUID as public identifier."""
 
     media_file_id: UUID
     speaker: Speaker | None = None

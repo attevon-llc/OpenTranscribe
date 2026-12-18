@@ -232,6 +232,8 @@ def _search_with_collapse(
         file_rerank: #1076 SQ-R — adds the file-level score arms to a FUSED response
             (their terms are in RRF units), before the backfill sets its floor from the
             result. ``None`` is the unchanged ranking.
+        service: The search service the query runs on.
+        sources: Match sources enabled for this search (``None`` means all).
 
     Returns:
         SearchResponse with grouped results.

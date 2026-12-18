@@ -270,6 +270,7 @@ class ErasureLedgerEntry(Base):
     )
 
     def __repr__(self) -> str:
+        """Render the row without personal data, for logs."""
         return (
             f"<ErasureLedgerEntry {self.uuid} {self.subject_type} "
             f"status={self.status} attempts={self.attempts}>"

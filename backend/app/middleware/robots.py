@@ -26,10 +26,12 @@ class RobotsHeaderMiddleware:
     """Pure ASGI: adds `X-Robots-Tag: noindex, nofollow` to every response under `API_PREFIX`."""
 
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the ASGI application ``app``."""
         self.app = app
         self._prefix = settings.API_PREFIX
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Add ``X-Robots-Tag: noindex, nofollow`` to responses under the guarded prefix."""
         if scope["type"] != "http" or not scope["path"].startswith(self._prefix):
             await self.app(scope, receive, send)
             return

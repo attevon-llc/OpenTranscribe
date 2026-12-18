@@ -209,6 +209,17 @@ class HybridSearchService:
                 before ranking.
             include_quarantined: The quarantine review exemption
                 (``file_availability.unavailable_list_exempt``).
+            collection_id: Id of a collection to restrict the search to, or ``None``.
+            db: Database session.
+            file_type: File types (for example ``audio`` or ``video``) to include, or ``None``.
+            file_uuid: UUID of a single file to restrict the search to, or ``None``.
+            language: Language code to filter on, or ``None``.
+            max_duration: Longest duration in seconds to include, or ``None``.
+            max_file_size: Largest file size in bytes to include, or ``None``.
+            min_duration: Shortest duration in seconds to include, or ``None``.
+            min_file_size: Smallest file size in bytes to include, or ``None``.
+            search_mode: Retrieval mode: ``hybrid``, ``semantic`` or ``keyword``.
+            sources: Match sources enabled for this search (``None`` means all).
 
         Returns:
             SearchResponse with grouped results.
@@ -550,6 +561,7 @@ class HybridSearchService:
                 404s a quarantined file for anyone the per-row review exemption does
                 not reach — so a scoped count keeps that one file's quarantined
                 documents; there is nothing left for it to hide.
+            db: Database session.
 
         Returns:
             The exact matching-chunk count, or (``count_files=True``) the

@@ -72,7 +72,8 @@ def bulk_marker_prefix(file_id: int) -> str:
 class BulkMarkerStore(Protocol):
     """The slice of ``MinIOService`` that writes a marker object."""
 
-    def upload_bytes(self, bucket: str, key: str, data: bytes, content_type: str, /) -> None: ...
+    def upload_bytes(self, bucket: str, key: str, data: bytes, content_type: str, /) -> None:
+        """Upload ``data`` as ``key`` in ``bucket``."""
 
 
 def record_bulk_export(

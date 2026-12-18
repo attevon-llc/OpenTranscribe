@@ -40,6 +40,7 @@ def coded_error(http_status: int, code: str, message: str) -> DomainError:
 
 
 def pending_expires_at(grant: SupportAccessGrant) -> datetime:
+    """Return when a pending grant stops being claimable."""
     requested = as_utc(grant.requested_at)
     assert requested is not None
     return requested + timedelta(hours=SUPPORT_ACCESS_PENDING_EXPIRY_HOURS)

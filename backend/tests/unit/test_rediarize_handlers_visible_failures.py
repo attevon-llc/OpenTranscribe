@@ -59,7 +59,7 @@ def test_temp_wav_fetch_outage_falls_back_to_the_engine_decode_with_a_traceback(
 
 
 def test_downstream_dispatch_failure_is_traced_and_the_next_stage_still_runs(monkeypatch, caplog):
-    from app.api.endpoints.files import reprocess_dispatch
+    from app.services.transcription import stage_dispatch
 
     calls: list[str] = []
 
@@ -68,7 +68,7 @@ def test_downstream_dispatch_failure_is_traced_and_the_next_stage_still_runs(mon
         if stage == "summarize":
             raise ValueError("unknown stage")
 
-    monkeypatch.setattr(reprocess_dispatch, "dispatch_task_by_name", _dispatch)
+    monkeypatch.setattr(stage_dispatch, "dispatch_task_by_name", _dispatch)
     with caplog.at_level(logging.ERROR, logger=rediarize_task.logger.name):
         rediarize_task._dispatch_downstream(["summarize", "topics"], "u-1", file_id=1, user_id=2)
 

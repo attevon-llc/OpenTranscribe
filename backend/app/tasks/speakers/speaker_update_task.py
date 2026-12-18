@@ -46,10 +46,8 @@ def _load_update_plan(
     search document needs no profile write — the same early return the pre-split
     ``_update_opensearch_profile_info`` made.
     """
-    from app.api.endpoints.speakers.speakers_profile_workflow import (
-        _load_speaker_profile_sync_payload,
-    )
     from app.services.access.uuid_helpers import get_speaker_by_uuid
+    from app.services.speakers.speakers_profile_workflow import _load_speaker_profile_sync_payload
 
     with session_scope() as db:
         speaker = get_speaker_by_uuid(db, speaker_uuid)
@@ -134,7 +132,7 @@ def _rescore_against_profile(speaker_id: int) -> dict[str, int]:
     profile, so the workflow's ``auto_create_or_assign_profile`` step has nothing
     to do and would re-resolve an assignment the user just made explicitly.
     """
-    from app.api.endpoints.speakers.speaker_update import trigger_retroactive_matching
+    from app.services.speakers.speaker_update import trigger_retroactive_matching
 
     with session_scope() as db:
         speaker = db.query(Speaker).filter(Speaker.id == speaker_id).first()
@@ -158,9 +156,7 @@ def _run_matching_step(
     Returns ``(auto_applied_count, suggested_count)``. Raises on failure so the
     caller can tell it apart from a pass that matched nothing.
     """
-    from app.api.endpoints.speakers.speakers_profile_workflow import (
-        _handle_speaker_labeling_workflow,
-    )
+    from app.services.speakers.speakers_profile_workflow import _handle_speaker_labeling_workflow
 
     result = None
     if display_name_changed and display_name and display_name.strip():
@@ -237,15 +233,13 @@ def process_speaker_update_background(
             — to step 3b here (issue #284 A2.6). Defaults to None so tasks published by
             an older API replica still unpack.
     """
-    from app.api.endpoints.speakers.speakers_profile_workflow import _clear_video_cache_for_speaker
-    from app.api.endpoints.speakers.speakers_profile_workflow import (
-        _handle_profile_embedding_updates,
-    )
-    from app.api.endpoints.speakers.speakers_profile_workflow import _load_profile_speaker_names
-    from app.api.endpoints.speakers.speakers_profile_workflow import _push_speaker_display_names
-    from app.api.endpoints.speakers.speakers_profile_workflow import _push_speaker_profile_info
-    from app.api.endpoints.speakers.speakers_profile_workflow import _update_opensearch_speaker_name
     from app.services.speaker_matching.speaker_match_errors import SuggestionSyncIncompleteError
+    from app.services.speakers.speakers_profile_workflow import _clear_video_cache_for_speaker
+    from app.services.speakers.speakers_profile_workflow import _handle_profile_embedding_updates
+    from app.services.speakers.speakers_profile_workflow import _load_profile_speaker_names
+    from app.services.speakers.speakers_profile_workflow import _push_speaker_display_names
+    from app.services.speakers.speakers_profile_workflow import _push_speaker_profile_info
+    from app.services.speakers.speakers_profile_workflow import _update_opensearch_speaker_name
     from app.utils.websocket_notify import send_ws_event
     from app.utils.websocket_notify import send_ws_event_for_file
 

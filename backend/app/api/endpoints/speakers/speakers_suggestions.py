@@ -15,8 +15,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps_context import get_current_context
 from app.api.endpoints.auth import get_current_active_user
-from app.api.endpoints.speakers.speakers_profile_workflow import _get_media_file_uuid
-from app.api.endpoints.speakers.speakers_profile_workflow import _handle_profile_embedding_updates
 from app.api.error_handlers import ErrorHandler
 from app.api.hold_refusal import refuse_if_frozen
 from app.core.exceptions import DomainError
@@ -36,6 +34,8 @@ from app.services.speakers.speaker_cleanup import reconcile_speaker_impact
 from app.services.speakers.speaker_identity_moves import detach_from_cluster
 from app.services.speakers.speaker_identity_rules import lift_profile_blacklist
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
+from app.services.speakers.speakers_profile_workflow import _get_media_file_uuid
+from app.services.speakers.speakers_profile_workflow import _handle_profile_embedding_updates
 from app.utils.speaker_identity_detail import ORIGIN_ACCEPTED_SUGGESTION
 from app.utils.speaker_identity_detail import ORIGIN_PROFILE_CREATED
 from app.utils.speaker_identity_source import after_unlink

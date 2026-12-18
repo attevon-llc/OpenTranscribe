@@ -191,6 +191,12 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         1,
         "watch-source scan-completion event; identifies a WatchSource, never a MediaFile",
     ),
+    "services/speaker_matching/speaker_match_notify.py::send_bulk_update_notification": (
+        1,
+        "the speakers_bulk_updated event carries a speaker display_name and a "
+        "count but no media_file_id at all: a genuinely corpus-wide bulk "
+        "operation across many speakers/files, not tied to one file",
+    ),
 }
 
 #: (expected_count, written reason) per ``"<path>::<function>"`` key, for the raw
@@ -221,13 +227,6 @@ _RAW_PUBLISH_ALLOWLIST: dict[str, tuple[int, str]] = {
         "carry file identity must come with a matching allowlist change, "
         "which is the point where a reviewer is forced to ask whether it "
         "needs the guard.",
-    ),
-    "api/websockets.py::publish_notification": (
-        1,
-        "generic publish helper; its one caller (speaker_update.py's "
-        "speakers_bulk_updated event) carries a speaker display_name and a "
-        "count but no media_file_id at all — a genuinely corpus-wide bulk "
-        "operation across many speakers/files, not tied to one file",
     ),
 }
 

@@ -122,10 +122,8 @@ forbidden_modules = ["app.api"]
 allow_indirect_imports = false
 unmatched_ignore_imports_alerting = "error"
 ignore_imports = [
-  "app.tasks.diarization.rediarize_task -> app.api.endpoints.files.reprocess_dispatch",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_merge_task -> app.api.endpoints.speakers.speakers_merge",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_update_task -> app.api.endpoints.speakers.speaker_update",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_update_task -> app.api.endpoints.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
+  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speaker_update",  # upward import, function level: removal planned (layering)
+  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -212,10 +210,8 @@ ignore_imports = [
   "app.services.transcription.transcription_retry -> app.tasks.transcription.hooks",  # upward import, function level: removal planned (layering)
   "app.services.transcription.transcription_retry -> app.tasks.transcription.notifications",  # upward import, function level: removal planned (layering)
   "app.services.watch_sources.fs_events.dispatcher -> app.tasks.watch_sources.watch_source_tasks",  # deliberate late binding: Celery task lookup
-  "app.tasks.diarization.rediarize_task -> app.api.endpoints.files.reprocess_dispatch",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_merge_task -> app.api.endpoints.speakers.speakers_merge",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_update_task -> app.api.endpoints.speakers.speaker_update",  # upward import, function level: removal planned (layering)
-  "app.tasks.speakers.speaker_update_task -> app.api.endpoints.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
+  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speaker_update",  # upward import, function level: removal planned (layering)
+  "app.tasks.speakers.speaker_update_task -> app.services.speakers.speakers_profile_workflow",  # upward import, function level: removal planned (layering)
   "app.utils.benchmark_timing -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.utils.db_helpers -> app.models.media",  # upward import, module level: removal planned (layering)
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup

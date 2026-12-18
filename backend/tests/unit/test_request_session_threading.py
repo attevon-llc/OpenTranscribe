@@ -88,32 +88,32 @@ def test_the_run_store_reads_recent_runs_through_the_given_session():
 
 
 def test_owner_ids_resolve_through_the_given_session():
-    from app.api.endpoints.files import reprocess_dispatch
+    from app.services.transcription import stage_dispatch
 
     db = MagicMock()
     media_file = MagicMock(id=11, user_id=4)
     with patch(
         "app.services.access.uuid_helpers.get_file_by_uuid", return_value=media_file
     ) as lookup:
-        assert reprocess_dispatch._owner_ids("f-uuid", None, None, db) == (11, 4)
+        assert stage_dispatch._owner_ids("f-uuid", None, None, db) == (11, 4)
 
     assert lookup.call_args.args[0] is db
 
 
 def test_the_named_stage_dispatch_hands_its_session_to_the_stage(monkeypatch):
-    from app.api.endpoints.files import reprocess_dispatch
     from app.core.pipeline_stages import ReprocessStage
+    from app.services.transcription import stage_dispatch
 
     seen: list[object] = []
     monkeypatch.setitem(
-        reprocess_dispatch.STAGE_DISPATCHERS,
+        stage_dispatch.STAGE_DISPATCHERS,
         ReprocessStage.SEARCH_INDEXING,
         lambda file_uuid, file_id, user_id, db: seen.append(db),
     )
     monkeypatch.delenv("SKIP_CELERY", raising=False)
     db = MagicMock()
 
-    reprocess_dispatch.dispatch_task_by_name("search_indexing", "f", db=db)
+    stage_dispatch.dispatch_task_by_name("search_indexing", "f", db=db)
 
     assert seen == [db]
 

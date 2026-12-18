@@ -57,8 +57,8 @@ TASK_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     "tasks/speakers/speaker_update_task.py::process_speaker_update_background": (
         "tasks/speakers/speaker_update_task.py::_run_matching_step",
         "tasks/speakers/speaker_update_task.py::_rescore_against_profile",
-        "api/endpoints/speakers/speaker_update.py::trigger_retroactive_matching",
-        "api/endpoints/speakers/speaker_update.py::_load_candidates",
+        "services/speakers/speaker_update.py::trigger_retroactive_matching",
+        "services/speakers/speaker_update.py::_load_candidates",
         "services/speakers/speaker_label_queries.py::candidate_speaker_rows",
     ),
     # Recovered titles never overwrite a held file's.

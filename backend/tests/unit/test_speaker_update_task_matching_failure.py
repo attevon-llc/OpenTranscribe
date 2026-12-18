@@ -16,8 +16,8 @@ import pytest
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.api.endpoints.speakers import speakers_profile_workflow as spk
 from app.models.speaker import Speaker
+from app.services.speakers import speakers_profile_workflow as spk
 from app.tasks.speakers import speaker_update_task as spt
 
 

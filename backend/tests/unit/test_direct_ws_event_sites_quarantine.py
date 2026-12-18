@@ -270,7 +270,7 @@ def _run_speaker_merge(db, monkeypatch, *, quarantined: bool) -> list[tuple]:
         ("_reconcile_speakers_after_merge", lambda *a, **k: None),
         ("_refresh_analytics_after_merge", lambda *a, **k: None),
     ):
-        monkeypatch.setattr(f"app.api.endpoints.speakers.speakers_merge.{name}", stub)
+        monkeypatch.setattr(f"app.services.speakers.speaker_merge_steps.{name}", stub)
     monkeypatch.setattr(smt, "session_scope", lambda: _yield_session(db))
     sent: list[tuple] = []
     monkeypatch.setattr("app.utils.websocket_notify.send_ws_event", _capturing_send_ws_event(sent))
@@ -322,7 +322,7 @@ def _run_speaker_update(db, monkeypatch, *, quarantined: bool) -> list[tuple]:
     db.add(speaker)
     db.commit()
 
-    workflow = "app.api.endpoints.speakers.speakers_profile_workflow"
+    workflow = "app.services.speakers.speakers_profile_workflow"
     for name, stub in (
         ("_handle_profile_embedding_updates", lambda *a, **k: None),
         ("_update_opensearch_speaker_name", lambda *a, **k: None),

@@ -716,10 +716,10 @@ class TestProfileOrgStamping:
 
     def test_speakers_helper_creates_profile_with_speaker_org(self, two_orgs):
         """speakers.py create-new-profile paths inherit the SPEAKER's tenant."""
-        from app.api.endpoints.speakers.speakers_profile_workflow import (
+        from app.models.speaker import SpeakerProfile
+        from app.services.speakers.speakers_profile_workflow import (
             _handle_create_new_profile_action,
         )
-        from app.models.speaker import SpeakerProfile
 
         w = two_orgs
         _handle_create_new_profile_action(w.speaker_a, "Org Speaker", w.user_a, w.db)

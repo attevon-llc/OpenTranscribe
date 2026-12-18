@@ -55,7 +55,7 @@ def _session_of(db):
 def test_a_merged_speakers_averaged_voiceprint_keeps_the_files_organization(
     privacy_world, cluster, normal_user, monkeypatch, in_org
 ):
-    from app.api.endpoints.speakers.speakers_merge import _merge_speaker_embeddings
+    from app.services.speakers.speaker_merge_steps import _merge_speaker_embeddings
     from tests.fixtures.speaker_cleanup_seams import make_speaker
 
     org_id = privacy_world.new_org().id if in_org else None

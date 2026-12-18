@@ -416,9 +416,9 @@ def test_the_scan_sees_the_known_writers():
         "services/speakers/speaker_identity_moves.py::join_cluster_identity",
         "services/speakers/speaker_identity_moves.py::unlink_from_profile",
         "api/endpoints/speakers/speakers_suggestions.py::_accept_speaker_profile_match",
-        "api/endpoints/speakers/speaker_update.py::_apply_high_confidence_match",
+        "services/speakers/speaker_update.py::_apply_high_confidence_match",
         # the writers of a recommendation
-        "api/endpoints/speakers/speaker_update.py::_persist_match_results",
+        "services/speakers/speaker_update.py::_persist_match_results",
         "services/speaker_matching/match_handling.py::handle_no_speaker_match",
         "tasks/speakers/speaker_identification_task.py::_store_speaker_predictions",
         "scripts/batch_speaker_matching.py::batch_process_speaker_matches",

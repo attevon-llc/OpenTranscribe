@@ -18,6 +18,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from http_only import http_opener
+
 OK, USAGE, NO_PROJECT, WRONG_PROJECT, SCHEMA, STALE_CODE = 0, 2, 20, 21, 22, 23
 UNHEALTHY, MISSING_SETTING, MISSING_ASSET, MISSING_ENV, DOCKER = 24, 25, 26, 27, 28
 CODE_NAMES = {
@@ -33,16 +35,7 @@ CODE_NAMES = {
     DOCKER: 'DOCKER',
 }
 
-# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
-_HTTP_OPENER = urllib.request.OpenerDirector()
-for _handler in (
-    urllib.request.HTTPHandler,
-    urllib.request.HTTPSHandler,
-    urllib.request.HTTPRedirectHandler,
-    urllib.request.HTTPDefaultErrorHandler,
-    urllib.request.HTTPErrorProcessor,
-):
-    _HTTP_OPENER.add_handler(_handler())
+_HTTP_OPENER = http_opener()
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ALEMBIC_HEAD = REPO_ROOT / 'scripts' / 'release-tests' / 'lib' / 'alembic-head.py'

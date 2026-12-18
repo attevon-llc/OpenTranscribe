@@ -20,31 +20,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
-_HTTP_OPENER = urllib.request.OpenerDirector()
-for _handler in (
-    urllib.request.HTTPHandler,
-    urllib.request.HTTPSHandler,
-    urllib.request.HTTPRedirectHandler,
-    urllib.request.HTTPDefaultErrorHandler,
-    urllib.request.HTTPErrorProcessor,
-):
-    _HTTP_OPENER.add_handler(_handler())
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from http_only import HttpRequest, http_opener
 
-
-class _HttpRequest(urllib.request.Request):
-    """A request that refuses any URL that is not http(s), so ``file:`` and the like never open."""
-
-    def __init__(
-        self,
-        url: str,
-        data: bytes | None = None,
-        headers: dict[str, str] | None = None,
-        method: str | None = None,
-    ) -> None:
-        if urllib.parse.urlsplit(url).scheme not in ('http', 'https'):
-            raise ValueError(f'refusing a non-HTTP URL: {url}')
-        super().__init__(url, data=data, headers=headers or {}, method=method)
+_HTTP_OPENER = http_opener()
 
 
 DEFAULT_ROUTES_DIR = Path(__file__).resolve().parents[2] / 'frontend' / 'src' / 'routes'
@@ -71,7 +50,7 @@ def discover_routes(routes_dir: Path) -> list[str]:
 
 def _get_json(url: str, *, data: bytes | None = None, headers: dict[str, str] | None = None) -> Any:
     """Fetch *url* and decode its JSON body; refuses anything but an http(s) URL."""
-    with _HTTP_OPENER.open(_HttpRequest(url, data=data, headers=headers), timeout=30) as resp:
+    with _HTTP_OPENER.open(HttpRequest(url, data=data, headers=headers), timeout=30) as resp:
         return json.load(resp)
 
 

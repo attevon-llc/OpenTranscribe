@@ -41,6 +41,9 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from http_only import http_opener
+
 EXIT_OK, EXIT_FAILED, EXIT_UNREACHABLE = 0, 1, 3
 DEFAULT_BASE_URL = 'https://docs.opentranscribe.app'
 DEFAULT_REPO = 'attevon-llc/OpenTranscribe'
@@ -53,17 +56,7 @@ KEY_PAGE_IDS = (
 )
 PASS, FAIL, PENDING = 'PASS', 'FAIL', 'PENDING'
 
-# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
-_HTTP_OPENER = urllib.request.OpenerDirector()
-for _handler in (
-    urllib.request.HTTPHandler,
-    urllib.request.HTTPSHandler,
-    urllib.request.HTTPRedirectHandler,
-    urllib.request.HTTPDefaultErrorHandler,
-    urllib.request.HTTPErrorProcessor,
-):
-    _HTTP_OPENER.add_handler(_handler())
-_HTTP_OPENER.addheaders = [('User-Agent', 'opentranscribe-docs-live-check')]
+_HTTP_OPENER = http_opener('opentranscribe-docs-live-check')
 
 
 class UnreachableError(Exception):

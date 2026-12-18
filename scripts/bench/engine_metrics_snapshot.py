@@ -55,6 +55,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any, cast
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from http_only import http_opener
+
 SCORE_SCHEMA = 'ot-parity-score/v1'
 DECIMALS = 6
 _PCIE_MEMORY = ('pinned', 'pageable', 'upstream')
@@ -68,12 +71,7 @@ class InputError(Exception):
     """Bad input: exit code 2."""
 
 
-# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
-_HTTP_OPENER = urllib.request.OpenerDirector()
-_HTTP_OPENER.add_handler(urllib.request.HTTPHandler())
-_HTTP_OPENER.add_handler(urllib.request.HTTPSHandler())
-_HTTP_OPENER.add_handler(urllib.request.HTTPDefaultErrorHandler())
-_HTTP_OPENER.add_handler(urllib.request.HTTPErrorProcessor())
+_HTTP_OPENER = http_opener()
 
 
 def scrape(url: str, timeout: float = _SCRAPE_TIMEOUT_S) -> str:

@@ -46,6 +46,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from http_only import HttpRequest, http_opener
 
 #: The same sentence in several languages. Cross-lingual similarity is computed
 #: against ENGLISH, so these must stay translations of it rather than merely being
@@ -106,36 +110,12 @@ MULTILINGUAL = {
 
 logger = logging.getLogger(__name__)
 
-# build_opener's defaults include file: and ftp: handlers; only http(s) is wanted here.
-_HTTP_OPENER = urllib.request.OpenerDirector()
-for _handler in (
-    urllib.request.HTTPHandler,
-    urllib.request.HTTPSHandler,
-    urllib.request.HTTPRedirectHandler,
-    urllib.request.HTTPDefaultErrorHandler,
-    urllib.request.HTTPErrorProcessor,
-):
-    _HTTP_OPENER.add_handler(_handler())
-
-
-class _HttpRequest(urllib.request.Request):
-    """A request that refuses any URL that is not http(s), so ``file:`` and the like never open."""
-
-    def __init__(
-        self,
-        url: str,
-        data: bytes | None = None,
-        headers: dict[str, str] | None = None,
-        method: str | None = None,
-    ) -> None:
-        if urllib.parse.urlsplit(url).scheme not in ('http', 'https'):
-            raise ValueError(f'refusing a non-HTTP URL: {url}')
-        super().__init__(url, data=data, headers=headers or {}, method=method)
+_HTTP_OPENER = http_opener()
 
 
 def _request(url: str, method: str = 'GET', body: dict | None = None, timeout: int = 60):
     data = json.dumps(body).encode() if body is not None else None
-    req = _HttpRequest(url, data=data, method=method, headers={'Content-Type': 'application/json'})
+    req = HttpRequest(url, data=data, method=method, headers={'Content-Type': 'application/json'})
     try:
         with _HTTP_OPENER.open(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode())
@@ -291,7 +271,7 @@ def check_availability(short_name: str, version: str = '1.0.1') -> dict:
         ('zip', f'{prefix}/sentence-transformers_{short_name}-{version}-torch_script.zip'),
         ('config', f'{prefix}/config.json'),
     ):
-        req = _HttpRequest(url, method='HEAD')
+        req = HttpRequest(url, method='HEAD')
         try:
             with _HTTP_OPENER.open(req, timeout=30) as resp:
                 outcome[label] = resp.status

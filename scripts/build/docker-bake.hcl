@@ -4,7 +4,7 @@
 # Read by scripts/lib/component-platforms.sh (so by `docker-build-push.sh list-platforms` and
 # `engine-image-build.sh`) through `docker buildx bake -f scripts/build/docker-bake.hcl --print`,
 # which evaluates this file and needs no daemon, so the component table has one home. The matrix
-# also defines an implicit group named `engine` that lists its legs in matrix order. Leg tags, index assembly, signing and
+# also defines an implicit group named `engines` that lists its legs in matrix order. Leg tags, index assembly, signing and
 # scans stay in shell (scripts/lib/component-builds.sh, scripts/lib/docker-build-push/).
 #
 # Docs: https://docs.docker.com/build/bake/reference/ (target, inherits, matrix, labels),
@@ -28,7 +28,7 @@ target "_capability_multiarch" {
 }
 
 group "default" {
-  targets = ["backend", "lite", "frontend", "docs", "engine"]
+  targets = ["backend", "lite", "frontend", "docs", "engines"]
 }
 
 # The backend: one Dockerfile, two targets (backend/Dockerfile.prod).
@@ -67,7 +67,9 @@ target "docs" {
 # also runs Ada); `engine-lite` is the CPU image for lite mode and arm64 hosts; the four
 # per-family images select speakrs' PTX tier for that family. Each is its own repository,
 # `opentranscribe-<name>`, because one repository's index cannot span two images of one platform.
-target "engine" {
+# The block is `engines`, not `engine`: a matrix block also defines a group of its own name, and
+# `bake engine` must build the one leg named engine, not the group of all six.
+target "engines" {
   name       = leg.name
   matrix     = {
     leg = [

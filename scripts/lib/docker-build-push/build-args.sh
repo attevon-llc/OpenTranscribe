@@ -122,6 +122,10 @@ assemble_capability_index() {
     shift
     local legs=("$@")
 
+    if [ "${DRY_RUN}" = "true" ]; then
+        print_info "DRY_RUN=true — not assembling ${repo}:${VERSION_FULL}"
+        return 0
+    fi
     if [ "${BUILD_MODE}" = "local" ]; then
         print_info "local mode — skipping index assembly for ${repo} (nothing was pushed to assemble from)"
         return 0
@@ -178,8 +182,7 @@ build_frontend_identity_args() {
     printf '%s\n' "--build-arg" "APK_SECURITY_REFRESH=${OT_APK_SECURITY_REFRESH:-$(date -u +%Y-%m-%d)}"
 }
 
-# Announce what a build is about to do, and short-circuit under DRY_RUN.
-# Returns 1 when the caller should skip the actual build.
+# Announce what a build is about to do. Under DRY_RUN the legs print `bake --print` instead of building.
 build_announce() {
     local what="$1" component="$2"
     print_info "${what}: mode=${BUILD_MODE} platforms=$(build_platforms "${component}") version=${VERSION_FULL}"
@@ -187,8 +190,7 @@ build_announce() {
         print_info "  local mode — loading into the local daemon, pushing NOTHING"
     fi
     if [ "${DRY_RUN}" = "true" ]; then
-        print_warning "  DRY_RUN=true — not building"
-        return 1
+        print_warning "  DRY_RUN=true — printing the resolved Bake definition (bake --print), not building"
     fi
     return 0
 }

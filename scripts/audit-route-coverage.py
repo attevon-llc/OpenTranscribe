@@ -66,6 +66,7 @@ import os
 import pathlib
 import re
 import sys
+from collections.abc import Callable
 
 _REPO = pathlib.Path(__file__).resolve().parent.parent
 _BACKEND = _REPO / 'backend'
@@ -91,6 +92,7 @@ _ENV_ROUNDS = 4
 #: collapse to a wildcard. A parametrize table crossed with a base constant is otherwise a
 #: combinatorial explosion for no gain in truth.
 _EXPAND_CAP = 32
+_HELPER_DEPTH = 3  # helper calls followed before a URL counts as unknown
 
 
 def _load_app():
@@ -133,6 +135,10 @@ class _Env:
         #: ``def _segment_url(a, b): return f"{FILES}/{a}/transcript/segments/{b}"`` — the
         #: URLs a helper (or fixture) can return, with its parameters as wildcards.
         self.helpers: dict[str, set[str]] = {}
+        self.helper_defs: dict[str, tuple[list[str], list[ast.expr]]] = {}
+        self.row_attrs: dict[str, set[str]] = {}
+        self.imports: Callable[[str, str], set[str]] | None = None
+        self.depth = 0
 
     def bind(self, name: str, values: set[str]) -> None:
         if values:
@@ -145,6 +151,9 @@ class _Env:
         inner.tables = self.tables
         inner.aliases = self.aliases
         inner.helpers = self.helpers
+        inner.helper_defs = self.helper_defs
+        inner.row_attrs = self.row_attrs
+        inner.imports = self.imports
         return inner
 
 
@@ -160,8 +169,14 @@ def _strings(node: ast.expr | None, env: _Env) -> set[str]:
         return _strings(node.value, env)
     if isinstance(node, ast.JoinedStr):
         return _expand_joined(node, env)
+    if isinstance(node, ast.Attribute):
+        if node.attr in env.row_attrs:
+            return set(env.row_attrs[node.attr])
+        if isinstance(node.value, ast.Name) and node.value.id in {'self', 'cls'}:
+            return set(env.names.get(node.attr, ()))
+        return set()
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-        return set(env.helpers.get(node.func.id, ()))
+        return _helper_result(node, env)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         left, right = _strings(node.left, env), _strings(node.right, env)
         if not left or not right or len(left) * len(right) > _EXPAND_CAP:
@@ -175,6 +190,31 @@ def _strings(node: ast.expr | None, env: _Env) -> set[str]:
         if node.func.attr in {'lstrip', 'rstrip', 'strip'}:
             return _strings(node.func.value, env)
     return set()
+
+
+def _helper_result(call: ast.Call, env: _Env) -> set[str]:
+    """What a URL-builder helper returns for *call*, its parameters taking the call's literals."""
+    definition = env.helper_defs.get(call.func.id) if isinstance(call.func, ast.Name) else None
+    if definition is None:
+        return set()
+    params, returns = definition
+    bound: dict[str, set[str]] = {}
+    for index, param in enumerate(params):
+        argument = call.args[index] if index < len(call.args) else None
+        for keyword in call.keywords:
+            if keyword.arg == param:
+                argument = keyword.value
+        literal = _strings(argument, env) if isinstance(argument, ast.Constant) else set()
+        bound[param] = literal or {_WILD}
+    if env.depth >= _HELPER_DEPTH:  # a helper that calls itself resolves to unknown
+        return {_WILD}
+    inner = env.scoped([])
+    inner.names.update(bound)
+    inner.depth = env.depth + 1
+    out: set[str] = set()
+    for value in returns:
+        out |= _strings(value, inner)
+    return out
 
 
 def _expand_joined(node: ast.JoinedStr, env: _Env) -> set[str]:
@@ -274,12 +314,17 @@ def _collect_helpers(node: ast.FunctionDef | ast.AsyncFunctionDef, env: _Env) ->
     params = [a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)]
     inner = env.scoped(params)
     returned: set[str] = set()
-    for statement in ast.walk(node):
-        if isinstance(statement, ast.Return) and statement.value is not None:
-            returned |= _strings(statement.value, inner)
+    returns = [
+        statement.value
+        for statement in ast.walk(node)
+        if isinstance(statement, ast.Return) and statement.value is not None
+    ]
+    for value in returns:
+        returned |= _strings(value, inner)
     if not returned:
         return
     env.helpers.setdefault(node.name, set()).update(returned)
+    env.helper_defs[node.name] = (params, returns)
     # A fixture is injected by NAME, so it also has to resolve as a bare name.
     decorators = ' '.join(ast.dump(d) for d in node.decorator_list)
     if "'fixture'" in decorators:
@@ -305,6 +350,9 @@ def _collect_bindings(tree: ast.AST, env: _Env) -> None:
                     env.aliases.setdefault(target.id, set()).update(verbs)
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             env.bind(node.target.id, _strings(node.value, env))
+        elif isinstance(node, ast.ImportFrom) and node.module and env.imports is not None:
+            for alias in node.names:
+                env.bind(alias.asname or alias.name, env.imports(node.module, alias.name))
         elif (isinstance(node, ast.For | ast.AsyncFor) and isinstance(node.target, ast.Name)) or (
             isinstance(node, ast.comprehension) and isinstance(node.target, ast.Name)
         ):
@@ -313,8 +361,68 @@ def _collect_bindings(tree: ast.AST, env: _Env) -> None:
             _collect_parametrize(node, env)
 
 
-def _build_env(tree: ast.AST) -> _Env:
+def _module_constants(backend: pathlib.Path) -> Callable[[str, str], set[str]]:
+    """``(module, name) -> strings`` for a constant a test module imports (one hop)."""
+    cache: dict[pathlib.Path, _Env | None] = {}
+
+    def read(path: pathlib.Path) -> _Env | None:
+        if path not in cache:
+            try:
+                cache[path] = _build_env(ast.parse(path.read_text(errors='ignore')))
+            except (OSError, SyntaxError):
+                cache[path] = None
+        return cache[path]
+
+    def resolve(module: str, name: str) -> set[str]:
+        relative = pathlib.Path(*module.split('.')).with_suffix('.py')
+        for root in (backend, backend / 'tests'):
+            if (root / relative).is_file() and (env := read(root / relative)) is not None:
+                return set(env.names.get(name, ()))
+        return set()
+
+    return resolve
+
+
+def _table_rows(tree: ast.AST) -> list[dict[str, set[str]]]:
+    """Each ``Route("n", "POST", "/api/x")`` row of a table, keeping its own method and path."""
+    fields: dict[str, list[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            names = [
+                s.target.id
+                for s in node.body
+                if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)
+            ]
+            if {'method', 'path'} <= set(names):
+                fields[node.name] = names
+    rows: list[dict[str, set[str]]] = []
+    plain = _Env()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.List | ast.Tuple)):
+            continue
+        for call in node.value.elts:
+            if not (
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Name)
+                and call.func.id in fields
+            ):
+                continue
+            named = dict(zip(fields[call.func.id], call.args, strict=False))
+            named |= {k.arg: k.value for k in call.keywords if k.arg}
+            row = {key: _strings(named[key], plain) for key in ('method', 'path') if key in named}
+            if row.get('method') and row.get('path'):
+                rows.append(row)
+    return rows
+
+
+def _build_env(
+    tree: ast.AST,
+    imports: Callable[[str, str], set[str]] | None = None,
+    row_attrs: dict[str, set[str]] | None = None,
+) -> _Env:
     env = _Env()
+    env.imports = imports
+    env.row_attrs = row_attrs or {}
     for _ in range(_ENV_ROUNDS):
         before = (
             {name: set(values) for name, values in env.names.items()},
@@ -390,10 +498,24 @@ def _candidate_paths(text: str) -> list[tuple[str, ...]]:
     return out
 
 
-def _evidence_from_source(source: str) -> set[_Evidence]:
+#: Marks evidence whose base is unresolved (``f"{base}/main.m3u8"``): the rest are the trailing segments.
+_PREFIX = '\x01'
+
+#: A base in front of one of these first segments is only a host.
+_ROOTS = frozenset({'api', 'scim', 'health', 'metrics'})
+
+
+def _evidence_from_source(source: str, backend: pathlib.Path = _BACKEND) -> set[_Evidence]:
     """Every ``(method, path)`` an HTTP client call in *source* could issue."""
     tree = ast.parse(source)
-    env = _build_env(tree)
+    imports = _module_constants(backend)
+    evidence = _calls_evidence(tree, _build_env(tree, imports))
+    for row in _table_rows(tree):
+        evidence |= _calls_evidence(tree, _build_env(tree, imports, row))
+    return evidence
+
+
+def _calls_evidence(tree: ast.AST, env: _Env) -> set[_Evidence]:
     evidence: set[_Evidence] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -403,10 +525,22 @@ def _evidence_from_source(source: str) -> set[_Evidence]:
             continue
         verbs, url_node = target
         for text in _strings(url_node, env):
-            for segments in _candidate_paths(text):
+            for segments in _paths_of(text):
                 for verb in verbs:
                     evidence.add((verb, segments))
     return evidence
+
+
+def _paths_of(text: str) -> list[tuple[str, ...]]:
+    """Candidate paths of *text*; an unresolved base yields a prefix-marked trailing path."""
+    if text.startswith(_WILD + '/'):
+        tail = _candidate_paths(text)[0][1:]
+        if tail and tail[0] in _ROOTS:  # ``f"{backend_url}/api/x"``: the base is only a host
+            return _candidate_paths(text)
+        if any(_WILD not in seg for seg in tail):
+            return [(_PREFIX, *tail)]
+        return []
+    return _candidate_paths(text)
 
 
 def _segments_match(route: tuple[str, ...], candidate: tuple[str, ...]) -> bool:
@@ -424,16 +558,24 @@ def _segments_match(route: tuple[str, ...], candidate: tuple[str, ...]) -> bool:
     ``/api/files/`` — including the ones a test was asserting are **404/removed**, so a
     test proving a route is gone counted as coverage for routes that exist.
     """
+    if candidate and candidate[0] == _PREFIX:
+        tail = candidate[1:]
+        return len(route) > len(tail) + 1 and _segments_match(route[-len(tail) :], tail)
     if len(route) != len(candidate):
         return False
     for r_seg, c_seg in zip(route, candidate, strict=True):
         r_is_param = r_seg.startswith('{') and r_seg.endswith('}')
         if _WILD in c_seg:
-            if not r_is_param:
+            if not (r_is_param or '{' in r_seg):
                 return False
             continue
         if r_is_param:
             continue  # route parameter: any single concrete segment
+        if '{' in r_seg:  # a part-parameter segment such as ``{number}.m4s``
+            pattern = re.escape(r_seg).replace(r'\{', '{')
+            if not re.fullmatch(re.sub(r'\{[^}]*\}', '[^/]+', pattern), c_seg):
+                return False
+            continue
         if r_seg != c_seg:
             return False
     return True
@@ -446,9 +588,17 @@ def _method_matches(route_method: str, evidence_method: str | None) -> bool:
 
 def _covered(method: str, path: str, evidence: dict[int, list[_Evidence]]) -> bool:
     segments = tuple((path.rstrip('/') or '/').split('/'))
+    same_length = evidence.get(len(segments), ())
+    prefixed = (
+        item
+        for length, items in evidence.items()
+        if length < len(segments)
+        for item in items
+        if item[1][0] == _PREFIX
+    )
     return any(
         _method_matches(method, ev_method) and _segments_match(segments, ev_segments)
-        for ev_method, ev_segments in evidence.get(len(segments), ())
+        for ev_method, ev_segments in (*same_length, *prefixed)
     )
 
 

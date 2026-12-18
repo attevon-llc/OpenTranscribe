@@ -350,7 +350,7 @@ def tested(root: Path, roots: tuple[str, ...]) -> dict[int, list[Any]]:
         if not any(n in text for n in needles):
             continue
         try:
-            items = audit._evidence_from_source(text)
+            items = audit._evidence_from_source(text, backend=root / 'backend')
         except SyntaxError as exc:
             msg = f'{file} does not parse: {exc}'
             raise bl.ScanError(msg) from exc

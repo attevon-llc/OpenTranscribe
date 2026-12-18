@@ -1,6 +1,7 @@
 ---
 title: "Harden PostgreSQL, Redis and OpenSearch"
 description: "Harden PostgreSQL, Redis and OpenSearch"
+---
 
 Part of [Production Deployment & Hardening Guide](./production-deployment.md).
 

@@ -18,6 +18,7 @@ from app.models.speaker import SpeakerProfile
 from app.services.live import profile_scope_queries as live_queries
 from app.services.privacy import consent_record_queries as consent
 from app.services.privacy import profile_consent_gate as gate
+from app.services.privacy import profile_consent_queries
 from tests.fixtures.tag_world import make_user
 
 pytestmark = pytest.mark.unit
@@ -58,7 +59,9 @@ def test_the_candidate_filter_reads_speaker_profile_by_primary_key(db_session, w
 
 
 def test_the_single_profile_read_uses_the_primary_key(db_session, world):
-    plan = explain_last(db_session, lambda: gate.profile_state(db_session, world.id), forced=True)
+    plan = explain_last(
+        db_session, lambda: profile_consent_queries.profile_state(db_session, world.id), forced=True
+    )
 
     assert_index_used(plan, "speaker_profile_pkey")
 

@@ -190,6 +190,11 @@ def organization_uuid(db: Session, organization_id: int) -> str | None:
     return str(value) if value is not None else None
 
 
+def profile_by_id(db: Session, profile_id: int) -> SpeakerProfile | None:
+    """A speaker profile by primary key, or None."""
+    return db.execute(select(_P).where(_P.id == profile_id)).scalar_one_or_none()
+
+
 def user_by_uuid(db: Session, user_uuid: uuid_pkg.UUID) -> User | None:
     """A user by public uuid (unique index), or None."""
     return db.execute(select(User).where(User.uuid == user_uuid)).scalar_one_or_none()

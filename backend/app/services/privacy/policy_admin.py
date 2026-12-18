@@ -18,13 +18,9 @@ import uuid as uuid_pkg
 from typing import TYPE_CHECKING
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-
 import app.core.constants.privacy as privacy_constants
 from app.auth.audit_events import AuditOutcome
 from app.core.env import parse_bool
-from app.models.organization import Organization
 from app.models.organization_policy import OrganizationPolicy
 from app.models.prompt import UserSetting
 from app.schemas.privacy import InstancePrivacyPolicy
@@ -34,6 +30,7 @@ from app.schemas.privacy import OrgPolicyUpdate
 from app.schemas.privacy import PrivacyDecision
 from app.schemas.privacy import RedactionFloorOut
 from app.schemas.privacy import UserLockLayer
+from app.services.privacy import policy_admin_queries
 from app.services.privacy import settings_registry
 from app.services.privacy.label_reindex import ResyncScope
 from app.services.privacy.label_reindex import request_label_resync
@@ -88,17 +85,14 @@ def organization_uuid(db: Session, organization_id: int | None) -> uuid_pkg.UUID
     """The public uuid of ``organization_id``; ``None`` for no organization or an unknown id."""
     if organization_id is None:
         return None
-    return db.scalar(select(Organization.uuid).where(Organization.id == organization_id))
+    return policy_admin_queries.organization_public_uuid(db, organization_id)
 
 
 def read_user_switch(db: Session, user_id: int) -> bool:
     """The person's own voiceprint switch (default on; a stored NULL reads as off)."""
-    row = db.execute(
-        select(UserSetting.setting_value).where(
-            UserSetting.user_id == user_id,
-            UserSetting.setting_key == privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-        )
-    ).first()
+    row = policy_admin_queries.user_setting_value(
+        db, user_id, privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY
+    )
     return True if row is None else parse_bool(row[0], True)
 
 
@@ -106,12 +100,9 @@ def write_user_switch(db: Session, user_id: int, enabled: bool) -> None:
     """Store the person's own voiceprint switch and commit."""
     changed = read_user_switch(db, user_id) != enabled
     value = "true" if enabled else "false"
-    row = db.execute(
-        select(UserSetting).where(
-            UserSetting.user_id == user_id,
-            UserSetting.setting_key == privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY,
-        )
-    ).scalar_one_or_none()
+    row = policy_admin_queries.user_setting_row(
+        db, user_id, privacy_constants.PRIVACY_USER_VOICEPRINT_MATCHING_KEY
+    )
     if row is None:
         db.add(
             UserSetting(
@@ -175,9 +166,7 @@ def _floor_out(row: OrganizationPolicy | None) -> RedactionFloorOut:
 
 def read_org_policy(db: Session, organization_id: int, *, include_floor: bool) -> OrgPolicy:
     """The organization's policy as served by ``GET /org-admin/policy``."""
-    row = db.execute(
-        select(OrganizationPolicy).where(OrganizationPolicy.organization_id == organization_id)
-    ).scalar_one_or_none()
+    row = policy_admin_queries.organization_policy_row(db, organization_id)
     effective = resolve_privacy_policy(db, user_id=None, organization_id=organization_id)
     return OrgPolicy(
         voiceprint_matching_enabled=True if row is None else bool(row.voiceprint_matching_enabled),
@@ -201,16 +190,7 @@ def apply_org_policy_update(
     The row is created on first use and locked while it is edited, so two concurrent patches
     serialize instead of overwriting each other.
     """
-    db.execute(
-        pg_insert(OrganizationPolicy)
-        .values(organization_id=organization_id)
-        .on_conflict_do_nothing(index_elements=[OrganizationPolicy.organization_id])
-    )
-    row = db.execute(
-        select(OrganizationPolicy)
-        .where(OrganizationPolicy.organization_id == organization_id)
-        .with_for_update()
-    ).scalar_one()
+    row = policy_admin_queries.lock_organization_policy_row(db, organization_id)
 
     changed: list[str] = []
 

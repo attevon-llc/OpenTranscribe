@@ -6,7 +6,7 @@ backend/app/db/roles.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes ad
 backend/app/db/session_utils.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/asr/asr_config_queries.py	10	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/files/comment_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/asr/custom_vocabulary_queries.py	7	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
+backend/app/services/asr/custom_vocabulary_queries.py	6	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/diarization/diarization_settings_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/erasure_receipt/read_queries.py	5	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/files/file_route_queries.py	23	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
@@ -25,7 +25,6 @@ backend/app/services/privacy/dsr_queries.py	1	uncovered at guard landing 2026-12
 backend/app/services/privacy/export_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/search/search_reindex_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/summaries/summary_prompt_queries.py	13	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
-backend/app/services/system/system_setting_queries.py	1	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/summaries/topic_suggestion_queries.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/transcripts/transcript_realign/repository.py	2	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests
 backend/app/services/files/upload_prepare_queries.py	7	uncovered at guard landing 2026-12; DB-P/DB-B lanes add plan tests

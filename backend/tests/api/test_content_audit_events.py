@@ -227,7 +227,6 @@ def test_prepare_download_and_download_stream_each_record_a_download(
     ("path", "params", "surface"),
     [
         ("/api/files/{uuid}/export", {"format": "txt"}, "transcript"),
-        ("/api/files/{uuid}/subtitles", {"subtitle_format": "srt"}, "subtitles"),
     ],
 )
 def test_a_transcript_or_subtitle_export_is_one_content_export(
@@ -541,7 +540,6 @@ def test_content_events_never_carry_filename_title_or_text(
             f"/api/files/{media_file.uuid}/prepare-download", params={"mode": "audio_original"}
         )
         client.get(f"/api/files/{media_file.uuid}/export", params={"format": "txt"})
-        client.get(f"/api/files/{media_file.uuid}/subtitles")
         client.get(f"/api/files/{media_file.uuid}/summary/export")
     with gov.acting_as(gov.alice):
         client.post(

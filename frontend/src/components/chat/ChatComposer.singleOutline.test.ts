@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { defined } from '$testMocks/defined';
 
 const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -22,10 +23,12 @@ function globalFieldPaint(): Set<string> {
   const css = strip(read('../../styles/form-elements.css'));
   const props = new Set<string>();
   for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!/\btextarea\b/.test(rule[1]) || rule[1].includes('::')) continue;
-    for (const decl of rule[2].matchAll(/^\s*([a-z-]+)\s*:/gm)) {
-      if (/^(border(-color|-radius)?|box-shadow|background(-color)?|outline)$/.test(decl[1])) {
-        props.add(decl[1].replace(/-color$/, ''));
+    if (!/\btextarea\b/.test(defined(rule[1])) || defined(rule[1]).includes('::')) continue;
+    for (const decl of defined(rule[2]).matchAll(/^\s*([a-z-]+)\s*:/gm)) {
+      if (
+        /^(border(-color|-radius)?|box-shadow|background(-color)?|outline)$/.test(defined(decl[1]))
+      ) {
+        props.add(defined(decl[1]).replace(/-color$/, ''));
       }
     }
   }

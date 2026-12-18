@@ -1,4 +1,4 @@
-"""The load test's stack sampler and its run summary (``scripts/perf/load/``).
+"""The load test's stack sampler and its run summary (``scripts/bench/perf/load/``).
 
 The sampler's parsers are fed the exact text each tool prints; its guards (a ``--fresh`` stack
 only, never GPU 0) are checked to refuse. The summary is run on a synthetic run directory and

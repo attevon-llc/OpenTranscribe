@@ -1,4 +1,4 @@
-# Accepted findings for scripts/audit-tests.py.
+# Accepted findings for scripts/guards/audit-tests.py.
 #
 # Format: <path-relative-to-this-dir>::<function>::<category>  # reason
 #
@@ -153,7 +153,7 @@ unit/test_opensearch_snapshot.py::test_ensure_repository_recreates_on_location_m
 # ⚠️ No count in this header, deliberately. It said "(13)" over 10 entries, which is the same
 # defect this file's own preamble records about the literal "166": a number transcribed into a
 # comment is a measurement that rots, and nothing recomputes it. Read the totals off the
-# auditor — `python3 scripts/audit-tests.py backend/tests` prints the deferred count on every
+# auditor — `python3 scripts/guards/audit-tests.py backend/tests` prints the deferred count on every
 # single run, and a stale entry fails the run outright, so the list cannot silently disagree
 # with reality the way a hand-written tally can.
 

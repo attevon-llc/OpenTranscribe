@@ -1,6 +1,6 @@
 """The live golden generators refuse a reference that is not the pinned one.
 
-``scripts/live_goldens/refs.toml`` pins each reference implementation by commit and by the sha256
+``scripts/bench/live_goldens/refs.toml`` pins each reference implementation by commit and by the sha256
 of every file a generator loads. A generator that ran against a different file would write goldens
 the Rust ports are then "proven" against, so the check has to fail closed.
 """
@@ -16,7 +16,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[3]
-GOLDENS = REPO / "scripts" / "live_goldens"
+GOLDENS = REPO / "scripts" / "bench" / "live_goldens"
 
 
 def _load_refs():

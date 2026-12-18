@@ -36,17 +36,17 @@ on:
       - 'deploy/compose/**'
       - '.env.example'
       - 'scripts/release/**'
-      - 'scripts/validate-deployments.sh'
+      - 'scripts/guards/validate-deployments.sh'
       - '.github/workflows/release-validate.yml'
       # validate-deployments.sh does not re-declare the overlay chain — it resolves every
       # permutation by calling `./opentr.sh <args> --dry-run` and parsing what it prints. It
       # is LITERALLY a test of opentr.sh and the common.sh it sources, and neither was in
       # this filter, so a PR changing overlay assembly ran the deployment matrix zero times.
       - 'opentr.sh'
-      - 'scripts/common.sh'
-      # scripts/release.sh is the orchestrator FILE; 'scripts/release/**' above only covers
+      - 'scripts/lib/common.sh'
+      # scripts/release/release.sh is the orchestrator FILE; 'scripts/release/**' above only covers
       # the stage DIRECTORY. Same for the rehearsal harness the release stages invoke.
-      - 'scripts/release.sh'
+      - 'scripts/release/release.sh'
       - 'scripts/release-tests/**'
       # The two scripts a user actually runs were in NO path filter, so a PR editing the
       # installer ran this workflow zero times. That is how #683 merged: the commit adding
@@ -54,7 +54,7 @@ on:
       # could have caught it was gated `if: github.ref_type == 'tag'` anyway.
       - 'setup-opentranscribe.sh'
       - 'opentranscribe.sh'
-      - 'scripts/verify-install-paths.sh'
+      - 'scripts/guards/verify-install-paths.sh'
       # The docs job below runs `npm ci && npm run build`, and it was unreachable from a PR:
       # docs-site/** was not listed here, and deploy-docs.yml only fires on push to master.
       # So a duplicate blog slug or an undefined author merged green and broke master on
@@ -108,7 +108,7 @@ jobs:
           python3 scripts/release-tests/lib/alembic-head.py backend --json
 
       - name: Deployment matrix (compose config only, no images pulled)
-        run: ./scripts/validate-deployments.sh
+        run: ./scripts/guards/validate-deployments.sh
 
       - name: Release manifest is fetchable at this ref
         if: github.ref_type == 'tag'
@@ -148,11 +148,11 @@ jobs:
           shellcheck --severity=warning \
             setup-opentranscribe.sh \
             opentranscribe.sh \
-            scripts/verify-install-paths.sh \
-            scripts/release.sh \
+            scripts/guards/verify-install-paths.sh \
+            scripts/release/release.sh \
             scripts/release/*.sh \
-            scripts/validate-deployments.sh \
-            scripts/security-scan.sh \
+            scripts/guards/validate-deployments.sh \
+            scripts/security/security-scan.sh \
             scripts/release-tests/*.sh \
             scripts/release-tests/lib/*.sh
 
@@ -183,9 +183,9 @@ jobs:
           # --all-releases on a schedule/tag (thorough, ~1 min of curls); latest-only on
           # a PR, where the question is just "did this change break the live one-liner".
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            ./scripts/verify-install-paths.sh
+            ./scripts/guards/verify-install-paths.sh
           else
-            ./scripts/verify-install-paths.sh --all-releases
+            ./scripts/guards/verify-install-paths.sh --all-releases
           fi
 
   schema:

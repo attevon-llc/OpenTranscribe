@@ -6,7 +6,7 @@ Redis/Celery, ffmpeg, and the GPU worker) — the host pytest harness can't do
 this because it sets SKIP_CELERY/SKIP_REDIS/SKIP_S3. Each subtest sets up its
 own data and cleans up after itself, so the script is safe to re-run.
 
-Run it via the wrapper:  ./scripts/test-watch-e2e.sh
+Run it via the wrapper:  ./scripts/test/test-watch-e2e.sh
 Or directly:            docker exec -w /app opentranscribe-backend \\
                             python scripts/e2e_watch_sources.py
 

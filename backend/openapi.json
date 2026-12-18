@@ -1162,29 +1162,6 @@
         "title": "AnswerBudget",
         "type": "object"
       },
-      "ApplyTopicSuggestionsRequest": {
-        "description": "Request to apply approved tag/collection suggestions\n\nAttributes:\n    accepted_collections: Collection names to create/add to\n    accepted_tags: Tag names to apply",
-        "properties": {
-          "accepted_collections": {
-            "description": "Collection names to create/add to",
-            "items": {
-              "type": "string"
-            },
-            "title": "Accepted Collections",
-            "type": "array"
-          },
-          "accepted_tags": {
-            "description": "Tag names to apply",
-            "items": {
-              "type": "string"
-            },
-            "title": "Accepted Tags",
-            "type": "array"
-          }
-        },
-        "title": "ApplyTopicSuggestionsRequest",
-        "type": "object"
-      },
       "ApprovalDecisionRequest": {
         "description": "Optional free-text note recorded in the audit event for the decision.",
         "properties": {
@@ -3214,6 +3191,25 @@
           "retention_days"
         ],
         "title": "CacheConfigUpdate",
+        "type": "object"
+      },
+      "CancelFileResponse": {
+        "description": "The answer to cancelling a file's active processing.",
+        "properties": {
+          "file_id": {
+            "title": "File Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "file_id"
+        ],
+        "title": "CancelFileResponse",
         "type": "object"
       },
       "CapabilitiesResponse": {
@@ -9147,130 +9143,6 @@
         "title": "FileStatus",
         "type": "string"
       },
-      "FileStatusDetail": {
-        "description": "Detailed file status information.",
-        "properties": {
-          "actions_available": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Actions Available",
-            "type": "array"
-          },
-          "active_task_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active Task Id"
-          },
-          "can_cancel": {
-            "title": "Can Cancel",
-            "type": "boolean"
-          },
-          "can_delete": {
-            "title": "Can Delete",
-            "type": "boolean"
-          },
-          "can_retry": {
-            "title": "Can Retry",
-            "type": "boolean"
-          },
-          "file_uuid": {
-            "title": "File Uuid",
-            "type": "string"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          },
-          "force_delete_eligible": {
-            "default": false,
-            "title": "Force Delete Eligible",
-            "type": "boolean"
-          },
-          "is_stuck": {
-            "title": "Is Stuck",
-            "type": "boolean"
-          },
-          "last_error_message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Error Message"
-          },
-          "max_retries": {
-            "title": "Max Retries",
-            "type": "integer"
-          },
-          "recommendations": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Recommendations",
-            "type": "array"
-          },
-          "recovery_attempts": {
-            "default": 0,
-            "title": "Recovery Attempts",
-            "type": "integer"
-          },
-          "retry_count": {
-            "title": "Retry Count",
-            "type": "integer"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "task_last_update": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Last Update"
-          },
-          "task_started_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Started At"
-          }
-        },
-        "required": [
-          "file_uuid",
-          "filename",
-          "status",
-          "can_delete",
-          "can_retry",
-          "can_cancel",
-          "is_stuck",
-          "retry_count",
-          "max_retries"
-        ],
-        "title": "FileStatusDetail",
-        "type": "object"
-      },
       "FileVoiceprintConsent": {
         "description": "The file's recorded state and what the change did.",
         "properties": {
@@ -10866,38 +10738,6 @@
         ],
         "title": "LLMProvider",
         "type": "string"
-      },
-      "LLMSettingsStatus": {
-        "description": "Status information about user's LLM settings",
-        "properties": {
-          "active_configuration": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserLLMSettingsPublic"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "has_settings": {
-            "default": false,
-            "title": "Has Settings",
-            "type": "boolean"
-          },
-          "total_configurations": {
-            "default": 0,
-            "title": "Total Configurations",
-            "type": "integer"
-          },
-          "using_system_default": {
-            "default": true,
-            "title": "Using System Default",
-            "type": "boolean"
-          }
-        },
-        "title": "LLMSettingsStatus",
-        "type": "object"
       },
       "LLMTask": {
         "description": "The kinds of work a user can assign their own LLM connection to (v0.10.0, plan section 7.1).\n\nThe value is stored in ``llm_task_assignment.task`` (frozen copy in the v490 CHECK, pinned by\na test) and appears in the API path of ``/llm-settings/task-assignments/{task}``.",
@@ -14766,108 +14606,6 @@
         "title": "MediaFileInfo",
         "type": "object"
       },
-      "MediaFilePublicInfo": {
-        "description": "Lightweight file metadata for the /info endpoint.\n\nReturns core identity and status fields without transcript or summary data.",
-        "properties": {
-          "content_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content Type"
-          },
-          "duration": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration"
-          },
-          "file_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Size"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
-          "status": {
-            "$ref": "#/components/schemas/FileStatus"
-          },
-          "storage_path": {
-            "title": "Storage Path",
-            "type": "string"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "upload_time": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Upload Time"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          },
-          "uuid": {
-            "format": "uuid",
-            "title": "Uuid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "uuid",
-          "filename",
-          "user_id",
-          "storage_path",
-          "status"
-        ],
-        "title": "MediaFilePublicInfo",
-        "type": "object"
-      },
       "MediaFileUpdate": {
         "properties": {
           "duration": {
@@ -15415,97 +15153,6 @@
           "next_cursor"
         ],
         "title": "MessageList",
-        "type": "object"
-      },
-      "MigrationStatus": {
-        "description": "Type definition for migration status.",
-        "properties": {
-          "completed_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completed At"
-          },
-          "eta_seconds": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Eta Seconds"
-          },
-          "failed_files": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Failed Files",
-            "type": "array"
-          },
-          "last_updated": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Updated"
-          },
-          "orchestrator_task_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Orchestrator Task Id"
-          },
-          "processed_files": {
-            "title": "Processed Files",
-            "type": "integer"
-          },
-          "running": {
-            "title": "Running",
-            "type": "boolean"
-          },
-          "started_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Started At"
-          },
-          "total_files": {
-            "title": "Total Files",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "running",
-          "total_files",
-          "processed_files",
-          "failed_files",
-          "started_at",
-          "completed_at",
-          "orchestrator_task_id",
-          "last_updated"
-        ],
-        "title": "MigrationStatus",
         "type": "object"
       },
       "MirrorDestinationStatus": {
@@ -21721,6 +21368,153 @@
         "title": "RedactionSystemDefaults",
         "type": "object"
       },
+      "RegistrySetting": {
+        "description": "One registry setting and the source of its effective value.",
+        "properties": {
+          "area": {
+            "description": "The page's top-level area",
+            "title": "Area",
+            "type": "string"
+          },
+          "editable": {
+            "description": "An admin can store a value for it",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "env_name": {
+            "description": "The environment variable a deployment may set",
+            "title": "Env Name",
+            "type": "string"
+          },
+          "is_set": {
+            "description": "The effective value is not empty",
+            "title": "Is Set",
+            "type": "boolean"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stored key, or null when nothing stores it",
+            "title": "Key"
+          },
+          "page": {
+            "description": "The admin page slug that shows it",
+            "title": "Page",
+            "type": "string"
+          },
+          "sensitive": {
+            "description": "A secret: only is_set is reported",
+            "title": "Sensitive",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "database",
+              "env",
+              "default"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "store": {
+            "enum": [
+              "auth_config",
+              "system_settings",
+              "auth_mail",
+              "none"
+            ],
+            "title": "Store",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The effective value; null for a secret",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "env_name",
+          "store",
+          "key",
+          "page",
+          "area",
+          "editable",
+          "sensitive",
+          "source",
+          "value",
+          "is_set"
+        ],
+        "title": "RegistrySetting",
+        "type": "object"
+      },
+      "RegistrySettingUpdate": {
+        "description": "An admin's value for a ``system_settings`` registry setting.",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "maxLength": 4000,
+                "type": "string"
+              }
+            ],
+            "description": "Checked against the setting's type",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "RegistrySettingUpdate",
+        "type": "object"
+      },
+      "RegistrySettingsResponse": {
+        "description": "Every registry setting, in registry order (a fixed list of under 200 items).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrySetting"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RegistrySettingsResponse",
+        "type": "object"
+      },
       "ReleaseRequest": {
         "description": "Request to release a quarantined media file.",
         "properties": {
@@ -25283,35 +25077,6 @@
           }
         },
         "title": "SpeakerClusterUpdate",
-        "type": "object"
-      },
-      "SpeakerIdentificationResponse": {
-        "properties": {
-          "file_id": {
-            "format": "uuid",
-            "title": "File Id",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "speaker_count": {
-            "title": "Speaker Count",
-            "type": "integer"
-          },
-          "task_id": {
-            "title": "Task Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message",
-          "task_id",
-          "file_id",
-          "speaker_count"
-        ],
-        "title": "SpeakerIdentificationResponse",
         "type": "object"
       },
       "SpeakerIdentity": {
@@ -38761,35 +38526,6 @@
         ]
       }
     },
-    "/api/admin/profile-embeddings/repair": {
-      "post": {
-        "description": "Recalculate all profile embeddings by averaging assigned speakers.\n\nFixes profiles where the embedding was stored from a single speaker\ninstead of the true centroid of all assigned speakers.",
-        "operationId": "repair_profile_embeddings_api_admin_profile_embeddings_repair_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Repair Profile Embeddings Api Admin Profile Embeddings Repair Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Repair Profile Embeddings",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
     "/api/admin/redaction-policy": {
       "get": {
         "description": "Return the admin redaction governance policy.",
@@ -39864,6 +39600,137 @@
         ]
       }
     },
+    "/api/admin/settings/registry": {
+      "get": {
+        "description": "Every setting moved from ``.env`` to the admin tier, with its source (super admin only).\n\n``source`` is ``database`` (a stored value wins), ``env`` (``.env`` set it and nothing is\nstored) or ``default`` (the coded default). A secret reports only ``is_set``.",
+        "operationId": "list_registry_settings_api_admin_settings_registry_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrySettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Registry Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings/registry/{env_name}": {
+      "delete": {
+        "description": "Remove the stored value, so ``.env`` or the coded default applies (super admin only).",
+        "operationId": "clear_registry_setting_api_admin_settings_registry__env_name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_name",
+            "required": true,
+            "schema": {
+              "title": "Env Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrySetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Clear Registry Setting",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Store a value for a ``system_settings`` registry setting (super admin only).\n\n404 for an unknown name, 409 for a setting another page stores (auth config, mail), 422 for\na value of the wrong type. The stored value wins over ``.env`` from now on.",
+        "operationId": "update_registry_setting_api_admin_settings_registry__env_name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "env_name",
+            "required": true,
+            "schema": {
+              "title": "Env Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrySettingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrySetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Registry Setting",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/settings/retention-config": {
       "get": {
         "description": "Get file retention configuration settings (admin only).\n\nReturns the current retention configuration including:\n- retention_enabled: Whether automatic deletion is active\n- retention_days: Files older than this are deleted\n- delete_error_files: Whether error-status files are also deleted\n- run_time: HH:MM daily schedule time\n- timezone: IANA timezone for the schedule\n- last_run: ISO timestamp of last run\n- last_run_deleted: Files deleted in last run",
@@ -40121,35 +39988,6 @@
           }
         ],
         "summary": "Update Retry Configuration",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/stats": {
-      "get": {
-        "description": "Report application and host statistics for the admin dashboard.\n\nTwo fields have a fixed contract worth stating, because both were wrong:\n\n- ``system.version`` is ``app.core.version.APP_VERSION`` — the build identity\n  every other surface reports (``/health``, ``/api/system/stats``, the About\n  dialog's staleness check). It was a hardcoded ``\"1.0.0\"`` that never moved\n  through any release.\n- ``system.gpu`` is **always a list** of per-device dicts, one per active GPU\n  (``--gpu-scale`` runs more than one). The stats-collection fallback below\n  used to substitute a bare dict, so the key's type depended on whether\n  psutil raised.\n\n- ``transcripts.total_segments`` and ``speakers.total`` are planner estimates (from\n  ``pg_class.reltuples``) once the table holds 100,000 rows or more, because an exact count\n  of a 10-million-row table costs about 700 ms per call; ``total_segments_is_estimate`` and\n  ``total_is_estimate`` say which. Smaller tables report exact counts.\n\nReturns:\n    Nested user/file/transcript/speaker/model/system/task statistics.\n\nRaises:\n    HTTPException: 500 if the aggregation fails.",
-        "operationId": "get_admin_stats_api_admin_stats_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Admin Stats Api Admin Stats Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Admin Stats",
         "tags": [
           "admin"
         ]
@@ -44714,7 +44552,7 @@
     },
     "/api/chat/conversations/{conversation_uuid}/export": {
       "get": {
-        "description": "Download a conversation as Markdown or JSON.\n\nSuperseded turns (edited questions and their replaced answers) are omitted:\nan export should read as the conversation the user actually had.\n\nRuns in three phases — **gather, close, mask** — because citation masking runs\nlive detectors and a Presidio pass inside an open transaction holds ACCESS SHARE\nfor its duration, queuing every ``ALTER TABLE`` behind a download\n(``services/chat/CLAUDE.md``; ``scripts/audit-session-lifetime.py`` exists for\nexactly this shape).",
+        "description": "Download a conversation as Markdown or JSON.\n\nSuperseded turns (edited questions and their replaced answers) are omitted:\nan export should read as the conversation the user actually had.\n\nRuns in three phases — **gather, close, mask** — because citation masking runs\nlive detectors and a Presidio pass inside an open transaction holds ACCESS SHARE\nfor its duration, queuing every ``ALTER TABLE`` behind a download\n(``services/chat/CLAUDE.md``; ``scripts/guards/audit-session-lifetime.py`` exists for\nexactly this shape).",
         "operationId": "export_conversation_api_chat_conversations__conversation_uuid__export_get",
         "parameters": [
           {
@@ -46946,54 +46784,6 @@
         ]
       }
     },
-    "/api/custom-vocabulary/all": {
-      "delete": {
-        "description": "Delete the current user's terms in the active tenant (optionally filter by domain).",
-        "operationId": "delete_all_user_vocabulary_api_custom_vocabulary_all_delete",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "domain",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Domain"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Delete All User Vocabulary",
-        "tags": [
-          "custom-vocabulary"
-        ]
-      }
-    },
     "/api/custom-vocabulary/bulk": {
       "post": {
         "description": "Bulk import vocabulary terms into the active tenant.\n\nExpected body: { \"terms\": [ {\"term\": str, \"domain\": str, \"category\": str|null}, ... ] }\n\nDuplicate terms (same term + domain for this user) are silently skipped.\nReturns counts of created and skipped terms.",
@@ -47230,156 +47020,6 @@
         ]
       }
     },
-    "/api/embeddings/migration/finalize": {
-      "post": {
-        "description": "Finalize the v4 migration by swapping indices.\n\nThis should be called after all extraction tasks complete.\nIt will:\n1. Backup the current v3 index\n2. Swap the v4 index to be the primary\n3. Clear the mode cache\n4. Clear migration progress tracking\n\nNote: Check /progress endpoint to ensure all tasks are complete before calling.",
-        "operationId": "finalize_migration_api_embeddings_migration_finalize_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Finalize Migration Api Embeddings Migration Finalize Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Finalize Migration",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
-    "/api/embeddings/migration/force-complete": {
-      "post": {
-        "description": "Force-mark the migration as complete, skipping any unprocessed files.\n\nUse this for genuinely unrecoverable files (e.g., missing from MinIO).",
-        "operationId": "force_complete_migration_api_embeddings_migration_force_complete_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Force Complete Migration Api Embeddings Migration Force Complete Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Force Complete Migration",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
-    "/api/embeddings/migration/mode": {
-      "get": {
-        "description": "Get detailed information about the current embedding mode.",
-        "operationId": "get_embedding_mode_api_embeddings_migration_mode_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "integer"
-                      }
-                    ]
-                  },
-                  "title": "Response Get Embedding Mode Api Embeddings Migration Mode Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Embedding Mode",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
-    "/api/embeddings/migration/progress": {
-      "delete": {
-        "description": "Clear the migration progress tracking from Redis.\n\nUse this to reset stale progress data if a migration was interrupted\nand you want to start fresh.\n\nWarning: Only use this if you are sure no migration is running.",
-        "operationId": "clear_progress_api_embeddings_migration_progress_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Clear Progress Api Embeddings Migration Progress Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Clear Progress",
-        "tags": [
-          "embedding-migration"
-        ]
-      },
-      "get": {
-        "description": "Get detailed migration progress information.\n\nReturns:\n- running: Whether a migration is currently in progress\n- total_files: Total number of files to process\n- processed_files: Number of files processed so far\n- failed_files: List of file UUIDs that failed\n- started_at: When the migration started\n- completed_at: When the migration completed (if finished)\n- last_updated: Last progress update timestamp",
-        "operationId": "get_migration_progress_api_embeddings_migration_progress_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MigrationStatus"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Migration Progress",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
     "/api/embeddings/migration/status": {
       "get": {
         "description": "Get the current speaker embedding migration status.\n\nReturns information about:\n- Current embedding mode (v3 or v4)\n- Whether migration is needed\n- Document counts in each index\n- Progress tracking (if migration is running)\n- Stalled migration detection (when Redis data expired)\n- ``policy_skipped``: how many files and scopes a migration would skip because their\n  voiceprint switch is off, so the admin is warned before starting\n\nDegrades gracefully when OpenSearch is unavailable: still 200, with\n``{\"status\": \"error\", \"message\": \"OpenSearch not available\"}`` in place of\nthe index fields; ``mode_info``/``progress``/``stalled`` are always present\n(mode defaults to v4, progress to the not-running envelope).",
@@ -47404,35 +47044,6 @@
           }
         ],
         "summary": "Get Migration Status",
-        "tags": [
-          "embedding-migration"
-        ]
-      }
-    },
-    "/api/embeddings/migration/stop": {
-      "post": {
-        "description": "Force stop a running migration.\n\nNote: This does not actually stop running Celery tasks - they will continue\nto completion. This endpoint marks the migration as stopped and prevents\nnew tasks from being dispatched.\n\nFor a full stop, you would need to revoke the Celery tasks manually.",
-        "operationId": "stop_migration_api_embeddings_migration_stop_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Stop Migration Api Embeddings Migration Stop Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Stop Migration",
         "tags": [
           "embedding-migration"
         ]
@@ -48689,32 +48300,6 @@
         ]
       }
     },
-    "/api/files/youtube/quota": {
-      "get": {
-        "description": "Get user's remaining YouTube download quota.\n\nSync handler: the quota lookup is a blocking Redis read (issue #284 A2.4).\n\nReturns:\n    dict: Quota information with hourly/daily remaining and limits.\n        - hourly_remaining: Downloads left this hour (-1 if unlimited)\n        - daily_remaining: Downloads left today (-1 if unlimited)\n        - hourly_limit: Max downloads per hour (-1 if unlimited)\n        - daily_limit: Max downloads per day (-1 if unlimited)",
-        "operationId": "get_youtube_download_quota_api_files_youtube_quota_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Youtube Download Quota",
-        "tags": [
-          "files",
-          "url-processing"
-        ]
-      }
-    },
     "/api/files/{file_uuid}": {
       "delete": {
         "description": "Cancel an unfinished upload, or move any other file to the trash.\n\nOnly a genuinely unfinished upload is destroyed at once: a PENDING file owned by the\ncaller whose bytes never landed in object storage (a prepared row or an in-progress\nmultipart upload) and that has no processing history. Everything else, including a\nPENDING file whose upload completed (queued, or put back by retry, reprocess or\nrecovery with its transcript intact), goes to the trash (issue #1101): recoverable\nuntil its window ends or someone deletes it forever with\n``DELETE /files/{uuid}/purge``. Both flows share this route: this router registers\nDELETE /{file_uuid} first, so a separate delete route would be unreachable.",
@@ -48947,157 +48532,6 @@
         ]
       }
     },
-    "/api/files/{file_uuid}/analytics/refresh": {
-      "post": {
-        "description": "Refresh analytics for a media file by recomputing them",
-        "operationId": "refresh_analytics_api_files__file_uuid__analytics_refresh_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Refresh Analytics",
-        "tags": [
-          "files"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/apply": {
-      "post": {
-        "description": "Apply user-approved AI suggestions\n\nThis endpoint tracks what the user has accepted for analytics.\nThe actual tag/collection creation happens in the frontend.\n\nArgs:\n    file_uuid: Media file UUID\n    request_data: User's acceptance decisions\n    db: Database session\n    current_user: Authenticated user\n\nReturns:\n    Summary of actions taken",
-        "operationId": "apply_topic_suggestions_api_files__file_uuid__apply_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApplyTopicSuggestionsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Apply Topic Suggestions Api Files  File Uuid  Apply Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Apply Topic Suggestions",
-        "tags": [
-          "topics"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/auto-label": {
-      "post": {
-        "description": "Apply auto-labeling to a single file's pending suggestions.",
-        "operationId": "auto_label_single_file_api_files__file_uuid__auto_label_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Auto Label Single File Api Files  File Uuid  Auto Label Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Auto Label Single File",
-        "tags": [
-          "topics"
-        ]
-      }
-    },
     "/api/files/{file_uuid}/cache": {
       "delete": {
         "description": "Clear cached processed videos for a file (e.g., after speaker name updates)",
@@ -49158,7 +48592,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CancelFileResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -50009,105 +49445,6 @@
         ]
       }
     },
-    "/api/files/{file_uuid}/identify-speakers": {
-      "post": {
-        "description": "Generate LLM-based speaker identification suggestions\n\nUses AI analysis to provide speaker identification suggestions based on:\n- Content analysis and expertise areas\n- Role indicators and decision-making patterns\n- Speech patterns and language usage\n- Context clues and references\n\n**Important Notes:**\n- Suggestions are NOT automatically applied\n- Users must manually review and approve suggestions\n- Confidence scores indicate reliability\n- Cross-references with known speaker profiles\n\n**Analysis Process:**\n1. Analyzes conversation content for role indicators\n2. Compares against known speaker profiles\n3. Generates confidence-scored predictions\n4. Provides reasoning and evidence for each suggestion\n\n**Use Cases:**\n- Help identify speakers in large meetings\n- Suggest matches with existing speaker profiles\n- Provide context clues for manual identification",
-        "operationId": "identify_speakers_api_files__file_uuid__identify_speakers_post",
-        "parameters": [
-          {
-            "description": "UUID of the media file",
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "description": "UUID of the media file",
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SpeakerIdentificationResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Identify Speakers",
-        "tags": [
-          "summarization"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/info": {
-      "get": {
-        "description": "Get lightweight file metadata without transcript or summary data.\n\nReturns core identity, status, and technical metadata fields only.\nUseful for integrations that need file context without heavy payloads.",
-        "operationId": "get_media_file_info_api_files__file_uuid__info_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MediaFilePublicInfo"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Media File Info",
-        "tags": [
-          "files"
-        ]
-      }
-    },
     "/api/files/{file_uuid}/playback-session": {
       "post": {
         "description": "Open how a file plays: HLS when the original cannot play, the original otherwise.",
@@ -50820,54 +50157,6 @@
         ]
       }
     },
-    "/api/files/{file_uuid}/status-detail": {
-      "get": {
-        "description": "Get detailed status information for a file.",
-        "operationId": "get_file_status_detail_api_files__file_uuid__status_detail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileStatusDetail"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get File Status Detail",
-        "tags": [
-          "file-management"
-        ]
-      }
-    },
     "/api/files/{file_uuid}/stream-url": {
       "get": {
         "description": "Generate a short-lived presigned URL for secure media streaming.\n\nThis follows AWS/GCS best practices for secure content delivery:\n- Bounded expiration (``MEDIA_URL_EXPIRE_SECONDS``, 6 hours by default, for video and audio;\n  ``THUMBNAIL_URL_EXPIRE_SECONDS``, 15 minutes, for thumbnails), capped at 5 minutes under a\n  support-access grant\n- Cryptographically signed by MinIO (AWS Signature V4)\n- User must be authenticated and authorized\n\nArgs:\n    file_uuid: UUID of the media file\n    media_type: Type of media to stream - \"video\", \"thumbnail\", or \"audio\"\n\nReturns:\n    url: Presigned URL for direct MinIO access, or an HLS playlist URL when no browser\n        plays the original (``delivery`` says which)\n    expires_in: Seconds until URL expires\n    content_type: MIME type of the content\n    playback: For media, what the URL serves: \"original\", \"transcoded\" (an on-demand\n        HLS transcode), \"converted\" (audio an HLS stream carries because no browser\n        decodes the original), \"audio_only\" (the sound of a video that is not\n        transcoded), \"unavailable\" (the original, because the engine cannot serve\n        playback) or \"redacted\" (the audio-masked copy). None for a thumbnail.\n    delivery: \"progressive\" (a plain file URL) or \"hls\" (a playlist). Media only.\n    mime: RFC 6381 type of the original for the client's ``canPlayType`` check. Media only.\n    is_public: Whether the file is public\n\nA reader whose redaction policy masks audio (``redaction.mask_audio``, or the admin floor)\ngets the masked copy instead, ``playback: \"redacted\"``. While it renders the answer is a\n``202`` with ``Retry-After`` and ``{\"status\": \"preparing\", \"forced\": bool}``: a forced mask\nblocks playback, an opt-in lets the client offer the original. A ``409`` means the span scan\nhas not finished (the same condition that withholds the transcript).",
@@ -50935,84 +50224,6 @@
         "summary": "Get Media File Stream Url",
         "tags": [
           "files"
-        ]
-      }
-    },
-    "/api/files/{file_uuid}/subtitles": {
-      "get": {
-        "description": "Generate and download subtitles for a media file.\n\nReturns subtitles in the requested format (SRT by default).\nSupports: srt, webvtt, txt (plain text with timestamps).",
-        "operationId": "get_subtitles_api_files__file_uuid__subtitles_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_uuid",
-            "required": true,
-            "schema": {
-              "title": "File Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Include speaker labels in subtitles",
-            "in": "query",
-            "name": "include_speakers",
-            "required": false,
-            "schema": {
-              "default": true,
-              "description": "Include speaker labels in subtitles",
-              "title": "Include Speakers",
-              "type": "boolean"
-            }
-          },
-          {
-            "description": "Subtitle format (srt, webvtt, txt)",
-            "in": "query",
-            "name": "subtitle_format",
-            "required": false,
-            "schema": {
-              "default": "srt",
-              "description": "Subtitle format (srt, webvtt, txt)",
-              "title": "Subtitle Format",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Apply content redaction (owner/admin may disable)",
-            "in": "query",
-            "name": "redact",
-            "required": false,
-            "schema": {
-              "default": true,
-              "description": "Apply content redaction (owner/admin may disable)",
-              "title": "Redact",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Subtitles",
-        "tags": [
-          "files",
-          "subtitles"
         ]
       }
     },
@@ -53477,33 +52688,6 @@
           }
         ],
         "summary": "Set Active Configuration",
-        "tags": [
-          "llm-settings"
-        ]
-      }
-    },
-    "/api/llm-settings/status": {
-      "get": {
-        "description": "Get status information about user's LLM settings",
-        "operationId": "get_llm_settings_status_api_llm_settings_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LLMSettingsStatus"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Llm Settings Status",
         "tags": [
           "llm-settings"
         ]
@@ -60073,35 +59257,6 @@
         ]
       }
     },
-    "/api/speaker-attributes/migration/progress": {
-      "delete": {
-        "description": "Clear stale attribute migration progress data from Redis.",
-        "operationId": "clear_attribute_progress_api_speaker_attributes_migration_progress_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Clear Attribute Progress Api Speaker Attributes Migration Progress Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Clear Attribute Progress",
-        "tags": [
-          "speaker-attribute-migration"
-        ]
-      }
-    },
     "/api/speaker-attributes/migration/start": {
       "post": {
         "description": "Start bulk speaker attribute detection.\n\nArgs:\n    force: If True, reset all speaker attributes and reprocess all files.",
@@ -60464,35 +59619,6 @@
           }
         ],
         "summary": "Get Speaker Media Preview",
-        "tags": [
-          "speaker-clusters"
-        ]
-      }
-    },
-    "/api/speaker-clusters/stats": {
-      "get": {
-        "description": "Get aggregate speaker clustering statistics for the active tenant.\n\nWhile voiceprint matching is off for the caller's active scope the clusters are hidden\n(issue #1280), so no speaker counts as clustered and there are no clusters to count.",
-        "operationId": "get_clustering_stats_api_speaker_clusters_stats_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Clustering Stats Api Speaker Clusters Stats Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Clustering Stats",
         "tags": [
           "speaker-clusters"
         ]
@@ -61005,112 +60131,6 @@
         ]
       }
     },
-    "/api/speaker-profiles/collections": {
-      "get": {
-        "description": "List the caller's speaker collections in the active tenant.",
-        "operationId": "list_speaker_collections_api_speaker_profiles_collections_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "title": "Response List Speaker Collections Api Speaker Profiles Collections Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "List Speaker Collections",
-        "tags": [
-          "speaker-profiles"
-        ]
-      },
-      "post": {
-        "description": "Create a new speaker collection (stamped with the active tenant).",
-        "operationId": "create_speaker_collection_api_speaker_profiles_collections_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "description",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Description"
-            }
-          },
-          {
-            "in": "query",
-            "name": "is_public",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Is Public",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Speaker Collection Api Speaker Profiles Collections Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Create Speaker Collection",
-        "tags": [
-          "speaker-profiles"
-        ]
-      }
-    },
     "/api/speaker-profiles/profiles": {
       "get": {
         "description": "List the caller's speaker profiles in the active tenant, including shared ones.",
@@ -61523,199 +60543,6 @@
           }
         ],
         "summary": "Confirm Profile Gender",
-        "tags": [
-          "speaker-profiles"
-        ]
-      }
-    },
-    "/api/speaker-profiles/profiles/{profile_uuid}/occurrences": {
-      "get": {
-        "description": "Get all media files of the active tenant where a speaker profile appears.",
-        "operationId": "get_speaker_profile_occurrences_api_speaker_profiles_profiles__profile_uuid__occurrences_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "profile_uuid",
-            "required": true,
-            "schema": {
-              "title": "Profile Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "title": "Response Get Speaker Profile Occurrences Api Speaker Profiles Profiles  Profile Uuid  Occurrences Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Speaker Profile Occurrences",
-        "tags": [
-          "speaker-profiles"
-        ]
-      }
-    },
-    "/api/speaker-profiles/speakers/{speaker_uuid}/assign-profile": {
-      "post": {
-        "description": "Assign a speaker instance to a profile (own or shared).\n\nLinking feeds the speaker's voiceprint into the profile's consolidated\nembedding, so it is a write on the speaker's file: editor or better, in the\nactive tenant. The profile must be reachable in the same tenant and belong to\nthe same tenant as the speaker's file.",
-        "operationId": "assign_speaker_to_profile_api_speaker_profiles_speakers__speaker_uuid__assign_profile_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "profile_uuid",
-            "required": true,
-            "schema": {
-              "title": "Profile Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "confidence",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Confidence"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Assign Speaker To Profile Api Speaker Profiles Speakers  Speaker Uuid  Assign Profile Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Assign Speaker To Profile",
-        "tags": [
-          "speaker-profiles"
-        ]
-      }
-    },
-    "/api/speaker-profiles/speakers/{speaker_uuid}/suggestions": {
-      "get": {
-        "description": "Get profile suggestions for a speaker based on both embeddings and LLM analysis.",
-        "operationId": "get_speaker_profile_suggestions_api_speaker_profiles_speakers__speaker_uuid__suggestions_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "threshold",
-            "required": false,
-            "schema": {
-              "default": 0.5,
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "title": "Threshold",
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "title": "Response Get Speaker Profile Suggestions Api Speaker Profiles Speakers  Speaker Uuid  Suggestions Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Speaker Profile Suggestions",
         "tags": [
           "speaker-profiles"
         ]
@@ -62467,97 +61294,6 @@
         ]
       }
     },
-    "/api/speakers/{speaker_uuid}/verify": {
-      "post": {
-        "description": "Verify or reject speaker identification suggestions.\n\nEvery action rewrites the speaker (and may feed its voiceprint into a\nprofile), so it needs editor or better on the speaker's file, in the active\ntenant; a profile must be of the speaker's tenant.\n\nActions:\n- 'accept': Accept suggested profile match\n- 'reject': Reject suggestion and keep unassigned\n- 'create_profile': Create new profile and assign speaker",
-        "operationId": "verify_speaker_identification_api_speakers__speaker_uuid__verify_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "speaker_uuid",
-            "required": true,
-            "schema": {
-              "title": "Speaker Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "action",
-            "required": true,
-            "schema": {
-              "title": "Action",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "profile_uuid",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Profile Uuid"
-            }
-          },
-          {
-            "in": "query",
-            "name": "profile_name",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Profile Name"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Verify Speaker Identification Api Speakers  Speaker Uuid  Verify Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Verify Speaker Identification",
-        "tags": [
-          "speakers"
-        ]
-      }
-    },
     "/api/support-access/grants": {
       "get": {
         "description": "The caller's grants, newest first. ``scope=all`` is super_admin only.",
@@ -63286,75 +62022,6 @@
         ]
       }
     },
-    "/api/tags/cleanup": {
-      "delete": {
-        "description": "Delete tags that no file carries. Admin only; system tags are always kept.",
-        "operationId": "cleanup_unused_tags_api_tags_cleanup_delete",
-        "parameters": [
-          {
-            "description": "Your own tags in this workspace, or every account's.",
-            "in": "query",
-            "name": "scope",
-            "required": false,
-            "schema": {
-              "default": "mine",
-              "description": "Your own tags in this workspace, or every account's.",
-              "enum": [
-                "mine",
-                "all_users"
-              ],
-              "title": "Scope",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Required for scope=all_users.",
-            "in": "query",
-            "name": "confirm",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Required for scope=all_users.",
-              "title": "Confirm",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Cleanup Unused Tags Api Tags Cleanup Delete",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Cleanup Unused Tags",
-        "tags": [
-          "tags"
-        ]
-      }
-    },
     "/api/tags/collisions": {
       "get": {
         "description": "Groups of tags whose names differ only by case, separators or spacing.\n\nEach group names the member a merge should keep, and lists similar but\ndistinct names as suggestions. Repairs stale stored normalizations first.",
@@ -63712,37 +62379,6 @@
           }
         ],
         "summary": "Find Similar Tag",
-        "tags": [
-          "tags"
-        ]
-      }
-    },
-    "/api/tags/unused": {
-      "get": {
-        "description": "Your tenant's tags and system tags that none of your accessible files carry.",
-        "operationId": "list_unused_tags_api_tags_unused_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Tag"
-                  },
-                  "title": "Response List Unused Tags Api Tags Unused Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "List Unused Tags",
         "tags": [
           "tags"
         ]
@@ -66380,75 +65016,6 @@
         "summary": "Get Transcription System Defaults",
         "tags": [
           "user-settings"
-        ]
-      }
-    },
-    "/api/users": {
-      "get": {
-        "description": "List users (admin only), by id, one keyset page at a time.",
-        "operationId": "list_users_api_users_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 200,
-              "maximum": 1000,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Opaque cursor from the previous next_cursor",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Opaque cursor from the previous next_cursor",
-              "title": "Cursor"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "List Users",
-        "tags": [
-          "users"
         ]
       }
     },

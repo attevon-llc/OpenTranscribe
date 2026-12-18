@@ -63,14 +63,12 @@ GET	/api/files/{file_uuid}/hls/{token}/init.mp4	hls_init
 GET	/api/files/{file_uuid}/hls/{token}/seg/{number}.m4s	hls_segment
 POST	/api/files/complete	complete_upload
 POST	/api/files/multipart/parts	sign_upload_parts
-GET	/api/files/{file_uuid}/subtitles	get_subtitles
 POST	/api/files/bulk-export/prepare	prepare_bulk_export
 GET	/api/files/bulk-export-stream	bulk_export_stream
 GET	/api/files/{file_uuid}/export	export_transcript
 POST	/api/files/{file_uuid}/export/document	request_document_export
 GET	/api/files/{file_uuid}/waveform	get_audio_waveform
 POST	/api/files/process-url	process_media_url
-GET	/api/files/youtube/quota	get_youtube_download_quota
 GET	/api/files/{file_uuid}/segments	get_file_segments
 GET	/api/files/{file_uuid}/speaker-timeline	get_speaker_timeline
 GET	/api/files/{file_uuid}/captions	get_caption_track
@@ -83,7 +81,6 @@ GET	/api/files	list_media_files
 GET	/api/files/metadata-filters	get_metadata_filters_endpoint
 GET	/api/files/owners	list_file_owners
 GET	/api/files/{file_uuid}	get_media_file
-GET	/api/files/{file_uuid}/info	get_media_file_info
 PUT	/api/files/{file_uuid}	update_media_file_endpoint
 GET	/api/files/{file_uuid}/stream-url	get_media_file_stream_url
 POST	/api/files/{file_uuid}/prepare-download	prepare_download
@@ -93,8 +90,6 @@ PUT	/api/files/{file_uuid}/transcript/segments/{segment_uuid}	update_transcript_
 POST	/api/files/{file_uuid}/reprocess	reprocess_media_file
 DELETE	/api/files/{file_uuid}/cache	clear_video_cache
 GET	/api/files/{file_uuid}/analytics	get_file_analytics
-POST	/api/files/{file_uuid}/analytics/refresh	refresh_analytics
-GET	/api/files/{file_uuid}/status-detail	get_file_status_detail
 POST	/api/files/{file_uuid}/cancel	cancel_file_processing
 POST	/api/files/{file_uuid}/recover	recover_file
 DELETE	/api/files/{file_uuid}/force	force_delete_file
@@ -139,7 +134,6 @@ GET	/api/search/occurrences	list_file_matches
 POST	/api/speakers	create_speaker
 GET	/api/speakers	list_speakers
 GET	/api/speakers/{speaker_uuid}/cross-media	get_speaker_cross_media_occurrences
-POST	/api/speakers/{speaker_uuid}/verify	verify_speaker_identification
 POST	/api/speakers/{speaker_uuid}/confirm-gender	confirm_speaker_gender
 POST	/api/speakers/{speaker_uuid}/merge/{target_speaker_uuid}	merge_speakers
 GET	/api/speakers/{speaker_uuid}/identity-history	get_speaker_identity_history
@@ -149,21 +143,15 @@ DELETE	/api/speakers/{speaker_uuid}	delete_speaker
 GET	/api/speaker-profiles/profiles	list_speaker_profiles
 POST	/api/speaker-profiles/profiles	create_speaker_profile
 PUT	/api/speaker-profiles/profiles/{profile_uuid}	update_speaker_profile
-POST	/api/speaker-profiles/speakers/{speaker_uuid}/assign-profile	assign_speaker_to_profile
-GET	/api/speaker-profiles/speakers/{speaker_uuid}/suggestions	get_speaker_profile_suggestions
-GET	/api/speaker-profiles/profiles/{profile_uuid}/occurrences	get_speaker_profile_occurrences
 DELETE	/api/speaker-profiles/profiles/{profile_uuid}	delete_speaker_profile
 POST	/api/speaker-profiles/profiles/{profile_uuid}/avatar	upload_profile_avatar
 DELETE	/api/speaker-profiles/profiles/{profile_uuid}/avatar	delete_profile_avatar
 POST	/api/speaker-profiles/profiles/{profile_uuid}/confirm-gender	confirm_profile_gender
-GET	/api/speaker-profiles/collections	list_speaker_collections
-POST	/api/speaker-profiles/collections	create_speaker_collection
 GET	/api/speaker-clusters	list_clusters
 POST	/api/speaker-clusters/recluster	trigger_recluster
 GET	/api/speaker-clusters/unverified/inbox	get_unverified_inbox
 POST	/api/speaker-clusters/batch-verify	batch_verify
 GET	/api/speaker-clusters/speakers/{speaker_uuid}/media-preview	get_speaker_media_preview
-GET	/api/speaker-clusters/stats	get_clustering_stats
 POST	/api/speaker-clusters/{cluster_uuid}/analyze-outliers	analyze_outliers
 POST	/api/speaker-clusters/{cluster_uuid}/unassign	unassign_speakers
 GET	/api/speaker-clusters/{cluster_uuid}	get_cluster_detail
@@ -181,8 +169,6 @@ PUT	/api/comments/{comment_uuid}	update_comment
 DELETE	/api/comments/{comment_uuid}	delete_comment
 POST	/api/tags	create_tag
 GET	/api/tags	list_tags
-GET	/api/tags/unused	list_unused_tags
-DELETE	/api/tags/cleanup	cleanup_unused_tags
 POST	/api/tags/files/{file_uuid}/tags	add_tag_to_file
 DELETE	/api/tags/files/{file_uuid}/tags/{tag_name}	remove_tag_from_file
 GET	/api/tags/collisions	list_tag_collisions
@@ -210,7 +196,6 @@ POST	/api/privacy/profiles/{profile_uuid}/withdraw-consent	withdraw_profile_cons
 PUT	/api/privacy/profiles/{profile_uuid}/restriction	put_profile_restriction
 GET	/api/admin/removed-members	list_removed_members
 POST	/api/admin/removed-members/{ledger_uuid}/restore	restore_removed_member
-GET	/api/users	list_users
 GET	/api/users/me	get_current_user_info
 PUT	/api/users/me	update_current_user
 GET	/api/users/search	search_users
@@ -261,7 +246,6 @@ POST	/api/tasks/system/recover-task/{task_id}	recover_task
 POST	/api/tasks/fix-inconsistent-files	fix_all_inconsistent_files
 POST	/api/tasks/retry/{file_uuid}	retry_file_processing
 GET	/api/tasks/{task_id}	get_task
-GET	/api/admin/stats	get_admin_stats
 GET	/api/admin/users	get_admin_users
 POST	/api/admin/users	create_admin_user
 DELETE	/api/admin/users/{user_uuid}	delete_admin_user
@@ -277,6 +261,9 @@ POST	/api/admin/settings/cache-config/clear	clear_cache_now
 GET	/api/admin/settings/retention-config/preview	preview_retention_deletion
 POST	/api/admin/settings/retention-config/run	trigger_retention_run
 GET	/api/admin/settings/retention-config/status	get_retention_status
+GET	/api/admin/settings/registry	list_registry_settings
+PUT	/api/admin/settings/registry/{env_name}	update_registry_setting
+DELETE	/api/admin/settings/registry/{env_name}	clear_registry_setting
 GET	/api/admin/settings/playback	get_playback_settings
 PUT	/api/admin/settings/playback	update_playback_settings
 POST	/api/admin/playback/pre-render	start_pre_render_backfill
@@ -300,7 +287,6 @@ POST	/api/admin/data-integrity	start_data_integrity_check
 GET	/api/admin/data-integrity/status	get_data_integrity_status
 GET	/api/admin/data-integrity/counts	get_data_integrity_counts
 POST	/api/admin/media-duration-backfill	start_media_duration_backfill
-POST	/api/admin/profile-embeddings/repair	repair_profile_embeddings
 GET	/api/admin/system/ai-summary	get_system_ai_summary_setting
 PUT	/api/admin/system/ai-summary	update_system_ai_summary_setting
 GET	/api/admin/files/quarantined	list_quarantined_files
@@ -436,7 +422,6 @@ POST	/api/my-files/request-recovery	request_user_recovery
 POST	/api/files/{file_uuid}/summarize	trigger_summarization
 GET	/api/files/{file_uuid}/summary	get_file_summary
 GET	/api/files/{file_uuid}/summary/export	export_summary
-POST	/api/files/{file_uuid}/identify-speakers	identify_speakers
 DELETE	/api/files/{file_uuid}/summary	delete_summary
 GET	/api/prompts	get_prompts
 POST	/api/prompts	create_prompt
@@ -451,7 +436,6 @@ POST	/api/prompts/{prompt_uuid}/clone	clone_prompt
 GET	/api/llm-settings/local-endpoints	get_local_endpoints
 GET	/api/llm-settings/providers	get_supported_providers
 GET	/api/llm-settings	get_user_configurations
-GET	/api/llm-settings/status	get_llm_settings_status
 GET	/api/llm-settings/config/{config_uuid}	get_user_configuration
 POST	/api/llm-settings	create_user_llm_configuration
 PUT	/api/llm-settings/config/{config_uuid}	update_user_llm_configuration
@@ -549,7 +533,6 @@ GET	/api/custom-vocabulary/domains	list_domains
 GET	/api/custom-vocabulary	list_vocabulary
 POST	/api/custom-vocabulary	create_vocabulary_term
 PUT	/api/custom-vocabulary/{term_id}	update_vocabulary_term
-DELETE	/api/custom-vocabulary/all	delete_all_user_vocabulary
 DELETE	/api/custom-vocabulary/{term_id}	delete_vocabulary_term
 POST	/api/custom-vocabulary/bulk	bulk_import_vocabulary
 GET	/api/custom-vocabulary/export	export_vocabulary
@@ -632,10 +615,8 @@ POST	/api/admin/backup/mirror/run	run_mirror_now
 POST	/api/files/batch-extract	batch_extract_topics
 GET	/api/files/retroactive-auto-label/status	get_retroactive_auto_label_status
 POST	/api/files/retroactive-auto-label	retroactive_auto_label
-POST	/api/files/{file_uuid}/auto-label	auto_label_single_file
 GET	/api/files/{file_uuid}/suggestions	get_topic_suggestions
 POST	/api/files/{file_uuid}/extract	extract_topics
-POST	/api/files/{file_uuid}/apply	apply_topic_suggestions
 DELETE	/api/files/{file_uuid}/suggestions	dismiss_topic_suggestions
 GET	/api/usage/me	get_my_usage
 GET	/api/usage/me/daily	get_my_daily_usage
@@ -644,16 +625,9 @@ GET	/api/admin/llm-budget/users	get_llm_spend_per_user
 PUT	/api/admin/llm-budget	update_llm_budget
 PUT	/api/transcripts/segments/{segment_uuid}/speaker	update_segment_speaker
 GET	/api/embeddings/migration/status	get_migration_status
-GET	/api/embeddings/migration/progress	get_migration_progress
-POST	/api/embeddings/migration/stop	stop_migration
-POST	/api/embeddings/migration/finalize	finalize_migration
-DELETE	/api/embeddings/migration/progress	clear_progress
-POST	/api/embeddings/migration/force-complete	force_complete_migration
-GET	/api/embeddings/migration/mode	get_embedding_mode
 GET	/api/speaker-attributes/migration/status	get_attribute_migration_status
 POST	/api/speaker-attributes/migration/start	start_attribute_migration
 POST	/api/speaker-attributes/migration/stop	stop_attribute_migration
-DELETE	/api/speaker-attributes/migration/progress	clear_attribute_progress
 GET	/api/admin/voiceprint-upgrade	get_upgrade_status
 POST	/api/admin/voiceprint-upgrade/pause	pause_upgrade
 POST	/api/admin/voiceprint-upgrade/resume	resume_upgrade

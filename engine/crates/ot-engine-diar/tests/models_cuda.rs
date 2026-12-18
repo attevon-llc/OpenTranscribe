@@ -1,5 +1,5 @@
 //! The real speakrs model files on a CUDA card: the GPU leg of `models_cpu.rs`, same scenarios,
-//! `Mode::Cuda`. `#[ignore]`; `scripts/run-diarization-gpu-tests.sh` runs it with
+//! `Mode::Cuda`. `#[ignore]`; `scripts/test/run-diarization-gpu-tests.sh` runs it with
 //! `--include-ignored`, `OT_ENGINE_TEST_MODELS=<provisioned directory>` and one idle card made
 //! visible (`CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<n>`). A guard test fails when the
 //! variable is set and a required file is missing, so a skip is never silent.

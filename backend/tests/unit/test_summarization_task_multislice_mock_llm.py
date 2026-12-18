@@ -10,7 +10,7 @@ This proves wiring, not quality. The mock's reply is a constant, so nothing here
 about whether a summary is any good (that is what ``tests/eval`` is for).
 
 No GPU and no container: ``mock_llm_url`` starts a subprocess, so these run in CI. DB-backed, so
-run them through ``scripts/run-backend-tests.sh --throwaway-db``.
+run them through ``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

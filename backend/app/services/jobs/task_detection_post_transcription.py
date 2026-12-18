@@ -11,12 +11,12 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from app.core.enums import FileStatus
+import app.services.jobs.file_job_queries as file_job_queries
 from app.core.enums import LLMTask
 from app.core.task_config import RECOVERED_AFTER_STUCK
 from app.core.task_config import TaskRecoveryConfig
-from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.jobs import task_row_queries
 from app.services.llm.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
@@ -59,29 +59,11 @@ class TaskDetectionPostTranscriptionMixin:
         Returns:
             List of IncompletePostTranscriptionFile with missing flags set
         """
-        from app.models.analytics import Analytics
-        from app.models.speaker import Speaker
-        from app.models.topic import TopicSuggestion
-
         now = datetime.now(UTC)
         maturity_cutoff = now - timedelta(minutes=30)
 
         # Query candidates: COMPLETED files that finished >30 min ago
-        candidates = (
-            db.query(
-                MediaFile.id,
-                MediaFile.uuid,
-                MediaFile.user_id,
-                MediaFile.summary_status,
-            )
-            .filter(
-                MediaFile.status == FileStatus.COMPLETED,
-                MediaFile.completed_at < maturity_cutoff,
-            )
-            .order_by(MediaFile.completed_at.asc(), MediaFile.id.asc())
-            .limit(batch_size * 3)
-            .all()
-        )
+        candidates = file_job_queries.completed_files_matured(db, maturity_cutoff, batch_size * 3)
 
         if not candidates:
             return []
@@ -109,20 +91,10 @@ class TaskDetectionPostTranscriptionMixin:
         auto_llm_by_user = resolve_auto_llm_flags_for_users(db, sorted(unique_user_ids))
 
         # Batch-fetch existence: files with topics
-        files_with_topics = {
-            row[0]
-            for row in db.query(TopicSuggestion.media_file_id)
-            .filter(TopicSuggestion.media_file_id.in_(file_ids))
-            .all()
-        }
+        files_with_topics = file_job_queries.file_ids_with_topics(db, file_ids)
 
         # Batch-fetch existence: files with analytics
-        files_with_analytics = {
-            row[0]
-            for row in db.query(Analytics.media_file_id)
-            .filter(Analytics.media_file_id.in_(file_ids))
-            .all()
-        }
+        files_with_analytics = file_job_queries.file_ids_with_analytics(db, file_ids)
 
         # Batch-fetch existence: files with LLM speaker identifications.
         # ``suggestion_source`` is a LEGACY / best-effort existence proxy for "has LLM
@@ -141,38 +113,18 @@ class TaskDetectionPostTranscriptionMixin:
         # than before (a file can only newly count as "has speaker ID", never newly count
         # as missing), so it cannot cause a mass re-dispatch, and it keeps working for
         # historical files that predate the Task-table leg ever being written.
-        files_with_speaker_id_legacy = {
-            row[0]
-            for row in db.query(Speaker.media_file_id)
-            .filter(
-                Speaker.media_file_id.in_(file_ids),
-                Speaker.suggestion_source == "llm_analysis",
-            )
-            .all()
-        }
-        files_with_speaker_id_task = {
-            row[0]
-            for row in db.query(Task.media_file_id)
-            .filter(
-                Task.media_file_id.in_(file_ids),
-                Task.task_type == "speaker_identification",
-                Task.status == "completed",
-            )
-            .all()
-        }
+        files_with_speaker_id_legacy = file_job_queries.file_ids_with_llm_speaker_suggestion(
+            db, file_ids
+        )
+        files_with_speaker_id_task = task_row_queries.file_ids_with_completed_task(
+            db, file_ids, "speaker_identification"
+        )
         files_with_speaker_id = files_with_speaker_id_legacy | files_with_speaker_id_task
 
         # Batch-fetch files with successful search indexing (completed status)
-        files_with_search_indexing = {
-            row[0]
-            for row in db.query(Task.media_file_id)
-            .filter(
-                Task.media_file_id.in_(file_ids),
-                Task.task_type == "search_indexing",
-                Task.status == "completed",
-            )
-            .all()
-        }
+        files_with_search_indexing = task_row_queries.file_ids_with_completed_task(
+            db, file_ids, "search_indexing"
+        )
 
         # Batch-fetch recently-attempted task types for these files
         # Tasks created in the last 30 min that are pending/in_progress or recently completed
@@ -184,26 +136,14 @@ class TaskDetectionPostTranscriptionMixin:
             "topic_extraction",
             "search_indexing",  # Track search indexing failures
         ]
-        recently_attempted_rows = (
-            db.query(Task.media_file_id, Task.task_type)
-            .filter(
-                Task.media_file_id.in_(file_ids),
-                Task.task_type.in_(post_transcription_task_types),
-                # A row waiting on an engine role is owned by engine_roles.redrive.
-                Task.status.in_(["pending", "in_progress", "waiting"]),
-            )
-            .all()
+        # A row waiting on an engine role is owned by engine_roles.redrive.
+        recently_attempted_rows = task_row_queries.task_keys_in_states(
+            db, file_ids, post_transcription_task_types, ["pending", "in_progress", "waiting"]
         )
         # Also include tasks created recently (even if completed/failed) to avoid
         # re-dispatching tasks that just ran
-        recently_created_rows = (
-            db.query(Task.media_file_id, Task.task_type)
-            .filter(
-                Task.media_file_id.in_(file_ids),
-                Task.task_type.in_(post_transcription_task_types),
-                Task.created_at > recent_task_cutoff,
-            )
-            .all()
+        recently_created_rows = task_row_queries.task_keys_created_after(
+            db, file_ids, post_transcription_task_types, recent_task_cutoff
         )
 
         recently_attempted: set[tuple[int, str]] = set()
@@ -291,15 +231,7 @@ class TaskDetectionPostTranscriptionMixin:
         """
         stuck_threshold = datetime.now(UTC) - timedelta(hours=6)
 
-        stuck_tasks: list[Task] = (
-            db.query(Task)
-            .filter(
-                Task.status == "in_progress",
-                Task.task_type.in_(["speaker_identification", "summarization", "topic_extraction"]),
-                Task.created_at < stuck_threshold,
-            )
-            .all()
-        )
+        stuck_tasks = task_row_queries.stuck_llm_tasks(db, stuck_threshold)
 
         if stuck_tasks:
             logger.info(f"Identified {len(stuck_tasks)} LLM tasks stuck in progress > 6 hours")
@@ -332,15 +264,8 @@ class TaskDetectionPostTranscriptionMixin:
         """
         recent_cutoff = datetime.now(UTC) - timedelta(days=3)
 
-        false_positive_tasks: list[Task] = (
-            db.query(Task)
-            .filter(
-                Task.status == "failed",
-                Task.error_message.startswith(RECOVERED_AFTER_STUCK, autoescape=True),
-                Task.task_type.in_(["speaker_identification", "summarization", "topic_extraction"]),
-                Task.created_at > recent_cutoff,
-            )
-            .all()
+        false_positive_tasks = task_row_queries.failed_by_recovery_tasks(
+            db, RECOVERED_AFTER_STUCK, recent_cutoff
         )
 
         if false_positive_tasks:

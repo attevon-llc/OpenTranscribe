@@ -152,7 +152,7 @@ def test_the_pki_smoke_script_logs_in_through_mtls_not_a_forged_header():
     """``test-pki-auth.sh`` used to POST a bare DN header to the backend port from the host,
     which is the forgery above; it now presents the client certificate to the mTLS nginx."""
     script = (
-        Path(__file__).resolve().parents[3] / "scripts" / "pki" / "test-pki-auth.sh"
+        Path(__file__).resolve().parents[3] / "scripts" / "ops" / "pki" / "test-pki-auth.sh"
     ).read_text(encoding="utf-8")
     code = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
     assert f'-H "{DN_HEADER}' not in code

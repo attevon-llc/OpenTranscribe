@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="../../../assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
+  <img src="../../../.github/assets/logo-banner.png" alt="OpenTranscribe Logo" width="250">
 
   # API Layer Documentation
 </div>
@@ -122,9 +122,9 @@ PUT    /files/{file_uuid}/transcript/segments/{segment_uuid}
 POST   /files/{file_uuid}/reprocess            # Re-run with different options
 GET    /files/{file_uuid}/summary              # Summary (POST /summarize to generate, /retry-summary)
 GET    /files/{file_uuid}/export               # Transcript export (txt/json/csv/srt/vtt/md);  POST /export/document for DOCX/PDF
-GET    /files/{file_uuid}/subtitles, /captions # Subtitle download / player captions
+GET    /files/{file_uuid}/captions             # Player captions (downloads are /export)
 GET    /files/{file_uuid}/waveform, /analytics
-GET    /files/{file_uuid}/status-detail, /post-processing, /summary-status
+GET    /files/{file_uuid}/post-processing, /summary-status
 ```
 
 ### File Recovery and Management (`files/management.py`, `user_files.py`, `tasks.py`)
@@ -211,7 +211,7 @@ Also `GET /user-settings/transcription/system-defaults`, `/download/system-defau
 
 ### Admin and Organization Admin
 ```
-/admin/users, /admin/stats, /admin/files/quarantined, /admin/holds, /admin/data-integrity, /admin/profile-embeddings/repair
+/admin/users, /admin/files/quarantined, /admin/holds, /admin/data-integrity
 /admin/auth-config, /admin/backup, /admin/engine-settings, /admin/settings/retention-config, /admin/scim-tokens, /admin/takedown-notices, ...
 /org-admin/audit-logs, /org-admin/holds, /org-admin/files, /org-admin/gdpr, /org-admin/support-access
 /support-access/grants, /takedown-notices/mine
@@ -401,7 +401,7 @@ def test_create_resource(client, auth_headers):
 - **Test client**: `client` fixture (FastAPI TestClient)
 - **Auth headers**: `auth_headers` / `admin_token_headers` fixtures
 - **Database**: `db_session` fixture against the live dev stack's PostgreSQL
-- Run with `./scripts/run-backend-tests.sh tests/api`; see `backend/README.md` and `backend/tests/CLAUDE.md`
+- Run with `./scripts/test/run-backend-tests.sh tests/api`; see `backend/README.md` and `backend/tests/CLAUDE.md`
 
 ## 📈 Performance Considerations
 
@@ -485,7 +485,7 @@ async def async_operation(background_tasks: BackgroundTasks, db: Session = Depen
        pass
    ```
 
-7. **Refresh the API snapshot**: `backend/venv/bin/python scripts/generate-openapi.py --write` (CI fails when `backend/openapi.json` is stale)
+7. **Refresh the API snapshot**: `backend/venv/bin/python scripts/build/generate-openapi.py --write` (CI fails when `backend/openapi.json` is stale)
 
 ---
 

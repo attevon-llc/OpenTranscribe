@@ -1,7 +1,7 @@
 #!/bin/bash
 # The compose file set and device env of `opentr.sh bench` (the otbench stack).
 # Sourced by opentr.sh; `bench_stack_env` is called at the top of the bench arm and sets
-# BENCH_COMPOSE. scripts/run_benchmark.py keeps the same lists in Python (BASE_FILES etc.).
+# BENCH_COMPOSE. scripts/bench/run_benchmark.py keeps the same lists in Python (BASE_FILES etc.).
 #
 # ot-engine is a service of docker-compose.yml, so every bench stack runs the Rust engine; the
 # only engine overlay is its GPU reservation (deploy/compose/docker-compose.engine-gpu.yml), on the bench

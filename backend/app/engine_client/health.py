@@ -88,20 +88,6 @@ def _open(url: str, timeout: float) -> http.client.HTTPResponse:
     return response
 
 
-def engine_live(base_url: str | None = None) -> bool:
-    """True when the engine answers ``/healthz`` (liveness, NOT readiness: see :func:`engine_ready`)."""
-    return _cached_probe("healthz", (base_url or _DEFAULT_URL).rstrip("/"), _live_uncached)
-
-
-def _live_uncached(url: str) -> bool:
-    try:
-        with _open(f"{url}/healthz", _PROBE_TIMEOUT_S) as resp:
-            return bool(resp.status == 200)
-    except _PROBE_ERRORS:  # unreachable for any reason means "not live"
-        logger.debug("engine /healthz probe failed", exc_info=True)
-        return False
-
-
 def engine_health(base_url: str | None = None) -> dict:
     """The engine's ``/healthz`` body, or ``{}`` if it cannot be read (TTL-cached)."""
     url = (base_url or _DEFAULT_URL).rstrip("/")
@@ -126,28 +112,6 @@ def engine_backend_active(base_url: str | None = None) -> bool:
     return engine_health(base_url).get("engine") == ENGINE_ID
 
 
-def engine_status(base_url: str | None = None) -> dict[str, Any] | None:
-    """Identity and ``Admin.Capacity`` of the engine behind the URL, or ``None`` when absent.
-
-    ``profile``, ``config_sha256``, ``engine_version`` and ``contract_version`` come from
-    ``/healthz``; ``capacity`` is :func:`app.engine_client.admin_status.engine_capacity`, which
-    runs ``check_capacity`` and reports a contract mismatch as a reason, not an exception.
-    """
-    url = (base_url or _DEFAULT_URL).rstrip("/")
-    body = engine_health(url)
-    if body.get("engine") != ENGINE_ID:
-        return None
-    from app.engine_client.admin_status import engine_capacity
-
-    return {
-        "engine_version": body.get("engine_version"),
-        "profile": body.get("profile"),
-        "config_sha256": body.get("config_sha256"),
-        "contract_version": body.get("contract_version"),
-        "capacity": engine_capacity(url),
-    }
-
-
 def engine_ready(base_url: str | None = None) -> bool:
     """True when the engine can SERVE: ``/readyz`` is 200 only once its models are verified."""
     return _cached_probe("readyz", (base_url or _DEFAULT_URL).rstrip("/"), _ready_uncached)
@@ -169,22 +133,6 @@ def _ready_uncached(url: str) -> bool:
     except _PROBE_ERRORS:  # unreachable for any reason means "not ready"
         logger.debug("engine /readyz probe failed", exc_info=True)
         return False
-
-
-def engine_diagnostics(base_url: str | None = None) -> dict[str, Any]:
-    """Live engine diagnostics for the admin stats surface: can it serve RIGHT NOW."""
-    url = (base_url or _DEFAULT_URL).rstrip("/")
-    live = engine_live(url)
-    ready = engine_ready(url)
-    status = engine_health(url)
-    return {
-        "url": url,
-        "live": live,
-        "ready": ready,
-        "models_state": status.get("models_state"),
-        "models_reason": status.get("models_reason"),
-        "engine": engine_status(url) if live else None,
-    }
 
 
 #: The diarization model the engine serves (speakrs over the community-1 export).

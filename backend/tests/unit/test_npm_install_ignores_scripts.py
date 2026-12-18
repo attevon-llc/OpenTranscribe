@@ -49,7 +49,7 @@ SKIP_PARTS = {"node_modules", ".git", ".claude", "venv", ".venv", "build", "dist
 REQUIRED_FILES = (
     "frontend/Dockerfile.prod",
     "frontend/Dockerfile.dev",
-    "docs-site/Dockerfile",
+    "docs-site/Dockerfile.prod",
     ".github/actions/setup-frontend-node/action.yml",
     ".github/workflows/release-validate.yml",
     ".pre-commit-config.yaml",

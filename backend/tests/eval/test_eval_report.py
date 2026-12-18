@@ -230,7 +230,7 @@ def check_baseline_integrity(
     ``retrieval_per_query`` UNLESS its name is in ``allowlist`` (with a
     reason). An allowlist entry for a baseline that now satisfies the rule
     anyway is itself a violation (stale exemption) — same convention as
-    ``scripts/audit-tests.py``'s allowlist.
+    ``scripts/guards/audit-tests.py``'s allowlist.
     """
     violations: list[str] = []
     for name, metrics in baselines:

@@ -26,11 +26,6 @@ function refusalDetail(error: unknown): HoldRefusalDetail | null {
   return detail as HoldRefusalDetail;
 }
 
-/** Whether `error` is the server refusing a write because the file is under a legal hold. */
-export function isHoldRefusal(error: unknown): boolean {
-  return refusalDetail(error) !== null;
-}
-
 /** The last refusal seen, with a sequence number so the same holder twice still notifies. */
 const holdRefusals = writable<{ seq: number; heldBy: HoldAuthority[] } | null>(null);
 // Only ever grows, so a page subscribed before a session change never replays an old refusal.

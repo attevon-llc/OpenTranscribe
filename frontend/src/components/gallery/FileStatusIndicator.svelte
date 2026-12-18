@@ -17,8 +17,10 @@
   import type { MediaFileStatus } from '$lib/types/media';
 
   export let status: MediaFileStatus;
-  /** Replaces the translated label (the gallery passes the error-details hint). Never pass the
-   *  server's `file.display_status`: it is always English, so Arabic showed "Completed". */
+  /**
+   * Replaces the translated label (the gallery passes the error-details hint). Never pass the
+   *  server's `file.display_status`: it is always English, so Arabic showed "Completed".
+   */
   export let displayStatus: string | undefined = undefined;
   /** True only for `error` with a `user_message` to show — the one status with a click target. */
   export let clickable = false;
@@ -114,6 +116,10 @@
     width: fit-content;
     max-width: 100%;
     white-space: nowrap;
+    /* Above the row link's stretched ::after: the error control is its own target, and the
+       tooltip of every status stays reachable. */
+    position: relative;
+    z-index: var(--z-base);
   }
 
   /* A long label ("Click for error details") must clip inside a fixed-width list column

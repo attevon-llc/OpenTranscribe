@@ -77,13 +77,10 @@ from app.services.system.stats_helpers import get_models_info
 from app.services.system.stats_helpers import get_queue_depths
 from app.services.system.stats_helpers import get_recent_tasks
 from app.services.system.stats_helpers import get_task_and_timing_stats
-from app.services.system.stats_helpers import get_task_stats
 from app.services.system.stats_helpers import get_throughput_and_eta
 from app.services.system.stats_helpers import get_user_stats
 from app.services.system.stats_helpers import table_row_counts
 from app.utils.task_utils import TASK_STATUS_COMPLETED
-from app.utils.task_utils import TASK_STATUS_FAILED
-from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
 from app.utils.task_utils import TASK_STATUS_PENDING
 
 
@@ -264,7 +261,7 @@ class TestTableShadowing:
             _make_task(db_session, normal_user.id, status=TASK_STATUS_COMPLETED),
         ]
 
-        assert get_task_stats(db_session)["total"] == 2
+        assert db_session.query(Task).count() == 2
         assert (
             _public_rows_matching(
                 db_session,
@@ -455,89 +452,8 @@ class TestGetFileStats:
 
 
 # ---------------------------------------------------------------------------
-# get_task_stats / get_recent_tasks / get_file_timing_stats
+# get_recent_tasks / get_file_timing_stats
 # ---------------------------------------------------------------------------
-
-
-class TestGetTaskStats:
-    def test_empty_task_table_reports_all_zeros(self, db_session, isolated_task_table):
-        result = get_task_stats(db_session)
-
-        assert result == {
-            "total": 0,
-            "pending": 0,
-            "running": 0,
-            "completed": 0,
-            "failed": 0,
-            "success_rate": 0,
-            "avg_processing_time": 0,
-        }
-
-    def test_counts_success_rate_and_avg_processing_time(
-        self, db_session, normal_user, isolated_task_table
-    ):
-        now = datetime.now(UTC)
-
-        _make_task(
-            db_session,
-            normal_user.id,
-            status=TASK_STATUS_COMPLETED,
-            created_at=now - timedelta(seconds=300),
-            completed_at=now - timedelta(seconds=200),  # 100s
-        )
-        _make_task(
-            db_session,
-            normal_user.id,
-            status=TASK_STATUS_COMPLETED,
-            created_at=now - timedelta(seconds=600),
-            completed_at=now - timedelta(seconds=300),  # 300s
-        )
-        _make_task(db_session, normal_user.id, status=TASK_STATUS_PENDING)
-        _make_task(db_session, normal_user.id, status=TASK_STATUS_IN_PROGRESS)
-        _make_task(db_session, normal_user.id, status=TASK_STATUS_FAILED)
-
-        result = get_task_stats(db_session)
-
-        assert result["total"] == 5
-        assert result["pending"] == 1
-        assert result["running"] == 1
-        assert result["completed"] == 2
-        assert result["failed"] == 1
-        assert result["success_rate"] == 40.0  # 2/5 * 100
-        assert result["avg_processing_time"] == 200.0  # mean(100, 300)
-
-    def test_a_completed_task_with_no_timestamps_is_excluded_from_the_average(
-        self, db_session, normal_user, isolated_task_table
-    ):
-        """The AVG's own filter (completed_at/created_at not null) is narrower than the
-        ``completed`` COUNT's filter (status alone) — a completed row with no timestamps
-        must still count toward ``completed`` but not skew ``avg_processing_time``.
-        """
-        now = datetime.now(UTC)
-
-        _make_task(
-            db_session,
-            normal_user.id,
-            status=TASK_STATUS_COMPLETED,
-            created_at=now - timedelta(seconds=120),
-            completed_at=now - timedelta(seconds=20),  # 100s
-        )
-        # completed_at explicitly left NULL — must not raise and must not count in the avg.
-        timeless = Task(
-            id=f"stats-fixture-task-{uuid_pkg.uuid4().hex[:12]}",
-            user_id=normal_user.id,
-            task_type="transcription",
-            status=TASK_STATUS_COMPLETED,
-            created_at=now,
-            completed_at=None,
-        )
-        db_session.add(timeless)
-        db_session.commit()
-
-        result = get_task_stats(db_session)
-
-        assert result["completed"] == 2
-        assert result["avg_processing_time"] == 100.0
 
 
 class TestGetRecentTasks:

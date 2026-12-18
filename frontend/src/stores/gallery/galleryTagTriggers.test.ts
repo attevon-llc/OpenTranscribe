@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { galleryStore } from './gallery';
+import { defined } from '$testMocks/defined';
 
 type Pair = {
   name: string;
@@ -40,7 +41,8 @@ describe.each(pairs)('$name trigger', ({ fire, on }) => {
     fire();
     off();
     expect(callback).toHaveBeenCalledTimes(2);
-    const [first, second] = callback.mock.calls.map((call) => call[0] as number);
+    const first = defined(callback.mock.calls.map((call) => call[0] as number)[0]);
+    const second = defined(callback.mock.calls.map((call) => call[0] as number)[1]);
     expect(first).toBeGreaterThan(0);
     expect(second).toBe(first + 1);
   });

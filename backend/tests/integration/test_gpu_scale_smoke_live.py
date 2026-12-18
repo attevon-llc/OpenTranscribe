@@ -1,6 +1,6 @@
 """Live-stack smoke check for `--gpu-scale` dev deployments (issue #590).
 
-Converts ``scripts/gpu-scale-smoke.sh`` (full-test-matrix.md Stage 2 Cycle 2B) into a
+Converts ``scripts/test/gpu-scale-smoke.sh`` (full-test-matrix.md Stage 2 Cycle 2B) into a
 real pytest test with falsifiable assertions -- the bash version had zero test
 coverage of its own logic, and three real bugs (inline-.env-comment corruption,
 an ARG_MAX crash, and a stale worker-hostname assumption) sat undetected in it for a
@@ -20,8 +20,8 @@ Flower's ``/api/workers`` is a one-shot startup snapshot (issue #609), not a liv
 roster, so every read here passes ``?refresh=1`` and retries -- see
 ``backend/tests/unit/test_flower_worker_discovery.py`` for the mechanism.
 
-The operator-facing CLI (``scripts/gpu-scale-smoke.sh``, still wired into
-``scripts/test-matrix.sh`` Stage 2b) is UNCHANGED by this file. This test exists so the
+The operator-facing CLI (``scripts/test/gpu-scale-smoke.sh``, still wired into
+``scripts/test/test-matrix.sh`` Stage 2b) is UNCHANGED by this file. This test exists so the
 same live-stack checks also run under pytest with real assertions.
 
 Marked ``slow`` in addition to ``gpu``/``integration``: the concurrent-upload leg drives

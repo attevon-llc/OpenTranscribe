@@ -6,7 +6,7 @@ test called ``store_state``, ``get_state`` or ``delete_state`` at all: ``store_s
 appeared in the whole test tree exactly once, as a *string* in
 ``tests/api/test_handler_blocking_io.py``'s offload assertion, and the other two appeared
 nowhere. A mutation run on ``app/auth/session.py`` therefore measured absence, not
-strength (see the note in ``scripts/run-mutation-tests.sh``).
+strength (see the note in ``scripts/test/run-mutation-tests.sh``).
 
 The consequence of losing the deletion in :meth:`OIDCStateStore.get_state` is **replay**:
 a state that survives its first redemption can be presented again, so an attacker who

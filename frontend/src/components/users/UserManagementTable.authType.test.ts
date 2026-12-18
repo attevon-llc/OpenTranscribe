@@ -20,6 +20,7 @@ vi.mock('$stores/locale');
 import UserManagementTable from './UserManagementTable.svelte';
 import { setCurrentUser } from '$testMocks/userTableFixtures';
 import { mockAxios } from '$testMocks/serviceMocks';
+import { defined } from '$testMocks/defined';
 
 function row(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -69,7 +70,7 @@ describe('reset-password action by auth_type', () => {
     ]);
 
     expect(buttons).toHaveLength(1);
-    expect(buttons[0].getAttribute('title')).toBe('userManagement.resetPasswordFor');
-    expect(buttons[0].closest('tr')?.textContent).toContain('Local Person');
+    expect(defined(buttons[0]).getAttribute('title')).toBe('userManagement.resetPasswordFor');
+    expect(defined(buttons[0]).closest('tr')?.textContent).toContain('Local Person');
   });
 });

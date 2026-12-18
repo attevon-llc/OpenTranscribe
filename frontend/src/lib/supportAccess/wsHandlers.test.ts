@@ -27,6 +27,7 @@ vi.mock('$stores/supportAccess/supportSession', async () => {
 import { capabilities } from '$stores/capabilities';
 import { handleSupportAccessMessage } from './wsHandlers';
 import { SUPPORT_ACCESS_EVENT } from './events';
+import { defined } from '$testMocks/defined';
 
 function setMode(mode: 'multi' | 'single' | undefined) {
   capabilities.update((s) => ({ ...s, tenancyMode: mode }));
@@ -86,7 +87,7 @@ describe('handleSupportAccessMessage', () => {
       },
     });
     expect(h.warning).toHaveBeenCalledTimes(1);
-    const [message, duration, options] = h.warning.mock.calls[0];
+    const [message, duration, options] = defined(h.warning.mock.calls[0]);
     expect(message).toContain('supportAccess.notify.breakGlass');
     expect(message).toContain('"target":"Acme"');
     expect(duration).toBe(0); // 0 = never auto-dismiss

@@ -97,7 +97,7 @@ class MediaFile(OwnerSinceMixin, Base):
     # still worked (Python ints are arbitrary precision), but the model was
     # wrong, DDL generated from it would have been too narrow, and the sibling
     # models (pipeline_timing.file_size_bytes, watch_source) already use
-    # BigInteger. Found by scripts/check-schema-drift.py.
+    # BigInteger. Found by scripts/guards/check-schema-drift.py.
     file_size: Mapped[int] = mapped_column(BigInteger, nullable=False)  # Size in bytes
     content_type: Mapped[str] = mapped_column(String, nullable=False)  # MIME type
     is_public: Mapped[bool | None] = mapped_column(

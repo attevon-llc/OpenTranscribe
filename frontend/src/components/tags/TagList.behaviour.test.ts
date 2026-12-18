@@ -8,6 +8,7 @@ vi.mock('$stores/locale', async () =>
 import TagList from './TagList.svelte';
 import type { TagListEntry } from './TagList.svelte';
 import type { TagCollisionCluster } from '$lib/types/tag';
+import { defined } from '$testMocks/defined';
 
 const U1 = '10000000-0000-4000-8000-000000000001';
 const U2 = '20000000-0000-4000-8000-000000000002';
@@ -116,11 +117,11 @@ describe('row state follows the props after mount', () => {
     const view = render(TagList, {
       props: { tags: five, label: 'tags', pendingUuids: [U2], onselect: select },
     });
-    await fireEvent.click(options()[1]);
+    await fireEvent.click(defined(options()[1]));
     expect(select).not.toHaveBeenCalled();
 
     await view.rerender({ tags: five, label: 'tags', pendingUuids: [] });
-    await fireEvent.click(options()[1]);
+    await fireEvent.click(defined(options()[1]));
     expect(details(select)).toEqual([{ mode: 'replace', uuids: [U2] }]);
   });
 
@@ -144,9 +145,9 @@ describe('keyboard ranges', () => {
   it('anchors at the row Shift+ArrowDown started from when nothing was activated', async () => {
     const select = vi.fn();
     render(TagList, { props: { tags: five, label: 'tags', onselect: select } });
-    await fireEvent.keyDown(options()[0], { key: 'ArrowDown' });
-    await fireEvent.keyDown(options()[1], { key: 'ArrowDown', shiftKey: true });
-    await fireEvent.keyDown(options()[2], { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(defined(options()[0]), { key: 'ArrowDown' });
+    await fireEvent.keyDown(defined(options()[1]), { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(defined(options()[2]), { key: 'ArrowDown', shiftKey: true });
     expect(details(select)).toEqual([
       { mode: 'range', uuids: [U2, U3] },
       { mode: 'range', uuids: [U2, U3, U4] },
@@ -156,10 +157,10 @@ describe('keyboard ranges', () => {
   it('shrinks the range back towards the anchor with Shift+ArrowUp', async () => {
     const select = vi.fn();
     render(TagList, { props: { tags: five, label: 'tags', onselect: select } });
-    await fireEvent.keyDown(options()[3], { key: ' ' });
-    await fireEvent.keyDown(options()[3], { key: 'ArrowUp', shiftKey: true });
-    await fireEvent.keyDown(options()[2], { key: 'ArrowUp', shiftKey: true });
-    await fireEvent.keyDown(options()[1], { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(defined(options()[3]), { key: ' ' });
+    await fireEvent.keyDown(defined(options()[3]), { key: 'ArrowUp', shiftKey: true });
+    await fireEvent.keyDown(defined(options()[2]), { key: 'ArrowUp', shiftKey: true });
+    await fireEvent.keyDown(defined(options()[1]), { key: 'ArrowDown', shiftKey: true });
     expect(details(select)).toEqual([
       { mode: 'toggle', uuids: [U4] },
       { mode: 'range', uuids: [U3, U4] },
@@ -171,10 +172,10 @@ describe('keyboard ranges', () => {
   it('keeps the anchor through plain arrow moves, so a later shift+click spans from it', async () => {
     const select = vi.fn();
     render(TagList, { props: { tags: five, label: 'tags', onselect: select } });
-    await fireEvent.click(options()[1]);
-    await fireEvent.keyDown(options()[1], { key: 'ArrowDown' });
-    await fireEvent.keyDown(options()[2], { key: 'ArrowDown' });
-    await fireEvent.click(options()[4], { shiftKey: true });
+    await fireEvent.click(defined(options()[1]));
+    await fireEvent.keyDown(defined(options()[1]), { key: 'ArrowDown' });
+    await fireEvent.keyDown(defined(options()[2]), { key: 'ArrowDown' });
+    await fireEvent.click(defined(options()[4]), { shiftKey: true });
     expect(details(select)).toEqual([
       { mode: 'replace', uuids: [U2] },
       { mode: 'range', uuids: [U2, U3, U4, U5] },
@@ -183,9 +184,9 @@ describe('keyboard ranges', () => {
 
   it('moves real focus to the target row', async () => {
     render(TagList, { props: { tags: five, label: 'tags' } });
-    await fireEvent.keyDown(options()[0], { key: 'End' });
+    await fireEvent.keyDown(defined(options()[0]), { key: 'End' });
     await vi.waitFor(() => expect(document.activeElement).toBe(options()[4]));
-    await fireEvent.keyDown(options()[4], { key: 'ArrowUp' });
+    await fireEvent.keyDown(defined(options()[4]), { key: 'ArrowUp' });
     await vi.waitFor(() => expect(document.activeElement).toBe(options()[3]));
   });
 
@@ -194,7 +195,7 @@ describe('keyboard ranges', () => {
     render(TagList, {
       props: { tags: five, label: 'tags', pendingUuids: [U2], onselect: select },
     });
-    await fireEvent.keyDown(options()[0], { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(defined(options()[0]), { key: 'ArrowDown', shiftKey: true });
     expect(select).not.toHaveBeenCalled();
     expect(options()[1]).toHaveAttribute('tabindex', '0');
   });
@@ -203,8 +204,8 @@ describe('keyboard ranges', () => {
     const select = vi.fn();
     render(TagList, { props: { clusters: grouped, onselect: select } });
     // Rows: [header sales call, U1, U2, U3, header q3, U4, U5].
-    await fireEvent.keyDown(options()[3], { key: 'Enter' });
-    await fireEvent.keyDown(options()[3], { key: 'ArrowDown', shiftKey: true });
+    await fireEvent.keyDown(defined(options()[3]), { key: 'Enter' });
+    await fireEvent.keyDown(defined(options()[3]), { key: 'ArrowDown', shiftKey: true });
     expect(details(select)).toEqual([
       { mode: 'replace', uuids: [U3] },
       { mode: 'range', uuids: [U3, U4, U5] },
@@ -220,7 +221,7 @@ describe('cluster member badges', () => {
 
   it('gives a system member the shared badge after the suggested badge', () => {
     render(TagList, { props: { clusters: grouped } });
-    const badges = Array.from(members()[0].querySelectorAll('.badge'));
+    const badges = Array.from(defined(members()[0]).querySelectorAll('.badge'));
     expect(badges.map((badge) => badge.textContent?.trim())).toEqual([
       'tags.manager.cluster.suggested',
       'tags.manager.sharedBadge',
@@ -230,7 +231,8 @@ describe('cluster member badges', () => {
 
   it('gives a shared_with_me member the shared-with-me badge and a mine member none', () => {
     render(TagList, { props: { clusters: grouped } });
-    const [, shared, mine] = members();
+    const shared = defined(members()[1]);
+    const mine = defined(members()[2]);
     expect(shared.querySelector('.badge')?.textContent?.trim()).toBe(
       'tags.manager.sharedWithMeBadge'
     );
@@ -256,7 +258,9 @@ describe('suggestions of a cluster', () => {
   });
 
   it('rounds the similarity to a whole percent', async () => {
-    const nearly = [{ ...grouped[0], suggestions: [{ ...entry(U6, 'x'), similarity: 0.874 }] }];
+    const nearly = [
+      { ...defined(grouped[0]), suggestions: [{ ...entry(U6, 'x'), similarity: 0.874 }] },
+    ];
     render(TagList, { props: { clusters: nearly } });
     await fireEvent.click(screen.getByRole('button', { name: /alsoSimilar/ }));
     expect(screen.getByRole('button', { name: /addSuggestion/ })).toHaveTextContent(

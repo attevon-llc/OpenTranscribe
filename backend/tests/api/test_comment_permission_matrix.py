@@ -188,7 +188,7 @@ class TestCommentMatrix:
         """Control: the cell can open the file detail page, so commenting must work too."""
         cell = _cell(db_session, cell_name)
         with acting_as(cell.actor, cell.org_id, cell.org_role):
-            response = client.get(f"/api/files/{cell.media_file.uuid}/info")
+            response = client.get(f"/api/files/{cell.media_file.uuid}")
         assert response.status_code == 200, response.text
 
     def test_add_list_edit_delete_via_nested_route(self, client, db_session, cell_name):

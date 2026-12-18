@@ -385,7 +385,7 @@ File: `backend/app/services/chat/service.py`.
   `as_metadata()` with no second path. Update `Overview.as_metadata`'s docstring.
 - `_overview_citation_start`: the section 2.7 guard, plus
   `meta["overview_citable_suppressed"]`.
-- `scripts/probe_chat_rag.py` already copies `msg_metadata` whole, so no probe change is needed
+- `scripts/bench/probe_chat_rag.py` already copies `msg_metadata` whole, so no probe change is needed
   for these. Confirm it by grepping one smoke-turn `results.json`.
 - Tests: `backend/tests/unit/test_chat_session_phases.py` must still pass (no new session held
   across phases). Add assertions that a hybrid turn's `meta["overview"]` carries the counts and
@@ -429,7 +429,7 @@ File: `backend/tests/eval/harness/traceability.py` (`_normalise`, `_quote_fideli
 ### U7 — Arm comparison tool
 
 New: `backend/tests/eval/harness/arm_compare.py` (pure functions) plus a thin
-`scripts/compare_probe_arms.py` CLI.
+`scripts/bench/compare_probe_arms.py` CLI.
 Input: N `results.json` paths with arm labels. Output: a **metrics-only** JSON/MD (no question,
 answer, reference or snippet text), so it is safe to commit under `backend/tests/eval/baselines/`.
 
@@ -452,7 +452,7 @@ places. Those arms predate U4, so run it with `--no-composition-check`.
 
 ### U8 — Expanded multi-file question set
 
-File: `scripts/build_probe_question_set.py` (+ `backend/tests/eval/test_build_probe_question_set.py`).
+File: `scripts/bench/build_probe_question_set.py` (+ `backend/tests/eval/test_build_probe_question_set.py`).
 
 Add `--multi-file-expanded`. It emits **only** `multi_file` entries, for **every** series with
 ≥3 usable meetings × **every** `MULTI_FILE_SHAPES` shape. It keeps only grounded entries
@@ -464,7 +464,7 @@ same corpus.
 
 ### U9 — Phase 0 offline content oracle (no GPU, no LLM)
 
-New: `scripts/overview_content_oracle.py`.
+New: `scripts/bench/overview_content_oracle.py`.
 It reads `media_file` (`uuid`, `title`, `summary_status`, `summary_data`) and `file_facts`
 (`digest`, `source_fingerprint`) from the measurement stack's Postgres (the same
 `--pg-container` convention `build_probe_question_set.py` uses) and the AMI references via
@@ -500,7 +500,7 @@ oracle scores exactly what ships. Unit-test the scoring glue on a synthetic fixt
    the overlay and reattaches the named volumes. Run `./opentr.sh fresh-list` and
    `./opentr.sh data-paths` first. **Never run against the live NAS stack.** Check
    `nvidia-smi`: GPU 1 for the app, GPU 2 for `llm-test-vllm` only if idle, **never GPU 0**. If
-   the volumes are unusable, re-inject with `./scripts/inject-eval-corpus.sh --fresh <name>
+   the volumes are unusable, re-inject with `./scripts/bench/inject-eval-corpus.sh --fresh <name>
    --corpus qmsum` and regenerate summaries (`POST /api/files/{uuid}/summarize` per file, with the
    answering model gemma-4-e4b), then verify fingerprints as in step 2.
 2. Preconditions (SQL, read-only; record the answers in the report):
@@ -576,7 +576,7 @@ the single-file and negative-control guards.
    C it must show no labels and a byte-identical entry format.
 5. Run:
    ```bash
-   python3 scripts/probe_chat_rag.py --port <5174+offset> --question-set <set.json> \
+   python3 scripts/bench/probe_chat_rag.py --port <5174+offset> --question-set <set.json> \
      --llm-model gemma-4-e4b --llm-max-tokens 60000 --llm-temperature 0.0 \
      --out .rag-403/probe-runs/532h-<arm>-<set>-<sha> \
      --metrics-out backend/tests/eval/baselines/probe-532h-<arm>-<set> --run-name 532h-<arm>-<set>
@@ -586,9 +586,9 @@ the single-file and negative-control guards.
 
 **After all arms:**
 
-7. `scripts/compare_probe_arms.py` (U7) over expanded C1, C2, D, H (+H+a). Commit its
+7. `scripts/bench/compare_probe_arms.py` (U7) over expanded C1, C2, D, H (+H+a). Commit its
    metrics-only output as `backend/tests/eval/baselines/probe-532h-compare/`.
-8. Judge the AMI-81 legs: `scripts/judge_chat_answers.py judge --results … --out
+8. Judge the AMI-81 legs: `scripts/bench/judge_chat_answers.py judge --results … --out
    .rag-403/labels/532h-<arm>-judgements.jsonl --judge-base-url … --judge-model <NOT gemma-4-e4b>`.
    `answer_judge.JudgeEndpoint` refuses a judge that is the answering model.
 9. Acceptance suite against each AMI-81 leg:

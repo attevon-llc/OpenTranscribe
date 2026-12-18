@@ -446,62 +446,6 @@ IMPORTANT GUIDELINES:
             media_file_id, llm_response, provenance=llm_facts(llm_service.config)
         )
 
-    def apply_suggestions(
-        self,
-        suggestion_id: int,
-        accepted_collections: list[str],
-        accepted_tags: list[str],
-    ) -> bool:
-        """
-        Apply user-approved tag and collection suggestions
-
-        Args:
-            suggestion_id: TopicSuggestion ID
-            accepted_collections: Collection names to create/add to
-            accepted_tags: Tag names to apply
-
-        Returns:
-            True if successful
-        """
-        # Request-scoped and DB-only: this one legitimately runs on the caller's session.
-        db = self._session(None)
-
-        # Get suggestion
-        suggestion = db.query(TopicSuggestion).filter(TopicSuggestion.id == suggestion_id).first()
-        if not suggestion:
-            logger.error(f"Topic suggestion {suggestion_id} not found")
-            return False
-
-        try:
-            # Keep status as "pending" so suggestions remain available
-            # Track what user has accepted in user_decisions for analytics
-            # A copy, not the loaded dict: the column is a plain JSONB, so assigning back the
-            # SAME object after mutating it in place is no change to SQLAlchemy and the second
-            # and later accepts were never written.
-            existing_decisions: dict[str, list[str]] = {
-                key: list(values) for key, values in (suggestion.user_decisions or {}).items()
-            }
-            existing_decisions.setdefault("accepted_collections", []).extend(accepted_collections)
-            existing_decisions.setdefault("accepted_tags", []).extend(accepted_tags)
-
-            # Remove duplicates
-            existing_decisions["accepted_collections"] = list(
-                set(existing_decisions["accepted_collections"])
-            )
-            existing_decisions["accepted_tags"] = list(set(existing_decisions["accepted_tags"]))
-
-            suggestion.user_decisions = existing_decisions
-
-            db.commit()
-
-            logger.info(f"Applied suggestions for file {suggestion.media_file_id}")
-            return True
-
-        except (SQLAlchemyError, ValueError, KeyError, TypeError) as e:
-            logger.exception(f"Error applying suggestions: {e}")
-            db.rollback()
-            return False
-
     def _get_transcript_text(
         self,
         media_file: MediaFile,

@@ -11,7 +11,7 @@ and hide real upstream hangs there).
 This file enumerates every nginx config that ships (or documents) an `/api/ws`
 proxy, and for the SERVER block(s) each one defines, asserts:
   1. an `/api/ws` location block actually exists (its ABSENCE, in
-     scripts/pki/nginx-pki-dev.conf, is itself the #846-adjacent bug -- a
+     scripts/ops/pki/nginx-pki-dev.conf, is itself the #846-adjacent bug -- a
      request there falls through to the generic /api/ prefix block, which sets
      no proxy_http_version/Upgrade headers at all, so the handshake fails
      outright rather than merely timing out), and
@@ -147,13 +147,13 @@ def test_frontend_nginx_pki_conf_mtls_server_block_sets_its_own_long_timeouts():
 
 
 def test_pki_dev_nginx_conf_has_an_api_ws_block_at_all():
-    """scripts/pki/nginx-pki-dev.conf has historically defined NO /api/ws location,
+    """scripts/ops/pki/nginx-pki-dev.conf has historically defined NO /api/ws location,
     so a WebSocket request there falls through to the generic /api/ prefix block
     (no proxy_http_version, no Upgrade headers) and the handshake fails outright.
     An absent block cannot be found by scanning for a present one -- this test
     must fail LOUDLY on the missing-block case, not silently pass by finding
     nothing to check."""
-    path = REPO_ROOT / "scripts" / "pki" / "nginx-pki-dev.conf"
+    path = REPO_ROOT / "scripts" / "ops" / "pki" / "nginx-pki-dev.conf"
     text = path.read_text(encoding="utf-8")
     servers = _server_blocks(text)
     assert len(servers) == 1, f"expected exactly one server block in {path}, found {len(servers)}"

@@ -23,13 +23,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Literal
 
-from sqlalchemy import exists
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import AccessDeniedError
+from app.services.access import tenant_queries as queries
 from app.services.access.platform_access import TenancyMode
 from app.services.access.platform_access import tenancy_mode
 
@@ -46,10 +45,8 @@ def _forced_single() -> bool:
 
 
 def _active_orgs_exist(db: Session) -> bool:
-    from app.models.organization import Organization
-
     try:
-        return bool(db.scalar(select(exists().where(Organization.is_active.is_(True)))))
+        return queries.active_orgs_exist(db)
     except SQLAlchemyError:
         logger.warning("organization probe failed; auditing cross-tenant bypass", exc_info=True)
         return True

@@ -242,6 +242,8 @@ def test_detection_keys_on_the_record_row(db_session, record_present):
             conn.execute(
                 text("DELETE FROM system_settings WHERE key = :k"), {"k": module.RECORD_KEY}
             )
+        # v503's marker row would make the ladder answer one revision higher.
+        conn.execute(text("DELETE FROM system_settings WHERE key = 'settings.registry_seed_check'"))
         detected = _detect_schema_version(conn, inspect(conn).get_table_names())
     finally:
         db_session.rollback()

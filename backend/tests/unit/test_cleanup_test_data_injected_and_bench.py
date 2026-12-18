@@ -32,7 +32,7 @@ def _load(name: str, path: Path) -> ModuleType:
     return module
 
 
-cleanup = _load("cleanup_test_data_injected", _REPO / "scripts" / "cleanup-test-data.py")
+cleanup = _load("cleanup_test_data_injected", _REPO / "scripts" / "dev" / "cleanup-test-data.py")
 
 
 @pytest.fixture(scope="module")

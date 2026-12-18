@@ -3,7 +3,7 @@
 ``integration/test_deletion_residue_live.py`` refuses to run when a table that depends on
 ``media_file`` (through any chain of foreign keys) has no seeded row, because the delete of that
 table would then go untested. ``live_session_checkpoint`` hangs off ``live_session``. Run with
-``scripts/run-backend-tests.sh --throwaway-db``.
+``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

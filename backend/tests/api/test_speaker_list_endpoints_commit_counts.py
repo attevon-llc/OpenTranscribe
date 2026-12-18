@@ -16,8 +16,6 @@ pytestmark = pytest.mark.usefixtures("speaker_os_seams")
         "/api/speakers",
         "/api/speakers?for_filter=true",
         "/api/speaker-profiles/profiles",
-        "/api/speaker-profiles/collections",
-        "/api/speaker-clusters/stats",
     ],
 )
 def test_speaker_read_endpoints_do_not_commit(

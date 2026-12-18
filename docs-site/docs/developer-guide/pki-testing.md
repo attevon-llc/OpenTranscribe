@@ -6,24 +6,24 @@ description: Test certificates, browser import and API-level checks for mutual-T
 ## API-level (no browser)
 
 ```bash
-./scripts/pki/setup-test-pki.sh
+./scripts/ops/pki/setup-test-pki.sh
 ```
 
-Creates a root CA at `scripts/pki/test-certs/ca/ca.crt`, client certificates for `testuser`,
+Creates a root CA at `scripts/ops/pki/test-certs/ca/ca.crt`, client certificates for `testuser`,
 `pkiadmin` (plus `admin`, `john.doe` and `jane.smith`), and `.p12` files for browser import
-(password `changeit`). `./scripts/pki/generate-test-env.sh` wraps this and derives a full
+(password `changeit`). `./scripts/ops/pki/generate-test-env.sh` wraps this and derives a full
 test-env fragment (`PKI_ENABLED`, `PKI_TRUSTED_PROXIES`, `PKI_ADMIN_DNS`, ports) from whatever
 certificates already exist — see "No-`.env` PKI testing" below, the fastest path for either
 testing style.
 
 ```bash
-./scripts/pki/test-pki-auth.sh pkiadmin   # gets admin
-./scripts/pki/test-pki-auth.sh testuser   # gets user
+./scripts/ops/pki/test-pki-auth.sh pkiadmin   # gets admin
+./scripts/ops/pki/test-pki-auth.sh testuser   # gets user
 
 # or by hand, presenting the client certificate to the mTLS nginx
 curl -k -X POST https://localhost:5182/api/auth/pki/authenticate \
-  --cert scripts/pki/test-certs/clients/pkiadmin.crt \
-  --key scripts/pki/test-certs/clients/pkiadmin.key
+  --cert scripts/ops/pki/test-certs/clients/pkiadmin.crt \
+  --key scripts/ops/pki/test-certs/clients/pkiadmin.key
 ```
 
 Both need a running `--with-pki` stack: nginx verifies the certificate and forwards its DN. A
@@ -46,11 +46,11 @@ image, so a *frontend* change still needs `./opentr.sh rebuild-frontend`), prod 
 ./opentr.sh start prod --with-pki           # prod, use published images
 ```
 
-Import a `.p12` from `scripts/pki/test-certs/clients/` (password `changeit`) and open
+Import a `.p12` from `scripts/ops/pki/test-certs/clients/` (password `changeit`) and open
 **https://localhost:5182**.
 
 - **macOS**:
-  `security import scripts/pki/test-certs/clients/pkiadmin.p12 -k ~/Library/Keychains/login.keychain-db -P changeit -A`,
+  `security import scripts/ops/pki/test-certs/clients/pkiadmin.p12 -k ~/Library/Keychains/login.keychain-db -P changeit -A`,
   then in Keychain Access set the private key's Access Control to allow all applications.
 - **Chrome (Windows/Linux)**: in the browser's own preferences, open Privacy and security →
   Security → Manage certificates → Import.
@@ -70,14 +70,14 @@ email-matched link onto a super_admin unconditionally.
 
 ## No-`.env` PKI testing
 
-`scripts/pki/generate-test-env.sh` generates a gitignored fragment
-(`scripts/pki/test-certs/pki-test.env` + `pki-test.compose.yml`) that `--with-pki` loads
+`scripts/ops/pki/generate-test-env.sh` generates a gitignored fragment
+(`scripts/ops/pki/test-certs/pki-test.env` + `pki-test.compose.yml`) that `--with-pki` loads
 automatically — `.env` is never opened, read, or written by any of it. This is what
 `RUN_PKI_E2E=true pytest backend/tests/e2e/test_pki.py` runs against.
 
 ```bash
-./scripts/pki/generate-test-env.sh --print   # inspect the resolved values first; writes nothing
-./scripts/pki/generate-test-env.sh           # write the fragment
+./scripts/ops/pki/generate-test-env.sh --print   # inspect the resolved values first; writes nothing
+./scripts/ops/pki/generate-test-env.sh           # write the fragment
 ./opentr.sh start dev --with-pki             # (or start prod --build --with-pki)
 ```
 

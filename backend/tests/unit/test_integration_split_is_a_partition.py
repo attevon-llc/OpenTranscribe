@@ -1,6 +1,6 @@
 """The integration phase's two lanes together run exactly the unsplit selection.
 
-``scripts/run-integration-tests.sh`` runs the throwaway-container integration modules
+``scripts/test/run-integration-tests.sh`` runs the throwaway-container integration modules
 (``INTEGRATION_SELF_CONTAINED``) in a parallel xdist lane and the rest serially with one
 ``--ignore`` per listed module. A split is only a speed-up if it is lossless, so this collects all
 three selections and checks, with the checker CI sharding uses, that serial + parallel is the
@@ -21,7 +21,7 @@ import pytest
 
 _BACKEND = Path(__file__).resolve().parents[2]
 _REPO = _BACKEND.parent
-_GATE_SCRIPT = _REPO / "scripts" / "run-integration-tests.sh"
+_GATE_SCRIPT = _REPO / "scripts" / "test" / "run-integration-tests.sh"
 _SHARD_CHECK = _REPO / "scripts" / "guards" / "check_shard_coverage.py"
 _LIVE_PATHS = ["tests/integration/", "tests/test_selective_reprocess.py", "tests/eval/"]
 

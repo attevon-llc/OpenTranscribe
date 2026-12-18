@@ -46,6 +46,7 @@ const axiosMock = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('$lib/axios', () => ({ default: axiosMock }));
 
 import PickerFilesTab from './PickerFilesTab.svelte';
+import { defined } from '$testMocks/defined';
 
 function filesResponse(items: unknown[]) {
   return { data: { items, has_more: false } };
@@ -68,7 +69,7 @@ describe('PickerFilesTab — ownership (#385 shape)', () => {
 
     await waitFor(() => expect(axiosMock.get).toHaveBeenCalled());
 
-    const [, options] = axiosMock.get.mock.calls[0];
+    const [, options] = defined(axiosMock.get.mock.calls[0]);
     expect(options.params.ownership).toBe('all');
   });
 
@@ -84,7 +85,7 @@ describe('PickerFilesTab — ownership (#385 shape)', () => {
     await fireEvent.click(checkbox);
 
     expect(changeHandler).toHaveBeenCalledTimes(1);
-    expect(changeHandler.mock.calls[0][0].detail).toEqual(['shared-uuid']);
+    expect(defined(changeHandler.mock.calls[0])[0].detail).toEqual(['shared-uuid']);
   });
 
   it('badges a shared file as shared, and an owned file gets no badge', async () => {

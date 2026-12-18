@@ -4,7 +4,7 @@ The preflight exists to turn two environment failures into one legible message
 instead of an arbitrary subset of per-test timeouts. That only holds if the
 detector can actually FIRE — a scanner that silently matches nothing reports a
 clean stack and a broken one identically, which is the failure mode
-``scripts/audit-tests.py --selftest`` and ``npm run test:audit:selftest`` exist to
+``scripts/guards/audit-tests.py --selftest`` and ``npm run test:audit:selftest`` exist to
 prevent elsewhere in this repo.
 
 So every case below is either a **must-fire** or a **must-stay-clean** fixture,

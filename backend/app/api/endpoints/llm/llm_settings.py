@@ -127,43 +127,6 @@ def get_user_configurations(
     )
 
 
-@_config_router.get("/status", response_model=schemas.LLMSettingsStatus)
-def get_llm_settings_status(
-    db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-) -> Any:
-    """
-    Get status information about user's LLM settings
-    """
-    current_user = ctx.user
-    # Get all own configurations
-    total_configs = count_own_llm_configs(db, current_user.id)
-
-    # Get active configuration (may be own or shared)
-    active_setting = find_user_setting(db, current_user.id, "active_llm_config_id")
-
-    active_config = None
-    if active_setting and active_setting.setting_value:
-        try:
-            active_config_id = int(active_setting.setting_value)
-            active_config = find_visible_llm_config(
-                db, active_config_id, current_user.id, ctx.org_id
-            )
-        except ValueError:
-            pass
-
-    active_public = (
-        _public_view(db, current_user.id, active_config) if active_config is not None else None
-    )
-
-    return schemas.LLMSettingsStatus(
-        has_settings=total_configs > 0 or active_config is not None,
-        active_configuration=active_public,
-        total_configurations=total_configs,
-        using_system_default=not bool(active_config),
-    )
-
-
 @_config_router.get("/config/{config_uuid}", response_model=schemas.UserLLMSettingsPublic)
 def get_user_configuration(
     config_uuid: str,

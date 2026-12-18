@@ -1,6 +1,6 @@
 """Functional tests for the search **ops** routes (``endpoints/search.py``).
 
-Four routes that ``scripts/audit-route-coverage.py`` listed as referenced by no
+Four routes that ``scripts/guards/audit-route-coverage.py`` listed as referenced by no
 test at all: ``POST /reindex``, ``POST /reindex/stop``, ``GET /reindex/status``
 and ``GET /index-health``. They are the admin Search panel's back end, and the
 buttons an operator presses when search looks broken. (``GET``/``POST /models``

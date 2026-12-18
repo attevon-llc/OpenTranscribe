@@ -31,11 +31,11 @@ from app.core.task_liveness import probe_runs
 from app.core.task_liveness import run_heartbeat
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.jobs.task_status import create_task_record
 from app.tasks.transcription import core as core_module
 from app.tasks.transcription import postprocess as postprocess_module
 from app.tasks.transcription import preprocess as preprocess_module
 from app.tasks.transcription import run_ownership
-from app.utils.task_utils import create_task_record
 from tests.unit._fake_liveness_redis import BrokenRedis
 from tests.unit._fake_liveness_redis import FakeRedis
 from tests.unit._fake_liveness_redis import install_fake_redis

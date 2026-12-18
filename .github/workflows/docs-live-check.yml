@@ -9,8 +9,8 @@ name: Docs Live Check
 #   workflow_run   the deploy finished (or failed): is the site really updated?
 #   schedule       the deploy never started or never finished: a 6-hourly backstop
 #   workflow_dispatch  run it by hand
-# The checks themselves live in scripts/check-docs-live.py (run it locally with
-# `python3 scripts/check-docs-live.py --wait-seconds 600`).
+# The checks themselves live in scripts/guards/check-docs-live.py (run it locally with
+# `python3 scripts/guards/check-docs-live.py --wait-seconds 600`).
 
 on:
   workflow_run:
@@ -56,7 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/check-docs-live.py --use-gh --wait-seconds 600 \
+          python3 scripts/guards/check-docs-live.py --use-gh --wait-seconds 600 \
             --repo "${{ github.repository }}" 2>&1 | tee docs-live-check.txt
 
       - name: Upload the check output
@@ -124,7 +124,7 @@ jobs:
               '',
               'Look for a queued or failed `Deploy Documentation` run first: ' +
                 `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/deploy-docs.yml`,
-              'Re-run locally with `python3 scripts/check-docs-live.py --use-gh --wait-seconds 600`.',
+              'Re-run locally with `python3 scripts/guards/check-docs-live.py --use-gh --wait-seconds 600`.',
             ].join('\n');
 
             if (existing) {

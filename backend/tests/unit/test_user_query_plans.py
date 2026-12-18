@@ -200,17 +200,6 @@ def test_the_first_super_admin_is_found_without_reading_the_directory(seed_sessi
 # --- the admin user lists --------------------------------------------------------------------
 
 
-def test_the_admin_list_by_id_walks_the_primary_key(seed_session):
-    db = seed_session
-
-    first, cursor = uq.list_users_by_id(db, None, PAGE)
-    assert len(first) == PAGE and cursor is not None
-    plan = _plan(db, lambda: uq.list_users_by_id(db, cursor, PAGE))
-    _reads_one_of(plan, indexes_led_by(db, "user", "id"))
-    assert_no_sort(plan)
-    assert scanned(plan) < 10 * PAGE + 100, render(plan)
-
-
 def test_the_admin_list_by_name_walks_a_total_name_order(seed_session):
     """``ORDER BY lower(full_name), id``: an index in that order serves the page, and the id
     makes it total, so two accounts with one name never swap between page requests."""

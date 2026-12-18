@@ -37,12 +37,12 @@ from app.core.task_policy import DurableTask
 from app.core.task_policy import OneShotTask
 from app.db.session_utils import session_scope
 from app.services.files.file_provenance import record_inline_voiceprints
+from app.services.jobs.task_status import update_task_status
+from app.services.jobs.task_status import update_task_status_with_duration
 from app.services.notifications.transcription_notifications import send_completion_notification
 from app.services.notifications.transcription_notifications import send_progress_notification
 from app.services.privacy.gates import voiceprints_allowed
 from app.utils import benchmark_timing
-from app.utils.task_utils import update_task_status
-from app.utils.task_utils import update_task_status_with_duration
 
 from .context import plan_of
 from .enrich import enrich_and_dispatch

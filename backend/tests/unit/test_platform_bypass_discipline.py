@@ -154,10 +154,6 @@ ALLOWLIST: dict[str, str] = {
         "P: the route's admin precondition (force delete is a platform operation); the file is "
         "also resolved through get_deletable_file(bypass=)"
     ),
-    "api/endpoints/files/management.py::get_file_status_detail": (
-        "P: offers the force_delete action in the response to admins; display only, the file "
-        "was resolved with the bypass"
-    ),
     "api/endpoints/files/detail_response.py::get_media_file_detail": (
         "P: decides only whether the file's hold badge carries the PLATFORM hold uuids, which "
         "an instance administrator placed; display only, after get_media_file_by_uuid(bypass=) "

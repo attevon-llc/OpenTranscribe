@@ -1,17 +1,20 @@
 # Test tiers. Every test file and every pytest marker belongs to one. A tier says what runs it and
 # what it needs, so a test with no tier is a failure and not a silent omission
 # (scripts/guards/check_tier_matrix.py; no baseline: fix this file).
-# `runs` names a leg id printed by `scripts/test-matrix.sh --list`, a CI job name, or a hook id.
+# `runs` names a leg id printed by `scripts/test/test-matrix.sh --list`, a CI job name, or a hook id.
 # Globs: ** crosses directories, * does not. A tier path that matches no tracked file fails.
 # Markers are registered in pyproject.toml, backend/pyproject.toml and backend/tests/e2e/pytest.ini.
 # A device test must not pass by not running: the `gpu` tier names the legs that have the card.
 
 [tier.precommit]
 description = "Script and hook self-tests; run by the commit and push hooks, no services."
-runs = "leg 1.1 (scripts/safe-precommit.sh run --all-files, both stages); hook engine-spikes-gate test"
+runs = "leg 1.1 (scripts/dev/safe-precommit.sh run --all-files, both stages); hook engine-spikes-gate test"
 needs = []
+# scripts/test/*.py are tools the test legs call (mock servers, timing and mutation reports), not
+# suites: the guard reads the folder name `test`. The hooks lint and type them, so they sit here.
 paths = [
-    "scripts/tests/**",
+    "scripts/test/selftests/**",
+    "scripts/test/*.py",
     "scripts/lib/test_*.py",
     "tools/engine-spikes/**",
     "frontend/ffmpeg-wasm-build/test/**",
@@ -20,7 +23,7 @@ markers = []
 
 [tier.unit]
 description = "Fast, offline backend tests with no service; run in every lane and in CI."
-runs = "leg 1.2 (scripts/run-backend-tests.sh); CI job backend-test-shard"
+runs = "leg 1.2 (scripts/test/run-backend-tests.sh); CI job backend-test-shard"
 needs = []
 paths = [
     "backend/tests/unit/**",
@@ -34,7 +37,7 @@ markers = ["unit", "slow", "models", "host_venv_only", "opt_in_gate"]
 
 [tier.api]
 description = "Backend endpoint, service and auth suites over a real Postgres, in the loose files of backend/tests."
-runs = "leg 1.2 (scripts/run-backend-tests.sh); CI jobs backend-tests and backend-fips-tests"
+runs = "leg 1.2 (scripts/test/run-backend-tests.sh); CI jobs backend-tests and backend-fips-tests"
 needs = ["database"]
 paths = [
     "backend/tests/api/**",
@@ -45,14 +48,14 @@ markers = ["pki"]
 
 [tier.db]
 description = "Schema-changing tests that need the whole database to themselves, plus the helpers that serialise them."
-runs = "leg 1.2 (scripts/run-backend-tests.sh)"
+runs = "leg 1.2 (scripts/test/run-backend-tests.sh)"
 needs = ["database"]
 paths = ["backend/tests/db_*.py"]
 markers = ["ddl_exclusive"]
 
 [tier.integration]
 description = "Tests against the live stack (Postgres, Redis, OpenSearch, MinIO); once per wave on the merged tree."
-runs = "leg 2a (scripts/run-dev-tests.sh --full); overlay legs 2a-overlays and 2a-auth"
+runs = "leg 2a (scripts/test/run-dev-tests.sh --full); overlay legs 2a-overlays and 2a-auth"
 needs = ["database", "redis", "opensearch", "minio", "stack"]
 # backend/scripts/test_cloud_asr.py is a one-off live probe run by hand against a configured key;
 # it is a script, not a suite, and belongs here until it is renamed.
@@ -61,7 +64,7 @@ markers = ["integration", "overlay_gated"]
 
 [tier.e2e]
 description = "Browser and API-driven end-to-end suites against the live stack; own pytest.ini."
-runs = "leg 2a (scripts/e2e/run-e2e.sh); leg 2a-auth (scripts/run-auth-e2e.sh); leg 3-pki"
+runs = "leg 2a (scripts/test/e2e/run-e2e.sh); leg 2a-auth (scripts/test/run-auth-e2e.sh); leg 3-pki"
 needs = ["stack", "browser"]
 paths = ["backend/tests/e2e/**"]
 markers = [
@@ -72,7 +75,7 @@ markers = [
 
 [tier.gpu]
 description = "Tests that need a physical GPU (and, for multi_gpu, the scaled worker topology); they fail, never skip, without the card."
-runs = "leg 2a (scripts/run-integration-tests.sh gpu phase); leg 2b (scripts/gpu-scale-smoke.sh); scripts/run-diarization-gpu-tests.sh"
+runs = "leg 2a (scripts/test/run-integration-tests.sh gpu phase); leg 2b (scripts/test/gpu-scale-smoke.sh); scripts/test/run-diarization-gpu-tests.sh"
 needs = ["gpu", "stack"]
 paths = [
     "backend/tests/integration/test_engine_live.py",
@@ -84,14 +87,14 @@ markers = ["gpu", "multi_gpu"]
 
 [tier.engine]
 description = "Rust engine crate and xtask tests; the ignored GPU ones run only through the script named here."
-runs = "CI job gates in engine.yml (scripts/engine-cargo-hook.sh test); ignored tests: scripts/run-diarization-gpu-tests.sh"
+runs = "CI job gates in engine.yml (scripts/engine/engine-cargo-hook.sh test); ignored tests: scripts/test/run-diarization-gpu-tests.sh"
 needs = []
 paths = ["engine/crates/**", "engine/xtask/**"]
 markers = []
 
 [tier.frontend]
 description = "Vitest component, store and library tests; no stack."
-runs = "leg 1.4 (scripts/frontend-check.sh --no-claude --check-only); CI job frontend-tests"
+runs = "leg 1.4 (scripts/dev/frontend-check.sh --no-claude --check-only); CI job frontend-tests"
 needs = []
 paths = ["frontend/src/**"]
 markers = []

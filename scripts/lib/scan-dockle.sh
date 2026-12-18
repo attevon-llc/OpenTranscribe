@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/security-scan.sh: the dockle (CIS Docker Benchmark) leg of a scan. Needs
+# Sourced by scripts/security/security-scan.sh: the dockle (CIS Docker Benchmark) leg of a scan. Needs
 # print_header/print_info/print_success/print_warning, command_exists and OUTPUT_DIR from the caller.
 
 # Function to check and install Dockle

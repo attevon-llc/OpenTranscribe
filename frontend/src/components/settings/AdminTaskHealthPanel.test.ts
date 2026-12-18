@@ -18,6 +18,7 @@ vi.mock('$lib/api/adminSettings', () => ({
 }));
 
 import AdminTaskHealthPanel, { type ConfirmRequest } from './AdminTaskHealthPanel.svelte';
+import { defined } from '$testMocks/defined';
 
 // The shape GET /tasks/system/health really returns: each list is { count, items }.
 const HEALTH = {
@@ -137,11 +138,11 @@ describe('Recovery tab: system recovery actions', () => {
       await fireEvent.click(row(view.container, a.id).querySelector('button') as HTMLButtonElement);
 
       expect(requests).toHaveLength(1);
-      expect(requests[0].title).toBe(a.title);
-      expect(requests[0].message).toBe(a.confirm);
+      expect(defined(requests[0]).title).toBe(a.title);
+      expect(defined(requests[0]).message).toBe(a.confirm);
       // Nothing runs until the dialog's callback is invoked.
       expect(axiosMock.post).not.toHaveBeenCalled();
-      requests[0].callback();
+      defined(requests[0]).callback();
       await waitFor(() => expect(axiosMock.post).toHaveBeenCalledWith(a.url));
     }
   );
@@ -159,11 +160,11 @@ describe('Recovery tab: lists and page consistency', () => {
     }
     expect(container.textContent).toContain('meeting.mp4');
 
-    await fireEvent.click(retry[0]);
+    await fireEvent.click(defined(retry[0]));
     await waitFor(() =>
       expect(axiosMock.post).toHaveBeenCalledWith('/tasks/system/recover-task/11')
     );
-    await fireEvent.click(retry[2]);
+    await fireEvent.click(defined(retry[2]));
     await waitFor(() => expect(axiosMock.post).toHaveBeenCalledWith('/tasks/retry/f-1'));
   });
 

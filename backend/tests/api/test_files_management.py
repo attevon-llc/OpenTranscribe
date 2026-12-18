@@ -2,9 +2,7 @@
 
 Covers ``files/management.py`` (mounted under ``/api/files``):
 
-- ``GET    /api/files/{uuid}/status-detail``
 - ``POST   /api/files/{uuid}/cancel``         (processing cancel, not upload cancel)
-- ``POST   /api/files/{uuid}/retry``
 - ``POST   /api/files/{uuid}/recover``
 - ``DELETE /api/files/{uuid}/force``          (admin only)
 - ``GET    /api/files/management/stuck``
@@ -56,102 +54,6 @@ def _make_file(db_session, owner, *, file_status: str = "completed", **overrides
 
 
 # ---------------------------------------------------------------------------
-# GET /api/files/{uuid}/status-detail
-# ---------------------------------------------------------------------------
-
-
-def test_status_detail_unauthorized(client):
-    response = client.get(f"/api/files/{uuid.uuid4()}/status-detail")
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
-
-def test_status_detail_owner_200(client, user_token_headers, normal_user, db_session):
-    """The owner sees the detailed status envelope for a completed file."""
-    media_file = _make_file(db_session, normal_user, file_status="completed")
-    response = client.get(f"/api/files/{media_file.uuid}/status-detail", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["file_uuid"] == str(media_file.uuid)
-    # NOTE: status-detail serializes status via str(enum) → the Python repr
-    # "FileStatus.COMPLETED", NOT the bare "completed" the file-detail endpoint
-    # returns. Pinned as-is (characterization); a later refactor must preserve it.
-    assert body["status"] == "FileStatus.COMPLETED"
-    # Completed file with no active task is deletable, not cancellable/retryable.
-    assert body["can_delete"] is True
-    assert body["can_cancel"] is False
-    assert body["can_retry"] is False
-    assert isinstance(body["actions_available"], list)
-
-
-def test_status_detail_error_file_can_retry(client, user_token_headers, normal_user, db_session):
-    """An ERROR file reports can_retry=True and a 'retry' action."""
-    media_file = _make_file(db_session, normal_user, file_status="error")
-    response = client.get(f"/api/files/{media_file.uuid}/status-detail", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["can_retry"] is True
-    assert "retry" in body["actions_available"]
-
-
-def test_status_detail_other_user_forbidden(
-    client, other_user_auth_headers, normal_user, db_session
-):
-    media_file = _make_file(db_session, normal_user)
-    response = client.get(
-        f"/api/files/{media_file.uuid}/status-detail", headers=other_user_auth_headers
-    )
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["detail"] == "File not found"
-
-
-def test_status_detail_nonexistent_404(client, user_token_headers):
-    response = client.get(f"/api/files/{uuid.uuid4()}/status-detail", headers=user_token_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["detail"] == "File not found"
-
-
-def test_status_detail_max_retries_reflects_the_admin_ceiling(
-    client, user_token_headers, normal_user, db_session
-):
-    """`max_retries` (and `is_retryable`/`can_retry` derived from it) must report the
-    admin-tunable SystemSettings ceiling, not `MediaFile.max_retries` — a column
-    nothing ever writes, so it always read back the ORM default of 3 regardless of
-    what an admin configured. That made this endpoint disagree with what
-    `/retry` (both of them) actually enforces.
-    """
-    from app.services.system import system_settings_service
-
-    system_settings_service.update_retry_config(db_session, max_retries=1)
-    media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
-
-    response = client.get(f"/api/files/{media_file.uuid}/status-detail", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["max_retries"] == 1
-    # retry_count (1) has reached the lowered ceiling (1): the file must NOT be
-    # reported as retryable, even though `can_retry` (status-only) says "retry" is a
-    # legal action to attempt.
-    assert "This file has reached maximum retry attempts" in " ".join(body["recommendations"])
-    assert "This file can be retried for processing." not in body["recommendations"]
-
-
-def test_status_detail_max_retries_below_ceiling_is_retryable(
-    client, user_token_headers, normal_user, db_session
-):
-    """Control: below the (raised) admin ceiling, status-detail reports retryable."""
-    from app.services.system import system_settings_service
-
-    system_settings_service.update_retry_config(db_session, max_retries=5)
-    media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
-
-    response = client.get(f"/api/files/{media_file.uuid}/status-detail", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["max_retries"] == 5
-    assert "This file can be retried for processing." in body["recommendations"]
-
-
-# ---------------------------------------------------------------------------
 # POST /api/files/{uuid}/cancel  (cancel ACTIVE PROCESSING)
 # ---------------------------------------------------------------------------
 
@@ -172,6 +74,25 @@ def test_cancel_processing_no_active_task_400(client, user_token_headers, normal
     assert response.json()["detail"] == "No active task found for this file"
 
 
+def test_cancel_processing_answers_with_the_declared_model(
+    client, user_token_headers, normal_user, db_session
+):
+    from app.schemas.media import CancelFileResponse
+
+    media_file = _make_file(
+        db_session,
+        normal_user,
+        file_status="processing",
+        active_task_id="44444444-4444-4444-4444-444444444444",
+    )
+    with patch("app.api.endpoints.files.management.cancel_active_task", return_value=True):
+        response = client.post(f"/api/files/{media_file.uuid}/cancel", headers=user_token_headers)
+    assert response.status_code == status.HTTP_200_OK, response.text
+    body = response.json()
+    assert set(body) == set(CancelFileResponse.model_fields)
+    assert CancelFileResponse.model_validate(body).file_id == str(media_file.uuid)
+
+
 def test_cancel_processing_other_user_forbidden(
     client, other_user_auth_headers, normal_user, db_session
 ):
@@ -179,97 +100,6 @@ def test_cancel_processing_other_user_forbidden(
     response = client.post(f"/api/files/{media_file.uuid}/cancel", headers=other_user_auth_headers)
     assert response.status_code == status.HTTP_404_NOT_FOUND
     assert response.json()["detail"] == "File not found"
-
-
-# ---------------------------------------------------------------------------
-# POST /api/files/{uuid}/retry
-# ---------------------------------------------------------------------------
-
-
-def test_retry_wrong_status_400(client, user_token_headers, normal_user, db_session):
-    """Retrying a completed file (not in ERROR/CANCELLED/ORPHANED) is a 400."""
-    media_file = _make_file(db_session, normal_user, file_status="completed")
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=user_token_headers)
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "File cannot be retried in current status" in response.json()["detail"]
-
-
-def test_retry_error_file_test_mode(client, user_token_headers, normal_user, db_session):
-    """Retrying an ERROR file succeeds; under SKIP_CELERY it takes the test-mode
-    path (no task) and returns the prepared-message envelope."""
-    media_file = _make_file(db_session, normal_user, file_status="error")
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-    body = response.json()
-    assert body["file_id"] == str(media_file.uuid)
-    assert "retry" in body["message"].lower()
-
-
-def test_retry_other_user_forbidden(client, other_user_auth_headers, normal_user, db_session):
-    media_file = _make_file(db_session, normal_user, file_status="error")
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=other_user_auth_headers)
-    assert response.status_code == status.HTTP_404_NOT_FOUND
-
-
-def test_retry_honours_admin_ceiling_even_reading_the_stale_column(
-    client, user_token_headers, normal_user, db_session
-):
-    """A3: /retry used to read MediaFile.max_retries (never written anywhere, so
-    always the ORM default of 3) instead of the admin-tunable system setting that
-    /reprocess honours. Set the admin ceiling to 1 and a file already at 2
-    retries must be refused, even though the stale column would still say "3"."""
-    from app.services.system import system_settings_service
-
-    system_settings_service.update_retry_config(db_session, max_retries=1)
-    media_file = _make_file(db_session, normal_user, file_status="error", retry_count=2)
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=user_token_headers)
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert "maximum retry attempts" in response.json()["detail"]
-
-
-def test_retry_below_admin_ceiling_still_succeeds(
-    client, user_token_headers, normal_user, db_session
-):
-    """Control: below the (lowered) ceiling, retry still works."""
-    from app.services.system import system_settings_service
-
-    system_settings_service.update_retry_config(db_session, max_retries=5)
-    media_file = _make_file(db_session, normal_user, file_status="error", retry_count=1)
-    response = client.post(f"/api/files/{media_file.uuid}/retry", headers=user_token_headers)
-    assert response.status_code == status.HTTP_200_OK
-
-
-def test_retry_reset_retry_count_requires_admin(
-    client, user_token_headers, normal_user, db_session
-):
-    """A3: reset_retry_count used to skip the ceiling check entirely for ANY
-    caller, including a non-admin file owner. It must now require admin."""
-    from app.services.system import system_settings_service
-
-    system_settings_service.update_retry_config(db_session, max_retries=1)
-    media_file = _make_file(db_session, normal_user, file_status="error", retry_count=5)
-    response = client.post(
-        f"/api/files/{media_file.uuid}/retry",
-        headers=user_token_headers,
-        params={"reset_retry_count": "true"},
-    )
-    assert response.status_code == status.HTTP_403_FORBIDDEN
-
-
-def test_retry_reset_retry_count_by_admin_succeeds(
-    client, admin_token_headers, admin_user, db_session
-):
-    """Control: an admin resetting the retry count is still allowed."""
-    from app.services.system import system_settings_service
-
-    system_settings_service.update_retry_config(db_session, max_retries=1)
-    media_file = _make_file(db_session, admin_user, file_status="error", retry_count=5)
-    response = client.post(
-        f"/api/files/{media_file.uuid}/retry",
-        headers=admin_token_headers,
-        params={"reset_retry_count": "true"},
-    )
-    assert response.status_code == status.HTTP_200_OK
 
 
 # ---------------------------------------------------------------------------
@@ -321,11 +151,7 @@ def test_force_delete_admin_cancels_a_live_active_task_200(
         file_status="completed",
         active_task_id=task_id,
     )
-    with (
-        patch("app.services.jobs.file_retry.AsyncResult") as mock_async_result,
-        patch("app.core.task_cancellation.request_cancel", return_value=True) as mock_arm,
-    ):
-        mock_async_result.return_value.state = "STARTED"
+    with patch("app.core.task_cancellation.request_cancel", return_value=True) as mock_arm:
         response = client.delete(f"/api/files/{media_file.uuid}/force", headers=admin_token_headers)
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["file_uuid"] == str(media_file.uuid)
@@ -423,11 +249,7 @@ def test_bulk_delete_force_by_admin_is_honoured(
         file_status="completed",
         active_task_id="55555555-5555-5555-5555-555555555555",
     )
-    with (
-        patch("app.services.jobs.file_retry.AsyncResult") as mock_async_result,
-        patch("app.core.task_cancellation.request_cancel", return_value=True),
-    ):
-        mock_async_result.return_value.state = "STARTED"
+    with patch("app.core.task_cancellation.request_cancel", return_value=True):
         response = client.post(
             "/api/files/management/bulk-action",
             headers=admin_token_headers,
@@ -730,9 +552,7 @@ def test_cleanup_orphaned_recovers_a_stuck_file(
     "method,path_suffix",
     [
         ("post", "cancel"),
-        ("post", "retry"),
         ("post", "recover"),
-        ("get", "status-detail"),
     ],
 )
 def test_management_subresources_nonexistent_404(client, user_token_headers, method, path_suffix):

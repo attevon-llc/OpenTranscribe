@@ -1,4 +1,4 @@
-"""``compose_run_migrate`` (scripts/common.sh): the migrate step for paths that skip ``depends_on``.
+"""``compose_run_migrate`` (scripts/lib/common.sh): the migrate step for paths that skip ``depends_on``.
 
 ``up --no-deps`` never runs the one-shot ``migrate`` service, and an API started with
 ``RUN_MIGRATIONS_ON_STARTUP=false`` over an un-migrated database answers 503 forever.

@@ -40,7 +40,6 @@ from app.models.group import UserGroupMember
 from app.models.media import MediaFile
 from app.models.sharing import CollectionShare
 from app.models.speaker import Speaker
-from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerProfile
 from app.models.topic import TopicSuggestion
 
@@ -472,30 +471,6 @@ def test_list_speaker_profiles_survives_null_timestamps(
     assert response.status_code == status.HTTP_200_OK
     entry = next((p for p in response.json() if p["uuid"] == str(profile.uuid)), None)
     assert entry is not None, "the NULL-timestamp profile was dropped from the list"
-    assert entry["created_at"] is None
-    assert entry["updated_at"] is None
-
-
-def test_list_speaker_collections_survives_null_timestamps(
-    client, user_token_headers, normal_user, db_session
-):
-    """``GET /speaker-profiles/collections`` must list a collection with NULL timestamps.
-
-    Site: ``speaker_profiles.py`` ``list_speaker_collections`` — the sibling
-    ``assert collection.created_at / updated_at is not None`` pair, same shape and
-    same broad handler converting it to a 500.
-    """
-    collection = SpeakerCollection(user_id=normal_user.id, name=f"sc-{uuid.uuid4().hex[:8]}")
-    db_session.add(collection)
-    db_session.commit()
-    db_session.refresh(collection)
-    _null_out(db_session, SpeakerCollection, collection.id, "created_at", "updated_at")
-
-    response = client.get("/api/speaker-profiles/collections", headers=user_token_headers)
-
-    assert response.status_code == status.HTTP_200_OK
-    entry = next((c for c in response.json() if c["uuid"] == str(collection.uuid)), None)
-    assert entry is not None, "the NULL-timestamp speaker collection was dropped from the list"
     assert entry["created_at"] is None
     assert entry["updated_at"] is None
 

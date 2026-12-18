@@ -27,6 +27,7 @@ import UserManagementTable from './UserManagementTable.svelte';
 import { makeUser, setCurrentUser } from '$testMocks/userTableFixtures';
 import { toastStore } from '$stores/toast';
 import { mockAxios } from '$testMocks/serviceMocks';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -197,7 +198,7 @@ describe('creating a user directly', () => {
     await fireEvent.click(getByText('userManagement.createUser'));
 
     await waitFor(() => expect(mockAxios.post).toHaveBeenCalled());
-    const [, body] = mockAxios.post.mock.calls[0];
+    const [, body] = defined(mockAxios.post.mock.calls[0]);
     expect(body).not.toHaveProperty('password');
     expect(body.auth_type).toBe('ldap');
   });

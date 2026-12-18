@@ -1,6 +1,6 @@
 """R7: the voiceprint upgrade never re-creates a voiceprint that was erased (P1, P2, P3).
 
-Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``), a fake OpenSearch holding the
+Real Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``), a fake OpenSearch holding the
 legacy source and ``speakers_v5`` by concrete name, a fake engine. These are the tests the
 privacy reviewer reads first.
 """

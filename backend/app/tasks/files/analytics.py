@@ -47,8 +47,8 @@ def analyze_transcript_task(self: Any, file_uuid: str) -> dict[str, Any]:
             file_id = int(media_file.id)  # Get internal ID for database operations
 
             # Create task record
-            from app.utils.task_utils import create_task_record
-            from app.utils.task_utils import update_task_status
+            from app.services.jobs.task_status import create_task_record
+            from app.services.jobs.task_status import update_task_status
 
             create_task_record(db, task_id, int(media_file.user_id), file_id, "analytics")
 
@@ -78,7 +78,7 @@ def analyze_transcript_task(self: Any, file_uuid: str) -> dict[str, Any]:
         except Exception as e:
             # Handle errors
             logger.exception(f"Error analyzing file {file_id}: {e!s}")
-            from app.utils.task_utils import update_task_status
+            from app.services.jobs.task_status import update_task_status
 
             update_task_status(db, task_id, "failed", error_message=str(e), completed=True)
             return {"status": "error", "message": str(e)}

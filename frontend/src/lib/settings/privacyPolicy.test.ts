@@ -21,6 +21,7 @@ import {
   purgeStoreTotal,
   purgeVerification,
 } from './privacyPolicy';
+import { defined } from '$testMocks/defined';
 
 const ALLOWED = {
   isCloudEdition: true,
@@ -186,8 +187,9 @@ describe('privacy.* copy in every locale', () => {
   // A plural base carries each locale's own CLDR forms (ja: other only), so compare the form a
   // locale actually has against English's `_other`.
   const enFor = (k: string, loc: Record<string, string>) =>
-    k in loc ? en[k] : en[k.replace(/_(zero|one|two|few|many)$/, '_other')] ?? en[k];
-  const placeholders = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+    defined(k in loc ? en[k] : en[k.replace(/_(zero|one|two|few|many)$/, '_other')] ?? en[k]);
+  const placeholders = (s: string) =>
+    [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => defined(m[1])).sort();
 
   it('has the keys the code maps to', () => {
     const mapped = [
@@ -210,7 +212,7 @@ describe('privacy.* copy in every locale', () => {
       const broken = present.filter(
         (k) =>
           !locale[k]?.trim() ||
-          placeholders(locale[k]).join() !== placeholders(enFor(k, locale)).join()
+          placeholders(defined(locale[k])).join() !== placeholders(enFor(k, locale)).join()
       );
       expect(broken).toEqual([]);
     }

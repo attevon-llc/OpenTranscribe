@@ -1,6 +1,6 @@
 """Boundary behaviour of ``_merge_spans``, pinned because mutation testing proved it wasn't.
 
-``scripts/run-mutation-tests.sh --module spans`` reported 79 surviving mutants in this
+``scripts/test/run-mutation-tests.sh --module spans`` reported 79 surviving mutants in this
 module (issue #431). A survivor means mutmut edited the line, re-ran the suite, and
 **nothing failed** — the line is executed but nothing asserts anything about it. In PII
 masking that matters more than usual: an off-by-one here leaks the character it was

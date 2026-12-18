@@ -17,8 +17,6 @@ from app.api.deps_context import refuse_under_support_grant
 from app.api.endpoints.auth import get_current_active_user
 from app.api.endpoints.auth.lifecycle_gates import _get_client_info
 from app.api.endpoints.speakers import speaker_profiles_attributes
-from app.api.endpoints.speakers import speaker_profiles_collections
-from app.api.endpoints.speakers import speaker_profiles_matching
 from app.api.error_handlers import ErrorHandler
 from app.api.hold_refusal import refuse_if_frozen
 from app.core.exceptions import DomainError
@@ -40,7 +38,6 @@ from app.services.privacy import profile_access_log
 from app.services.privacy import profile_lifecycle
 from app.services.privacy.policy_admin import PurgeNotQueuedError
 from app.services.privacy.redact_view import derived_profile_genders
-from app.services.speaker_matching.speaker_matching_service import SpeakerMatchingService
 from app.services.speakers import speaker_lookup_queries
 from app.services.speakers.speaker_profile_activity import touch_profile_interaction
 from app.services.speakers.speaker_profile_queries import list_profiles
@@ -414,53 +411,6 @@ def update_speaker_profile(
         raise ErrorHandler.internal_error() from e
 
 
-router.include_router(speaker_profiles_matching.router)
-
-
-@router.get("/profiles/{profile_uuid}/occurrences", response_model=list[dict[str, Any]])
-def get_speaker_profile_occurrences(
-    profile_uuid: str,
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> list[dict[str, Any]]:
-    """Get all media files of the active tenant where a speaker profile appears."""
-    try:
-        profile = require_profile_in_scope(
-            db, profile_uuid, current_user, organization_id=ctx.org_id, owner_only=False
-        )
-        profile_id = profile.id
-
-        # find_speaker_occurrences is a pure DB read: no embedding model is involved.
-        matching_service = SpeakerMatchingService(db)
-
-        # Get occurrences. A quarantined file's occurrence must 404-equivalent drop out
-        # of this list for a non-admin, the same as everywhere else under `files/`.
-        occurrences = matching_service.find_speaker_occurrences(
-            int(profile_id),
-            current_user.id,
-            include_quarantined=unavailable_list_exempt(ctx.bypass),
-            organization_id=ctx.org_id,
-        )
-
-        profile_access_log.record_profile_view(
-            db,
-            request,
-            actor=current_user,
-            profile=profile,
-            surface=profile_access_log.SURFACE_OCCURRENCES,
-            bypass=ctx.bypass,
-        )
-        return occurrences
-
-    except (HTTPException, DomainError):
-        raise
-    except Exception as e:
-        logger.exception(f"Error getting speaker occurrences: {e}")
-        raise ErrorHandler.internal_error() from e
-
-
 @router.delete(
     "/profiles/{profile_uuid}",
     response_model=ProfileDeleteAccepted,
@@ -528,4 +478,3 @@ def delete_speaker_profile(
 
 
 router.include_router(speaker_profiles_attributes.router)
-router.include_router(speaker_profiles_collections.router)

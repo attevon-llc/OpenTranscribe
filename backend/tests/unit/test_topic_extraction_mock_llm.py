@@ -7,7 +7,7 @@ model's answer is canned, so the stored ``TopicSuggestion`` row is whatever the 
 Wiring only: the mock's reply is a constant, so none of this measures suggestion quality.
 
 No GPU and no container (``mock_llm_url`` starts a subprocess). DB-backed, so run through
-``scripts/run-backend-tests.sh --throwaway-db``.
+``scripts/test/run-backend-tests.sh --throwaway-db``.
 """
 
 from __future__ import annotations

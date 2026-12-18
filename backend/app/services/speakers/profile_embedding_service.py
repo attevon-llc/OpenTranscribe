@@ -33,7 +33,6 @@ from app.services.opensearch_service.client import OpenSearchUnavailableError
 from app.services.opensearch_service.profiles import SPEAKER_PROFILE_MATCH_THRESHOLD
 from app.services.privacy.policy import Decision
 from app.services.privacy.policy import declined_file_ids
-from app.services.privacy.policy import filter_consented_profiles
 from app.services.privacy.policy import profile_decision
 from app.services.privacy.redact_view import PrivacyView
 from app.services.search.availability_field import exclude_unavailable_clause
@@ -101,22 +100,6 @@ def _store_profile_embedding_to_opensearch(
             f"Failed to sync profile {profile_id} embedding to OpenSearch: {e}", exc_info=True
         )
         return False
-
-
-def _collect_speaker_embeddings(speakers: list[Speaker]) -> dict[int, list[float]]:
-    """Collect embeddings for all speakers, keyed by speaker ID.
-
-    Uses batch fetch to avoid N+1 OpenSearch calls per speaker.
-
-    Raises:
-        OpenSearchUnavailableError: The index could not answer; an outage must not read as
-            "no speaker has a voiceprint" and rewrite profile centroids from nothing.
-    """
-    from app.services.opensearch_service import get_speaker_embeddings_batch
-
-    uuid_to_id = {str(s.uuid): int(s.id) for s in speakers}
-    batch_result = get_speaker_embeddings_batch(list(uuid_to_id.keys()), strict=True)
-    return {uuid_to_id[uuid]: emb for uuid, emb in batch_result.items() if uuid in uuid_to_id}
 
 
 def _calculate_average_embedding(embeddings: list[list[float]]) -> list[float]:
@@ -561,142 +544,6 @@ class ProfileEmbeddingService:
             if strict:
                 raise ProfileEmbeddingRecomputeError(str(e)) from e
             return False
-
-    @staticmethod
-    def _group_speakers_by_profile(speakers: list[Speaker]) -> dict[int, list[Speaker]]:
-        """Group speakers by their profile ID."""
-        speakers_by_profile: dict[int, list[Speaker]] = {}
-        for speaker in speakers:
-            # Callers pass speakers filtered on profile_id (non-None grouping key)
-            assert speaker.profile_id is not None
-            profile_id = int(speaker.profile_id)
-            if profile_id not in speakers_by_profile:
-                speakers_by_profile[profile_id] = []
-            speakers_by_profile[profile_id].append(speaker)
-        return speakers_by_profile
-
-    @staticmethod
-    def _process_single_profile_in_batch(
-        profile: SpeakerProfile,
-        profile_id: int,
-        speakers: list[Speaker],
-        speaker_embeddings: dict[int, list[float]],
-    ) -> bool:
-        """Process a single profile during batch update."""
-        if not speakers:
-            return _process_profile_with_no_speakers(profile, profile_id)
-
-        embeddings = [
-            speaker_embeddings[int(speaker.id)]
-            for speaker in speakers
-            if int(speaker.id) in speaker_embeddings
-        ]
-
-        if not embeddings:
-            logger.warning(f"No valid embeddings found for profile {profile_id}")
-            return False
-
-        return _process_profile_with_embeddings(profile, profile_id, embeddings)
-
-    @staticmethod
-    def profiles_off_by_policy(db: Session, profile_ids: list[int]) -> dict[int, Decision]:
-        """The profiles among ``profile_ids`` whose owner scope has voiceprints switched off.
-
-        Returns ``profile_id -> Decision`` for the off ones only (so ``locked_by`` says which
-        layer). A profile that does not exist is not reported here.
-        """
-        if not profile_ids:
-            return {}
-        view = PrivacyView(db)
-        off: dict[int, Decision] = {}
-        rows = (
-            db.query(SpeakerProfile.id, SpeakerProfile.user_id, SpeakerProfile.organization_id)
-            .filter(SpeakerProfile.id.in_(profile_ids))
-            .all()
-        )
-        for pid, owner, org in rows:
-            decision = view.voiceprints_for_scope(int(owner), org)
-            if not decision.enabled:
-                off[int(pid)] = decision
-        # The profile layer (#1132): one batched read for the profiles the scopes let through.
-        in_scope = [int(r[0]) for r in rows if int(r[0]) not in off]
-        consented = set(filter_consented_profiles(db, in_scope))
-        for pid in in_scope:
-            if pid not in consented:
-                off[pid] = Decision(False, "profile")
-        return off
-
-    @staticmethod
-    def batch_update_profile_embeddings(db: Session, profile_ids: list[int]) -> dict[int, bool]:
-        """
-        Update embeddings for multiple profiles in a batch operation.
-
-        This method efficiently processes multiple profiles by:
-        - Collecting all speaker data in bulk queries
-        - Processing embeddings in batches
-        - Minimizing database round trips
-
-        Args:
-            db: SQLAlchemy database session
-            profile_ids: List of profile IDs to update
-
-        Returns:
-            Dictionary mapping profile_id to success status (True/False)
-        """
-        if not profile_ids:
-            return {}
-
-        results: dict[int, bool] = {}
-
-        try:
-            # Bulk fetch all profiles and speakers
-            profiles = db.query(SpeakerProfile).filter(SpeakerProfile.id.in_(profile_ids)).all()
-            profile_map: dict[int, SpeakerProfile] = {
-                int(profile.id): profile for profile in profiles
-            }
-
-            all_speakers = db.query(Speaker).filter(Speaker.profile_id.in_(profile_ids)).all()
-            speakers_by_profile = ProfileEmbeddingService._group_speakers_by_profile(all_speakers)
-            speaker_embeddings = _collect_speaker_embeddings(all_speakers)
-
-            # Privacy policy (#1280): a profile whose scope is off is left exactly as it is
-            # (reported False, never written). Callers that need to tell "skipped" from
-            # "failed" ask `profiles_off_by_policy` first.
-            policy_off = ProfileEmbeddingService.profiles_off_by_policy(db, list(profile_map))
-
-            # Process each profile
-            for profile_id in profile_ids:
-                profile = profile_map.get(profile_id)
-                if not profile:
-                    logger.error(f"Profile {profile_id} not found in batch")
-                    results[profile_id] = False
-                    continue
-                if profile_id in policy_off:
-                    results[profile_id] = False
-                    continue
-
-                try:
-                    speakers = speakers_by_profile.get(profile_id, [])
-                    results[profile_id] = ProfileEmbeddingService._process_single_profile_in_batch(
-                        profile, profile_id, speakers, speaker_embeddings
-                    )
-                except (
-                    Exception
-                ) as e:  # boundary: per-item isolation, one profile must not sink the batch
-                    logger.exception(f"Error updating profile {profile_id} in batch: {e}")
-                    results[profile_id] = False
-
-            db.commit()
-            success_count = sum(1 for r in results.values() if r)
-            logger.info(f"Batch updated {success_count} profiles successfully")
-
-        except (SQLAlchemyError, *_OPENSEARCH_ERRORS, ValueError, TypeError) as e:
-            logger.exception(f"Error in batch profile embedding update: {e}")
-            db.rollback()
-            for profile_id in profile_ids:
-                results[profile_id] = False
-
-        return results
 
     @staticmethod
     def get_profile_embedding(db: Session, profile_id: int) -> list[float] | None:

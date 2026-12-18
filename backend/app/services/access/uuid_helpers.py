@@ -33,6 +33,7 @@ from app.models.speaker import SpeakerProfile
 from app.models.user import User
 from app.models.user_llm_settings import UserLLMSettings
 from app.services.access.platform_bypass import PlatformBypass
+from app.services.access.uuid_queries import find_by_uuid
 from app.utils.uuid_parse import parse_uuid_or_none
 
 
@@ -72,7 +73,7 @@ def get_by_uuid[T: UuidKeyed](
             raise InvalidInputError(f"Invalid UUID format: {uuid}") from None
 
     # Query by UUID
-    instance = db.query(model).filter_by(uuid=uuid).first()
+    instance = find_by_uuid(db, model, uuid)
 
     if not instance:
         model_name = model.__name__
@@ -108,7 +109,7 @@ def get_by_uuid_optional[T: UuidKeyed](
         except ValueError:
             return None
 
-    return db.query(model).filter_by(uuid=uuid).first()
+    return find_by_uuid(db, model, uuid)
 
 
 def validate_uuids(uuids: list[str]) -> list[UUID]:

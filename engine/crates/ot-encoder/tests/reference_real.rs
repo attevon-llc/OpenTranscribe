@@ -1,5 +1,5 @@
 //! The FP32 host reference and the native CPU backend on three real models against their production Python calls
-//! (`scripts/encoder_oracle/real_refs.py`): toxic-bert's text-classification pipeline,
+//! (`scripts/bench/encoder_oracle/real_refs.py`): toxic-bert's text-classification pipeline,
 //! ms-marco-MiniLM-L-6-v2's `CrossEncoder.predict`, all-MiniLM-L6-v2's
 //! `SentenceTransformer.encode`.
 //!
@@ -129,19 +129,19 @@ fn check_scores(model: &str) -> TestResult {
 }
 
 #[test]
-#[ignore = "needs OT_ENCODER_REAL_DIR and the model caches (scripts/encoder_oracle/real_refs.py)"]
+#[ignore = "needs OT_ENCODER_REAL_DIR and the model caches (scripts/bench/encoder_oracle/real_refs.py)"]
 fn toxic_bert_matches_the_text_classification_pipeline() -> TestResult {
     check_scores("toxic-bert")
 }
 
 #[test]
-#[ignore = "needs OT_ENCODER_REAL_DIR and the model caches (scripts/encoder_oracle/real_refs.py)"]
+#[ignore = "needs OT_ENCODER_REAL_DIR and the model caches (scripts/bench/encoder_oracle/real_refs.py)"]
 fn ms_marco_cross_encoder_matches_predict() -> TestResult {
     check_scores("ms-marco-minilm")
 }
 
 #[test]
-#[ignore = "needs OT_ENCODER_REAL_DIR and the model caches (scripts/encoder_oracle/real_refs.py)"]
+#[ignore = "needs OT_ENCODER_REAL_DIR and the model caches (scripts/bench/encoder_oracle/real_refs.py)"]
 fn all_minilm_matches_sentence_transformers_encode() -> TestResult {
     let want = oracle("all-minilm-l6")?;
     for (backend, output) in run("all-minilm-l6")? {

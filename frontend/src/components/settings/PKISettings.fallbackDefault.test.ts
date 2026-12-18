@@ -16,6 +16,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 vi.mock('$stores/locale', async () => (await import('$testMocks/localeMocks')).keyLocale());
 
 import PKISettings from './PKISettings.svelte';
+import { defined } from '$testMocks/defined';
 
 function renderPanel(props: Record<string, unknown> = { config: {} }, onSave = vi.fn()) {
   render(PKISettings, { props, events: { save: onSave } } as never);
@@ -26,7 +27,7 @@ async function saveAndCapture(props: Record<string, unknown>) {
   const onSave = renderPanel(props);
   await fireEvent.click(screen.getByRole('button', { name: 'settings.pki.saveConfiguration' }));
   expect(onSave).toHaveBeenCalledTimes(1);
-  return (onSave.mock.calls[0][0] as CustomEvent).detail as Record<string, unknown>;
+  return (defined(onSave.mock.calls[0])[0] as CustomEvent).detail as Record<string, unknown>;
 }
 
 function fallbackCheckbox(): HTMLInputElement {

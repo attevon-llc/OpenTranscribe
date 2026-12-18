@@ -34,11 +34,9 @@ from app.db.base import get_db
 from app.models.user import User
 from app.schemas.user import User as UserSchema
 from app.schemas.user import UserCreate
-from app.schemas.user import UserPage
 from app.schemas.user import UserSearchResult
 from app.services.access.request_context import RequestContext
 from app.services.access.uuid_helpers import get_user_by_uuid
-from app.services.accounts.user_queries import list_users_by_id
 from app.services.accounts.user_queries import search_directory
 
 logger = logging.getLogger(__name__)
@@ -139,22 +137,6 @@ def create_user(user_data: UserCreate, db: Session) -> User:
     db.refresh(new_user)
 
     return new_user
-
-
-@router.get("", response_model=UserPage)
-def list_users(
-    limit: int = Query(200, ge=1, le=1000),
-    cursor: str | None = Query(None, description="Opaque cursor from the previous next_cursor"),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_admin_user),
-) -> Any:
-    """
-    List users (admin only), by id, one keyset page at a time.
-    """
-    users, next_cursor = list_users_by_id(db, cursor, limit)
-    return UserPage.model_validate(
-        {"items": users, "limit": limit, "next_cursor": next_cursor}, from_attributes=True
-    )
 
 
 router.include_router(users_self_service.router)

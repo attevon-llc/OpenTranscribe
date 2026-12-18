@@ -186,35 +186,3 @@ def stop_attribute_migration(
             status_code=500,
             detail="An internal error occurred. Please try again.",
         ) from e
-
-
-@router.delete("/progress")
-def clear_attribute_progress(
-    current_user: User = Depends(get_current_active_superuser),
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
-    """Clear stale attribute migration progress data from Redis."""
-    try:
-        if attribute_migration_progress.is_running():
-            return {
-                "status": "error",
-                "message": "Cannot clear progress while migration is running.",
-            }
-
-        success = attribute_migration_progress.clear_status()
-
-        if success:
-            return {"status": "cleared", "message": "Progress tracking cleared."}
-        return {"status": "error", "message": "Failed to clear progress."}
-
-    except (HTTPException, DomainError):
-        # Re-raise deliberate HTTP responses unchanged. The broad handler below turns
-        # anything it catches into a 500, which would report a deliberate 401/403/404/422
-        # raised inside this block as an internal server error (issue #431).
-        raise
-    except Exception as e:
-        logger.error("Error clearing attribute progress: %s", e, exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail="An internal error occurred. Please try again.",
-        ) from e

@@ -11,7 +11,7 @@ Each entry carries the Hub ``revision`` its weights are pinned at; the files and
 not kept here, they are the manifest set's (``engine/models/manifest.toml``), which the engine
 installs. The engine's model descriptors
 (``engine/config/models.gen.json``) are generated from this module by
-``scripts/generate-engine-model-catalog.py``. VRAM figures
+``scripts/build/generate-engine-model-catalog.py``. VRAM figures
 are float16 inference *hints* carried over from the earlier hand-typed provider catalog; they
 have not been measured here, so a UI must label them as estimates.
 """
@@ -28,8 +28,8 @@ from typing import NamedTuple
 # WER is 28.34 % (Parakeet 0.6B v2: 27.19 %; Whisper small 30.20 %) and its word-time offset is the
 # row's `timing_offset_ms`. The engine serves it from `[models.parakeet-tdt-ctc-110m]` once its model
 # set is accepted and provisioned (`engine/models/manifest.toml`); setting this False removes it from
-# every list again, after which the descriptors (`scripts/generate-engine-model-catalog.py --write`)
-# and the pipeline docs (`scripts/generate-pipeline-docs.py --write`) are regenerated.
+# every list again, after which the descriptors (`scripts/build/generate-engine-model-catalog.py --write`)
+# and the pipeline docs (`scripts/build/generate-pipeline-docs.py --write`) are regenerated.
 PARAKEET_110M_OFFERED = True
 
 # The Whisper models besides the default that the engine's native runtime serves, by catalog id: the
@@ -43,8 +43,8 @@ PARAKEET_110M_OFFERED = True
 # large-v3, large-v2, large-v1 and the distil-whisper builds) is served with the same exporter and
 # runtime; their rows are measured after they are offered. Switching a model off is
 # removing its id here, then regenerating the descriptors
-# (`scripts/generate-engine-model-catalog.py --write`) and the pipeline docs
-# (`scripts/generate-pipeline-docs.py --write`).
+# (`scripts/build/generate-engine-model-catalog.py --write`) and the pipeline docs
+# (`scripts/build/generate-pipeline-docs.py --write`).
 WHISPER_OFFERED: frozenset[str] = frozenset(
     {
         "distil-large-v3.5",
@@ -131,7 +131,7 @@ class LocalAsrModel:
         licence_url: Where the licence text is.
         licence_sha256: The licence version an acceptance must name: the sha256 of the licence
             file the manifest set pins (``[sets.<engine_id>.acceptance]``). Empty unless
-            ``acceptance_required``; ``scripts/generate-engine-model-catalog.py --check`` keeps it
+            ``acceptance_required``; ``scripts/build/generate-engine-model-catalog.py --check`` keeps it
             equal to the manifest.
         vram_weights_mb: Size of the weights in memory, in MB (a hint).
         engine_served: Whether the engine serves it (its config has a ``[models.<engine_id>]``
@@ -622,7 +622,7 @@ PARAKEET_110M = LocalAsrModel(
     tasks=("transcribe",),
     timestamp_grid_ms=80,
     # Measured 2026-12-08 on an RTX A6000 by the engine's job path (`asr_file`, AMI dev, 18
-    # meetings, 9.67 h, scored with scripts/score_asr_parity.py): words start +0.106 s late
+    # meetings, 9.67 h, scored with scripts/bench/score_asr_parity.py): words start +0.106 s late
     # (signed median) at offset 0, so -100 ms (rounded; v2, measured the same way, is -40).
     timing_offset_ms=-100,
     word_normaliser="none",

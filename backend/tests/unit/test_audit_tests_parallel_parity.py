@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_SCRIPT = _REPO / "scripts" / "audit-tests.py"
-sys.path.insert(0, str(_REPO / "scripts"))
+_SCRIPT = _REPO / "scripts" / "guards" / "audit-tests.py"
+sys.path.insert(0, str(_REPO / "scripts" / "guards"))
 
 from audit_tests import cli
 from audit_tests.scan import scan_file

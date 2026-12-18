@@ -99,7 +99,7 @@ def test_resolved_port_env_is_empty_when_no_single_stack_resolves(
 
 
 def _drift_script() -> ModuleType:
-    path = Path(__file__).resolve().parents[3] / "scripts" / "check-schema-drift.py"
+    path = Path(__file__).resolve().parents[3] / "scripts" / "guards" / "check-schema-drift.py"
     spec = importlib.util.spec_from_file_location("drift_under_test", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

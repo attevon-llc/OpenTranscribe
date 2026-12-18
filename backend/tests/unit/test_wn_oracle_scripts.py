@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_DIR = _REPO / "scripts" / "wn_oracle"
+_DIR = _REPO / "scripts" / "bench" / "wn_oracle"
 _MANIFEST = _REPO / "docs" / "results" / "benchmark-corpus" / "wn_oracle_windows.json"
 
 if str(_DIR) not in sys.path:
@@ -192,7 +192,7 @@ def test_gpu_scripts_refuse_a_forbidden_gpu(visible: str) -> None:
 
 
 def test_forbidden_gpu_list_comes_from_the_shared_reader(monkeypatch: pytest.MonkeyPatch) -> None:
-    """wn_common asks scripts/bench_parallel/gpu_policy, not its own parser, which GPUs are off limits."""
+    """wn_common asks scripts/bench/bench_parallel/gpu_policy, not its own parser, which GPUs are off limits."""
     asked: list[object] = []
 
     def reader(environ: object) -> frozenset[int]:
@@ -359,7 +359,7 @@ def test_the_pipeline_leg_scores_both_sides_then_gates_each_set_and_mode() -> No
     assert " determinism --model <models-dir>/turbo --oracle <oracle-dir>/turbo " in steps[-1]
     assert all("CUDA_VISIBLE_DEVICES" not in s for s in steps)
     # Scored: the system directory inside each run's --out, never the run directory, which
-    # also holds the timing, token and window files (scripts/wn_oracle/wn_hyp_files.py).
+    # also holds the timing, token and window files (scripts/bench/wn_oracle/wn_hyp_files.py).
     scored = [s for s in steps if "score_asr_parity.py" in s]
     assert all(re.search(r"--hyp \S+/hyp-\S+/<system> ", s) for s in scored), scored
     # The native side decodes the windows and prompt the faster-whisper run dumped.
@@ -377,7 +377,7 @@ def test_a_leg_that_would_run_needs_its_inputs() -> None:
 
 
 _THRESHOLDS = _REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
-_GATE = _REPO / "scripts" / "parity_gate.py"
+_GATE = _REPO / "scripts" / "bench" / "parity_gate.py"
 _RUST_REPORT = (
     _REPO / "engine" / "crates" / "ot-whisper" / "tests" / "fixtures" / "score_tokens.json"
 )

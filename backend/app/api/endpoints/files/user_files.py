@@ -42,9 +42,9 @@ from app.services.files.user_file_queries import status_count_rows
 from app.services.files.user_file_queries import tasks_in_status
 from app.services.files.user_file_queries import tasks_of_file
 from app.services.jobs.task_recovery_service import task_recovery_service
+from app.services.jobs.task_status import get_task_summary_for_media_file
 from app.services.system import system_settings_service
 from app.services.transcription.error_categorization_service import ErrorCategorizationService
-from app.utils.task_utils import get_task_summary_for_media_file
 
 logger = logging.getLogger(__name__)
 

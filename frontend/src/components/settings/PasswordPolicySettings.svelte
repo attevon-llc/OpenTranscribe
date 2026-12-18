@@ -489,11 +489,6 @@
     color: var(--color-text-tertiary);
   }
 
-  .help-text.indented {
-    margin-inline-start: var(--space-6);
-    margin-bottom: var(--space-3);
-  }
-
   .field-error {
     margin: calc(-1 * var(--space-2)) 0 var(--space-4) 0;
     font-size: var(--settings-badge-size);
@@ -507,23 +502,9 @@
     margin-bottom: var(--space-4);
   }
 
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-    font-size: var(--settings-text-size);
-    margin-bottom: var(--space-2);
-  }
-
   .checkbox-label input[type='checkbox'] {
     width: 1rem;
     height: 1rem;
-    cursor: pointer;
-  }
-
-  .checkbox-label input:disabled {
-    cursor: not-allowed;
   }
 
   .list-status {

@@ -4,7 +4,7 @@
 No network, no Docker — every function takes a parsed `docker manifest inspect` (or
 `docker buildx imagetools inspect --raw`) JSON document (or a list of them) and returns
 a verdict. The CLI wrapper at the bottom is what 80-publish.sh and
-scripts/tests/test-publish-platforms.sh both call, so the parsing/comparison logic has
+scripts/test/selftests/test-publish-platforms.sh both call, so the parsing/comparison logic has
 exactly one implementation.
 
 Three checks, matching issue #680's "suggested fix" #2 and this repo's tag grammar:

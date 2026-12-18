@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TOOL = ROOT / "scripts" / "perf" / "load" / "tools" / "access_stats.py"
+TOOL = ROOT / "scripts" / "bench" / "perf" / "load" / "tools" / "access_stats.py"
 
 
 def _run(tmp_path: Path, lines: list[str]) -> list[dict[str, str]]:

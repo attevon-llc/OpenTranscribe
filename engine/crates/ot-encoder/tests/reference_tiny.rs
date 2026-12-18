@@ -1,6 +1,6 @@
 //! The FP32 host reference **and the native CPU backend** against `transformers` 5.10.4 and
 //! sentence-transformers 5.7.0 FP32 on seven seeded tiny models
-//! (`scripts/encoder_oracle/tiny_bert.py`), layer by layer. Each test runs both: the reference
+//! (`scripts/bench/encoder_oracle/tiny_bert.py`), layer by layer. Each test runs both: the reference
 //! to the bounds below, the CPU backend (`f32` products) to [`CPU_REL_L2`].
 //!
 //! The models are exported in FP32 by the real exporter, so these tests check the layout (fused

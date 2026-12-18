@@ -8,7 +8,7 @@ Endpoints come from ``backend/openapi.json`` (kept current by the ``openapi-snap
 endpoint has a *caller* when its path (the ``/api`` prefix aside) is named by the frontend source,
 by a script or workflow or compose file, or by a docs-site page (a documented external API).
 Recorded exceptions are in ``allowlists/usage.txt``. An endpoint has a *test* when a backend test
-issues a request for its method and path (``scripts/audit-route-coverage.py`` resolves the URLs;
+issues a request for its method and path (``scripts/guards/audit-route-coverage.py`` resolves the URLs;
 this guard reuses its matcher).
 
 Tasks come from the ``name=`` of every Celery task decorator under ``backend/app/tasks``, read with
@@ -98,8 +98,8 @@ def _files(
 
 
 def _audit_module(root: Path) -> ModuleType:
-    """``scripts/audit-route-coverage.py``: the matcher that resolves the URLs tests call."""
-    path = root / 'scripts' / 'audit-route-coverage.py'
+    """``scripts/guards/audit-route-coverage.py``: the matcher that resolves the URLs tests call."""
+    path = root / 'scripts' / 'guards' / 'audit-route-coverage.py'
     if not path.is_file():
         msg = f'{path} is missing; wrong --root?'
         raise bl.ScanError(msg)
@@ -350,7 +350,7 @@ def tested(root: Path, roots: tuple[str, ...]) -> dict[int, list[Any]]:
         if not any(n in text for n in needles):
             continue
         try:
-            items = audit._evidence_from_source(text)
+            items = audit._evidence_from_source(text, backend=root / 'backend')
         except SyntaxError as exc:
             msg = f'{file} does not parse: {exc}'
             raise bl.ScanError(msg) from exc

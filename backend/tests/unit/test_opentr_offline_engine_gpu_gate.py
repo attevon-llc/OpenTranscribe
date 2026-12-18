@@ -1,4 +1,4 @@
-"""`scripts/opentr-offline.sh` loads the engine's GPU reservation only where a GPU is usable.
+"""`scripts/ops/opentr-offline.sh` loads the engine's GPU reservation only where a GPU is usable.
 
 The engine (`ot-engine`) is a service of `docker-compose.yml`, so every offline install runs it.
 `deploy/compose/docker-compose.engine-gpu.yml` adds the device reservation: it joins the chain on a host where
@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "opentr-offline.sh"
+SCRIPT = REPO_ROOT / "scripts" / "ops" / "opentr-offline.sh"
 
 pytestmark = pytest.mark.skipif(
-    not SCRIPT.exists(), reason="scripts/opentr-offline.sh not present in this checkout"
+    not SCRIPT.exists(), reason="scripts/ops/opentr-offline.sh not present in this checkout"
 )
 
 

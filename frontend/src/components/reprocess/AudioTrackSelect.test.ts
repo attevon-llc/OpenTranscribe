@@ -7,6 +7,7 @@ vi.mock('$stores/locale', async () =>
 );
 
 import AudioTrackSelect from './AudioTrackSelect.svelte';
+import { defined } from '$testMocks/defined';
 
 const STREAMS = [
   { index: 0, codec: 'aac', channels: 2, language: 'eng', default: true },
@@ -15,7 +16,7 @@ const STREAMS = [
 
 describe('AudioTrackSelect', () => {
   it('renders nothing for a single-track file', () => {
-    const { container } = render(AudioTrackSelect, { streams: [STREAMS[0]], value: 0 });
+    const { container } = render(AudioTrackSelect, { streams: [defined(STREAMS[0])], value: 0 });
     expect(container.querySelector('select')).toBeNull();
   });
 

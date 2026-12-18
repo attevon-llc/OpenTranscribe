@@ -112,7 +112,7 @@ Thumbs.db
 # Developer-machine artifacts that are gitignored but sit in backend/ on a build host.
 # `COPY . .` ships whatever is on disk, and v0.6.0 published several of these (mutmut's
 # mutated source, a SQLite test DB, celery beat state, the import-linter cache).
-# scripts/check-image-hygiene.sh fails an image containing any name on its denylist AT ANY
+# scripts/guards/check-image-hygiene.sh fails an image containing any name on its denylist AT ANY
 # DEPTH, so each one is excluded here with `**/` (which also matches at the context root).
 # One rule per name: backend/tests/unit/test_image_hygiene.py fails on a redundant rule, so
 # deleting the only one that covers a name is caught.

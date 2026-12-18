@@ -8,7 +8,7 @@ fast. Everything here runs on a local, isolated `--fresh` stack seeded with synt
 touches the shared dev stack or real data.
 
 The tools live in
-`scripts/perf/query-review/`, `scripts/seed-query-review.sh`, `backend/app/scripts/scale_dataset/`
+`scripts/bench/perf/query-review/`, `scripts/bench/seed-query-review.sh`, `backend/app/scripts/scale_dataset/`
 and `backend/tests/query_budget.py`.
 
 ## The method, in order
@@ -50,8 +50,8 @@ The SQL lives in `PGSS_SETTINGS` in `scripts/lib/stack_target.py`. The library l
 ## 2. Seed and snapshot
 
 ```bash
-./scripts/seed-query-review.sh --fresh perf1337                        # the default shape
-./scripts/seed-query-review.sh --fresh perf1337 --files 1000 --users 50 --segments-per-file 10
+./scripts/bench/seed-query-review.sh --fresh perf1337                        # the default shape
+./scripts/bench/seed-query-review.sh --fresh perf1337 --files 1000 --users 50 --segments-per-file 10
 ```
 
 The default shape is 100,000 files, 1,000,000 speakers and 10,000,000 segments (about 30 minutes;
@@ -60,7 +60,7 @@ deterministically, so two seeds are identical. Identities: `perf-1@loadtest.inva
 `perf-2@...` (heavy owner, 20,000 files), `perf-3@...` (ordinary user), password `loadtest-password` (synthetic identities, valid only on the isolated stack).
 
 Snapshot straight after seeding so every comparison starts from identical data
-(`scripts/perf/load/tools/build_snapshot.sh FRESH OUT.dump` does the seed, `ANALYZE`, dump and
+(`scripts/bench/perf/load/tools/build_snapshot.sh FRESH OUT.dump` does the seed, `ANALYZE`, dump and
 sha256 in one go; `--from-snapshot OLD.dump` upgrades an older snapshot by adding only the
 activity rows with `--activity-only`, realigning every id sequence and making `perf-1` a super
 admin):
@@ -78,9 +78,9 @@ docker exec -i "$PG" pg_restore -U postgres -d opentranscribe --clean --if-exist
 ## 3. Drive the endpoints
 
 ```bash
-scripts/perf/query-review/drive.py run --check-routes --base-url http://localhost:5474
-scripts/perf/query-review/drive.py run --base-url http://localhost:5474 --out <run dir> --repeat 20
-scripts/perf/query-review/drive.py summarise --calls <run dir>/calls.csv \
+scripts/bench/perf/query-review/drive.py run --check-routes --base-url http://localhost:5474
+scripts/bench/perf/query-review/drive.py run --base-url http://localhost:5474 --out <run dir> --repeat 20
+scripts/bench/perf/query-review/drive.py summarise --calls <run dir>/calls.csv \
     --access-log <run dir>/access.log > <run dir>/driver.csv
 ```
 
@@ -91,11 +91,11 @@ variant. A statement count that grows with the number of rows is an N+1.
 
 ## 4. Replay and compare queries
 
-Each `scripts/perf/query-review/queries/<id>.sql` is one hot statement; `<id>.after.sql` is its
+Each `scripts/bench/perf/query-review/queries/<id>.sql` is one hot statement; `<id>.after.sql` is its
 rewritten form. `C1` to `C3` are controls that no change should affect.
 
 ```bash
-PG=<fresh postgres container> scripts/perf/query-review/explain.sh <run-id> [id ...]
+PG=<fresh postgres container> scripts/bench/perf/query-review/explain.sh <run-id> [id ...]
 ```
 
 It runs one discarded warm-up and five measured executions inside `BEGIN ... ROLLBACK`, and writes
@@ -194,16 +194,16 @@ an older key of the same recipe, is evicted.
 
 A concurrent-user run measures what many requests at once do to each other: the database pool, the
 API's worker threads, Redis, the Celery queues, the GPU workers and WebSocket fan-out. The scenario
-is [Locust](https://docs.locust.io/en/stable/) under `scripts/perf/load/`; the runbook, with one
+is [Locust](https://docs.locust.io/en/stable/) under `scripts/bench/perf/load/`; the runbook, with one
 command per profile, the personas, the thresholds and the sampler, is
-[`scripts/perf/load/README.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/perf/load/README.md).
+[`scripts/bench/perf/load/README.md`](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/bench/perf/load/README.md).
 
 It uses the same isolated `--fresh` stack and seed as above and refuses anything else. Locust
 needs its own venv (it patches the standard library with gevent):
 
 ```bash
 python3 -m venv locust-venv
-locust-venv/bin/pip install -r scripts/perf/load/requirements.txt
+locust-venv/bin/pip install -r scripts/bench/perf/load/requirements.txt
 export LOCUST=locust-venv/bin/locust
 ```
 
@@ -214,8 +214,8 @@ snapshot and `ANALYZE`, then run a profile on a quiet host:
 export DEV_RATE_LIMIT_AUTH_PER_MINUTE=100000 DEV_RATE_LIMIT_DIRECTORY_PER_MINUTE=100000 \
        DEV_RATE_LIMIT_AUTH_METHODS_PER_MINUTE=100000 DEV_RATE_LIMIT_SEARCH_PER_MINUTE=100000
 ./opentr.sh start dev --fresh perf1337 --port-offset 300 --with-mock-llm
-./scripts/seed-query-review.sh --fresh perf1337 --waveform-pm 1000
-scripts/perf/load/run.sh --fresh perf1337 --profile ramp      # or smoke, steady, spike, soak, pipeline, ...
+./scripts/bench/seed-query-review.sh --fresh perf1337 --waveform-pm 1000
+scripts/bench/perf/load/run.sh --fresh perf1337 --profile ramp      # or smoke, steady, spike, soak, pipeline, ...
 ```
 
 ### Tiers T1 to T3: the fast-built dataset
@@ -237,12 +237,12 @@ local. `build` clones the bundle into N users with deterministic remapping, vect
 per file and tenant stamps, writing Postgres with `COPY` and OpenSearch with bulk requests;
 `verify` checks counts, stamps, objects, index health, the cross-tenant canary and response shapes;
 `snapshot`, `restore`, `reset-run` and `clean` give every run identical starting data. A fast-built
-dataset counts only after `scripts/perf/load/tools/fidelity_ab.py` shows it loads the stack like a
+dataset counts only after `scripts/bench/perf/load/tools/fidelity_ab.py` shows it loads the stack like a
 realistic one. The flags, the layout of a bundle and what a clone changes are in the
-[load runbook](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/perf/load/README.md#the-fast-built-dataset-opentrsh-scale-data).
+[load runbook](https://github.com/attevon-llc/OpenTranscribe/blob/master/scripts/bench/perf/load/README.md#the-fast-built-dataset-opentrsh-scale-data).
 
 Each run directory holds per-endpoint percentiles, a 5-second resource sampler CSV and
-`summary.md`, a report with a pass/fail verdict against `scripts/perf/load/thresholds.toml`.
+`summary.md`, a report with a pass/fail verdict against `scripts/bench/perf/load/thresholds.toml`.
 Compare runs only on the same snapshot, settings and host load. A p95 that climbs while Postgres is
 idle and connections sit at pool capacity is pool or thread saturation, not slow SQL. To turn
 results into a sizing decision, see [Scaling and Sizing](../operations/scaling-and-sizing.md).

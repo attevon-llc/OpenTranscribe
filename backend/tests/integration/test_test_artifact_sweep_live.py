@@ -1,4 +1,4 @@
-"""The store planes of ``scripts/cleanup-test-data.py`` against REAL OpenSearch, MinIO and
+"""The store planes of ``scripts/dev/cleanup-test-data.py`` against REAL OpenSearch, MinIO and
 Postgres (issue #1195).
 
 Every artifact here is created by this module under a registered test shape with a fresh

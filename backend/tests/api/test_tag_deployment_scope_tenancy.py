@@ -1,8 +1,8 @@
-"""Writes to the shared tag vocabulary and deployment-wide tag sweeps follow the tenancy mode.
+"""Writes to the shared tag vocabulary follow the tenancy mode.
 
 A multi-tenant deployment gives a plain platform admin no implicit reach into a tenant, and
 the shared (system) vocabulary is read by every tenant. So there the shared-vocabulary routes
-and the deployment-wide sweep need a ``super_admin``; promotion folds only the promoted tag's
+need a ``super_admin``; promotion folds only the promoted tag's
 own tenant. A single-tenant deployment keeps instance-wide behaviour for every admin.
 
 The controls are in the same tests: the super_admin (multi) and the plain admin (single) are
@@ -12,7 +12,6 @@ served by the very request the plain admin (multi) is refused.
 from __future__ import annotations
 
 import uuid
-from unittest.mock import patch
 
 import pytest
 from fixtures.tenant_rows import make_tag
@@ -160,48 +159,3 @@ def test_promotion_folds_every_tenant_in_a_single_tenant_deployment(single_tenan
     assert response.status_code == 200, response.text
     assert not _exists(w.db, elsewhere)
     assert not _exists(w.db, in_org)
-
-
-CLEANUP = "/api/tags/cleanup"
-SWEEP = "app.services.tags.tag_operations.TagMutations.sweep_unused"
-
-
-def test_the_deployment_wide_sweep_needs_a_super_admin_in_a_multi_tenant_deployment(
-    support_world,
-):
-    w = support_world
-    params = {"scope": "all_users", "confirm": "true"}
-    with patch(SWEEP, return_value=0) as sweep:
-        refused = w.client.delete(CLEANUP, headers=w.admin_headers, params=params)
-        assert refused.status_code == 403, refused.text
-        assert not sweep.called, "the sweep ran for a caller who was refused"
-
-        mine = w.client.delete(CLEANUP, headers=w.admin_headers)
-        assert mine.status_code == 200, mine.text
-        assert sweep.call_args.kwargs["all_users"] is False
-
-        served = w.client.delete(CLEANUP, headers=w.super_headers, params=params)
-        assert served.status_code == 200, served.text
-        assert sweep.call_args.kwargs["all_users"] is True
-
-
-def test_the_deployment_wide_sweep_stays_open_to_an_admin_in_a_single_tenant_deployment(
-    single_tenant,
-):
-    w = single_tenant
-    with patch(SWEEP, return_value=0) as sweep:
-        served = w.client.delete(
-            CLEANUP, headers=w.admin_headers, params={"scope": "all_users", "confirm": "true"}
-        )
-    assert served.status_code == 200, served.text
-    assert sweep.call_args.kwargs["all_users"] is True
-
-
-def test_an_unreferenced_tenant_tag_survives_a_refused_sweep(support_world):
-    w = support_world
-    unused = make_tag(w.db, name=_word(), user_id=w.owner.id, org_id=w.other_org.id)
-    refused = w.client.delete(
-        CLEANUP, headers=w.admin_headers, params={"scope": "all_users", "confirm": "true"}
-    )
-    assert refused.status_code == 403, refused.text
-    assert _exists(w.db, unused)

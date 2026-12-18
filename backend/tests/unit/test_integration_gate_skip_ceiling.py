@@ -2,7 +2,7 @@
 
 ``SKIP_S3`` / ``SKIP_OPENSEARCH`` are set by the root conftest from a TCP probe,
 so with either service down the tests that need it **skip** rather than fail —
-and pytest exits **0**. Measured on `scripts/run-integration-tests.sh`:
+and pytest exits **0**. Measured on `scripts/test/run-integration-tests.sh`:
 
     stack up     101 passed,  3 skipped   exit 0   -> "✓ passed"
     stack down    34 passed, 71 skipped   exit 0   -> "✓ passed"
@@ -30,10 +30,10 @@ from pathlib import Path
 
 import pytest
 
-GATE = Path(__file__).resolve().parents[3] / "scripts" / "run-integration-tests.sh"
+GATE = Path(__file__).resolve().parents[3] / "scripts" / "test" / "run-integration-tests.sh"
 #: ``record_phase_argv`` (called by ``run_phase_watching_skips``) moved into the sourced tail-phase
 #: library in 025397df8, so the harness has to lift it from there.
-TAIL_LIB = GATE.parent / "lib" / "gate-tail-phases.sh"
+TAIL_LIB = GATE.parents[1] / "lib" / "gate-tail-phases.sh"
 
 pytestmark = pytest.mark.skipif(
     not GATE.is_file() or shutil.which("bash") is None,

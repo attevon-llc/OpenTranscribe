@@ -69,15 +69,15 @@ OPERATOR_FACING_FILES = (
     "README-OFFLINE.md",
     "setup-opentranscribe.sh",
     "opentranscribe.sh",
-    "scripts/download-models.sh",
-    "scripts/download-models.py",
-    "scripts/build-offline-package.sh",
-    "scripts/build-windows-installer.sh",
-    "scripts/install-offline-package.sh",
+    "scripts/ops/download-models.sh",
+    "scripts/ops/download-models.py",
+    "scripts/build/build-offline-package.sh",
+    "scripts/build/build-windows-installer.sh",
+    "scripts/ops/install-offline-package.sh",
     "scripts/README.md",
-    "windows-installer/INSTALL-WINDOWS.md",
-    "windows-installer/README-WINDOWS.md",
-    "windows-installer/after-install.txt",
+    "deploy/windows-installer/INSTALL-WINDOWS.md",
+    "deploy/windows-installer/README-WINDOWS.md",
+    "deploy/windows-installer/after-install.txt",
     "docs-site/docs/faq.md",
     "docs-site/docs/getting-started/quick-start.md",
     "docs-site/docs/getting-started/first-transcription.md",
@@ -129,7 +129,7 @@ def test_no_instruction_to_get_a_token_or_accept_a_gated_repo(rel_path: str) -> 
     assert not findings, (
         f"{rel_path} tells the operator to get a Hugging Face token or accept a gated "
         f"pyannote agreement, but every model the engine provisions is ungated: {findings}. "
-        "Describe model provisioning as it is (scripts/download-models.sh, no token); scope any "
+        "Describe model provisioning as it is (scripts/ops/download-models.sh, no token); scope any "
         "HUGGINGFACE_TOKEN mention to the optional vLLM / TEI overlays."
     )
 

@@ -146,8 +146,8 @@ def _create_and_start_task_record(task_id: str, user_id: int, file_id: int) -> N
     Best-effort: a bookkeeping failure here must never block detection itself.
     """
     from app.models.task import Task
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
 
     try:
         with session_scope() as db:
@@ -174,7 +174,7 @@ def _update_attr_task(
     skipped because the file couldn't be resolved up front. Best-effort by
     design: ``update_task_status`` already no-ops quietly on a missing row.
     """
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     try:
         with session_scope() as db:

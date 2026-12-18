@@ -10,7 +10,6 @@ from datetime import datetime
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
-from sqlalchemy.orm import selectinload
 
 from app.core.broker_orphans import dead_unqueued_run_ids
 from app.core.enums import FileStatus
@@ -20,9 +19,10 @@ from app.core.task_liveness import RunState
 from app.core.task_liveness import probe_runs
 from app.core.task_replay import replay_tracked_ids
 from app.models.media import MediaFile
-from app.models.media import exclude_open_live_files
 from app.models.task import Task
-from app.utils.task_utils import update_media_file_from_task_status
+from app.services.jobs import file_job_queries
+from app.services.jobs import task_row_queries
+from app.services.jobs.task_status import update_media_file_from_task_status
 
 logger = logging.getLogger(__name__)
 
@@ -62,14 +62,8 @@ class TaskDetectionStuckMixin:
         stale_time = now - timedelta(seconds=self.config.STALENESS_THRESHOLD)
 
         # Find potentially stuck tasks
-        potential_stuck_tasks = (
-            db.query(Task)
-            .options(selectinload(Task.media_file))
-            .filter(
-                Task.status.in_(["pending", "in_progress"]),
-                Task.updated_at < stale_time,
-            )
-            .all()
+        potential_stuck_tasks = task_row_queries.active_tasks_not_updated_since(
+            db, stale_time, with_file=True
         )
 
         # Filter based on duration. A transcription's Task row is created when it is
@@ -121,16 +115,7 @@ class TaskDetectionStuckMixin:
         stuck_threshold = now - timedelta(minutes=5)  # Files stuck for 5+ minutes
 
         # Get PROCESSING files with stale task_last_update — filter in SQL
-        processing_files = (
-            db.query(MediaFile)
-            .filter(
-                MediaFile.status == FileStatus.PROCESSING,
-                MediaFile.file_size > 0,
-                MediaFile.task_last_update < stuck_threshold,
-                exclude_open_live_files(),
-            )
-            .all()
-        )
+        processing_files = file_job_queries.processing_files_with_stale_update(db, stuck_threshold)
 
         if not processing_files:
             logger.info("Identified 0 stuck files without active Celery tasks")
@@ -139,19 +124,13 @@ class TaskDetectionStuckMixin:
         # Batch-fetch active tasks for all candidate files in one query
         file_ids = [mf.id for mf in processing_files]
         active_tasks_by_file: dict[int, list[Task]] = {}
-        active_tasks_all = (
-            db.query(Task)
-            .filter(
-                Task.media_file_id.in_(file_ids),
-                Task.status.in_(["pending", "in_progress"]),
-            )
-            .all()
-        )
+        active_tasks_all = task_row_queries.active_tasks_of_files(db, file_ids)
         for task in active_tasks_all:
             if task.media_file_id is None:
                 continue
             active_tasks_by_file.setdefault(task.media_file_id, []).append(task)
         dead_ids = self._dead_task_ids(active_tasks_all)
+        files_with_completed = task_row_queries.file_ids_with_completed_task(db, file_ids)
 
         stuck_files = []
         for media_file in processing_files:
@@ -189,17 +168,7 @@ class TaskDetectionStuckMixin:
                 if all_tasks_stale:
                     # Before marking as stuck, check if file has completed tasks
                     # (e.g., transcription completed but file status wasn't updated)
-                    completed_tasks = (
-                        db.query(Task)
-                        .filter(
-                            Task.media_file_id == media_file.id,
-                            Task.status == "completed",
-                        )
-                        .order_by(Task.completed_at.desc())
-                        .first()
-                    )
-
-                    if completed_tasks:
+                    if media_file.id in files_with_completed:
                         # File has completed tasks but status wasn't updated
                         # Attempt to reconcile status and skip recovery
                         refreshed_file = update_media_file_from_task_status(db, int(media_file.id))
@@ -265,14 +234,7 @@ class TaskDetectionStuckMixin:
         """
         cutoff_time = datetime.now(UTC) - timedelta(hours=self.config.ORPHANED_TASK_THRESHOLD)
 
-        candidates = (
-            db.query(Task)
-            .filter(
-                Task.status.in_(["pending", "in_progress"]),
-                Task.updated_at < cutoff_time,
-            )
-            .all()
-        )
+        candidates = task_row_queries.active_tasks_not_updated_since(db, cutoff_time)
 
         # A transcription quiet for an hour is usually just waiting for a GPU worker; only
         # one that is provably dead is orphaned (#1020).
@@ -304,8 +266,6 @@ class TaskDetectionStuckMixin:
             Tuple of (abandoned_files, stale_task_ids_to_mark_failed).
             Detection only — caller is responsible for mutating stale tasks.
         """
-        from sqlalchemy import or_
-
         # Only look at PROCESSING files - explicitly exclude QUEUED/DOWNLOADING.
         # CRITICAL: also exclude files whose task_last_update is recent (within
         # the stuck threshold). Without this filter, fresh uploads were getting
@@ -318,22 +278,8 @@ class TaskDetectionStuckMixin:
         # logic considers them abandoned.
         now = datetime.now(UTC)
         stuck_threshold = now - timedelta(minutes=5)
-        abandoned_files = (
-            db.query(MediaFile)
-            .options(selectinload(MediaFile.user))
-            .filter(
-                MediaFile.status == FileStatus.PROCESSING,
-                or_(
-                    MediaFile.file_size > 0,  # Downloaded files
-                    MediaFile.source_url.isnot(None),  # YouTube download-in-progress files
-                ),
-                or_(
-                    MediaFile.task_last_update.is_(None),  # never had a task update
-                    MediaFile.task_last_update < stuck_threshold,  # haven't been touched in 5+ min
-                ),
-                exclude_open_live_files(),
-            )
-            .all()
+        abandoned_files = file_job_queries.abandoned_file_candidates(
+            db, stuck_threshold, load_user=True
         )
 
         # Filter to only include files with no truly active tasks.
@@ -344,14 +290,7 @@ class TaskDetectionStuckMixin:
         # Batch-fetch all active tasks for candidate files (avoids N+1 queries)
         file_ids = [mf.id for mf in abandoned_files]
         if file_ids:
-            all_active_tasks = (
-                db.query(Task)
-                .filter(
-                    Task.media_file_id.in_(file_ids),
-                    Task.status.in_(["pending", "in_progress"]),
-                )
-                .all()
-            )
+            all_active_tasks = task_row_queries.active_tasks_of_files(db, file_ids)
             tasks_by_file: dict[int, list[Task]] = {}
             for task in all_active_tasks:
                 if task.media_file_id is None:
@@ -441,40 +380,14 @@ class TaskDetectionStuckMixin:
         so that fresh uploads are never considered "inconsistent" while their
         transcription pipeline is still spinning up.
         """
-        from sqlalchemy import or_
-
         now = datetime.now(UTC)
         stuck_threshold = now - timedelta(minutes=5)
 
-        processing_files = (
-            db.query(MediaFile)
-            .filter(
-                MediaFile.status == FileStatus.PROCESSING,
-                or_(
-                    MediaFile.file_size > 0,
-                    MediaFile.source_url.isnot(None),
-                ),
-                or_(
-                    MediaFile.task_last_update.is_(None),
-                    MediaFile.task_last_update < stuck_threshold,
-                ),
-                exclude_open_live_files(),
-            )
-            .all()
-        )
+        processing_files = file_job_queries.abandoned_file_candidates(db, stuck_threshold)
 
         # Batch-fetch all active tasks for processing files (avoids N+1)
         proc_file_ids = [mf.id for mf in processing_files]
-        active_proc_tasks = (
-            db.query(Task)
-            .filter(
-                Task.media_file_id.in_(proc_file_ids),
-                Task.status.in_(["pending", "in_progress"]),
-            )
-            .all()
-            if proc_file_ids
-            else []
-        )
+        active_proc_tasks = task_row_queries.active_tasks_of_files(db, proc_file_ids)
         tasks_by_file: dict[int, list] = {}
         for task in active_proc_tasks:
             if task.media_file_id is None:
@@ -494,12 +407,4 @@ class TaskDetectionStuckMixin:
         """Find files that have been in PENDING state for too long."""
         stale_time = datetime.now(UTC) - timedelta(hours=1)
 
-        return (
-            db.query(MediaFile)
-            .options(selectinload(MediaFile.user))
-            .filter(
-                MediaFile.status == FileStatus.PENDING,
-                MediaFile.upload_time < stale_time,
-            )
-            .all()
-        )
+        return file_job_queries.stale_pending_files(db, stale_time)

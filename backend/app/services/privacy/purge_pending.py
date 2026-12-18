@@ -229,9 +229,9 @@ def reverify(
 
 def _report_interrupted(task_id: str, session_factory: Callable[[], Session]) -> None:
     """Fail a purge whose final pass never ended, and say why in its status record."""
+    from app.services.jobs.task_status import update_task_status
     from app.services.privacy import purge
     from app.utils.task_utils import TASK_STATUS_FAILED
-    from app.utils.task_utils import update_task_status
 
     db = session_factory()
     try:

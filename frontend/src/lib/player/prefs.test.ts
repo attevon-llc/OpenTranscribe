@@ -13,6 +13,7 @@ import {
   savePlayerPrefs,
 } from './prefs';
 import { asMedia, fakeMedia, fakeStore } from './fakeVideojs';
+import { defined } from '$testMocks/defined';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
@@ -126,7 +127,7 @@ describe('bindPlayerPrefs', () => {
     media.textTracks.push({ kind: 'captions', mode: 'disabled' });
     f.notify();
     expect(f.store.toggleSubtitles).toHaveBeenCalledWith(true);
-    expect(media.textTracks[0].mode).toBe('showing');
+    expect(defined(media.textTracks[0]).mode).toBe('showing');
   });
 
   it('keeps captions off for a viewer who switched them off, across a track reload', () => {
@@ -135,7 +136,7 @@ describe('bindPlayerPrefs', () => {
     bindPlayerPrefs(f.store, asMedia(media));
     media.textTracks.push({ kind: 'captions', mode: 'disabled' });
     f.notify(); // restored: on
-    media.textTracks[0].mode = 'disabled'; // viewer presses CC
+    defined(media.textTracks[0]).mode = 'disabled'; // viewer presses CC
     f.notify();
     expect(stored().captions).toBe(false);
 
@@ -145,7 +146,7 @@ describe('bindPlayerPrefs', () => {
     media.textTracks.push({ kind: 'captions', mode: 'disabled' });
     f.notify();
     expect(f.store.toggleSubtitles).toHaveBeenLastCalledWith(false);
-    expect(media.textTracks[0].mode).toBe('disabled');
+    expect(defined(media.textTracks[0]).mode).toBe('disabled');
   });
 
   it('leaves captions alone on an audio store with no text-track feature', () => {

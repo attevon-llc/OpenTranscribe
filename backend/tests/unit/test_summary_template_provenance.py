@@ -28,7 +28,8 @@ def persist(monkeypatch, db_session):
 
     monkeypatch.setattr(summarization, "session_scope", _scope)
     monkeypatch.setattr(
-        "app.utils.task_utils.update_task_status_with_duration", lambda *a, **k: (None, None)
+        "app.services.jobs.task_status.update_task_status_with_duration",
+        lambda *a, **k: (None, None),
     )
 
     def _run(media_file, summary, prompt_uuid, provenance=None):

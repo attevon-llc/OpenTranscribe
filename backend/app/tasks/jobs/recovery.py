@@ -308,7 +308,7 @@ def reclaim_lost_tasks_task(self: Any) -> dict[str, Any]:
     See ``app/core/task_replay.py``. Runs every two minutes; a run lost to a dead worker is
     re-sent within about ``TASK_HEARTBEAT_TTL_SECONDS`` plus one sweep interval.
     """
-    from app.core.task_replay import reclaim_lost_tasks
+    from app.services.jobs.lost_task_reclaim import reclaim_lost_tasks
 
     summary = reclaim_lost_tasks()
     if summary.get("replayed") or summary.get("exhausted"):

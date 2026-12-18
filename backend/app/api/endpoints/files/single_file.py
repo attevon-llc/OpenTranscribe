@@ -32,7 +32,6 @@ from app.engine_client.playback import PlaybackBusyError
 from app.models.user import User
 from app.schemas.media import MediaFile as MediaFileSchema
 from app.schemas.media import MediaFileDetail
-from app.schemas.media import MediaFilePublicInfo
 from app.schemas.media import MediaFileUpdate
 from app.services.access.request_context import RequestContext
 from app.services.audit.content_audit import KIND_STREAM_URL
@@ -111,45 +110,6 @@ def get_media_file(
         bypass=ctx.bypass,
     )
     return detail
-
-
-@router.get("/{file_uuid}/info", response_model=MediaFilePublicInfo)
-def get_media_file_info(
-    file_uuid: UUID,
-    db: Session = Depends(get_db),
-    ctx: RequestContext = Depends(get_current_context),
-    _active: User = Depends(get_current_active_user),  # preserve the is_active gate
-) -> Any:
-    """Get lightweight file metadata without transcript or summary data.
-
-    Returns core identity, status, and technical metadata fields only.
-    Useful for integrations that need file context without heavy payloads.
-    """
-    from app.services.access.uuid_helpers import get_file_by_uuid_with_permission
-
-    current_user = ctx.user
-    media_file = get_file_by_uuid_with_permission(
-        db,
-        str(file_uuid),
-        current_user.id,
-        bypass=ctx.bypass,
-        organization_id=ctx.org_id,
-    )
-
-    assert media_file.filename is not None  # required by MediaFilePublicInfo.filename
-    return MediaFilePublicInfo(
-        uuid=media_file.uuid,
-        filename=media_file.filename,
-        title=media_file.title,
-        user_id=media_file.user.uuid,
-        storage_path=media_file.storage_path,
-        upload_time=media_file.upload_time,
-        file_size=media_file.file_size,
-        content_type=media_file.content_type,
-        duration=media_file.duration,
-        language=media_file.language,
-        status=media_file.status,
-    )
 
 
 @router.put("/{file_uuid}", response_model=MediaFileSchema)

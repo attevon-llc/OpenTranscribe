@@ -24,6 +24,7 @@ vi.mock('$lib/gallery/prefetch', () => mocks.mockPrefetch);
 vi.mock('$lib/gallery/thumbnailCache', () => ({ cachedThumbnail: () => ({ destroy() {} }) }));
 
 import VirtualGrid from './VirtualGrid.svelte';
+import { NO_SELECTION } from '$lib/gallery/fileRowActions';
 import { mockGalleryStore } from '$testMocks/galleryRowMocks';
 import { gotoCalls } from '$testMocks/app-navigation';
 
@@ -157,7 +158,7 @@ describe('interaction', () => {
     await tick();
     await tick();
 
-    const link = container.querySelector('.file-card-link') as HTMLElement;
+    const link = container.querySelector('.file-row-link') as HTMLElement;
     await fireEvent.click(link);
 
     expect(gotoCalls).toContain('/files/f0');
@@ -168,7 +169,7 @@ describe('interaction', () => {
     const items = [file('f0')];
 
     const { container } = render(VirtualGrid, {
-      props: { items, scrollContainer, isSelecting: true },
+      props: { items, scrollContainer, selection: { ...NO_SELECTION, isSelecting: true } },
     });
     setWrapperWidth(container, 900);
     await tick();

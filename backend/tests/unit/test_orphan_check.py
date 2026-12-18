@@ -1,4 +1,4 @@
-"""`scripts/orphan_check.py` must flag orphans from a fake /proc and stay quiet on a clean one.
+"""`scripts/dev/orphan_check.py` must flag orphans from a fake /proc and stay quiet on a clean one.
 
 The fixture builds the files the detector reads (uptime, <pid>/stat, cmdline, cwd, exe, cgroup),
 so the real detection code runs; only the kernel is replaced. The shell wrapper is exercised for
@@ -127,7 +127,7 @@ def test_throwaway_containers_are_reported_by_age_or_missing_owner() -> None:
 
 
 def test_the_wrapper_has_help_and_a_usage_exit_code() -> None:
-    script = str(REPO / "scripts" / "orphan-check.sh")
+    script = str(REPO / "scripts" / "dev" / "orphan-check.sh")
     helped = subprocess.run([script, "--help"], capture_output=True, text=True, timeout=30)
     assert helped.returncode == 0 and "REPORTS ONLY" in helped.stdout
     bad = subprocess.run([script, "--bogus"], capture_output=True, text=True, timeout=30)

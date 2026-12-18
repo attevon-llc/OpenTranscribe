@@ -10,9 +10,6 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import func
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.constants.transcription import DEFAULT_GARBAGE_CLEANUP_ENABLED
@@ -22,6 +19,7 @@ from app.core.constants.transcription import TRANSCRIPTION_FAIR_SHARE_THRESHOLD_
 from app.core.env import is_truthy
 from app.core.env import parse_bool
 from app.models.system_settings import SystemSettings
+from app.services.system import system_setting_queries as queries
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +31,10 @@ def _db_get_setting(db: Session, key: str, default: str | None = None) -> str | 
     can fetch without re-entering ``get_setting`` (which routes back through the
     cache).
     """
-    setting = db.query(SystemSettings).filter(SystemSettings.key == key).first()
-    if setting is None:
+    values = queries.setting_values(db, [key])
+    if key not in values:
         return default
-    return str(setting.value) if setting.value is not None else None
+    return values[key]
 
 
 def get_setting(db: Session, key: str, default: str | None = None) -> str | None:
@@ -113,12 +111,31 @@ def get_settings_map(db: Session, keys: list[str]) -> dict[str, str | None]:
     ``get_setting`` calls whenever a code path reads two or more keys — it
     collapses N round-trips into one SELECT.
     """
-    rows = db.query(SystemSettings).filter(SystemSettings.key.in_(keys)).all()
-    return {str(row.key): (str(row.value) if row.value is not None else None) for row in rows}
+    return queries.setting_values(db, keys)
 
 
 # Backwards-compatible private alias (internal callers predate the public name).
 _get_settings_map = get_settings_map
+
+
+def _to_stored(value: Any) -> str:
+    """The text a setting is stored as (a bool as ``true``/``false``)."""
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def delete_setting(db: Session, key: str) -> bool:
+    """Remove the stored value of ``key``, so its default (or ``.env``) applies again.
+
+    Returns:
+        True when a row was removed.
+    """
+    removed = queries.delete_setting(db, key)
+    db.commit()
+
+    from app.core.settings import settings_cache
+
+    settings_cache.invalidate(key)
+    return removed
 
 
 def _int_val(v: str | None, default: int) -> int:
@@ -146,20 +163,8 @@ def set_setting(
     Returns:
         Updated or created SystemSettings object
     """
-    str_value = str(value).lower() if isinstance(value, bool) else str(value)
-
-    # One upsert (PostgreSQL docs, INSERT, "ON CONFLICT Clause"): a concurrent first
-    # write of the same key waits for the other and then updates, where a read-then-insert
-    # failed the second writer on the unique index. Last writer wins, as for an update.
-    insert_stmt = pg_insert(SystemSettings).values(
-        key=key, value=str_value, description=description, updated_at=func.now()
-    )
-    changes: dict[str, Any] = {"value": insert_stmt.excluded.value, "updated_at": func.now()}
-    if description is not None:
-        changes["description"] = insert_stmt.excluded.description
-    db.execute(insert_stmt.on_conflict_do_update(index_elements=[SystemSettings.key], set_=changes))
+    setting = queries.upsert_setting(db, key, _to_stored(value), description)
     db.commit()
-    setting = db.execute(select(SystemSettings).where(SystemSettings.key == key)).scalar_one()
 
     # Bust the in-process cache so this writer (and every other reader in the
     # process) sees the new value immediately.
@@ -176,23 +181,15 @@ def insert_setting_if_absent(
 
     ``INSERT ... ON CONFLICT (key) DO NOTHING`` (PostgreSQL docs, INSERT, "ON CONFLICT
     Clause"): a concurrent writer of the same key waits for the other transaction and then
-    inserts nothing, where :func:`set_setting`'s read-then-insert fails the second writer on
-    the unique index. The value returned is whichever writer's row won.
+    inserts nothing, where a read-then-insert fails the second writer on the unique index. The
+    value returned is whichever writer's row won.
     """
-    str_value = str(value).lower() if isinstance(value, bool) else str(value)
-    db.execute(
-        pg_insert(SystemSettings)
-        .values(key=key, value=str_value, description=description)
-        .on_conflict_do_nothing(index_elements=[SystemSettings.key])
-    )
+    stored = queries.insert_setting_if_absent(db, key, _to_stored(value), description)
     db.commit()
 
     from app.core.settings import settings_cache
 
     settings_cache.invalidate(key)
-    stored: str | None = db.execute(
-        select(SystemSettings.value).where(SystemSettings.key == key)
-    ).scalar_one_or_none()
     return stored
 
 
@@ -200,25 +197,14 @@ def _set_settings_batch(db: Session, updates: dict[str, tuple[Any, str | None]])
     """
     Update multiple settings in a single round-trip.
 
-    Fetches all affected keys in one SELECT, applies changes in memory,
-    then commits once.
+    One ``INSERT ... ON CONFLICT DO UPDATE`` for every key, then one commit.
 
     Args:
         updates: Mapping of {key: (value, description)} to write.
     """
-    keys = list(updates.keys())
-    existing = {
-        str(row.key): row
-        for row in db.query(SystemSettings).filter(SystemSettings.key.in_(keys)).all()
-    }
-    for key, (value, description) in updates.items():
-        str_value = str(value).lower() if isinstance(value, bool) else str(value)
-        if key in existing:
-            existing[key].value = str_value
-            if description is not None:
-                existing[key].description = description
-        else:
-            db.add(SystemSettings(key=key, value=str_value, description=description))
+    queries.upsert_settings(
+        db, {key: (_to_stored(value), description) for key, (value, description) in updates.items()}
+    )
     db.commit()
 
     # Bust every written key in the in-process cache.
@@ -381,23 +367,12 @@ def get_effective_garbage_cleanup_config(db: Session, user_id: int) -> dict:
     Returns:
         ``{"garbage_cleanup_enabled": bool, "max_word_length": int}``
     """
-    from app import models
-
     config = get_garbage_cleanup_config(db)
-    rows = (
-        db.query(models.UserSetting)
-        .filter(
-            models.UserSetting.user_id == user_id,
-            models.UserSetting.setting_key.in_(
-                [
-                    "transcription_garbage_cleanup_enabled",
-                    "transcription_garbage_cleanup_threshold",
-                ]
-            ),
-        )
-        .all()
+    stored = queries.user_setting_values(
+        db,
+        user_id,
+        ["transcription_garbage_cleanup_enabled", "transcription_garbage_cleanup_threshold"],
     )
-    stored = {r.setting_key: r.setting_value for r in rows}
 
     enabled = stored.get("transcription_garbage_cleanup_enabled")
     if enabled is not None:

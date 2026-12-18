@@ -216,17 +216,6 @@ class TestSpeakerProfileOwnership:
         assert resp.status_code == 403
         assert resp.json()["detail"] == "Not authorized to access this profile"
 
-    def test_profile_occurrences_403_other_user(
-        self, client, db_session, normal_user, other_user, other_user_auth_headers
-    ):
-        prof = _make_speaker_profile(db_session, normal_user)
-        resp = client.get(
-            f"/api/speaker-profiles/profiles/{prof.uuid}/occurrences",
-            headers=other_user_auth_headers,
-        )
-        assert resp.status_code == 403
-        assert resp.json()["detail"] == "Not authorized to access this profile"
-
     def test_profile_delete_avatar_403_other_user(
         self, client, db_session, normal_user, other_user, other_user_auth_headers
     ):

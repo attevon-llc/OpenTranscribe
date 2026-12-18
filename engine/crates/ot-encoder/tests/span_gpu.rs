@@ -1,12 +1,12 @@
 //! GLiNER-PII's span model on the GPU ([`CudaSpan`]) against gliner 0.2.30 FP32 on the CPU
 //! (span probabilities within [`SCORE_ABS`]), on the ids and word
-//! starts the oracle recorded (`scripts/encoder_oracle/gliner_refs.py`, the app's 26 labels,
+//! starts the oracle recorded (`scripts/bench/encoder_oracle/gliner_refs.py`, the app's 26 labels,
 //! Presidio's 250-character chunks), so the tokenizer is not part of this comparison
 //! (`ot-engine-text`'s GLiNER tests cover it).
 //!
 //! Runs only with `OT_ENCODER_REQUIRE_GPU=1` (then it fails rather than skips without a GPU or
 //! the oracle files), never on GPU 0; the `nspan` and `nlstm` kernel areas must be built
-//! (`scripts/kernel-builder.sh build --project nn`):
+//! (`scripts/engine/kernel-builder.sh build --project nn`):
 //!
 //! ```text
 //! CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OT_ENCODER_REQUIRE_GPU=1 \

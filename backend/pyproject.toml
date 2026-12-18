@@ -25,7 +25,7 @@ classifiers = [
 # two trees share). This file keeps what differs: rule selection, per-file ignores, isort, quotes,
 # excludes. Ruff reads `extend` relative to this file; a child key replaces the base key.
 extend = "../pyproject.toml"
-# Generated protobuf/gRPC stubs (scripts/gen-engine-proto.sh): linted by nobody, regenerated
+# Generated protobuf/gRPC stubs (scripts/build/gen-engine-proto.sh): linted by nobody, regenerated
 # from engine/proto. force-exclude makes the exclusion hold for paths pre-commit passes in.
 extend-exclude = ["app/engine_client/_gen"]
 force-exclude = true
@@ -161,8 +161,6 @@ ignore_imports = [
   "app.core.capabilities -> app.models.user",  # type-checking only: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.redaction.detector_probe",  # upward import, function level: removal planned (layering)
   "app.core.celery_worker_lifecycle -> app.services.watch_sources.fs_events",  # upward import, function level: removal planned (layering)
-  "app.core.celery_metrics -> app.models.media",  # upward import, function level: removal planned (layering)
-  "app.core.celery_metrics -> app.models.task",  # upward import, function level: removal planned (layering)
   "app.core.infra_requeue_reset -> app.models.media",  # upward import, function level: removal planned (layering)
   "app.core.process_auth_settings -> app.services.auth.auth_config_service",  # upward import, function level: removal planned (layering)
   "app.core.security -> app.auth.audit",  # upward import, function level: removal planned (layering)
@@ -170,7 +168,6 @@ ignore_imports = [
   "app.core.security -> app.auth.utils",  # upward import, module level: removal planned (layering)
   "app.core.security -> app.models.user",  # upward import, module level: removal planned (layering)
   "app.core.settings.settings_cache -> app.services.system.system_settings_service",  # upward import, function level: removal planned (layering)
-  "app.core.task_replay -> app.models.task",  # upward import, function level: removal planned (layering)
   "app.models.media -> app.services.takedown.media_revocation",  # TYPE_CHECKING-only annotation import (v0.6.1 revocation report): no runtime edge
   "app.schemas.user -> app.auth.password_policy",  # upward import, function level: removal planned (layering)
   "app.services.tags.auto_label_service -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
@@ -202,9 +199,7 @@ ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.models.media",  # upward import, module level: removal planned (layering)
-  "app.utils.task_utils -> app.models.task",  # upward import, module level: removal planned (layering)
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
-  "app.utils.task_utils -> app.services.jobs.task_row_supersede",  # upward import, module level: removal planned (layering)
 ]
 
 [[tool.importlinter.contracts]]
@@ -229,7 +224,6 @@ ignore_imports = [
   "app.services.jobs.file_retry -> app.tasks.search.search_file_field_tasks",  # deliberate late binding: Celery task lookup
   "app.services.jobs.task_cancel -> app.tasks.transcription.cancellation",  # deliberate late binding: Celery task lookup
   "app.utils.task_utils -> app.services.takedown.takedown_service",  # upward import, function level: removal planned (layering)
-  "app.utils.task_utils -> app.services.jobs.task_row_supersede",  # upward import, module level: removal planned (layering)
 ]
 
 [tool.pytest.ini_options]
@@ -238,7 +232,7 @@ testpaths = ["tests"]
 # `gpu` sat unregistered and silently ungated for months: the modules using it carried no
 # `integration` marker, so they ran in the fast suite AND in CPU-only CI, passing only on
 # their own runtime skip guards, while the gate's `-m integration` phase never selected
-# them. Register every marker you use — see scripts/run-integration-tests.sh for the phases.
+# them. Register every marker you use — see scripts/test/run-integration-tests.sh for the phases.
 # --durations surfaces the slow tail every run. Without it, a 40 s test that is really 40 s
 # of lock queue is invisible; that is how one worker came to own 81% of the wall clock.
 # --timeout converts a hang into a failure. DDL tests serialise behind a Postgres advisory
@@ -308,7 +302,7 @@ exclude_also = [
 #
 # Scoped to security-critical modules ONLY. A whole-codebase run on ~40k lines is
 # hours of GPU-idle CPU and is not what this is for; the point is a small set where
-# a survivor is unambiguously a bug. `scripts/run-mutation-tests.sh` reads
+# a survivor is unambiguously a bug. `scripts/test/run-mutation-tests.sh` reads
 # `paths_to_mutate` from here, so this list is the single source of truth.
 #
 # `runner` deliberately carries NO test paths and NO -n: the script supplies both
@@ -322,7 +316,7 @@ exclude_also = [
 # into backend/mutants/ and runs pytest THERE; listing only the six files left
 # mutants/app/ holding 6 modules out of hundreds, and tests/conftest.py died with
 # ModuleNotFoundError: No module named 'app.core.config'. Narrow the MUTATION set
-# with only_mutate — that is also what scripts/run-mutation-tests.sh reads to build
+# with only_mutate — that is also what scripts/test/run-mutation-tests.sh reads to build
 # its per-module list.
 source_paths = ["app"]
 only_mutate = [
@@ -337,7 +331,7 @@ only_mutate = [
     "app/auth/lockout_admin.py",
     "app/auth/session.py",
 ]
-# Test SELECTION is per-module and comes from scripts/run-mutation-tests.sh via
+# Test SELECTION is per-module and comes from scripts/test/run-mutation-tests.sh via
 # PYTEST_ADDOPTS, not from here: mutating spans.py should only run the redaction
 # tests, and one static list cannot express that.
 #

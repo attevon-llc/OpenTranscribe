@@ -180,7 +180,7 @@ def test_the_detector_still_finds_the_constraint_that_caused_this_module(db_sess
 
     Every assertion above compares against ``find_divergences``. A derivation that matched
     nothing would report zero findings, which is indistinguishable from a clean tree — and
-    that is not a hypothetical: it is how two detectors in ``scripts/audit-tests.py`` and
+    that is not a hypothetical: it is how two detectors in ``scripts/guards/audit-tests.py`` and
     two in the frontend auditor were found dead. This guard used to assert the finding was
     *present*, which stopped being a must-fire case the moment somebody did the work; it now
     asserts the detector would report it the moment the declaration is deleted, which is the

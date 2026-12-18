@@ -143,7 +143,7 @@ def test_it_names_the_local_images_it_proceeds_with(tmp_path: Path):
     combined = result.stdout + result.stderr
     expected = IMAGES.splitlines()
     # Outside the loop: an empty list would run the body zero times and pass, which is
-    # the loop-only shape scripts/audit-tests.py exists to reject.
+    # the loop-only shape scripts/guards/audit-tests.py exists to reject.
     assert len(expected) == 2, f"the fixture no longer supplies two images: {expected}"
     for image in expected:
         assert image in combined, (

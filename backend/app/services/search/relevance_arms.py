@@ -3,7 +3,7 @@
 Each arm is an env-only measurement knob (``core/settings_search.py``, #566) that defaults to
 "off" or to the historical value, so a deployment that sets none of them builds the same request
 bodies as before (``tests/unit/test_plain_query_body_unchanged.py`` pins that). The benchmark
-(``scripts/benchmark_rag.py --surface search``) sets them per run; a winner flips a default in a
+(``scripts/bench/benchmark_rag.py --surface search``) sets them per run; a winner flips a default in a
 later wave. The result-side arms (file-level scoring) live in ``file_rerank``.
 
 Only the Search page reads these. Chat retrieval shares ``_get_search_fields`` and keeps the

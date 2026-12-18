@@ -43,7 +43,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 STAGE = REPO_ROOT / "scripts" / "release" / "60-test.sh"
-DEV_TESTS = REPO_ROOT / "scripts" / "run-dev-tests.sh"
+DEV_TESTS = REPO_ROOT / "scripts" / "test" / "run-dev-tests.sh"
 
 pytestmark = pytest.mark.skipif(
     not STAGE.is_file() or not DEV_TESTS.is_file(),
@@ -57,7 +57,7 @@ def _stage() -> str:
 
 def test_the_stage_goes_through_the_overlay_orchestrator():
     text = _stage()
-    invocations = re.findall(r"^\s*\./scripts/run-[a-z-]+\.sh[^\n]*", text, re.M)
+    invocations = re.findall(r"^\s*\./scripts/test/run-[a-z-]+\.sh[^\n]*", text, re.M)
     assert invocations, "the stage no longer invokes a gate script at all"
     assert any("run-dev-tests.sh" in line for line in invocations), (
         "the release test stage does not delegate to run-dev-tests.sh, so it runs the gate "
@@ -79,7 +79,9 @@ def test_every_gate_flag_the_stage_asks_for_is_actually_parsed():
     """
     stage = _stage()
     wrapper = DEV_TESTS.read_text(encoding="utf-8")
-    invocation = next(line for line in stage.splitlines() if "./scripts/run-dev-tests.sh" in line)
+    invocation = next(
+        line for line in stage.splitlines() if "./scripts/test/run-dev-tests.sh" in line
+    )
     asked = re.findall(r"--[a-z][a-z-]+", invocation)
     assert asked, f"no flags parsed out of the stage's invocation: {invocation!r}"
     for flag in asked:

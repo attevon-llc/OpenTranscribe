@@ -10,7 +10,6 @@ from collections.abc import Collection
 from typing import Any
 
 from sqlalchemy import ColumnExpressionArgument
-from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -59,11 +58,6 @@ def file_uuid(db: Session, media_file_id: int) -> str | None:
     """A file's public uuid, or None when the file does not exist."""
     row = db.query(MediaFile.uuid).filter(MediaFile.id == media_file_id).first()
     return None if row is None else str(row[0])
-
-
-def profile_by_id(db: Session, profile_id: int) -> SpeakerProfile | None:
-    """One speaker profile by primary key, or None."""
-    return db.query(SpeakerProfile).filter(SpeakerProfile.id == profile_id).first()
 
 
 def profile_uuid(db: Session, profile_id: int) -> str | None:
@@ -120,22 +114,6 @@ def profile_by_name_pattern(
     )
 
 
-def profile_id_by_lowercased_name(
-    db: Session, user_id: int, lowered_name: str, organization_id: int | None
-) -> int | None:
-    """Id of the user's profile whose lowercased name equals ``lowered_name`` in the tenant."""
-    row = (
-        db.query(SpeakerProfile.id)
-        .filter(
-            SpeakerProfile.user_id == user_id,
-            func.lower(SpeakerProfile.name) == lowered_name,
-            org_stamp_is(SpeakerProfile.organization_id, organization_id),
-        )
-        .first()
-    )
-    return None if row is None else int(row[0])
-
-
 def clusters_promoted_to_holding(db: Session, profile_id: int, speaker_id: int) -> list[Any]:
     """The clusters promoted to ``profile_id`` that count this speaker as a member."""
     member_of = (
@@ -167,26 +145,6 @@ def speaker_match_for_pair(
         )
         .first()
     )
-
-
-def profile_named_like(
-    db: Session,
-    name: str,
-    *,
-    accessible_profile_ids: Collection[int] | None,
-    user_id: int,
-) -> SpeakerProfile | None:
-    """A profile whose name contains ``name`` (case-insensitive), among those the caller may use.
-
-    ``accessible_profile_ids`` limits the search to those profiles; ``None`` falls back to the
-    caller's own profiles.
-    """
-    query = db.query(SpeakerProfile).filter(SpeakerProfile.name.ilike(f"%{name}%"))
-    if accessible_profile_ids is not None:
-        query = query.filter(SpeakerProfile.id.in_(accessible_profile_ids))
-    else:
-        query = query.filter(SpeakerProfile.user_id == user_id)
-    return query.first()
 
 
 def reassign_transcript_segments(db: Session, from_speaker_id: int, to_speaker_id: int) -> None:

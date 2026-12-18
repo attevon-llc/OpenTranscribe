@@ -12,8 +12,8 @@
   }
  },
  "generator": {
-  "path": "scripts/live_goldens/gen_endpoint_rules.py",
-  "sha256": "2b8dbde7121254f8161f903126f8d1471ab1488538c72920eb2029dd8b70e089"
+  "path": "scripts/bench/live_goldens/gen_endpoint_rules.py",
+  "sha256": "2905d77f511e0390c7af45f7177b9298ff222179b95f3eb46582e6f38eb6516c"
  },
  "versions": {
   "python": "3.12",
@@ -21,7 +21,7 @@
  },
  "seeds": {},
  "inputs": [],
- "command": "backend/venv/bin/python scripts/live_goldens/gen_endpoint_rules.py",
+ "command": "backend/venv/bin/python scripts/bench/live_goldens/gen_endpoint_rules.py",
  "frame_shift_s": 0.01,
  "row": "[utterance_frames, trailing_silence_frames, [activated rules, 1-based], first or 0]",
  "configs": {

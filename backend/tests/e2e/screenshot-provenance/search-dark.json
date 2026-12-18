@@ -6,7 +6,7 @@
   "git_dirty": false,
   "git_dirty_paths": 0,
   "reason": "0.7.0 interface: tag manager, settings and chat changes",
-  "captured_by": "scripts/e2e/update-visual-baselines.sh",
+  "captured_by": "scripts/test/e2e/update-visual-baselines.sh",
   "stack": {
     "compose_project": "otfresh-visual",
     "port_offset": 100,

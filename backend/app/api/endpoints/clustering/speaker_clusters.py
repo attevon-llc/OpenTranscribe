@@ -21,7 +21,6 @@ from app.core.media_origin import has_media
 from app.db.base import get_db
 from app.db.keyset import InvalidCursorError
 from app.engine_client.playback import PlaybackBusyError
-from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.user import User
 from app.schemas.speaker_cluster import BatchVerifyRequest
@@ -30,15 +29,12 @@ from app.schemas.speaker_cluster import ClusterSplitRequest
 from app.schemas.speaker_cluster import ClusterUnassignRequest
 from app.schemas.speaker_cluster import ReclusterRequest
 from app.schemas.speaker_cluster import SpeakerClusterUpdate
-from app.services.access.permission_service import file_ids_in_scope
 from app.services.access.permission_service import org_scope_pred
 from app.services.access.request_context import RequestContext
 from app.services.clustering.speaker_cluster_queries import cluster_matching
-from app.services.clustering.speaker_cluster_queries import count_clusters
 from app.services.clustering.speaker_cluster_queries import dissolve_cluster_membership
 from app.services.clustering.speaker_cluster_queries import longest_segment_of_speaker
 from app.services.clustering.speaker_cluster_queries import speaker_of_user_by_uuid
-from app.services.clustering.speaker_cluster_queries import speaker_totals
 from app.services.clustering.speaker_clustering_service import SpeakerClusteringService
 from app.services.files.file_availability import unavailable_list_exempt
 from app.services.playback.delivery import resolve_delivery
@@ -319,43 +315,6 @@ def get_speaker_media_preview(
         "media_url": media_url,
         "delivery": delivery_kind,
         "playback": playback,
-    }
-
-
-@router.get("/stats")
-def get_clustering_stats(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-    ctx: RequestContext = Depends(get_current_context),
-) -> dict[str, Any]:
-    """Get aggregate speaker clustering statistics for the active tenant.
-
-    While voiceprint matching is off for the caller's active scope the clusters are hidden
-    (issue #1280), so no speaker counts as clustered and there are no clusters to count.
-    """
-    user_id = current_user.id
-    speaker_filters = [
-        Speaker.user_id == user_id,
-        Speaker.media_file_id.in_(file_ids_in_scope(ctx.org_id)),
-    ]
-    total_speakers, clustered = speaker_totals(db, speaker_filters)
-    total_clusters = count_clusters(
-        db,
-        [
-            SpeakerCluster.user_id == user_id,
-            org_scope_pred(SpeakerCluster.organization_id, ctx.org_id),
-        ],
-    )
-
-    if not PrivacyView(db).voiceprints_for_scope(user_id, ctx.org_id).enabled:
-        clustered = 0
-        total_clusters = 0
-
-    return {
-        "total_speakers": total_speakers,
-        "clustered_speakers": clustered,
-        "total_clusters": total_clusters,
-        "coverage_pct": round(clustered / total_speakers * 100, 1) if total_speakers else 0,
     }
 
 

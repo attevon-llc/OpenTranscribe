@@ -44,10 +44,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO_ROOT / "scripts"
 LIB = SCRIPTS / "lib" / "image-signing.sh"
 PIN = SCRIPTS / "lib" / "cosign.pin"
-INSTALL = SCRIPTS / "install-cosign.sh"
+INSTALL = SCRIPTS / "ops" / "install-cosign.sh"
 PUBLISH_SH = SCRIPTS / "release" / "80-publish.sh"
 SMOKE_SH = SCRIPTS / "release" / "85-smoke.sh"
-BUILD_PUSH_SH = SCRIPTS / "docker-build-push.sh"
+BUILD_PUSH_SH = SCRIPTS / "build" / "docker-build-push.sh"
 
 # No skipif: a renamed or deleted library must turn this module red, not into silent skips.
 pytestmark = pytest.mark.unit
@@ -716,14 +716,16 @@ exit 0
 def _smoke_repo(tmp_path: Path, extra_env=None, with_cosign: bool = True):
     repo = tmp_path / "repo"
     (repo / "scripts" / "release").mkdir(parents=True)
+    (repo / "scripts" / "build").mkdir()
     shutil.copy(SCRIPTS / "release" / "published-repos.sh", repo / "scripts" / "release")
-    (repo / "scripts" / "security-scan.sh").write_text(
+    (repo / "scripts" / "security").mkdir()
+    (repo / "scripts" / "security" / "security-scan.sh").write_text(
         "#!/bin/bash\nprintf 'backend\\tt/ot-backend\\nlite\\tt/ot-lite\\n'\n"
     )
-    (repo / "scripts" / "docker-build-push.sh").write_text(
+    (repo / "scripts" / "build" / "docker-build-push.sh").write_text(
         "#!/bin/bash\nprintf 'backend\\tcuda\\tlinux/amd64\\nlite\\tcpu\\tlinux/amd64,linux/arm64\\n'\n"
     )
-    for name in ("security-scan.sh", "docker-build-push.sh"):
+    for name in ("security/security-scan.sh", "build/docker-build-push.sh"):
         (repo / "scripts" / name).chmod(0o755)
     bin_dir = tmp_path / "bin"
     env = install_signing_support(repo, bin_dir, with_cosign=with_cosign)

@@ -635,7 +635,7 @@ def test_a_no_llm_summary_reports_skipped_and_never_started(bridged, frames, no_
     )
     monkeypatch.setattr(summarization, "_llm_is_configured", lambda user_id: False)
     monkeypatch.setattr(summarization, "session_scope", lambda: _yield_session(bridged))
-    monkeypatch.setattr("app.utils.task_utils.update_task_status", lambda *a, **k: None)
+    monkeypatch.setattr("app.services.jobs.task_status.update_task_status", lambda *a, **k: None)
 
     summarization.summarize_transcript_task.push_request(id="task-sum")
     try:

@@ -490,8 +490,8 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
     from sqlalchemy.orm import joinedload
 
     from app.services.access.uuid_helpers import get_file_by_uuid
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
 
     with session_scope() as db:
         media_file = get_file_by_uuid(db, file_uuid)
@@ -594,7 +594,7 @@ def _load_identification_inputs(file_uuid: str, task_id: str) -> dict[str, Any]:
 
 def _mark_identification_failed(task_id: str, error_msg: str) -> None:
     """Record the failure in its own short session."""
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     try:
         with session_scope() as db:
@@ -619,7 +619,7 @@ def identify_speakers_llm_task(self, file_uuid: str):
     """
     from app.legal.processing_gate import refusal_for_file
     from app.legal.processing_gate import skipped_result
-    from app.utils.task_utils import update_task_status
+    from app.services.jobs.task_status import update_task_status
 
     task_id = self.request.id
     file_id = None

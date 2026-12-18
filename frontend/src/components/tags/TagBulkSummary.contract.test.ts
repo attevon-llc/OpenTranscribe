@@ -8,6 +8,7 @@ vi.mock('$stores/locale', async () =>
 import TagBulkSummary from './TagBulkSummary.svelte';
 import type { TagListEntry } from './TagList.svelte';
 import type { TagImpact } from '$lib/types/tag';
+import { defined } from '$testMocks/defined';
 
 const A = 'aaaaaaaa-0000-0000-0000-000000000001';
 const B = 'bbbbbbbb-0000-0000-0000-000000000002';
@@ -101,7 +102,7 @@ describe('TagBulkSummary survivor picker', () => {
     });
     expect(checkedUuid()).toBe(A);
 
-    await view.rerender({ tags: [tags[0], tags[1], mine(D, 'delta', 1)] });
+    await view.rerender({ tags: [defined(tags[0]), defined(tags[1]), mine(D, 'delta', 1)] });
     expect(checkedUuid()).toBe(B);
   });
 });
@@ -116,7 +117,7 @@ describe('TagBulkSummary actions', () => {
   });
 
   it('cannot merge a single tag', () => {
-    render(TagBulkSummary, { props: { tags: [tags[0]] } });
+    render(TagBulkSummary, { props: { tags: [defined(tags[0])] } });
     expect(btn('tags.manager.action.merge')).toBeDisabled();
   });
 
@@ -147,8 +148,8 @@ describe('TagBulkSummary actions', () => {
     unmount();
 
     const shared: TagListEntry[] = [
-      { ...tags[0], ownership: 'system' },
-      { ...tags[1], ownership: 'shared_with_me' },
+      { ...defined(tags[0]), ownership: 'system' },
+      { ...defined(tags[1]), ownership: 'shared_with_me' },
     ];
     render(TagBulkSummary, { props: { tags: shared, canPromote: true } });
     expect(btn('tags.manager.action.promote')).toBeNull();
@@ -210,7 +211,9 @@ describe('TagBulkSummary merge preview', () => {
     await fireEvent.click(radios().find((r) => r.value === A)!);
     expect(screen.getByText('tags.manager.bulk.mergeInto {"name":"alpha"}')).toBeInTheDocument();
 
-    await fireEvent.click(screen.getAllByRole('button', { name: 'tags.manager.action.merge' })[1]);
+    await fireEvent.click(
+      defined(screen.getAllByRole('button', { name: 'tags.manager.action.merge' })[1])
+    );
     expect(confirmMerge.mock.calls.map((c) => c[0])).toEqual([A]);
 
     await fireEvent.click(btn('tags.manager.action.cancel')!);

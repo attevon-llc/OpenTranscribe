@@ -1,5 +1,5 @@
 # Clippy lint parameters. Lint LEVELS live in [workspace.lints] in Cargo.toml and `-D warnings`
-# on the command line (scripts/engine-cargo-hook.sh); this file sets parameters only.
+# on the command line (scripts/engine/engine-cargo-hook.sh); this file sets parameters only.
 # Docs: https://doc.rust-lang.org/clippy/lint_configuration.html
 
 # Tests may assert with unwrap/expect/panic: a failed assertion is the point.

@@ -161,7 +161,7 @@ Then point `NGINX_CERT_FILE` and `NGINX_CERT_KEY` in `.env` at the files under
 For internal deployments, generate self-signed certificates:
 
 ```bash
-./scripts/generate-ssl-cert.sh opentranscribe.local --auto-ip
+./scripts/ops/generate-ssl-cert.sh opentranscribe.local --auto-ip
 ```
 
 ### Pre-Download AI Models
@@ -770,7 +770,7 @@ opensearch hard memlock unlimited
 
 ## 8. Container Security
 
-Backend containers run as a non-root user, every service sets `no-new-privileges`, and the model cache must be owned by `1000:999` (`./scripts/fix-model-permissions.sh` does it). The reasoning and the verification commands are in [Security Hardening](./security-hardening.md).
+Backend containers run as a non-root user, every service sets `no-new-privileges`, and the model cache must be owned by `1000:999` (`./scripts/ops/fix-model-permissions.sh` does it). The reasoning and the verification commands are in [Security Hardening](./security-hardening.md).
 
 ### Resource Limits
 
@@ -981,7 +981,7 @@ docker inspect --format='{{.Name}}: {{.State.Health.Status}}' \
 
 ```bash
 # 1. Fix model cache permissions
-./scripts/fix-model-permissions.sh
+./scripts/ops/fix-model-permissions.sh
 
 # 2. Pre-download models (if not already cached)
 ./opentranscribe.sh download-models

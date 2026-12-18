@@ -57,15 +57,6 @@ ROUTES = [
     Route("my-files-retry", "POST", "/api/my-files/{file}/retry", None),
     Route("retry-summary", "POST", "/api/files/{file}/retry-summary", None, with_segment=True),
     Route("summarize", "POST", "/api/files/{file}/summarize", None, body={}, with_segment=True),
-    Route(
-        "identify-speakers",
-        "POST",
-        "/api/files/{file}/identify-speakers",
-        400,
-        with_segment=True,
-        editor_detail="No speakers",
-    ),
-    Route("auto-label", "POST", "/api/files/{file}/auto-label", None, with_segment=True),
     Route("update", "PUT", "/api/files/{file}", 200, body={"title": "renamed-by-editor"}),
     Route(
         "edit-segment",
@@ -85,7 +76,6 @@ ROUTES = [
     ),
     Route("recover", "POST", "/api/files/{file}/recover", ADMITTED, status=FileStatus.ERROR),
     Route("clear-cache", "DELETE", "/api/files/{file}/cache", 204),
-    Route("refresh-analytics", "POST", "/api/files/{file}/analytics/refresh", ADMITTED),
 ]
 EDITOR_ROUTES = [r for r in ROUTES if r.editor_status is not None]
 OWNER_ROUTES = [r for r in ROUTES if r.name in {"reprocess", "update"}]
@@ -328,7 +318,6 @@ def _find_min_permission_editor_sites() -> list[Site]:
 #     [print(k) for k, _ in t._find_min_permission_editor_sites()]"
 MUTATING_ENDPOINTS: list[SiteKey] = [
     ("files/__init__.py", "clear_video_cache"),
-    ("files/__init__.py", "refresh_analytics"),
     ("files/crud.py", "update_media_file"),
     # ``delete_media_file`` left this table in issue #1103: delete is no longer an
     # editor right and resolves through ``services/access/delete_permissions.py`` instead
@@ -342,9 +331,7 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     # so the call site's enclosing function is the helper, not the route.
     ("files/summary_status.py", "_retry_preconditions"),
     # Speaker writes: a speaker is reached through its file (``require_speaker_access``).
-    ("speakers/speaker_profiles_matching.py", "assign_speaker_to_profile"),
     ("speakers/speakers.py", "create_speaker"),
-    ("speakers/speakers_suggestions.py", "verify_speaker_identification"),
     ("speakers/speakers_suggestions.py", "confirm_speaker_gender"),
     ("speakers/speakers_merge.py", "merge_speakers"),  # source and target
     ("speakers/speakers_merge.py", "merge_speakers"),
@@ -354,15 +341,12 @@ MUTATING_ENDPOINTS: list[SiteKey] = [
     ("media_collections/media_collections_membership.py", "add_media_to_collection"),
     ("media_collections/media_collections_membership.py", "remove_media_from_collection"),
     ("summaries/summarization.py", "_summarize_preconditions"),
-    ("summaries/summarization.py", "_identify_speakers_preconditions"),
     ("summaries/summarization.py", "delete_summary"),
     # Distinct from files/management.py's and files/user_files.py's same-named endpoints —
     # the module is half the key, so the three never collapse into one row.
     ("jobs/tasks_file_repair.py", "retry_file_processing"),
     ("summaries/topics.py", "batch_extract_topics"),
-    ("summaries/topics.py", "auto_label_single_file"),
     ("summaries/topics.py", "extract_topics"),
-    ("summaries/topics.py", "apply_topic_suggestions"),
     ("summaries/topics.py", "dismiss_topic_suggestions"),
     ("files/user_files.py", "retry_file_processing"),
 ]

@@ -11,9 +11,9 @@
 #   docker compose -f docker-compose.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.local.yml -f deploy/compose/docker-compose.pki.yml up -d frontend
 #
 # Setup:
-#   1. Generate test certificates: ./scripts/pki/setup-test-pki.sh
+#   1. Generate test certificates: ./scripts/ops/pki/setup-test-pki.sh
 #   2. Generate server cert:
-#      cd scripts/pki/test-certs && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+#      cd scripts/ops/pki/test-certs && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 #        -keyout nginx/server.key -out nginx/server.crt -subj "/CN=localhost"
 #   3. Import .p12 into browser (password: changeit)
 #   4. Access: https://localhost:8443
@@ -46,9 +46,9 @@ services:
       # Mount PKI nginx config (replaces default)
       - ./frontend/nginx-pki.conf:/etc/nginx/templates/default.conf.template:ro
       # Mount certificates
-      - ./scripts/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro
-      - ./scripts/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro
-      - ./scripts/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro
+      - ./scripts/ops/pki/test-certs/nginx/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./scripts/ops/pki/test-certs/nginx/server.key:/etc/nginx/certs/server.key:ro
+      - ./scripts/ops/pki/test-certs/ca/ca.crt:/etc/nginx/certs/ca.crt:ro
     ports:
       # Add HTTPS port for mTLS (in addition to existing ports)
       - "${PKI_HTTPS_PORT:-5182}:8443"

@@ -2,12 +2,12 @@
 
 189 vitest files and ~1,750 tests ran in **no local gate at all**. The only invocations of
 ``npm run test`` / ``test:audit`` / ``test:audit:selftest`` in the whole repo were three steps
-in ``.github/workflows/pre-commit.yml`` — CI only. ``scripts/frontend-check.sh`` ran eslint,
+in ``.github/workflows/pre-commit.yml`` — CI only. ``scripts/dev/frontend-check.sh`` ran eslint,
 ``check:i18n``, ``svelte-check`` and (outside ``--check-only``) ``vite build``, and nothing in
 ``.pre-commit-config.yaml`` ran vitest either.
 
-Both local callers pass ``--check-only``: ``scripts/run-dev-tests.sh``'s frontend phase, and
-``scripts/test-matrix.sh``'s leg 1.4. So a green ``run-dev-tests.sh --full`` said nothing
+Both local callers pass ``--check-only``: ``scripts/test/run-dev-tests.sh``'s frontend phase, and
+``scripts/test/test-matrix.sh``'s leg 1.4. So a green ``run-dev-tests.sh --full`` said nothing
 whatsoever about 1,750 frontend tests, and the **pre-release rehearsal was equally blind** —
 a defect could reach a release tag with every local gate green and only the PR's CI job able to
 see it. Measured 2026-09-07 the moment it was wired in: 2 real failures in
@@ -39,10 +39,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "frontend-check.sh"
+SCRIPT = REPO_ROOT / "scripts" / "dev" / "frontend-check.sh"
 
 pytestmark = pytest.mark.skipif(
-    not SCRIPT.is_file(), reason="scripts/frontend-check.sh not in this checkout"
+    not SCRIPT.is_file(), reason="scripts/dev/frontend-check.sh not in this checkout"
 )
 
 #: The npm scripts that carry the frontend's actual test evidence, and what each is for.
@@ -84,7 +84,7 @@ def test_the_check_set_runs_vitest_and_both_auditors():
     body = _uncommented(_function_body("run_all_checks"))
     missing = [cmd for cmd in _REQUIRED_STEPS if cmd not in body]
     assert not missing, (
-        f"scripts/frontend-check.sh no longer invokes: {missing}. Purpose of each: "
+        f"scripts/dev/frontend-check.sh no longer invokes: {missing}. Purpose of each: "
         f"{ {k: v for k, v in _REQUIRED_STEPS.items() if k in missing} }. Without them this "
         "script proves the frontend COMPILES and nothing about whether it works, and — since "
         "run-dev-tests.sh and test-matrix.sh are its only local callers — nothing else locally "
@@ -265,7 +265,7 @@ def test_only_the_commit_stage_hook_runs_the_related_subset():
     assert "--related-only" not in entries["frontend-build"], (
         "the push-stage hook is where the full vitest suite and coverage floors run"
     )
-    for caller in ("scripts/run-dev-tests.sh", "scripts/test-matrix.sh"):
+    for caller in ("scripts/test/run-dev-tests.sh", "scripts/test/test-matrix.sh"):
         text = (REPO_ROOT / caller).read_text(encoding="utf-8")
         assert "--related-only" not in text, f"{caller} must run the full frontend suite"
 

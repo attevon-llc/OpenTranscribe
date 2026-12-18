@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stale .env VALUE check, sourced by opentranscribe.sh (shipped through release-manifest.txt).
-# Needs read_env_value (scripts/common.sh, or opentranscribe.sh's standalone fallback) at call
+# Needs read_env_value (scripts/lib/common.sh, or opentranscribe.sh's standalone fallback) at call
 # time. Only reads .env.
 #
 # issue #709: `update-full`'s "new .env keys" report (opentranscribe.sh update_report_env_drift) can only

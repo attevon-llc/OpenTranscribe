@@ -9,7 +9,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 POLICY_PATH = REPO_ROOT / "scripts" / "lib" / "license_policy.py"
-REPORT_DIR = REPO_ROOT / "security-reports" / "license-compliance"
+REPORT_DIR = REPO_ROOT / "security/reports" / "license-compliance"
 PINNED_INVENTORY = "pinned-requirements-licenses.csv"
 
 

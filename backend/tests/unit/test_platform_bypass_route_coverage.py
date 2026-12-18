@@ -20,7 +20,6 @@ from typing import Any
 
 #: Route-level reasons, keyed by exact "METHOD path".
 EXACT: dict[str, str] = {
-    "GET /api/files/youtube/quota": "the caller's own ingestion quota; no tenant content",
     "POST /api/files/management/cleanup-orphaned": (
         "admin-gated bulk stuck-file recovery (plan 3.3, class P); no per-file content returned"
     ),

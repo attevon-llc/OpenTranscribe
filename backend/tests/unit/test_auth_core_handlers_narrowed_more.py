@@ -25,6 +25,7 @@ from app.core import task_cancellation
 from app.core import task_liveness
 from app.core import task_replay
 from app.core import worker_metrics
+from app.services.jobs import lost_task_reclaim
 
 REDIS_DOWN = redis.ConnectionError("down")
 GETTER = "app.core.redis.get_request_redis"
@@ -95,7 +96,7 @@ def test_replay_sweep_reports_unreadable_redis_and_keeps_traceback(
         caplog.at_level(logging.WARNING),
         patch.object(task_replay.redis_core, "get_request_redis", side_effect=REDIS_DOWN),
     ):
-        summary = task_replay.reclaim_lost_tasks(send_task=MagicMock())
+        summary = lost_task_reclaim.reclaim_lost_tasks(send_task=MagicMock())
     assert summary["error"] == 1
     assert _logged_with_traceback(caplog, "Redis unreadable")
 

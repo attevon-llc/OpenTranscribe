@@ -6,7 +6,7 @@
     python -m app.scripts.demo_seed subset --bundle /seed --items a,b [--bundle-version V] [--out D]
     python -m app.scripts.demo_seed relabel --bundle /seed --out /seed.labels-fixed [--names n.json]
 
-``import`` runs only inside ``scripts/demo/demo-reset.sh``'s seed phase: a one-off backend
+``import`` runs only inside ``scripts/ops/demo/demo-reset.sh``'s seed phase: a one-off backend
 container with ``DEMO_MODE=false``, the public port closed, and a database that ``down -v``
 has just emptied. It refuses to run with ``DEMO_MODE`` on.
 
@@ -27,7 +27,7 @@ ordinary ``user``: never an administrator.
 
 ``subset`` (``subset.py``) prints ``<media file><TAB><bytes>`` for a validated selection of
 items and, with ``--out``, writes that selection as a bundle of its own. The visual-baseline
-wrapper (``scripts/e2e/update-visual-baselines.sh``) imports such a slice into a throwaway
+wrapper (``scripts/test/e2e/update-visual-baselines.sh``) imports such a slice into a throwaway
 stack's admin account with ``--if-empty``, which leaves an account that already owns files
 alone, so a reused capture stack is never seeded twice (#43).
 """

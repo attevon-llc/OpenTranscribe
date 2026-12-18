@@ -21,10 +21,10 @@ from sqlalchemy.orm import Session
 from app.core.constants.access import SUPPORT_ACCESS_PENDING_EXPIRY_HOURS
 from app.core.exceptions import DomainError
 from app.core.exceptions import domain_error_for_status
-from app.models.organization import Organization
 from app.models.support_access import SupportAccessGrant
 from app.models.support_access import SupportAccessUse
 from app.models.user import User
+from app.services.access import support_grant_queries as queries
 from app.services.access.platform_bypass import SupportGrantView
 from app.utils.time_format import as_utc
 from app.utils.uuid_parse import parse_uuid_or_none
@@ -71,14 +71,12 @@ def compute_status(grant: SupportAccessGrant, now: datetime | None = None) -> st
 def _target_is_usable(db: Session, grant: SupportAccessGrant) -> bool:
     """The grant's target still exists and is active (SET NULL leaves it permanently dead)."""
     if grant.target_kind == "organization":
-        if grant.organization_id is None:
-            return False
-        org = db.get(Organization, grant.organization_id)
-        return org is not None and bool(org.is_active)
-    if grant.subject_user_id is None:
-        return False
-    subject = db.get(User, grant.subject_user_id)
-    return subject is not None and bool(subject.is_active)
+        return grant.organization_id is not None and queries.organization_is_active(
+            db, int(grant.organization_id)
+        )
+    return grant.subject_user_id is not None and queries.user_is_active(
+        db, int(grant.subject_user_id)
+    )
 
 
 def resolve_active_grant(db: Session, grant_uuid: str, user: User) -> SupportGrantView:
@@ -97,7 +95,7 @@ def resolve_active_grant(db: Session, grant_uuid: str, user: User) -> SupportGra
     parsed = parse_uuid_or_none(grant_uuid)
     if parsed is None:
         raise invalid
-    grant = db.query(SupportAccessGrant).filter(SupportAccessGrant.uuid == parsed).first()
+    grant = queries.grant_by_uuid(db, parsed)
     if grant is None or grant.grantee_user_id != user.id or not user.is_admin or not user.is_active:
         raise invalid
     state = compute_status(grant)

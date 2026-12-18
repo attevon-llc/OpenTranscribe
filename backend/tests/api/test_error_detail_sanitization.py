@@ -42,28 +42,6 @@ def _make_file(db_session, owner, *, file_status: str = "completed", **overrides
 
 
 # ---------------------------------------------------------------------------
-# DELETE /api/tags/cleanup — 500
-# ---------------------------------------------------------------------------
-
-
-def test_tag_cleanup_failure_does_not_echo_the_exception(
-    client, admin_token_headers, monkeypatch, caplog
-):
-    def _raise(*args, **kwargs):
-        raise RuntimeError(f"could not run SQL against {SENTINEL}")
-
-    monkeypatch.setattr("app.services.tags.tag_operations.TagMutations.sweep_unused", _raise)
-
-    with caplog.at_level(logging.ERROR):
-        response = client.delete("/api/tags/cleanup", headers=admin_token_headers)
-
-    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert SENTINEL not in response.text
-    assert response.json()["detail"] == "Could not clean up unused tags."
-    assert SENTINEL in caplog.text
-
-
-# ---------------------------------------------------------------------------
 # GET /api/files/{uuid}/thumbnail — 500
 # ---------------------------------------------------------------------------
 

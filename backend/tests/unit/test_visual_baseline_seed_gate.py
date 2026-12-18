@@ -1,7 +1,7 @@
 """The seed directory must resolve from a git worktree (#973).
 
 Run from a git worktree, a capture seeded **zero completed files** and photographed the result
-anyway. ``scripts/seed-fresh-deployment.sh`` defaulted ``SEED_MEDIA_DIR`` to the RELATIVE path
+anyway. ``scripts/dev/seed-fresh-deployment.sh`` defaulted ``SEED_MEDIA_DIR`` to the RELATIVE path
 ``benchmark/test_audio``. ``benchmark/`` is gitignored, so it exists only in the main checkout;
 from ``.claude/worktrees/<name>`` the path resolves to nothing, the script falls back to
 synthetic silence, and the pipeline (correctly) marks every file ``error``.
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SEED_SCRIPT = REPO_ROOT / "scripts" / "seed-fresh-deployment.sh"
+SEED_SCRIPT = REPO_ROOT / "scripts" / "dev" / "seed-fresh-deployment.sh"
 
 
 def _git(cwd: Path, *args: str) -> str:

@@ -8,7 +8,7 @@
 //!   runs from the model-download step in a one-shot container, and in the serving process only
 //!   for an install an administrator starts ([`install`]).
 //! - [`install`]: one set installed from the admin surface as a background job: pull, convert,
-//!   export, verify, the steps `scripts/download-models.sh` runs, through the same functions.
+//!   export, verify, the steps `scripts/ops/download-models.sh` runs, through the same functions.
 //! - `export` (feature `whisper-cpu`): `ot-engine models export-whisper`, a pulled Whisper set
 //!   converted into the native runtime's layout.
 //! - [`convert`]: `ot-engine models convert`, the files a set makes at provisioning from pulled

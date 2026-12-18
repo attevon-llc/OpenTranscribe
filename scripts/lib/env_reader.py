@@ -7,7 +7,7 @@ scripts had the same latent bug: none of them strip a dotenv-style trailing
 ``FLOWER_PORT=5175  # Celery Task Monitor`` parses to ``5175#CeleryTaskMonitor``. That
 exact corruption broke ``gpu-scale-smoke.sh`` and ``diar-native-smoke.sh`` live (issue
 #590) and, independently, a dozen reads in ``opentranscribe.sh`` (fixed separately with
-its own bash-only helper in ``scripts/common.sh::read_env_value`` -- that one has to stay
+its own bash-only helper in ``scripts/lib/common.sh::read_env_value`` -- that one has to stay
 bash because ``opentranscribe.sh`` ships standalone to end users with no guarantee
 python-dotenv is installed).
 

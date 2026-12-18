@@ -330,7 +330,7 @@ def _redact_snippets(
       request's session; a caller without one gets a session of its own,
       :func:`_resolve_redaction_config`), ended before any masking runs, so a
       ~1 s Presidio pass never holds ``ACCESS SHARE`` open — the defect
-      ``scripts/audit-session-lifetime.py`` exists to catch.
+      ``scripts/guards/audit-session-lifetime.py`` exists to catch.
     - **Failing CLOSED, once.** Neither an unresolvable config (``cfg is
       None``) nor an unavailable detector may render an unmasked preview, so
       both withhold the page's snippet text. Results, counts and ranking are

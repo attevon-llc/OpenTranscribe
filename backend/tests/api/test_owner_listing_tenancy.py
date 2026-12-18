@@ -371,12 +371,12 @@ def test_custom_vocabulary_delete_and_bulk_follow_the_active_tenant(client, worl
     with _acting_as(w.alice, None):
         personal_term = client.post("/api/custom-vocabulary", json={"term": "mine"}).json()
         assert client.delete(f"/api/custom-vocabulary/{org_term['id']}").status_code == 404
-        assert client.delete("/api/custom-vocabulary/all").status_code == 204
+        assert client.delete(f"/api/custom-vocabulary/{personal_term['id']}").status_code == 204
 
     remaining = {
         t.id for t in w.db.query(CustomVocabulary).filter(CustomVocabulary.user_id == w.alice.id)
     }
-    assert org_term["id"] in remaining, "delete-all in personal scope wiped an org's terms"
+    assert org_term["id"] in remaining, "a personal-scope delete removed an org's term"
     assert personal_term["id"] not in remaining
 
 

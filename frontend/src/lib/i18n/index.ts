@@ -62,7 +62,6 @@ async function loadLanguage(lng: string): Promise<void> {
  * Only the active language is ever loaded — not the `en` fallback. That is safe
  * because `npm run check:i18n` gates every locale on exact key parity with
  * en.json, so there is nothing for the fallback chain to resolve.
- *
  * @param lng - Language code (BCP-47 tags are collapsed to their base code).
  * @returns The normalized language code that was loaded.
  */
@@ -120,7 +119,6 @@ export type Translate = (key: string, options?: Record<string, unknown>) => stri
 /**
  * Translate speaker labels from SPEAKER_XX format to localized format.
  * Used to display speaker names in the user's preferred UI language.
- *
  * @param name - The speaker name (e.g., "SPEAKER_01", "John", etc.)
  * @returns The localized speaker name (e.g., "Hablante 1" in Spanish, or the original name if not a generic speaker label)
  */

@@ -1,4 +1,4 @@
-"""``scripts/perf/load/fault_inject.py``: the self-healing acceptance run's parts that need no stack.
+"""``scripts/bench/perf/load/fault_inject.py``: the self-healing acceptance run's parts that need no stack.
 
 The run itself restarts and stops a ``--fresh`` stack's engine under load (a wave run); these
 pin what it reads, how it judges, which statuses and task types it counts, and that it refuses

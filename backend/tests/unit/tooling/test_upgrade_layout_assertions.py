@@ -12,7 +12,11 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[4]
 _LIB = _REPO / "scripts" / "release-tests" / "lib" / "upgrade-layout.sh"
 
-ROOT_MANIFEST = "docker-compose.yml\ndocker-compose.prod.yml\tpreserve\ndocker-compose.gpu.yml\n"
+ROOT_MANIFEST = (
+    "docker-compose.yml\n"
+    "docker-compose.prod.yml\tpreserve\n"  # move-map: keep
+    "docker-compose.gpu.yml\n"  # move-map: keep
+)
 MOVED_MANIFEST = "# comment\ndocker-compose.yml\nelsewhere/compose/prod.yml\nelsewhere/compose/gpu.yml\toptional\n"
 OLD_FILES = (
     "docker-compose.yml",

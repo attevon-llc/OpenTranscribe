@@ -23,7 +23,7 @@
 # Idempotent: phases are tracked under $TEST_ROOT/.phase/<phase>.done so
 # re-running picks up where it left off. Pass --force to clear them.
 #
-# Exit codes — the contract scripts/release.sh and scripts/test-matrix.sh share:
+# Exit codes — the contract scripts/release/release.sh and scripts/test/test-matrix.sh share:
 #   0 every assertion PASSed · 1 an assertion FAILed or a guardrail refused ·
 #   2 misuse (unknown argument) · 4 operator abort (declined the I UNDERSTAND prompt)
 # Preconditions that a real operator can clear (live containers up, ports bound, disk
@@ -273,10 +273,10 @@ phase_01_build_local_images() {
         gr_ok "engine image davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG} already present"
     else
         gr_log "building the engine image"
-        "$REPO_ROOT/scripts/engine-image-build.sh" \
+        "$REPO_ROOT/scripts/engine/engine-image-build.sh" \
             --tag "davidamacey/opentranscribe-engine:${LOCAL_IMAGE_TAG}"
     fi
-    # The docs image is part of the release (scripts/docker-build-push.sh's `all`
+    # The docs image is part of the release (scripts/build/docker-build-push.sh's `all`
     # target builds backend, frontend AND docs), and deploy/compose/docker-compose.prod.yml runs it as
     # a first-class service. It was missing here, which combined with the .env pin below
     # to make the docs container silently run whatever `davidamacey/opentranscribe-docs:latest`
@@ -290,7 +290,7 @@ phase_01_build_local_images() {
         gr_log "building docs"
         # OT_VERSION drives the homepage version badge; DOCS_BASE_URL keeps internal
         # links correct when nginx proxies the site at /docs/. Same build args
-        # scripts/docker-build-push.sh:build_docs passes — omitting them produces an
+        # scripts/build/docker-build-push.sh:build_docs passes — omitting them produces an
         # image that renders an empty badge and broken links.
         docker build \
             -t "davidamacey/opentranscribe-docs:${LOCAL_IMAGE_TAG}" \
@@ -428,7 +428,7 @@ phase_03_pin_local_image() {
         fi
         gr_log "hub mode: model cache is empty — models will download from HuggingFace on first start (fresh-user path)"
     elif [[ -n "${OT_COLD_CACHE_SEED:-}" ]] && mc_cold_seed_usable "$OT_COLD_CACHE_SEED"; then
-        # Set by 65-rehearse.sh when Scenario D's cold run of scripts/download-models.sh passed
+        # Set by 65-rehearse.sh when Scenario D's cold run of scripts/ops/download-models.sh passed
         # every criterion. Seeding from it means this install transcribes on weights the
         # SHIPPED downloader fetched from an empty cache — the cache a real user who runs the
         # downloader gets — rather than on whatever the dev stack accumulated over months.
@@ -722,7 +722,7 @@ phase_06_api_smoke() {
             # `set -euo pipefail` (issues #617/#618).
             if [[ "$TEST_USE_GPU" == "true" ]]; then
                 local engine_smoke_rc=0 engine_smoke_out=""
-                if engine_smoke_out=$("$REPO_ROOT/scripts/engine-smoke.sh" --json \
+                if engine_smoke_out=$("$REPO_ROOT/scripts/engine/engine-smoke.sh" --json \
                         --project "$GR_SCENARIO_PROJECT" 2>&1); then
                     engine_smoke_rc=0
                 else

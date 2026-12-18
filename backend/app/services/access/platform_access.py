@@ -15,13 +15,12 @@ import threading
 import time
 from enum import StrEnum
 
-from sqlalchemy import exists
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.env import testing_mode
+from app.services.access import tenant_queries as queries
 
 logger = logging.getLogger(__name__)
 
@@ -57,10 +56,8 @@ def _detect_auto(db: Session) -> tuple[TenancyMode, bool]:
     """
     if settings.DEPLOYMENT_EDITION != "community":
         return TenancyMode.MULTI, True
-    from app.models.organization import Organization
-
     try:
-        has_org = db.scalar(select(exists().where(Organization.is_active.is_(True))))
+        has_org = queries.active_orgs_exist(db)
     except SQLAlchemyError:
         logger.error("Tenancy mode detection failed; treating as multi-tenant", exc_info=True)
         # The failed statement leaves the caller's transaction aborted; clear it so the
@@ -114,10 +111,8 @@ def warn_if_forced_single_with_orgs(db: Session) -> None:
     """Startup notice: ``TENANCY_MODE=single`` over a deployment that has active orgs."""
     if (settings.TENANCY_MODE or "").strip().lower() != "single":
         return
-    from app.models.organization import Organization
-
     try:
-        has_org = db.scalar(select(exists().where(Organization.is_active.is_(True))))
+        has_org = queries.active_orgs_exist(db)
     except SQLAlchemyError:
         logger.warning(
             "Could not check organizations for the TENANCY_MODE=single notice", exc_info=True

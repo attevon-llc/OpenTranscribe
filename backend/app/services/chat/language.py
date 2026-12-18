@@ -15,7 +15,7 @@ Which stage is English-only, and what changes it:
 
 * **Embeddings — the one that matters, and it is configurable.** The default
   ``all-MiniLM-L6-v2`` is declared ``"languages": ["en"]``. Measured on this repo's
-  own harness (``scripts/verify-embedding-models.py``), cosine of a translation
+  own harness (``scripts/guards/verify-embedding-models.py``), cosine of a translation
   against its English original: **0.10 (es) / 0.01 (zh)** for the default versus
   **0.98 / 0.95** for ``paraphrase-multilingual-MiniLM-L12-v2`` — which is also
   384d, so adopting it is a re-embed and NOT an index recreation. Selecting it is

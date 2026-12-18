@@ -1,7 +1,7 @@
 //! One model set installed from the admin surface (`AdminService.InstallModelSet`) as a
 //! background job.
 //!
-//! The steps are the ones `scripts/download-models.sh` runs for a set, through the same functions:
+//! The steps are the ones `scripts/ops/download-models.sh` runs for a set, through the same functions:
 //! [`pull::pull_watched`] (each file at the pinned revision, checked against its pinned size and
 //! sha256; a file already on disk with its pin is kept, so a second install resumes),
 //! [`convert::convert_set`], `export::export_provisioned` for a `<model>-native` set, then

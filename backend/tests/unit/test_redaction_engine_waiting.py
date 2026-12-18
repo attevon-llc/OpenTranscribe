@@ -100,10 +100,10 @@ def _world(db_session, normal_user, monkeypatch, error: Exception):
         yield db_session
         db_session.commit()
 
+    from app.services.jobs import task_status
     from app.tasks.redaction.redaction_task import redaction_detect_task
-    from app.utils import task_utils
 
-    real_create = task_utils.create_task_record
+    real_create = task_status.create_task_record
 
     def create_or_reuse(db, celery_task_id, *args: Any) -> Task:
         existing: Task | None = db.get(Task, celery_task_id)
@@ -119,7 +119,7 @@ def _world(db_session, normal_user, monkeypatch, error: Exception):
             "app.services.redaction.detectors.pii_engine.detect_pii_batch",
             side_effect=lambda items, *_a, **_k: [[] for _ in items],
         ),
-        patch("app.utils.task_utils.create_task_record", side_effect=create_or_reuse),
+        patch("app.services.jobs.task_status.create_task_record", side_effect=create_or_reuse),
         patch("app.services.files.post_processing_status.report"),
         patch("app.services.notifications.notification_service.send_task_notification"),
         patch("app.legal.processing_gate.check_processing_allowed_for_file", return_value=None),

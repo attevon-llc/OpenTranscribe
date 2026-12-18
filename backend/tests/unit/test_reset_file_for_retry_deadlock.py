@@ -53,6 +53,10 @@ class _FakeQuery:
     def delete(self):
         return 0
 
+    def scalar(self):
+        """The transcript-exists probe: this file has no segments."""
+        return False
+
 
 class _FakeDB:
     """Minimal ``Session`` stand-in keyed by model class, tracking commit/rollback calls."""

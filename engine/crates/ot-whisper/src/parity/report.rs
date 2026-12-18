@@ -1,4 +1,4 @@
-//! `ot-parity-score/v1` documents from Rust measurements, so `scripts/parity_gate.py` can gate them.
+//! `ot-parity-score/v1` documents from Rust measurements, so `scripts/bench/parity_gate.py` can gate them.
 
 use std::collections::BTreeMap;
 
@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::{Agreement, ParityError, TokenAgreement};
 
-/// The schema name `scripts/parity_gate.py` accepts
+/// The schema name `scripts/bench/parity_gate.py` accepts
 pub(crate) const SCORE_SCHEMA: &str = "ot-parity-score/v1";
 
 const DECIMALS: f64 = 1e6;

@@ -20,7 +20,7 @@ has every file; nothing was rewritten.
 
 The archive is attached to the GitHub release that follows this change. Paths inside it start
 with `docs/diarization-vram-profile/`. To read one file without the archive:
-`git show 4bfd587b0:docs/diarization-vram-profile/README.md`.
+`git show 4bfd587b0:docs/diarization-vram-profile/README.md`. <!-- move-map: keep -->
 
 Known stale reference inside the archive: its `README.md` says the harness ran through
 `docker-compose.benchmark.yml`. No such file exists in the repository; the harness

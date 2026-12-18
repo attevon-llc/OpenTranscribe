@@ -1,6 +1,6 @@
 """The demo's nightly reset (#628, decision D6): the public port is closed for the whole window.
 
-``scripts/demo/demo-reset.sh`` runs against a stub install whose ``opentranscribe.sh`` prints a
+``scripts/ops/demo/demo-reset.sh`` runs against a stub install whose ``opentranscribe.sh`` prints a
 compose chain and whose ``docker`` records its arguments. The order is the contract: nginx
 stops first, the volumes go, the seed runs with ``DEMO_MODE=false`` while nginx is scaled to
 zero, and nginx comes back only after the last step succeeded. A failing seed leaves it down.
@@ -18,7 +18,7 @@ import pytest
 from tests.unit.demo_docker_stub import PS_STUB
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = REPO_ROOT / "scripts" / "demo" / "demo-reset.sh"
+SCRIPT = REPO_ROOT / "scripts" / "ops" / "demo" / "demo-reset.sh"
 
 pytestmark = pytest.mark.skipif(shutil.which("flock") is None, reason="needs util-linux flock")
 

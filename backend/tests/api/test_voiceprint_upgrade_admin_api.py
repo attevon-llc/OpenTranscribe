@@ -1,6 +1,6 @@
 """``/api/admin/voiceprint-upgrade`` and ``/api/voiceprint-upgrade/banner`` over HTTP.
 
-Real Postgres (``scripts/run-backend-tests.sh --throwaway-db``). Role matrix (a user 403, an
+Real Postgres (``scripts/test/run-backend-tests.sh --throwaway-db``). Role matrix (a user 403, an
 admin reads, a super_admin operates), throttle bounds, idempotent transitions, the audit event
 and the CSV export carrying no name or title. The v0.8.0 speaker-embedding cutover design notes.
 """

@@ -42,6 +42,7 @@ from app.core.task_policy import OneShotTask
 from app.db.base import SessionLocal
 from app.db.session_utils import session_scope
 from app.models.user import User
+from app.services.jobs.task_status import update_task_status
 from app.services.privacy import purge
 from app.services.privacy import purge_pending
 from app.services.privacy.measure import GroupedCounts
@@ -52,7 +53,6 @@ from app.utils.task_lock import task_lock_manager
 from app.utils.task_utils import TASK_STATUS_COMPLETED
 from app.utils.task_utils import TASK_STATUS_FAILED
 from app.utils.task_utils import TASK_STATUS_IN_PROGRESS
-from app.utils.task_utils import update_task_status
 
 logger = logging.getLogger(__name__)
 

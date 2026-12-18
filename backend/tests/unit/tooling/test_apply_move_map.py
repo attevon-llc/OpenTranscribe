@@ -495,3 +495,14 @@ def test_every_tracked_path_of_the_four_trees_has_a_ledger_row(name: str) -> Non
     ledger = tool("ledger")
 
     assert ledger.coverage_problems(ledger.load(REPO_ROOT / INVENTORY), REPO_ROOT, name) == []
+
+
+def test_into_narrows_the_rows_to_one_destination_folder(tree: Tree) -> None:
+    """Loose files that go to different folders are applied one destination per commit."""
+    tree.write({"scripts/bar.sh": ""})
+    tree.ledger({OLD: NEW, "scripts/bar.sh": "scripts/ops/bar.sh"})
+
+    _, printed = tree.run("--rows", ITEM, "--into", "scripts/ops/")
+
+    assert {OLD, "scripts/ops/bar.sh"} <= tree.tracked()
+    assert f"{ITEM}: 1 moved" in printed

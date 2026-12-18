@@ -1,4 +1,4 @@
-"""``scripts/stack-app-runs.py`` and ``scripts/stack_app/``: the pure logic of the stack drivers.
+"""``scripts/bench/stack-app-runs.py`` and ``scripts/bench/stack_app/``: the pure logic of the stack drivers.
 
 The runs themselves need a stack, a card and the host lock. What decides what a measurement says
 is tested here: which words count as timed, how a job's queue wait and real-time factors are
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 sys.path.insert(0, str(_SCRIPTS))
 from stack_app import client
 from stack_app import metrics
@@ -238,7 +238,7 @@ def test_the_simulator_runs_through_the_ui_port_with_the_given_engine() -> None:
 
 def test_the_scorer_call_names_the_event_log_and_hypothesis_dir() -> None:
     cmd = t15.score_command(Path("r.jsonl"), Path("l.json"), Path("hyp"), "py")
-    assert cmd[0] == "py" and cmd[1].endswith("scripts/score_live_latency.py")
+    assert cmd[0] == "py" and cmd[1].endswith("scripts/bench/score_live_latency.py")
     assert cmd[2:] == ["--run", "r.jsonl", "--out", "l.json", "--hyp-dir", "hyp"]
 
 

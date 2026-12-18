@@ -180,12 +180,6 @@ def _reveal_via_detail(db_session, media_file, user, bypass):
     )[1]
 
 
-def _reveal_via_subtitles(db_session, media_file, user, bypass):
-    from app.api.endpoints.files.subtitles import _resolve_subtitle_redaction
-
-    return _resolve_subtitle_redaction(db_session, media_file, user, False, bypass=bypass)[1]
-
-
 def _reveal_via_export(db_session, media_file, user, bypass):
     from app.api.endpoints.files.transcript_export import _resolve_export_redaction
 
@@ -194,7 +188,7 @@ def _reveal_via_export(db_session, media_file, user, bypass):
 
 @pytest.mark.parametrize(
     "reveal",
-    [_reveal_via_detail, _reveal_via_subtitles, _reveal_via_export],
+    [_reveal_via_detail, _reveal_via_export],
     ids=lambda f: f.__name__,
 )
 def test_admin_cannot_reveal_unredacted_other_tenant(db_session, admin_user, org_file, reveal):
@@ -207,7 +201,7 @@ def test_admin_cannot_reveal_unredacted_other_tenant(db_session, admin_user, org
 
 @pytest.mark.parametrize(
     "reveal",
-    [_reveal_via_detail, _reveal_via_subtitles, _reveal_via_export],
+    [_reveal_via_detail, _reveal_via_export],
     ids=lambda f: f.__name__,
 )
 def test_owner_can_still_reveal_in_multi_mode(db_session, normal_user, org_file, reveal):

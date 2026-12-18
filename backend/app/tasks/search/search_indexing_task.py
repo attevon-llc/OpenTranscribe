@@ -103,11 +103,11 @@ def index_transcript_search_task(
     from app.db.session_utils import session_scope
     from app.models.media import MediaFile
     from app.models.transcript_segment import TranscriptSegment
+    from app.services.jobs.task_status import create_task_record
+    from app.services.jobs.task_status import update_task_status
     from app.services.search.index_inputs import read_index_inputs
     from app.services.search.index_inputs import requeue_if_inputs_moved
     from app.services.search.indexing_service import TranscriptIndexingService
-    from app.utils.task_utils import create_task_record
-    from app.utils.task_utils import update_task_status
 
     task_id = self.request.id
     logger.info(f"Search indexing task {task_id} started for file {file_uuid}")
@@ -408,8 +408,8 @@ def _wait_for_embedder(
     from app.services.engine_roles.waiting import WaitingState
     from app.services.engine_roles.waiting import mark_waiting
     from app.services.engine_roles.waiting import waiting_message
+    from app.services.jobs.task_status import update_task_status
     from app.services.search import index_retry
-    from app.utils.task_utils import update_task_status
 
     attempt = int(task.request.retries)
     if DEFAULT_POLICY.can_retry(attempt):

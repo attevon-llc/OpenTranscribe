@@ -8,7 +8,7 @@
 // Generated code:
 //   - Rust: engine/crates/ot-engine-proto/build.rs, at build time (protox + tonic-prost-build,
 //     no protoc binary). Nothing generated is committed on the Rust side.
-//   - Python: scripts/gen-engine-proto.sh writes backend/app/engine_client/_gen/. Those files
+//   - Python: scripts/build/gen-engine-proto.sh writes backend/app/engine_client/_gen/. Those files
 //     are committed, and the `engine-proto-drift` pre-commit hook fails when they differ from
 //     what this file generates.
 //
@@ -34,7 +34,7 @@
 //      `server.result_chunk_bytes` is sent as ordered ResultChunk events instead.
 //   6. This contract is first published with v0.8.0. Until a release tag carries it, renames are
 //      not breaking changes (the v0.8.0 rename to buf's STANDARD lint names, which gave each RPC
-//      its own request and response type, happened under this rule); scripts/buf-breaking.sh
+//      its own request and response type, happened under this rule); scripts/guards/buf-breaking.sh
 //      starts comparing against the published tag once one exists. From then on rules 1 to 4
 //      apply to every change.
 //
@@ -138,7 +138,7 @@ service AdminService {
   // the install in progress or the last one that ended, the licence, whether the catalog profile
   // offers it and whether the engine serves it now. Feature `admin.models`.
   rpc ListModelSets(ListModelSetsRequest) returns (ListModelSetsResponse);
-  // Starts installing one model set in the background, the steps `scripts/download-models.sh`
+  // Starts installing one model set in the background, the steps `scripts/ops/download-models.sh`
   // runs (pull with the pinned sha256, convert, export a Whisper checkpoint, verify), and answers
   // at once. One install runs at a time. FAILED_PRECONDITION with reason LICENCE_NOT_ACCEPTED for
   // a set whose licence has no acceptance on record, MODEL_NOT_OFFERED for a model the catalog

@@ -22,8 +22,11 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from app.models.organization import Organization
-from app.models.organization import OrganizationMembership
+from app.services.organizations import organization_queries as queries
+from app.services.organizations.organization_queries import (
+    find_active_org_by_external_id as find_active_org_by_external_id,
+)
+from app.services.organizations.organization_queries import find_membership as find_membership
 
 logger = logging.getLogger(__name__)
 
@@ -45,39 +48,4 @@ def resolve_owner_org_id(db: Session, user_id: int) -> int | None:
         The local ``organization.id`` of the owner's first active org, or
         ``None`` for personal scope.
     """
-    membership = (
-        db.query(OrganizationMembership)
-        .join(Organization, Organization.id == OrganizationMembership.organization_id)
-        .filter(
-            OrganizationMembership.user_id == user_id,
-            Organization.is_active.is_(True),
-        )
-        .order_by(OrganizationMembership.id.asc())
-        .first()
-    )
-    if membership is None:
-        return None
-    return int(membership.organization_id)
-
-
-def find_active_org_by_external_id(db: Session, external_org_id: str) -> Organization | None:
-    """The active organization mirrored from the identity provider's ``external_org_id``."""
-    return (
-        db.query(Organization)
-        .filter(Organization.external_org_id == external_org_id, Organization.is_active.is_(True))
-        .first()
-    )
-
-
-def find_membership(
-    db: Session, organization_id: int, user_id: int
-) -> OrganizationMembership | None:
-    """The user's membership row in this organization, or ``None``."""
-    return (
-        db.query(OrganizationMembership)
-        .filter(
-            OrganizationMembership.organization_id == organization_id,
-            OrganizationMembership.user_id == user_id,
-        )
-        .first()
-    )
+    return queries.first_active_membership_org_id(db, user_id)

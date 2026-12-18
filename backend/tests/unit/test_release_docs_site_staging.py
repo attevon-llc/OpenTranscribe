@@ -17,7 +17,7 @@ Measured after: 45 MB / 287 files per staging; the copy itself 3.02 s -> 0.14 s 
 
 THE OTHER HALF, WHICH A `.dockerignore` ALONE DOES NOT FIX
 
-`docs-site/Dockerfile` does `COPY package*.json ./` -> `npm ci` -> `COPY . .`. With
+`docs-site/Dockerfile.prod` does `COPY package*.json ./` -> `npm ci` -> `COPY . .`. With
 `node_modules` in the build context that last COPY overwrites the layer `npm ci` just built,
 with a tree installed for the HOST's platform rather than the build stage's node:26-alpine.
 So `docs-site/.dockerignore` is a correctness fix, not a size one — and it does nothing for
@@ -37,7 +37,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_PATCH = REPO_ROOT / "scripts" / "release-tests" / "lib" / "compose-patch.sh"
 UPGRADE_SH = REPO_ROOT / "scripts" / "release-tests" / "test-upgrade.sh"
-DOCS_DOCKERFILE = REPO_ROOT / "docs-site" / "Dockerfile"
+DOCS_DOCKERFILE = REPO_ROOT / "docs-site" / "Dockerfile.prod"
 DOCS_DOCKERIGNORE = REPO_ROOT / "docs-site" / ".dockerignore"
 
 pytestmark = pytest.mark.skipif(

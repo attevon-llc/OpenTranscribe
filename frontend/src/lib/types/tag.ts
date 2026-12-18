@@ -18,7 +18,6 @@ export type TagFileList = Schemas['TagFileList'];
 export type TagCollisionCluster = Schemas['TagCollisionCluster'];
 export type TagImpact = Schemas['TagImpact'];
 export type TagMutationResult = Schemas['TagMutationResult'];
-export type BulkTagOutcome = Schemas['BulkTagOutcome'];
 export type BulkTagActionResult = Schemas['BulkActionResult'];
 
 /** The rename body; the server defaults `confirm_merge` to false, so a caller may leave it out. */

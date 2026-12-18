@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import uuid
 
-from app.models.speaker import Speaker
 from app.models.speaker import SpeakerCluster
 from app.models.speaker import SpeakerCollection
 from app.models.speaker import SpeakerCollectionMember
@@ -41,12 +40,6 @@ def test_collection_counts_and_names(db_session, normal_user):
     db_session.flush()
     db_session.add(SpeakerCollectionMember(collection_id=col.id, speaker_profile_id=prof.id))
     db_session.flush()
-    assert profiles.collection_member_counts(db_session, [col.id]) == {col.id: 1}
-    assert profiles.collection_member_counts(db_session, []) == {}
-    assert profiles.collection_by_exact_name(db_session, normal_user.id, "Team", None) is col
-    assert (
-        profiles.collection_by_exact_name(db_session, normal_user.id, "Team", 2_000_000_000) is None
-    )
     assert profiles.list_profiles(
         db_session, SpeakerProfile.user_id == normal_user.id, collection_id=col.id
     ) == [prof]
@@ -59,13 +52,10 @@ def test_cluster_helpers_count_dissolve_and_match(db_session, normal_user):
     db_session.add(cluster)
     db_session.flush()
     spk = speaker_row(db_session, normal_user, mf, cluster_id=cluster.id)
-    assert clusters.speaker_totals(db_session, [Speaker.user_id == normal_user.id]) == (1, 1)
-    assert clusters.count_clusters(db_session, [SpeakerCluster.user_id == normal_user.id]) == 1
     assert clusters.cluster_matching(db_session, [SpeakerCluster.uuid == cluster.uuid]) is cluster
     clusters.dissolve_cluster_membership(db_session, cluster.id)
     db_session.refresh(spk)
     assert spk.cluster_id is None
-    assert clusters.speaker_totals(db_session, [Speaker.user_id == normal_user.id]) == (1, 0)
 
 
 def test_longest_segment_breaks_ties_by_id(db_session, normal_user):

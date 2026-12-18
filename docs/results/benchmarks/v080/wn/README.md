@@ -29,13 +29,13 @@ oracle.sha256        sha256 manifest of the large oracle outputs kept outside gi
 
 | Step | Tool | Runs on |
 |---|---|---|
-| Synthetic oracles (CI fixtures) | `scripts/wn_oracle/gen_synth_model.py`, `oracle_synth_transformers.py`, `oracle_synth_ct2.py` | CPU, minutes |
-| Oracle windows | `scripts/wn_oracle/make_windows_manifest.py` writes `docs/results/benchmark-corpus/wn_oracle_windows.json` | CPU |
+| Synthetic oracles (CI fixtures) | `scripts/bench/wn_oracle/gen_synth_model.py`, `oracle_synth_transformers.py`, `oracle_synth_ct2.py` | CPU, minutes |
+| Oracle windows | `scripts/bench/wn_oracle/make_windows_manifest.py` writes `docs/results/benchmark-corpus/wn_oracle_windows.json` | CPU |
 | Real-model oracles | `oracle_real_transformers.py`, `oracle_real_faster_whisper.py dump/windows/hyp` | GPU leg, never GPU 0 |
-| Kernel leg | `scripts/wn_oracle/run-kernel-leg.sh` | coordinator |
-| Pipeline leg | `scripts/wn_oracle/run-pipeline-leg.sh` | coordinator, a card with nothing else on it |
-| Scoring | `scripts/score_asr_parity.py` over `ot-parity-hyp/v1` and `ot-parity-ref/v1` | CPU |
-| Gating | `scripts/parity_gate.py --family whisper --key-prefix wn.<group>.` | CPU |
+| Kernel leg | `scripts/bench/wn_oracle/run-kernel-leg.sh` | coordinator |
+| Pipeline leg | `scripts/bench/wn_oracle/run-pipeline-leg.sh` | coordinator, a card with nothing else on it |
+| Scoring | `scripts/bench/score_asr_parity.py` over `ot-parity-hyp/v1` and `ot-parity-ref/v1` | CPU |
+| Gating | `scripts/bench/parity_gate.py --family whisper --key-prefix wn.<group>.` | CPU |
 
 Rust side: `ot-whisper::parity` (FP16 ulp, relative L2, max-abs, token edit rate, tolerance classes,
 `ot-parity-score/v1` and `ot-parity-hyp/v1` writers) and `ot-whisper-bench`.

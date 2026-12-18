@@ -7,7 +7,6 @@ import logging
 from datetime import UTC
 from datetime import datetime
 
-from sqlalchemy import exists
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -21,14 +20,16 @@ from app.core.task_liveness import supersede_run
 from app.db.session_utils import get_refreshed_object
 from app.models.media import MediaFile
 from app.models.task import Task
+from app.services.jobs import task_row_queries
 from app.services.jobs.file_retry import reset_file_for_retry
 from app.services.jobs.task_recovery_retry import TaskRecoveryRetryMixin
+from app.services.jobs.task_status import update_task_status
 from app.services.system import system_settings_service
+from app.services.transcripts.transcript_segment_queries import file_has_transcript
 from app.utils.error_classification import get_retry_delay
 from app.utils.error_classification import should_retry
 from app.utils.error_classification import stored_category
 from app.utils.task_utils import update_media_file_status
-from app.utils.task_utils import update_task_status
 
 logger = logging.getLogger(__name__)
 
@@ -156,7 +157,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
             logger.info(f"Fixing inconsistent state for media file {media_file.id}")
 
             # Get all tasks for this media file
-            tasks = db.query(Task).filter(Task.media_file_id == media_file.id).all()
+            tasks = task_row_queries.tasks_of_file(db, int(media_file.id))
 
             if not tasks:
                 return self._handle_file_with_no_tasks(db, media_file)
@@ -272,6 +273,10 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
         """
         stats = {"files_recovered": 0, "tasks_retried": 0, "tasks_failed": 0}
 
+        active_by_file: dict[int, list[Task]] = {}
+        for task in task_row_queries.active_tasks_of_files(db, [int(f.id) for f in stuck_files]):
+            if task.media_file_id is not None:
+                active_by_file.setdefault(int(task.media_file_id), []).append(task)
         for media_file in stuck_files:
             try:
                 # The category the failure site stored — never re-derived from prose (#959)
@@ -323,14 +328,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
                 )
 
                 # Mark any existing tasks as failed
-                stale_tasks = (
-                    db.query(Task)
-                    .filter(
-                        Task.media_file_id == media_file.id,
-                        Task.status.in_(["pending", "in_progress"]),
-                    )
-                    .all()
-                )
+                stale_tasks = active_by_file.get(int(media_file.id), [])
 
                 for task in stale_tasks:
                     _retire_if_transcription(task)
@@ -364,14 +362,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
 
     def _update_media_file_if_no_active_tasks(self, db: Session, media_file: MediaFile) -> None:
         """Update media file status if no active tasks remain."""
-        active_tasks = (
-            db.query(Task)
-            .filter(
-                Task.media_file_id == media_file.id,
-                Task.status.in_(["pending", "in_progress"]),
-            )
-            .count()
-        )
+        active_tasks = task_row_queries.active_task_count(db, int(media_file.id))
 
         if active_tasks == 0 and media_file.status == FileStatus.PROCESSING:
             # Decide from the category the failure site stored — never from prose (#959)
@@ -417,8 +408,6 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
         self, db: Session, media_file: MediaFile, tasks: list[Task]
     ) -> bool:
         """Update file status based on its associated tasks."""
-        from app.models.transcript_segment import TranscriptSegment
-
         task_counts = {"pending": 0, "in_progress": 0, "completed": 0, "failed": 0}
         for task in tasks:
             task_counts[str(task.status)] = task_counts.get(str(task.status), 0) + 1
@@ -428,9 +417,7 @@ class TaskRecoveryStuckMixin(TaskRecoveryRetryMixin):
             # No active tasks — check if file actually has transcript segments
             # before marking as COMPLETED (a completed download task alone
             # doesn't mean transcription succeeded)
-            has_segments = bool(
-                db.query(exists().where(TranscriptSegment.media_file_id == media_file.id)).scalar()
-            )
+            has_segments = file_has_transcript(db, int(media_file.id))
 
             if task_counts["completed"] > 0 and has_segments:
                 # Has completed tasks AND transcript segments = truly complete

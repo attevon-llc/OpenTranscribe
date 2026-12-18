@@ -80,14 +80,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
         "describes objects whose media_file row no longer exists, so it carries no MediaFile "
         "identity to check for quarantine",
     ),
-    "api/endpoints/embeddings/embedding_migration.py::stop_migration": (
-        1,
-        "admin migration control-plane event, no MediaFile identity",
-    ),
-    "api/endpoints/embeddings/embedding_migration.py::force_complete_migration": (
-        1,
-        "admin migration control-plane event, no MediaFile identity",
-    ),
     "api/endpoints/access/groups.py::add_member": (
         1,
         "group-membership event; identifies a Group and a User, never a MediaFile",
@@ -112,12 +104,6 @@ _DIRECT_SEND_ALLOWLIST: dict[str, tuple[int, str]] = {
     "api/endpoints/embeddings/speaker_attribute_migration.py::stop_attribute_migration": (
         1,
         "admin migration control-plane event, no MediaFile identity",
-    ),
-    "api/endpoints/speakers/speakers_suggestions.py::verify_speaker_identification": (
-        1,
-        "fallback branch only: the speaker has no media_file at all "
-        "(media_file_uuid is None), so there is no file a quarantine could hide. "
-        "The primary send in this function IS guarded via send_ws_event_for_file.",
     ),
     "api/endpoints/speakers/speakers_suggestions.py::confirm_speaker_gender": (
         1,
@@ -348,7 +334,7 @@ def test_the_scanner_actually_finds_call_sites() -> None:
     """A scanner that matches nothing is indistinguishable from a clean tree.
 
     Per this repo's audit-tooling rule (see test_ddl_marker_discipline.py /
-    scripts/audit-tests.py), any structural gate needs a must-fire assertion
+    scripts/guards/audit-tests.py), any structural gate needs a must-fire assertion
     against the REAL tree, not just its own synthetic selftest cases.
     """
     assert len(_scan()[0]) >= 25, (

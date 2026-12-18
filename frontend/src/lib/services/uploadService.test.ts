@@ -60,6 +60,7 @@ vi.mock('$lib/services/stallWatchdog', () => ({
 
 import { uploadService } from './uploadService';
 import { capabilities } from '$stores/capabilities';
+import { defined } from '$testMocks/defined';
 
 function prepared(overrides: Record<string, unknown> = {}) {
   return {
@@ -94,13 +95,15 @@ afterEach(() => {
 
 describe('queueing', () => {
   it('assigns a shared batch id only when 2+ files are added together', () => {
-    const [soloId] = uploadService.addMultipleFiles([new File(['a'], 'solo.mp3')]);
+    const soloId = defined(uploadService.addMultipleFiles([new File(['a'], 'solo.mp3')])[0]);
     expect(uploadService.getUpload(soloId)?.uploadBatchId).toBeUndefined();
 
-    const [firstId, secondId] = uploadService.addMultipleFiles([
+    const ids = uploadService.addMultipleFiles([
       new File(['a'], 'a.mp3'),
       new File(['b'], 'b.mp3'),
     ]);
+    const firstId = defined(ids[0]);
+    const secondId = defined(ids[1]);
     const first = uploadService.getUpload(firstId);
     const second = uploadService.getUpload(secondId);
     expect(first?.uploadBatchId).toBeDefined();
@@ -406,7 +409,7 @@ describe('multipart delegation', () => {
 
       // Second call must resume — not re-signed from scratch via /prepare.
       expect(mockUploadInParts).toHaveBeenCalledTimes(2);
-      expect(mockUploadInParts.mock.calls[1][0]).toMatchObject({ resume: true });
+      expect(defined(mockUploadInParts.mock.calls[1])[0]).toMatchObject({ resume: true });
       const prepareCalls = mockAxiosInstance.post.mock.calls.filter(
         (c) => c[0] === '/files/prepare'
       );

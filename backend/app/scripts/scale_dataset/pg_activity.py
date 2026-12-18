@@ -1,7 +1,7 @@
 """Comments, per-user tags and cached waveforms for the scale seed (what the load test reads).
 
 The query review only needed the core and governance tables. The concurrent-user load test
-(``scripts/perf/load/``) also opens comment threads, filters the gallery by the person's own
+(``scripts/bench/perf/load/``) also opens comment threads, filters the gallery by the person's own
 tags and draws the waveform, so this adds those rows with the same rules as ``pg_synthetic``:
 one deterministic ``INSERT ... SELECT FROM generate_series`` (or one ``UPDATE``) per table,
 values derived from the seed id and the series index, never ``random()`` or ``now()``.

@@ -282,7 +282,7 @@ def test_g6_route_test_and_benchmark_tools_are_not_callers(tmp_path: Path) -> No
         tmp_path,
         **{
             "scripts/audit-route-coverage2.py": "X = '/api/tooling/hit'\n",
-            "scripts/perf/load/routes.py": "X = '/api/tooling/hit'\n",
+            "scripts/bench/perf/load/routes.py": "X = '/api/tooling/hit'\n",
         },
     )
     assert "GET /api/tooling/hit" in missing

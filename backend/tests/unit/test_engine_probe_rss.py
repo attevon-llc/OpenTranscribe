@@ -93,7 +93,7 @@ def test_a_job_that_leaks_with_duration_fails_the_committed_gate(tmp_path):
         "aggregate": {"per_job_mb": {"value": got["per_job_mb"], "n": n}},
     }))  # fmt: skip
     gate = subprocess.run(
-        [sys.executable, str(_REPO / "scripts" / "parity_gate.py"), "--scores", str(out),
+        [sys.executable, str(_REPO / "scripts" / "bench" / "parity_gate.py"), "--scores", str(out),
          "--thresholds", str(_REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"),
          "--family", "rss"],
         capture_output=True, text=True, timeout=60, check=False,

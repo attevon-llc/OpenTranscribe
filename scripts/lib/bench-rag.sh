@@ -10,7 +10,7 @@ bench_rag() {
   # already-injected eval corpus and needs no GPU, no ASR and no LLM.
   #
   # It runs against a --fresh deployment rather than the otbench stack,
-  # because the corpus is injected there by scripts/inject-eval-corpus.sh
+  # because the corpus is injected there by scripts/bench/inject-eval-corpus.sh
   # and the measurement must be reproducible against a NAMED, isolated
   # dataset. Same lesson as #399: address the target deployment's own
   # container names and published ports, never the dev stack's — a bench
@@ -100,6 +100,6 @@ bench_rag() {
   # Exit with the harness's own status. opentr.sh ends in `exit 0`, so a
   # bench arm that just runs a command reports success however it failed —
   # and this one is meant to be usable as a gate.
-  "$RAG_PYTHON" scripts/benchmark_rag.py "${RAG_ARGS[@]}"
+  "$RAG_PYTHON" scripts/bench/benchmark_rag.py "${RAG_ARGS[@]}"
   exit $?
 }

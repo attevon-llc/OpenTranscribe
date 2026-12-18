@@ -18,7 +18,7 @@ pass every measure here and still be wrong about the facts — that is why this 
 "traceability", never "accuracy" or "groundedness".
 
 Four measures, each answering a narrower question than "is this answer grounded", built from
-one raw probe record (``scripts/probe_chat_rag.py``'s ``Result``/``result_to_record`` shape,
+one raw probe record (``scripts/bench/probe_chat_rag.py``'s ``Result``/``result_to_record`` shape,
 same as :mod:`tests.eval.harness.probe_metrics`):
 
 1. **``citation_resolution``** — every ``[n]`` marker in the answer must resolve to a
@@ -35,7 +35,7 @@ same as :mod:`tests.eval.harness.probe_metrics`):
    outside scope is a LEAK: retrieval reached past the boundary the user set, not a formatting
    slip. Checked against ``record["offered_citations"]`` when the probe captured it (the full
    ``sources`` SSE frame, stripped to ``id``/``file_uuid`` — see
-   ``scripts/chat_probe/conversation.py::_offered_citation_refs``), because that is everything the model
+   ``scripts/bench/chat_probe/conversation.py::_offered_citation_refs``), because that is everything the model
    was shown, not only what the answer went on to cite. Records captured before that field
    existed fall back to ``record["citations"]`` (the rendered/used subset) — a real but narrower
    check, since a leaked-but-uncited excerpt still reached the model and just never produced a
@@ -47,7 +47,7 @@ same as :mod:`tests.eval.harness.probe_metrics`):
    test: ``chunks_used`` (``msg_metadata``) must equal the number of citations OFFERED in the
    ``sources`` SSE frame (``test_chat_sources_frame.py``'s
    ``len(offered_citations) == chunks_used`` pin). Requires
-   ``scripts/probe_chat_rag.py`` to have captured that frame — a record from before that change
+   ``scripts/bench/probe_chat_rag.py`` to have captured that frame — a record from before that change
    reports ``None`` here, never a fabricated match.
 4. **``quote_fidelity``** — of the answer's ``[n]`` markers that are IMMEDIATELY preceded by a
    quoted span (``"...text..."[n]``), what fraction of those quotes appear, verbatim
@@ -582,7 +582,7 @@ def extract_turn_traceability(record: dict[str, Any]) -> TurnTraceability:
     every field means.
 
     Args:
-        record: One raw per-question probe result (``scripts/probe_chat_rag.py``'s
+        record: One raw per-question probe result (``scripts/bench/probe_chat_rag.py``'s
             ``result_to_record`` shape).
 
     Returns:

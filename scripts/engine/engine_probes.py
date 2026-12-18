@@ -5,7 +5,7 @@
 published, so they run inside the backend container (it has the generated stubs and the
 engine's secret file mounted), with this file piped in as the other probes of this repo are::
 
-    ID=$(python3 scripts/bench_identity.py --gpu 1)          # on the host
+    ID=$(python3 scripts/bench/bench_identity.py --gpu 1)          # on the host
     docker exec -i "$BACKEND" python3 - cancel --s3 BUCKET/KEY --family whisper \\
         --identity-json "$ID" --system v080-w2-cancel < scripts/engine/engine_probes.py > cancel.json
 
@@ -14,7 +14,7 @@ engine's secret file mounted), with this file piped in as the other probes of th
     python3 scripts/engine/engine_probes.py rss --container "$ENGINE" --duration 1800 --identity-json "$ID" \\
         --system v080-w2-rss --out rss.json
 
-What each measures (all write an ``ot-parity-score/v1`` file that ``scripts/parity_gate.py`` reads):
+What each measures (all write an ``ot-parity-score/v1`` file that ``scripts/bench/parity_gate.py`` reads):
 
 * ``cancel``: seconds from sending ``JobsService.Cancel`` for a running job to the ``cancelled`` event on
   its stream (``latency_s``; gate ``cancel.latency_s_max`` = 2 s).
@@ -89,7 +89,7 @@ def parse_identity(text: str, cpu_only: bool = False) -> dict[str, Any]:
     gpu = ident.get('gpu') if isinstance(ident, dict) else None
     if not isinstance(ident, dict) or not ident.get('commit'):
         raise ProbeError(
-            '--identity-json has no commit (python3 scripts/bench_identity.py --gpu N)'
+            '--identity-json has no commit (python3 scripts/bench/bench_identity.py --gpu N)'
         )
     if not cpu_only and not (isinstance(gpu, dict) and gpu.get('name') and gpu.get('pci_bus_id')):
         raise ProbeError('--identity-json names no GPU name and PCI bus id (or pass --cpu-only)')
@@ -304,7 +304,7 @@ def run_grpc_probe(args: argparse.Namespace) -> str:
 # ---------------------------------------------------------------------------------------------
 def _common(sub: argparse.ArgumentParser) -> None:
     sub.add_argument('--identity-json', required=True,
-                     help='output of scripts/bench_identity.py --gpu N')  # fmt: skip
+                     help='output of scripts/bench/bench_identity.py --gpu N')  # fmt: skip
     sub.add_argument('--cpu-only', action='store_true', help='the run used no GPU')
     sub.add_argument('--system', required=True)
     sub.add_argument('--out', type=Path, help='default: stdout')

@@ -42,7 +42,7 @@ MIN_CONFIDENCE = '60'
 IGNORE_DECORATORS = (
     '@*router.*,@app.*,@celery_app.task,@*.connect,@field_validator,@model_validator,'
     '@computed_field,@event.listens_for,'
-    # Locust (scripts/perf/load/locustfile.py) registers tasks and event hooks by decorator.
+    # Locust (scripts/bench/perf/load/locustfile.py) registers tasks and event hooks by decorator.
     '@task,@tag,@events.*'
 )
 TAGS = (

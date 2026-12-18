@@ -3,9 +3,9 @@
 The speed experiments design notes. Baseline-3 (local dev recording (full), ES2004a,
 IS1009a), turbo, beam 5, decoded on GPU 1 by faster-whisper 1.2.1 and ot-whisper (CUDA FP16) on the
 same windows. Region arms come from the v070-pyannote chunk key `a0851d95e15795e9`
-(`scripts/vad_source/regions.py windows`); each `*.compare.json` is the arm minus A0 (Silero regions
+(`scripts/bench/vad_source/regions.py windows`); each `*.compare.json` is the arm minus A0 (Silero regions
 supplied through the same path), ot-whisper side, gated with
-`scripts/parity_gate.py --family whisper --key-prefix sx2.`.
+`scripts/bench/parity_gate.py --family whisper --key-prefix sx2.`.
 
 | Arm | WER pooled | WER worst file | insertions worst file | missed speech | verdict |
 |---|---|---|---|---|---|

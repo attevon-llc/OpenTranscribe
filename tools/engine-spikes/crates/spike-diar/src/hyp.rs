@@ -1,5 +1,5 @@
 //! `ot-parity-hyp/v1` documents for diarization-only systems: no words, only speaker turns, so
-//! `scripts/score_diar_parity.py` can score a speakrs run exactly as it scores the sidecar.
+//! `scripts/bench/score_diar_parity.py` can score a speakrs run exactly as it scores the sidecar.
 //!
 //! Schema (measurement plan §3.0): `schema`, `recording_id`, `system`, `system_meta`, `audio_sha256`,
 //! `duration_s`, `words` (empty here) and `turns[{start, end, speaker}]`.

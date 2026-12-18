@@ -3,7 +3,7 @@
 ``engine/crates/ot-engine-asr/examples/asr_file.rs`` scores one model family against the
 baseline by writing ``ot-parity-hyp/v1``. The committed sample is its real output (fake backend,
 Silero VAD, ``backend/tests/fixtures/media/sample_short.wav``); if the example's JSON drifts from
-the schema, ``scripts/parity/schema.py`` stops loading it and this fails before a scoring run
+the schema, ``scripts/bench/parity/schema.py`` stops loading it and this fails before a scoring run
 does.
 """
 
@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_SCRIPTS_DIR = _REPO_ROOT / "scripts"
+_SCRIPTS_DIR = _REPO_ROOT / "scripts" / "bench"
 _SAMPLE = _REPO_ROOT / "engine/crates/ot-engine-asr/tests/fixtures/asr_file.sample_short.hyp.json"
 
 if str(_SCRIPTS_DIR) not in sys.path:

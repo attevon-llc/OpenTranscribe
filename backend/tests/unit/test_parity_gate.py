@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-_GATE = Path(__file__).resolve().parents[3] / "scripts" / "parity_gate.py"
+_GATE = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "parity_gate.py"
 _THRESHOLDS_FILE = (
     Path(__file__).resolve().parents[3]
     / "docs"

@@ -204,11 +204,11 @@ file (`docs/results/benchmarks/v080/gpum/README.md`, "How the runs were made": p
 the same way at a 1-minute load of 45 or more:
 
 ```bash
-backend/venv/bin/python scripts/wn_oracle/engine_concurrency_probe.py \
+backend/venv/bin/python scripts/bench/wn_oracle/engine_concurrency_probe.py \
   --grpc 127.0.0.1:18731 --http http://127.0.0.1:18730 --secret-file S --gpu 1 --engine-pid PID \
   --audio ES2004a=<AMI>/ES2004a.Mix-Headset.wav --audio IS1009a=<AMI>/IS1009a.Mix-Headset.wav \
   --group s_ES2004a=ES2004a --group s_IS1009a=IS1009a --group c2=ES2004a,IS1009a --out RUN/probe.json
-backend/venv/bin/python scripts/wn_oracle/engine_probe_summary.py RUN
+backend/venv/bin/python scripts/bench/wn_oracle/engine_probe_summary.py RUN
 ```
 
 Compare each job's `vad` stage seconds with its `asr` stage and its wall. A GPU Silero is worth
@@ -220,11 +220,11 @@ with `ot-whisper-bench` built `--release --features kernels,int8` (patched cudak
 the exports at `$WN_MODELS_DIR/turbo` and `$WN_MODELS_DIR/turbo-i8`:
 
 ```bash
-scripts/wn_oracle/run-baseline3.sh --gpu 1 --model turbo    --bench-bin BENCH --out RUN/f16
-scripts/wn_oracle/run-baseline3.sh --gpu 1 --model turbo-i8 --bench-bin BENCH --out RUN/i8
-backend/venv/bin/python scripts/vad_source/regions.py compare --run RUN/i8 --base RUN/f16 \
+scripts/bench/wn_oracle/run-baseline3.sh --gpu 1 --model turbo    --bench-bin BENCH --out RUN/f16
+scripts/bench/wn_oracle/run-baseline3.sh --gpu 1 --model turbo-i8 --bench-bin BENCH --out RUN/i8
+backend/venv/bin/python scripts/bench/vad_source/regions.py compare --run RUN/i8 --base RUN/f16 \
   --refs benchmark/parity_refs --side native --out RUN/qz_i8.json
-python3 scripts/parity_gate.py --scores RUN/qz_i8.json \
+python3 scripts/bench/parity_gate.py --scores RUN/qz_i8.json \
   --thresholds docs/results/benchmark-corpus/parity_thresholds.json --family whisper --key-prefix qz.whisper_i8.
 ```
 

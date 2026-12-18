@@ -202,4 +202,4 @@ host's pinned `/opt/ffmpeg-9.1`; never the distro's). Authoring needs the wide e
 image's 9.1 minimal build has only the app's 11 encoders and `generate_matrix` names what it lacks. WebM, HEVC
 and Theora are committed (`media/README.md`). `python3 playback_matrix.py --list` prints the rows;
 `--out DIR [--rows ...]` writes them. Consumers: `unit/test_playback_matrix.py` (rows re-probed),
-`e2e/test_media_playback.py::TestFormatMatrix` and `scripts/playback-load-test.py`.
+`e2e/test_media_playback.py::TestFormatMatrix` and `scripts/bench/playback-load-test.py`.

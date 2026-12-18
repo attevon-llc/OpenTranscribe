@@ -231,7 +231,7 @@ report CLI. It reads `GET /api/files/{uuid}/stage-timings` and prints runs, fail
 max, total seconds and mean realtime factor per stage; `--json` and `--csv` export the rows:
 
 ```bash
-scripts/stage_timing_report.py <file-uuid> [<file-uuid> ...] [--files-from uuids.txt] --csv stages.csv
+scripts/bench/stage_timing_report.py <file-uuid> [<file-uuid> ...] [--files-from uuids.txt] --csv stages.csv
 ```
 
 ### Worker-loss metrics (alert on these, never scale on them)

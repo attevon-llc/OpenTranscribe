@@ -114,7 +114,7 @@ fn clips(fixtures: &Path) -> Result<(Vec<i16>, Vec<MelWindow>), LegError> {
         let path = fixtures.join(format!("clips/{name}.s16"));
         let bytes = std::fs::read(&path).map_err(|error| LegError::Oracle {
             path: path.clone(),
-            reason: format!("{error}; write it with scripts/wn_oracle/oracle_mel.py"),
+            reason: format!("{error}; write it with scripts/bench/wn_oracle/oracle_mel.py"),
         })?;
         windows.push(MelWindow {
             start: pcm.len() as u64,

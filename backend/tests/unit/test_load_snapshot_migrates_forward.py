@@ -20,7 +20,7 @@ import pytest
 from tests.fixtures.compose_tree import compose_files
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "scripts" / "perf" / "load" / "tools" / "build_snapshot.sh"
+SCRIPT = ROOT / "scripts" / "bench" / "perf" / "load" / "tools" / "build_snapshot.sh"
 
 DOCKER = """#!/bin/bash
 echo "docker $*" >> "$STUB_LOG"
@@ -42,10 +42,10 @@ st_require() {
 
 
 def _tree(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
-    tools = tmp_path / "repo" / "scripts" / "perf" / "load" / "tools"
+    tools = tmp_path / "repo" / "scripts" / "bench" / "perf" / "load" / "tools"
     tools.mkdir(parents=True)
     shutil.copy(SCRIPT, tools / "build_snapshot.sh")
-    seed = tmp_path / "repo" / "scripts" / "seed-query-review.sh"
+    seed = tmp_path / "repo" / "scripts" / "bench" / "seed-query-review.sh"
     seed.write_text('#!/bin/bash\necho "SEED $*" >> "$STUB_LOG"\n')
     lib = tmp_path / "repo" / "scripts" / "lib"
     lib.mkdir(parents=True)
@@ -133,7 +133,7 @@ def test_seed_still_receives_activity_only_after_migrate(tmp_path, flag):
 
 def test_run_profile_prepares_statement_statistics_itself_and_never_in_a_shipped_compose_file():
     run_profile = (SCRIPT.parent / "run_profile.sh").read_text()
-    readme = (ROOT / "scripts" / "perf" / "load" / "README.md").read_text()
+    readme = (ROOT / "scripts" / "bench" / "perf" / "load" / "README.md").read_text()
 
     assert "ext:pg_stat_statements+prepare" in run_profile
     assert "set -euo pipefail" in run_profile

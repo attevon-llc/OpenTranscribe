@@ -10,6 +10,6 @@ plus ICSI, Earnings and a synthetic corpus) and wrong: Stage 1 measures
 retrieval, and ASR variance would contaminate every number in the paper.
 
 Entry point: ``python -m app.scripts.corpus_injection --help``, or the wrapper
-``scripts/inject-eval-corpus.sh``. Method and manifest format:
+``scripts/bench/inject-eval-corpus.sh``. Method and manifest format:
 ``.rag-403/corpus-injection.md``.
 """

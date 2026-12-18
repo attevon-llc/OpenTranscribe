@@ -94,7 +94,7 @@ def test_soak_seed_reports_failed_downloads(
     caplog: pytest.LogCaptureFixture,
     tmp_path: Path,
 ) -> None:
-    soak = _load(_SCRIPTS / "soak_seed_audio.py", "soak_seed_audio_under_test")
+    soak = _load(_SCRIPTS / "bench" / "soak_seed_audio.py", "soak_seed_audio_under_test")
 
     def boom(*_args: object, **_kwargs: object) -> Path:
         raise requests.ConnectionError("nas down")

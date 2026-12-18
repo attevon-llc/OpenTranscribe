@@ -104,7 +104,7 @@ from the model file faster-whisper 1.2.1 ships (`silero_vad_v6.onnx`) by decodin
 the probabilities are v0.7.0's; the file is checked against its sha256 at load, lives in the model
 volume and is never committed (`ot-engine models pull --set vad` fetches it at the pinned commit). The other published v6 weights (`silero-vad` 6.2.x) differ in every
 layer and are not used. The crate docs of `ot-engine-vad` give the decision; the parity target is
-`scripts/model_parity/run-model-parity.sh --model silero-vad`.
+`scripts/bench/model_parity/run-model-parity.sh --model silero-vad`.
 
 ## Patched upstream crates
 

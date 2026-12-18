@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Watch a scripts/perf/load run: the web tier, DB pool, Postgres, Redis, queues and containers. Needs the stack started with --with-monitoring and COMPOSE_PROFILES=load-monitoring. Pass/fail still comes from the run's samples.csv; the k-NN stats exist only there (sampler 'knn' rows).",
+  "description": "Watch a scripts/bench/perf/load run: the web tier, DB pool, Postgres, Redis, queues and containers. Needs the stack started with --with-monitoring and COMPOSE_PROFILES=load-monitoring. Pass/fail still comes from the run's samples.csv; the k-NN stats exist only there (sampler 'knn' rows).",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,

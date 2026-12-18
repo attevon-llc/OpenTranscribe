@@ -237,14 +237,14 @@ test_videos/
 # (WN plan 3.1).
 !engine/crates/ot-whisper/tests/fixtures/**/*.safetensors
 !engine/crates/ot-whisper/tests/fixtures/**/*.bin
-# Likewise the nn kernels' PyTorch references (scripts/encoder_oracle/kernel_refs.py).
+# Likewise the nn kernels' PyTorch references (scripts/bench/encoder_oracle/kernel_refs.py).
 !engine/crates/ot-nn/tests/fixtures/**/*.safetensors
-# The same for the encoder runtime's seeded tiny models (RF-E1, scripts/encoder_oracle/tiny_bert.py).
+# The same for the encoder runtime's seeded tiny models (RF-E1, scripts/bench/encoder_oracle/tiny_bert.py).
 !engine/crates/ot-encoder/tests/fixtures/**/*.safetensors
 # The spaCy tokenizer fixture is a verbatim copy of en_core_web_sm's vocab/lookups.bin (RF-S1).
 !engine/crates/ot-spacy/tests/fixtures/**/*.bin
 # `ot-engine models convert`'s tiny torch.save fixtures and their safetensors oracle (RF-PROV,
-# scripts/model_parity/make_pickle_fixtures.py).
+# scripts/bench/model_parity/make_pickle_fixtures.py).
 !engine/crates/ot-engine-server/tests/fixtures/pickle/*.bin
 !engine/crates/ot-engine-server/tests/fixtures/pickle/*.safetensors
 # The speaker bank's tiny Python/Rust round-trip fixtures (RC-0).

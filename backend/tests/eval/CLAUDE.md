@@ -60,14 +60,14 @@ Three things to know before touching it:
   tail outrank reranked hits whenever `candidate_pool > rerank_max_pairs`, because `rerank`
   leaves the tail on RRF scores (small positives) while cross-encoder scores are routinely
   negative. Production was never affected; it walks list order.
-- **`scripts/reindex_eval_corpus.py`** dispatches the real `reindex_transcripts` task and waits
+- **`scripts/bench/reindex_eval_corpus.py`** dispatches the real `reindex_transcripts` task and waits
   for the settle. Two consecutive runs must report the same chunk count; that equality is the
   precondition for any phase-over-phase delta, and it is measured, not assumed.
 - **Baselines under `tests/eval/baselines/` are committed controls.** `metrics.json` and
   `metrics.md` are byte-identical across runs by construction; anything non-deterministic
   (elapsed time, target) lives in `runinfo.json`, outside the claim. Regenerate one only when the
   corpus composition genuinely changes, and say so in the PR.
-- **`scripts/probe_chat_rag.py` (issue #72) is the one tool in this family that drives the real
+- **`scripts/bench/probe_chat_rag.py` (issue #72) is the one tool in this family that drives the real
   chat HTTP path** (login -> scoped conversation -> POST message -> SSE -> re-fetch
   `msg_metadata`) against a real LLM, rather than calling `retrieve_chunks` in-process. Its
   question sets are supplied at runtime via `--question-set` (a JSON file, never hardcoded) so the
@@ -83,8 +83,8 @@ Three things to know before touching it:
 
 The instrument for "is a candidate scope/merge rule set at least as good as the current one".
 Pure scorers in `harness/summary_{detectors,scoring,verdict,judge}.py`, run by
-`scripts/benchmark_summary.py` (package `scripts/summary_bench/`) through
-`scripts/run-summary-eval.sh`; the GPU window and the lead's arm files are the only things it
+`scripts/bench/benchmark_summary.py` (package `scripts/bench/summary_bench/`) through
+`scripts/bench/run-summary-eval.sh`; the GPU window and the lead's arm files are the only things it
 needs that this repo does not hold.
 
 The real-corpus gold counts `test_summary_gold.py` reproduces (decisions, with linked in parentheses): ES2008 33 decisions (32) and 17 actions (16); Bed003 8 (7); Bmr023 7 (7).

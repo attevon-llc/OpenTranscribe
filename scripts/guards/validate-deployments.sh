@@ -113,7 +113,7 @@ DEPLOYMENTS=(
 #
 #   Offline / air-gapped — built by scripts/build-offline-package.sh; its compose
 #     file references images that only exist inside the package tarball.
-#   Benchmark — the otbench project is orchestrated by scripts/run_benchmark.py,
+#   Benchmark — the otbench project is orchestrated by scripts/bench/run_benchmark.py,
 #     not by `opentr.sh start`.
 #   NAS / NVMe storage — covered implicitly: the NAS overlay is auto-loaded in
 #     every row that does not pass --no-nas.

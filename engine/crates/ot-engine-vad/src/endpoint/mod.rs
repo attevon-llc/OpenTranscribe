@@ -2,7 +2,7 @@
 //! over.
 //!
 //! Two references, each ported faithfully and proven against its own output
-//! (`scripts/live_goldens/`, pins in `refs.toml`):
+//! (`scripts/bench/live_goldens/`, pins in `refs.toml`):
 //!
 //! - [`VadIterator`]: Silero's `VADIterator` (snakers4/silero-vad, MIT), speech start and end with
 //!   a positive and a negative threshold, a minimum silence and padding.

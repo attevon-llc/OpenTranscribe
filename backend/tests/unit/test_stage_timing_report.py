@@ -1,11 +1,11 @@
-"""scripts/stage_timing_report.py aggregates the persisted stage records per stage (#1171)."""
+"""scripts/bench/stage_timing_report.py aggregates the persisted stage records per stage (#1171)."""
 
 from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
 
-TOOL = Path(__file__).resolve().parents[3] / "scripts" / "stage_timing_report.py"
+TOOL = Path(__file__).resolve().parents[3] / "scripts" / "bench" / "stage_timing_report.py"
 spec = importlib.util.spec_from_file_location("stage_timing_report_under_test", TOOL)
 assert spec is not None and spec.loader is not None
 tool = importlib.util.module_from_spec(spec)

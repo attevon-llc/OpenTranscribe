@@ -52,7 +52,7 @@ Model + migration: `app/models/file_facts.py`, `alembic/versions/v390_add_file_f
 
 `all-MiniLM-L6-v2` **as OpenSearch ML Commons deploys it truncates at 128 wordpieces**, not
 the ~256 the #383 review addendum (G8) assumed. Measured three ways against the isolated
-stack; reproduce with `scripts/measure_embedding_window.py`:
+stack; reproduce with `scripts/bench/measure_embedding_window.py`:
 
 | Probe | Appending stops changing the vector at |
 |---|---|

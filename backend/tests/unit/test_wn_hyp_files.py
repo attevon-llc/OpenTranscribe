@@ -1,4 +1,4 @@
-"""The whole-file hypothesis layout both Whisper engines write (scripts/wn_oracle/wn_hyp_files.py).
+"""The whole-file hypothesis layout both Whisper engines write (scripts/bench/wn_oracle/wn_hyp_files.py).
 
 `ot-whisper-bench transcribe` decodes the windows the faster-whisper oracle dumps, so the dump
 must hold exactly what the pipeline decoded (the segment-to-window mapping refuses anything
@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
-_DIR = _REPO / "scripts" / "wn_oracle"
+_DIR = _REPO / "scripts" / "bench" / "wn_oracle"
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
@@ -144,7 +144,7 @@ def test_the_oracle_selects_recordings_by_id(tmp_path: Path) -> None:
 
 
 _LEG_COMMON = _DIR / "leg-common.sh"
-_SCORER = _REPO / "scripts" / "score_asr_parity.py"
+_SCORER = _REPO / "scripts" / "bench" / "score_asr_parity.py"
 
 
 def _system_dir(out: Path, *extra: str) -> subprocess.CompletedProcess[str]:

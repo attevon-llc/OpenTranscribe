@@ -68,7 +68,7 @@ original corpus's own terms.
 Three kinds of corpus are used:
 
 - **Committed fixtures**: small, fast, deterministic; run on every change.
-- **Public benchmark corpora**, acquired reproducibly by `scripts/fetch-rag-eval-data.sh`, which
+- **Public benchmark corpora**, acquired reproducibly by `scripts/bench/fetch-rag-eval-data.sh`, which
   records source URL, licence, tier and SHA256 per artefact and supports offline `--verify`. QMSum
   (MIT, 1,576 human queries with gold spans) is the backbone of published retrieval numbers; MIRACL,
   CIRAL and Mr. TyDi cover multilingual retrieval; AMI, ICSI and Earnings-21 contribute real
@@ -111,7 +111,7 @@ into published images: several of its source files carry a research, non-commerc
 
 `tests/eval/harness/significance.py` turns two runs' per-query results into a per-`(corpus,
 query_class, measure)` verdict on whether their difference is distinguishable from noise.
-`scripts/benchmark_rag.py --compare-only <baseline-A> <baseline-B>` reads two committed baseline
+`scripts/bench/benchmark_rag.py --compare-only <baseline-A> <baseline-B>` reads two committed baseline
 directories and needs no running stack.
 
 The primary method is a seeded paired bootstrap (10,000 resamples over the *paired* per-query
@@ -127,8 +127,8 @@ this query count*, not that there is no effect.
 ./opentr.sh start dev --fresh rag403 --port-offset 100
 
 # 2. the corpora (once), then inject + index through the PRODUCTION indexer
-./scripts/fetch-rag-eval-data.sh --accept-licenses
-./scripts/inject-eval-corpus.sh --fresh rag403 --corpus qmsum
+./scripts/bench/fetch-rag-eval-data.sh --accept-licenses
+./scripts/bench/inject-eval-corpus.sh --fresh rag403 --corpus qmsum
 
 # 3. measure
 ./opentr.sh bench rag --fresh rag403

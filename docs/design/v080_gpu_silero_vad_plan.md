@@ -111,11 +111,11 @@ the error stays rounding-sized.
 - **P2, per-step timing:** the same launch timed at 32,793 steps (ES2004a), via `ot-nn-bench`.
   Under about 10 µs per step the GPU recurrence beats the CPU's compute; at any speed it removes the
   CPU wait.
-- **P3, parity on the real weights:** `scripts/model_parity/run-model-parity.sh --model silero-vad
+- **P3, parity on the real weights:** `scripts/bench/model_parity/run-model-parity.sh --model silero-vad
   --gpu 1` with `[vad] device = "cuda"`. The `mp.silero-vad.*` bars are not widened.
-- **P4, task metrics:** WER and DER through `scripts/paper_bench/` and `scripts/run_report.py` on
-  AMI dev/test16 and ICSI s8, gated by `scripts/parity_gate.py` (`wn.*`, `diar.*`).
-- **P5, speed:** `scripts/stack-app-runs.py` plus `soak-monitor`, one file and four at once, on GPU
+- **P4, task metrics:** WER and DER through `scripts/paper_bench/` and `scripts/bench/run_report.py` on
+  AMI dev/test16 and ICSI s8, gated by `scripts/bench/parity_gate.py` (`wn.*`, `diar.*`).
+- **P5, speed:** `scripts/bench/stack-app-runs.py` plus `soak-monitor`, one file and four at once, on GPU
   1. Read `ot_engine_vad_busy_seconds`, `ot_engine_vad_cpu_seconds` and the job's `vad` stage.
 
 ## 7. Recognition overlapping the scan (built, CPU side)
@@ -151,6 +151,6 @@ max(VAD, ASR) on the installed Whisper model.
   the model before the last block (the whole-scan path submits after it), and the windows, their
   order and the transcript equal the whole-scan path. `tests/native_host.rs`: an open job fed one
   window at a time equals one submission, byte for byte, on the CPU reference lane.
-- **Pending measurement (app level, GPU 1):** `scripts/stack-app-runs.py` at the host's normal
+- **Pending measurement (app level, GPU 1):** `scripts/bench/stack-app-runs.py` at the host's normal
   load, one file and four at once; read `ot_engine_vad_busy_seconds`, `ot_engine_vad_cpu_seconds`,
   the `vad scan` log line and job wall time against the branch before this change.

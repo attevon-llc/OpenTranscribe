@@ -8,7 +8,7 @@
 //! `__call__`: the arithmetic, the order of its checks, and its two thresholds.
 //!
 //! Parity: `tests/endpoint_vad_iter.rs` replays the reference on scripted and seeded
-//! probabilities (`scripts/live_goldens/gen_vad_iter.py`, `tests/fixtures/live/vad_iter.json`)
+//! probabilities (`scripts/bench/live_goldens/gen_vad_iter.py`, `tests/fixtures/live/vad_iter.json`)
 //! and compares every event sample exactly. Probabilities are compared in `f64`, as Python
 //! compares a float32 probability with a float.
 //!

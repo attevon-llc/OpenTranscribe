@@ -53,16 +53,16 @@ CONSUMERS: dict[str, tuple[tuple[str, str], ...]] = {
 #: Requirements files of standalone host tools: each is installed into its own venv by the
 #: command in the named file, and holds no pin of the backend.
 STANDALONE: dict[str, tuple[str, str]] = {
-    "scripts/perf/load/requirements.txt": (
-        "scripts/perf/load/requirements.txt",
-        "pip install -r scripts/perf/load/requirements.txt",
+    "scripts/bench/perf/load/requirements.txt": (
+        "scripts/bench/perf/load/requirements.txt",
+        "pip install -r scripts/bench/perf/load/requirements.txt",
     ),
-    "scripts/live_goldens/requirements-goldens.txt": (
-        "scripts/live_goldens/requirements-goldens.txt",
+    "scripts/bench/live_goldens/requirements-goldens.txt": (
+        "scripts/bench/live_goldens/requirements-goldens.txt",
         "requirements-goldens.txt",
     ),
-    "scripts/model_parity/requirements-datasets.txt": (
-        "scripts/model_parity/requirements-datasets.txt",
+    "scripts/bench/model_parity/requirements-datasets.txt": (
+        "scripts/bench/model_parity/requirements-datasets.txt",
         "requirements-datasets.txt",
     ),
 }
@@ -96,7 +96,7 @@ DEV_PIN_CONSUMERS: dict[str, tuple[str, str]] = {
     "pillow": ("scripts/lib/visual_baseline_report.py", "PIL"),
     "playwright": ("scripts/release/warm_frontend.py", "playwright"),
     "python-slugify": ("backend/tests/e2e/trace_capture.py", "slugify"),
-    "nvidia-ml-py": ("scripts/bench_parallel/gpu_telemetry.py", "pynvml"),
+    "nvidia-ml-py": ("scripts/bench/bench_parallel/gpu_telemetry.py", "pynvml"),
     "pytest-testmon": ("scripts/run-backend-tests.sh", "testmon"),
 }
 

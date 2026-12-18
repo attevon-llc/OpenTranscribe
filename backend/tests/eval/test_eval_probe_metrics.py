@@ -1,12 +1,12 @@
 """``tests.eval.harness.probe_metrics`` — the licence guard is enforced by code (#72).
 
-The live chat-RAG probe (``scripts/probe_chat_rag.py``) is the one instrument in this
+The live chat-RAG probe (``scripts/bench/probe_chat_rag.py``) is the one instrument in this
 repo that can observe an app-generated answer and, when its question set is built from
 QMSum, a verbatim human reference answer. Both are prose this **public** repo must
 never commit alongside a question set whose upstream README asks research-only use.
 
 These tests exercise the metrics-only extraction with a canned record shaped like the
-probe's own per-question JSON (see ``scripts/chat_probe/report.py::result_to_record``) —
+probe's own per-question JSON (see ``scripts/bench/chat_probe/report.py::result_to_record``) —
 nothing here makes a network call, and none of the canned text below is QMSum's; it is
 written for this test file.
 """

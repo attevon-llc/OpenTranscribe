@@ -22,11 +22,11 @@ repos:
       # engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3.8.0-tokenizer/ is a verbatim copy of
       # the upstream spaCy package's files (msgpack and text); the parity tests read them as the
       # package ships them, so any rewrite breaks them.
-      # scripts/parity/data/whisper_normalizer/ holds upstream bytes whose sha256 a test pins.
+      # scripts/bench/parity/data/whisper_normalizer/ holds upstream bytes whose sha256 a test pins.
       - id: trailing-whitespace
-        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
+        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: end-of-file-fixer
-        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/parity/data/whisper_normalizer/)
+        exclude: ^(security/reports/|engine/upstream/patches/.*\.patch$|engine/THIRD_PARTY_LICENSES\.md$|engine/crates/ot-spacy/tests/fixtures/en_core_web_sm-3\.8\.0-tokenizer/|engine/crates/ot-engine-text/tests/fixtures/tokenizer/tokenizer\.json$|engine/crates/ot-engine-text/src/native/lexical/stopwords/|scripts/bench/parity/data/whisper_normalizer/)
       - id: check-yaml
         args: [--unsafe]  # Allow custom YAML tags in docker-compose
       - id: check-json
@@ -598,7 +598,7 @@ repos:
         language: python
         additional_dependencies: *mypy_env
         pass_filenames: false
-        files: ^(scripts/(guards|lib|audit_tests|model_download|cleanup_test_data)/.*\.py|pyproject\.toml|backend/requirements-dev\.txt)$
+        files: ^(scripts/(guards|lib|model_download|cleanup_test_data)/.*\.py|pyproject\.toml|backend/requirements-dev\.txt)$
       # What `type: ignore` hides (the v0.7.0 code-debt design notes G-c). Strips every ignore from a temp
       # copy of backend/ and runs the pinned mypy over it, so it needs the mypy hook's typed
       # world: the `*mypy_env` alias is that hook's dependency list. Whole-tree mypy takes about
@@ -1110,7 +1110,7 @@ repos:
         #     fetch-rag-eval-data.sh (which also has unquoted array keys shfmt cannot parse).
         # To bring one in: update the tests that parse it, split it under its size baseline, then
         # delete it from this list.
-        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/common\.sh|scripts/docker\-build\-push\.sh|scripts/e2e/update\-visual\-baselines\.sh|scripts/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/run\-dev\-tests\.sh|scripts/run\-integration\-tests\.sh|scripts/run\-mutation\-tests\.sh|scripts/test\-matrix\.sh|setup\-opentranscribe\.sh)$
+        exclude: ^(opentr\.sh|opentranscribe\.sh|scripts/common\.sh|scripts/docker\-build\-push\.sh|scripts/e2e/update\-visual\-baselines\.sh|scripts/bench/fetch\-rag\-eval\-data\.sh|scripts/lib/bench\-rag\.sh|scripts/lib/bench\-stack\.sh|scripts/lib/dev\-test\-overlays\.sh|scripts/lib/embeddings\-overlay\.sh|scripts/lib/engine\-overlay\.sh|scripts/lib/fresh\-prod\.sh|scripts/lib/lite\-demo\-overlay\.sh|scripts/lib/prod\-images\.sh|scripts/bench/perf/load/run\.sh|scripts/release\-tests/lib/assertions\.sh|scripts/release\-tests/lib/feature\-checks\.sh|scripts/release\-tests/lib/guardrails\.sh|scripts/release\-tests/lib/scenario\-targeting\.sh|scripts/release\-tests/lib/versions\.sh|scripts/release\-tests/test\-fresh\-install\.sh|scripts/release\-tests/test\-lite\-mode\.sh|scripts/release\-tests/test\-upgrade\.sh|scripts/release/65\-rehearse\.sh|scripts/run\-dev\-tests\.sh|scripts/run\-integration\-tests\.sh|scripts/run\-mutation\-tests\.sh|scripts/test\-matrix\.sh|setup\-opentranscribe\.sh)$
 
   # Schema-validate the GitHub config files that otherwise only fail on the server after a push.
   # check-jsonschema documents these hook ids at https://check-jsonschema.readthedocs.io/en/stable/precommit_usage.html

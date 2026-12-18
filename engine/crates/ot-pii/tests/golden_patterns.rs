@@ -1,4 +1,4 @@
-//! Parity with v0.7.0's Presidio analyzer, chunk by chunk (`scripts/pii_oracle/dump_patterns.py`),
+//! Parity with v0.7.0's Presidio analyzer, chunk by chunk (`scripts/bench/pii_oracle/dump_patterns.py`),
 //! over the spaCy output the oracle recorded (tokens, lemmas, `doc.ents`).
 //!
 //! Every chunk must give the oracle's rows exactly: the same `(entity, start, end, recognizer)`

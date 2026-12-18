@@ -476,7 +476,7 @@ updates:
   # Python tooling with its own requirements file (not installed into the backend image).
 
   - package-ecosystem: "pip"
-    directory: "/scripts/live_goldens"
+    directory: "/scripts/bench/live_goldens"
     schedule:
       interval: "weekly"
     cooldown:
@@ -492,7 +492,7 @@ updates:
           - "*"
 
   - package-ecosystem: "pip"
-    directory: "/scripts/model_parity"
+    directory: "/scripts/bench/model_parity"
     schedule:
       interval: "weekly"
     cooldown:
@@ -508,7 +508,7 @@ updates:
           - "*"
 
   - package-ecosystem: "pip"
-    directory: "/scripts/perf/load"
+    directory: "/scripts/bench/perf/load"
     schedule:
       interval: "weekly"
     cooldown:

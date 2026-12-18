@@ -52,7 +52,7 @@ Moved intact from `scripts/CLAUDE.md` ("Which script to reach for"). Read this b
   cargo builds, several minutes, needs an idle GPU); `--with-mutation-tests`
   runs a single-module `run-mutation-tests.sh --module` pass (default module `spans`, override
   with `MUTATION_TEST_MODULE=<module>`; never `--all` through this flag — that's hours, run it
-  by hand); `--with-summary-eval` runs `scripts/run-summary-eval.sh --inputs smoke` (one I1
+  by hand); `--with-summary-eval` runs `scripts/bench/run-summary-eval.sh --inputs smoke` (one I1
   summary per rule set against the same `--with-llm-test` model; it asserts the arm was applied
   and the output is schema-valid, and measures no verdict; NOT MEASURED until the lead's
   `arms/new.json` exists); `--with-pipeline-smoke` runs `tests/e2e/test_full_pipeline_smoke.py` — the one test

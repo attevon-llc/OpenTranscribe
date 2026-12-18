@@ -1,5 +1,5 @@
 //! `ctc::forced_align` and `ctc::token_spans` against torchaudio 2.11.0's `forced_align` and
-//! `merge_tokens` on the seeded cases of `scripts/align_oracle/ctc_refs.py`
+//! `merge_tokens` on the seeded cases of `scripts/bench/align_oracle/ctc_refs.py`
 //! (`tests/fixtures/forced_align.json`): the same path, frame for frame.
 
 use ot_engine_align::ctc::{Emissions, forced_align, labels, token_spans};

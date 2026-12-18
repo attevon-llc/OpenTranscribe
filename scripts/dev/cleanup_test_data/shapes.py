@@ -59,7 +59,7 @@ MEDIA_FILENAME_SPECS: list[MediaFilenameSpec] = [
         r'diar-native-%',
         re.compile(r'^diar-native-[a-z0-9]+(-[a-z0-9]+)*-\d+\.wav$'),
     ),
-    # scripts/benchmark_parallel.py --upload (issue #1222): standalone runs used to upload the
+    # scripts/bench/benchmark_parallel.py --upload (issue #1222): standalone runs used to upload the
     # corpus's REAL filenames, which no sweep can tell from a user's own recordings.
     MediaFilenameSpec(
         'bench-parallel',
@@ -101,7 +101,7 @@ NAME_PREFIXES: dict[str, list[str]] = {
     'tag': ['e2e-tag-', 'e2e-delres-'],
     'watch_source': ['e2e-watch-', 'e2e-delres-'],
     'speaker_profile': ['e2e-gender-', 'e2e-delres-', 'e2e-propagated-'],
-    # probe-: scripts/probe_chat_rag.py's per-run 'probe-<hex8>: <label>' titles (issue #1195).
+    # probe-: scripts/bench/probe_chat_rag.py's per-run 'probe-<hex8>: <label>' titles (issue #1195).
     'chat_conversation': ['e2e-chat-', 'e2e-delres-', 'probe-'],
     'speaker_cluster': ['e2e-gender-', 'e2e-propagated-', 'e2e-delres-'],
 }

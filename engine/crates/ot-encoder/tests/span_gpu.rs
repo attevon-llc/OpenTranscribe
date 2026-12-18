@@ -1,6 +1,6 @@
 //! GLiNER-PII's span model on the GPU ([`CudaSpan`]) against gliner 0.2.30 FP32 on the CPU
 //! (span probabilities within [`SCORE_ABS`]), on the ids and word
-//! starts the oracle recorded (`scripts/encoder_oracle/gliner_refs.py`, the app's 26 labels,
+//! starts the oracle recorded (`scripts/bench/encoder_oracle/gliner_refs.py`, the app's 26 labels,
 //! Presidio's 250-character chunks), so the tokenizer is not part of this comparison
 //! (`ot-engine-text`'s GLiNER tests cover it).
 //!

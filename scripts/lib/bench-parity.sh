@@ -3,7 +3,7 @@
 # `bench compare` (moved here from opentr.sh, whose size is ratcheted). Sourced by opentr.sh;
 # `bench_parity` is the whole parity arm. It starts no stack, builds nothing and touches no GPU:
 # it reads the run's uploaded transcripts out of the run's database container
-# (scripts/export_hypotheses.py), scores them on the CPU, and compares the scores with the
+# (scripts/bench/export_hypotheses.py), scores them on the CPU, and compares the scores with the
 # committed baseline under docs/results/benchmark-corpus/parity_thresholds.json.
 #
 #   ./opentr.sh bench parity --set ami_test16 --family diar --system v080-w1 \
@@ -132,7 +132,7 @@ bench_parity() {
         }
     [[ -d "$refs" ]] ||
         {
-            bench_parity_fail "References not found at $refs (scripts/parity/build_word_refs.py writes them)."; return 2
+            bench_parity_fail "References not found at $refs (scripts/bench/parity/build_word_refs.py writes them)."; return 2
         }
 
     local py="${OT_EVAL_PYTHON:-backend/venv/bin/python}"
@@ -142,20 +142,20 @@ bench_parity() {
 
     local out="$run/parity/$system"
     mkdir -p "$out/hyp" || return 2
-    local scorer="scripts/score_asr_parity.py" score_args=()
+    local scorer="scripts/bench/score_asr_parity.py" score_args=()
     if [[ "$family" == "diar" ]]; then
-        scorer="scripts/score_diar_parity.py"
+        scorer="scripts/bench/score_diar_parity.py"
         [[ -z "$rttm_root" ]] || score_args+=(--rttm-root "$rttm_root")
     fi
 
     local rc=0
     echo "== 1/3 export hypotheses ($set, $system)"
-    "$py" scripts/export_hypotheses.py --db-container "$db" --run-metrics "$run/metrics.json" \
+    "$py" scripts/bench/export_hypotheses.py --db-container "$db" --run-metrics "$run/metrics.json" \
         --map "$corpus_map" --system "$system" --out "$out/hyp" || return 2
     echo "== 2/3 score ($family)"
     "$py" "$scorer" --hyp "$out/hyp" --ref "$refs" --out "$out/scores.json" ${score_args[@]+"${score_args[@]}"} || return 2
     echo "== 3/3 gate ($family)"
-    "$py" scripts/parity_gate.py --scores "$out/scores.json" --thresholds "$thresholds" \
+    "$py" scripts/bench/parity_gate.py --scores "$out/scores.json" --thresholds "$thresholds" \
         --family "$family" --report "$out/gate_${family}.md"
     rc=$?
     [[ $rc -eq 0 ]] && echo "gate ($family): pass" || echo "gate ($family): exit $rc"
@@ -180,15 +180,15 @@ bench_parity_efficiency() {
     [[ -z "$peaks" ]] || score_args+=(--vram-peaks "$peaks")
     echo "== engine metrics ($url)"
     if [[ -n "$container" ]]; then
-        docker exec -i "$container" python3 - scrape --url "$url" <scripts/engine_metrics_snapshot.py \
+        docker exec -i "$container" python3 - scrape --url "$url" <scripts/bench/engine_metrics_snapshot.py \
             >"$after" || {
                 bench_parity_fail "scrape inside $container failed (python3 needed there)."; return 2
             }
     else
-        "$py" scripts/engine_metrics_snapshot.py scrape --url "$url" --out "$after" || return 2
+        "$py" scripts/bench/engine_metrics_snapshot.py scrape --url "$url" --out "$after" || return 2
     fi
     [[ -z "$before" ]] || score_args+=(--before "$before")
-    "$py" scripts/engine_metrics_snapshot.py score --after "$after" "${score_args[@]}" \
+    "$py" scripts/bench/engine_metrics_snapshot.py score --after "$after" "${score_args[@]}" \
         --system "$system" --out "$out/eff.json" || return 2
     if "$py" - "$thresholds" <<'PY'
 import json, sys
@@ -196,7 +196,7 @@ rules = json.load(open(sys.argv[1]))["metrics"].values()
 sys.exit(0 if any(r.get("family") == "eff" for r in rules) else 1)
 PY
     then
-        "$py" scripts/parity_gate.py --scores "$out/eff.json" --thresholds "$thresholds" \
+        "$py" scripts/bench/parity_gate.py --scores "$out/eff.json" --thresholds "$thresholds" \
             --family eff --report "$out/gate_eff.md"
         local rc=$?
         cat "$out/gate_eff.md" 2>/dev/null
@@ -213,11 +213,11 @@ bench_compare() {
         echo "❌ Usage: ./opentr.sh bench compare <master.csv> <branch.csv>"
         return 1
     fi
-    if [[ ! -f "scripts/compare_baseline.py" ]]; then
-        echo "❌ scripts/compare_baseline.py not found — switch to the branch first."
+    if [[ ! -f "scripts/bench/compare_baseline.py" ]]; then
+        echo "❌ scripts/bench/compare_baseline.py not found — switch to the branch first."
         return 1
     fi
     # shellcheck disable=SC1091
     source backend/venv/bin/activate
-    python3 scripts/compare_baseline.py "$master_csv" "$branch_csv"
+    python3 scripts/bench/compare_baseline.py "$master_csv" "$branch_csv"
 }

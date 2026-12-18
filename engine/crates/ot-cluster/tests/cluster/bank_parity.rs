@@ -2,7 +2,7 @@
 //!
 //! `docs/results/benchmarks/v080/bank/cluster_oracle_b3_*.json` hold scipy's labels, each
 //! cluster's largest pairwise distance and every merge height at or under the cut for the
-//! bank's B3 recordings (`scripts/speaker_bank/cluster_oracle.py oracle`). The vectors are not in
+//! bank's B3 recordings (`scripts/bench/speaker_bank/cluster_oracle.py oracle`). The vectors are not in
 //! git: these tests read them from the bank by path (`OT_SPEAKER_BANK_ROOT`, default the main
 //! checkout's `benchmark/speaker_bank`), check each file's sha256 against the oracle's, and
 //! **fail** when the bank is absent. They are `#[ignore]`d so a gate without the bank passes;

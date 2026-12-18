@@ -3,7 +3,7 @@
 //! `golden/xs8_speaker.json` holds the condensed float32 cosine-distance matrix of the 32
 //! `speaker` vectors of the XS-8 recordings (distances only: no voice vector is in git), scipy
 //! 1.x's merge heights, and its `fcluster(t = 1 - threshold, "distance")` labels at five
-//! thresholds. Regenerate with `scripts/speaker_bank/cluster_oracle.py golden`.
+//! thresholds. Regenerate with `scripts/bench/speaker_bank/cluster_oracle.py golden`.
 
 use crate::common::first_appearance;
 use ot_cluster::flat::flat_cut;

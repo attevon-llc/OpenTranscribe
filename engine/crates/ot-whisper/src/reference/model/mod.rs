@@ -40,7 +40,7 @@ pub enum ModelError {
 
 /// Activations by stage name, `f32`, in the oracle's names (`conv1`, `enc_in`,
 /// `enc_layer<k>_out`, `enc_out`, `dec_embed`, `dec_layer<k>_out`, `dec_out`, `logits`,
-/// `dec_cross_attn<k>`), as `scripts/wn_oracle/oracle_synth_transformers.py` writes them.
+/// `dec_cross_attn<k>`), as `scripts/bench/wn_oracle/oracle_synth_transformers.py` writes them.
 pub type Stages = BTreeMap<String, Vec<f32>>;
 
 /// One transformer block's weights; the cross-attention ones are empty in the encoder.

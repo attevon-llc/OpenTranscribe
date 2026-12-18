@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts" / "bench"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
@@ -141,7 +141,7 @@ def test_model_table_reads_the_manifest_as_written(tmp_path: Path):
 def test_the_real_engine_manifest_has_a_pinned_diar_set():
     rows = {
         r["set"]: r
-        for r in manifest.model_table(_SCRIPTS.parent / "engine" / "models" / "manifest.toml")
+        for r in manifest.model_table(_SCRIPTS.parents[1] / "engine" / "models" / "manifest.toml")
     }
     assert rows["diar"]["repository"] == "avencera/speakrs-models"
     assert len(rows["diar"]["revision"]) == 40
@@ -309,7 +309,7 @@ def test_stats_document_from_synthetic_results(tmp_path: Path):
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
     thresholds = (
-        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+        _SCRIPTS.parents[1] / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
     )
     doc = collect.build_stats(tmp_path, thresholds, n_resamples=500, seed=11)
     wer_c = doc["accuracy"]["asr"]["ami"]["wer"]["C"]
@@ -332,7 +332,7 @@ def test_results_of_legs_outside_the_pre_registration_never_reach_the_statistics
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
     thresholds = (
-        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+        _SCRIPTS.parents[1] / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
     )
     before = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
     # a forced-alignment leg of system C: ten times slower, errors ten times higher
@@ -354,7 +354,7 @@ def test_numbers_tex_has_letters_only_macro_names_and_the_values(tmp_path: Path)
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
     thresholds = (
-        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+        _SCRIPTS.parents[1] / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
     )
     doc = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
     tex = numbers.tex_numbers(doc)
@@ -371,7 +371,7 @@ def test_figures_are_written_as_pdf(tmp_path: Path):
     _write_scores(tmp_path)
     _write_timing_runs(tmp_path)
     thresholds = (
-        _SCRIPTS.parent / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
+        _SCRIPTS.parents[1] / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"
     )
     doc = collect.build_stats(tmp_path, thresholds, n_resamples=300, seed=11)
     acc = figures.accuracy_figure(doc, tmp_path / "fig" / "acc.pdf")

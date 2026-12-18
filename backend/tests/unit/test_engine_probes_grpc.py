@@ -142,7 +142,7 @@ def test_a_slow_cancel_fails_the_committed_gate(serve, tmp_path):
         "aggregate": {"latency_s": probes._metric(got["latency_s"])},
     }))  # fmt: skip
     gate = subprocess.run(
-        [sys.executable, str(_REPO / "scripts" / "parity_gate.py"), "--scores", str(scores),
+        [sys.executable, str(_REPO / "scripts" / "bench" / "parity_gate.py"), "--scores", str(scores),
          "--thresholds", str(_REPO / "docs" / "results" / "benchmark-corpus" / "parity_thresholds.json"),
          "--family", "cancel"],
         capture_output=True, text=True, timeout=60, check=False,

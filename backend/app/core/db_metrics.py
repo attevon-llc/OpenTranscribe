@@ -164,7 +164,7 @@ def register_pool_metrics(engine: Engine, capacity: int) -> None:
 
     With ``db_pool_checked_out`` at ``db_pool_capacity``, a request that needs a connection
     waits up to the pool timeout and then fails with ``QueuePool limit ... reached``: the
-    saturation a concurrent-user load test watches for (``scripts/perf/load/README.md``).
+    saturation a concurrent-user load test watches for (``scripts/bench/perf/load/README.md``).
     Once per process.
     """
     global _pool_metrics_registered

@@ -1,6 +1,6 @@
 //! The speaker bank's file format, read and written from Rust against what Python wrote.
 //!
-//! `backend/tests/fixtures/speaker_bank/py_written.*` is written by `scripts/speaker_bank/store.py`
+//! `backend/tests/fixtures/speaker_bank/py_written.*` is written by `scripts/bench/speaker_bank/store.py`
 //! (six real ES2004a reference turns as rows; integer-valued placeholder vectors, because the
 //! round trip tests the container and not a model). `rust_written.safetensors` is written by
 //! `regenerate_rust_fixture` below and read back by `backend/tests/unit/test_speaker_bank_rust_format.py`.

@@ -267,7 +267,7 @@ scripts/engine/kernel-builder.sh check --project whisper --rebuild
 Every kernel has a host reference in `ot-whisper/src/reference/` and a kernel-leg case in
 `ot_whisper::kernels::leg`, judged with its class in `ot-whisper/tests/kernel_tolerances.toml`.
 The GELU's oracle is PyTorch's own CUDA table of all 65,536 FP16 inputs
-(`scripts/wn_oracle/oracle_gelu_table.py`), because no other `erff` reproduces it bit for bit.
+(`scripts/bench/wn_oracle/oracle_gelu_table.py`), because no other `erff` reproduces it bit for bit.
 On a card other than GPU 0:
 
 ```bash
@@ -303,7 +303,7 @@ order; a hand value (2^24 followed by ones, which a sequential sum loses) and a 
 the first-conv group norm at 63,999 frames pin it.
 
 Each kernel has a host reference in `ot-nn/src/reference/`, checked against PyTorch CPU outputs
-(`scripts/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);
+(`scripts/bench/encoder_oracle/kernel_refs.py`, fixtures in `ot-nn/tests/fixtures/kernel_refs/`);
 planted defects in `ot-nn/tests/kernel_numerics/` must fail the committed tolerances
 (`ot-nn/tests/kernel_tolerances.toml`) by at least twice. Build, then run the kernel leg on GPU 1
 (never GPU 0):
@@ -321,7 +321,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
   cargo run --release -p ot-nn --features kernels --bin ot-nn-bench -- lstm --batch 1 --steps 128
 ```
 
-LSTM parity has its own oracle, `scripts/encoder_oracle/lstm_refs.py` (fixtures in
+LSTM parity has its own oracle, `scripts/bench/encoder_oracle/lstm_refs.py` (fixtures in
 `ot-nn/tests/fixtures/lstm_refs/`): `torch.nn.LSTM` over packed lengths as GLiNER runs it, at a
 small width with stored weights and at width 384 with weights both sides draw from one integer
 hash.

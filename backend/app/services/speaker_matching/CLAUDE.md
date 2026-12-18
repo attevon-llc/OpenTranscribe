@@ -280,5 +280,5 @@ analysis, consistency repair) are removed. Voiceprints come from `ot-engine` `Em
 install reaches v5 through the voiceprint upgrade (`services/voiceprint_upgrade/`,
 `tasks/voiceprint_upgrade/`), which re-embeds through the engine. The 10 s window rule
 (repeat-fill short clips, evenly spaced tiles for long ones, at most 60) is the engine's
-(`engine/crates/ot-engine-diar/src/embed.rs`); `scripts/speaker_bank/windows.py` restates it for
+(`engine/crates/ot-engine-diar/src/embed.rs`); `scripts/bench/speaker_bank/windows.py` restates it for
 the host tooling and `test_speaker_bank_windows.py` pins the constants to the engine's.

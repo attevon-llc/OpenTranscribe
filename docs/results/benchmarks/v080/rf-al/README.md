@@ -6,7 +6,7 @@ Plan: `docs/design/v080_alignment_flag_plan.md`. Branch `v080/rf-al-alignment-fl
 
 Measured on GPU 1 (RTX 3080 Ti), baseline-3 through the engine, alignment off against
 `--align-languages en`, two runs of each leg (the off pair and the on pair are byte-equal in words and
-times). Numbers: `baseline3-alignment.json`; helpers: `scripts/align_oracle/measure_alignment.py`,
+times). Numbers: `baseline3-alignment.json`; helpers: `scripts/bench/align_oracle/measure_alignment.py`,
 `engine/crates/ot-engine-align/examples/align_bench.rs`. The host load average was 40 to 80 on 8 cores
 (other work had priority; everything ran at nice 19), so wall times are inflated; the GPU stage
 seconds are stable between runs.
@@ -113,9 +113,9 @@ four files at the pinned revision; they match the manifest).
 The two legs, same binary, GPU 1, each file solo and then concurrent:
 
 ```bash
-scripts/wn_oracle/run-baseline3-engine.sh --gpu 1 --engine-bin <ot-engine> \
+scripts/bench/wn_oracle/run-baseline3-engine.sh --gpu 1 --engine-bin <ot-engine> \
   --operator-file <operator.toml> --secret-file <secret> --grpc 127.0.0.1:18711 --out <runs>/off
-scripts/wn_oracle/run-baseline3-engine.sh --gpu 1 --engine-bin <ot-engine> \
+scripts/bench/wn_oracle/run-baseline3-engine.sh --gpu 1 --engine-bin <ot-engine> \
   --operator-file <operator.toml> --secret-file <secret> --grpc 127.0.0.1:18711 --out <runs>/on \
   --align-languages en
 ```

@@ -70,7 +70,7 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = [
   '''^engine/crates/ot-spacy/tests/fixtures/package_facts\.json$''',
-  '''^scripts/live_goldens/refs\.toml$''',
+  '''^scripts/bench/live_goldens/refs\.toml$''',
 ]
 regexes = ['''^[0-9a-f]{64}$''']
 

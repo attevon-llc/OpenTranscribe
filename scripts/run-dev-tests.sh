@@ -239,7 +239,7 @@ selector on its own):
                           through the real pipeline against the same --with-llm-test
                           model; fails if an arm was not applied or a summary is not
                           schema-valid. Shares --with-pipeline-smoke's bring-up. It
-                          measures NO verdict (that is scripts/run-summary-eval.sh) and is
+                          measures NO verdict (that is scripts/bench/run-summary-eval.sh) and is
                           NOT MEASURED until the new-rules arm file exists at
                           $SUMMARY_EVAL_WORK_DIR/arms/new.json (default work dir
                           ~/.cache/opentranscribe/summary-eval).
@@ -405,7 +405,7 @@ if $LIST_OVERLAYS || $DRY_RUN; then
     if $WITH_SUMMARY_EVAL; then
         echo ""
         echo "  --with-summary-eval: would ensure --with-llm-test is up, then run" \
-             "scripts/run-summary-eval.sh --inputs smoke --runs 1 --judge none (NOT a gate verdict)"
+             "scripts/bench/run-summary-eval.sh --inputs smoke --runs 1 --judge none (NOT a gate verdict)"
     fi
     echo ""
     echo "(--list-overlays/--dry-run: nothing started)"
@@ -678,7 +678,7 @@ if $WITH_SUMMARY_EVAL; then
     SUMMARY_EVAL_WORK="${SUMMARY_EVAL_WORK_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/opentranscribe/summary-eval}"
     if [[ -f "$SUMMARY_EVAL_WORK/arms/new.json" ]]; then
         run_phase "summary eval wiring (run-summary-eval.sh --inputs smoke; no verdict)" \
-            "$REPO_ROOT/scripts/run-summary-eval.sh" --inputs smoke --runs 1 --judge none \
+            "$REPO_ROOT/scripts/bench/run-summary-eval.sh" --inputs smoke --runs 1 --judge none \
             --llm-base-url "http://localhost:${LLM_TEST_PORT:-5195}/v1" \
             --arm old=@module --arm "new=$SUMMARY_EVAL_WORK/arms/new.json"
     else

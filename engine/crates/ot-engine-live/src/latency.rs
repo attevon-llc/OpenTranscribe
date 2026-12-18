@@ -1,6 +1,6 @@
 //! The server-side latency of what a session shows: for each event the sink queues, the time
 //! since the audio it is about arrived (the ring's arrival stamp of the frame holding that
-//! sample). Network transit to the client is not in it; `scripts/score_live_latency.py` measures
+//! sample). Network transit to the client is not in it; `scripts/bench/score_live_latency.py` measures
 //! the end-to-end view from the client's log.
 //!
 //! A word is identified by its position in its utterance, as the protocol defines it: a `final`'s

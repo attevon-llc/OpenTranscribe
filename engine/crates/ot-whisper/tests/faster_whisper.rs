@@ -1,7 +1,7 @@
 //! The host-side rules replay faster-whisper 1.2.1's own functions.
 //!
 //! Fixture: `tests/fixtures/faster_whisper_search.json`, written by
-//! `scripts/wn_oracle/search_semantics_faster_whisper.py`, which calls faster-whisper's code with
+//! `scripts/bench/wn_oracle/search_semantics_faster_whisper.py`, which calls faster-whisper's code with
 //! scripted inputs (no model). Numbers must agree to the bit: they are the same `f64` operations.
 
 use ot_whisper::search::hallucination::{self, SeekContext, Word, WordSegment};

@@ -72,7 +72,7 @@ engine_fresh_pin() {
 }
 
 # Refuses a card on OT_FORBIDDEN_GPUS (default 0: GPU 0 of this workstation runs unrelated work),
-# the same list scripts/run_benchmark.py reads.
+# the same list scripts/bench/run_benchmark.py reads.
 engine_check_gpu() {
   local card="$1" forbidden
   for forbidden in $(echo "${OT_FORBIDDEN_GPUS:-0}" | tr ',' ' '); do

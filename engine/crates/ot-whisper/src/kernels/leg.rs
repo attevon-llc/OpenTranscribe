@@ -71,12 +71,12 @@ pub enum LegError {
 #[derive(Debug, Clone)]
 pub struct LegOracles {
     /// PyTorch's CUDA GELU of every FP16 bit pattern, 65,536 little-endian `u16`
-    /// (`scripts/wn_oracle/oracle_gelu_table.py`).
+    /// (`scripts/bench/wn_oracle/oracle_gelu_table.py`).
     pub gelu_table: PathBuf,
     /// The log-mel fixture directory: its s16 clips are the `wmel` cases' input
-    /// (`scripts/wn_oracle/oracle_mel.py`).
+    /// (`scripts/bench/wn_oracle/oracle_mel.py`).
     pub mel: PathBuf,
-    /// Recorded CTranslate2 4.8.4 search runs (`scripts/wn_oracle/search_semantics_ct2.py`).
+    /// Recorded CTranslate2 4.8.4 search runs (`scripts/bench/wn_oracle/search_semantics_ct2.py`).
     pub search_goldens: PathBuf,
 }
 

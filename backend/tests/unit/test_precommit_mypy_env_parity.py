@@ -233,8 +233,8 @@ def _first_party_names() -> frozenset[str]:
     ``backend/``, every directory under ``backend/tests`` (the root conftest and pytest's
     rootdir handling put them on ``sys.path``) and the ``scripts/`` directories tests import
     helpers from: ``backend/scripts`` and ``scripts`` with every directory below it, because a
-    test puts whichever tool directory it exercises on ``sys.path`` (``scripts/model_parity``,
-    ``scripts/wn_oracle``, ``scripts/lib``, ...) and a hand-kept list of them falls behind.
+    test puts whichever tool directory it exercises on ``sys.path`` (``scripts/bench/model_parity``,
+    ``scripts/bench/wn_oracle``, ``scripts/lib``, ...) and a hand-kept list of them falls behind.
     """
     roots = [
         BACKEND,

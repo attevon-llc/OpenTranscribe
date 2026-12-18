@@ -24,5 +24,5 @@ pub mod wav2vec2;
 use std::collections::BTreeMap;
 
 /// Activations by stage name, `[rows][seq][d]` as `f32`: `emb` and `layer<k>`, the names
-/// `scripts/encoder_oracle/tiny_bert.py` writes.
+/// `scripts/bench/encoder_oracle/tiny_bert.py` writes.
 pub type Stages = BTreeMap<String, Vec<f32>>;

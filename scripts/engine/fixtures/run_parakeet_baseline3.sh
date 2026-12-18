@@ -2,7 +2,7 @@
 # Baseline-3 through the engine's Parakeet backend (L2-A): the three whole files of
 # docs/results/benchmark-corpus/parity_baseline3.json (Karpathy, AMI ES2004a, AMI IS1009a) decoded by
 # `asr_file --backend parakeet-tdt-0_6b-v{2,3}`, then scored against the hand labels with
-# scripts/score_asr_parity.py next to the v0.7.0 Whisper baseline.
+# scripts/bench/score_asr_parity.py next to the v0.7.0 Whisper baseline.
 #
 # Usage: scripts/engine/fixtures/run_parakeet_baseline3.sh --model-dir DIR --out DIR [options]
 #
@@ -110,6 +110,6 @@ decode IS1009a /mnt/nas/datasets/speech/ami/audio/IS1009a.Mix-Headset.wav
 decode karpathy_full \
     "$main/backend/tests/eval/diarization_boundary_corpus/karpathy/karpathy_kwSVtQ7dziU/audio.wav"
 
-"${SCORE_PYTHON:?set SCORE_PYTHON}" "$repo/scripts/score_asr_parity.py" \
+"${SCORE_PYTHON:?set SCORE_PYTHON}" "$repo/scripts/bench/score_asr_parity.py" \
     --hyp "$out/hyp" --ref "$out/refs" --out "$out/scores/asr_b3_pooled.json"
 echo "scores: $out/scores/asr_b3_pooled.json (v0.7.0 baseline: $baseline)"

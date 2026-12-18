@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by scripts/fetch-rag-eval-data.sh: the BEIR general-IR slice (issue #403) metadata,
+# Sourced by scripts/bench/fetch-rag-eval-data.sh: the BEIR general-IR slice (issue #403) metadata,
 # moved out of the main script only to bring it back under its size baseline. Defines
 # BEIR_DATASETS and extends MLMETA; it fetches nothing itself.
 
@@ -28,7 +28,7 @@
 #
 # Twelve other tasks were assessed and rejected. Quoted licence text, URLs, sizes,
 # counts and the published nDCG@10 baselines we compare against: .rag-403/beir-slice.md.
-# shellcheck disable=SC2034  # read by scripts/fetch-rag-eval-data.sh, which sources this file
+# shellcheck disable=SC2034  # read by scripts/bench/fetch-rag-eval-data.sh, which sources this file
 BEIR_DATASETS=(beir-hotpotqa beir-scifact)
 
 MLMETA+=(

@@ -113,13 +113,13 @@ def _active_organization_id(db: Session, user_id: int, request: RequestScope | N
     """
     if request is None:
         return None
-    from app.api import deps_context
     from app.models.user import User
+    from app.services.organizations.org_context import resolve_org_context
 
     user = db.get(User, user_id)
     if user is None:
         return None
-    return deps_context.resolve_org_context(request, db, user)[0]
+    return resolve_org_context(request, db, user)[0]
 
 
 def load_plan_inputs(

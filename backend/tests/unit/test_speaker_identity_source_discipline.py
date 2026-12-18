@@ -102,7 +102,7 @@ _ALLOWED: dict[str, str] = {
     "services/ingest_artifacts/service.py::__init__": (
         "not a Speaker: a plain roster entry object holding a label for the facts digest"
     ),
-    "services/speaker_status_service.py::add_computed_status": (
+    "services/speakers/speaker_status_service.py::add_computed_status": (
         "setattr over the closed set of computed-status columns (_PERSISTED_STATUS_FIELDS); "
         "none of them is a name, a link, a suggestion or the record of either"
     ),
@@ -413,14 +413,14 @@ def test_the_scan_sees_the_known_writers():
     _, writers = _scan()
     for known in (
         "services/speaker_matching/match_handling.py::_apply_auto_accept",
-        "services/speaker_identity_moves.py::join_cluster_identity",
-        "services/speaker_identity_moves.py::unlink_from_profile",
-        "api/endpoints/speakers_suggestions.py::_accept_speaker_profile_match",
-        "api/endpoints/speaker_update.py::_apply_high_confidence_match",
+        "services/speakers/speaker_identity_moves.py::join_cluster_identity",
+        "services/speakers/speaker_identity_moves.py::unlink_from_profile",
+        "api/endpoints/speakers/speakers_suggestions.py::_accept_speaker_profile_match",
+        "api/endpoints/speakers/speaker_update.py::_apply_high_confidence_match",
         # the writers of a recommendation
-        "api/endpoints/speaker_update.py::_persist_match_results",
+        "api/endpoints/speakers/speaker_update.py::_persist_match_results",
         "services/speaker_matching/match_handling.py::handle_no_speaker_match",
-        "tasks/speaker_identification_task.py::_store_speaker_predictions",
+        "tasks/speakers/speaker_identification_task.py::_store_speaker_predictions",
         "scripts/batch_speaker_matching.py::batch_process_speaker_matches",
         "services/privacy/purge_voiceprints.py::_revert_machine_identities",
     ):

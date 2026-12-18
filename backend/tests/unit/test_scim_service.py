@@ -14,7 +14,7 @@ Writing these surfaced a real bug: ``create_user``/``update_user`` never passed
 (including ``AUTH_ACCOUNT_DISABLED`` on deactivation) recorded the subject only by
 username/email, never by the stable numeric id every other administrative emitter in
 this codebase uses (``account_security_service``, ``idp_group_mapping_service``,
-``directory_sync_service``, ``api/endpoints/admin.py``, ``api/endpoints/groups.py``
+``directory_sync_service``, ``api/endpoints/system/admin.py``, ``api/endpoints/access/groups.py``
 all pass ``target_user_id=int(user.id)``). ``app/auth/CLAUDE.md`` documents this as
 an access-control invariant from issue #443 ("user_id is the ACTOR; the subject goes
 in target_user_id / target_username"), and there is an AST test

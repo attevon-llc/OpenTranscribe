@@ -385,7 +385,7 @@ def test_summary_status_dials_the_provider_outside_the_transaction(
 # 3. Speaker cleanup (merge, orphan delete) and the suggestions read — OpenSearch
 #    voiceprint I/O formerly ran with the request / task transaction open.
 #
-#    The three-phase rule (as ``tasks/speaker_merge_task.py`` states it): read and END the
+#    The three-phase rule (as ``tasks/speakers/speaker_merge_task.py`` states it): read and END the
 #    transaction; do the OpenSearch work with none; one short write transaction.
 #    Invariant the split must keep: NO WRITE IS LOST. Every Postgres column the cleanup
 #    owes (member_count, centroid scores, representative speaker, profile embedding_count)

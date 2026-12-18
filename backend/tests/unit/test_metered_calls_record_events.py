@@ -11,7 +11,7 @@ import ast
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[2] / "app"
-SEAM = "services/llm_metering.py"
+SEAM = "services/llm/llm_metering.py"
 
 
 def _settle_sites() -> list[tuple[str, str]]:

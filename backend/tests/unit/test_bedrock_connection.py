@@ -1,6 +1,6 @@
 """The Bedrock connection resolver: precedence, packing, scrubbing, and single ownership.
 
-``services/bedrock_settings.py`` is the only place that decides a Bedrock region and the only
+``services/llm/bedrock_settings.py`` is the only place that decides a Bedrock region and the only
 place boto3 client keyword arguments (and so credentials) are built. The structural tests keep
 it that way: a second ``boto3.client("bedrock...")`` call or a direct ``settings.BEDROCK_*``
 read elsewhere would let a configuration's credentials be bypassed.
@@ -193,10 +193,10 @@ def _python_files():
 def test_only_the_resolver_hands_credentials_to_a_bedrock_client():
     """Among Bedrock-aware modules, only the resolver spells a boto3 credential keyword."""
     exempt = {
-        "services/bedrock_settings.py",
+        "services/llm/bedrock_settings.py",
         # the wire contract and the API layer that carries the user's entered values
         "schemas/llm_settings.py",
-        "api/endpoints/llm_settings.py",
+        "api/endpoints/llm/llm_settings.py",
     }
     offenders = []
     for path in _python_files():
@@ -228,7 +228,7 @@ def test_bedrock_clients_are_built_in_one_function():
             first = node.args[0] if node.args else None
             if isinstance(first, ast.Constant) and "bedrock" in str(first.value):
                 bedrock_literals.append(rel)
-            if rel == "services/llm_bedrock.py":
+            if rel == "services/llm/llm_bedrock.py":
                 constructors.append(node.lineno)
     assert bedrock_literals == []
     assert len(constructors) == 1
@@ -236,7 +236,7 @@ def test_bedrock_clients_are_built_in_one_function():
 
 def test_the_runtime_never_reads_the_bedrock_settings_directly():
     """Region and model come from the resolver, so a configuration's own values win."""
-    allowed = {"services/bedrock_settings.py", "core/config.py"}
+    allowed = {"services/llm/bedrock_settings.py", "core/config.py"}
     offenders = []
     for path in _python_files():
         rel = str(path.relative_to(_APP))

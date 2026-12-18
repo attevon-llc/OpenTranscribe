@@ -1,6 +1,6 @@
 """``FileCleanupService``'s selection and recovery guards: what the unattended sweeps may destroy.
 
-A HEAD-vs-split mutation comparison of ``services/file_cleanup_service.py`` (repo cleanup,
+A HEAD-vs-split mutation comparison of ``services/files/file_cleanup_service.py`` (repo cleanup,
 wave b10) found the predicates of ``cleanup.deep_cleanup``'s force delete and of the
 recovery cycle pinned by nothing: the one force-delete suite seeds a single eligible orphan,
 so dropping the ``force_delete_eligible`` filter, widening the status filter to every file,

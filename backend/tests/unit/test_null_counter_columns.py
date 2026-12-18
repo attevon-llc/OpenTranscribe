@@ -292,7 +292,7 @@ def test_recover_user_files_normalizes_a_null_retry_count_on_a_long_pending_file
     # in the DB by the time refresh() re-reads. This branch's only other effect is
     # schedule_file_retry, which opens its OWN SessionLocal -- so nothing here writes,
     # and a bare refresh() would DISCARD the pending in-memory increment and read back
-    # NULL. Production is fine: the caller in tasks/recovery.py runs inside
+    # NULL. Production is fine: the caller in tasks/jobs/recovery.py runs inside
     # `with session_scope() as db`, which commits on exit (session_utils.py:25).
     # Flushing reproduces that persistence inside the savepoint.
     db_session.flush()

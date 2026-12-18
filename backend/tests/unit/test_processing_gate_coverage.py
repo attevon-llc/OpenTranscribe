@@ -97,11 +97,11 @@ EXEMPT_ROUTES: dict[str, str] = {
         "admin bulk recovery: check_for_stuck_files never selects a refused file, and each "
         "re-dispatch passes _run_pre_dispatch_gate, which marks a refused file ERROR"
     ),
-    "api/endpoints/tasks_recovery.py::recover_all_stuck_tasks": (
+    "api/endpoints/jobs/tasks_recovery.py::recover_all_stuck_tasks": (
         "admin bulk recovery: each re-dispatch passes _run_pre_dispatch_gate, which marks a "
         "refused file ERROR with its code; the per-file failure is reported in the response"
     ),
-    "api/endpoints/tasks_recovery.py::recover_task": (
+    "api/endpoints/jobs/tasks_recovery.py::recover_task": (
         "admin recovery of one task row: the re-dispatch passes _run_pre_dispatch_gate, which "
         "marks a refused file ERROR; the failure is reported as dispatch_error"
     ),

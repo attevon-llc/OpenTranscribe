@@ -306,7 +306,7 @@ def test_d6_the_map_tier_composes_without_an_llm():
 
 
 # --------------------------------------------------------------------------- #
-# Staleness fingerprint parity (tasks/summarization.py <-> ingest_artifacts)
+# Staleness fingerprint parity (tasks/summaries/summarization.py <-> ingest_artifacts)
 # --------------------------------------------------------------------------- #
 
 

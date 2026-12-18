@@ -1,6 +1,6 @@
 """``opensearch_erasure``: every eraser deletes the right documents and reports what survives.
 
-A HEAD-vs-split mutation comparison of ``services/file_cleanup_service.py`` (repo cleanup,
+A HEAD-vs-split mutation comparison of ``services/files/file_cleanup_service.py`` (repo cleanup,
 wave b10) found most of the speaker-family erasers pinned by nothing the throwaway-DB suite
 runs: the only suite that drives them against a cluster
 (``integration/test_voiceprint_erasure_opensearch.py``) skips without OpenSearch, and every

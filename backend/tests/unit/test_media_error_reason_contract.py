@@ -93,9 +93,9 @@ class TestBackendFrontendReasonParity:
         `UserErrorReason` class body directly, independent of importing the enum, so a
         change to how the enum is defined (e.g. swapping StrEnum for a plain str subclass)
         cannot silently make `backend_user_error_reasons()` under-count."""
-        source = (_BACKEND_ROOT / "services" / "error_categorization_service.py").read_text(
-            encoding="utf-8"
-        )
+        source = (
+            _BACKEND_ROOT / "services" / "transcription" / "error_categorization_service.py"
+        ).read_text(encoding="utf-8")
         tree = ast.parse(source)
         class_node = next(
             node

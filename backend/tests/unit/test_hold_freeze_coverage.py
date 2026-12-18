@@ -61,28 +61,30 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
         _r("files/crud.py::update_single_transcript_segment"),
     ),
     # W2 segment speaker reassignment.
-    _r("transcript_segments.py::update_segment_speaker"): (
-        _r("transcript_segments.py::update_segment_speaker"),
+    _r("transcripts/transcript_segments.py::update_segment_speaker"): (
+        _r("transcripts/transcript_segments.py::update_segment_speaker"),
     ),
     # W3 speaker merge (either side held).
-    _r("speakers_merge.py::merge_speakers"): (_r("speakers_merge.py::merge_speakers"),),
-    # W4, W5 speaker update / create.
-    _r("speakers.py::update_speaker"): (_r("speakers.py::update_speaker"),),
-    _r("speakers.py::create_speaker"): (_r("speakers.py::create_speaker"),),
-    # W6, W7 verify / confirm gender.
-    _r("speakers_suggestions.py::verify_speaker_identification"): (
-        _r("speakers_suggestions.py::verify_speaker_identification"),
+    _r("speakers/speakers_merge.py::merge_speakers"): (
+        _r("speakers/speakers_merge.py::merge_speakers"),
     ),
-    _r("speakers_suggestions.py::confirm_speaker_gender"): (
-        _r("speakers_suggestions.py::confirm_speaker_gender"),
+    # W4, W5 speaker update / create.
+    _r("speakers/speakers.py::update_speaker"): (_r("speakers/speakers.py::update_speaker"),),
+    _r("speakers/speakers.py::create_speaker"): (_r("speakers/speakers.py::create_speaker"),),
+    # W6, W7 verify / confirm gender.
+    _r("speakers/speakers_suggestions.py::verify_speaker_identification"): (
+        _r("speakers/speakers_suggestions.py::verify_speaker_identification"),
+    ),
+    _r("speakers/speakers_suggestions.py::confirm_speaker_gender"): (
+        _r("speakers/speakers_suggestions.py::confirm_speaker_gender"),
     ),
     # W8 link a speaker to a profile.
-    _r("speaker_profiles_matching.py::assign_speaker_to_profile"): (
-        _r("speaker_profiles_matching.py::assign_speaker_to_profile"),
+    _r("speakers/speaker_profiles_matching.py::assign_speaker_to_profile"): (
+        _r("speakers/speaker_profiles_matching.py::assign_speaker_to_profile"),
     ),
     # W8b answer a voiceprint-upgrade review (keep / accept / unlink / reembed a speaker).
-    _r("speaker_reviews.py::resolve_speaker_review"): (
-        _r("speaker_reviews.py::resolve_speaker_review"),
+    _r("voiceprint_upgrade/speaker_reviews.py::resolve_speaker_review"): (
+        _r("voiceprint_upgrade/speaker_reviews.py::resolve_speaker_review"),
     ),
     # W9 every PUT /files/{uuid} field.
     _r("files/single_file.py::update_media_file_endpoint"): (
@@ -90,61 +92,71 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     ),
     # W10-W12 summary generation and LLM speaker identification.
     # The checks run in a sync helper handed to run_in_threadpool (concurrency audit F5).
-    _r("summarization.py::trigger_summarization"): (
-        _r("summarization.py::_summarize_preconditions"),
+    _r("summaries/summarization.py::trigger_summarization"): (
+        _r("summaries/summarization.py::_summarize_preconditions"),
     ),
-    _r("summarization.py::identify_speakers"): (
-        _r("summarization.py::_identify_speakers_preconditions"),
+    _r("summaries/summarization.py::identify_speakers"): (
+        _r("summaries/summarization.py::_identify_speakers_preconditions"),
     ),
     _r("files/summary_status.py::retry_summary"): (
         _r("files/summary_status.py::_retry_preconditions"),
     ),
     # W13-W18 topics and auto-label.
-    _r("topics.py::extract_topics"): (_r("topics.py::extract_topics"),),
-    _r("topics.py::apply_topic_suggestions"): (_r("topics.py::apply_topic_suggestions"),),
-    _r("topics.py::dismiss_topic_suggestions"): (_r("topics.py::dismiss_topic_suggestions"),),
-    _r("topics.py::auto_label_single_file"): (_r("topics.py::auto_label_single_file"),),
-    _r("topics.py::batch_extract_topics"): (_r("topics.py::batch_extract_topics"),),
-    _r("topics.py::retroactive_auto_label"): (
-        "tasks/auto_labeling.py::retroactive_auto_label_task",
-        "tasks/auto_labeling.py::pending_suggestion_ids",
+    _r("summaries/topics.py::extract_topics"): (_r("summaries/topics.py::extract_topics"),),
+    _r("summaries/topics.py::apply_topic_suggestions"): (
+        _r("summaries/topics.py::apply_topic_suggestions"),
+    ),
+    _r("summaries/topics.py::dismiss_topic_suggestions"): (
+        _r("summaries/topics.py::dismiss_topic_suggestions"),
+    ),
+    _r("summaries/topics.py::auto_label_single_file"): (
+        _r("summaries/topics.py::auto_label_single_file"),
+    ),
+    _r("summaries/topics.py::batch_extract_topics"): (
+        _r("summaries/topics.py::batch_extract_topics"),
+    ),
+    _r("summaries/topics.py::retroactive_auto_label"): (
+        "tasks/tags/auto_labeling.py::retroactive_auto_label_task",
+        "tasks/tags/auto_labeling.py::pending_suggestion_ids",
     ),
     # W19-W23 tags (``tag_files.attach`` / ``detach`` back the single-file routes and bulk rail).
     _r("tags/crud.py::add_tag_to_file"): (_r("tags/crud.py::add_tag_to_file"),),
     _r("tags/crud.py::remove_tag_from_file"): (_r("tags/crud.py::remove_tag_from_file"),),
     # Merge, rename-onto-a-name and promote all move associations through ``tag_fold.fold``.
     _r("tags/operations.py::merge_tags_endpoint"): (
-        "services/tag_operations.py::merge",
-        "services/tag_fold.py::fold",
-        "services/tag_fold.py::run",
-        "services/tag_fold.py::_move_associations",
+        "services/tags/tag_operations.py::merge",
+        "services/tags/tag_fold.py::fold",
+        "services/tags/tag_fold.py::run",
+        "services/tags/tag_fold.py::_move_associations",
     ),
-    _r("tags/operations.py::delete_tags_endpoint"): ("services/tag_operations.py::delete",),
+    _r("tags/operations.py::delete_tags_endpoint"): ("services/tags/tag_operations.py::delete",),
     _r("tags/operations.py::promote_tags_endpoint"): (
-        "services/tag_operations.py::promote",
-        "services/tag_fold.py::fold",
-        "services/tag_fold.py::run",
-        "services/tag_fold.py::_move_associations",
+        "services/tags/tag_operations.py::promote",
+        "services/tags/tag_fold.py::fold",
+        "services/tags/tag_fold.py::run",
+        "services/tags/tag_fold.py::_move_associations",
     ),
     # A rename onto another tag's name with ``confirm_merge`` is a merge.
     _r("tags/operations.py::rename_tag_endpoint"): (
-        "services/tag_operations.py::rename",
-        "services/tag_operations.py::merge",
-        "services/tag_fold.py::fold",
-        "services/tag_fold.py::run",
-        "services/tag_fold.py::_move_associations",
+        "services/tags/tag_operations.py::rename",
+        "services/tags/tag_operations.py::merge",
+        "services/tags/tag_fold.py::fold",
+        "services/tags/tag_fold.py::run",
+        "services/tags/tag_fold.py::_move_associations",
     ),
     # W24-W26 collections.
-    _r("media_collections_membership.py::add_media_to_collection"): (
-        _r("media_collections_membership.py::add_media_to_collection"),
+    _r("media_collections/media_collections_membership.py::add_media_to_collection"): (
+        _r("media_collections/media_collections_membership.py::add_media_to_collection"),
     ),
-    _r("media_collections_membership.py::remove_media_from_collection"): (
-        _r("media_collections_membership.py::remove_media_from_collection"),
+    _r("media_collections/media_collections_membership.py::remove_media_from_collection"): (
+        _r("media_collections/media_collections_membership.py::remove_media_from_collection"),
     ),
-    _r("media_collections.py::delete_collection"): (_r("media_collections.py::delete_collection"),),
+    _r("media_collections/media_collections.py::delete_collection"): (
+        _r("media_collections/media_collections.py::delete_collection"),
+    ),
     # W27, W28 existing comments.
-    _r("comments.py::update_comment"): (_r("comments.py::_refuse_if_comment_frozen"),),
-    _r("comments.py::delete_comment"): (_r("comments.py::_refuse_if_comment_frozen"),),
+    _r("files/comments.py::update_comment"): (_r("files/comments.py::_refuse_if_comment_frozen"),),
+    _r("files/comments.py::delete_comment"): (_r("files/comments.py::_refuse_if_comment_frozen"),),
     # W29-W32 and W50: every bulk verb that changes a file, through one gate.
     _r("files/bulk_actions.py::bulk_file_action"): (
         _r("files/bulk_actions.py::_process_single_file_action"),
@@ -153,42 +165,48 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
     # W33-W35 recover / retry.
     _r("files/management.py::recover_file"): (_r("files/management.py::recover_file"),),
     # A live session's recovery attaches the browser's backup and starts the batch pass.
-    _r("live.py::recover_session"): (_r("live.py::_store_backup"),),
-    _r("tasks_file_repair.py::retry_file_processing"): (
-        _r("tasks_file_repair.py::retry_file_processing"),
+    _r("live/live.py::recover_session"): (_r("live/live.py::_store_backup"),),
+    _r("jobs/tasks_file_repair.py::retry_file_processing"): (
+        _r("jobs/tasks_file_repair.py::retry_file_processing"),
     ),
-    _r("user_files.py::retry_file_processing"): (_r("user_files.py::retry_file_processing"),),
+    _r("files/user_files.py::retry_file_processing"): (
+        _r("files/user_files.py::retry_file_processing"),
+    ),
     # W36-W44 cross-file speaker operations: held rows are excluded or the call is refused.
-    _r("speaker_profiles.py::update_speaker_profile"): (
-        "services/speaker_profile_rename.py::apply_profile_name_to_speakers",
+    _r("speakers/speaker_profiles.py::update_speaker_profile"): (
+        "services/speakers/speaker_profile_rename.py::apply_profile_name_to_speakers",
     ),
-    _r("speaker_profiles.py::delete_speaker_profile"): (
-        _r("speaker_profiles.py::delete_speaker_profile"),
+    _r("speakers/speaker_profiles.py::delete_speaker_profile"): (
+        _r("speakers/speaker_profiles.py::delete_speaker_profile"),
     ),
-    _r("speaker_profiles_attributes.py::confirm_profile_gender"): (
-        "services/speaker_label_queries.py::set_gender_on_profile_speakers",
+    _r("speakers/speaker_profiles_attributes.py::confirm_profile_gender"): (
+        "services/speakers/speaker_label_queries.py::set_gender_on_profile_speakers",
     ),
-    _r("speaker_clusters.py::batch_verify"): (
+    _r("clustering/speaker_clusters.py::batch_verify"): (
         "services/clustering/verification.py::batch_verify_speakers",
     ),
-    _r("speaker_clusters.py::unassign_speakers"): (
+    _r("clustering/speaker_clusters.py::unassign_speakers"): (
         "services/clustering/cluster_identity.py::unassign_speakers",
     ),
-    _r("speaker_clusters.py::promote_cluster"): (
+    _r("clustering/speaker_clusters.py::promote_cluster"): (
         "services/clustering/cluster_identity.py::promote_cluster_to_profile",
     ),
-    _r("speaker_clusters.py::merge_clusters"): (
+    _r("clustering/speaker_clusters.py::merge_clusters"): (
         "services/clustering/admin_ops.py::merge_clusters",
     ),
-    _r("speaker_clusters.py::split_cluster"): ("services/clustering/admin_ops.py::split_cluster",),
+    _r("clustering/speaker_clusters.py::split_cluster"): (
+        "services/clustering/admin_ops.py::split_cluster",
+    ),
     # W45 the admin redaction reindex sweep.
-    _r("redaction_settings.py::trigger_redaction_reindex"): (
-        "tasks/redaction_task.py::redaction_reindex_all_task",
-        "tasks/redaction_task.py::_dispatch_reindex",
+    _r("redaction/redaction_settings.py::trigger_redaction_reindex"): (
+        "tasks/redaction/redaction_task.py::redaction_reindex_all_task",
+        "tasks/redaction/redaction_task.py::_dispatch_reindex",
     ),
     # W46-W49, W51: guarded before the freeze, now through the shared helper.
-    _r("speakers.py::delete_speaker"): (_r("speakers.py::delete_speaker"),),
-    _r("summarization.py::delete_summary"): (_r("summarization.py::delete_summary"),),
+    _r("speakers/speakers.py::delete_speaker"): (_r("speakers/speakers.py::delete_speaker"),),
+    _r("summaries/summarization.py::delete_summary"): (
+        _r("summaries/summarization.py::delete_summary"),
+    ),
     _r("files/__init__.py::reprocess_media_file"): (
         _r("files/reprocess.py::process_file_reprocess"),
     ),
@@ -202,13 +220,13 @@ ROUTE_FREEZE_GUARDED: dict[str, tuple[str, ...]] = {
 
 #: W52, W53: a new comment on a held file is allowed and staged as ``content.hold.annotation``.
 ROUTE_ALLOWED_ON_HELD: dict[str, tuple[str, ...]] = {
-    _r("comments.py::create_comment_for_file_nested"): (
-        _r("comments.py::_annotate_if_held"),
-        "services/content_hold_service.py::record_hold_annotation",
+    _r("files/comments.py::create_comment_for_file_nested"): (
+        _r("files/comments.py::_annotate_if_held"),
+        "services/holds/content_hold_service.py::record_hold_annotation",
     ),
-    _r("comments.py::create_comment_standalone"): (
-        _r("comments.py::_annotate_if_held"),
-        "services/content_hold_service.py::record_hold_annotation",
+    _r("files/comments.py::create_comment_standalone"): (
+        _r("files/comments.py::_annotate_if_held"),
+        "services/holds/content_hold_service.py::record_hold_annotation",
     ),
 }
 
@@ -221,61 +239,61 @@ ROUTE_DESTROY_GUARDED: dict[str, tuple[str, str]] = {
         _DESTROY,
     ),
     _r("files/trash.py::purge_file"): (_r("files/trash.py::purge_file"), _DESTROY),
-    _r("files/trash.py::empty_trash"): ("services/trash_purge.py::_due", _DESTROY),
-    _r("erasure_receipts.py::admin_erase_file"): (
-        "services/file_cleanup_service.py::_lock_and_recheck",
+    _r("files/trash.py::empty_trash"): ("services/trash/trash_purge.py::_due", _DESTROY),
+    _r("erasure_receipt/erasure_receipts.py::admin_erase_file"): (
+        "services/files/file_cleanup_service.py::_lock_and_recheck",
         _DESTROY + " (single-recording erasure is deferred while held, Art. 17(3)(e))",
     ),
-    _r("erasure_receipts.py::org_erase_file"): (
-        "services/file_cleanup_service.py::_lock_and_recheck",
+    _r("erasure_receipt/erasure_receipts.py::org_erase_file"): (
+        "services/files/file_cleanup_service.py::_lock_and_recheck",
         _DESTROY + " (single-recording erasure is deferred while held, Art. 17(3)(e))",
     ),
-    _r("admin_maintenance.py::admin_erase_user"): (
-        "services/gdpr_erasure_steps.py::_purge_files",
+    _r("system/admin_maintenance.py::admin_erase_user"): (
+        "services/privacy/gdpr_erasure_steps.py::_purge_files",
         _DESTROY + "; erasure defers held files and comments on them (Art. 17(3)(e))",
     ),
-    _r("self_erasure.py::request_erasure"): (
-        "services/gdpr_erasure_steps.py::_purge_files",
+    _r("privacy/self_erasure.py::request_erasure"): (
+        "services/privacy/gdpr_erasure_steps.py::_purge_files",
         _DESTROY + "; the scheduled erasure defers held files and comments on them",
     ),
-    _r("org_admin_erasure.py::erase_org_member"): (
-        "services/gdpr_erasure_steps.py::_delete_comments_deferring_held",
+    _r("privacy/org_admin_erasure.py::erase_org_member"): (
+        "services/privacy/gdpr_erasure_steps.py::_delete_comments_deferring_held",
         _DESTROY + "; the scheduled member erasure defers held files and comments on them",
     ),
-    _r("org_admin_erasure.py::erase_own_organization"): (
-        "services/gdpr_erasure_steps.py::_purge_files",
+    _r("privacy/org_admin_erasure.py::erase_own_organization"): (
+        "services/privacy/gdpr_erasure_steps.py::_purge_files",
         _DESTROY + "; an organization hold defers the organization erasure",
     ),
-    _r("admin.py::delete_admin_user"): (
-        "services/user_deletion_service.py::assert_no_held_files",
+    _r("system/admin.py::delete_admin_user"): (
+        "services/accounts/user_deletion_service.py::assert_no_held_files",
         _DESTROY + "; refused while the account owns or commented on a held file",
     ),
-    _r("users_admin_edit.py::delete_user"): (
-        "services/user_deletion_service.py::assert_no_held_files",
+    _r("accounts/users_admin_edit.py::delete_user"): (
+        "services/accounts/user_deletion_service.py::assert_no_held_files",
         _DESTROY + "; refused while the account owns or commented on a held file",
     ),
     _r("scim/users.py::delete_user"): (
-        "services/user_deletion_service.py::assert_no_held_files",
+        "services/accounts/user_deletion_service.py::assert_no_held_files",
         _DESTROY + "; refused while the account owns or commented on a held file",
     ),
-    _r("privacy.py::purge_my_data"): (
+    _r("privacy/privacy.py::purge_my_data"): (
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
         _DESTROY + " (a privacy purge leaves held files' data in place)",
     ),
-    _r("privacy.py::purge_instance_data"): (
+    _r("privacy/privacy.py::purge_instance_data"): (
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
         _DESTROY + " (a privacy purge leaves held files' data in place)",
     ),
-    _r("org_admin_policy.py::purge_org_data"): (
+    _r("organizations/org_admin_policy.py::purge_org_data"): (
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
         _DESTROY + " (a privacy purge leaves held files' data in place)",
     ),
-    _r("speaker_profile_privacy.py::withdraw_profile_consent"): (
+    _r("privacy/speaker_profile_privacy.py::withdraw_profile_consent"): (
         "services/privacy/purge_file_guard.py::unprotected_file_pred",
         _DESTROY + " (a profile purge leaves held files' voiceprints in place)",
     ),
-    _r("admin_settings.py::trigger_retention_run"): (
-        "tasks/cleanup.py::retention_guard_pred",
+    _r("system/admin_settings.py::trigger_retention_run"): (
+        "tasks/files/cleanup.py::retention_guard_pred",
         _DESTROY + " (retention never selects a held file)",
     ),
 }
@@ -336,30 +354,30 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "own worker skips a held file's re-embed, nothing here writes a file's content"
         )
         for k in (
-            "voiceprint_upgrade.py::pause_upgrade",
-            "voiceprint_upgrade.py::resume_upgrade",
-            "voiceprint_upgrade.py::stop_upgrade",
-            "voiceprint_upgrade.py::set_upgrade_throttle",
+            "voiceprint_upgrade/voiceprint_upgrade.py::pause_upgrade",
+            "voiceprint_upgrade/voiceprint_upgrade.py::resume_upgrade",
+            "voiceprint_upgrade/voiceprint_upgrade.py::stop_upgrade",
+            "voiceprint_upgrade/voiceprint_upgrade.py::set_upgrade_throttle",
         )
     },
     **{
         _r(k): _RIGHTS_EXPORT
         for k in (
-            "privacy_rights.py::request_my_export",
-            "privacy_rights.py::download_my_export",
-            "privacy_rights.py::admin_export",
-            "privacy_rights.py::org_export",
+            "privacy/privacy_rights.py::request_my_export",
+            "privacy/privacy_rights.py::download_my_export",
+            "privacy/privacy_rights.py::admin_export",
+            "privacy/privacy_rights.py::org_export",
         )
     },
     **{
         _r(k): _RIGHTS_LOG
         for k in (
-            "privacy_rights.py::create_my_request",
-            "privacy_rights.py::cancel_my_request",
-            "privacy_rights.py::admin_record_request",
-            "privacy_rights.py::admin_patch_request",
-            "privacy_rights.py::org_record_request",
-            "privacy_rights.py::org_patch_request",
+            "privacy/privacy_rights.py::create_my_request",
+            "privacy/privacy_rights.py::cancel_my_request",
+            "privacy/privacy_rights.py::admin_record_request",
+            "privacy/privacy_rights.py::admin_patch_request",
+            "privacy/privacy_rights.py::org_record_request",
+            "privacy/privacy_rights.py::org_patch_request",
         )
     },
     _r("files/playback.py::hls_release"): (
@@ -369,116 +387,116 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
     **{
         _r(k): _SETTINGS
         for k in (
-            "admin_audit_content_access.py::set_content_access_audit",
-            "admin_group_mappings.py::create_group_mapping",
-            "admin_group_mappings.py::update_group_mapping",
-            "admin_group_mappings.py::delete_group_mapping",
-            "admin_group_mappings.py::test_group_mapping",
-            "admin_llm_budget.py::update_llm_budget",
-            "admin_maintenance.py::update_system_ai_summary_setting",
-            "admin_playback_settings.py::update_playback_settings",
-            "admin_settings.py::update_retry_configuration",
-            "admin_settings.py::update_garbage_cleanup_configuration",
-            "admin_settings.py::update_retention_configuration",
-            "admin_settings.py::update_cache_configuration",
-            "admin_settings.py::add_media_source",
-            "admin_settings.py::update_media_source",
-            "admin_settings.py::delete_media_source",
-            "admin_telemetry.py::set_telemetry_enabled",
-            "alertmanager_webhook.py::alertmanager_webhook",
-            "asr_connection_tests.py::test_asr_connection",
-            "asr_connection_tests.py::test_saved_asr_config",
-            "asr_local_model.py::set_active_local_model",
-            "asr_local_model.py::dismiss_local_model_replacement_notice",
-            "asr_provider_policy.py::put_provider_policy",
-            "asr_settings.py::create_asr_config",
-            "asr_settings.py::update_asr_config",
-            "asr_settings.py::set_active_asr_config",
-            "asr_settings.py::delete_asr_config",
-            "asr_settings.py::clear_active_asr_config",
-            "asr_settings.py::delete_all_asr_configs",
-            "auth_config.py::update_config_category",
-            "auth_config.py::migrate_from_env",
-            "auth_config_connection_tests.py::test_auth_connection",
-            "auth_email_delivery.py::update_auth_mail_designation",
-            "backup_settings.py::update_backup_settings",
-            "backup_settings.py::test_s3_connection",
-            "backup_settings.py::run_backup_now",
+            "audit/admin_audit_content_access.py::set_content_access_audit",
+            "auth/admin_group_mappings.py::create_group_mapping",
+            "auth/admin_group_mappings.py::update_group_mapping",
+            "auth/admin_group_mappings.py::delete_group_mapping",
+            "auth/admin_group_mappings.py::test_group_mapping",
+            "llm/admin_llm_budget.py::update_llm_budget",
+            "system/admin_maintenance.py::update_system_ai_summary_setting",
+            "playback/admin_playback_settings.py::update_playback_settings",
+            "system/admin_settings.py::update_retry_configuration",
+            "system/admin_settings.py::update_garbage_cleanup_configuration",
+            "system/admin_settings.py::update_retention_configuration",
+            "system/admin_settings.py::update_cache_configuration",
+            "system/admin_settings.py::add_media_source",
+            "system/admin_settings.py::update_media_source",
+            "system/admin_settings.py::delete_media_source",
+            "system/admin_telemetry.py::set_telemetry_enabled",
+            "system/alertmanager_webhook.py::alertmanager_webhook",
+            "asr/asr_connection_tests.py::test_asr_connection",
+            "asr/asr_connection_tests.py::test_saved_asr_config",
+            "local_models/asr_local_model.py::set_active_local_model",
+            "local_models/asr_local_model.py::dismiss_local_model_replacement_notice",
+            "asr/asr_provider_policy.py::put_provider_policy",
+            "asr/asr_settings.py::create_asr_config",
+            "asr/asr_settings.py::update_asr_config",
+            "asr/asr_settings.py::set_active_asr_config",
+            "asr/asr_settings.py::delete_asr_config",
+            "asr/asr_settings.py::clear_active_asr_config",
+            "asr/asr_settings.py::delete_all_asr_configs",
+            "auth/auth_config.py::update_config_category",
+            "auth/auth_config.py::migrate_from_env",
+            "auth/auth_config_connection_tests.py::test_auth_connection",
+            "auth/auth_email_delivery.py::update_auth_mail_designation",
+            "backup/backup_settings.py::update_backup_settings",
+            "backup/backup_settings.py::test_s3_connection",
+            "backup/backup_settings.py::run_backup_now",
             "chat/admin_settings.py::update_chat_admin_settings",
             "chat/user_settings.py::update_chat_user_settings",
             "chat/user_settings.py::reset_chat_user_settings",
-            "diarization_settings.py::save_pyannote_credential",
-            "diarization_settings.py::delete_pyannote_credential",
-            "diarization_settings.py::test_pyannote_credential",
-            "directory_sync_settings.py::update_directory_sync_settings",
-            "directory_sync_settings.py::run_directory_sync_now",
-            "engine_settings.py::update_engine_settings",
-            "engine_settings.py::reset_engine_setting",
-            "erasure_receipts.py::write_ignored_indices",
-            "first_run_wizard.py::complete_first_run_wizard",
-            "legal.py::acknowledge_legal_document",
-            "legal_processing_gate.py::put_processing_gate_settings",
-            "llm_connection_tests.py::test_llm_connection",
-            "llm_connection_tests.py::test_active_configuration",
-            "llm_connection_tests.py::test_specific_configuration",
-            "llm_connection_tests.py::probe_reasoning_capability",
-            "llm_connection_tests.py::probe_context_window",
-            "llm_settings.py::create_user_llm_configuration",
-            "llm_settings.py::update_user_llm_configuration",
-            "llm_settings.py::set_active_configuration",
-            "llm_settings.py::delete_user_llm_configuration",
-            "llm_settings.py::delete_all_user_configurations",
-            "llm_status.py::test_llm_connection",
-            "llm_task_assignments.py::assign_task_connection",
-            "local_models.py::start_local_model_install",
-            "local_models.py::cancel_local_model_install",
-            "local_models.py::accept_model_licence",
-            "local_models.py::uninstall_local_model",
-            "local_model_precision.py::set_local_model_precision",
-            "media_mirror_settings.py::update_mirror_settings",
-            "media_mirror_settings.py::test_mirror_s3_connection",
-            "media_mirror_settings.py::run_mirror_now",
-            "media_private_hosts.py::put_private_hosts",
-            "org_admin_policy.py::patch_org_policy",
-            "speaker_profile_privacy.py::put_profile_restriction",
-            "privacy.py::put_my_privacy",
-            "privacy.py::put_instance_privacy_policy",
-            "privacy.py::apply_privacy_preset",
-            "privacy.py::reverify_pending_purges",
-            "privacy_consent.py::put_notice",
-            "privacy_consent.py::delete_notice",
-            "privacy_consent.py::grant_profile_consent_route",
-            "redaction_settings.py::update_redaction_settings",
-            "redaction_settings.py::reset_redaction_settings",
-            "redaction_settings.py::update_redaction_policy",
-            "search_chunking.py::update_chunking",
-            "search_models.py::register_neural_model",
-            "search_models.py::deploy_neural_model",
-            "search_models.py::undeploy_neural_model",
-            "search_spaces.py::set_allowed_models",
-            "search_synonyms.py::put_synonyms",
-            "self_erasure.py::put_self_erasure_settings",
-            "transcription_defaults.py::put_transcription_defaults",
-            "user_settings_ai_features.py::update_auto_label_settings",
-            "user_settings_ai_features.py::update_ai_summary_setting",
-            "user_settings_audio_extraction.py::update_audio_extraction_settings",
-            "user_settings_download.py::update_download_settings",
-            "user_settings_download.py::reset_download_settings",
-            "user_settings_media_sources.py::create_media_source",
-            "user_settings_media_sources.py::update_media_source",
-            "user_settings_media_sources.py::delete_media_source",
-            "user_settings_organization_context.py::update_organization_context",
-            "user_settings_organization_context.py::reset_organization_context",
-            "user_settings_organization_context.py::use_shared_organization_context",
-            "user_settings_recording.py::update_recording_settings",
-            "user_settings_recording.py::reset_recording_settings",
-            "user_settings_speaker_attributes.py::update_speaker_attribute_settings",
-            "user_settings_speaker_attributes.py::reset_speaker_attribute_settings",
-            "user_settings_transcription.py::update_transcription_settings",
-            "user_settings_transcription.py::reset_transcription_settings",
-            "watch_sources_settings.py::test_multipart_regex",
-            "watch_sources_settings.py::update_global_settings",
-            "youtube_settings.py::update_youtube_settings",
+            "diarization/diarization_settings.py::save_pyannote_credential",
+            "diarization/diarization_settings.py::delete_pyannote_credential",
+            "diarization/diarization_settings.py::test_pyannote_credential",
+            "auth/directory_sync_settings.py::update_directory_sync_settings",
+            "auth/directory_sync_settings.py::run_directory_sync_now",
+            "engine_roles/engine_settings.py::update_engine_settings",
+            "engine_roles/engine_settings.py::reset_engine_setting",
+            "erasure_receipt/erasure_receipts.py::write_ignored_indices",
+            "system/first_run_wizard.py::complete_first_run_wizard",
+            "accounts/legal.py::acknowledge_legal_document",
+            "accounts/legal_processing_gate.py::put_processing_gate_settings",
+            "llm/llm_connection_tests.py::test_llm_connection",
+            "llm/llm_connection_tests.py::test_active_configuration",
+            "llm/llm_connection_tests.py::test_specific_configuration",
+            "llm/llm_connection_tests.py::probe_reasoning_capability",
+            "llm/llm_connection_tests.py::probe_context_window",
+            "llm/llm_settings.py::create_user_llm_configuration",
+            "llm/llm_settings.py::update_user_llm_configuration",
+            "llm/llm_settings.py::set_active_configuration",
+            "llm/llm_settings.py::delete_user_llm_configuration",
+            "llm/llm_settings.py::delete_all_user_configurations",
+            "llm/llm_status.py::test_llm_connection",
+            "llm/llm_task_assignments.py::assign_task_connection",
+            "local_models/local_models.py::start_local_model_install",
+            "local_models/local_models.py::cancel_local_model_install",
+            "local_models/local_models.py::accept_model_licence",
+            "local_models/local_models.py::uninstall_local_model",
+            "local_models/local_model_precision.py::set_local_model_precision",
+            "backup/media_mirror_settings.py::update_mirror_settings",
+            "backup/media_mirror_settings.py::test_mirror_s3_connection",
+            "backup/media_mirror_settings.py::run_mirror_now",
+            "media_sources/media_private_hosts.py::put_private_hosts",
+            "organizations/org_admin_policy.py::patch_org_policy",
+            "privacy/speaker_profile_privacy.py::put_profile_restriction",
+            "privacy/privacy.py::put_my_privacy",
+            "privacy/privacy.py::put_instance_privacy_policy",
+            "privacy/privacy.py::apply_privacy_preset",
+            "privacy/privacy.py::reverify_pending_purges",
+            "privacy/privacy_consent.py::put_notice",
+            "privacy/privacy_consent.py::delete_notice",
+            "privacy/privacy_consent.py::grant_profile_consent_route",
+            "redaction/redaction_settings.py::update_redaction_settings",
+            "redaction/redaction_settings.py::reset_redaction_settings",
+            "redaction/redaction_settings.py::update_redaction_policy",
+            "search/search_chunking.py::update_chunking",
+            "search/search_models.py::register_neural_model",
+            "search/search_models.py::deploy_neural_model",
+            "search/search_models.py::undeploy_neural_model",
+            "search/search_spaces.py::set_allowed_models",
+            "search/search_synonyms.py::put_synonyms",
+            "privacy/self_erasure.py::put_self_erasure_settings",
+            "transcription/transcription_defaults.py::put_transcription_defaults",
+            "accounts/user_settings_ai_features.py::update_auto_label_settings",
+            "accounts/user_settings_ai_features.py::update_ai_summary_setting",
+            "accounts/user_settings_audio_extraction.py::update_audio_extraction_settings",
+            "accounts/user_settings_download.py::update_download_settings",
+            "accounts/user_settings_download.py::reset_download_settings",
+            "accounts/user_settings_media_sources.py::create_media_source",
+            "accounts/user_settings_media_sources.py::update_media_source",
+            "accounts/user_settings_media_sources.py::delete_media_source",
+            "accounts/user_settings_organization_context.py::update_organization_context",
+            "accounts/user_settings_organization_context.py::reset_organization_context",
+            "accounts/user_settings_organization_context.py::use_shared_organization_context",
+            "accounts/user_settings_recording.py::update_recording_settings",
+            "accounts/user_settings_recording.py::reset_recording_settings",
+            "accounts/user_settings_speaker_attributes.py::update_speaker_attribute_settings",
+            "accounts/user_settings_speaker_attributes.py::reset_speaker_attribute_settings",
+            "accounts/user_settings_transcription.py::update_transcription_settings",
+            "accounts/user_settings_transcription.py::reset_transcription_settings",
+            "watch_sources/watch_sources_settings.py::test_multipart_regex",
+            "watch_sources/watch_sources_settings.py::update_global_settings",
+            "media_sources/youtube_settings.py::update_youtube_settings",
         )
     },
     **{
@@ -507,35 +525,35 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "auth/sessions.py::refresh_access_token",
             "auth/sessions.py::logout",
             "auth/sessions.py::logout_all_sessions",
-            "admin_identity.py::admin_link_external_identity",
-            "admin_identity.py::admin_update_external_email",
-            "admin_identity.py::admin_reset_user_mfa",
-            "admin_scim_tokens.py::create_scim_token",
-            "admin_scim_tokens.py::revoke_scim_token",
-            "admin_service_accounts.py::create_service_account",
-            "admin_service_accounts.py::create_service_token",
-            "admin_service_accounts.py::rotate_service_token",
-            "admin_service_accounts.py::revoke_service_token",
+            "auth/admin_identity.py::admin_link_external_identity",
+            "auth/admin_identity.py::admin_update_external_email",
+            "auth/admin_identity.py::admin_reset_user_mfa",
+            "scim/admin_scim_tokens.py::create_scim_token",
+            "scim/admin_scim_tokens.py::revoke_scim_token",
+            "accounts/admin_service_accounts.py::create_service_account",
+            "accounts/admin_service_accounts.py::create_service_token",
+            "accounts/admin_service_accounts.py::rotate_service_token",
+            "accounts/admin_service_accounts.py::revoke_service_token",
         )
     },
     **{
         _r(k): _ACCOUNTS
         for k in (
-            "admin.py::create_admin_user",
-            "admin_accounts.py::admin_reset_user_password",
-            "admin_accounts.py::admin_unlock_account",
-            "admin_accounts.py::admin_reset_lockout_counter",
-            "admin_accounts.py::admin_lock_account",
-            "admin_accounts.py::admin_terminate_user_sessions",
-            "admin_accounts.py::admin_change_user_role",
-            "admin_approvals.py::approve_account",
-            "admin_approvals.py::reject_account",
-            "groups.py::create_group",
-            "groups.py::update_group",
-            "groups.py::delete_group",
-            "groups.py::add_member",
-            "groups.py::update_member_role",
-            "groups.py::remove_member",
+            "system/admin.py::create_admin_user",
+            "accounts/admin_accounts.py::admin_reset_user_password",
+            "accounts/admin_accounts.py::admin_unlock_account",
+            "accounts/admin_accounts.py::admin_reset_lockout_counter",
+            "accounts/admin_accounts.py::admin_lock_account",
+            "accounts/admin_accounts.py::admin_terminate_user_sessions",
+            "accounts/admin_accounts.py::admin_change_user_role",
+            "accounts/admin_approvals.py::approve_account",
+            "accounts/admin_approvals.py::reject_account",
+            "access/groups.py::create_group",
+            "access/groups.py::update_group",
+            "access/groups.py::delete_group",
+            "access/groups.py::add_member",
+            "access/groups.py::update_member_role",
+            "access/groups.py::remove_member",
             "scim/groups.py::create_group",
             "scim/groups.py::replace_group",
             "scim/groups.py::patch_group",
@@ -543,8 +561,8 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "scim/users.py::create_user",
             "scim/users.py::replace_user",
             "scim/users.py::patch_user",
-            "users_admin_edit.py::update_user",
-            "users_self_service.py::update_current_user",
+            "accounts/users_admin_edit.py::update_user",
+            "accounts/users_self_service.py::update_current_user",
         )
     },
     **{
@@ -566,55 +584,55 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
     **{
         _r(k): _PROMPTS
         for k in (
-            "prompts.py::create_prompt",
-            "prompts.py::update_prompt",
-            "prompts.py::delete_prompt",
-            "prompts.py::clone_prompt",
-            "prompts_active.py::set_active_prompt",
-            "prompts_sharing.py::share_prompt",
+            "summaries/prompts.py::create_prompt",
+            "summaries/prompts.py::update_prompt",
+            "summaries/prompts.py::delete_prompt",
+            "summaries/prompts.py::clone_prompt",
+            "summaries/prompts_active.py::set_active_prompt",
+            "summaries/prompts_sharing.py::share_prompt",
         )
     },
     **{
         _r(k): _VOCAB
         for k in (
-            "custom_vocabulary.py::create_vocabulary_term",
-            "custom_vocabulary.py::update_vocabulary_term",
-            "custom_vocabulary.py::delete_all_user_vocabulary",
-            "custom_vocabulary.py::delete_vocabulary_term",
-            "custom_vocabulary.py::bulk_import_vocabulary",
+            "asr/custom_vocabulary.py::create_vocabulary_term",
+            "asr/custom_vocabulary.py::update_vocabulary_term",
+            "asr/custom_vocabulary.py::delete_all_user_vocabulary",
+            "asr/custom_vocabulary.py::delete_vocabulary_term",
+            "asr/custom_vocabulary.py::bulk_import_vocabulary",
         )
     },
     **{
         _r(k): _SUPPORT
         for k in (
-            "support_access.py::create_grant",
-            "support_access.py::create_break_glass_grant",
-            "support_access.py::revoke_grant",
-            "support_access.py::approve_org_grant",
-            "support_access.py::deny_org_grant",
-            "support_access.py::approve_my_workspace_grant",
-            "support_access.py::deny_my_workspace_grant",
+            "access/support_access.py::create_grant",
+            "access/support_access.py::create_break_glass_grant",
+            "access/support_access.py::revoke_grant",
+            "access/support_access.py::approve_org_grant",
+            "access/support_access.py::deny_org_grant",
+            "access/support_access.py::approve_my_workspace_grant",
+            "access/support_access.py::deny_my_workspace_grant",
         )
     },
     **{
         _r(k): _HOLDS
         for k in (
-            "admin_holds.py::place_admin_hold",
-            "admin_holds.py::release_admin_hold",
-            "org_admin_holds.py::place_org_hold",
-            "org_admin_holds.py::release_org_hold",
-            "admin_quarantine.py::quarantine_media_file",
-            "admin_quarantine.py::release_media_file",
-            "org_admin_takedown.py::quarantine_org_file",
-            "org_admin_takedown.py::release_org_file",
+            "holds/admin_holds.py::place_admin_hold",
+            "holds/admin_holds.py::release_admin_hold",
+            "holds/org_admin_holds.py::place_org_hold",
+            "holds/org_admin_holds.py::release_org_hold",
+            "takedown/admin_quarantine.py::quarantine_media_file",
+            "takedown/admin_quarantine.py::release_media_file",
+            "takedown/org_admin_takedown.py::quarantine_org_file",
+            "takedown/org_admin_takedown.py::release_org_file",
         )
     },
     **{
         _r(k): _NOTICE
         for k in (
-            "admin_takedown_notices.py::create_takedown_notice",
-            "admin_takedown_notices.py::update_takedown_notice_file",
-            "admin_takedown_notices.py::notify_takedown_notice",
+            "takedown/admin_takedown_notices.py::create_takedown_notice",
+            "takedown/admin_takedown_notices.py::update_takedown_notice_file",
+            "takedown/admin_takedown_notices.py::notify_takedown_notice",
         )
     },
     **{
@@ -626,10 +644,10 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "files/prepare_upload.py::prepare_upload",
             "files/url_processing.py::process_media_url",
             # An imported transcript is a new file; the processing gate runs before it is staged.
-            "imports.py::import_transcript",
+            "transcript_import/imports.py::import_transcript",
             # A live session creates its own new recording; a fresh token touches no file.
-            "live.py::create_session",
-            "live.py::reissue_token",
+            "live/live.py::create_session",
+            "live/live.py::reissue_token",
         )
     },
     **{
@@ -641,31 +659,31 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
             "files/waveform.py::generate_waveforms_for_files",
             # Queues stored playback renders of the unchanged originals (a derived copy, like the
             # waveform); the original object and the file's record are never rewritten.
-            "admin_playback_settings.py::start_pre_render_backfill",
-            "search_index_health.py::repair_indices",
-            "search_reindex.py::trigger_reindex",
-            "search_reindex.py::stop_reindex",
-            "search_reindex.py::trigger_reembed_degraded",
-            "search_rebuild.py::start_rebuild",
-            "search_rebuild.py::cancel_rebuild",
-            "search_rebuild.py::rollback_rebuild",
-            "search_rebuild.py::finish_rebuild",
+            "playback/admin_playback_settings.py::start_pre_render_backfill",
+            "search/search_index_health.py::repair_indices",
+            "search/search_reindex.py::trigger_reindex",
+            "search/search_reindex.py::stop_reindex",
+            "search/search_reindex.py::trigger_reembed_degraded",
+            "search/search_rebuild.py::start_rebuild",
+            "search/search_rebuild.py::cancel_rebuild",
+            "search/search_rebuild.py::rollback_rebuild",
+            "search/search_rebuild.py::finish_rebuild",
             # A tenant move re-embeds the tenant's files from Postgres into another space and, when
             # its retention window ends, deletes the previous space's search documents. Both sides
             # are derived copies: no held file's record changes, and the move copies a held file
             # like any other so it stays searchable.
-            "org_admin_search_model.py::start_search_model_move",
-            "org_admin_search_model.py::rollback_search_model_move",
-            "org_admin_search_model.py::cancel_search_model_move",
-            "search_spaces.py::move_personal_scope",
-            "search_spaces.py::rollback_space_run",
-            "search_spaces.py::cancel_space_run",
-            "admin_settings.py::clear_cache_now",
-            "admin_maintenance.py::repair_profile_embeddings",
-            "admin_maintenance.py::start_imohash_recompute",
-            "speakers_debug.py::cleanup_orphaned_embeddings",
-            "speaker_clusters.py::trigger_recluster",
-            "speaker_clusters.py::analyze_outliers",
+            "search/org_admin_search_model.py::start_search_model_move",
+            "search/org_admin_search_model.py::rollback_search_model_move",
+            "search/org_admin_search_model.py::cancel_search_model_move",
+            "search/search_spaces.py::move_personal_scope",
+            "search/search_spaces.py::rollback_space_run",
+            "search/search_spaces.py::cancel_space_run",
+            "system/admin_settings.py::clear_cache_now",
+            "system/admin_maintenance.py::repair_profile_embeddings",
+            "system/admin_maintenance.py::start_imohash_recompute",
+            "speakers/speakers_debug.py::cleanup_orphaned_embeddings",
+            "clustering/speaker_clusters.py::trigger_recluster",
+            "clustering/speaker_clusters.py::analyze_outliers",
         )
     },
     **{
@@ -680,12 +698,12 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
     **{
         _r(k): _LABELS
         for k in (
-            "media_collections.py::create_collection",
-            "media_collections.py::update_collection",
-            "media_collections.py::set_collection_visibility",
-            "media_collections_shares.py::create_collection_share",
-            "media_collections_shares.py::update_collection_share",
-            "media_collections_shares.py::delete_collection_share",
+            "media_collections/media_collections.py::create_collection",
+            "media_collections/media_collections.py::update_collection",
+            "media_collections/media_collections.py::set_collection_visibility",
+            "media_collections/media_collections_shares.py::create_collection_share",
+            "media_collections/media_collections_shares.py::update_collection_share",
+            "media_collections/media_collections_shares.py::delete_collection_share",
             "tags/crud.py::create_tag",
             "tags/sharing.py::create_tag_share",
             "tags/sharing.py::revoke_tag_share",
@@ -702,67 +720,67 @@ ROUTE_NOT_FILE_CONTENT: dict[str, str] = {
         for k in (
             "files/management.py::cancel_file_processing",
             "files/management.py::recover_stuck_files_bulk",
-            "tasks_file_repair.py::fix_inconsistent_file",
-            "tasks_file_repair.py::fix_all_inconsistent_files",
-            "tasks_recovery.py::recover_all_stuck_tasks",
-            "tasks_recovery.py::trigger_startup_recovery",
-            "tasks_recovery.py::trigger_all_user_file_recovery",
-            "tasks_recovery.py::trigger_user_file_recovery",
-            "tasks_recovery.py::recover_task",
-            "user_files.py::request_user_recovery",
+            "jobs/tasks_file_repair.py::fix_inconsistent_file",
+            "jobs/tasks_file_repair.py::fix_all_inconsistent_files",
+            "jobs/tasks_recovery.py::recover_all_stuck_tasks",
+            "jobs/tasks_recovery.py::trigger_startup_recovery",
+            "jobs/tasks_recovery.py::trigger_all_user_file_recovery",
+            "jobs/tasks_recovery.py::trigger_user_file_recovery",
+            "jobs/tasks_recovery.py::recover_task",
+            "files/user_files.py::request_user_recovery",
         )
     },
     **{
         _r(k): _PROFILE
         for k in (
-            "speaker_profiles.py::create_speaker_profile",
-            "speaker_profiles_attributes.py::upload_profile_avatar",
-            "speaker_profiles_attributes.py::delete_profile_avatar",
-            "speaker_profiles_collections.py::create_speaker_collection",
+            "speakers/speaker_profiles.py::create_speaker_profile",
+            "speakers/speaker_profiles_attributes.py::upload_profile_avatar",
+            "speakers/speaker_profiles_attributes.py::delete_profile_avatar",
+            "speakers/speaker_profiles_collections.py::create_speaker_collection",
         )
     },
-    _r("speaker_clusters.py::update_cluster"): _CLUSTER_GROUPING,
-    _r("speaker_clusters.py::delete_cluster"): _CLUSTER_GROUPING,
+    _r("clustering/speaker_clusters.py::update_cluster"): _CLUSTER_GROUPING,
+    _r("clustering/speaker_clusters.py::delete_cluster"): _CLUSTER_GROUPING,
     **{
         _r(k): _WATCH
         for k in (
-            "watch_sources.py::create_watch_source",
-            "watch_sources.py::update_watch_source",
-            "watch_sources.py::delete_watch_source",
-            "watch_sources.py::test_watch_source",
-            "watch_sources.py::scan_watch_source",
-            "watch_sources_email_configs.py::create_email_config",
-            "watch_sources_email_configs.py::update_email_config",
-            "watch_sources_email_configs.py::delete_email_config",
-            "watch_sources_email_configs.py::test_email_config",
-            "watch_sources_email_links.py::link_email_config",
-            "watch_sources_email_links.py::unlink_email_config",
-            "watch_sources_files.py::delete_source_file",
-            "watch_sources_files.py::bulk_delete_source_files",
-            "watch_sources_files.py::retry_source_files",
+            "watch_sources/watch_sources.py::create_watch_source",
+            "watch_sources/watch_sources.py::update_watch_source",
+            "watch_sources/watch_sources.py::delete_watch_source",
+            "watch_sources/watch_sources.py::test_watch_source",
+            "watch_sources/watch_sources.py::scan_watch_source",
+            "watch_sources/watch_sources_email_configs.py::create_email_config",
+            "watch_sources/watch_sources_email_configs.py::update_email_config",
+            "watch_sources/watch_sources_email_configs.py::delete_email_config",
+            "watch_sources/watch_sources_email_configs.py::test_email_config",
+            "watch_sources/watch_sources_email_links.py::link_email_config",
+            "watch_sources/watch_sources_email_links.py::unlink_email_config",
+            "watch_sources/watch_sources_files.py::delete_source_file",
+            "watch_sources/watch_sources_files.py::bulk_delete_source_files",
+            "watch_sources/watch_sources_files.py::retry_source_files",
         )
     },
     **{
         _r(k): _MIGRATION
         for k in (
-            "admin_maintenance.py::start_media_duration_backfill",
-            "embedding_migration.py::stop_migration",
-            "embedding_migration.py::finalize_migration",
-            "embedding_migration.py::clear_progress",
-            "embedding_migration.py::force_complete_migration",
-            "speaker_attribute_migration.py::start_attribute_migration",
-            "speaker_attribute_migration.py::stop_attribute_migration",
-            "speaker_attribute_migration.py::clear_attribute_progress",
+            "system/admin_maintenance.py::start_media_duration_backfill",
+            "embeddings/embedding_migration.py::stop_migration",
+            "embeddings/embedding_migration.py::finalize_migration",
+            "embeddings/embedding_migration.py::clear_progress",
+            "embeddings/embedding_migration.py::force_complete_migration",
+            "embeddings/speaker_attribute_migration.py::start_attribute_migration",
+            "embeddings/speaker_attribute_migration.py::stop_attribute_migration",
+            "embeddings/speaker_attribute_migration.py::clear_attribute_progress",
         )
     },
-    _r("admin_maintenance.py::start_data_integrity_check"): _ORPHANS,
-    _r("admin_storage_integrity.py::start_storage_orphan_sweep"): _ORPHANS,
-    _r("admin_removed_members.py::restore_removed_member"): _ERASURE_CONTROL,
-    _r("org_admin_erasure.py::cancel_scheduled_erasure"): _ERASURE_CONTROL,
-    _r("org_admin_ownership.py::transfer_ownership"): (
+    _r("system/admin_maintenance.py::start_data_integrity_check"): _ORPHANS,
+    _r("storage/admin_storage_integrity.py::start_storage_orphan_sweep"): _ORPHANS,
+    _r("organizations/admin_removed_members.py::restore_removed_member"): _ERASURE_CONTROL,
+    _r("privacy/org_admin_erasure.py::cancel_scheduled_erasure"): _ERASURE_CONTROL,
+    _r("organizations/org_admin_ownership.py::transfer_ownership"): (
         "hands the organization's owner role to another admin: writes the organization row only"
     ),
-    _r("self_erasure.py::cancel_erasure"): _ERASURE_CONTROL,
+    _r("privacy/self_erasure.py::cancel_erasure"): _ERASURE_CONTROL,
 }
 
 

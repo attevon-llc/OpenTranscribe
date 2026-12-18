@@ -1,4 +1,4 @@
-"""Recovery decisions of ``services/task_recovery_service.py`` (1,087 LOC, previously untested).
+"""Recovery decisions of ``services/jobs/task_recovery_service.py`` (1,087 LOC, previously untested).
 
 Like its detection sibling, this module had **no reference anywhere in
 ``tests/``** — and it is the half that *writes*. It deletes transcript segments,

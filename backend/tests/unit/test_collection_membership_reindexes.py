@@ -16,7 +16,10 @@ import pytest
 
 ENDPOINTS = Path(__file__).resolve().parents[2] / "app" / "api" / "endpoints"
 _MEMBERSHIP_WRITES = {"CollectionMember", "remove_members", "delete"}
-_FILES = ("media_collections_membership.py", "media_collections.py")
+_FILES = (
+    "media_collections/media_collections_membership.py",
+    "media_collections/media_collections.py",
+)
 
 
 def _handlers_changing_membership(path: Path) -> list[tuple[str, str]]:

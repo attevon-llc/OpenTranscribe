@@ -403,7 +403,7 @@ def test_combine_sections_failure_never_leaks_exception_text(
 def test_watch_source_local_test_connection_never_leaks_a_host_path(
     db_session, admin_user, admin_token_headers, client, monkeypatch, caplog
 ):
-    """#859 already fixed the OUTER handler in api/endpoints/watch_sources.py;
+    """#859 already fixed the OUTER handler in api/endpoints/watch_sources/watch_sources.py;
     this proves the INNER half (the client's own try/except, which returns a
     tuple the outer handler never sees because nothing raised) is fixed too."""
     source = _make_watch_source(db_session, admin_user, local_path="../../etc")

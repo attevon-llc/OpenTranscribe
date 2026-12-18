@@ -41,7 +41,7 @@ pytestmark = pytest.mark.unit
 
 
 # ---------------------------------------------------------------------------
-# 1. transcription/engine/job.py dataclasses carry the two fields through unchanged
+# 1. engine_client/job.py dataclasses carry the two fields through unchanged
 # ---------------------------------------------------------------------------
 
 

@@ -1,4 +1,4 @@
-"""One retry policy for a transcription run that ended early (services/transcription_retry.py).
+"""One retry policy for a transcription run that ended early (services/transcription/transcription_retry.py).
 
 Owner requirement this pins: no file may hang or silently fail because a worker died, and
 every processing failure is sorted into one of two classes --

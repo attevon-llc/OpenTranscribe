@@ -998,7 +998,7 @@ class TestGetModelsInfo:
 
 class TestFormatBytes:
     """``format_bytes`` used to be duplicated (byte-for-byte identical behavior)
-    in ``api/endpoints/admin.py`` and ``tasks/utility.py``; both now import this
+    in ``api/endpoints/system/admin.py`` and ``tasks/system/utility.py``; both now import this
     one implementation. These pin the output for representative values AND that
     both former call sites really do import the same function object, so a
     future re-duplication would be caught here rather than by drift.

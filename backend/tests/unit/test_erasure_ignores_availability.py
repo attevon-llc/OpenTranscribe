@@ -20,10 +20,10 @@ _MODULE = "app.services.files.file_availability"
 
 #: Paths under ``app/`` (a directory means every module below it).
 DESTROY_PATHS = (
-    "services/gdpr_erasure_service.py",
-    "services/user_deletion_service.py",
-    "services/account_purge.py",
-    "services/file_cleanup_service.py",
+    "services/privacy/gdpr_erasure_service.py",
+    "services/accounts/user_deletion_service.py",
+    "services/accounts/account_purge.py",
+    "services/files/file_cleanup_service.py",
     "services/erasure_receipt",
 )
 

@@ -53,21 +53,21 @@ _ALLOWED: dict[str, str] = {
     # the policy-aware ones (the row is an ORM instance with its own session), and the writer
     # sets `identity_source` BEFORE the "after" label is taken.
     "api/endpoints/files/reprocess_clear.py::clear_selective_data": "tracker before/after capture",
-    "api/endpoints/speaker_update.py::_apply_high_confidence_match": "tracker before/after capture",
-    "api/endpoints/speaker_update.py::_persist_match_results": "tracker before/after capture",
-    "api/endpoints/speakers_suggestions.py::_reject_speaker_suggestion": "tracker before/after capture",
-    "api/endpoints/speakers.py::update_speaker": "tracker before/after capture",
+    "api/endpoints/speakers/speaker_update.py::_apply_high_confidence_match": "tracker before/after capture",
+    "api/endpoints/speakers/speaker_update.py::_persist_match_results": "tracker before/after capture",
+    "api/endpoints/speakers/speakers_suggestions.py::_reject_speaker_suggestion": "tracker before/after capture",
+    "api/endpoints/speakers/speakers.py::update_speaker": "tracker before/after capture",
     "scripts/batch_speaker_matching.py::batch_process_speaker_matches": "tracker capture",
-    "services/speaker_identity_moves.py::join_cluster_identity": "tracker before/after capture",
-    "services/speaker_identity_moves.py::unlink_from_profile": "tracker before/after capture",
+    "services/speakers/speaker_identity_moves.py::join_cluster_identity": "tracker before/after capture",
+    "services/speakers/speaker_identity_moves.py::unlink_from_profile": "tracker before/after capture",
     "services/clustering/cluster_identity.py::promote_cluster_to_profile": "tracker capture",
     "services/speaker_matching/match_handling.py::handle_no_speaker_match": "tracker capture",
     "services/speaker_matching/match_handling.py::handle_speaker_match": "tracker capture",
     "services/speaker_matching/profiles.py::assign_speaker_to_profile": "tracker capture",
-    "services/speaker_profile_rename.py::apply_profile_name_to_speakers": "tracker capture",
-    "tasks/speaker_identification_task.py::_store_speaker_predictions": "tracker capture",
+    "services/speakers/speaker_profile_rename.py::apply_profile_name_to_speakers": "tracker capture",
+    "tasks/speakers/speaker_identification_task.py::_store_speaker_predictions": "tracker capture",
     # --- labels computed from rows an endpoint already redacted -----------------------------
-    "services/formatting_service.py::format_transcript_segment": (
+    "services/files/formatting_service.py::format_transcript_segment": (
         "reads the segment's serialized speaker, which the endpoint redacted "
         "(redact_response_speakers) before validating it"
     ),
@@ -75,7 +75,7 @@ _ALLOWED: dict[str, str] = {
         "called with rows the endpoint redacted first (redact_response_speakers)"
     ),
     # --- the raw diarizer label is not a display name -------------------------------------
-    "tasks/speaker_identification_task.py::_load_identification_inputs": (
+    "tasks/speakers/speaker_identification_task.py::_load_identification_inputs": (
         "build_full_transcript / build_speaker_segments label speakers with Speaker.name, the "
         "diarizer label nothing rewrites; no voiceprint decision exists to make"
     ),
@@ -231,15 +231,15 @@ def test_no_allowlisted_call_site_is_stale():
 #: Queries that read `display_name` without `identity_source`, each with the reason the name
 #: never reaches a surface the switch governs.
 QUERY_ALLOWED: dict[str, str] = {
-    "services/speaker_label_queries.py::candidate_speaker_rows": (
+    "services/speakers/speaker_label_queries.py::candidate_speaker_rows": (
         "a voiceprint stage (called only after trigger_retroactive_matching passed the privacy gate), and the name is "
         "only compared against the trigger's, never printed"
     ),
-    "services/speaker_lookup_queries.py::speaker_labels_for_profile": (
+    "services/speakers/speaker_lookup_queries.py::speaker_labels_for_profile": (
         "feeds the speaker-document sync (voiceprint index), whose documents the purge deletes "
         "and whose reads are closed while voiceprints are off"
     ),
-    "services/speaker_cleanup.py::_resync_speaker_docs": (
+    "services/speakers/speaker_cleanup.py::_resync_speaker_docs": (
         "same speaker-document sync: the voiceprint index is erased by the purge, not hidden"
     ),
     "services/opensearch_service/speaker_metadata.py::sync_speaker_profiles_to_opensearch": (
@@ -247,11 +247,11 @@ QUERY_ALLOWED: dict[str, str] = {
         "that already exist (mget, skipped when absent), so a purged scope stays empty, and the "
         "index's reads are closed while voiceprints are off"
     ),
-    "utils/transcript_comparison.py::export_baseline": (
+    "services/transcription/transcript_comparison.py::export_baseline": (
         "developer regression snapshot of the stored rows, written to local disk by "
         "`baseline_export_task`; not a user surface"
     ),
-    "utils/transcript_comparison.py::export_word_reference": (
+    "services/transcription/transcript_comparison.py::export_word_reference": (
         "developer regression reference for diarization comparison; not a user surface"
     ),
 }

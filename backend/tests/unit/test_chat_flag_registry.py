@@ -1,6 +1,6 @@
 """Completeness tests for the declarative `chat.*` admin-flag registry.
 
-Before `core/chat_flag_registry.py`, adding one admin-tunable `chat.*` flag
+Before `services/chat/chat_flag_registry.py`, adding one admin-tunable `chat.*` flag
 needed edits in FOUR places, and a missing entry in one of them —
 `api/endpoints/chat/admin_settings.py`'s old hand-written `_DESCRIPTIONS`
 dict — was not caught anywhere until an admin tried to save the new flag and

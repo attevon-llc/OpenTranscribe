@@ -1,6 +1,6 @@
 """``audit_user_update_refusal``: the audit record behind every admin user-write refusal.
 
-``api/endpoints/users.py`` and ``api/endpoints/admin.py`` each had a byte-identical
+``api/endpoints/accounts/users.py`` and ``api/endpoints/system/admin.py`` each had a byte-identical
 helper. The record's shape is the contract: FAILURE outcome, ``ADMIN_USER_UPDATE`` type,
 caller as actor and the account the write targeted as subject (issue #443).
 """

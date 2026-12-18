@@ -68,7 +68,7 @@ def _environment(service: dict[str, Any]) -> dict[str, str]:
 #: top of the request pool, so it counts against the budget.
 READINESS_CONNECTIONS_PER_PROCESS = 1
 
-#: The audit spool's pool (services/audit_spool.py) is installed by the API only, one pool per
+#: The audit spool's pool (services/audit/audit_spool.py) is installed by the API only, one pool per
 #: API process, on top of the request pool. Celery workers do not install it: no request waits
 #: on a worker's event, so they index synchronously and hold no spool connection.
 SPOOL_CONNECTIONS_PER_PROCESS = AUDIT_SPOOL_POOL_SIZE + AUDIT_SPOOL_MAX_OVERFLOW

@@ -1,6 +1,6 @@
 """``org_stamp_is``: NULL-safe tenant-stamp predicate, one copy in ``utils/db_helpers``.
 
-``utils/file_hash.py`` carried an untyped duplicate; both now use the typed one.
+``services/files/file_hash.py`` carried an untyped duplicate; both now use the typed one.
 """
 
 from sqlalchemy.dialects import postgresql

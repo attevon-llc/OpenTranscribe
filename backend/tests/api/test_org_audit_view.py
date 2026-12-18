@@ -66,7 +66,7 @@ def queries(monkeypatch) -> _Queries:
         total = calls.total if calls.total is not None else len(calls.logs)
         return {"logs": calls.logs, "total": total, "offset": 0, "limit": kwargs["limit"]}
 
-    for module in ("org_admin", "org_admin_audit"):
+    for module in ("organizations.org_admin", "audit.org_admin_audit"):
         monkeypatch.setattr(f"app.api.endpoints.{module}.query_audit_logs", _fake)
     return calls
 

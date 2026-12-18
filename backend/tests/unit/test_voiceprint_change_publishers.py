@@ -44,7 +44,7 @@ REVIEWED: dict[str, tuple[str, str]] = {
         PUBLISHES, "writes the live index too (the v4 name is legacy); upsert"),
     "services/opensearch_service/profiles.py:remove_profile_embedding": (
         PUBLISHES, "the choke point of every single profile delete"),
-    "services/gdpr_voiceprint_erasure.py:delete_speaker_docs_by_query": (
+    "services/privacy/gdpr_voiceprint_erasure.py:delete_speaker_docs_by_query": (
         PUBLISHES, "every purge and erasure delete-by-query runs here: scope_changed for all"),
     "services/privacy/purge.py:run_purge_pass": (
         EXEMPT, "deletes only through purge_voiceprint_docs, which ends in delete_speaker_docs_by_*"),
@@ -64,25 +64,25 @@ REVIEWED: dict[str, tuple[str, str]] = {
         EXEMPT, "speaker documents (a profile id is a field of the speaker)"),
     "services/opensearch_service/speaker_write.py:bulk_add_speaker_embeddings_v4": (
         EXEMPT, "speaker documents (a profile id is a field of the speaker)"),
-    "services/tenant_stamp_backfill.py:sync_profile_voiceprint_tenants": (
+    "services/organizations/tenant_stamp_backfill.py:sync_profile_voiceprint_tenants": (
         EXEMPT, "rewrites the tenant stamp of a document, never its vector; scope comes from Postgres"),
-    "services/voiceprint_orphan_sweep.py:sweep_orphan_voiceprints": (
+    "services/speakers/voiceprint_orphan_sweep.py:sweep_orphan_voiceprints": (
         EXEMPT, "deletes documents with no Postgres row; such a profile is in no scope"),
-    "tasks/opensearch_integrity_task.py:_cleanup_index_by_field": (
+    "tasks/search/opensearch_integrity_task.py:_cleanup_index_by_field": (
         EXEMPT, "deletes dangling documents of an index by a field; no Postgres row, no scope"),
 }  # fmt: skip
 
 
 #: Functions that must publish ``scope_changed``.
 SCOPE_PUBLISHERS = (
-    "api/endpoints/media_collections_shares.py:create_collection_share",
-    "api/endpoints/media_collections_shares.py:delete_collection_share",
+    "api/endpoints/media_collections/media_collections_shares.py:create_collection_share",
+    "api/endpoints/media_collections/media_collections_shares.py:delete_collection_share",
     "services/privacy/label_reindex.py:request_label_resync",
-    "services/removed_member_service.py:remove_account",
-    "services/removed_member_service.py:restore_account",
+    "services/organizations/removed_member_service.py:remove_account",
+    "services/organizations/removed_member_service.py:restore_account",
 )
 #: Functions that mention ``CollectionShare`` and call ``add``/``delete`` without changing a share.
-NOT_SHARE_WRITERS = frozenset({"services/permission_service.py:get_users_with_file_access"})
+NOT_SHARE_WRITERS = frozenset({"services/access/permission_service.py:get_users_with_file_access"})
 SHARE_WRITE_CALLS = frozenset({"add", "add_all", "delete", "merge"})
 
 

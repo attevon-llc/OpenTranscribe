@@ -1,4 +1,4 @@
-"""Characterization tests for ``api/endpoints/transcript_segments.py``.
+"""Characterization tests for ``api/endpoints/transcripts/transcript_segments.py``.
 
 Wave-3 (speakers domain). Pins the CURRENT observable behavior of the single
 endpoint in this module:

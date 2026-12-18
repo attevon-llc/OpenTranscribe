@@ -49,7 +49,7 @@ def test_an_unsanitized_task_row_on_the_wire_is_caught(auditor):
         "def get_file_detailed_status(tasks):\n"
         '    return [{"error_message": task.error_message} for task in tasks]\n'
     )
-    found = auditor.scan_source(source, "api/endpoints/user_files.py")
+    found = auditor.scan_source(source, "api/endpoints/files/user_files.py")
     assert [(f.category, f.line) for f in found] == [("raw-error-read", 2)]
 
 
@@ -59,5 +59,5 @@ def test_retry_rederived_from_stored_prose_is_caught(auditor):
         "def recover(media_file):\n"
         '    return categorize_error(media_file.last_error_message or "")\n'
     )
-    found = auditor.scan_source(source, "services/task_recovery_service.py")
+    found = auditor.scan_source(source, "services/jobs/task_recovery_service.py")
     assert [f.category for f in found] == ["prose-retry-rederivation"]

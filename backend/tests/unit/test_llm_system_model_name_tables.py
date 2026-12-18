@@ -1,6 +1,6 @@
 """Both "which model is the system LLM" tables read the registry's env prefix.
 
-``api/endpoints/summarization.py`` and ``utils/stats_helpers.py`` each kept a private
+``api/endpoints/summaries/summarization.py`` and ``services/system/stats_helpers.py`` each kept a private
 provider-name dict. The first mapped ``openrouter`` to ``OPENAI_MODEL_NAME`` (it answered
 the wrong model), and both silently knew only five providers, so every provider added
 since showed ``default`` / ``User-configured``. They now read

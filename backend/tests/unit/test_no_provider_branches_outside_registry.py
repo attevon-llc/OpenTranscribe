@@ -33,15 +33,15 @@ ALLOWED: dict[str, str] = {
         "is_local_provider is the ONE locality authority; plan §4.2 rule 1 keeps locality out "
         "of the registry and this module unedited"
     ),
-    "services/llm_reasoning.py": (
+    "services/llm/llm_reasoning.py": (
         "PROBEABLE_PROVIDERS is earned by a live measurement, a different kind of fact from a "
         "static spec (plan §4.2 rule 3)"
     ),
-    "services/llm_context_window.py": (
+    "services/llm/llm_context_window.py": (
         "DISCOVERABLE_PROVIDERS and the per-server probe it selects are earned by measurement "
         "(plan §4.2 rule 3)"
     ),
-    "api/endpoints/llm_local_endpoints.py": (
+    "api/endpoints/llm/llm_local_endpoints.py": (
         "the fixed table of local servers names the provider each discovered row is saved as; "
         "data about those servers, not a branch on a configuration"
     ),

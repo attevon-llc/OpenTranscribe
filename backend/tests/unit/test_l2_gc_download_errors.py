@@ -3,7 +3,7 @@
 These tests pin status, detail, headers and ``str(exc)`` of every refusal that
 ``media_download_service``, the MediaCMS provider and ``url_validation`` raise, so they pass
 unchanged whether the refusal is a ``fastapi.HTTPException`` or the equivalent
-``DomainError``. ``str(exc)`` is load-bearing: ``tasks/youtube_processing.py`` stores it in
+``DomainError``. ``str(exc)`` is load-bearing: ``tasks/media_sources/youtube_processing.py`` stores it in
 ``last_error_message`` and runs ``categorize_error`` on it, and the ``502`` prefix is what makes a
 MediaCMS failure a temporary (retriable) error.
 """
@@ -399,7 +399,7 @@ def test_assert_safe_outbound_url_refuses_with_generic_400():
 
 
 # ---------------------------------------------------------------------------
-# Stored / classified text: what tasks/youtube_processing.py persists
+# Stored / classified text: what tasks/media_sources/youtube_processing.py persists
 # ---------------------------------------------------------------------------
 
 

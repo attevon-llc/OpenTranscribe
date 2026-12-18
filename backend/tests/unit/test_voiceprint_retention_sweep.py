@@ -1,4 +1,4 @@
-"""Opt-in voiceprint retention: selection and dispatch (``tasks/voiceprint_retention.py``).
+"""Opt-in voiceprint retention: selection and dispatch (``tasks/privacy/voiceprint_retention.py``).
 
 The purge itself (``PurgeScope(kind="files")``) is another branch's interface; here the dispatch
 seam is injected, so these tests pin the SELECTION rule and the off/unavailable states.

@@ -175,7 +175,8 @@ def fire_before_dispatch(ctx: DispatchContext) -> None:
 
 def fire_transcription_complete(ctx: CompletionContext) -> None:
     """Run completion hooks. Failures are contained — metering problems must
-    never mark a successful transcription as failed."""
+    never mark a successful transcription as failed.
+    """
     for hook in _transcription_complete_hooks:
         try:
             hook(ctx)

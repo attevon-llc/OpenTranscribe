@@ -1,5 +1,4 @@
-"""
-Speaker embedding updates when a transcript segment is manually reassigned.
+"""Speaker embedding updates when a transcript segment is manually reassigned.
 
 When a segment moves to a different speaker, the target and the source are each re-embedded
 from the segments they hold now (one ``ot-engine`` ``Embed`` call through

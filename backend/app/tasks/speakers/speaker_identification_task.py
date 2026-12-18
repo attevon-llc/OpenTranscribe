@@ -1,5 +1,4 @@
-"""
-LLM-powered speaker identification task.
+"""LLM-powered speaker identification task.
 
 Provides speaker name suggestions based on conversation context, metadata,
 and cross-reference analysis. Predictions are stored as suggestions for
@@ -581,8 +580,7 @@ def _mark_identification_failed(task_id: str, error_msg: str) -> None:
 )
 @tracks_post_processing(PostProcessingTask.SPEAKER_IDENTIFICATION, file_param="file_uuid")
 def identify_speakers_llm_task(self, file_uuid: str):
-    """
-    Use LLM to provide speaker identification suggestions
+    """Use LLM to provide speaker identification suggestions
 
     This task provides suggestions to help users identify speakers manually.
     The predictions are NOT automatically applied to the transcript.

@@ -254,8 +254,7 @@ def _handle_task_error(e: Exception, file_uuid: str) -> dict[str, Any]:
 )
 @tracks_post_processing(PostProcessingTask.TOPICS, file_param="file_uuid", announce_start=False)
 def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
-    """
-    Extract AI tag and collection suggestions from a completed transcript.
+    """Extract AI tag and collection suggestions from a completed transcript.
 
     This task runs AFTER transcription has been completed. It's typically
     triggered automatically by the transcription workflow, but can also be
@@ -436,8 +435,7 @@ def extract_topics_task(self, file_uuid: str, force_regenerate: bool = False):
     bind=True, name="ai.extract_topics_batch", base=OneShotTask, priority=NLPPriority.ADMIN_BATCH
 )
 def batch_extract_topics_task(self, file_uuids: list[str], force_regenerate: bool = False):
-    """
-    Extract AI suggestions for multiple files in batch.
+    """Extract AI suggestions for multiple files in batch.
 
     Args:
         file_uuids: List of file UUIDs to process

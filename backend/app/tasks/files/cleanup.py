@@ -1,6 +1,4 @@
-"""
-Celery tasks for file cleanup and system maintenance.
-"""
+"""Celery tasks for file cleanup and system maintenance."""
 
 from __future__ import annotations
 
@@ -404,8 +402,7 @@ def _purge_expired_loop(
 
 @celery_app.task(name="cleanup_expired_files", base=OneShotTask, priority=UtilityPriority.ROUTINE)
 def cleanup_expired_files(force: bool = False) -> dict[str, Any]:
-    """
-    Delete media files that have exceeded the configured retention window.
+    """Delete media files that have exceeded the configured retention window.
 
     Reads retention configuration from system settings, checks whether the
     task is scheduled to run in the current hour (unless force=True), and

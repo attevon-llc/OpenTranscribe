@@ -495,8 +495,7 @@ def summarize_transcript_task(
     force_regenerate: bool = False,
     prompt_uuid: str | None = None,
 ):
-    """
-    Generate a comprehensive summary of a transcript using LLM with structured BLUF format
+    """Generate a comprehensive summary of a transcript using LLM with structured BLUF format
 
     This task runs AFTER speaker embedding matching has been completed to ensure
     accurate speaker information is available for summarization.

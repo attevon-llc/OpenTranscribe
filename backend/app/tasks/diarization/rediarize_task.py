@@ -345,7 +345,8 @@ def _save(
     merge: str,
 ) -> tuple[list[dict[str, Any]], dict[str, int], set[str]]:
     """Write phase: speakers, segments and the detector that actually ran (columns and
-    the provenance record, in the same session as the segments)."""
+    the provenance record, in the same session as the segments).
+    """
     from app.tasks.transcription.speaker_processor import create_speaker_mapping
     from app.tasks.transcription.speaker_processor import extract_unique_speakers
     from app.tasks.transcription.speaker_processor import mark_overlapping_segments

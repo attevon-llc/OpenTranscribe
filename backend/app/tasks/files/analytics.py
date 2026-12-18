@@ -21,8 +21,7 @@ logger = logging.getLogger(__name__)
 )
 @tracks_post_processing(PostProcessingTask.ANALYTICS, file_param="file_uuid")
 def analyze_transcript_task(self: Any, file_uuid: str) -> dict[str, Any]:
-    """
-    Analyze a transcript to extract comprehensive analytics:
+    """Analyze a transcript to extract comprehensive analytics:
     - Speaker talk time and statistics
     - Turn-taking analysis
     - Interruption detection

@@ -15,8 +15,7 @@ if TYPE_CHECKING:
 
 
 def _get_user_language_settings(db: Session, user_id: int) -> dict:
-    """
-    Retrieve user's language settings from the database.
+    """Retrieve user's language settings from the database.
 
     Args:
         db: Database session

@@ -1,5 +1,4 @@
-"""
-Speaker embedding extraction task.
+"""Speaker embedding extraction task.
 
 Handles voice embedding extraction after transcription completes (routed to
 the CPU queue: the vectors come from ``ot-engine`` ``Embed``, which reads the stored

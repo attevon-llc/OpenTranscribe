@@ -1,5 +1,4 @@
-"""
-Celery task for generating thumbnails from video files after upload completion.
+"""Celery task for generating thumbnails from video files after upload completion.
 
 Runs asynchronously in the background to avoid blocking the upload response.
 """
@@ -26,8 +25,7 @@ logger = logging.getLogger(__name__)
     name="generate_thumbnail", base=OneShotTask, bind=True, priority=CPUPriority.PIPELINE_CRITICAL
 )
 def generate_thumbnail_task(self: Any, file_id: int, user_id: int, storage_path: str) -> dict:
-    """
-    Generate and upload a WebP thumbnail for a video file.
+    """Generate and upload a WebP thumbnail for a video file.
 
     This task runs asynchronously after upload completion to avoid blocking
     the upload response. It generates a thumbnail from a representative non-black frame near the

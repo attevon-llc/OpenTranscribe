@@ -1,5 +1,4 @@
-"""
-Celery task for migrating existing JPEG thumbnails to optimized WebP format.
+"""Celery task for migrating existing JPEG thumbnails to optimized WebP format.
 
 This task runs on backend startup and migrates thumbnails for direct uploads only
 (source_url is NULL). YouTube/URL downloads are skipped as they already have
@@ -71,8 +70,7 @@ def _mark_pass_done(key: str, description: str) -> None:
     name="migrate_thumbnails_to_webp", base=OneShotTask, bind=True, priority=CPUPriority.ADMIN_BATCH
 )
 def migrate_thumbnails_to_webp(self: Any, batch_size: int = 20, after_id: int = 0) -> dict:
-    """
-    Migrate existing JPEG thumbnails to optimized WebP format.
+    """Migrate existing JPEG thumbnails to optimized WebP format.
 
     Only migrates direct uploads (source_url is NULL).
     Skips YouTube/URL downloads which already have optimized thumbnails.
@@ -201,8 +199,7 @@ def _store_thumbnail_paths(new_paths: dict[int, str]) -> None:
 
 
 def _migrate_single_thumbnail(row: dict) -> tuple[str, str | None]:
-    """
-    Migrate a single thumbnail from JPEG to WebP.
+    """Migrate a single thumbnail from JPEG to WebP.
 
     Takes plain data and touches no database session: the presigned read, the
     WebP render and the two MinIO calls all run outside any transaction. The

@@ -1,5 +1,4 @@
-"""
-Background speaker update task.
+"""Background speaker update task.
 
 Handles heavy operations after a speaker's display_name is updated:
 profile embedding updates, OpenSearch synchronization, retroactive
@@ -199,8 +198,7 @@ def process_speaker_update_background(
     media_file_id: int,
     renamed_profile_id: int | None = None,
 ) -> dict[str, Any]:
-    """
-    Background processing for speaker updates.
+    """Background processing for speaker updates.
 
     This task handles heavy operations after a speaker's display_name is updated:
     - Profile embedding updates

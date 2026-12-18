@@ -19,8 +19,7 @@ _FALLBACK_SPEAKER = "SPEAKER_00"
 
 
 def normalize_speaker_label(speaker_id: str | None) -> str:
-    """
-    Normalize speaker labels to ensure consistent format (SPEAKER_XX).
+    """Normalize speaker labels to ensure consistent format (SPEAKER_XX).
 
     Delegates to the canonical ``app.services.asr.base.normalize_speaker_label``
     — the implementation every ASR/diarization provider already normalizes
@@ -45,8 +44,7 @@ def normalize_speaker_label(speaker_id: str | None) -> str:
 
 
 def extract_unique_speakers(segments: list[dict[str, Any]]) -> set[str]:
-    """
-    Extract unique speaker IDs from transcription segments.
+    """Extract unique speaker IDs from transcription segments.
 
     Segments whose ``speaker`` field is None (e.g. from cloud providers that don't
     support diarization) are assigned the canonical fallback label ``SPEAKER_00``
@@ -80,8 +78,7 @@ def extract_unique_speakers(segments: list[dict[str, Any]]) -> set[str]:
 def create_or_get_speaker(
     db: Session, user_id: int, media_file_id: int, speaker_label: str
 ) -> Speaker:
-    """
-    Create a new speaker or get existing one from database for a specific file.
+    """Create a new speaker or get existing one from database for a specific file.
 
     Args:
         db: Database session
@@ -148,8 +145,7 @@ def create_or_get_speaker(
 def create_speaker_mapping(
     db: Session, user_id: int, media_file_id: int, unique_speakers: set[str]
 ) -> dict[str, int]:
-    """
-    Create a mapping of speaker labels to database IDs for a specific file.
+    """Create a mapping of speaker labels to database IDs for a specific file.
 
     Args:
         db: Database session
@@ -182,8 +178,7 @@ def create_speaker_mapping(
 def process_segments_with_speakers(
     segments: list[dict[str, Any]], speaker_mapping: dict[str, int]
 ) -> list[dict[str, Any]]:
-    """
-    Process transcription segments and add speaker database IDs.
+    """Process transcription segments and add speaker database IDs.
 
     Args:
         segments: List of transcription segments from WhisperX
@@ -247,8 +242,7 @@ def mark_overlapping_segments(
     segments: list[dict[str, Any]],
     overlap_regions: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """
-    Mark segments that occur during overlapping speech regions.
+    """Mark segments that occur during overlapping speech regions.
 
     Uses NumPy vectorized operations for O(1) overlap detection instead of O(n*m) nested loops.
     Segments with time overlap with detected overlap regions are grouped together

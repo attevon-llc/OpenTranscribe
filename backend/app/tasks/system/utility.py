@@ -1,5 +1,4 @@
-"""
-Utility tasks for maintenance and system health.
+"""Utility tasks for maintenance and system health.
 
 This module contains general utility tasks. Recovery-specific tasks
 have been moved to app.tasks.jobs.recovery for better organization.

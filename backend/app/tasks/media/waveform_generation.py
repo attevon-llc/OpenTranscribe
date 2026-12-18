@@ -1,5 +1,4 @@
-"""
-Waveform generation Celery task.
+"""Waveform generation Celery task.
 
 One task, ``media.generate_waveform_data``, draws waveform visualisation data on the CPU queue:
 for every eligible file (the bulk backfill and the API's on-demand request) or, when the
@@ -39,8 +38,7 @@ def generate_waveform_data_task(
     task_id: str | None = None,
     local_wav_path: str | None = None,
 ) -> dict[str, Any]:
-    """
-    Generate waveform data for media files.
+    """Generate waveform data for media files.
 
     Args:
         file_uuid: Specific file UUID to process, or None to process all eligible files
@@ -151,8 +149,7 @@ def _generate_waveform_for_file(
     local_wav_path: str | None = None,
     raise_transient: bool = False,
 ) -> bool:
-    """
-    Generate waveform data for a single file.
+    """Generate waveform data for a single file.
 
     Args:
         file_id: Database ID of the file
@@ -195,8 +192,7 @@ def _generate_waveform_for_file(
 
 
 def trigger_waveform_generation(file_uuid: str | None = None, skip_existing: bool = True) -> str:
-    """
-    Trigger waveform generation task.
+    """Trigger waveform generation task.
 
     Args:
         file_uuid: Specific file UUID to process, or None for all files

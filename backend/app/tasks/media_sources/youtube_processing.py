@@ -1,5 +1,4 @@
-"""
-Media URL processing task for background video downloading and processing.
+"""Media URL processing task for background video downloading and processing.
 
 This module provides Celery tasks for handling media video downloads and processing
 asynchronously to prevent UI blocking during video import operations. It includes

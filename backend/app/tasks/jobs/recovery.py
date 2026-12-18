@@ -1,5 +1,4 @@
-"""
-Celery tasks for system recovery operations.
+"""Celery tasks for system recovery operations.
 
 This module contains Celery tasks that handle various recovery scenarios,
 separated from other utility tasks for better organization.
@@ -43,8 +42,7 @@ logger = logging.getLogger(__name__)
 )
 @with_task_lock("system_startup_recovery", timeout=900)
 def startup_recovery_task(self: Any) -> dict[str, Any]:
-    """
-    Recovery task to run on system startup to handle files/tasks interrupted by
+    """Recovery task to run on system startup to handle files/tasks interrupted by
     system crashes, power outages, or Docker shutdowns.
 
     This task specifically handles:
@@ -217,8 +215,7 @@ def recover_user_files_task(
     organization_id: int | None = None,
     requeues: int = 0,
 ) -> dict[str, Any]:
-    """
-    Task to recover files for a specific user or all users.
+    """Task to recover files for a specific user or all users.
     Useful when a user reports missing/stuck files.
 
     Locked per user (``user_recovery_lock_key``), like ``system.startup_recovery`` is
@@ -604,8 +601,7 @@ def _log_health_check_summary(summary: dict[str, Any]) -> None:
 )
 @with_task_lock("system.health_check", timeout=task_recovery_config.HEALTH_CHECK_MAX_RUNTIME)
 def periodic_health_check_task(self: Any) -> dict[str, Any]:
-    """
-    Periodic task to check for stuck tasks and inconsistent media files.
+    """Periodic task to check for stuck tasks and inconsistent media files.
 
     This task runs on a schedule to identify and recover:
     1. Tasks that are stuck in processing or pending state

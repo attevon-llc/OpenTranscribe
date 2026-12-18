@@ -1,5 +1,4 @@
-"""
-Celery task for speaker attribute detection.
+"""Celery task for speaker attribute detection.
 
 Runs on the CPU queue (concurrency=8) after transcription completes.
 Non-critical: failure does not affect transcription status.

@@ -19,8 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def save_transcript_segments(db: Session, file_id: int, segments: list[dict[str, Any]]) -> None:
-    """
-    Save transcript segments to the database using bulk insert for efficiency.
+    """Save transcript segments to the database using bulk insert for efficiency.
 
     Uses SQLAlchemy's bulk insert to insert all segments in a single database
     roundtrip instead of individual INSERT statements per segment.
@@ -149,8 +148,7 @@ def update_media_file_transcription_status(
     asr_warnings: list[str] | None = None,
     embed_window_rule: str | None = None,
 ) -> None:
-    """
-    Update media file with transcription completion metadata.
+    """Update media file with transcription completion metadata.
 
     Args:
         db: Database session
@@ -268,8 +266,7 @@ def update_media_file_transcription_status(
 
 
 def generate_full_transcript(segments: list[dict[str, Any]]) -> str:
-    """
-    Generate full transcript text from segments.
+    """Generate full transcript text from segments.
 
     Args:
         segments: List of transcript segments
@@ -281,8 +278,7 @@ def generate_full_transcript(segments: list[dict[str, Any]]) -> str:
 
 
 def get_unique_speaker_names(segments: list[dict[str, Any]]) -> list[str]:
-    """
-    Extract unique speaker names from segments.
+    """Extract unique speaker names from segments.
 
     Args:
         segments: List of transcript segments

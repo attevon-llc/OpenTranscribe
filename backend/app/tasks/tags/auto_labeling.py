@@ -1,5 +1,4 @@
-"""
-Celery tasks for auto-labeling: batch grouping and retroactive apply.
+"""Celery tasks for auto-labeling: batch grouping and retroactive apply.
 
 Progress has two planes, on purpose. The RUN is one batch-scoped ``auto_label_status``
 row (``file_id="retroactive_apply"``): "N of M files", a single unit for the bell badge
@@ -123,7 +122,6 @@ def pending_suggestion_ids(
     (None = org-less files) are returned, so a run started in one workspace never
     labels files that belong to another. Suggestions on held files are never returned.
     """
-
     from app.services.holds.hold_guard import unheld_file_ids
     from app.services.tags.auto_label_task_queries import pending_suggestion_ids as read_pending
 
